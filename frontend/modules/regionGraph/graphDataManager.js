@@ -151,11 +151,10 @@ export class GraphDataManager {
     const startRegionSet = new Set();
     const addFromDefaultAvailable = (obj) => {
       if (!obj || typeof obj !== 'object') return;
+      // ⛓ sdc-tidy-4 item 5 — `.default` only, as the reachability engine reads it. `.available` is the
+      // exporter's `can_start_at` list (objects, not names): candidate starts, not starts.
       if (Array.isArray(obj.default)) {
         for (const r of obj.default) startRegionSet.add(r);
-      }
-      if (Array.isArray(obj.available)) {
-        for (const r of obj.available) startRegionSet.add(r);
       }
     };
     if (Array.isArray(startRegionsRaw)) {
