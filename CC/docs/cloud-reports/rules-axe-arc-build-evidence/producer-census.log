@@ -1,0 +1,38 @@
+L48: 0 gate step(s)
+  spinningaxe@208,224 rate 6 14,12<->15,15 A->B: passable :: against 90° 0/60 | against 53° 1/50
+  spinningaxe@208,224 rate 6 14,12<->15,15 B->A: passable :: against 127° 0/60 | with -53° 1/1
+L54: 0 gate step(s); reported 6,27<->8,29 (both directions blocked: not gated)
+  spinningaxe@128,432 rate -2 6,27<->8,29 A->B: blocked-open :: against -90° 0/180 | with 90° 0/180 | against -153° 0/180 | with 153° 0/180 | against -117° 0/180 | with 117° 0/180 | with 180° 0/180 | against -180° 0/180
+  spinningaxe@128,432 rate -2 6,27<->8,29 B->A: blocked :: against -90° 0/180 | with 90° 0/180 | with 117° 0/180 | with 153° 0/180 | with 180° 0/180 | with 243° 0/180 | with 207° 0/180 | with 270° 0/180
+L61: 4 gate step(s)
+  spinningaxe@64,144 rate 5 2,8<->6,8 A->B: passable :: against 127° 0/72 | with -180° 1/17
+  spinningaxe@64,144 rate 5 2,8<->6,8 B->A: passable :: with -127° 1/1
+  spinningaxe@64,144 rate 5 2,8<->2,10 A->B: passable :: with -53° 1/17
+  spinningaxe@64,144 rate 5 2,8<->2,10 B->A: passable :: against 53° 1/26
+  spinningaxe@64,144 rate 5 6,10<->2,10 A->B: passable :: against 127° 0/72 | with -180° 1/1
+  spinningaxe@64,144 rate 5 6,10<->2,10 B->A: passable :: with -127° 1/26
+  spinningaxe@160,80 rate 7 8,6<->12,6 A->B: passable :: with -127° 1/14
+  spinningaxe@160,80 rate 7 8,6<->12,6 B->A: blocked dash HITLESS (12,6/e8:1) :: against 127° 0/51
+L63: 0 gate step(s); reported 6,6<->7,7 (both directions blocked: not gated)
+  spinningaxe@128,80 rate 5 6,6<->7,7 A->B: blocked :: with -37° 0/72
+  spinningaxe@128,80 rate 5 6,6<->7,7 B->A: blocked :: against 37° 0/72
+  spinningaxe@128,80 rate 5 10,6<->9,7 A->B: passable :: against 37° 1/1
+  spinningaxe@128,80 rate 5 10,6<->9,7 B->A: passable :: with -37° 1/1
+L71: 18 gate step(s)
+  spinningaxe@256,144 rate 7 17,11<->18,8 A->B: passable :: with -90° 1/28
+  spinningaxe@256,144 rate 7 17,11<->18,8 B->A: blocked dash HITLESS (17,7/e8:1) :: against 127° 0/51 | against 90° 0/51 | against 153° 0/51 | against 117° 0/51
+L75: 15 gate step(s)
+  spinningaxe@80,144 rate -6 3,8<->5,11 A->B: passable :: with 243° 1/20
+  spinningaxe@80,144 rate -6 3,8<->5,11 B->A: blocked dash none (5,11/e8:0 5,11/e12:0 5,11/e20:0 4,11/e8:0 4,11/e12:0 4,11/e20:0) :: against -243° 0/60 | against -270° 0/60
+L98: 0 gate step(s)
+L101: 0 gate step(s)
+  spinningaxe@80,224 rate -5 6,12<->4,12 A->B: passable :: against -53° 1/45
+  spinningaxe@80,224 rate -5 6,12<->4,12 B->A: passable :: with 53° 1/33
+  spinningaxe@80,224 rate -5 6,12<->7,15 A->B: passable :: with 90° 1/1
+  spinningaxe@80,224 rate -5 6,12<->7,15 B->A: passable :: against -90° 0/72 | with 270° 1/1
+  spinningaxe@80,224 rate -5 4,12<->7,15 A->B: passable :: with 143° 1/33
+  spinningaxe@80,224 rate -5 4,12<->7,15 B->A: passable :: with 217° 1/1
+L103: 0 gate step(s)
+  spinningaxe@112,144 rate 5 8,7<->6,11 A->B: passable :: with -180° 1/1
+  spinningaxe@112,144 rate 5 8,7<->6,11 B->A: passable :: with -180° 1/35
+grids + census: 23686 ms

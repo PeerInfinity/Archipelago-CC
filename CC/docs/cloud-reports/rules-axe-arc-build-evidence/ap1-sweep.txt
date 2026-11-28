@@ -1,0 +1,2 @@
+/tmp/claude-0/-home-user-Archipelago-CC/083969de-78ff-5991-a217-050b90568c09/scratchpad/AP1-main.json: 89/89 locations, 16 spheres, victory False, regions reached 305/307
+frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json: 89/89 locations, 16 spheres, victory False, regions reached 304/306

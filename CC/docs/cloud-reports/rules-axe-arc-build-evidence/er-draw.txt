@@ -1,0 +1,1 @@
+seedling_er: seed 1, 50 placements, 48 exit(s) moved, draws 1 (0 shuffle-refused, 0 unbeatable, 0 check-rejected), 90 sphere states; source atlas seedling-687c4f30

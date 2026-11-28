@@ -1,0 +1,3790 @@
+[
+ {
+  "level": 48,
+  "rows": [
+   {
+    "level": 48,
+    "axe": {
+     "id": "spinningaxe@208,224",
+     "cx": 216,
+     "cy": 232,
+     "rate": 6,
+     "colortype": 0
+    },
+    "zone": [
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      13
+     ],
+     [
+      14,
+      13
+     ],
+     [
+      12,
+      14
+     ],
+     [
+      14,
+      14
+     ],
+     [
+      12,
+      15
+     ],
+     [
+      13,
+      15
+     ],
+     [
+      14,
+      15
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        14,
+        12
+       ]
+      },
+      "B": {
+       "tile": [
+        15,
+        15
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            14,
+            12
+           ],
+           [
+            14,
+            13
+           ],
+           [
+            14,
+            14
+           ],
+           [
+            14,
+            15
+           ],
+           [
+            15,
+            15
+           ]
+          ],
+          "lead": [
+           [
+            15,
+            12
+           ]
+          ],
+          "sweepDeg": 90,
+          "relative": "against",
+          "walk": {
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            15,
+            13
+           ],
+           [
+            14,
+            13
+           ],
+           [
+            14,
+            14
+           ],
+           [
+            14,
+            15
+           ],
+           [
+            15,
+            15
+           ]
+          ],
+          "lead": [
+           [
+            15,
+            12
+           ]
+          ],
+          "sweepDeg": 53,
+          "relative": "against",
+          "walk": {
+           "members": 50,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            49
+           ],
+           "firstClean": {
+            "s": 49,
+            "ticks": 115
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            15,
+            15
+           ],
+           [
+            14,
+            15
+           ],
+           [
+            13,
+            15
+           ],
+           [
+            12,
+            15
+           ],
+           [
+            11,
+            15
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": 127,
+          "relative": "against",
+          "walk": {
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            15,
+            15
+           ],
+           [
+            14,
+            15
+           ],
+           [
+            14,
+            14
+           ],
+           [
+            14,
+            13
+           ],
+           [
+            15,
+            13
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": -53,
+          "relative": "with",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 52
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "gates": [],
+  "reported": []
+ },
+ {
+  "level": 54,
+  "rows": [
+   {
+    "level": 54,
+    "axe": {
+     "id": "spinningaxe@128,432",
+     "cx": 136,
+     "cy": 440,
+     "rate": -2,
+     "colortype": 0
+    },
+    "zone": [
+     [
+      7,
+      26
+     ],
+     [
+      8,
+      26
+     ],
+     [
+      9,
+      26
+     ],
+     [
+      7,
+      27
+     ],
+     [
+      9,
+      27
+     ],
+     [
+      7,
+      28
+     ],
+     [
+      8,
+      28
+     ],
+     [
+      9,
+      28
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        6,
+        27
+       ]
+      },
+      "B": {
+       "tile": [
+        8,
+        29
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "blocked-open",
+        "corridors": [
+         {
+          "cells": [
+           [
+            6,
+            27
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            8,
+            29
+           ]
+          ],
+          "lead": [
+           [
+            5,
+            27
+           ]
+          ],
+          "sweepDeg": -90,
+          "relative": "against",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            10,
+            27
+           ],
+           [
+            9,
+            27
+           ],
+           [
+            9,
+            28
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            8,
+            29
+           ]
+          ],
+          "lead": [
+           [
+            11,
+            27
+           ]
+          ],
+          "sweepDeg": 90,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            7,
+            25
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            8,
+            29
+           ]
+          ],
+          "lead": [
+           [
+            6,
+            25
+           ]
+          ],
+          "sweepDeg": -153,
+          "relative": "against",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            9,
+            25
+           ],
+           [
+            9,
+            26
+           ],
+           [
+            9,
+            27
+           ],
+           [
+            9,
+            28
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            8,
+            29
+           ]
+          ],
+          "lead": [
+           [
+            10,
+            25
+           ]
+          ],
+          "sweepDeg": 153,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            6,
+            26
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            8,
+            29
+           ]
+          ],
+          "lead": [
+           [
+            5,
+            26
+           ]
+          ],
+          "sweepDeg": -117,
+          "relative": "against",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            10,
+            26
+           ],
+           [
+            9,
+            26
+           ],
+           [
+            9,
+            27
+           ],
+           [
+            9,
+            28
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            8,
+            29
+           ]
+          ],
+          "lead": [
+           [
+            11,
+            26
+           ]
+          ],
+          "sweepDeg": 117,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            25
+           ],
+           [
+            8,
+            26
+           ],
+           [
+            9,
+            26
+           ],
+           [
+            9,
+            27
+           ],
+           [
+            9,
+            28
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            8,
+            29
+           ]
+          ],
+          "lead": [
+           [
+            8,
+            24
+           ]
+          ],
+          "sweepDeg": 180,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            25
+           ],
+           [
+            8,
+            26
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            8,
+            29
+           ]
+          ],
+          "lead": [
+           [
+            8,
+            24
+           ]
+          ],
+          "sweepDeg": -180,
+          "relative": "against",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "blocked",
+        "corridors": [
+         {
+          "cells": [
+           [
+            8,
+            29
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            9,
+            28
+           ],
+           [
+            9,
+            27
+           ],
+           [
+            10,
+            27
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": -90,
+          "relative": "against",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            29
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            6,
+            27
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": 90,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            29
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            6,
+            26
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": 117,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            29
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            7,
+            25
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": 153,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            29
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            8,
+            26
+           ],
+           [
+            8,
+            25
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": 180,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            29
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            8,
+            26
+           ],
+           [
+            9,
+            26
+           ],
+           [
+            10,
+            26
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": 243,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            29
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            8,
+            26
+           ],
+           [
+            9,
+            26
+           ],
+           [
+            9,
+            25
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": 207,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            8,
+            29
+           ],
+           [
+            8,
+            28
+           ],
+           [
+            7,
+            28
+           ],
+           [
+            7,
+            27
+           ],
+           [
+            7,
+            26
+           ],
+           [
+            8,
+            26
+           ],
+           [
+            9,
+            26
+           ],
+           [
+            9,
+            27
+           ],
+           [
+            10,
+            27
+           ]
+          ],
+          "lead": [],
+          "sweepDeg": 270,
+          "relative": "with",
+          "walk": {
+           "members": 180,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "gates": [],
+  "reported": [
+   {
+    "level": 54,
+    "axe": "spinningaxe@128,432",
+    "transit": "6,27<->8,29",
+    "why": "both directions blocked: not gated"
+   }
+  ]
+ },
+ {
+  "level": 61,
+  "rows": [
+   {
+    "level": 61,
+    "axe": {
+     "id": "spinningaxe@64,144",
+     "cx": 72,
+     "cy": 152,
+     "rate": 5,
+     "colortype": 1
+    },
+    "zone": [
+     [
+      3,
+      8
+     ],
+     [
+      4,
+      8
+     ],
+     [
+      5,
+      8
+     ],
+     [
+      3,
+      9
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      4,
+      10
+     ],
+     [
+      5,
+      10
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        2,
+        8
+       ]
+      },
+      "B": {
+       "tile": [
+        6,
+        8
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            2,
+            8
+           ],
+           [
+            3,
+            8
+           ],
+           [
+            4,
+            8
+           ],
+           [
+            5,
+            8
+           ],
+           [
+            6,
+            8
+           ]
+          ],
+          "lead": [
+           [
+            1,
+            8
+           ]
+          ],
+          "sweepDeg": 127,
+          "relative": "against",
+          "walk": {
+           "members": 72,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            2,
+            8
+           ],
+           [
+            3,
+            8
+           ],
+           [
+            3,
+            9
+           ],
+           [
+            3,
+            10
+           ],
+           [
+            4,
+            10
+           ],
+           [
+            5,
+            10
+           ],
+           [
+            6,
+            10
+           ]
+          ],
+          "lead": [
+           [
+            1,
+            8
+           ]
+          ],
+          "sweepDeg": -180,
+          "relative": "with",
+          "walk": {
+           "members": 17,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            16
+           ],
+           "firstClean": {
+            "s": 16,
+            "ticks": 110
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            6,
+            8
+           ],
+           [
+            5,
+            8
+           ],
+           [
+            4,
+            8
+           ],
+           [
+            3,
+            8
+           ],
+           [
+            2,
+            8
+           ]
+          ],
+          "lead": [
+           [
+            7,
+            8
+           ]
+          ],
+          "sweepDeg": -127,
+          "relative": "with",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 68
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     },
+     {
+      "A": {
+       "tile": [
+        2,
+        8
+       ]
+      },
+      "B": {
+       "tile": [
+        2,
+        10
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            2,
+            8
+           ],
+           [
+            3,
+            8
+           ],
+           [
+            3,
+            9
+           ],
+           [
+            3,
+            10
+           ],
+           [
+            2,
+            10
+           ]
+          ],
+          "lead": [
+           [
+            1,
+            8
+           ]
+          ],
+          "sweepDeg": -53,
+          "relative": "with",
+          "walk": {
+           "members": 17,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            16
+           ],
+           "firstClean": {
+            "s": 16,
+            "ticks": 83
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            2,
+            10
+           ],
+           [
+            3,
+            10
+           ],
+           [
+            3,
+            9
+           ],
+           [
+            3,
+            8
+           ],
+           [
+            2,
+            8
+           ]
+          ],
+          "lead": [
+           [
+            1,
+            10
+           ]
+          ],
+          "sweepDeg": 53,
+          "relative": "against",
+          "walk": {
+           "members": 26,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            25
+           ],
+           "firstClean": {
+            "s": 25,
+            "ticks": 92
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     },
+     {
+      "A": {
+       "tile": [
+        6,
+        10
+       ]
+      },
+      "B": {
+       "tile": [
+        2,
+        10
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            6,
+            10
+           ],
+           [
+            5,
+            10
+           ],
+           [
+            4,
+            10
+           ],
+           [
+            3,
+            10
+           ],
+           [
+            2,
+            10
+           ]
+          ],
+          "lead": [
+           [
+            7,
+            10
+           ]
+          ],
+          "sweepDeg": 127,
+          "relative": "against",
+          "walk": {
+           "members": 72,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            6,
+            8
+           ],
+           [
+            5,
+            8
+           ],
+           [
+            4,
+            8
+           ],
+           [
+            3,
+            8
+           ],
+           [
+            3,
+            9
+           ],
+           [
+            3,
+            10
+           ],
+           [
+            2,
+            10
+           ]
+          ],
+          "lead": [
+           [
+            7,
+            8
+           ]
+          ],
+          "sweepDeg": -180,
+          "relative": "with",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 94
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            2,
+            10
+           ],
+           [
+            3,
+            10
+           ],
+           [
+            4,
+            10
+           ],
+           [
+            5,
+            10
+           ],
+           [
+            6,
+            10
+           ]
+          ],
+          "lead": [
+           [
+            1,
+            10
+           ]
+          ],
+          "sweepDeg": -127,
+          "relative": "with",
+          "walk": {
+           "members": 26,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            25
+           ],
+           "firstClean": {
+            "s": 25,
+            "ticks": 93
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     }
+    ]
+   },
+   {
+    "level": 61,
+    "axe": {
+     "id": "spinningaxe@160,80",
+     "cx": 168,
+     "cy": 88,
+     "rate": 7,
+     "colortype": 1
+    },
+    "zone": [
+     [
+      11,
+      4
+     ],
+     [
+      9,
+      6
+     ],
+     [
+      10,
+      6
+     ],
+     [
+      11,
+      6
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        8,
+        6
+       ]
+      },
+      "B": {
+       "tile": [
+        12,
+        6
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            8,
+            6
+           ],
+           [
+            9,
+            6
+           ],
+           [
+            10,
+            6
+           ],
+           [
+            11,
+            6
+           ],
+           [
+            12,
+            6
+           ]
+          ],
+          "lead": [
+           [
+            7,
+            6
+           ]
+          ],
+          "sweepDeg": -127,
+          "relative": "with",
+          "walk": {
+           "members": 14,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            13
+           ],
+           "firstClean": {
+            "s": 13,
+            "ticks": 81
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "blocked",
+        "corridors": [
+         {
+          "cells": [
+           [
+            12,
+            6
+           ],
+           [
+            11,
+            6
+           ],
+           [
+            10,
+            6
+           ],
+           [
+            9,
+            6
+           ],
+           [
+            8,
+            6
+           ]
+          ],
+          "lead": [
+           [
+            13,
+            6
+           ]
+          ],
+          "sweepDeg": 127,
+          "relative": "against",
+          "walk": {
+           "members": 51,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         }
+        ],
+        "dash": {
+         "clean": true,
+         "members": [
+          {
+           "corridor": [
+            12,
+            6
+           ],
+           "every": 8,
+           "members": 39,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            38
+           ],
+           "firstClean": {
+            "s": 38,
+            "ticks": 79
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "gates": [
+   {
+    "tile": [
+     11,
+     6
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@160,80",
+    "transit": "8,6<->12,6 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     10,
+     6
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@160,80",
+    "transit": "8,6<->12,6 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     9,
+     6
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@160,80",
+    "transit": "8,6<->12,6 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     8,
+     6
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@160,80",
+    "transit": "8,6<->12,6 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   }
+  ],
+  "reported": []
+ },
+ {
+  "level": 63,
+  "rows": [
+   {
+    "level": 63,
+    "axe": {
+     "id": "spinningaxe@128,80",
+     "cx": 136,
+     "cy": 88,
+     "rate": 5,
+     "colortype": 0
+    },
+    "zone": [
+     [
+      7,
+      6
+     ],
+     [
+      9,
+      6
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        6,
+        6
+       ]
+      },
+      "B": {
+       "tile": [
+        7,
+        7
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "blocked",
+        "corridors": [
+         {
+          "cells": [
+           [
+            6,
+            6
+           ],
+           [
+            7,
+            6
+           ],
+           [
+            7,
+            7
+           ]
+          ],
+          "lead": [
+           [
+            5,
+            6
+           ]
+          ],
+          "sweepDeg": -37,
+          "relative": "with",
+          "walk": {
+           "members": 72,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "blocked",
+        "corridors": [
+         {
+          "cells": [
+           [
+            7,
+            7
+           ],
+           [
+            7,
+            6
+           ],
+           [
+            6,
+            6
+           ]
+          ],
+          "lead": [
+           [
+            7,
+            8
+           ]
+          ],
+          "sweepDeg": 37,
+          "relative": "against",
+          "walk": {
+           "members": 72,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     },
+     {
+      "A": {
+       "tile": [
+        10,
+        6
+       ]
+      },
+      "B": {
+       "tile": [
+        9,
+        7
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            10,
+            6
+           ],
+           [
+            9,
+            6
+           ],
+           [
+            9,
+            7
+           ]
+          ],
+          "lead": [
+           [
+            11,
+            6
+           ]
+          ],
+          "sweepDeg": 37,
+          "relative": "against",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 41
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            9,
+            7
+           ],
+           [
+            9,
+            6
+           ],
+           [
+            10,
+            6
+           ]
+          ],
+          "lead": [
+           [
+            9,
+            8
+           ]
+          ],
+          "sweepDeg": -37,
+          "relative": "with",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 41
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "gates": [],
+  "reported": [
+   {
+    "level": 63,
+    "axe": "spinningaxe@128,80",
+    "transit": "6,6<->7,7",
+    "why": "both directions blocked: not gated"
+   }
+  ]
+ },
+ {
+  "level": 71,
+  "rows": [
+   {
+    "level": 71,
+    "axe": {
+     "id": "spinningaxe@256,144",
+     "cx": 264,
+     "cy": 152,
+     "rate": 7,
+     "colortype": 1
+    },
+    "zone": [
+     [
+      17,
+      8
+     ],
+     [
+      17,
+      9
+     ],
+     [
+      16,
+      10
+     ],
+     [
+      17,
+      10
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        17,
+        11
+       ]
+      },
+      "B": {
+       "tile": [
+        18,
+        8
+       ]
+      },
+      "bypass": [
+       "hasDarkSuit"
+      ],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            17,
+            11
+           ],
+           [
+            17,
+            10
+           ],
+           [
+            17,
+            9
+           ],
+           [
+            17,
+            8
+           ],
+           [
+            18,
+            8
+           ]
+          ],
+          "lead": [
+           [
+            18,
+            11
+           ]
+          ],
+          "sweepDeg": -90,
+          "relative": "with",
+          "walk": {
+           "members": 28,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            27
+           ],
+           "firstClean": {
+            "s": 27,
+            "ticks": 92
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "blocked",
+        "corridors": [
+         {
+          "cells": [
+           [
+            17,
+            7
+           ],
+           [
+            17,
+            8
+           ],
+           [
+            17,
+            9
+           ],
+           [
+            17,
+            10
+           ],
+           [
+            17,
+            11
+           ]
+          ],
+          "lead": [
+           [
+            18,
+            7
+           ]
+          ],
+          "sweepDeg": 127,
+          "relative": "against",
+          "walk": {
+           "members": 51,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            18,
+            8
+           ],
+           [
+            17,
+            8
+           ],
+           [
+            17,
+            9
+           ],
+           [
+            17,
+            10
+           ],
+           [
+            17,
+            11
+           ]
+          ],
+          "lead": [
+           [
+            18,
+            7
+           ]
+          ],
+          "sweepDeg": 90,
+          "relative": "against",
+          "walk": {
+           "members": 51,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            17,
+            7
+           ],
+           [
+            17,
+            8
+           ],
+           [
+            17,
+            9
+           ],
+           [
+            17,
+            10
+           ],
+           [
+            16,
+            10
+           ],
+           [
+            16,
+            11
+           ]
+          ],
+          "lead": [
+           [
+            18,
+            7
+           ]
+          ],
+          "sweepDeg": 153,
+          "relative": "against",
+          "walk": {
+           "members": 51,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            18,
+            8
+           ],
+           [
+            17,
+            8
+           ],
+           [
+            17,
+            9
+           ],
+           [
+            17,
+            10
+           ],
+           [
+            16,
+            10
+           ],
+           [
+            16,
+            11
+           ]
+          ],
+          "lead": [
+           [
+            18,
+            7
+           ]
+          ],
+          "sweepDeg": 117,
+          "relative": "against",
+          "walk": {
+           "members": 51,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         }
+        ],
+        "dash": {
+         "clean": true,
+         "members": [
+          {
+           "corridor": [
+            17,
+            7
+           ],
+           "every": 8,
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 33
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "gates": [
+   {
+    "tile": [
+     17,
+     8
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     9
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     10
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     11
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     8
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     9
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     10
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     11
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     8
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     9
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     10
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     16,
+     10
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     16,
+     11
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     8
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     9
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     17,
+     10
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     16,
+     10
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   },
+   {
+    "tile": [
+     16,
+     11
+    ],
+    "dir": "S",
+    "axe": "spinningaxe@256,144",
+    "transit": "17,11<->18,8 B->A",
+    "cost": {
+     "any": [
+      {
+       "flag": "hasSword"
+      },
+      {
+       "flag": "hasGhostSword"
+      }
+     ]
+    }
+   }
+  ],
+  "reported": []
+ },
+ {
+  "level": 75,
+  "rows": [
+   {
+    "level": 75,
+    "axe": {
+     "id": "spinningaxe@80,144",
+     "cx": 88,
+     "cy": 152,
+     "rate": -6,
+     "colortype": 1
+    },
+    "zone": [
+     [
+      4,
+      8
+     ],
+     [
+      5,
+      8
+     ],
+     [
+      6,
+      8
+     ],
+     [
+      6,
+      9
+     ],
+     [
+      4,
+      10
+     ],
+     [
+      5,
+      10
+     ],
+     [
+      6,
+      10
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        3,
+        8
+       ]
+      },
+      "B": {
+       "tile": [
+        5,
+        11
+       ]
+      },
+      "bypass": [
+       "hasDarkSuit"
+      ],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            3,
+            8
+           ],
+           [
+            4,
+            8
+           ],
+           [
+            5,
+            8
+           ],
+           [
+            6,
+            8
+           ],
+           [
+            6,
+            9
+           ],
+           [
+            6,
+            10
+           ],
+           [
+            5,
+            10
+           ],
+           [
+            5,
+            11
+           ]
+          ],
+          "lead": [
+           [
+            3,
+            7
+           ]
+          ],
+          "sweepDeg": 243,
+          "relative": "with",
+          "walk": {
+           "members": 20,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            19
+           ],
+           "firstClean": {
+            "s": 19,
+            "ticks": 125
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "blocked",
+        "corridors": [
+         {
+          "cells": [
+           [
+            5,
+            11
+           ],
+           [
+            5,
+            10
+           ],
+           [
+            6,
+            10
+           ],
+           [
+            6,
+            9
+           ],
+           [
+            6,
+            8
+           ],
+           [
+            5,
+            8
+           ],
+           [
+            4,
+            8
+           ],
+           [
+            3,
+            8
+           ]
+          ],
+          "lead": [
+           [
+            3,
+            11
+           ],
+           [
+            4,
+            11
+           ]
+          ],
+          "sweepDeg": -243,
+          "relative": "against",
+          "walk": {
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            4,
+            11
+           ],
+           [
+            4,
+            10
+           ],
+           [
+            5,
+            10
+           ],
+           [
+            6,
+            10
+           ],
+           [
+            6,
+            9
+           ],
+           [
+            6,
+            8
+           ],
+           [
+            5,
+            8
+           ],
+           [
+            4,
+            8
+           ],
+           [
+            3,
+            8
+           ]
+          ],
+          "lead": [
+           [
+            3,
+            11
+           ]
+          ],
+          "sweepDeg": -270,
+          "relative": "against",
+          "walk": {
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         }
+        ],
+        "dash": {
+         "clean": false,
+         "members": [
+          {
+           "corridor": [
+            5,
+            11
+           ],
+           "every": 8,
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          },
+          {
+           "corridor": [
+            5,
+            11
+           ],
+           "every": 12,
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          },
+          {
+           "corridor": [
+            5,
+            11
+           ],
+           "every": 20,
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          },
+          {
+           "corridor": [
+            4,
+            11
+           ],
+           "every": 8,
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          },
+          {
+           "corridor": [
+            4,
+            11
+           ],
+           "every": 12,
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          },
+          {
+           "corridor": [
+            4,
+            11
+           ],
+           "every": 20,
+           "members": 60,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "gates": [
+   {
+    "tile": [
+     5,
+     10
+    ],
+    "dir": "N",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     6,
+     10
+    ],
+    "dir": "E",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     6,
+     9
+    ],
+    "dir": "N",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     6,
+     8
+    ],
+    "dir": "N",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     5,
+     8
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     4,
+     8
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     3,
+     8
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     4,
+     10
+    ],
+    "dir": "N",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     5,
+     10
+    ],
+    "dir": "E",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     6,
+     10
+    ],
+    "dir": "E",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     6,
+     9
+    ],
+    "dir": "N",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     6,
+     8
+    ],
+    "dir": "N",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     5,
+     8
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     4,
+     8
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   },
+   {
+    "tile": [
+     3,
+     8
+    ],
+    "dir": "W",
+    "axe": "spinningaxe@80,144",
+    "transit": "3,8<->5,11 B->A",
+    "cost": null
+   }
+  ],
+  "reported": []
+ },
+ {
+  "level": 98,
+  "rows": [
+   {
+    "level": 98,
+    "axe": {
+     "id": "spinningaxe@96,64",
+     "cx": 104,
+     "cy": 72,
+     "rate": 4,
+     "colortype": 1
+    },
+    "zone": [
+     [
+      6,
+      3
+     ],
+     [
+      7,
+      3
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      7,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      5
+     ],
+     [
+      7,
+      5
+     ]
+    ],
+    "transits": []
+   },
+   {
+    "level": 98,
+    "axe": {
+     "id": "spinningaxe@128,64",
+     "cx": 136,
+     "cy": 72,
+     "rate": -2,
+     "colortype": 0
+    },
+    "zone": [
+     [
+      7,
+      3
+     ],
+     [
+      8,
+      3
+     ],
+     [
+      7,
+      4
+     ],
+     [
+      9,
+      4
+     ],
+     [
+      7,
+      5
+     ],
+     [
+      8,
+      5
+     ],
+     [
+      9,
+      5
+     ]
+    ],
+    "transits": []
+   }
+  ],
+  "gates": [],
+  "reported": []
+ },
+ {
+  "level": 101,
+  "rows": [
+   {
+    "level": 101,
+    "axe": {
+     "id": "spinningaxe@80,224",
+     "cx": 88,
+     "cy": 232,
+     "rate": -5,
+     "colortype": 0
+    },
+    "zone": [
+     [
+      4,
+      13
+     ],
+     [
+      5,
+      13
+     ],
+     [
+      6,
+      13
+     ],
+     [
+      4,
+      14
+     ],
+     [
+      6,
+      14
+     ],
+     [
+      4,
+      15
+     ],
+     [
+      5,
+      15
+     ],
+     [
+      6,
+      15
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        6,
+        12
+       ]
+      },
+      "B": {
+       "tile": [
+        4,
+        12
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            6,
+            12
+           ],
+           [
+            6,
+            13
+           ],
+           [
+            5,
+            13
+           ],
+           [
+            4,
+            13
+           ],
+           [
+            4,
+            12
+           ]
+          ],
+          "lead": [
+           [
+            6,
+            11
+           ]
+          ],
+          "sweepDeg": -53,
+          "relative": "against",
+          "walk": {
+           "members": 45,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            44
+           ],
+           "firstClean": {
+            "s": 44,
+            "ticks": 111
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            4,
+            12
+           ],
+           [
+            4,
+            13
+           ],
+           [
+            5,
+            13
+           ],
+           [
+            6,
+            13
+           ],
+           [
+            6,
+            12
+           ]
+          ],
+          "lead": [
+           [
+            4,
+            11
+           ]
+          ],
+          "sweepDeg": 53,
+          "relative": "with",
+          "walk": {
+           "members": 33,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            32
+           ],
+           "firstClean": {
+            "s": 32,
+            "ticks": 99
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     },
+     {
+      "A": {
+       "tile": [
+        6,
+        12
+       ]
+      },
+      "B": {
+       "tile": [
+        7,
+        15
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            6,
+            12
+           ],
+           [
+            6,
+            13
+           ],
+           [
+            6,
+            14
+           ],
+           [
+            6,
+            15
+           ],
+           [
+            7,
+            15
+           ]
+          ],
+          "lead": [
+           [
+            6,
+            11
+           ]
+          ],
+          "sweepDeg": 90,
+          "relative": "with",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 67
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            7,
+            15
+           ],
+           [
+            6,
+            15
+           ],
+           [
+            6,
+            14
+           ],
+           [
+            6,
+            13
+           ],
+           [
+            6,
+            12
+           ]
+          ],
+          "lead": [
+           [
+            8,
+            15
+           ]
+          ],
+          "sweepDeg": -90,
+          "relative": "against",
+          "walk": {
+           "members": 72,
+           "crossed": 0,
+           "clean": 0,
+           "cleanStalls": []
+          }
+         },
+         {
+          "cells": [
+           [
+            7,
+            15
+           ],
+           [
+            6,
+            15
+           ],
+           [
+            5,
+            15
+           ],
+           [
+            4,
+            15
+           ],
+           [
+            4,
+            14
+           ],
+           [
+            4,
+            13
+           ],
+           [
+            5,
+            13
+           ],
+           [
+            6,
+            13
+           ],
+           [
+            6,
+            12
+           ]
+          ],
+          "lead": [
+           [
+            8,
+            15
+           ]
+          ],
+          "sweepDeg": 270,
+          "relative": "with",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 121
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     },
+     {
+      "A": {
+       "tile": [
+        4,
+        12
+       ]
+      },
+      "B": {
+       "tile": [
+        7,
+        15
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            4,
+            12
+           ],
+           [
+            4,
+            13
+           ],
+           [
+            5,
+            13
+           ],
+           [
+            6,
+            13
+           ],
+           [
+            6,
+            14
+           ],
+           [
+            6,
+            15
+           ],
+           [
+            7,
+            15
+           ]
+          ],
+          "lead": [
+           [
+            4,
+            11
+           ]
+          ],
+          "sweepDeg": 143,
+          "relative": "with",
+          "walk": {
+           "members": 33,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            32
+           ],
+           "firstClean": {
+            "s": 32,
+            "ticks": 126
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            7,
+            15
+           ],
+           [
+            6,
+            15
+           ],
+           [
+            5,
+            15
+           ],
+           [
+            4,
+            15
+           ],
+           [
+            4,
+            14
+           ],
+           [
+            4,
+            13
+           ],
+           [
+            4,
+            12
+           ]
+          ],
+          "lead": [
+           [
+            8,
+            15
+           ]
+          ],
+          "sweepDeg": 217,
+          "relative": "with",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 94
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "gates": [],
+  "reported": []
+ },
+ {
+  "level": 103,
+  "rows": [
+   {
+    "level": 103,
+    "axe": {
+     "id": "spinningaxe@112,144",
+     "cx": 120,
+     "cy": 152,
+     "rate": 5,
+     "colortype": 0
+    },
+    "zone": [
+     [
+      6,
+      8
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      8
+     ],
+     [
+      6,
+      9
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      6,
+      10
+     ],
+     [
+      7,
+      10
+     ],
+     [
+      8,
+      10
+     ]
+    ],
+    "transits": [
+     {
+      "A": {
+       "tile": [
+        8,
+        7
+       ]
+      },
+      "B": {
+       "tile": [
+        6,
+        11
+       ]
+      },
+      "bypass": [],
+      "dirs": {
+       "A->B": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            8,
+            7
+           ],
+           [
+            8,
+            8
+           ],
+           [
+            7,
+            8
+           ],
+           [
+            6,
+            8
+           ],
+           [
+            6,
+            9
+           ],
+           [
+            6,
+            10
+           ],
+           [
+            6,
+            11
+           ]
+          ],
+          "lead": [
+           [
+            8,
+            6
+           ]
+          ],
+          "sweepDeg": -180,
+          "relative": "with",
+          "walk": {
+           "members": 1,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            0
+           ],
+           "firstClean": {
+            "s": 0,
+            "ticks": 94
+           }
+          }
+         }
+        ],
+        "dash": null
+       },
+       "B->A": {
+        "verdict": "passable",
+        "corridors": [
+         {
+          "cells": [
+           [
+            6,
+            11
+           ],
+           [
+            6,
+            10
+           ],
+           [
+            7,
+            10
+           ],
+           [
+            8,
+            10
+           ],
+           [
+            8,
+            9
+           ],
+           [
+            8,
+            8
+           ],
+           [
+            8,
+            7
+           ]
+          ],
+          "lead": [
+           [
+            6,
+            12
+           ]
+          ],
+          "sweepDeg": -180,
+          "relative": "with",
+          "walk": {
+           "members": 35,
+           "crossed": 1,
+           "clean": 1,
+           "cleanStalls": [
+            34
+           ],
+           "firstClean": {
+            "s": 34,
+            "ticks": 128
+           }
+          }
+         }
+        ],
+        "dash": null
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "gates": [],
+  "reported": []
+ }
+]
