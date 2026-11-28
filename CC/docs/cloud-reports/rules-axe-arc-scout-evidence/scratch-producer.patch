@@ -1,0 +1,43 @@
+--- scripts/procgen/make-seedling-playthrough-rules.mjs	2026-11-23 22:00:57.256445698 +0000
++++ scripts/procgen/_scratch_axe_rules.mjs	2026-11-28 16:00:17.240886550 +0000
+@@ -54,9 +54,8 @@
+ 
+ const ATLAS_DIR = path.join(repoRoot, 'frontend/modules/flashPanel/atlases');
+ const MAP_FILE = path.join(ATLAS_DIR, 'seedling-map.json');
+-const ATLAS_OUT = path.join(ATLAS_DIR, 'seedling-playthrough.json');
+-const PRESET_OUT = path.join(repoRoot,
+-    'frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json');
++const ATLAS_OUT = '/tmp/claude-0/axe-scratch/seedling-playthrough.json';
++const PRESET_OUT = '/tmp/claude-0/axe-scratch/AP_1_rules.json';
+ const GAME_NAME = 'Seedling Playthrough';
+ 
+ const { AtlasSession } = await imp('frontend/modules/regionMarkingTool/atlasSession.js');
+@@ -111,7 +110,7 @@
+ const { pitChainsFromCensus } = await import('./seedlingPitChains.js');
+ // ⛓⛓ THE DERIVED-RULE OVERRIDE (session tile-rules-automation-r-a3): the committed table the maze derivation emits (on CI)
+ // overrides the composed rule on every element it holds, in the atlas and in AP_1 (`seedlingDerivedRuleTable.js`).
+-const TBL = await import('./seedlingDerivedRuleTable.js');
++const TBL = await import('./_scratch_axe_table.js');
+ const { apExitNamesByEndpoint } = await imp('frontend/modules/procgenPipeline/entranceRandomizationReach.js');
+ const DERIVED_TABLE = TBL.readDerivedRuleTable();
+ const { PUSHABLE_KINDS, blockCrossingCost, pulserShoveTarget, activatorReachCost, hitAwayStances } = await imp('frontend/modules/flashPanel/seedlingBlockPaths.js');
+@@ -559,7 +558,9 @@
+     if (gate === null) return base;
+     return { ...base, cells: base.cells.map((c) => (c.kind === 'gated' && gateKeyOf(c) === gate ? { ...c, kind: 'open', conditions: [] } : c)) };
+ };
+-const baseGridFor = (level, { directionalLocks = DIRECTIONAL_LOCKS, arrivals = true, encounter = true, guards = true } = {}) => {
++const AXE_ARC = await import(path.join(repoRoot, 'CC/docs/cloud-reports/rules-axe-arc-scout-evidence/tools/axe-arc-gates.mjs'));
++const baseGridFor = (level, o) => AXE_ARC.stampAxeArcGates(level, baseGridFor0(level, o));
++const baseGridFor0 = (level, { directionalLocks = DIRECTIONAL_LOCKS, arrivals = true, encounter = true, guards = true } = {}) => {
+     const grid = rawBaseGridFor(level, { directionalLocks, arrivals });
+     const stamped = encounter ? stampEncounterLocks(level, grid) : grid;
+     // ⛓⛓ rules-lavatrap-neck: RULE T's gates price the PLAYER's walk. They are left off (`guards: false`) where a census
+@@ -3346,7 +3347,7 @@
+     return { rules, report, layer, landingGates, ropes, override, disagrees, uncharged, stray, strayRockEvents, rulesText };
+ }
+ 
+-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
++if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { main(); console.log("SCRATCH table rows skipped:", JSON.stringify(globalThis.__axeSkipped ?? [])); }
+ 
+ function main() {
+     const check = process.argv.includes('--check');

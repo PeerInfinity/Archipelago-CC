@@ -1,0 +1,9154 @@
+[
+ {
+  "level": 48,
+  "axe": {
+   "id": "spinningaxe@208,224",
+   "cx": 216,
+   "cy": 232,
+   "rate": 6,
+   "colortype": 0
+  },
+  "zone": [
+   [
+    12,
+    13
+   ],
+   [
+    13,
+    13
+   ],
+   [
+    14,
+    13
+   ],
+   [
+    12,
+    14
+   ],
+   [
+    14,
+    14
+   ],
+   [
+    12,
+    15
+   ],
+   [
+    13,
+    15
+   ],
+   [
+    14,
+    15
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 2,
+     "region": "r2c10",
+     "tile": [
+      14,
+      12
+     ]
+    },
+    "B": {
+     "comp": 5,
+     "region": "r2c10",
+     "tile": [
+      15,
+      15
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          14,
+          12
+         ],
+         [
+          14,
+          13
+         ],
+         [
+          14,
+          14
+         ],
+         [
+          14,
+          15
+         ],
+         [
+          15,
+          15
+         ]
+        ],
+        "lead": [
+         [
+          15,
+          12
+         ]
+        ],
+        "sweepDeg": 90,
+        "relative": "against",
+        "members": 60,
+        "crossed": 58,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 53,
+         "source": "spinningaxe",
+         "id": "spinningaxe@208,224"
+        }
+       },
+       {
+        "cells": [
+         [
+          11,
+          15
+         ],
+         [
+          12,
+          15
+         ],
+         [
+          13,
+          15
+         ],
+         [
+          14,
+          15
+         ],
+         [
+          15,
+          15
+         ]
+        ],
+        "lead": [
+         [
+          10,
+          15
+         ]
+        ],
+        "sweepDeg": -127,
+        "relative": "with",
+        "members": 60,
+        "crossed": 60,
+        "clean": 24,
+        "axeClean": 24,
+        "refused": 0,
+        "cleanStalls": [
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38
+        ],
+        "axeCleanStalls": [
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38
+        ],
+        "firstClean": {
+         "s": 15,
+         "ticks": 93,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l48-10_15-to-15_15-s15",
+          "boot": {
+           "level": 48,
+           "x": 160,
+           "y": 240
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 93,
+          "inputs": [
+           {
+            "key": "right",
+            "from": 15,
+            "to": 93
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 37,
+         "source": "spinningaxe",
+         "id": "spinningaxe@208,224"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         14,
+         12
+        ],
+        [
+         14,
+         13
+        ]
+       ],
+       [
+        [
+         14,
+         13
+        ],
+        [
+         14,
+         14
+        ]
+       ],
+       [
+        [
+         14,
+         14
+        ],
+        [
+         14,
+         15
+        ]
+       ],
+       [
+        [
+         14,
+         15
+        ],
+        [
+         15,
+         15
+        ]
+       ]
+      ]
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          15,
+          15
+         ],
+         [
+          14,
+          15
+         ],
+         [
+          13,
+          15
+         ],
+         [
+          12,
+          15
+         ],
+         [
+          11,
+          15
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": 127,
+        "relative": "against",
+        "members": 60,
+        "crossed": 60,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 39,
+         "source": "spinningaxe",
+         "id": "spinningaxe@208,224"
+        }
+       },
+       {
+        "cells": [
+         [
+          15,
+          15
+         ],
+         [
+          14,
+          15
+         ],
+         [
+          14,
+          14
+         ],
+         [
+          14,
+          13
+         ],
+         [
+          15,
+          13
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": -53,
+        "relative": "with",
+        "members": 60,
+        "crossed": 57,
+        "clean": 22,
+        "axeClean": 22,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 52,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l48-15_15-to-15_13-s0",
+          "boot": {
+           "level": 48,
+           "x": 240,
+           "y": 240
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 52,
+          "inputs": [
+           {
+            "key": "left",
+            "from": 0,
+            "to": 14
+           },
+           {
+            "key": "up",
+            "from": 13,
+            "to": 39
+           },
+           {
+            "key": "right",
+            "from": 15,
+            "to": 18
+           },
+           {
+            "key": "left",
+            "from": 20,
+            "to": 22
+           },
+           {
+            "key": "right",
+            "from": 25,
+            "to": 26
+           },
+           {
+            "key": "right",
+            "from": 39,
+            "to": 52
+           },
+           {
+            "key": "down",
+            "from": 41,
+            "to": 44
+           },
+           {
+            "key": "up",
+            "from": 45,
+            "to": 47
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 64,
+         "source": "spinningaxe",
+         "id": "spinningaxe@208,224"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         15,
+         15
+        ],
+        [
+         14,
+         15
+        ]
+       ],
+       [
+        [
+         14,
+         15
+        ],
+        [
+         13,
+         15
+        ]
+       ],
+       [
+        [
+         13,
+         15
+        ],
+        [
+         12,
+         15
+        ]
+       ],
+       [
+        [
+         12,
+         15
+        ],
+        [
+         11,
+         15
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "level": 54,
+  "axe": {
+   "id": "spinningaxe@128,432",
+   "cx": 136,
+   "cy": 440,
+   "rate": -2,
+   "colortype": 0
+  },
+  "zone": [
+   [
+    7,
+    26
+   ],
+   [
+    8,
+    26
+   ],
+   [
+    9,
+    26
+   ],
+   [
+    7,
+    27
+   ],
+   [
+    9,
+    27
+   ],
+   [
+    7,
+    28
+   ],
+   [
+    8,
+    28
+   ],
+   [
+    9,
+    28
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 0,
+     "region": null,
+     "tile": [
+      6,
+      27
+     ]
+    },
+    "B": {
+     "comp": 3,
+     "region": null,
+     "tile": [
+      8,
+      29
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "blocked-open",
+      "corridors": [
+       {
+        "cells": [
+         [
+          6,
+          27
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          8,
+          29
+         ]
+        ],
+        "lead": [
+         [
+          5,
+          27
+         ]
+        ],
+        "sweepDeg": -90,
+        "relative": "against",
+        "members": 180,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 71,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          10,
+          27
+         ],
+         [
+          9,
+          27
+         ],
+         [
+          9,
+          28
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          8,
+          29
+         ]
+        ],
+        "lead": [
+         [
+          11,
+          27
+         ]
+        ],
+        "sweepDeg": 90,
+        "relative": "with",
+        "members": 180,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 201,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          7,
+          25
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          8,
+          29
+         ]
+        ],
+        "lead": [
+         [
+          6,
+          25
+         ]
+        ],
+        "sweepDeg": -153,
+        "relative": "against",
+        "members": 180,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 86,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          6,
+          26
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          8,
+          29
+         ]
+        ],
+        "lead": [
+         [
+          5,
+          26
+         ]
+        ],
+        "sweepDeg": -117,
+        "relative": "against",
+        "members": 180,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 86,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          9,
+          25
+         ],
+         [
+          9,
+          26
+         ],
+         [
+          9,
+          27
+         ],
+         [
+          9,
+          28
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          8,
+          29
+         ]
+        ],
+        "lead": [
+         [
+          10,
+          25
+         ]
+        ],
+        "sweepDeg": 153,
+        "relative": "with",
+        "members": 180,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 219,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          10,
+          26
+         ],
+         [
+          9,
+          26
+         ],
+         [
+          9,
+          27
+         ],
+         [
+          9,
+          28
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          8,
+          29
+         ]
+        ],
+        "lead": [
+         [
+          11,
+          26
+         ]
+        ],
+        "sweepDeg": 117,
+        "relative": "with",
+        "members": 180,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 219,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          8,
+          25
+         ],
+         [
+          8,
+          26
+         ],
+         [
+          9,
+          26
+         ],
+         [
+          9,
+          27
+         ],
+         [
+          9,
+          28
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          8,
+          29
+         ]
+        ],
+        "lead": [
+         [
+          8,
+          24
+         ]
+        ],
+        "sweepDeg": 180,
+        "relative": "with",
+        "members": 180,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 158,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          7,
+          25
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          8,
+          26
+         ],
+         [
+          9,
+          26
+         ],
+         [
+          9,
+          27
+         ],
+         [
+          9,
+          28
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          8,
+          29
+         ]
+        ],
+        "lead": [
+         [
+          6,
+          25
+         ]
+        ],
+        "sweepDeg": 207,
+        "relative": "with",
+        "members": 180,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 198,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         6,
+         27
+        ],
+        [
+         7,
+         27
+        ]
+       ],
+       [
+        [
+         7,
+         27
+        ],
+        [
+         7,
+         28
+        ]
+       ],
+       [
+        [
+         7,
+         28
+        ],
+        [
+         8,
+         28
+        ]
+       ],
+       [
+        [
+         8,
+         28
+        ],
+        [
+         8,
+         29
+        ]
+       ],
+       [
+        [
+         10,
+         27
+        ],
+        [
+         9,
+         27
+        ]
+       ],
+       [
+        [
+         9,
+         27
+        ],
+        [
+         9,
+         28
+        ]
+       ],
+       [
+        [
+         9,
+         28
+        ],
+        [
+         8,
+         28
+        ]
+       ],
+       [
+        [
+         7,
+         25
+        ],
+        [
+         7,
+         26
+        ]
+       ],
+       [
+        [
+         7,
+         26
+        ],
+        [
+         7,
+         27
+        ]
+       ],
+       [
+        [
+         6,
+         26
+        ],
+        [
+         7,
+         26
+        ]
+       ],
+       [
+        [
+         9,
+         25
+        ],
+        [
+         9,
+         26
+        ]
+       ],
+       [
+        [
+         9,
+         26
+        ],
+        [
+         9,
+         27
+        ]
+       ],
+       [
+        [
+         10,
+         26
+        ],
+        [
+         9,
+         26
+        ]
+       ],
+       [
+        [
+         8,
+         25
+        ],
+        [
+         8,
+         26
+        ]
+       ],
+       [
+        [
+         8,
+         26
+        ],
+        [
+         9,
+         26
+        ]
+       ],
+       [
+        [
+         7,
+         26
+        ],
+        [
+         8,
+         26
+        ]
+       ]
+      ]
+     },
+     "B->A": {
+      "verdict": "blocked",
+      "corridors": [
+       {
+        "cells": [
+         [
+          8,
+          29
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          9,
+          28
+         ],
+         [
+          9,
+          27
+         ],
+         [
+          10,
+          27
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": -90,
+        "relative": "against",
+        "members": 180,
+        "crossed": 30,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 34,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          8,
+          29
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          6,
+          27
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": 90,
+        "relative": "with",
+        "members": 180,
+        "crossed": 180,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 74,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          8,
+          29
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          6,
+          26
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": 117,
+        "relative": "with",
+        "members": 180,
+        "crossed": 180,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 74,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          8,
+          29
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          7,
+          25
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": 153,
+        "relative": "with",
+        "members": 180,
+        "crossed": 180,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 74,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          8,
+          29
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          8,
+          26
+         ],
+         [
+          8,
+          25
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": 180,
+        "relative": "with",
+        "members": 180,
+        "crossed": 180,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 74,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          8,
+          29
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          8,
+          26
+         ],
+         [
+          9,
+          26
+         ],
+         [
+          10,
+          26
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": 243,
+        "relative": "with",
+        "members": 180,
+        "crossed": 126,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 74,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          8,
+          29
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          8,
+          26
+         ],
+         [
+          9,
+          26
+         ],
+         [
+          9,
+          25
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": 207,
+        "relative": "with",
+        "members": 180,
+        "crossed": 116,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 74,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       },
+       {
+        "cells": [
+         [
+          8,
+          29
+         ],
+         [
+          8,
+          28
+         ],
+         [
+          7,
+          28
+         ],
+         [
+          7,
+          27
+         ],
+         [
+          7,
+          26
+         ],
+         [
+          8,
+          26
+         ],
+         [
+          9,
+          26
+         ],
+         [
+          9,
+          27
+         ],
+         [
+          10,
+          27
+         ]
+        ],
+        "lead": [],
+        "sweepDeg": 270,
+        "relative": "with",
+        "members": 180,
+        "crossed": 48,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 74,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,432"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         8,
+         29
+        ],
+        [
+         8,
+         28
+        ]
+       ],
+       [
+        [
+         8,
+         28
+        ],
+        [
+         9,
+         28
+        ]
+       ],
+       [
+        [
+         9,
+         28
+        ],
+        [
+         9,
+         27
+        ]
+       ],
+       [
+        [
+         9,
+         27
+        ],
+        [
+         10,
+         27
+        ]
+       ],
+       [
+        [
+         8,
+         28
+        ],
+        [
+         7,
+         28
+        ]
+       ],
+       [
+        [
+         7,
+         28
+        ],
+        [
+         7,
+         27
+        ]
+       ],
+       [
+        [
+         7,
+         27
+        ],
+        [
+         6,
+         27
+        ]
+       ],
+       [
+        [
+         7,
+         27
+        ],
+        [
+         7,
+         26
+        ]
+       ],
+       [
+        [
+         7,
+         26
+        ],
+        [
+         6,
+         26
+        ]
+       ],
+       [
+        [
+         7,
+         26
+        ],
+        [
+         7,
+         25
+        ]
+       ],
+       [
+        [
+         7,
+         26
+        ],
+        [
+         8,
+         26
+        ]
+       ],
+       [
+        [
+         8,
+         26
+        ],
+        [
+         8,
+         25
+        ]
+       ],
+       [
+        [
+         8,
+         26
+        ],
+        [
+         9,
+         26
+        ]
+       ],
+       [
+        [
+         9,
+         26
+        ],
+        [
+         10,
+         26
+        ]
+       ],
+       [
+        [
+         9,
+         26
+        ],
+        [
+         9,
+         25
+        ]
+       ],
+       [
+        [
+         9,
+         26
+        ],
+        [
+         9,
+         27
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "level": 61,
+  "axe": {
+   "id": "spinningaxe@64,144",
+   "cx": 72,
+   "cy": 152,
+   "rate": 5,
+   "colortype": 1
+  },
+  "zone": [
+   [
+    3,
+    8
+   ],
+   [
+    4,
+    8
+   ],
+   [
+    5,
+    8
+   ],
+   [
+    3,
+    9
+   ],
+   [
+    3,
+    10
+   ],
+   [
+    4,
+    10
+   ],
+   [
+    5,
+    10
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 1,
+     "region": "r0c7",
+     "tile": [
+      2,
+      8
+     ]
+    },
+    "B": {
+     "comp": 5,
+     "region": "r0c7",
+     "tile": [
+      2,
+      10
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          2,
+          8
+         ],
+         [
+          3,
+          8
+         ],
+         [
+          3,
+          9
+         ],
+         [
+          3,
+          10
+         ],
+         [
+          2,
+          10
+         ]
+        ],
+        "lead": [
+         [
+          1,
+          8
+         ]
+        ],
+        "sweepDeg": -53,
+        "relative": "with",
+        "members": 72,
+        "crossed": 36,
+        "clean": 35,
+        "axeClean": 35,
+        "refused": 0,
+        "cleanStalls": [
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50
+        ],
+        "axeCleanStalls": [
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50
+        ],
+        "firstClean": {
+         "s": 16,
+         "ticks": 83,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l61-1_8-to-2_10-s16",
+          "boot": {
+           "level": 61,
+           "x": 16,
+           "y": 128
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 83,
+          "inputs": [
+           {
+            "key": "right",
+            "from": 16,
+            "to": 43
+           },
+           {
+            "key": "down",
+            "from": 43,
+            "to": 70
+           },
+           {
+            "key": "left",
+            "from": 45,
+            "to": 48
+           },
+           {
+            "key": "right",
+            "from": 49,
+            "to": 52
+           },
+           {
+            "key": "left",
+            "from": 53,
+            "to": 55
+           },
+           {
+            "key": "right",
+            "from": 61,
+            "to": 62
+           },
+           {
+            "key": "left",
+            "from": 66,
+            "to": 67
+           },
+           {
+            "key": "left",
+            "from": 70,
+            "to": 83
+           },
+           {
+            "key": "up",
+            "from": 71,
+            "to": 74
+           },
+           {
+            "key": "down",
+            "from": 75,
+            "to": 77
+           },
+           {
+            "key": "up",
+            "from": 81,
+            "to": 82
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 27,
+         "source": "spinningaxe",
+         "id": "spinningaxe@64,144"
+        }
+       }
+      ],
+      "bannedSteps": []
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          2,
+          10
+         ],
+         [
+          3,
+          10
+         ],
+         [
+          3,
+          9
+         ],
+         [
+          3,
+          8
+         ],
+         [
+          2,
+          8
+         ]
+        ],
+        "lead": [
+         [
+          1,
+          10
+         ]
+        ],
+        "sweepDeg": 53,
+        "relative": "against",
+        "members": 72,
+        "crossed": 20,
+        "clean": 12,
+        "axeClean": 12,
+        "refused": 1,
+        "cleanStalls": [
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36
+        ],
+        "axeCleanStalls": [
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36
+        ],
+        "firstClean": {
+         "s": 25,
+         "ticks": 92,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l61-1_10-to-2_8-s25",
+          "boot": {
+           "level": 61,
+           "x": 16,
+           "y": 160
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 92,
+          "inputs": [
+           {
+            "key": "right",
+            "from": 25,
+            "to": 52
+           },
+           {
+            "key": "up",
+            "from": 52,
+            "to": 79
+           },
+           {
+            "key": "left",
+            "from": 54,
+            "to": 57
+           },
+           {
+            "key": "right",
+            "from": 58,
+            "to": 61
+           },
+           {
+            "key": "left",
+            "from": 62,
+            "to": 64
+           },
+           {
+            "key": "right",
+            "from": 70,
+            "to": 71
+           },
+           {
+            "key": "left",
+            "from": 75,
+            "to": 76
+           },
+           {
+            "key": "left",
+            "from": 79,
+            "to": 92
+           },
+           {
+            "key": "down",
+            "from": 80,
+            "to": 83
+           },
+           {
+            "key": "up",
+            "from": 84,
+            "to": 86
+           },
+           {
+            "key": "down",
+            "from": 90,
+            "to": 91
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 39,
+         "source": "spinningaxe",
+         "id": "spinningaxe@64,144"
+        }
+       }
+      ],
+      "bannedSteps": []
+     }
+    }
+   },
+   {
+    "A": {
+     "comp": 1,
+     "region": "r0c7",
+     "tile": [
+      2,
+      8
+     ]
+    },
+    "B": {
+     "comp": 3,
+     "region": "r0c7",
+     "tile": [
+      6,
+      8
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          2,
+          8
+         ],
+         [
+          3,
+          8
+         ],
+         [
+          4,
+          8
+         ],
+         [
+          5,
+          8
+         ],
+         [
+          6,
+          8
+         ]
+        ],
+        "lead": [
+         [
+          1,
+          8
+         ]
+        ],
+        "sweepDeg": 127,
+        "relative": "against",
+        "members": 72,
+        "crossed": 4,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 27,
+         "source": "spinningaxe",
+         "id": "spinningaxe@64,144"
+        }
+       },
+       {
+        "cells": [
+         [
+          2,
+          8
+         ],
+         [
+          3,
+          8
+         ],
+         [
+          3,
+          9
+         ],
+         [
+          3,
+          10
+         ],
+         [
+          4,
+          10
+         ],
+         [
+          5,
+          10
+         ],
+         [
+          6,
+          10
+         ]
+        ],
+        "lead": [
+         [
+          1,
+          8
+         ]
+        ],
+        "sweepDeg": -180,
+        "relative": "with",
+        "members": 72,
+        "crossed": 33,
+        "clean": 31,
+        "axeClean": 31,
+        "refused": 0,
+        "cleanStalls": [
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46
+        ],
+        "axeCleanStalls": [
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46
+        ],
+        "firstClean": {
+         "s": 16,
+         "ticks": 110,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l61-1_8-to-6_10-s16",
+          "boot": {
+           "level": 61,
+           "x": 16,
+           "y": 128
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 110,
+          "inputs": [
+           {
+            "key": "right",
+            "from": 16,
+            "to": 43
+           },
+           {
+            "key": "down",
+            "from": 43,
+            "to": 70
+           },
+           {
+            "key": "left",
+            "from": 45,
+            "to": 48
+           },
+           {
+            "key": "right",
+            "from": 49,
+            "to": 52
+           },
+           {
+            "key": "left",
+            "from": 53,
+            "to": 55
+           },
+           {
+            "key": "right",
+            "from": 61,
+            "to": 62
+           },
+           {
+            "key": "left",
+            "from": 66,
+            "to": 67
+           },
+           {
+            "key": "right",
+            "from": 70,
+            "to": 110
+           },
+           {
+            "key": "up",
+            "from": 71,
+            "to": 74
+           },
+           {
+            "key": "down",
+            "from": 75,
+            "to": 77
+           },
+           {
+            "key": "up",
+            "from": 82,
+            "to": 83
+           },
+           {
+            "key": "down",
+            "from": 88,
+            "to": 89
+           },
+           {
+            "key": "up",
+            "from": 93,
+            "to": 94
+           },
+           {
+            "key": "down",
+            "from": 99,
+            "to": 100
+           },
+           {
+            "key": "up",
+            "from": 104,
+            "to": 105
+           },
+           {
+            "key": "down",
+            "from": 109,
+            "to": 110
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 27,
+         "source": "spinningaxe",
+         "id": "spinningaxe@64,144"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         2,
+         8
+        ],
+        [
+         3,
+         8
+        ]
+       ],
+       [
+        [
+         3,
+         8
+        ],
+        [
+         4,
+         8
+        ]
+       ],
+       [
+        [
+         4,
+         8
+        ],
+        [
+         5,
+         8
+        ]
+       ],
+       [
+        [
+         5,
+         8
+        ],
+        [
+         6,
+         8
+        ]
+       ]
+      ]
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          6,
+          8
+         ],
+         [
+          5,
+          8
+         ],
+         [
+          4,
+          8
+         ],
+         [
+          3,
+          8
+         ],
+         [
+          2,
+          8
+         ]
+        ],
+        "lead": [
+         [
+          7,
+          8
+         ]
+        ],
+        "sweepDeg": -127,
+        "relative": "with",
+        "members": 72,
+        "crossed": 72,
+        "clean": 46,
+        "axeClean": 46,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 68,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l61-7_8-to-2_8-s0",
+          "boot": {
+           "level": 61,
+           "x": 112,
+           "y": 128
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 68,
+          "inputs": [
+           {
+            "key": "left",
+            "from": 0,
+            "to": 68
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 103,
+         "source": "spinningaxe",
+         "id": "spinningaxe@64,144"
+        }
+       }
+      ],
+      "bannedSteps": []
+     }
+    }
+   },
+   {
+    "A": {
+     "comp": 5,
+     "region": "r0c7",
+     "tile": [
+      2,
+      10
+     ]
+    },
+    "B": {
+     "comp": 3,
+     "region": "r0c7",
+     "tile": [
+      6,
+      10
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          2,
+          10
+         ],
+         [
+          3,
+          10
+         ],
+         [
+          4,
+          10
+         ],
+         [
+          5,
+          10
+         ],
+         [
+          6,
+          10
+         ]
+        ],
+        "lead": [
+         [
+          1,
+          10
+         ]
+        ],
+        "sweepDeg": -127,
+        "relative": "with",
+        "members": 72,
+        "crossed": 48,
+        "clean": 47,
+        "axeClean": 47,
+        "refused": 0,
+        "cleanStalls": [
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "axeCleanStalls": [
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "firstClean": {
+         "s": 25,
+         "ticks": 93,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l61-1_10-to-6_10-s25",
+          "boot": {
+           "level": 61,
+           "x": 16,
+           "y": 160
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 93,
+          "inputs": [
+           {
+            "key": "right",
+            "from": 25,
+            "to": 93
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 66,
+         "source": "spinningaxe",
+         "id": "spinningaxe@64,144"
+        }
+       }
+      ],
+      "bannedSteps": []
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          6,
+          10
+         ],
+         [
+          5,
+          10
+         ],
+         [
+          4,
+          10
+         ],
+         [
+          3,
+          10
+         ],
+         [
+          2,
+          10
+         ]
+        ],
+        "lead": [
+         [
+          7,
+          10
+         ]
+        ],
+        "sweepDeg": 127,
+        "relative": "against",
+        "members": 72,
+        "crossed": 4,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 48,
+         "source": "spinningaxe",
+         "id": "spinningaxe@64,144"
+        }
+       },
+       {
+        "cells": [
+         [
+          6,
+          8
+         ],
+         [
+          5,
+          8
+         ],
+         [
+          4,
+          8
+         ],
+         [
+          3,
+          8
+         ],
+         [
+          3,
+          9
+         ],
+         [
+          3,
+          10
+         ],
+         [
+          2,
+          10
+         ]
+        ],
+        "lead": [
+         [
+          7,
+          8
+         ]
+        ],
+        "sweepDeg": -180,
+        "relative": "with",
+        "members": 72,
+        "crossed": 48,
+        "clean": 32,
+        "axeClean": 32,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 94,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l61-7_8-to-2_10-s0",
+          "boot": {
+           "level": 61,
+           "x": 112,
+           "y": 128
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 94,
+          "inputs": [
+           {
+            "key": "left",
+            "from": 0,
+            "to": 54
+           },
+           {
+            "key": "down",
+            "from": 54,
+            "to": 81
+           },
+           {
+            "key": "right",
+            "from": 57,
+            "to": 58
+           },
+           {
+            "key": "left",
+            "from": 81,
+            "to": 94
+           },
+           {
+            "key": "up",
+            "from": 85,
+            "to": 86
+           },
+           {
+            "key": "down",
+            "from": 91,
+            "to": 92
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 114,
+         "source": "spinningaxe",
+         "id": "spinningaxe@64,144"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         6,
+         10
+        ],
+        [
+         5,
+         10
+        ]
+       ],
+       [
+        [
+         5,
+         10
+        ],
+        [
+         4,
+         10
+        ]
+       ],
+       [
+        [
+         4,
+         10
+        ],
+        [
+         3,
+         10
+        ]
+       ],
+       [
+        [
+         3,
+         10
+        ],
+        [
+         2,
+         10
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "level": 61,
+  "axe": {
+   "id": "spinningaxe@160,80",
+   "cx": 168,
+   "cy": 88,
+   "rate": 7,
+   "colortype": 1
+  },
+  "zone": [
+   [
+    11,
+    4
+   ],
+   [
+    9,
+    6
+   ],
+   [
+    10,
+    6
+   ],
+   [
+    11,
+    6
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 1,
+     "region": "r0c7",
+     "tile": [
+      8,
+      6
+     ]
+    },
+    "B": {
+     "comp": 3,
+     "region": "r0c7",
+     "tile": [
+      12,
+      6
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          8,
+          6
+         ],
+         [
+          9,
+          6
+         ],
+         [
+          10,
+          6
+         ],
+         [
+          11,
+          6
+         ],
+         [
+          12,
+          6
+         ]
+        ],
+        "lead": [
+         [
+          7,
+          6
+         ]
+        ],
+        "sweepDeg": -127,
+        "relative": "with",
+        "members": 51,
+        "crossed": 23,
+        "clean": 21,
+        "axeClean": 21,
+        "refused": 0,
+        "cleanStalls": [
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33
+        ],
+        "axeCleanStalls": [
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33
+        ],
+        "firstClean": {
+         "s": 13,
+         "ticks": 81,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l61-7_6-to-12_6-s13",
+          "boot": {
+           "level": 61,
+           "x": 112,
+           "y": 96
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 81,
+          "inputs": [
+           {
+            "key": "right",
+            "from": 13,
+            "to": 81
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 33,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80"
+        }
+       }
+      ],
+      "bannedSteps": []
+     },
+     "B->A": {
+      "verdict": "blocked",
+      "corridors": [
+       {
+        "cells": [
+         [
+          12,
+          6
+         ],
+         [
+          11,
+          6
+         ],
+         [
+          10,
+          6
+         ],
+         [
+          9,
+          6
+         ],
+         [
+          8,
+          6
+         ]
+        ],
+        "lead": [
+         [
+          13,
+          6
+         ]
+        ],
+        "sweepDeg": 127,
+        "relative": "against",
+        "members": 51,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         12,
+         6
+        ],
+        [
+         11,
+         6
+        ]
+       ],
+       [
+        [
+         11,
+         6
+        ],
+        [
+         10,
+         6
+        ]
+       ],
+       [
+        [
+         10,
+         6
+        ],
+        [
+         9,
+         6
+        ]
+       ],
+       [
+        [
+         9,
+         6
+        ],
+        [
+         8,
+         6
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "level": 63,
+  "axe": {
+   "id": "spinningaxe@128,80",
+   "cx": 136,
+   "cy": 88,
+   "rate": 5,
+   "colortype": 0
+  },
+  "zone": [
+   [
+    7,
+    6
+   ],
+   [
+    9,
+    6
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 0,
+     "region": "r0c1",
+     "tile": [
+      6,
+      6
+     ]
+    },
+    "B": {
+     "comp": 5,
+     "region": "r6c9",
+     "tile": [
+      7,
+      7
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "blocked",
+      "corridors": [
+       {
+        "cells": [
+         [
+          6,
+          6
+         ],
+         [
+          7,
+          6
+         ],
+         [
+          7,
+          7
+         ]
+        ],
+        "lead": [
+         [
+          5,
+          6
+         ]
+        ],
+        "sweepDeg": -37,
+        "relative": "with",
+        "members": 72,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 72,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,80"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         6,
+         6
+        ],
+        [
+         7,
+         6
+        ]
+       ],
+       [
+        [
+         7,
+         6
+        ],
+        [
+         7,
+         7
+        ]
+       ]
+      ]
+     },
+     "B->A": {
+      "verdict": "blocked",
+      "corridors": [
+       {
+        "cells": [
+         [
+          7,
+          7
+         ],
+         [
+          7,
+          6
+         ],
+         [
+          6,
+          6
+         ]
+        ],
+        "lead": [
+         [
+          7,
+          8
+         ]
+        ],
+        "sweepDeg": 37,
+        "relative": "against",
+        "members": 72,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 48,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,80"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         7,
+         7
+        ],
+        [
+         7,
+         6
+        ]
+       ],
+       [
+        [
+         7,
+         6
+        ],
+        [
+         6,
+         6
+        ]
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "A": {
+     "comp": 3,
+     "region": "r6c9",
+     "tile": [
+      10,
+      6
+     ]
+    },
+    "B": {
+     "comp": 5,
+     "region": "r6c9",
+     "tile": [
+      9,
+      7
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          10,
+          6
+         ],
+         [
+          9,
+          6
+         ],
+         [
+          9,
+          7
+         ]
+        ],
+        "lead": [
+         [
+          11,
+          6
+         ]
+        ],
+        "sweepDeg": 37,
+        "relative": "against",
+        "members": 72,
+        "crossed": 69,
+        "clean": 25,
+        "axeClean": 30,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         21,
+         48,
+         49,
+         50,
+         51
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         21,
+         39,
+         40,
+         41,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 41,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l63-11_6-to-9_7-s0",
+          "boot": {
+           "level": 63,
+           "x": 176,
+           "y": 96
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 41,
+          "inputs": [
+           {
+            "key": "left",
+            "from": 0,
+            "to": 27
+           },
+           {
+            "key": "down",
+            "from": 27,
+            "to": 41
+           },
+           {
+            "key": "right",
+            "from": 29,
+            "to": 32
+           },
+           {
+            "key": "left",
+            "from": 33,
+            "to": 36
+           },
+           {
+            "key": "right",
+            "from": 37,
+            "to": 39
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 59,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,80"
+        }
+       }
+      ],
+      "bannedSteps": []
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          9,
+          7
+         ],
+         [
+          9,
+          6
+         ],
+         [
+          10,
+          6
+         ]
+        ],
+        "lead": [
+         [
+          9,
+          8
+         ]
+        ],
+        "sweepDeg": -37,
+        "relative": "with",
+        "members": 72,
+        "crossed": 72,
+        "clean": 35,
+        "axeClean": 58,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         42,
+         43,
+         44,
+         45,
+         46,
+         63,
+         68,
+         70
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 41,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l63-9_8-to-10_6-s0",
+          "boot": {
+           "level": 63,
+           "x": 144,
+           "y": 128
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 41,
+          "inputs": [
+           {
+            "key": "up",
+            "from": 0,
+            "to": 27
+           },
+           {
+            "key": "right",
+            "from": 27,
+            "to": 41
+           },
+           {
+            "key": "down",
+            "from": 29,
+            "to": 32
+           },
+           {
+            "key": "up",
+            "from": 33,
+            "to": 36
+           },
+           {
+            "key": "down",
+            "from": 37,
+            "to": 39
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 65,
+         "source": "spinningaxe",
+         "id": "spinningaxe@128,80"
+        }
+       }
+      ],
+      "bannedSteps": []
+     }
+    }
+   }
+  ]
+ },
+ {
+  "level": 71,
+  "axe": {
+   "id": "spinningaxe@256,144",
+   "cx": 264,
+   "cy": 152,
+   "rate": 7,
+   "colortype": 1
+  },
+  "zone": [
+   [
+    17,
+    8
+   ],
+   [
+    17,
+    9
+   ],
+   [
+    16,
+    10
+   ],
+   [
+    17,
+    10
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 1,
+     "region": "r0c6",
+     "tile": [
+      17,
+      7
+     ]
+    },
+    "B": {
+     "comp": 0,
+     "region": "r0c6",
+     "tile": [
+      17,
+      11
+     ]
+    },
+    "bypass": [
+     "hasDarkSuit"
+    ],
+    "dirs": {
+     "A->B": {
+      "verdict": "blocked",
+      "corridors": [
+       {
+        "cells": [
+         [
+          17,
+          7
+         ],
+         [
+          17,
+          8
+         ],
+         [
+          17,
+          9
+         ],
+         [
+          17,
+          10
+         ],
+         [
+          17,
+          11
+         ]
+        ],
+        "lead": [
+         [
+          18,
+          7
+         ]
+        ],
+        "sweepDeg": 127,
+        "relative": "against",
+        "members": 51,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 47,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144"
+        }
+       },
+       {
+        "cells": [
+         [
+          18,
+          8
+         ],
+         [
+          17,
+          8
+         ],
+         [
+          17,
+          9
+         ],
+         [
+          17,
+          10
+         ],
+         [
+          17,
+          11
+         ]
+        ],
+        "lead": [
+         [
+          18,
+          7
+         ]
+        ],
+        "sweepDeg": 90,
+        "relative": "against",
+        "members": 51,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 47,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144"
+        }
+       },
+       {
+        "cells": [
+         [
+          17,
+          7
+         ],
+         [
+          17,
+          8
+         ],
+         [
+          17,
+          9
+         ],
+         [
+          17,
+          10
+         ],
+         [
+          16,
+          10
+         ],
+         [
+          16,
+          11
+         ]
+        ],
+        "lead": [
+         [
+          18,
+          7
+         ]
+        ],
+        "sweepDeg": 153,
+        "relative": "against",
+        "members": 51,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 47,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144"
+        }
+       },
+       {
+        "cells": [
+         [
+          18,
+          8
+         ],
+         [
+          17,
+          8
+         ],
+         [
+          17,
+          9
+         ],
+         [
+          17,
+          10
+         ],
+         [
+          16,
+          10
+         ],
+         [
+          16,
+          11
+         ]
+        ],
+        "lead": [
+         [
+          18,
+          7
+         ]
+        ],
+        "sweepDeg": 117,
+        "relative": "against",
+        "members": 51,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 47,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         17,
+         7
+        ],
+        [
+         17,
+         8
+        ]
+       ],
+       [
+        [
+         17,
+         8
+        ],
+        [
+         17,
+         9
+        ]
+       ],
+       [
+        [
+         17,
+         9
+        ],
+        [
+         17,
+         10
+        ]
+       ],
+       [
+        [
+         17,
+         10
+        ],
+        [
+         17,
+         11
+        ]
+       ],
+       [
+        [
+         18,
+         8
+        ],
+        [
+         17,
+         8
+        ]
+       ],
+       [
+        [
+         17,
+         10
+        ],
+        [
+         16,
+         10
+        ]
+       ],
+       [
+        [
+         16,
+         10
+        ],
+        [
+         16,
+         11
+        ]
+       ]
+      ]
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          17,
+          11
+         ],
+         [
+          17,
+          10
+         ],
+         [
+          17,
+          9
+         ],
+         [
+          17,
+          8
+         ],
+         [
+          18,
+          8
+         ]
+        ],
+        "lead": [
+         [
+          18,
+          11
+         ]
+        ],
+        "sweepDeg": -90,
+        "relative": "with",
+        "members": 51,
+        "crossed": 45,
+        "clean": 17,
+        "axeClean": 17,
+        "refused": 0,
+        "cleanStalls": [
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43
+        ],
+        "axeCleanStalls": [
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43
+        ],
+        "firstClean": {
+         "s": 27,
+         "ticks": 92,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l71-18_11-to-18_8-s27",
+          "boot": {
+           "level": 71,
+           "x": 288,
+           "y": 176
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 92,
+          "inputs": [
+           {
+            "key": "left",
+            "from": 27,
+            "to": 41
+           },
+           {
+            "key": "up",
+            "from": 40,
+            "to": 80
+           },
+           {
+            "key": "right",
+            "from": 42,
+            "to": 45
+           },
+           {
+            "key": "left",
+            "from": 47,
+            "to": 49
+           },
+           {
+            "key": "right",
+            "from": 52,
+            "to": 53
+           },
+           {
+            "key": "right",
+            "from": 80,
+            "to": 92
+           },
+           {
+            "key": "down",
+            "from": 82,
+            "to": 84
+           },
+           {
+            "key": "up",
+            "from": 87,
+            "to": 88
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 57,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144"
+        }
+       }
+      ],
+      "bannedSteps": []
+     }
+    }
+   }
+  ]
+ },
+ {
+  "level": 75,
+  "axe": {
+   "id": "spinningaxe@80,144",
+   "cx": 88,
+   "cy": 152,
+   "rate": -6,
+   "colortype": 1
+  },
+  "zone": [
+   [
+    4,
+    8
+   ],
+   [
+    5,
+    8
+   ],
+   [
+    6,
+    8
+   ],
+   [
+    6,
+    9
+   ],
+   [
+    4,
+    10
+   ],
+   [
+    5,
+    10
+   ],
+   [
+    6,
+    10
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 0,
+     "region": null,
+     "tile": [
+      3,
+      8
+     ]
+    },
+    "B": {
+     "comp": 1,
+     "region": "r11c5",
+     "tile": [
+      5,
+      11
+     ]
+    },
+    "bypass": [
+     "hasDarkSuit"
+    ],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          3,
+          8
+         ],
+         [
+          4,
+          8
+         ],
+         [
+          5,
+          8
+         ],
+         [
+          6,
+          8
+         ],
+         [
+          6,
+          9
+         ],
+         [
+          6,
+          10
+         ],
+         [
+          5,
+          10
+         ],
+         [
+          5,
+          11
+         ]
+        ],
+        "lead": [
+         [
+          3,
+          7
+         ]
+        ],
+        "sweepDeg": 243,
+        "relative": "with",
+        "members": 60,
+        "crossed": 12,
+        "clean": 9,
+        "axeClean": 10,
+        "refused": 0,
+        "cleanStalls": [
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27
+        ],
+        "axeCleanStalls": [
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28
+        ],
+        "firstClean": {
+         "s": 19,
+         "ticks": 125,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l75-3_7-to-5_11-s19",
+          "boot": {
+           "level": 75,
+           "x": 48,
+           "y": 112
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 125,
+          "inputs": [
+           {
+            "key": "down",
+            "from": 19,
+            "to": 33
+           },
+           {
+            "key": "right",
+            "from": 32,
+            "to": 72
+           },
+           {
+            "key": "up",
+            "from": 34,
+            "to": 37
+           },
+           {
+            "key": "down",
+            "from": 39,
+            "to": 41
+           },
+           {
+            "key": "up",
+            "from": 44,
+            "to": 45
+           },
+           {
+            "key": "down",
+            "from": 72,
+            "to": 98
+           },
+           {
+            "key": "left",
+            "from": 74,
+            "to": 76
+           },
+           {
+            "key": "right",
+            "from": 79,
+            "to": 80
+           },
+           {
+            "key": "left",
+            "from": 98,
+            "to": 111
+           },
+           {
+            "key": "up",
+            "from": 101,
+            "to": 103
+           },
+           {
+            "key": "down",
+            "from": 105,
+            "to": 107
+           },
+           {
+            "key": "up",
+            "from": 109,
+            "to": 111
+           },
+           {
+            "key": "down",
+            "from": 111,
+            "to": 125
+           },
+           {
+            "key": "right",
+            "from": 113,
+            "to": 115
+           },
+           {
+            "key": "left",
+            "from": 118,
+            "to": 119
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 49,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144"
+        }
+       }
+      ],
+      "bannedSteps": []
+     },
+     "B->A": {
+      "verdict": "blocked",
+      "corridors": [
+       {
+        "cells": [
+         [
+          5,
+          11
+         ],
+         [
+          5,
+          10
+         ],
+         [
+          6,
+          10
+         ],
+         [
+          6,
+          9
+         ],
+         [
+          6,
+          8
+         ],
+         [
+          5,
+          8
+         ],
+         [
+          4,
+          8
+         ],
+         [
+          3,
+          8
+         ]
+        ],
+        "lead": [
+         [
+          3,
+          11
+         ],
+         [
+          4,
+          11
+         ]
+        ],
+        "sweepDeg": -243,
+        "relative": "against",
+        "members": 60,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 63,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144"
+        }
+       },
+       {
+        "cells": [
+         [
+          4,
+          11
+         ],
+         [
+          4,
+          10
+         ],
+         [
+          5,
+          10
+         ],
+         [
+          6,
+          10
+         ],
+         [
+          6,
+          9
+         ],
+         [
+          6,
+          8
+         ],
+         [
+          5,
+          8
+         ],
+         [
+          4,
+          8
+         ],
+         [
+          3,
+          8
+         ]
+        ],
+        "lead": [
+         [
+          3,
+          11
+         ]
+        ],
+        "sweepDeg": -270,
+        "relative": "against",
+        "members": 60,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         5,
+         11
+        ],
+        [
+         5,
+         10
+        ]
+       ],
+       [
+        [
+         5,
+         10
+        ],
+        [
+         6,
+         10
+        ]
+       ],
+       [
+        [
+         6,
+         10
+        ],
+        [
+         6,
+         9
+        ]
+       ],
+       [
+        [
+         6,
+         9
+        ],
+        [
+         6,
+         8
+        ]
+       ],
+       [
+        [
+         6,
+         8
+        ],
+        [
+         5,
+         8
+        ]
+       ],
+       [
+        [
+         5,
+         8
+        ],
+        [
+         4,
+         8
+        ]
+       ],
+       [
+        [
+         4,
+         8
+        ],
+        [
+         3,
+         8
+        ]
+       ],
+       [
+        [
+         4,
+         11
+        ],
+        [
+         4,
+         10
+        ]
+       ],
+       [
+        [
+         4,
+         10
+        ],
+        [
+         5,
+         10
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "level": 98,
+  "axe": {
+   "id": "spinningaxe@96,64",
+   "cx": 104,
+   "cy": 72,
+   "rate": 4,
+   "colortype": 1
+  },
+  "zone": [
+   [
+    6,
+    3
+   ],
+   [
+    7,
+    3
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    7,
+    4
+   ],
+   [
+    5,
+    5
+   ],
+   [
+    6,
+    5
+   ],
+   [
+    7,
+    5
+   ]
+  ],
+  "transits": []
+ },
+ {
+  "level": 98,
+  "axe": {
+   "id": "spinningaxe@128,64",
+   "cx": 136,
+   "cy": 72,
+   "rate": -2,
+   "colortype": 0
+  },
+  "zone": [
+   [
+    7,
+    3
+   ],
+   [
+    8,
+    3
+   ],
+   [
+    7,
+    4
+   ],
+   [
+    9,
+    4
+   ],
+   [
+    7,
+    5
+   ],
+   [
+    8,
+    5
+   ],
+   [
+    9,
+    5
+   ]
+  ],
+  "transits": []
+ },
+ {
+  "level": 101,
+  "axe": {
+   "id": "spinningaxe@80,224",
+   "cx": 88,
+   "cy": 232,
+   "rate": -5,
+   "colortype": 0
+  },
+  "zone": [
+   [
+    4,
+    13
+   ],
+   [
+    5,
+    13
+   ],
+   [
+    6,
+    13
+   ],
+   [
+    4,
+    14
+   ],
+   [
+    6,
+    14
+   ],
+   [
+    4,
+    15
+   ],
+   [
+    5,
+    15
+   ],
+   [
+    6,
+    15
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 3,
+     "region": "r4c2",
+     "tile": [
+      4,
+      12
+     ]
+    },
+    "B": {
+     "comp": 4,
+     "region": "r4c2",
+     "tile": [
+      7,
+      15
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          4,
+          12
+         ],
+         [
+          4,
+          13
+         ],
+         [
+          5,
+          13
+         ],
+         [
+          6,
+          13
+         ],
+         [
+          6,
+          14
+         ],
+         [
+          6,
+          15
+         ],
+         [
+          7,
+          15
+         ]
+        ],
+        "lead": [
+         [
+          4,
+          11
+         ]
+        ],
+        "sweepDeg": 143,
+        "relative": "with",
+        "members": 72,
+        "crossed": 33,
+        "clean": 27,
+        "axeClean": 27,
+        "refused": 0,
+        "cleanStalls": [
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58
+        ],
+        "axeCleanStalls": [
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58
+        ],
+        "firstClean": {
+         "s": 32,
+         "ticks": 126,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l101-4_11-to-7_15-s32",
+          "boot": {
+           "level": 101,
+           "x": 64,
+           "y": 176
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 126,
+          "inputs": [
+           {
+            "key": "down",
+            "from": 32,
+            "to": 59
+           },
+           {
+            "key": "right",
+            "from": 59,
+            "to": 86
+           },
+           {
+            "key": "up",
+            "from": 61,
+            "to": 64
+           },
+           {
+            "key": "down",
+            "from": 65,
+            "to": 68
+           },
+           {
+            "key": "up",
+            "from": 69,
+            "to": 71
+           },
+           {
+            "key": "down",
+            "from": 77,
+            "to": 78
+           },
+           {
+            "key": "up",
+            "from": 82,
+            "to": 83
+           },
+           {
+            "key": "down",
+            "from": 86,
+            "to": 113
+           },
+           {
+            "key": "left",
+            "from": 87,
+            "to": 90
+           },
+           {
+            "key": "right",
+            "from": 91,
+            "to": 93
+           },
+           {
+            "key": "left",
+            "from": 98,
+            "to": 99
+           },
+           {
+            "key": "right",
+            "from": 104,
+            "to": 105
+           },
+           {
+            "key": "left",
+            "from": 109,
+            "to": 110
+           },
+           {
+            "key": "right",
+            "from": 112,
+            "to": 126
+           },
+           {
+            "key": "up",
+            "from": 115,
+            "to": 117
+           },
+           {
+            "key": "down",
+            "from": 119,
+            "to": 121
+           },
+           {
+            "key": "up",
+            "from": 123,
+            "to": 125
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 77,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,224"
+        }
+       }
+      ],
+      "bannedSteps": []
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          7,
+          15
+         ],
+         [
+          6,
+          15
+         ],
+         [
+          5,
+          15
+         ],
+         [
+          4,
+          15
+         ],
+         [
+          4,
+          14
+         ],
+         [
+          4,
+          13
+         ],
+         [
+          4,
+          12
+         ]
+        ],
+        "lead": [
+         [
+          8,
+          15
+         ]
+        ],
+        "sweepDeg": 217,
+        "relative": "with",
+        "members": 72,
+        "crossed": 68,
+        "clean": 19,
+        "axeClean": 68,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 94,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l101-8_15-to-4_12-s0",
+          "boot": {
+           "level": 101,
+           "x": 128,
+           "y": 240
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 94,
+          "inputs": [
+           {
+            "key": "left",
+            "from": 0,
+            "to": 54
+           },
+           {
+            "key": "up",
+            "from": 54,
+            "to": 94
+           },
+           {
+            "key": "right",
+            "from": 57,
+            "to": 58
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 106,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,224"
+        }
+       }
+      ],
+      "bannedSteps": []
+     }
+    }
+   },
+   {
+    "A": {
+     "comp": 3,
+     "region": "r4c2",
+     "tile": [
+      4,
+      12
+     ]
+    },
+    "B": {
+     "comp": 1,
+     "region": "r4c2",
+     "tile": [
+      6,
+      12
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          4,
+          12
+         ],
+         [
+          4,
+          13
+         ],
+         [
+          5,
+          13
+         ],
+         [
+          6,
+          13
+         ],
+         [
+          6,
+          12
+         ]
+        ],
+        "lead": [
+         [
+          4,
+          11
+         ]
+        ],
+        "sweepDeg": 53,
+        "relative": "with",
+        "members": 72,
+        "crossed": 58,
+        "clean": 36,
+        "axeClean": 36,
+        "refused": 0,
+        "cleanStalls": [
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67
+        ],
+        "axeCleanStalls": [
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67
+        ],
+        "firstClean": {
+         "s": 32,
+         "ticks": 99,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l101-4_11-to-6_12-s32",
+          "boot": {
+           "level": 101,
+           "x": 64,
+           "y": 176
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 99,
+          "inputs": [
+           {
+            "key": "down",
+            "from": 32,
+            "to": 59
+           },
+           {
+            "key": "right",
+            "from": 59,
+            "to": 86
+           },
+           {
+            "key": "up",
+            "from": 61,
+            "to": 64
+           },
+           {
+            "key": "down",
+            "from": 65,
+            "to": 68
+           },
+           {
+            "key": "up",
+            "from": 69,
+            "to": 71
+           },
+           {
+            "key": "down",
+            "from": 77,
+            "to": 78
+           },
+           {
+            "key": "up",
+            "from": 82,
+            "to": 83
+           },
+           {
+            "key": "up",
+            "from": 86,
+            "to": 99
+           },
+           {
+            "key": "left",
+            "from": 87,
+            "to": 90
+           },
+           {
+            "key": "right",
+            "from": 91,
+            "to": 93
+           },
+           {
+            "key": "left",
+            "from": 97,
+            "to": 98
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 60,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,224"
+        }
+       }
+      ],
+      "bannedSteps": []
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          6,
+          12
+         ],
+         [
+          6,
+          13
+         ],
+         [
+          5,
+          13
+         ],
+         [
+          4,
+          13
+         ],
+         [
+          4,
+          12
+         ]
+        ],
+        "lead": [
+         [
+          6,
+          11
+         ]
+        ],
+        "sweepDeg": -53,
+        "relative": "against",
+        "members": 72,
+        "crossed": 72,
+        "clean": 10,
+        "axeClean": 10,
+        "refused": 0,
+        "cleanStalls": [
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53
+        ],
+        "axeCleanStalls": [
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53
+        ],
+        "firstClean": {
+         "s": 44,
+         "ticks": 111,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l101-6_11-to-4_12-s44",
+          "boot": {
+           "level": 101,
+           "x": 96,
+           "y": 176
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 111,
+          "inputs": [
+           {
+            "key": "down",
+            "from": 44,
+            "to": 71
+           },
+           {
+            "key": "left",
+            "from": 71,
+            "to": 98
+           },
+           {
+            "key": "up",
+            "from": 73,
+            "to": 76
+           },
+           {
+            "key": "down",
+            "from": 77,
+            "to": 80
+           },
+           {
+            "key": "up",
+            "from": 81,
+            "to": 83
+           },
+           {
+            "key": "down",
+            "from": 89,
+            "to": 90
+           },
+           {
+            "key": "up",
+            "from": 94,
+            "to": 95
+           },
+           {
+            "key": "up",
+            "from": 98,
+            "to": 111
+           },
+           {
+            "key": "right",
+            "from": 99,
+            "to": 102
+           },
+           {
+            "key": "left",
+            "from": 103,
+            "to": 105
+           },
+           {
+            "key": "right",
+            "from": 109,
+            "to": 110
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 48,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,224"
+        }
+       }
+      ],
+      "bannedSteps": []
+     }
+    }
+   },
+   {
+    "A": {
+     "comp": 4,
+     "region": "r4c2",
+     "tile": [
+      7,
+      15
+     ]
+    },
+    "B": {
+     "comp": 1,
+     "region": "r4c2",
+     "tile": [
+      6,
+      12
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          7,
+          15
+         ],
+         [
+          6,
+          15
+         ],
+         [
+          6,
+          14
+         ],
+         [
+          6,
+          13
+         ],
+         [
+          6,
+          12
+         ]
+        ],
+        "lead": [
+         [
+          8,
+          15
+         ]
+        ],
+        "sweepDeg": -90,
+        "relative": "against",
+        "members": 72,
+        "crossed": 0,
+        "clean": 0,
+        "axeClean": 0,
+        "refused": 0,
+        "cleanStalls": [],
+        "axeCleanStalls": [],
+        "firstClean": null,
+        "firstHit": {
+         "t": 61,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,224"
+        }
+       },
+       {
+        "cells": [
+         [
+          7,
+          15
+         ],
+         [
+          6,
+          15
+         ],
+         [
+          5,
+          15
+         ],
+         [
+          4,
+          15
+         ],
+         [
+          4,
+          14
+         ],
+         [
+          4,
+          13
+         ],
+         [
+          5,
+          13
+         ],
+         [
+          6,
+          13
+         ],
+         [
+          6,
+          12
+         ]
+        ],
+        "lead": [
+         [
+          8,
+          15
+         ]
+        ],
+        "sweepDeg": 270,
+        "relative": "with",
+        "members": 72,
+        "crossed": 56,
+        "clean": 13,
+        "axeClean": 56,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         13
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         13,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30,
+         31,
+         32,
+         33,
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         56,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 121,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l101-8_15-to-6_12-s0",
+          "boot": {
+           "level": 101,
+           "x": 128,
+           "y": 240
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 121,
+          "inputs": [
+           {
+            "key": "left",
+            "from": 0,
+            "to": 54
+           },
+           {
+            "key": "up",
+            "from": 54,
+            "to": 81
+           },
+           {
+            "key": "right",
+            "from": 57,
+            "to": 58
+           },
+           {
+            "key": "right",
+            "from": 81,
+            "to": 107
+           },
+           {
+            "key": "down",
+            "from": 85,
+            "to": 86
+           },
+           {
+            "key": "up",
+            "from": 91,
+            "to": 92
+           },
+           {
+            "key": "down",
+            "from": 96,
+            "to": 97
+           },
+           {
+            "key": "up",
+            "from": 102,
+            "to": 103
+           },
+           {
+            "key": "down",
+            "from": 107,
+            "to": 108
+           },
+           {
+            "key": "up",
+            "from": 108,
+            "to": 121
+           },
+           {
+            "key": "left",
+            "from": 109,
+            "to": 111
+           },
+           {
+            "key": "right",
+            "from": 114,
+            "to": 116
+           },
+           {
+            "key": "left",
+            "from": 117,
+            "to": 119
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 132,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,224"
+        }
+       }
+      ],
+      "bannedSteps": [
+       [
+        [
+         7,
+         15
+        ],
+        [
+         6,
+         15
+        ]
+       ],
+       [
+        [
+         6,
+         15
+        ],
+        [
+         6,
+         14
+        ]
+       ],
+       [
+        [
+         6,
+         14
+        ],
+        [
+         6,
+         13
+        ]
+       ],
+       [
+        [
+         6,
+         13
+        ],
+        [
+         6,
+         12
+        ]
+       ]
+      ]
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          6,
+          12
+         ],
+         [
+          6,
+          13
+         ],
+         [
+          6,
+          14
+         ],
+         [
+          6,
+          15
+         ],
+         [
+          7,
+          15
+         ]
+        ],
+        "lead": [
+         [
+          6,
+          11
+         ]
+        ],
+        "sweepDeg": 90,
+        "relative": "with",
+        "members": 72,
+        "crossed": 59,
+        "clean": 41,
+        "axeClean": 41,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62,
+         63,
+         64,
+         65,
+         66,
+         67,
+         68,
+         69,
+         70,
+         71
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 67,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l101-6_11-to-7_15-s0",
+          "boot": {
+           "level": 101,
+           "x": 96,
+           "y": 176
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 67,
+          "inputs": [
+           {
+            "key": "down",
+            "from": 0,
+            "to": 54
+           },
+           {
+            "key": "right",
+            "from": 54,
+            "to": 67
+           },
+           {
+            "key": "up",
+            "from": 57,
+            "to": 58
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 78,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,224"
+        }
+       }
+      ],
+      "bannedSteps": []
+     }
+    }
+   }
+  ]
+ },
+ {
+  "level": 103,
+  "axe": {
+   "id": "spinningaxe@112,144",
+   "cx": 120,
+   "cy": 152,
+   "rate": 5,
+   "colortype": 0
+  },
+  "zone": [
+   [
+    6,
+    8
+   ],
+   [
+    7,
+    8
+   ],
+   [
+    8,
+    8
+   ],
+   [
+    6,
+    9
+   ],
+   [
+    8,
+    9
+   ],
+   [
+    6,
+    10
+   ],
+   [
+    7,
+    10
+   ],
+   [
+    8,
+    10
+   ]
+  ],
+  "transits": [
+   {
+    "A": {
+     "comp": 4,
+     "region": null,
+     "tile": [
+      6,
+      11
+     ]
+    },
+    "B": {
+     "comp": 2,
+     "region": null,
+     "tile": [
+      8,
+      7
+     ]
+    },
+    "bypass": [],
+    "dirs": {
+     "A->B": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          6,
+          11
+         ],
+         [
+          6,
+          10
+         ],
+         [
+          7,
+          10
+         ],
+         [
+          8,
+          10
+         ],
+         [
+          8,
+          9
+         ],
+         [
+          8,
+          8
+         ],
+         [
+          8,
+          7
+         ]
+        ],
+        "lead": [
+         [
+          6,
+          12
+         ]
+        ],
+        "sweepDeg": -180,
+        "relative": "with",
+        "members": 72,
+        "crossed": 30,
+        "clean": 29,
+        "axeClean": 29,
+        "refused": 0,
+        "cleanStalls": [
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62
+        ],
+        "axeCleanStalls": [
+         34,
+         35,
+         36,
+         37,
+         38,
+         39,
+         40,
+         41,
+         42,
+         43,
+         44,
+         45,
+         46,
+         47,
+         48,
+         49,
+         50,
+         51,
+         52,
+         53,
+         54,
+         55,
+         56,
+         57,
+         58,
+         59,
+         60,
+         61,
+         62
+        ],
+        "firstClean": {
+         "s": 34,
+         "ticks": 128,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l103-6_12-to-8_7-s34",
+          "boot": {
+           "level": 103,
+           "x": 96,
+           "y": 192
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 128,
+          "inputs": [
+           {
+            "key": "up",
+            "from": 34,
+            "to": 61
+           },
+           {
+            "key": "right",
+            "from": 61,
+            "to": 88
+           },
+           {
+            "key": "down",
+            "from": 63,
+            "to": 66
+           },
+           {
+            "key": "up",
+            "from": 67,
+            "to": 70
+           },
+           {
+            "key": "down",
+            "from": 71,
+            "to": 73
+           },
+           {
+            "key": "up",
+            "from": 79,
+            "to": 80
+           },
+           {
+            "key": "down",
+            "from": 84,
+            "to": 85
+           },
+           {
+            "key": "up",
+            "from": 88,
+            "to": 128
+           },
+           {
+            "key": "left",
+            "from": 89,
+            "to": 92
+           },
+           {
+            "key": "right",
+            "from": 93,
+            "to": 95
+           },
+           {
+            "key": "left",
+            "from": 100,
+            "to": 101
+           },
+           {
+            "key": "right",
+            "from": 106,
+            "to": 107
+           },
+           {
+            "key": "left",
+            "from": 111,
+            "to": 112
+           },
+           {
+            "key": "right",
+            "from": 117,
+            "to": 118
+           },
+           {
+            "key": "left",
+            "from": 122,
+            "to": 123
+           },
+           {
+            "key": "right",
+            "from": 127,
+            "to": 128
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 75,
+         "source": "spinningaxe",
+         "id": "spinningaxe@112,144"
+        }
+       }
+      ],
+      "bannedSteps": []
+     },
+     "B->A": {
+      "verdict": "passable",
+      "corridors": [
+       {
+        "cells": [
+         [
+          8,
+          7
+         ],
+         [
+          8,
+          8
+         ],
+         [
+          7,
+          8
+         ],
+         [
+          6,
+          8
+         ],
+         [
+          6,
+          9
+         ],
+         [
+          6,
+          10
+         ],
+         [
+          6,
+          11
+         ]
+        ],
+        "lead": [
+         [
+          8,
+          6
+         ]
+        ],
+        "sweepDeg": -180,
+        "relative": "with",
+        "members": 72,
+        "crossed": 48,
+        "clean": 32,
+        "axeClean": 32,
+        "refused": 0,
+        "cleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         68,
+         69,
+         70,
+         71
+        ],
+        "axeCleanStalls": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         68,
+         69,
+         70,
+         71
+        ],
+        "firstClean": {
+         "s": 0,
+         "ticks": 94,
+         "tape": {
+          "game": "seedling",
+          "name": "axe-l103-8_6-to-6_11-s0",
+          "boot": {
+           "level": 103,
+           "x": 128,
+           "y": 96
+          },
+          "noclip": false,
+          "noDamage": false,
+          "noHazards": [],
+          "grants": [],
+          "persistence": [
+           {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+           },
+           {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+           },
+           {
+            "level": 0,
+            "tag": 1
+           },
+           {
+            "level": 19,
+            "tag": 1
+           },
+           {
+            "level": 31,
+            "tag": 0
+           },
+           {
+            "level": 30,
+            "tag": 2
+           },
+           {
+            "level": 30,
+            "tag": 0
+           },
+           {
+            "level": 12,
+            "tag": 3
+           },
+           {
+            "level": 39,
+            "tag": 8
+           },
+           {
+            "level": 40,
+            "tag": 8
+           },
+           {
+            "level": 68,
+            "tag": 0
+           }
+          ],
+          "equips": [],
+          "pins": [
+           "sound",
+           "dead_frames"
+          ],
+          "save": {
+           "totem_parts": [],
+           "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+           ],
+           "seal_parts": []
+          },
+          "rng": {
+           "seed": 418414780,
+           "split": true,
+           "cosmetic": 0,
+           "fp": 1763053598
+          },
+          "seam": {
+           "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": true,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+           },
+           "beam": false,
+           "rock_set": false,
+           "hits_max": 3,
+           "first_use": false,
+           "extended": false,
+           "time": 8586,
+           "primary": 0,
+           "secondary": 0,
+           "grass_cut": 0,
+           "cutscene": [
+            false,
+            false,
+            false,
+            false
+           ],
+           "menu_state": 0,
+           "music": {
+            "set": "Room",
+            "index": 1
+           }
+          },
+          "tick_count": 94,
+          "inputs": [
+           {
+            "key": "down",
+            "from": 0,
+            "to": 27
+           },
+           {
+            "key": "left",
+            "from": 27,
+            "to": 54
+           },
+           {
+            "key": "up",
+            "from": 29,
+            "to": 32
+           },
+           {
+            "key": "down",
+            "from": 33,
+            "to": 36
+           },
+           {
+            "key": "up",
+            "from": 37,
+            "to": 39
+           },
+           {
+            "key": "down",
+            "from": 45,
+            "to": 46
+           },
+           {
+            "key": "up",
+            "from": 50,
+            "to": 51
+           },
+           {
+            "key": "down",
+            "from": 54,
+            "to": 94
+           },
+           {
+            "key": "right",
+            "from": 55,
+            "to": 58
+           },
+           {
+            "key": "left",
+            "from": 59,
+            "to": 61
+           },
+           {
+            "key": "right",
+            "from": 66,
+            "to": 67
+           },
+           {
+            "key": "left",
+            "from": 72,
+            "to": 73
+           },
+           {
+            "key": "right",
+            "from": 77,
+            "to": 78
+           },
+           {
+            "key": "left",
+            "from": 83,
+            "to": 84
+           },
+           {
+            "key": "right",
+            "from": 88,
+            "to": 89
+           },
+           {
+            "key": "left",
+            "from": 93,
+            "to": 94
+           }
+          ],
+          "tape_version": 8
+         }
+        },
+        "firstHit": {
+         "t": 121,
+         "source": "spinningaxe",
+         "id": "spinningaxe@112,144"
+        }
+       }
+      ],
+      "bannedSteps": []
+     }
+    }
+   }
+  ]
+ }
+]

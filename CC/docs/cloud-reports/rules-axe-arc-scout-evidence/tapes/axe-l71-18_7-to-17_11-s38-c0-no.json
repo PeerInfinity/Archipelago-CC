@@ -1,0 +1,259 @@
+{
+ "game": "seedling",
+ "name": "axe-l71-18_7-to-17_11-s38-c0-no",
+ "boot": {
+  "level": 71,
+  "x": 288,
+  "y": 112
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [
+  {
+   "level": 5,
+   "tag": 0,
+   "note": ""
+  },
+  {
+   "level": 8,
+   "tag": 0,
+   "note": ""
+  },
+  {
+   "level": 8,
+   "tag": 1,
+   "note": ""
+  },
+  {
+   "level": 10,
+   "tag": 0,
+   "note": ""
+  },
+  {
+   "level": 0,
+   "tag": 1
+  },
+  {
+   "level": 19,
+   "tag": 1
+  },
+  {
+   "level": 31,
+   "tag": 0
+  },
+  {
+   "level": 30,
+   "tag": 2
+  },
+  {
+   "level": 30,
+   "tag": 0
+  },
+  {
+   "level": 12,
+   "tag": 3
+  },
+  {
+   "level": 39,
+   "tag": 8
+  },
+  {
+   "level": 40,
+   "tag": 8
+  },
+  {
+   "level": 68,
+   "tag": 0
+  }
+ ],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 418414780,
+  "split": true,
+  "cosmetic": 0,
+  "fp": 1763053598
+ },
+ "seam": {
+  "items": {
+   "hasSword": true,
+   "hasGhostSword": false,
+   "hasShield": true,
+   "hasFire": true,
+   "hasWand": true,
+   "hasFireWand": false,
+   "canSwim": true,
+   "hasSpear": true,
+   "hasDarkShield": true,
+   "hasDarkSuit": false,
+   "hasDarkSword": true,
+   "hasFeather": true,
+   "hasTorch": true
+  },
+  "beam": false,
+  "rock_set": false,
+  "hits_max": 3,
+  "first_use": false,
+  "extended": false,
+  "time": 8586,
+  "primary": 0,
+  "secondary": 0,
+  "grass_cut": 0,
+  "cutscene": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "menu_state": 0,
+  "music": {
+   "set": "Room",
+   "index": 1
+  }
+ },
+ "tick_count": 638,
+ "inputs": [
+  {
+   "key": "left",
+   "from": 38,
+   "to": 52
+  },
+  {
+   "key": "down",
+   "from": 51,
+   "to": 99
+  },
+  {
+   "key": "right",
+   "from": 53,
+   "to": 56
+  },
+  {
+   "key": "left",
+   "from": 58,
+   "to": 59
+  },
+  {
+   "key": "right",
+   "from": 60,
+   "to": 89
+  },
+  {
+   "key": "left",
+   "from": 91,
+   "to": 94
+  },
+  {
+   "key": "right",
+   "from": 95,
+   "to": 98
+  },
+  {
+   "key": "left",
+   "from": 99,
+   "to": 101
+  },
+  {
+   "key": "up",
+   "from": 101,
+   "to": 102
+  },
+  {
+   "key": "down",
+   "from": 102,
+   "to": 638
+  },
+  {
+   "key": "right",
+   "from": 113,
+   "to": 127
+  },
+  {
+   "key": "left",
+   "from": 130,
+   "to": 131
+  },
+  {
+   "key": "left",
+   "from": 153,
+   "to": 166
+  },
+  {
+   "key": "right",
+   "from": 169,
+   "to": 170
+  },
+  {
+   "key": "left",
+   "from": 197,
+   "to": 245
+  },
+  {
+   "key": "right",
+   "from": 248,
+   "to": 249
+  },
+  {
+   "key": "left",
+   "from": 276,
+   "to": 324
+  },
+  {
+   "key": "right",
+   "from": 327,
+   "to": 328
+  },
+  {
+   "key": "left",
+   "from": 355,
+   "to": 403
+  },
+  {
+   "key": "right",
+   "from": 406,
+   "to": 407
+  },
+  {
+   "key": "left",
+   "from": 434,
+   "to": 482
+  },
+  {
+   "key": "right",
+   "from": 485,
+   "to": 486
+  },
+  {
+   "key": "left",
+   "from": 513,
+   "to": 561
+  },
+  {
+   "key": "right",
+   "from": 564,
+   "to": 565
+  },
+  {
+   "key": "left",
+   "from": 592,
+   "to": 638
+  }
+ ],
+ "tape_version": 8
+}

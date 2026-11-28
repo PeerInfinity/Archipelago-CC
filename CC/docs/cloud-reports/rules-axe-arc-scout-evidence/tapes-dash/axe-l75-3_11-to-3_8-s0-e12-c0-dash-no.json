@@ -1,0 +1,714 @@
+{
+ "game": "seedling",
+ "name": "axe-l75-3_11-to-3_8-s0-e12-c0-dash-no",
+ "boot": {
+  "level": 75,
+  "x": 48,
+  "y": 176
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [
+  {
+   "level": 5,
+   "tag": 0,
+   "note": ""
+  },
+  {
+   "level": 8,
+   "tag": 0,
+   "note": ""
+  },
+  {
+   "level": 8,
+   "tag": 1,
+   "note": ""
+  },
+  {
+   "level": 10,
+   "tag": 0,
+   "note": ""
+  },
+  {
+   "level": 0,
+   "tag": 1
+  },
+  {
+   "level": 19,
+   "tag": 1
+  },
+  {
+   "level": 31,
+   "tag": 0
+  },
+  {
+   "level": 30,
+   "tag": 2
+  },
+  {
+   "level": 30,
+   "tag": 0
+  },
+  {
+   "level": 12,
+   "tag": 3
+  },
+  {
+   "level": 39,
+   "tag": 8
+  },
+  {
+   "level": 40,
+   "tag": 8
+  },
+  {
+   "level": 68,
+   "tag": 0
+  }
+ ],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 418414780,
+  "split": true,
+  "cosmetic": 0,
+  "fp": 1763053598
+ },
+ "seam": {
+  "items": {
+   "hasSword": true,
+   "hasGhostSword": false,
+   "hasShield": true,
+   "hasFire": true,
+   "hasWand": true,
+   "hasFireWand": false,
+   "canSwim": true,
+   "hasSpear": true,
+   "hasDarkShield": true,
+   "hasDarkSuit": false,
+   "hasDarkSword": true,
+   "hasFeather": true,
+   "hasTorch": true
+  },
+  "beam": false,
+  "rock_set": false,
+  "hits_max": 3,
+  "first_use": false,
+  "extended": false,
+  "time": 8586,
+  "primary": 0,
+  "secondary": 0,
+  "grass_cut": 0,
+  "cutscene": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "menu_state": 0,
+  "music": {
+   "set": "Room",
+   "index": 1
+  }
+ },
+ "tick_count": 600,
+ "inputs": [
+  {
+   "key": "primary",
+   "from": 0,
+   "to": 1
+  },
+  {
+   "key": "right",
+   "from": 0,
+   "to": 15
+  },
+  {
+   "key": "primary",
+   "from": 2,
+   "to": 3
+  },
+  {
+   "key": "primary",
+   "from": 12,
+   "to": 13
+  },
+  {
+   "key": "primary",
+   "from": 14,
+   "to": 15
+  },
+  {
+   "key": "up",
+   "from": 15,
+   "to": 27
+  },
+  {
+   "key": "left",
+   "from": 16,
+   "to": 22
+  },
+  {
+   "key": "primary",
+   "from": 24,
+   "to": 25
+  },
+  {
+   "key": "right",
+   "from": 24,
+   "to": 27
+  },
+  {
+   "key": "primary",
+   "from": 26,
+   "to": 27
+  },
+  {
+   "key": "left",
+   "from": 27,
+   "to": 33
+  },
+  {
+   "key": "down",
+   "from": 28,
+   "to": 32
+  },
+  {
+   "key": "right",
+   "from": 33,
+   "to": 43
+  },
+  {
+   "key": "up",
+   "from": 34,
+   "to": 36
+  },
+  {
+   "key": "primary",
+   "from": 36,
+   "to": 37
+  },
+  {
+   "key": "down",
+   "from": 37,
+   "to": 41
+  },
+  {
+   "key": "primary",
+   "from": 38,
+   "to": 39
+  },
+  {
+   "key": "up",
+   "from": 42,
+   "to": 54
+  },
+  {
+   "key": "left",
+   "from": 44,
+   "to": 46
+  },
+  {
+   "key": "primary",
+   "from": 48,
+   "to": 49
+  },
+  {
+   "key": "right",
+   "from": 49,
+   "to": 50
+  },
+  {
+   "key": "primary",
+   "from": 50,
+   "to": 51
+  },
+  {
+   "key": "down",
+   "from": 54,
+   "to": 57
+  },
+  {
+   "key": "up",
+   "from": 57,
+   "to": 600
+  },
+  {
+   "key": "left",
+   "from": 58,
+   "to": 95
+  },
+  {
+   "key": "primary",
+   "from": 60,
+   "to": 61
+  },
+  {
+   "key": "primary",
+   "from": 62,
+   "to": 63
+  },
+  {
+   "key": "primary",
+   "from": 72,
+   "to": 73
+  },
+  {
+   "key": "primary",
+   "from": 74,
+   "to": 75
+  },
+  {
+   "key": "primary",
+   "from": 84,
+   "to": 85
+  },
+  {
+   "key": "primary",
+   "from": 86,
+   "to": 87
+  },
+  {
+   "key": "right",
+   "from": 95,
+   "to": 600
+  },
+  {
+   "key": "primary",
+   "from": 96,
+   "to": 97
+  },
+  {
+   "key": "primary",
+   "from": 98,
+   "to": 99
+  },
+  {
+   "key": "primary",
+   "from": 108,
+   "to": 109
+  },
+  {
+   "key": "primary",
+   "from": 110,
+   "to": 111
+  },
+  {
+   "key": "primary",
+   "from": 120,
+   "to": 121
+  },
+  {
+   "key": "primary",
+   "from": 122,
+   "to": 123
+  },
+  {
+   "key": "primary",
+   "from": 132,
+   "to": 133
+  },
+  {
+   "key": "primary",
+   "from": 134,
+   "to": 135
+  },
+  {
+   "key": "primary",
+   "from": 144,
+   "to": 145
+  },
+  {
+   "key": "primary",
+   "from": 146,
+   "to": 147
+  },
+  {
+   "key": "primary",
+   "from": 156,
+   "to": 157
+  },
+  {
+   "key": "primary",
+   "from": 158,
+   "to": 159
+  },
+  {
+   "key": "primary",
+   "from": 168,
+   "to": 169
+  },
+  {
+   "key": "primary",
+   "from": 170,
+   "to": 171
+  },
+  {
+   "key": "primary",
+   "from": 180,
+   "to": 181
+  },
+  {
+   "key": "primary",
+   "from": 182,
+   "to": 183
+  },
+  {
+   "key": "primary",
+   "from": 192,
+   "to": 193
+  },
+  {
+   "key": "primary",
+   "from": 194,
+   "to": 195
+  },
+  {
+   "key": "primary",
+   "from": 204,
+   "to": 205
+  },
+  {
+   "key": "primary",
+   "from": 206,
+   "to": 207
+  },
+  {
+   "key": "primary",
+   "from": 216,
+   "to": 217
+  },
+  {
+   "key": "primary",
+   "from": 218,
+   "to": 219
+  },
+  {
+   "key": "primary",
+   "from": 228,
+   "to": 229
+  },
+  {
+   "key": "primary",
+   "from": 230,
+   "to": 231
+  },
+  {
+   "key": "primary",
+   "from": 240,
+   "to": 241
+  },
+  {
+   "key": "primary",
+   "from": 242,
+   "to": 243
+  },
+  {
+   "key": "primary",
+   "from": 252,
+   "to": 253
+  },
+  {
+   "key": "primary",
+   "from": 254,
+   "to": 255
+  },
+  {
+   "key": "primary",
+   "from": 264,
+   "to": 265
+  },
+  {
+   "key": "primary",
+   "from": 266,
+   "to": 267
+  },
+  {
+   "key": "primary",
+   "from": 276,
+   "to": 277
+  },
+  {
+   "key": "primary",
+   "from": 278,
+   "to": 279
+  },
+  {
+   "key": "primary",
+   "from": 288,
+   "to": 289
+  },
+  {
+   "key": "primary",
+   "from": 290,
+   "to": 291
+  },
+  {
+   "key": "primary",
+   "from": 300,
+   "to": 301
+  },
+  {
+   "key": "primary",
+   "from": 302,
+   "to": 303
+  },
+  {
+   "key": "primary",
+   "from": 312,
+   "to": 313
+  },
+  {
+   "key": "primary",
+   "from": 314,
+   "to": 315
+  },
+  {
+   "key": "primary",
+   "from": 324,
+   "to": 325
+  },
+  {
+   "key": "primary",
+   "from": 326,
+   "to": 327
+  },
+  {
+   "key": "primary",
+   "from": 336,
+   "to": 337
+  },
+  {
+   "key": "primary",
+   "from": 338,
+   "to": 339
+  },
+  {
+   "key": "primary",
+   "from": 348,
+   "to": 349
+  },
+  {
+   "key": "primary",
+   "from": 350,
+   "to": 351
+  },
+  {
+   "key": "primary",
+   "from": 360,
+   "to": 361
+  },
+  {
+   "key": "primary",
+   "from": 362,
+   "to": 363
+  },
+  {
+   "key": "primary",
+   "from": 372,
+   "to": 373
+  },
+  {
+   "key": "primary",
+   "from": 374,
+   "to": 375
+  },
+  {
+   "key": "primary",
+   "from": 384,
+   "to": 385
+  },
+  {
+   "key": "primary",
+   "from": 386,
+   "to": 387
+  },
+  {
+   "key": "primary",
+   "from": 396,
+   "to": 397
+  },
+  {
+   "key": "primary",
+   "from": 398,
+   "to": 399
+  },
+  {
+   "key": "primary",
+   "from": 408,
+   "to": 409
+  },
+  {
+   "key": "primary",
+   "from": 410,
+   "to": 411
+  },
+  {
+   "key": "primary",
+   "from": 420,
+   "to": 421
+  },
+  {
+   "key": "primary",
+   "from": 422,
+   "to": 423
+  },
+  {
+   "key": "primary",
+   "from": 432,
+   "to": 433
+  },
+  {
+   "key": "primary",
+   "from": 434,
+   "to": 435
+  },
+  {
+   "key": "primary",
+   "from": 444,
+   "to": 445
+  },
+  {
+   "key": "primary",
+   "from": 446,
+   "to": 447
+  },
+  {
+   "key": "primary",
+   "from": 456,
+   "to": 457
+  },
+  {
+   "key": "primary",
+   "from": 458,
+   "to": 459
+  },
+  {
+   "key": "primary",
+   "from": 468,
+   "to": 469
+  },
+  {
+   "key": "primary",
+   "from": 470,
+   "to": 471
+  },
+  {
+   "key": "primary",
+   "from": 480,
+   "to": 481
+  },
+  {
+   "key": "primary",
+   "from": 482,
+   "to": 483
+  },
+  {
+   "key": "primary",
+   "from": 492,
+   "to": 493
+  },
+  {
+   "key": "primary",
+   "from": 494,
+   "to": 495
+  },
+  {
+   "key": "primary",
+   "from": 504,
+   "to": 505
+  },
+  {
+   "key": "primary",
+   "from": 506,
+   "to": 507
+  },
+  {
+   "key": "primary",
+   "from": 516,
+   "to": 517
+  },
+  {
+   "key": "primary",
+   "from": 518,
+   "to": 519
+  },
+  {
+   "key": "primary",
+   "from": 528,
+   "to": 529
+  },
+  {
+   "key": "primary",
+   "from": 530,
+   "to": 531
+  },
+  {
+   "key": "primary",
+   "from": 540,
+   "to": 541
+  },
+  {
+   "key": "primary",
+   "from": 542,
+   "to": 543
+  },
+  {
+   "key": "primary",
+   "from": 552,
+   "to": 553
+  },
+  {
+   "key": "primary",
+   "from": 554,
+   "to": 555
+  },
+  {
+   "key": "primary",
+   "from": 564,
+   "to": 565
+  },
+  {
+   "key": "primary",
+   "from": 566,
+   "to": 567
+  },
+  {
+   "key": "primary",
+   "from": 576,
+   "to": 577
+  },
+  {
+   "key": "primary",
+   "from": 578,
+   "to": 579
+  },
+  {
+   "key": "primary",
+   "from": 588,
+   "to": 589
+  },
+  {
+   "key": "primary",
+   "from": 590,
+   "to": 591
+  }
+ ],
+ "tape_version": 8
+}

@@ -1,0 +1,152 @@
+[
+ {
+  "tape": "axe-l61-13_6-to-8_6-s38-e8-c0-dash-yes.json",
+  "level": 61,
+  "axe": "spinningaxe@160,80",
+  "rate": 7,
+  "dir": "B->A",
+  "kind": "dash-yes",
+  "every": 8,
+  "corridor": 0,
+  "s": 38,
+  "model": {
+   "ticks": 79,
+   "reached": true,
+   "hits": []
+  }
+ },
+ {
+  "tape": "axe-l71-18_7-to-17_11-s0-e8-c0-dash-yes.json",
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "dir": "A->B",
+  "kind": "dash-yes",
+  "every": 8,
+  "corridor": 0,
+  "s": 0,
+  "model": {
+   "ticks": 33,
+   "reached": true,
+   "hits": []
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s0-e12-c0-dash-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "dash-no",
+  "every": 12,
+  "corridor": 0,
+  "s": 0,
+  "model": {
+   "ticks": 600,
+   "reached": false,
+   "hits": [
+    "t57 spinningaxe",
+    "t111 spinningaxe",
+    "t156 spinningaxe",
+    "t204 spinningaxe",
+    "t252 spinningaxe",
+    "t300 spinningaxe",
+    "t348 spinningaxe",
+    "t396 spinningaxe",
+    "t444 spinningaxe",
+    "t492 spinningaxe",
+    "t540 spinningaxe",
+    "t588 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s15-e12-c0-dash-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "dash-no",
+  "every": 12,
+  "corridor": 0,
+  "s": 15,
+  "model": {
+   "ticks": 615,
+   "reached": false,
+   "hits": [
+    "t66 spinningaxe",
+    "t114 spinningaxe",
+    "t159 spinningaxe",
+    "t207 spinningaxe",
+    "t255 spinningaxe",
+    "t303 spinningaxe",
+    "t351 spinningaxe",
+    "t399 spinningaxe",
+    "t447 spinningaxe",
+    "t495 spinningaxe",
+    "t543 spinningaxe",
+    "t591 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s30-e12-c0-dash-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "dash-no",
+  "every": 12,
+  "corridor": 0,
+  "s": 30,
+  "model": {
+   "ticks": 630,
+   "reached": false,
+   "hits": [
+    "t69 spinningaxe",
+    "t117 spinningaxe",
+    "t169 spinningaxe",
+    "t216 spinningaxe",
+    "t264 spinningaxe",
+    "t312 spinningaxe",
+    "t360 spinningaxe",
+    "t408 spinningaxe",
+    "t456 spinningaxe",
+    "t504 spinningaxe",
+    "t552 spinningaxe",
+    "t600 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s45-e12-c0-dash-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "dash-no",
+  "every": 12,
+  "corridor": 0,
+  "s": 45,
+  "model": {
+   "ticks": 645,
+   "reached": false,
+   "hits": [
+    "t73 spinningaxe",
+    "t93 spinningaxe",
+    "t127 spinningaxe",
+    "t180 spinningaxe",
+    "t229 spinningaxe",
+    "t285 spinningaxe",
+    "t316 chaser",
+    "t332 spinningaxe",
+    "t381 spinningaxe",
+    "t429 spinningaxe",
+    "t477 spinningaxe",
+    "t525 spinningaxe",
+    "t573 spinningaxe",
+    "t621 spinningaxe"
+   ]
+  }
+ }
+]

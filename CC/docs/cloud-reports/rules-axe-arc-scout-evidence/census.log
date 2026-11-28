@@ -1,0 +1,104 @@
+L48 spinningaxe@208,224 rate 6 colour 0: zone 8 cell(s), 1 transit(s)
+  A r2c10@14,12 <-> B r2c10@15,15 bypass [none]
+    A->B: PASSABLE
+      against sweep   90° 60 member(s), crossed 58, 0 hits 0, 0 axe hits 0 :: 14,12 14,13 14,14 14,15 15,15
+      with    sweep -127° 60 member(s), crossed 60, 0 hits 24, 0 axe hits 24 (first clean s=15, 93 t) :: 11,15 12,15 13,15 14,15 15,15
+    B->A: PASSABLE
+      against sweep  127° 60 member(s), crossed 60, 0 hits 0, 0 axe hits 0 :: 15,15 14,15 13,15 12,15 11,15
+      with    sweep  -53° 60 member(s), crossed 57, 0 hits 22, 0 axe hits 22 (first clean s=0, 52 t) :: 15,15 14,15 14,14 14,13 15,13
+L54 spinningaxe@128,432 rate -2 colour 0: zone 8 cell(s), 1 transit(s)
+  A ?@6,27 <-> B ?@8,29 bypass [none]
+    A->B: BLOCKED-OPEN
+      against sweep  -90° 180 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 6,27 7,27 7,28 8,28 8,29
+      with    sweep   90° 180 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 10,27 9,27 9,28 8,28 8,29
+      against sweep -153° 180 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 7,25 7,26 7,27 7,28 8,28 8,29
+      against sweep -117° 180 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 6,26 7,26 7,27 7,28 8,28 8,29
+      with    sweep  153° 180 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 9,25 9,26 9,27 9,28 8,28 8,29
+      with    sweep  117° 180 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 10,26 9,26 9,27 9,28 8,28 8,29
+      with    sweep  180° 180 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 8,25 8,26 9,26 9,27 9,28 8,28 8,29
+      with    sweep  207° 180 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 7,25 7,26 8,26 9,26 9,27 9,28 8,28 8,29
+    B->A: BLOCKED
+      against sweep  -90° 180 member(s), crossed 30, 0 hits 0, 0 axe hits 0 :: 8,29 8,28 9,28 9,27 10,27
+      with    sweep   90° 180 member(s), crossed 180, 0 hits 0, 0 axe hits 0 :: 8,29 8,28 7,28 7,27 6,27
+      with    sweep  117° 180 member(s), crossed 180, 0 hits 0, 0 axe hits 0 :: 8,29 8,28 7,28 7,27 7,26 6,26
+      with    sweep  153° 180 member(s), crossed 180, 0 hits 0, 0 axe hits 0 :: 8,29 8,28 7,28 7,27 7,26 7,25
+      with    sweep  180° 180 member(s), crossed 180, 0 hits 0, 0 axe hits 0 :: 8,29 8,28 7,28 7,27 7,26 8,26 8,25
+      with    sweep  243° 180 member(s), crossed 126, 0 hits 0, 0 axe hits 0 :: 8,29 8,28 7,28 7,27 7,26 8,26 9,26 10,26
+      with    sweep  207° 180 member(s), crossed 116, 0 hits 0, 0 axe hits 0 :: 8,29 8,28 7,28 7,27 7,26 8,26 9,26 9,25
+      with    sweep  270° 180 member(s), crossed 48, 0 hits 0, 0 axe hits 0 :: 8,29 8,28 7,28 7,27 7,26 8,26 9,26 9,27 10,27
+L61 spinningaxe@64,144 rate 5 colour 1: zone 7 cell(s), 3 transit(s)
+  A r0c7@2,8 <-> B r0c7@2,10 bypass [none]
+    A->B: PASSABLE
+      with    sweep  -53° 72 member(s), crossed 36, 0 hits 35, 0 axe hits 35 (first clean s=16, 83 t) :: 2,8 3,8 3,9 3,10 2,10
+    B->A: PASSABLE
+      against sweep   53° 72 member(s), crossed 20, 0 hits 12, 0 axe hits 12 (first clean s=25, 92 t); 1 refused :: 2,10 3,10 3,9 3,8 2,8
+  A r0c7@2,8 <-> B r0c7@6,8 bypass [none]
+    A->B: PASSABLE
+      against sweep  127° 72 member(s), crossed 4, 0 hits 0, 0 axe hits 0 :: 2,8 3,8 4,8 5,8 6,8
+      with    sweep -180° 72 member(s), crossed 33, 0 hits 31, 0 axe hits 31 (first clean s=16, 110 t) :: 2,8 3,8 3,9 3,10 4,10 5,10 6,10
+    B->A: PASSABLE
+      with    sweep -127° 72 member(s), crossed 72, 0 hits 46, 0 axe hits 46 (first clean s=0, 68 t) :: 6,8 5,8 4,8 3,8 2,8
+  A r0c7@2,10 <-> B r0c7@6,10 bypass [none]
+    A->B: PASSABLE
+      with    sweep -127° 72 member(s), crossed 48, 0 hits 47, 0 axe hits 47 (first clean s=25, 93 t) :: 2,10 3,10 4,10 5,10 6,10
+    B->A: PASSABLE
+      against sweep  127° 72 member(s), crossed 4, 0 hits 0, 0 axe hits 0 :: 6,10 5,10 4,10 3,10 2,10
+      with    sweep -180° 72 member(s), crossed 48, 0 hits 32, 0 axe hits 32 (first clean s=0, 94 t) :: 6,8 5,8 4,8 3,8 3,9 3,10 2,10
+L61 spinningaxe@160,80 rate 7 colour 1: zone 4 cell(s), 1 transit(s)
+  A r0c7@8,6 <-> B r0c7@12,6 bypass [none]
+    A->B: PASSABLE
+      with    sweep -127° 51 member(s), crossed 23, 0 hits 21, 0 axe hits 21 (first clean s=13, 81 t) :: 8,6 9,6 10,6 11,6 12,6
+    B->A: BLOCKED
+      against sweep  127° 51 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 12,6 11,6 10,6 9,6 8,6
+L63 spinningaxe@128,80 rate 5 colour 0: zone 2 cell(s), 2 transit(s)
+  A r0c1@6,6 <-> B r6c9@7,7 bypass [none]
+    A->B: BLOCKED
+      with    sweep  -37° 72 member(s), crossed 0, 0 hits 0, 0 axe hits 0; 72 refused :: 6,6 7,6 7,7
+    B->A: BLOCKED
+      against sweep   37° 72 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 7,7 7,6 6,6
+  A r6c9@10,6 <-> B r6c9@9,7 bypass [none]
+    A->B: PASSABLE
+      against sweep   37° 72 member(s), crossed 69, 0 hits 25, 0 axe hits 30 (first clean s=0, 41 t) :: 10,6 9,6 9,7
+    B->A: PASSABLE
+      with    sweep  -37° 72 member(s), crossed 72, 0 hits 35, 0 axe hits 58 (first clean s=0, 41 t) :: 9,7 9,6 10,6
+L71 spinningaxe@256,144 rate 7 colour 1: zone 4 cell(s), 1 transit(s)
+  A r0c6@17,7 <-> B r0c6@17,11 bypass [hasDarkSuit]
+    A->B: BLOCKED
+      against sweep  127° 51 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 17,7 17,8 17,9 17,10 17,11
+      against sweep   90° 51 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 18,8 17,8 17,9 17,10 17,11
+      against sweep  153° 51 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 17,7 17,8 17,9 17,10 16,10 16,11
+      against sweep  117° 51 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 18,8 17,8 17,9 17,10 16,10 16,11
+    B->A: PASSABLE
+      with    sweep  -90° 51 member(s), crossed 45, 0 hits 17, 0 axe hits 17 (first clean s=27, 92 t) :: 17,11 17,10 17,9 17,8 18,8
+L75 spinningaxe@80,144 rate -6 colour 1: zone 7 cell(s), 1 transit(s)
+  A ?@3,8 <-> B r11c5@5,11 bypass [hasDarkSuit]
+    A->B: PASSABLE
+      with    sweep  243° 60 member(s), crossed 12, 0 hits 9, 0 axe hits 10 (first clean s=19, 125 t) :: 3,8 4,8 5,8 6,8 6,9 6,10 5,10 5,11
+    B->A: BLOCKED
+      against sweep -243° 60 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 5,11 5,10 6,10 6,9 6,8 5,8 4,8 3,8
+      against sweep -270° 60 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 4,11 4,10 5,10 6,10 6,9 6,8 5,8 4,8 3,8
+L98 spinningaxe@96,64 rate 4 colour 1: zone 7 cell(s), 0 transit(s)
+L98 spinningaxe@128,64 rate -2 colour 0: zone 7 cell(s), 0 transit(s)
+L101 spinningaxe@80,224 rate -5 colour 0: zone 8 cell(s), 3 transit(s)
+  A r4c2@4,12 <-> B r4c2@7,15 bypass [none]
+    A->B: PASSABLE
+      with    sweep  143° 72 member(s), crossed 33, 0 hits 27, 0 axe hits 27 (first clean s=32, 126 t) :: 4,12 4,13 5,13 6,13 6,14 6,15 7,15
+    B->A: PASSABLE
+      with    sweep  217° 72 member(s), crossed 68, 0 hits 19, 0 axe hits 68 (first clean s=0, 94 t) :: 7,15 6,15 5,15 4,15 4,14 4,13 4,12
+  A r4c2@4,12 <-> B r4c2@6,12 bypass [none]
+    A->B: PASSABLE
+      with    sweep   53° 72 member(s), crossed 58, 0 hits 36, 0 axe hits 36 (first clean s=32, 99 t) :: 4,12 4,13 5,13 6,13 6,12
+    B->A: PASSABLE
+      against sweep  -53° 72 member(s), crossed 72, 0 hits 10, 0 axe hits 10 (first clean s=44, 111 t) :: 6,12 6,13 5,13 4,13 4,12
+  A r4c2@7,15 <-> B r4c2@6,12 bypass [none]
+    A->B: PASSABLE
+      against sweep  -90° 72 member(s), crossed 0, 0 hits 0, 0 axe hits 0 :: 7,15 6,15 6,14 6,13 6,12
+      with    sweep  270° 72 member(s), crossed 56, 0 hits 13, 0 axe hits 56 (first clean s=0, 121 t) :: 7,15 6,15 5,15 4,15 4,14 4,13 5,13 6,13 6,12
+    B->A: PASSABLE
+      with    sweep   90° 72 member(s), crossed 59, 0 hits 41, 0 axe hits 41 (first clean s=0, 67 t) :: 6,12 6,13 6,14 6,15 7,15
+L103 spinningaxe@112,144 rate 5 colour 0: zone 8 cell(s), 1 transit(s)
+  A ?@6,11 <-> B ?@8,7 bypass [none]
+    A->B: PASSABLE
+      with    sweep -180° 72 member(s), crossed 30, 0 hits 29, 0 axe hits 29 (first clean s=34, 128 t) :: 6,11 6,10 7,10 8,10 8,9 8,8 8,7
+    B->A: PASSABLE
+      with    sweep -180° 72 member(s), crossed 48, 0 hits 32, 0 axe hits 32 (first clean s=0, 94 t) :: 8,7 8,8 7,8 6,8 6,9 6,10 6,11

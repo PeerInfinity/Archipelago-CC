@@ -1,0 +1,446 @@
+[
+ {
+  "tape": "axe-l61-7_6-to-12_6-s13-c0-yes.json",
+  "level": 61,
+  "axe": "spinningaxe@160,80",
+  "rate": 7,
+  "dir": "A->B",
+  "kind": "yes",
+  "corridor": 0,
+  "s": 13,
+  "model": {
+   "ticks": 81,
+   "reached": true,
+   "hits": []
+  }
+ },
+ {
+  "tape": "axe-l61-13_6-to-8_6-s0-c0-no.json",
+  "level": 61,
+  "axe": "spinningaxe@160,80",
+  "rate": 7,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 0,
+  "s": 0,
+  "model": {
+   "ticks": 600,
+   "reached": false,
+   "hits": [
+    "t40 spinningaxe",
+    "t90 spinningaxe",
+    "t136 spinningaxe",
+    "t176 spinningaxe",
+    "t226 spinningaxe",
+    "t272 spinningaxe",
+    "t312 spinningaxe",
+    "t362 spinningaxe",
+    "t408 spinningaxe",
+    "t448 spinningaxe",
+    "t498 spinningaxe",
+    "t544 spinningaxe",
+    "t584 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l61-13_6-to-8_6-s12-c0-no.json",
+  "level": 61,
+  "axe": "spinningaxe@160,80",
+  "rate": 7,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 0,
+  "s": 12,
+  "model": {
+   "ticks": 612,
+   "reached": false,
+   "hits": [
+    "t44 spinningaxe",
+    "t90 spinningaxe",
+    "t139 spinningaxe",
+    "t179 spinningaxe",
+    "t229 spinningaxe",
+    "t275 spinningaxe",
+    "t315 spinningaxe",
+    "t365 spinningaxe",
+    "t411 spinningaxe",
+    "t451 spinningaxe",
+    "t501 spinningaxe",
+    "t547 spinningaxe",
+    "t587 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l61-13_6-to-8_6-s25-c0-no.json",
+  "level": 61,
+  "axe": "spinningaxe@160,80",
+  "rate": 7,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 0,
+  "s": 25,
+  "model": {
+   "ticks": 625,
+   "reached": false,
+   "hits": [
+    "t46 spinningaxe",
+    "t96 spinningaxe",
+    "t143 spinningaxe",
+    "t183 spinningaxe",
+    "t233 spinningaxe",
+    "t279 spinningaxe",
+    "t319 spinningaxe",
+    "t369 spinningaxe",
+    "t415 spinningaxe",
+    "t455 spinningaxe",
+    "t505 spinningaxe",
+    "t551 spinningaxe",
+    "t591 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l61-13_6-to-8_6-s38-c0-no.json",
+  "level": 61,
+  "axe": "spinningaxe@160,80",
+  "rate": 7,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 0,
+  "s": 38,
+  "model": {
+   "ticks": 638,
+   "reached": false,
+   "hits": [
+    "t86 spinningaxe",
+    "t148 spinningaxe",
+    "t198 spinningaxe",
+    "t244 spinningaxe",
+    "t284 spinningaxe",
+    "t334 spinningaxe",
+    "t380 spinningaxe",
+    "t420 spinningaxe",
+    "t470 spinningaxe",
+    "t516 spinningaxe",
+    "t556 spinningaxe",
+    "t606 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l71-18_11-to-18_8-s27-c0-yes.json",
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "dir": "B->A",
+  "kind": "yes",
+  "corridor": 0,
+  "s": 27,
+  "model": {
+   "ticks": 92,
+   "reached": true,
+   "hits": []
+  }
+ },
+ {
+  "tape": "axe-l71-18_7-to-17_11-s0-c0-no.json",
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "dir": "A->B",
+  "kind": "no",
+  "corridor": 0,
+  "s": 0,
+  "model": {
+   "ticks": 600,
+   "reached": false,
+   "hits": [
+    "t47 spinningaxe",
+    "t124 spinningaxe",
+    "t203 spinningaxe",
+    "t282 spinningaxe",
+    "t361 spinningaxe",
+    "t440 spinningaxe",
+    "t519 spinningaxe",
+    "t598 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l71-18_7-to-17_11-s12-c0-no.json",
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "dir": "A->B",
+  "kind": "no",
+  "corridor": 0,
+  "s": 12,
+  "model": {
+   "ticks": 612,
+   "reached": false,
+   "hits": [
+    "t51 spinningaxe",
+    "t100 spinningaxe",
+    "t124 lava",
+    "t194 spinningaxe",
+    "t273 spinningaxe",
+    "t352 spinningaxe",
+    "t431 spinningaxe",
+    "t510 spinningaxe",
+    "t589 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l71-18_7-to-17_11-s25-c0-no.json",
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "dir": "A->B",
+  "kind": "no",
+  "corridor": 0,
+  "s": 25,
+  "model": {
+   "ticks": 625,
+   "reached": false,
+   "hits": [
+    "t56 spinningaxe",
+    "t103 spinningaxe",
+    "t152 spinningaxe",
+    "t196 spinningaxe",
+    "t275 spinningaxe",
+    "t354 spinningaxe",
+    "t433 spinningaxe",
+    "t512 spinningaxe",
+    "t591 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l71-18_7-to-17_11-s38-c0-no.json",
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "dir": "A->B",
+  "kind": "no",
+  "corridor": 0,
+  "s": 38,
+  "model": {
+   "ticks": 638,
+   "reached": false,
+   "hits": [
+    "t59 spinningaxe",
+    "t107 spinningaxe",
+    "t153 spinningaxe",
+    "t197 spinningaxe",
+    "t276 spinningaxe",
+    "t355 spinningaxe",
+    "t434 spinningaxe",
+    "t513 spinningaxe",
+    "t592 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l71-18_7-to-17_11-s0-c1-no.json",
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "dir": "A->B",
+  "kind": "no",
+  "corridor": 1,
+  "s": 0,
+  "model": {
+   "ticks": 600,
+   "reached": false,
+   "hits": [
+    "t47 spinningaxe",
+    "t124 spinningaxe",
+    "t203 spinningaxe",
+    "t282 spinningaxe",
+    "t361 spinningaxe",
+    "t440 spinningaxe",
+    "t519 spinningaxe",
+    "t598 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l71-18_7-to-16_11-s0-c2-no.json",
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "dir": "A->B",
+  "kind": "no",
+  "corridor": 2,
+  "s": 0,
+  "model": {
+   "ticks": 600,
+   "reached": false,
+   "hits": [
+    "t47 spinningaxe",
+    "t124 spinningaxe",
+    "t200 spinningaxe",
+    "t278 spinningaxe",
+    "t356 spinningaxe",
+    "t434 spinningaxe",
+    "t512 spinningaxe",
+    "t590 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l75-3_7-to-5_11-s19-c0-yes.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "A->B",
+  "kind": "yes",
+  "corridor": 0,
+  "s": 19,
+  "model": {
+   "ticks": 125,
+   "reached": true,
+   "hits": []
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s0-c0-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 0,
+  "s": 0,
+  "model": {
+   "ticks": 600,
+   "reached": false,
+   "hits": [
+    "t63 spinningaxe",
+    "t120 spinningaxe",
+    "t173 spinningaxe",
+    "t226 spinningaxe",
+    "t279 spinningaxe",
+    "t332 spinningaxe",
+    "t385 spinningaxe",
+    "t438 spinningaxe",
+    "t491 spinningaxe",
+    "t544 spinningaxe",
+    "t597 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s15-c0-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 0,
+  "s": 15,
+  "model": {
+   "ticks": 615,
+   "reached": false,
+   "hits": [
+    "t68 spinningaxe",
+    "t88 lava",
+    "t129 spinningaxe",
+    "t185 spinningaxe",
+    "t241 spinningaxe",
+    "t297 spinningaxe",
+    "t353 spinningaxe",
+    "t409 spinningaxe",
+    "t465 spinningaxe",
+    "t521 spinningaxe",
+    "t577 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s30-c0-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 0,
+  "s": 30,
+  "model": {
+   "ticks": 630,
+   "reached": false,
+   "hits": [
+    "t74 spinningaxe",
+    "t127 spinningaxe",
+    "t147 chaser",
+    "t168 spinningaxe",
+    "t221 spinningaxe",
+    "t274 spinningaxe",
+    "t327 spinningaxe",
+    "t380 spinningaxe",
+    "t433 spinningaxe",
+    "t486 spinningaxe",
+    "t539 spinningaxe",
+    "t592 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s45-c0-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 0,
+  "s": 45,
+  "model": {
+   "ticks": 645,
+   "reached": false,
+   "hits": [
+    "t75 spinningaxe",
+    "t95 lava",
+    "t136 spinningaxe",
+    "t192 spinningaxe",
+    "t248 spinningaxe",
+    "t304 spinningaxe",
+    "t360 spinningaxe",
+    "t416 spinningaxe",
+    "t472 spinningaxe",
+    "t528 spinningaxe",
+    "t584 spinningaxe",
+    "t640 spinningaxe"
+   ]
+  }
+ },
+ {
+  "tape": "axe-l75-3_11-to-3_8-s0-c1-no.json",
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "dir": "B->A",
+  "kind": "no",
+  "corridor": 1,
+  "s": 0,
+  "model": {
+   "ticks": 600,
+   "reached": false,
+   "hits": [
+    "t20 spinningaxe",
+    "t72 spinningaxe",
+    "t128 spinningaxe",
+    "t184 spinningaxe",
+    "t240 spinningaxe",
+    "t296 spinningaxe",
+    "t352 spinningaxe",
+    "t408 spinningaxe",
+    "t464 spinningaxe",
+    "t520 spinningaxe",
+    "t576 spinningaxe"
+   ]
+  }
+ }
+]

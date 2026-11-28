@@ -1,0 +1,11 @@
+--- scripts/procgen/seedlingDerivedRuleTable.js	2026-11-23 22:00:57.312445701 +0000
++++ scripts/procgen/_scratch_axe_table.js	2026-11-28 16:00:11.642188436 +0000
+@@ -197,7 +197,7 @@
+         // `partial`: a compile restricted to some levels (a measurement) carries only those levels' elements, and only the
+         // exits into levels it holds — the rest are skipped there (the whole compile refuses a missing one).
+         if (partial && !target) continue;
+-        if (!target) throw new Error(`derived-rule table: ${row.key} names no element of the compiled document`);
++        if (!target) { (globalThis.__axeSkipped ??= []).push(row.key); continue; }
+         const composed = target.access_rule ?? { rule: 'True_' };
+         const compare = compareRules(row.rule, composed);
+         if (compare !== 'equal') composedDisagrees.push({ key: row.key, compare, composed, table: row.rule });
