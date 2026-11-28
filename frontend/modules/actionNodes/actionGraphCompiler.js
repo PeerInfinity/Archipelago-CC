@@ -589,9 +589,9 @@ export function actionNodesBlockOf(graph, model = buildActionModel(graph)) {
         boosts,
         mana_per_item_default: DEFAULT_MANA_PER_ITEM,
         start: graph.start,
-        // The goal node's id; null when the goal is a mystery question (`mystery_case` names it, AN-MYST-2).
-        goal: model.goalIndex >= 0 ? model.nodes[model.goalIndex].id : null,
-        ...(model.questions.length ? { mystery_case: { region: MYSTERY_CASE_REGION, goal: model.questions[model.goalQuestion].id } } : {}),
+        // The region of the goal: the goal node's id, or (AN-MYST-2) the Case region, whose payload names the goal
+        // question. Nothing reads it as a node (the runtime's goal is `goalIndex` / `goalQuestion`).
+        goal: model.goalIndex >= 0 ? model.nodes[model.goalIndex].id : MYSTERY_CASE_REGION,
         action: ACT_ACTION,
         settings: resolvedSettingsOf(graph),
         // AN-TIME-1: only when the graph has them (byte identity for every older graph).

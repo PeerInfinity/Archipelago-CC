@@ -123,7 +123,7 @@ describe('the compiled world: the goal is the page\'s question, in the Case regi
         expect(goalLoc.locked).toBe(true);
         expect(rules.regions['1'].Menu.exits.find((e) => e.connected_region === MYSTERY_CASE_REGION).access_rule).toEqual({ rule: 'True_' });
         expect(rules.preset_sidecars['1'][MYSTERY_CASE_REGION].playable_payload.kind).toBe(CASE_PAYLOAD_KIND);
-        expect(rules.action_nodes['1'].goal).toBe(null);
+        expect(rules.action_nodes['1'].goal).toBe(MYSTERY_CASE_REGION);
     });
     it('⛓ the world\'s rule IS the export\'s ways, mapped to items through mystery.papers', () => {
         const itemOf = Object.fromEntries(Object.entries(m.papers).map(([boon, paper]) => [paper, SAME_MONDAY.boons[boon].name]));

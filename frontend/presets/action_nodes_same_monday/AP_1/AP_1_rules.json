@@ -726,11 +726,7 @@
       },
       "mana_per_item_default": 10,
       "start": "monday",
-      "goal": null,
-      "mystery_case": {
-        "region": "Case",
-        "goal": "q.who"
-      },
+      "goal": "Case",
       "action": "act",
       "settings": {
         "xpGainScale": 1,

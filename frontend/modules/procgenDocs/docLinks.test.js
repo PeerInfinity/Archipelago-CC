@@ -389,15 +389,16 @@ describe('the corpus census — printed, then pinned', () => {
          *              § The omsi town (`same-doc` 46 → 47).
          *   453 → 456  mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (`doc` 340 → 343).
          *   456 → 459  AN-MYST-1 mystery link (2026-11-27): action-nodes.md's `mystery` field row → § The mystery link (`same-doc` 47 → 48), that section → mystery.md#at-play, and mystery.md's `loop` bullet → action-nodes.md#the-mystery-link (`doc` 343 → 345).
+         *   459 → 461  AN-MYST-2 the goal as the page's question (2026-11-28): action-nodes.md § The mystery link's bot bullet → mystery.md#the-playback-bot, and mystery.md's `solveQuestion` bullet → action-nodes.md#the-mystery-link (`doc` 345 → 347).
          */
         expect(by).toEqual({
             'same-doc': 48,
-            doc: 345,
+            doc: 347,
             external: 22,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(459);
+        expect(CORPUS.length).toBe(461);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -417,7 +418,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   338 → 340: document library B3 — editing-core.md ↔ seedling-editor.md § Saving to the library (2 doc).
         //   340 → 343: mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (3 doc).
         //   343 → 345: AN-MYST-1: action-nodes.md § The mystery link → mystery.md#at-play, and mystery.md → action-nodes.md#the-mystery-link (2 doc).
-        expect(docs).toHaveLength(345);
+        //   345 → 347: AN-MYST-2: action-nodes.md § The mystery link → mystery.md#the-playback-bot, and mystery.md's solveQuestion → action-nodes.md#the-mystery-link (2 doc).
+        expect(docs).toHaveLength(347);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);
