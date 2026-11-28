@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import {
     buildPlaythroughAtlas, modelVerdicts, refuseUnboundMembers, modelFloodTiles, playthroughGridFor,
     playthroughAnalyzerOptions,
-    playthroughNoHitGates,
+    playthroughNoHitGates, playthroughAxeArcCensus,
 } from './make-seedling-playthrough-rules.mjs';
 import { analyzeRegion } from '../../frontend/modules/procgenPipeline/regionAtlasAnalyzer.js';
 import { buildGroupOpeners } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
@@ -95,7 +95,21 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         expect(noHitGates.length).toBeGreaterThan(0);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && noHitFree(x)).map((x) => x.region).sort())
             .toEqual(noHitGates.map((g) => `level_${g.gate.level}`).sort());
-        const rest = ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x));
+        // ⛓ rules-axe-arc-build: and the FREE direction of a SpinningAxe's spin-direction gate (⚖ Robert 2026-11-28: the axe
+        // "is intended to block travel in that direction") — one-way, its reverse the blocked direction, priced (the sword
+        // dash, the Dark Suit's lava detour). Read off the producer's own census, never typed. (A reverse that is absent is
+        // not claimed here: L71's r11c7 -> r0c6 is its re-closing lock's free side, below.)
+        const axeLevels = new Set([...playthroughAxeArcCensus].filter(([, v]) => v.gates.length > 0).map(([l]) => `level_${l}`));
+        const axeFree = (x) => {
+            if (!x.oneWay || !axeLevels.has(x.region)) return false;
+            const [from, to] = x.row.split('->');
+            const back = regionOf(x.region).subgraph.internal_exits.find((e) => e.from === to && e.to === from);
+            return back !== undefined && back.access_rule !== undefined;
+        };
+        expect(axeLevels.size).toBeGreaterThan(0);
+        expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && axeFree(x)).map((x) => `${x.region} ${x.row}`).sort())
+            .toEqual(['level_61 r0c7->r5c10', 'level_61 r0c7->r6c12', 'level_61 r5c10->r6c12', 'level_71 r0c6->r6c16']);
+        const rest = ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && !axeFree(x));
         expect(rest.filter((x) => !reclosingLevels.has(x.region))).toEqual([]);
         expect(rest.every((x) => x.oneWay)).toBe(true);
     });

@@ -91,7 +91,10 @@ describe('which plain levels become level worlds: the item-axis test, not a list
         // points, inside the learner's memory bound (`LEVEL_WORLD_MAX_POINTS`) — the ONE level that bound admits past the rank
         // walk's 2^12; until then it was kept per sub-region "over the lattice cap 12".
         expect(levelWorlds.get('level_12')).toBe(true);
-        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(19);
+        // ⛓ rules-axe-arc-build: 19 -> 18. L61 is still ONE level world, but no longer a PLAIN one: its axe-arc pocket rows
+        // (r0c7 -> r6c12 at [8,6], r5c10 <-> r6c12) share exit tiles, so it is projected by the colliding-crossings arm.
+        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(18);
+        expect(report.maze_notes.some((n) => n.kind === 'colliding_crossings' && n.region_id === 'level_61')).toBe(true);
         expect([...levelWorlds.values()].filter((v) => v !== true)).toEqual([]);
     });
     it('the PLANTED compile takes the true compile\'s level-world decisions (a bound between L12\'s true and planted axes)', () => {

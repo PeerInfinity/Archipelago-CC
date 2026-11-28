@@ -201,12 +201,15 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         // ⛓ rules-k-pursuit-resume: rule K + (b) cuts L72, L73, L74, L75 and L80's rooted half at their lavarunners' leashes:
         //   level_72 / level_74 / level_75 split into their members, L73 gains r4c4 / r5c7 / r8c2, L80's r6c4 is r6c5 now; every new
         //   sub-region stays behind the same weapon gate (none freed).
+        // ⛓ rules-axe-arc-build: the SpinningAxe spin-direction gates dissolve L75's four in-arc sub-regions (- r8c4, r8c6,
+        //   r10c4, r10c6) and cut L71's L72-door pocket (+ r6c16, behind the same gate); L61's new pockets r5c10 / r6c12 are
+        //   entered free from r0c7, so they are reached (none freed, none newly gated but r6c16).
         const SPHERE85_WEAPON_GATED = ['level_69', 'level_70', 'level_71__r0c6', 'level_71__r11c7', 'level_71__r14c12',
-            'level_71__r16c19', 'level_72__r0c11', 'level_72__r10c8', 'level_72__r11c11', 'level_72__r11c6', 'level_72__r5c4',
+            'level_71__r16c19', 'level_71__r6c16', 'level_72__r0c11', 'level_72__r10c8', 'level_72__r11c11', 'level_72__r11c6', 'level_72__r5c4',
             'level_72__r6c17', 'level_72__r9c10', 'level_72__r9c12', 'level_72__r9c14', 'level_73__r0c4', 'level_73__r3c7',
             'level_73__r4c4', 'level_73__r5c7', 'level_73__r8c2', 'level_74__r1c7', 'level_74__r2c11', 'level_74__r2c2',
-            'level_74__r8c18', 'level_75__r0c4', 'level_75__r10c4', 'level_75__r10c6', 'level_75__r11c3', 'level_75__r11c5',
-            'level_75__r13c3', 'level_75__r3c3', 'level_75__r8c4', 'level_75__r8c6', 'level_80__r0c2', 'level_80__r6c5',
+            'level_74__r8c18', 'level_75__r0c4', 'level_75__r11c3', 'level_75__r11c5',
+            'level_75__r13c3', 'level_75__r3c3', 'level_80__r0c2', 'level_80__r6c5',
             'level_80__r8c1'];
         // ⛓ rules-lavatrap-neck: rule T splits L77 (level_77 -> r2c0 / r12c6 / r15c6) and L78 (+ r1c10, r3c1, r3c9, r4c4, r5c6,
         //   r6c9) at their lava traps' sealing discs; every new sub-region stays behind the same weapon gate (+8, none freed).

@@ -76,7 +76,9 @@ describe('maze converted link — the resolver over the real preset', () => {
         //   regions; holders 55 -> 56, L77's world gains its first room-less regions (r12c6, r15c6 open via r2c0),
         //   L78's already had a holder.
         // ⛓ rules-k-pursuit-resume: 306 = 116 + 190 — rule K + (b) (a lavarunner that outruns the player gates its leash cut at its kill-lock arm) splits L72 (+9 sub-regions), L74 (+4), L75 (+9) and re-cuts L73 (+3), L78 (+4), L80 (+3), L99 (+3): +32 room-less regions.
-        expect(counts).toEqual({ self: 116, viaHolder: 190 });
+        // ⛓ rules-axe-arc-build: 305 = 116 + 189 — the SpinningAxe spin-direction gates: L61 +2 (r5c10, r6c12), L71 +1 (r6c16),
+        //   L75 -4 (its in-arc r8c4 / r8c6 / r10c4 / r10c6 dissolve): -1 room-less region.
+        expect(counts).toEqual({ self: 116, viaHolder: 189 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         expect(holders.size).toBe(59);
     });
