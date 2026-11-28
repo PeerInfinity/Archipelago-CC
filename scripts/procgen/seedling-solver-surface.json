@@ -35,7 +35,8 @@
     "strategySwitch.js",
     "strikePolicy.js",
     "strikeSlot.js",
-    "tentacleBeastPolicy.js"
+    "tentacleBeastPolicy.js",
+    "tentacleHitlessGrid.js"
   ],
   "simulation": {
     "entry": "frontend/modules/seedlingDemo/levelRun.js",
