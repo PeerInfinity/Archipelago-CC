@@ -19,6 +19,13 @@
             "access_rule": {
               "rule": "True_"
             }
+          },
+          {
+            "name": "Menu -> Case",
+            "connected_region": "Case",
+            "access_rule": {
+              "rule": "True_"
+            }
           }
         ],
         "locations": []
@@ -50,13 +57,6 @@
           {
             "name": "monday -> chandler",
             "connected_region": "chandler",
-            "access_rule": {
-              "rule": "True_"
-            }
-          },
-          {
-            "name": "monday -> question",
-            "connected_region": "question",
             "access_rule": {
               "rule": "True_"
             }
@@ -215,17 +215,9 @@
           }
         ]
       },
-      "question": {
-        "name": "question",
-        "exits": [
-          {
-            "name": "question -> monday",
-            "connected_region": "monday",
-            "access_rule": {
-              "rule": "True_"
-            }
-          }
-        ],
+      "Case": {
+        "name": "Case",
+        "exits": [],
         "locations": [
           {
             "name": "Who took the chart from the harbour office?",
@@ -236,13 +228,13 @@
                 {
                   "rule": "Has",
                   "args": {
-                    "item_name": "The harbour office"
+                    "item_name": "At the Ship inn"
                   }
                 },
                 {
                   "rule": "Has",
                   "args": {
-                    "item_name": "At the Ship inn"
+                    "item_name": "The harbour office"
                   }
                 },
                 {
@@ -350,7 +342,9 @@
           "version": "f778f1b06ee9",
           "case": "cases/miniatures/same-monday",
           "goal": "q.who",
-          "locations": {},
+          "locations": {
+            "Who took the chart from the harbour office?": "q.who"
+          },
           "items": {
             "The harbour office": "office",
             "At the Ship inn": "inn",
@@ -426,11 +420,6 @@
               "exit_id": "chandler",
               "exitName": "monday -> chandler",
               "targetRegion": "chandler"
-            },
-            {
-              "exit_id": "question",
-              "exitName": "monday -> question",
-              "targetRegion": "question"
             }
           ]
         }
@@ -625,30 +614,17 @@
           "location": "Call on Silas Finch at the chandler's"
         }
       },
-      "question": {
+      "Case": {
         "substrate": "action_nodes",
         "render_hint": "action_nodes",
         "playable_payload": {
-          "node_id": "question",
-          "name": "Who took the chart from the harbour office?",
-          "kind": "goal",
+          "node_id": "Case",
+          "name": "Case",
+          "kind": "case",
           "time": 0,
           "limit": 1,
           "requires": {
-            "stats": {
-              "office": {
-                "name": "Read: The harbour office",
-                "amount": 1
-              },
-              "inn": {
-                "name": "Read: At the Ship inn",
-                "amount": 1
-              },
-              "watch": {
-                "name": "Read: The night watchman",
-                "amount": 1
-              }
-            },
+            "stats": {},
             "resources": {}
           },
           "results": {
@@ -656,20 +632,26 @@
             "resources": {},
             "mana": 0
           },
-          "after": [
-            [
-              "monday"
-            ]
-          ],
-          "exits": [
+          "after": [],
+          "story": "same-monday",
+          "questions": [
             {
-              "exit_id": "monday",
-              "exitName": "question -> monday",
-              "targetRegion": "monday",
-              "reverse": true
+              "question": "q.who",
+              "location": "Who took the chart from the harbour office?",
+              "goal": true,
+              "ways": [
+                {
+                  "items": [
+                    "At the Ship inn",
+                    "The harbour office",
+                    "The night watchman"
+                  ],
+                  "requires": []
+                }
+              ]
             }
           ],
-          "location": "Who took the chart from the harbour office?"
+          "exits": []
         }
       }
     }
@@ -744,7 +726,11 @@
       },
       "mana_per_item_default": 10,
       "start": "monday",
-      "goal": "question",
+      "goal": null,
+      "mystery_case": {
+        "region": "Case",
+        "goal": "q.who"
+      },
       "action": "act",
       "settings": {
         "xpGainScale": 1,
@@ -782,13 +768,13 @@
             "Look over the harbour office"
           ],
           "new_accessible_regions": [
+            "Case",
             "chandler",
             "inn",
             "Menu",
             "monday",
             "office",
             "pilot",
-            "question",
             "watch"
           ],
           "sphere_locations": []
@@ -918,7 +904,7 @@
       "action_logic": {
         "search": {
           "item_combinations": 32,
-          "max_states_per_combination": 32,
+          "max_states_per_combination": 16,
           "state_budget": 200000
         },
         "targets": {
@@ -1005,23 +991,10 @@
             ]
           },
           "Who took the chart from the harbour office?": {
-            "node": "question",
+            "question": "q.who",
             "kind": "goal",
-            "rule": "Has(The harbour office) & Has(At the Ship inn) & Has(The night watchman)",
-            "witnesses": [
-              {
-                "items": {
-                  "The harbour office": 1,
-                  "At the Ship inn": 1,
-                  "The night watchman": 1
-                },
-                "plan": "Who took the chart from the harbour office?",
-                "steps": [
-                  "question"
-                ],
-                "mana_left": 3
-              }
-            ]
+            "rule": "Has(At the Ship inn) & Has(The harbour office) & Has(The night watchman)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
           }
         },
         "exits": {
@@ -1029,8 +1002,7 @@
           "monday -> inn": "True",
           "inn -> watch": "True",
           "monday -> pilot": "True",
-          "monday -> chandler": "True",
-          "monday -> question": "True"
+          "monday -> chandler": "True"
         },
         "placements": {
           "Call on Silas Finch at the chandler's": "The night watchman",
@@ -1188,13 +1160,10 @@
             "act": 1
           }
         },
-        "question": {
+        "Case": {
           "moveCost": 0,
           "xpEffect": "none",
-          "xpGainScale": 1,
-          "actions": {
-            "act": 0
-          }
+          "xpGainScale": 1
         }
       },
       "locations": {},

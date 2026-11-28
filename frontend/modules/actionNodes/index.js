@@ -13,6 +13,8 @@
  *     "completed before" history is saved in localStorage (`historyStore.js`, the declared prefix below);
  *   - (AN-3b) the click action `actionNodes.act` (perform once), registered with the click-actions registry while an
  *     ActionNodes world is loaded, and the card's "perform all remaining" button (`nodeClickAction.js`).
+ *   - (AN-MYST-2) the mystery page glue (`mysteryPageGlue.js`): the Playback Bot's loop plan asks the mystery module's
+ *     `solveQuestion` for the goal question once its papers are held (absent module: a named failure, no crash).
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -24,7 +26,8 @@ import { getGameStateSingleton } from '../gameState/singleton.js';
 import {
     chargeMana, gainMana, xpAdjustedCost, fireLoopResetTeleport, getResourceLedger, ITEM_GRANTED_EVENT,
 } from '../resourceChannels/resourceChannelsLibrary.js';
-import { substrateRegistryEntry } from './actionNodesLibrary.js';
+import { getMysteryPageGlue, setMysteryPageGlue, substrateRegistryEntry } from './actionNodesLibrary.js';
+import { createMysteryPageGlue } from './mysteryPageGlue.js';
 import { getActionNodesRuntime, ACTION_NODES_STATE_EVENT } from './actionNodesRuntime.js';
 import { wireNodeCardOverlay } from './nodeCardOverlay.js';
 import { syncClickAction, lastPerformResult } from './nodeClickAction.js';
@@ -63,6 +66,8 @@ export function register(registrationApi) {
     registrationApi.registerPublicFunction?.(MODULE, 'getRuntimeSnapshot', () => getActionNodesRuntime().snapshot());
     registrationApi.registerPublicFunction?.(MODULE, 'getRuntime', () => getActionNodesRuntime());
     registrationApi.registerPublicFunction?.(MODULE, 'getLastPerformResult', () => lastPerformResult());
+    // AN-MYST-2: what the Playback Bot's glue has asked the mystery page, and each named failure (rows, the walk).
+    registrationApi.registerPublicFunction?.(MODULE, 'getPageSolveStatus', () => getMysteryPageGlue()?.status() ?? { failed: [], asking: [] });
 }
 
 export function initialize(_moduleId, _priorityIndex, initializationApi) {
@@ -70,6 +75,11 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     const dispatcher = initializationApi.getDispatcher?.() ?? null;
     const logger = initializationApi.getLogger?.() ?? null;
     setActionNodesDispatcher(dispatcher);
+    setMysteryPageGlue(createMysteryPageGlue({
+        getSolve: () => initializationApi.getModuleFunction?.('mysteryArchipelago', 'solveQuestion') ?? null,
+        stopSolving: () => initializationApi.getModuleFunction?.('mysteryArchipelago', 'stopSolving')?.(),
+        log: (level, msg) => logger?.[level]?.(MODULE, msg),
+    }));
     const gs = () => {
         try { return getGameStateSingleton(); } catch { return null; }
     };

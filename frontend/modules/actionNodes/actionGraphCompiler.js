@@ -24,6 +24,15 @@
  *  11. knowledge (AN-TIME-1): every node that teaches a flag carries an EVENT location (`<node> (learns <flag>)`, no
  *      AP id, locked) holding the flag's event item (`Knows: <flag>`), whose rule is the node's own perform rule. A
  *      node that requires the flag names that item in its rules. The fill never places an event item.
+ *  12. ⛓ THE GOAL AS A MYSTERY QUESTION (AN-MYST-2, ⚖ Robert 2026-11-26: Q1 "Page questions only", Q5 "Full: papers
+ *      + requires"). A graph whose `mystery` block names a goal question has no goal node. The case's questions are
+ *      locations of a region of their own, `Case` (`MYSTERY_CASE_REGION`, reached from `Menu` by a true rule, with an
+ *      `action_nodes` sidecar of payload kind `case`), checked only by the mystery page's solve
+ *      (`mystery:questionSolved` → the bridge's `reportedByGame` check). Each question's rule is the case's OWN logic
+ *      (`opts.caseLogic`, the export read by the CLI; `mysteryCaseLogic.js`): Or over its ways of And(Has(<paper
+ *      item>)…), the papers mapped to items through `mystery.papers`. The goal question holds `Victory`, locked.
+ *      `slot_data.mystery.locations` maps each question's location name to its id. Until Robert's pool decision only
+ *      the goal question is allowed (`mystery-pool-decision-pending`).
  *
  * ⛓ THE A6 PROOF (design §7). A6: in each loop at least one location check can be earned. The compiler refuses by
  * name when (1) a check or the goal has no item combination that earns it (`check-never-earnable`), or (2) the sphere
@@ -39,14 +48,16 @@ import {
     makeAndRule, makeExit, makeHasRule, makeLocation, makeOrRule, makeRegion, makeRulesJsonScaffold, makeTrueRule,
 } from '../shared/rulesJsonBuilder.js';
 import { createRng } from '../shared/rng.js';
+import { questionsOf } from './mysteryCaseLogic.js';
 import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
 import { DEFAULT_LOCATION_COST, DEFAULT_MANA_PER_ITEM, START_REGION_MOVE_COST } from '../shared/procgen/loopCostDefaults.js';
 import { GOAL_ITEM } from '../procgenCore/goalItem.js';
 import { allocateIdsBySortedName, namespaceNamed } from '../procgenCore/apIdNamespaces.js';
 import {
-    knowledgeItemNameOf, knowledgeLocationNameOf, predecessorsOf, resolvedBoostOf, resolvedSettingsOf, successorsOf,
+    MYSTERY_CASE_REGION, goalIsMysteryQuestion, knowledgeItemNameOf, knowledgeLocationNameOf, predecessorsOf, resolvedBoostOf,
+    resolvedSettingsOf, successorsOf,
 } from './actionGraph.js';
-import { buildActionModel } from './actionModel.js';
+import { buildActionModel, questionReady } from './actionModel.js';
 import {
     DEFAULT_STATE_BUDGET, deriveActionLogic, describeWitness, combinationByName, logicItemNamesOf, minimalCombinations,
 } from './actionSearch.js';
@@ -63,6 +74,8 @@ export const ACTION_NODES_GAME = Object.freeze({
 export const ACTION_NODES_BLOCK_VERSION = 1;
 /** The Loops queue verb that performs a node (⚖ user 2026-11-15, Q4). */
 export const ACT_ACTION = 'act';
+/** The `playable_payload.kind` of the region holding a mystery case's questions (AN-MYST-2): not a node kind. */
+export const CASE_PAYLOAD_KIND = 'case';
 /** The `event_kind` of a knowledge event location (AN-TIME-2): never auto-collected; the runtime collects it on perform. */
 export const KNOWLEDGE_EVENT_KIND = 'substrate_state';
 /** The `discovery_mode[p].bundle` a compiled world names (discovery/worldDiscoveryMode.js `ACTION_NODES_BUNDLE`). */
@@ -293,6 +306,8 @@ function payloadOf(graph, model, id, { locationName, exits }) {
  * @param {number} [opts.fillAttempts=DEFAULT_FILL_ATTEMPTS] - fill attempts before `fill-failed` (`fillAttemptSeeds`)
  * @param {number} [opts.budget] - the one-loop state budget
  * @param {string} [opts.graphPath] - where the graph lives, recorded in `procgen_metadata[p]`
+ * @param {{goal: string, questions: Array}|null} [opts.caseLogic] - the linked mystery case's logic
+ *   (`mysteryCaseLogic.js` `caseLogicOf` of its export); required when the graph's goal is a mystery question
  * @param {string[]|null} [opts.exists] - the content packs the graph is the resolved structure of (`frontend/packs/`
  *   ids). Given, `provenance[p]` records these pack ids and NOT the graph's own `provenance` block: a world looks its
  *   sources up through its packs (Z.7; AN-1b). Absent, the graph's block travels with the world (a graph no pack holds).
@@ -300,9 +315,11 @@ function payloadOf(graph, model, id, { locationName, exits }) {
  */
 export function compileActionGraph(graph, {
     playerId = 1, seed = 1, budget = DEFAULT_STATE_BUDGET, graphPath = null, exists = null,
-    fillAttempts = DEFAULT_FILL_ATTEMPTS,
+    fillAttempts = DEFAULT_FILL_ATTEMPTS, caseLogic = null,
 } = {}) {
-    const model = buildActionModel(graph);
+    // AN-MYST-2: the case's questions with their logic, mapped to boons (refused by name when they do not fit).
+    const questions = goalIsMysteryQuestion(graph) ? questionsOf(graph, caseLogic) : null;
+    const model = buildActionModel(graph, { questions });
     const logic = deriveActionLogic(model, { budget });
     const p = String(playerId);
     const settings = resolvedSettingsOf(graph);
@@ -321,13 +338,21 @@ export function compileActionGraph(graph, {
     });
 
     const progression = progressionOf(logic, model);
+    // A paper a question needs is progression too, though no node may need it.
+    const boonIx = new Map(model.boons.map((b, i) => [b.id, i]));
+    for (const q of model.questions) for (const w of q.ways) for (const b of w.boons) progression.add(boonIx.get(b));
     const pool = itemPoolOf(model, graph);
     const fill = fillWithRetries(model, logic, pool, progression, seed, fillAttempts);
     const placement = fill.placement;
 
     const ns = namespaceNamed('action-nodes');
-    const goalNode = model.nodes[model.goalIndex];
-    const locationIds = allocateIdsBySortedName([...model.checkIndices.map((i) => model.nodes[i].name), goalNode.name], ns.locationBase);
+    const goalNode = model.goalIndex >= 0 ? model.nodes[model.goalIndex] : null;
+    // The goal's location: the goal node's, or (AN-MYST-2) the goal question's.
+    const goalName = goalNode ? goalNode.name : model.questions[model.goalQuestion].location;
+    const locationIds = allocateIdsBySortedName([
+        ...model.checkIndices.map((i) => model.nodes[i].name), ...(goalNode ? [goalNode.name] : []),
+        ...model.questions.map((q) => q.location),
+    ], ns.locationBase);
     const itemIds = allocateIdsBySortedName([...model.boons.map((b) => b.name), GOAL_ITEM], ns.itemBase);
 
     const rules = makeRulesJsonScaffold({ ...ACTION_NODES_GAME, seed, playerName: 'Player1', startRegions: [MENU] });
@@ -348,7 +373,9 @@ export function compileActionGraph(graph, {
     // leave it to auto-detection. The reverse exits themselves are the mechanism, not this flag.
     rules.exporter = { [p]: { assume_bidirectional_exits: false } };
 
-    const regions = { [MENU]: makeRegion(MENU, [makeExit(exitNameOf(MENU, graph.start), graph.start, makeTrueRule())], []) };
+    const menuExits = [makeExit(exitNameOf(MENU, graph.start), graph.start, makeTrueRule())];
+    if (model.questions.length) menuExits.push(makeExit(exitNameOf(MENU, MYSTERY_CASE_REGION), MYSTERY_CASE_REGION, makeTrueRule()));
+    const regions = { [MENU]: makeRegion(MENU, menuExits, []) };
     const sidecars = {};
     const performRules = {};
     model.nodes.forEach((node, i) => {
@@ -398,6 +425,11 @@ export function compileActionGraph(graph, {
             }),
         };
     });
+    if (model.questions.length) {
+        const { region, sidecar } = caseRegionOf(graph, model, { p, locationIds });
+        regions[MYSTERY_CASE_REGION] = region;
+        sidecars[MYSTERY_CASE_REGION] = sidecar;
+    }
     rules.regions[p] = regions;
 
     // Items table and pool.
@@ -430,10 +462,10 @@ export function compileActionGraph(graph, {
 
     // The sphere log over the derived rules, and A6 (2): it must reach the goal.
     const sphereLog = generateSphereLog(rules, { playerId: Number(p), metadata: { seed, seed_name: rules.seed_name } });
-    const reachedGoal = sphereLog.some((e) => e.player_data?.[p]?.sphere_locations?.includes(goalNode.name));
+    const reachedGoal = sphereLog.some((e) => e.player_data?.[p]?.sphere_locations?.includes(goalName));
     if (!reachedGoal) {
         throw new ActionCompileError(ACTION_COMPILE_REFUSALS.GOAL_NOT_IN_LOGIC,
-            `the sphere log over the derived rules never reaches '${goalNode.name}'`);
+            `the sphere log over the derived rules never reaches '${goalName}'`);
     }
     rules.sphere_log = sphereLog;
 
@@ -462,20 +494,61 @@ export function compileActionGraph(graph, {
 }
 
 /**
- * ⚑ PENDING (superseded by Robert's 2026-11-26 ruling: page questions are the locations, q.who the goal; the
- * world-side goal is AN-MYST-2). Until then a mystery-linked world names NO location for any page question, so the
- * page's `mystery:questionSolved` maps to nothing and the host drops it silently (mysteryArchipelagoLogic.js
- * `handleQuestionSolved`: no check, no state sent back), and the goal is still the goal node's to check. AN-MYST-2
- * fills this map from the graph's questions (and rules from the case export), which is a compiler change plus a
- * re-record of every mystery-linked preset.
+ * The question rule of a way list: Or over the ways of And(Has(<paper item>)…), a way with no paper being True.
+ * (`requires` is refused upstream until the pool decision, `mysteryCaseLogic.js`.)
  */
-export const MYSTERY_QUESTION_LOCATIONS_PENDING = Object.freeze({});
+function questionRuleOf(model, q) {
+    const nameOf = new Map(model.boons.map((b) => [b.id, b.name]));
+    if (q.ways.some((w) => w.boons.length === 0)) return makeTrueRule();
+    return makeOrRule(q.ways.map((w) => makeAndRule([...w.boons].sort().map((b) => makeHasRule(nameOf.get(b), 1)))));
+}
+
+/**
+ * ⛓ THE CASE REGION (AN-MYST-2). The region holding the mystery case's question locations, with its sidecar: an
+ * `action_nodes` payload of kind `case` (not a node: the runtime, the model and the node card skip it), carrying the
+ * story and each question's location, whether it is the goal, and its ways as ITEM names. Being an `action_nodes`
+ * region keeps the world one substrate's, so the Playback Bot still hands the loop to ActionNodes' own plan
+ * (`playbackBot/substrateLoopPlanner.js`).
+ */
+function caseRegionOf(graph, model, { p, locationIds }) {
+    const nameOf = new Map(model.boons.map((b) => [b.id, b.name]));
+    const locations = model.questions.map((q) => {
+        const loc = makeLocation(q.location, locationIds.get(q.location), questionRuleOf(model, q));
+        // Only the goal question exists until the pool decision (mysteryCaseLogic.js): it holds Victory.
+        loc.item = { name: GOAL_ITEM, player: Number(p), advancement: true, type: 'progression' };
+        loc.locked = true;
+        return loc;
+    });
+    const payload = {
+        node_id: MYSTERY_CASE_REGION,
+        name: MYSTERY_CASE_REGION,
+        kind: CASE_PAYLOAD_KIND,
+        time: 0,
+        limit: 1,
+        requires: { stats: {}, resources: {} },
+        results: { stats: {}, resources: {}, mana: 0 },
+        after: [],
+        story: graph.mystery.story,
+        questions: model.questions.map((q) => ({
+            question: q.id,
+            location: q.location,
+            goal: q.goal,
+            ways: q.ways.map((w) => ({ items: [...w.boons].map((b) => nameOf.get(b)).sort(), requires: [...w.requires] })),
+        })),
+        exits: [],
+    };
+    return {
+        region: makeRegion(MYSTERY_CASE_REGION, [], locations),
+        sidecar: { substrate: ACTION_NODES_SUBSTRATE_ID, render_hint: ACTION_NODES_SUBSTRATE_ID, playable_payload: payload },
+    };
+}
 
 /**
  * `slot_data.mystery` for a graph with a mystery link (actionGraph.js `validateMysteryLink`): the case's own story,
- * version and case directory, its goal question, the question locations (⚑ PENDING, above), and each paper boon's
- * item name mapped to the case's paper id. The mystery host (mysteryArchipelago) reads it: the page is framed for the
- * case, the papers held are the received items by `items`, and a page of another version is refused.
+ * version and case directory, its goal question, each question's location name mapped to its id (AN-MYST-2: the
+ * page's `questionSolved` is the check of that location, `reportedByGame`), and each paper boon's item name mapped to
+ * the case's paper id. The mystery host (mysteryArchipelago) reads it: the page is framed for the case, the papers
+ * held are the received items by `items`, and a page of another version is refused.
  */
 export function mysterySlotDataOf(graph) {
     const m = graph.mystery;
@@ -485,8 +558,8 @@ export function mysterySlotDataOf(graph) {
         story: m.story,
         version: m.version,
         case: m.case,
-        goal: m.goal.question,
-        locations: { ...MYSTERY_QUESTION_LOCATIONS_PENDING },
+        goal: m.goal,
+        locations: Object.fromEntries(Object.entries(m.questions).map(([id, q]) => [q.name, id])),
         items,
     };
 }
@@ -516,7 +589,9 @@ export function actionNodesBlockOf(graph, model = buildActionModel(graph)) {
         boosts,
         mana_per_item_default: DEFAULT_MANA_PER_ITEM,
         start: graph.start,
-        goal: model.nodes[model.goalIndex].id,
+        // The goal node's id; null when the goal is a mystery question (`mystery_case` names it, AN-MYST-2).
+        goal: model.goalIndex >= 0 ? model.nodes[model.goalIndex].id : null,
+        ...(model.questions.length ? { mystery_case: { region: MYSTERY_CASE_REGION, goal: model.questions[model.goalQuestion].id } } : {}),
         action: ACT_ACTION,
         settings: resolvedSettingsOf(graph),
         // AN-TIME-1: only when the graph has them (byte identity for every older graph).
@@ -538,6 +613,8 @@ function loopCostsOf(graph, model, settings) {
             actions: { [ACT_ACTION]: node.time },
         };
     }
+    // AN-MYST-2: the Case region is entered for free and has no action (its checks are the page's).
+    if (model.questions?.length) regions[MYSTERY_CASE_REGION] = { moveCost: 0, xpEffect: settings.xpEffect, xpGainScale: settings.xpGainScale };
     return {
         version: '1.0',
         generatedFrom: `action-graph:${graph.graph_id}`,
@@ -563,6 +640,16 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
             witnesses: logic.perform[i].map((w) => describeWitness(model, w)),
         };
     });
+    // AN-MYST-2: each mystery question, checked by the page's solve; its rule is the case's own logic.
+    const nameOf = new Map(model.boons.map((b) => [b.id, b.name]));
+    for (const q of model.questions) {
+        targets[q.location] = {
+            question: q.id,
+            kind: q.goal ? 'goal' : 'question',
+            rule: q.ways.map((w) => w.boons.map((b) => `Has(${nameOf.get(b)})`).sort().join(' & ') || 'True').join(' | '),
+            checked_by: 'the mystery page (mystery:questionSolved)',
+        };
+    }
     const exits = {};
     for (const id of model.nodeIds) {
         for (const from of predecessorsOf(graph, id)) exits[exitNameOf(from, id)] = ruleText(logic.reach[model.nodeIx.get(id)]);
@@ -574,12 +661,20 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
     {
         const held = [...model.boons.map(() => 0), ...model.knowledge.map(() => 0)];
         const done = new Set();
-        const targetsOf = [...model.checkIndices, model.goalIndex];
+        const targetsOf = [...model.checkIndices, ...(model.goalIndex >= 0 ? [model.goalIndex] : [])];
+        // A question is open once some way's papers are held (AN-MYST-2).
+        const doneQ = new Set();
+        const heldIds = () => Object.fromEntries(model.boons.map((b, i) => [b.id, held[i]]));
         for (;;) {
             closeKnowledge(model, logic, held);
             const open = targetsOf.filter((i) => !done.has(i) && satisfies(logic.perform[i].map((w) => w.items), held));
-            if (!open.length) break;
-            spheres.push({ sphere: spheres.length, open_at_once: open.length, checks: open.map((i) => model.nodes[i].name) });
+            const openQ = model.questions.filter((q) => !doneQ.has(q.id) && questionReady(q, heldIds()));
+            if (!open.length && !openQ.length) break;
+            for (const q of openQ) doneQ.add(q.id);
+            spheres.push({
+                sphere: spheres.length, open_at_once: open.length + openQ.length,
+                checks: [...open.map((i) => model.nodes[i].name), ...openQ.map((q) => q.location)],
+            });
             for (const i of open) {
                 done.add(i);
                 if (placement.has(i)) held[placement.get(i)] += 1;

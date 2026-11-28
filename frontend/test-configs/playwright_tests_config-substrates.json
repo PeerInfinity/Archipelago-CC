@@ -2554,10 +2554,10 @@
             "_comment": "AN-OMSI-3: the Playback Bot plays the omsi town to Start Journey in Loop mode in EXACTLY 7 loops (XP scale 1), equal to the pure planner and the headless live path (pinned headless in actionNodesTownScale.slow.test.js)."
         },
         {
-            "id": "an-mystery-goal-pending",
+            "id": "an-mystery-goal-by-page",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-MYST-1, PENDING (superseded by Robert's 2026-11-26 ruling; the world-side goal is AN-MYST-2): on The Same Monday a questionSolved for the goal question checks nothing and brings no mystery:state back; the Playback Bot plays the world, the goal node checks the goal, solved still lacks it."
+            "_comment": "AN-MYST-2 (renamed from an-mystery-goal-pending): the goal of The Same Monday is the mystery page's question. With the real page framed, the Playback Bot plays the world in Loop mode, asks the page's own careful reader for the goal question once its papers are held (botSolvePace instant), and the page's questionSolved checks it: Victory is reached only through the page."
         },
         {
             "id": "playback-bot-loop-mode-maze",

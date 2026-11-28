@@ -92,8 +92,11 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     // makes the minimal-set logic unsound (design §1: 107 of 1,000 random graphs). Refused by name so a graph that
     // wants it says so.
     EARLIER_START: 'unsupported-earlier-start',
-    // The mystery link (AN-MYST-1): `mystery: {story, version, case, goal: {node, question}, papers: {<boon>: <paper>}}`.
+    // The mystery link (AN-MYST-1/2): `mystery: {story, version, case, questions: {<question>: {name}}, goal: <question>,
+    // papers: {<boon>: <paper>}}`.
     BAD_MYSTERY: 'bad-mystery',
+    // ⚖ planner 2026-11-28 (pending Robert's pool decision): a question other than the goal is refused by name.
+    MYSTERY_POOL_DECISION_PENDING: 'mystery-pool-decision-pending',
     // Knowledge (AN-TIME-1, ⚖ Q8 brought forward): flags learned by performing a node, kept across loops.
     UNKNOWN_KNOWLEDGE: 'unknown-knowledge',
     KNOWLEDGE_NEVER_LEARNED: 'knowledge-never-learned',
@@ -129,8 +132,18 @@ const WINDOW_FIELDS = Object.freeze(['from', 'until']);
 const CLOCK_FIELDS = Object.freeze(['start', 'minutesPerUnit']);
 const KNOWLEDGE_FIELDS = Object.freeze(['name', 'src']);
 /** The mystery link (AN-MYST-1): the case the graph is the visits of, for the mystery page's bridge. */
-const MYSTERY_FIELDS = Object.freeze(['story', 'version', 'case', 'goal', 'papers']);
-const MYSTERY_GOAL_FIELDS = Object.freeze(['node', 'question']);
+const MYSTERY_FIELDS = Object.freeze(['story', 'version', 'case', 'questions', 'goal', 'papers']);
+const MYSTERY_QUESTION_FIELDS = Object.freeze(['name']);
+
+/** The region of a compiled world that holds the mystery case's question locations (AN-MYST-2): not a node. */
+export const MYSTERY_CASE_REGION = 'Case';
+
+/**
+ * ⚖ Robert 2026-11-26 (Q1 "Page questions only"): the goal of a graph linked to a mystery case is the case's goal
+ * QUESTION, a location only the mystery page's solve checks, and the graph has no goal node. True when the graph's
+ * `mystery` block names one (`mystery.goal`); such a graph's model has `goalIndex === -1`.
+ */
+export const goalIsMysteryQuestion = (graph) => typeof graph?.mystery?.goal === 'string' && graph.mystery.goal !== '';
 
 /** The graph-wide settings a graph may leave out, and their values (design §8). */
 export const DEFAULT_GRAPH_SETTINGS = Object.freeze({ xpGainScale: 1, xpEffect: 'cost' });
@@ -314,6 +327,10 @@ export function validateActionGraph(graph) {
         claimName(knowledgeItemNameOf(def.name), path);
     }
     const learned = new Set();
+    // The mystery questions' location names share the one name space (they are locations of the world).
+    for (const [qid, q] of Object.entries(isPlainObject(graph.mystery?.questions) ? graph.mystery.questions : {})) {
+        if (isPlainObject(q) && typeof q.name === 'string' && q.name) claimName(q.name, `mystery.questions.${qid}`);
+    }
 
     // Nodes.
     const nodes = isPlainObject(graph.nodes) ? graph.nodes : {};
@@ -412,7 +429,12 @@ export function validateActionGraph(graph) {
     if (typeof graph.start === 'string' && nodes[graph.start]?.kind !== 'start') {
         err(R.START_NOT_ONE, 'start', `'${graph.start}' is not the start node`);
     }
-    if (goals !== 1) err(R.GOAL_NOT_ONE, 'nodes', `exactly one goal node (found ${goals})`);
+    // A graph whose goal is a mystery question has NO goal node (⚖ Robert 2026-11-26, Q1); any other has exactly one.
+    const wantGoals = goalIsMysteryQuestion(graph) ? 0 : 1;
+    if (goals !== wantGoals) {
+        err(R.GOAL_NOT_ONE, 'nodes', wantGoals ? `exactly one goal node (found ${goals})`
+            : `no goal node: the goal is the mystery question '${graph.mystery.goal}' (found ${goals})`);
+    }
     for (const id of Object.keys(knowledge)) {
         if (!learned.has(id)) err(R.KNOWLEDGE_NEVER_LEARNED, `knowledge.${id}`, 'no node learns it (`results.learns`)');
     }
@@ -442,8 +464,14 @@ export function validateActionGraph(graph) {
         }
     }
 
-    // The mystery link (AN-MYST-1). Data for the bridge only: nothing in the model or the logic reads it.
-    if (graph.mystery !== undefined) validateMysteryLink(graph, err);
+    // The mystery link (AN-MYST-1/2): the bridge's data, and (AN-MYST-2) the goal question the compiler's Case region
+    // holds. The node search never reads it.
+    if (graph.mystery !== undefined) {
+        validateMysteryLink(graph, err);
+        if (Object.hasOwn(nodes, MYSTERY_CASE_REGION)) {
+            err(R.BAD_MYSTERY, `nodes.${MYSTERY_CASE_REGION}`, `'${MYSTERY_CASE_REGION}' is the region that holds the case's questions`);
+        }
+    }
 
     // Provenance (Z.7): sources, a listed default, every `src` listed, each source's type fields present.
     validateProvenance(graph, err);
@@ -454,8 +482,11 @@ export function validateActionGraph(graph) {
 /**
  * `mystery`: the mystery case this graph is the visits of (AN-MYST-1). `story`, `version` and `case` are the case
  * export's own (`<case>/visits.json` in the mystery game; mysteryPin.test.js holds them equal at the pinned game);
- * `goal.node` is the graph's goal node and `goal.question` the case's goal question; `papers` maps each paper boon to
- * the case's paper id. The compiler turns it into `slot_data.mystery` (actionGraphCompiler.js `mysteryBlockOf`).
+ * `papers` maps each paper boon to the case's paper id. AN-MYST-2 (⚖ Robert 2026-11-26, Q1): `questions` declares the
+ * case's questions as locations (`{<question id>: {name}}`, the name being the location's) and `goal` names the one
+ * that holds Victory; the graph then has no goal node. What a question needs is NOT here: it is the case's own logic,
+ * read from the export (`mysteryCaseLogic.js`). Until Robert's pool decision, the goal is the only question allowed.
+ * The compiler turns the block into `slot_data.mystery` (actionGraphCompiler.js `mysterySlotDataOf`).
  */
 function validateMysteryLink(graph, err) {
     const R = ACTION_GRAPH_REFUSALS;
@@ -464,11 +495,25 @@ function validateMysteryLink(graph, err) {
     if (!isPlainObject(m)) { err(R.BAD_MYSTERY, 'mystery', 'must be an object'); return; }
     for (const key of Object.keys(m)) if (!MYSTERY_FIELDS.includes(key)) err(R.UNKNOWN_FIELD, `mystery.${key}`, 'not a mystery field');
     for (const key of ['story', 'version', 'case']) if (!nonEmpty(m[key])) err(R.BAD_MYSTERY, `mystery.${key}`, 'must be a non-empty string');
-    const g = m.goal;
-    if (!isPlainObject(g) || Object.keys(g).some((k) => !MYSTERY_GOAL_FIELDS.includes(k)) || !nonEmpty(g.question)) {
-        err(R.BAD_MYSTERY, 'mystery.goal', '{node: <the goal node>, question: <the case\'s goal question id>}');
-    } else if (graph.nodes?.[g.node]?.kind !== 'goal') {
-        err(R.BAD_MYSTERY, 'mystery.goal.node', `'${g.node}' is not the graph's goal node`);
+    const questions = m.questions;
+    if (!isPlainObject(questions) || Object.keys(questions).length === 0) {
+        err(R.BAD_MYSTERY, 'mystery.questions', 'a non-empty {<question id>: {name}} map');
+    } else {
+        for (const [qid, q] of Object.entries(questions)) {
+            const path = `mystery.questions.${qid}`;
+            if (!nonEmpty(qid)) err(R.BAD_MYSTERY, path, 'a non-empty question id');
+            if (!isPlainObject(q) || !nonEmpty(q.name) || Object.keys(q).some((k) => !MYSTERY_QUESTION_FIELDS.includes(k))) {
+                err(R.BAD_MYSTERY, path, '{name: <the location\'s name>}');
+            }
+        }
+        if (!nonEmpty(m.goal)) err(R.BAD_MYSTERY, 'mystery.goal', 'the id of the declared question that is the goal');
+        else if (!Object.hasOwn(questions, m.goal)) err(R.BAD_MYSTERY, 'mystery.goal', `'${m.goal}' is not a declared question`);
+        for (const qid of Object.keys(questions)) {
+            if (nonEmpty(m.goal) && Object.hasOwn(questions, m.goal) && qid !== m.goal) {
+                err(R.MYSTERY_POOL_DECISION_PENDING, `mystery.questions.${qid}`,
+                    'mystery questions other than the goal need a pool decision (pending Robert)');
+            }
+        }
     }
     const papers = m.papers;
     if (!isPlainObject(papers) || Object.keys(papers).length === 0) {
