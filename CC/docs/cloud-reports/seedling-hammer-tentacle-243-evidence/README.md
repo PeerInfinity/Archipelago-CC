@@ -12,5 +12,11 @@ Measurement only (nothing here is imported by the app).
   call: its ticks, hits, chooser rule, variant, and each variant's `hits/spent` or why it failed), via `tb-hook.mjs`
   (an in-memory loader patch). `grid-hook.mjs`: `TB_GRID=<json>` replaces the variant table (measurement only).
   `pit.test.mjs`: the committed `tb-hitless-pit` / `tb-hitless-door` stagings at a seed, OFF vs grid ON.
-- `measure/`: `clock-band-base` (seam.time −200…+200), `rng-band-64-base` (±64 draws), `rng-band-512-*` (±512, base and
-  grid ON), the request matrix, the survey and sweep-leg reads.
+- `measure/`: `clock-band-base` (seam.time −200…+200, step 4), `rng-band-64-base` (±64 draws), `rng-band-512-base`
+  (±512 draws = 1025 states; the ±64 rows included; `.jsonl.gz` raw), `rng-band-grid-on` (the 18 hit states + ±64, grid ON;
+  `rng-band-grid-on.CONTAMINATED` is NOT here: a first ON run overlapped a mutant run and was discarded, see the report §5),
+  `allplus-243.jsonl` (the 11 ALL+ names on the base, OFF/ON, at shift 0 and +12), `t863-ticks.txt` (the per-tick fight at
+  the hit), `md5-*.txt` (OFF identity).
+- `survey/`: `--through=end` OFF and ON (`.json.gz`) and `survey-compare.txt`.
+- `sweep/`: the 11 L57/L89 legs by key, OFF and `--solver-env=SEEDLING_TENTACLE_HITLESS_GRID=1` (rows + `compare.txt`).
+- `game/`: the p4g fresh-page witnesses of A1 24:3 (grid ON, and the OFF control): `tools/reqwitness2.mjs`.

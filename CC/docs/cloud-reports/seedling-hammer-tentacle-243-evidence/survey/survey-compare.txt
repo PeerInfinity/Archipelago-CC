@@ -1,0 +1,9 @@
+survey --through=end: steps 250 250 | identical OFF vs ON (all fields but ms): 250 | differing: []
+verdicts {'SOLVED': 226, 'REFUSED': 24}
+replay keys ['deaths', 'earnedClears', 'endLevel', 'hits', 'transitions']
+steps whose replay holds a hit (OFF): [(24, 16, 1), (202, 82, 2), (220, 82, 2)]
+steps whose replay holds a hit (ON): [(24, 16, 1), (202, 82, 2), (220, 82, 2)]
+step 88 L89 SOLVED 544 hits 0 | ON SOLVED 544 hits 0
+step 90 L89 SOLVED 291 hits 0 | ON SOLVED 291 hits 0
+step 98 L89 SOLVED 135 hits 0 | ON SOLVED 135 hits 0
+step 110 L57 SOLVED 1389 hits 0 | ON SOLVED 1389 hits 0
