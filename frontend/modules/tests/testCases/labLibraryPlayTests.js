@@ -28,6 +28,9 @@ import { levelSetCache } from '../../procgenCore/levelSetCache.js';
 import { heldLevelSetOf, putLevelSets } from '../../procgenCore/levelSetReference.js';
 import { levelSetLibrarySource } from '../../procgenCore/levelSetLibrary.js';
 import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { JS_SAVE_SETTING_KEY } from '../../flashPanel/seedlingJsSave.js';
+import { wasmSaveKey } from '../../flashPanel/seedlingWasmSave.js';
+import { isolatesJsSaves } from '../jsSaveIsolation.js';
 import {
   HELD_TREE, assertRefused, closeFlashPanel, handOverAndApply, loadOtherWorld, raiseFlashPanel, restoreWorld, staleFlash,
 } from './labApworldDoorTests.js';
@@ -336,6 +339,115 @@ const runningVersionHeld = (runtime) => async (tc) => {
   return tc.getOverallResult();
 };
 
+/* ── row 2b: js-23 M2 — the wasm SAVE path (sdc-wasm-save-host's beforeDeliver), byte-identical ── */
+
+/**
+ * The load's step log with its timings dropped: every step's name, `save-reload`'s whole detail (what beforeDeliver
+ * restored), and `deliver-end`'s ok/chunks/why — the part of the save path a library fill could change.
+ */
+// ⛔ `swap-settle` is dropped: it is logged only when a teleport the reset pushed was still landing, which is timing
+// (measured: present in one leg, absent in the next, same route), not the save path.
+const savePathDigestOf = (result) => JSON.stringify((result?.steps ?? []).filter((s) => s.name !== 'swap-settle').map((s) => {
+  if (s.name === 'save-reload') return [s.name, s.detail ?? null];
+  if (s.name === 'deliver-end') return [s.name, { ok: s.detail?.ok, chunks: s.detail?.chunks, why: s.detail?.why ?? null }];
+  return [s.name];
+}));
+
+/**
+ * ⛓ M2 (js-23, after P1): the SAME saved version delivered through save-host's `beforeDeliver` by the two routes the
+ * app has — door A's CARRIED body (the path main already had) and a LIBRARY FILL on an empty front (B5's path) — with
+ * the wasm save ON. Leg 0 stores this room's save (door A, played, panel closed → the save flushes at dispose); leg A
+ * reloads it through door A; leg B reloads it through the library. A and B must be byte-identical on the save path
+ * (`savePathDigestOf`) and both must have RESTORED the save (`save-reload` reloaded = tried ≥ 1). The row's own saves are
+ * isolated (`isolatesJsSaves`), its database is its own, and the Flash panel is closed at the end (J4).
+ */
+const savePathByteIdentical = async (tc) => {
+  const runtime = 'wasm';
+  const rowId = 'seedling-wasm-runtime-lab-library-save-path-byte-identical';
+  const dbName = dbNameOf(rowId);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  let previous = 'auto';
+  let previousSave = false;
+  try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+  try { previousSave = await settingsManager.getSetting(JS_SAVE_SETTING_KEY, false); } catch { /* keep off */ }
+  let writer = null;
+  const leg = async (name, levelSets) => {
+    const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+    const staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
+    const panel = await playLoad(tc, runtime, staleAdapter, staleLoad);
+    if (!panel) return null;
+    const out = { result: panel._apLoadResult, digest: savePathDigestOf(panel._apLoadResult), key: panel._apLoadKey,
+      set: panel._seedlingRealSet?.set_id ?? null, carried: levelSets,
+      log: document.querySelector('.flash-panel-log')?.textContent ?? '' };
+    tc.log(`[M2] ${name}: ${out.digest}`);
+    // give the armed save a state report to flush on, then close the panel (dispose flushes)
+    await new Promise((r) => setTimeout(r, 1500));
+    if (!await stopAndMeasure(tc, runtime, null, null)) return null;
+    return out;
+  };
+  try {
+    clearCaches();
+    await startRowDb(tc, dbName);
+    await settingsManager.updateSetting(RUNTIME_KEY, runtime, { persist: false });
+    await settingsManager.updateSetting(JS_SAVE_SETTING_KEY, true, { persist: false });
+    writer = await labWriter(dbName);
+    const v1 = await writer.save(1);
+    const ref1 = v1.rules.region_atlas['1'].level_set;
+    // ⛓ The save path runs only on a build with the SharedObject host hook (capability `sosave`); the manifest's default
+    // (p4g at P1's landing) has none. So these rules name that build, read off the manifest, for every leg alike.
+    const manifest = await fetchJson('./modules/flashPanel/wasm/builds.json');
+    const byRole = (r) => manifest.builds.find((b) => b.role === r) ?? null;
+    const saveBuild = manifest.builds.find((b) => (b.capabilities ?? []).includes('sosave')) ?? null;
+    const rules = structuredClone(v1.rules);
+    const fp = rules.flash_panel?.['1'] ?? null;
+    const defName = byRole('default')?.name ?? null;
+    if (fp?.wasm && saveBuild && defName && fp.wasm.includes(defName)) fp.wasm = fp.wasm.replace(defName, saveBuild.name);
+    tc.reportCondition(`[M2] the rules play a build with the save hook (${saveBuild?.name ?? 'NONE'}: ${fp?.wasm ?? null})`,
+      !!saveBuild && !!fp?.wasm?.includes(saveBuild.name));
+    if (!saveBuild || !fp?.wasm?.includes(saveBuild.name)) return tc.getOverallResult();
+
+    // leg 0 — door A, the set CARRIED: play, and store this room's save
+    if (!await handOverAndApply(tc, rules, [v1.atlas], [v1.set])) return tc.getOverallResult();
+    const l0 = await leg('leg 0 (door A, carried, stores)', 'carried');
+    if (!l0) return tc.getOverallResult();
+    const key = wasmSaveKey(l0.key);
+    const stored = localStorage.getItem(key);
+    tc.reportCondition(`[M2] leg 0 stored this room's wasm save (${key}: ${stored ? `${stored.length} chars` : 'none'})`, !!stored);
+    if (!stored) return tc.getOverallResult();
+
+    // leg A — door A again (carried): beforeDeliver restores it
+    const lA = await leg('leg A (door A, carried, restores)', 'carried');
+    // leg B — an EMPTY front, no set carried: the library fills it; beforeDeliver restores the same save
+    // (only the LEVEL-SET front is emptied: the atlas the rules name stays filed, as in leg A)
+    levelSetCache.clear();
+    tc.assertEqual('[M2] leg B starts from an EMPTY front', 0, levelSetCache.size);
+    const lB = await leg('leg B (library fill, restores)', 'library');
+    if (!lA || !lB) return tc.getOverallResult();
+    const reload = (l) => (l.result?.steps ?? []).find((s) => s.name === 'save-reload')?.detail ?? null;
+    tc.reportCondition(`[M2] both legs passed through save-host's beforeDeliver and RESTORED the save `
+      + `(A ${JSON.stringify(reload(lA))}, B ${JSON.stringify(reload(lB))})`,
+      reload(lA)?.tried >= 1 && reload(lA).reloaded === reload(lA).tried && reload(lB)?.tried >= 1 && reload(lB).reloaded === reload(lB).tried);
+    tc.assertEqual('[M2] the same room (mount key) on both routes', lA.key, lB.key);
+    tc.assertEqual('[M2] the same version delivered on both routes', `${ref1.set_id}/${ref1.set_id}`, `${lA.set}/${lB.set}`);
+    tc.assertEqual('[M2] BYTE-IDENTICAL save path: the library fill (B) = the carried body (A)', lA.digest, lB.digest);
+    const filled = (l) => l.log.includes(`the document library filled level set ${ref1.set_id}`);
+    tc.assertEqual('[M2] leg B was a LIBRARY fill and leg A was not (each panel\'s own log)', 'false/true',
+      `${filled(lA)}/${filled(lB)}`);
+  } catch (e) {
+    tc.reportCondition(`[M2] the save-path row ran without throwing: ${e.message}`, false);
+  } finally {
+    await stopAndMeasure(tc, runtime, null, null);
+    try { await writer?.close(); } catch { /* best effort */ }
+    clearCaches();
+    await endRowDb(tc, dbName);
+    try { await settingsManager.updateSetting(JS_SAVE_SETTING_KEY, previousSave, { persist: false }); } catch { /* best effort */ }
+    try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
+    await restoreWorld(tc, ctx, before);
+  }
+  return tc.getOverallResult();
+};
+
 /* ── row 3: js-23 M3 — the leave warning under the harness ── */
 
 export async function testLabLeaveWarningNavigation(tc) {
@@ -438,6 +550,17 @@ for (const [rt, label] of [['js', 'JS'], ['wasm', 'wasm']]) {
     enabled: false, // off by default — runs only in the test-substrates mode
   });
 }
+
+registerTest({
+  id: 'seedling-wasm-runtime-lab-library-save-path-byte-identical',
+  name: 'Seedling wasm runtime: a version filled from the library passes the wasm save path byte-identically to a carried one',
+  description: 'document library B5, js-23 M2 (after P1 sdc-wasm-save-host): with the wasm save ON, one saved version '
+    + 'delivered through beforeDeliver by door A\'s carried body and by a library fill on an empty front: both restore '
+    + 'the room\'s stored save, and their step logs (timings dropped) are byte-identical. Flash panel closed at the end.',
+  testFunction: isolatesJsSaves(savePathByteIdentical),
+  category: 'Seedling wasm runtime',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
 
 registerTest({
   id: 'seedling-lab-library-leave-warning-navigation',

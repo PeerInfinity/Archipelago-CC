@@ -920,6 +920,12 @@
             "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-running-version-held (WebGPU): no swap on a new save, never pushed out by five puts, re-load/Edit ▸ held, heartbeat. Flash panel closed (J4)."
         },
         {
+            "id": "seedling-wasm-runtime-lab-library-save-path-byte-identical",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B5, js-23 M2 (after P1 sdc-wasm-save-host). With the wasm save ON (row-local, saves isolated): one saved version delivered through save-host's beforeDeliver by door A's CARRIED body (leg A) and by a LIBRARY FILL on an empty front (leg B), after leg 0 stored the room's save: both RESTORE it and their step logs (timings dropped) are byte-identical. Own database; Flash panel closed (J4)."
+        },
+        {
             "id": "seedling-wasm-runtime-solver-stop-button",
             "enabled": true,
             "category": "Seedling wasm runtime",
