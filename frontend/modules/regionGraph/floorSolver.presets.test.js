@@ -208,7 +208,7 @@ describe('⛓ the frozen presets', () => {
         expect([sol.floorOf.get('level_7'), sol.interval.get('level_7')]).toEqual([-1, [-1, -1]]);
         const labels = FS.floorLabels(sol);
         expect([labels.get('level_5'), labels.get('level_7'), labels.get('level_48'), labels.get('level_102')])
-            .toEqual(['Floor −2A', 'Floor −1I', 'Floor 0H', 'Floor +1D']);
+            .toEqual(['Floor −2 A', 'Floor −1 I', 'Floor 0 H', 'Floor +1 D']);
     });
     // ⛓ region-graph-floor-rename-letters: a doorway never joins two groups (`groupsR1`), so the groups of one floor
     // reached through doorways each get their OWN letter. Pinned: how many floors carry more than one letter.

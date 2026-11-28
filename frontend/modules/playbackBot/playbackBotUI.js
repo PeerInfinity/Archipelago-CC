@@ -1884,6 +1884,10 @@ export class PlaybackBotUI {
             );
             return;
         }
+        // The pace, BEFORE the target, to the controller that takes it (each region has its own): a controller
+        // whose walk is a request to its game (the mystery page's careful reader) must know it when the request
+        // goes out, and the clock commands (`instant`, `step`) only follow. Optional; no other controller has it.
+        this._dispatch('setInstant', [this._instantMode === true]);
         // A controller that cannot RESOLVE the target reports false. That
         // happens when the router picks an exit the substrate has no tile for
         // — e.g. a region-atlas crossing the maze projection deliberately
