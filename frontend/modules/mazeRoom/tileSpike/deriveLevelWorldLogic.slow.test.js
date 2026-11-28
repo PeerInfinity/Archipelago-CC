@@ -140,6 +140,10 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         // ⛓ tile-fire-breaks-rocks: the same 100 rows, RE-COUNTED: Fire joins the item axis of L0, L3 and L53 (their rocks are
         // struck by Fire from their flame stances), doubling those rows' lattice (L0 48 → 96, L3 16 → 32, L53 96 → 192), and
         // L12's entry pricing reads L0's landing rocks (`arrivalBlocked`), so its unadmitted points grow inside the same 131,072.
+        // ⛓ rules-axe-arc-build (the SpinningAxe spin-direction gates): 100 → 99. L63's landing row into L61 re-keys to the L63
+        // door's pocket (level_61__r0c7 → level_61__r6c12, same 24/768); L71 r0c6's rows are RE-COUNTED over a doubled axis (the
+        // L72-door pocket's way out costs Dark Suit | the sword dash, so the Dark Suit joins L71's items: 48 → 96, the same
+        // fractions); and r0c6 → level_72__r11c6 goes (the L72 door stands in the pocket level_71__r6c16 now).
         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k.partial ? ' (problem)' : ''}${k.why ? ` [${k.why}]` : ''}`)).toEqual([
             'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 29/96',
             'level_0__r6c5 → level_1 (landing 5,7) | 45/96',
@@ -200,7 +204,7 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_62 → level_63__r0c1 (landing 7,5) | 8/32',
             'level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (landing 4,1) | 24/768',
             'level_63__r0c1 → level_61__r0c10 (landing 4,1) | 24/768',
-            'level_63__r0c1 → level_61__r0c7 (landing 4,1) | 24/768',
+            'level_63__r0c1 → level_61__r6c12 (landing 4,1) | 24/768',
             'level_63__r0c1 → level_62 (landing 4,1) | 24/768',
             'level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared (landing 8,18) | 192/768',
             'level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared (landing 8,18) | 192/768 [own event]',
@@ -212,15 +216,14 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_64 → level_62 (landing 2,5) | 1/4',
             'level_69 @ Level 069 - Lights (landing 3,8) | 1/8',
             'level_69 → level_36 (landing 3,8) | 1/8',
-            'level_71__r0c6 @ L71 flag 2: shieldlock@288,256 cleared (landing 14,18) | 8/48 [own event]',
-            'level_71__r0c6 @ Level 071 - Chest (landing 18,16) | 24/48',
-            'level_71__r0c6 @ L71 flag 2: shieldlock@288,256 cleared (landing 18,16) | 24/48',
-            'level_71__r0c6 @ L71 flag 2: shieldlock@288,256 cleared (landing 18,16) | 8/48 [own event]',
+            'level_71__r0c6 @ L71 flag 2: shieldlock@288,256 cleared (landing 14,18) | 16/96 [own event]',
+            'level_71__r0c6 @ Level 071 - Chest (landing 18,16) | 48/96',
+            'level_71__r0c6 @ L71 flag 2: shieldlock@288,256 cleared (landing 18,16) | 48/96',
+            'level_71__r0c6 @ L71 flag 2: shieldlock@288,256 cleared (landing 18,16) | 16/96 [own event]',
             // ⛓ rules-k-pursuit (rule K + (b)): the same rows, RENAMED only — K splits L75 and L72 at their lavarunners' cut, so
             //   L71 r0c6's two doors now land in level_75__r13c3 and level_72__r11c6 (the same landing, points and universe).
-            'level_71__r0c6 → level_75__r13c3 (landing 18,16) | 24/48',
-            'level_71__r0c6 → level_80__r0c2 (landing 18,16) | 24/48',
-            'level_71__r0c6 → level_72__r11c6 (landing 18,16) | 24/48',
+            'level_71__r0c6 → level_75__r13c3 (landing 18,16) | 48/96',
+            'level_71__r0c6 → level_80__r0c2 (landing 18,16) | 48/96',
             'level_82 @ Level 082 - King of Fire (landing 9,1) | 5/8',
             'level_82 → level_96 (landing 9,1) | 5/8',
             'level_83 → level_12__r42c28 (landing 2,3) | 20/64',
