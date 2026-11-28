@@ -312,7 +312,7 @@ describe('⛓ 6. the boxes: an overlay every reader skips', () => {
         const ids = new Set(model.layout.groups.map((g) => g.id));
         for (const b of report) {
             expect(ids.has(b.root)).toBe(true);
-            expect(b.label).toMatch(/^Floor (0|[+\u2212]\d+)[A-Z]+$|^Floor (\?|[0+\u2212]\d* to [0+\u2212]\d*) [A-Z]+$/);
+            expect(b.label).toMatch(/^Floor (0|[+\u2212]\d+) [A-Z]+$|^Floor (\?|[0+\u2212]\d* to [0+\u2212]\d*) [A-Z]+$/);
             for (const id of b.members) {
                 const bb = ui.cy.getElementById(id).boundingBox({ includeLabels: false });
                 expect(bb.x1 >= b.box.x1 && bb.x2 <= b.box.x2 && bb.y1 >= b.box.y1 && bb.y2 <= b.box.y2).toBe(true);

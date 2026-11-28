@@ -858,13 +858,14 @@ export async function testRegionGraphSubRegionMerged(testController) {
       + `the element set ${graphCy().elements().length} (was ${elementsBefore}) (${groupMs} ms)`,
       groupingOn && !!dir2 && wantBoxes >= 1 && boxEls.length === wantBoxes && dir2.boxes === wantBoxes
       && dir2.overlaps === 0 && dir2.blockOverlaps === 0 && dir2.intruders === 0 && graphCy().elements().length === elementsBefore);
-    // ⛓ region-graph-floors: the box is labelled by its FLOOR ("Floor 0A", "Floor −1B"), the group's root level
+    // ⛓ region-graph-floors: the box is labelled by its FLOOR ("Floor 0 A", "Floor −1 B"), the group's root level
     // id kept on the box (`data-root`). ⛓ region-graph-floor-solver: the numbers come from the constraint solve over
     // EVERY link, doorways included, so the doorway-entered box (the BFS numbering's "Floor ?") now reads a floor the
     // solve picked: no box reads "Floor ?", every group is picked, none ranged or unreached, no contradiction.
-    // ⛓ region-graph-floor-rename-letters: every box carries a LETTER ("Floor 0A", "Floor −1B"; a range "Floor −3 to −1 A"),
-    // and no two boxes share a label (the letter tells apart the groups of one floor).
-    const floorRe = /^Floor (0|[+\u2212]\d+)[A-Z]+$|^Floor [0+\u2212]\d* to [0+\u2212]\d* [A-Z]+$/;
+    // ⛓ region-graph-floor-rename-letters: every box carries a LETTER ("Floor 0 A", "Floor −1 B"; a range "Floor −3 to −1 A"),
+    // and no two boxes share a label (the letter tells apart the groups of one floor). ⛓ region-graph-floor-letter-space:
+    // a space before the letter in every form ("Floor 0 A"; it used to be glued to a single floor, "Floor 0A").
+    const floorRe = /^Floor (0|[+\u2212]\d+) [A-Z]+$|^Floor [0+\u2212]\d* to [0+\u2212]\d* [A-Z]+$/;
     const floorLabels = boxEls.map((b) => [b.textContent, b.dataset.root]);
     const distinctLabels = new Set(boxEls.map((b) => b.textContent)).size;
     testController.reportCondition(`the boxes are labelled by floor and letter: ${JSON.stringify(floorLabels)} (${distinctLabels} distinct); `
@@ -1458,7 +1459,7 @@ registerTest({
   category: 'Region Graph',
   testFunction: testRegionGraphSubRegionMerged,
   enabled: false, // runs where a roster enrols it (the substrates config)
-  description: 'region-graph-groups-b: on seedling_atlas (2 groups), subRegionView = merged (session-only) draws one node per display group of 2+ in place of its members, no self-loop; a tap on a group node runs the region click on regionOfCell(key, members), once; then (region-graph-map-look) nodeLook = map (session-only) paints every node with a Region Map cell as that cell with no rebuild, and a pointer click on a location square runs the location click on it, once; then (region-graph-groups-c) subRegionView = collapsible draws every group closed with a + badge, a + press opens one group into its box and a − press closes it, neither running a click action, and a body tap runs it, and the stored nodeLook = map takes no effect there; (region-graph-direction-layout) in merged + map the Direction-aware layout runs once and ends with 0 overlaps between the drawn boxes, and the layout preset and the merged view\'s saved positions are restored; (region-graph-dungeon-groups) Floor grouping = twoStepBoxes draws one box per floor group of 2+ (an overlay, no element added) with 0 node / block overlaps, (region-graph-floors) each box labelled by its floor (numbered from the group of the start region, Floor 0) and (region-graph-floor-rename-letters) a letter, "Floor 0A" / "Floor −1B", no two boxes alike, with its root level kept on the box, (region-graph-floor-stacking) 0 block pairs on ordered floors the wrong way up, stacked by floor exactly when the blocks span 2+ floors, and the setting goes back to its default; the settings are restored (nodeLook graph) and every region is its own node again'
+  description: 'region-graph-groups-b: on seedling_atlas (2 groups), subRegionView = merged (session-only) draws one node per display group of 2+ in place of its members, no self-loop; a tap on a group node runs the region click on regionOfCell(key, members), once; then (region-graph-map-look) nodeLook = map (session-only) paints every node with a Region Map cell as that cell with no rebuild, and a pointer click on a location square runs the location click on it, once; then (region-graph-groups-c) subRegionView = collapsible draws every group closed with a + badge, a + press opens one group into its box and a − press closes it, neither running a click action, and a body tap runs it, and the stored nodeLook = map takes no effect there; (region-graph-direction-layout) in merged + map the Direction-aware layout runs once and ends with 0 overlaps between the drawn boxes, and the layout preset and the merged view\'s saved positions are restored; (region-graph-dungeon-groups) Floor grouping = twoStepBoxes draws one box per floor group of 2+ (an overlay, no element added) with 0 node / block overlaps, (region-graph-floors) each box labelled by its floor (numbered from the group of the start region, Floor 0) and (region-graph-floor-rename-letters) a letter, "Floor 0 A" / "Floor −1 B", no two boxes alike, with its root level kept on the box, (region-graph-floor-stacking) 0 block pairs on ordered floors the wrong way up, stacked by floor exactly when the blocks span 2+ floors, and the setting goes back to its default; the settings are restored (nodeLook graph) and every region is its own node again'
 });
 
 registerTest({
