@@ -12,7 +12,7 @@
  *     screen pixels, so it follows its nodes when they move (a drag, the layout's animation), pan and zoom; it is
  *     recomputed one frame after `position` / `viewport` / `resize` / `layoutstop`.
  *   · A member that discovery hides (`discovery-hidden`) is left out; a box with no member shown is hidden. The label
- *     is the floor group's FLOOR (region-graph-floors; the numbers from `floorSolver.js`: "Floor 0A", "Floor −1B", "Floor −3 to −1 A", "Floor ? A"), drawn just
+ *     is the floor group's FLOOR (region-graph-floors; the numbers from `floorSolver.js`: "Floor 0 A", "Floor −1 B", "Floor −3 to −1 A", "Floor ? A"), drawn just
  *     above the box's top edge, or `???` while any member shown is an undiscovered placeholder. The group's root
  *     level id stays on the box (`data-root`, and its `title`).
  *   · The boxes belong to ONE Direction-aware run: `show(boxes)` after its start; any later layout's `layoutstart`, a

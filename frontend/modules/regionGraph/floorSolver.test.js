@@ -48,7 +48,7 @@ describe('⛓ 1. the model', () => {
         expect(sol.connections.length).toBe(3);
         const amb = FS.floorAmbiguities(sol);
         expect(amb.stairs.map((c) => [c.a, c.b, c.delta, c.range, c.mustStretch, c.stretched])).toEqual([['b2', 's3', 2, [2, 2], true, true]]);
-        expect(obj(FS.floorLabels(sol))).toEqual({ A: 'Floor −1A', B: 'Floor −2A', S: 'Floor 0A' });
+        expect(obj(FS.floorLabels(sol))).toEqual({ A: 'Floor −1 A', B: 'Floor −2 A', S: 'Floor 0 A' });
     });
 
     it('a doorway that MUST change floor (beside a pit) and one that must NOT (its far side is pinned by stairs)', () => {
@@ -80,8 +80,8 @@ describe('⛓ 1. the model', () => {
         expect([labels.get('W'), labels.get('X')]).toEqual(['Floor ? A', 'Floor ? B']); // unreached: lettered too, by id
         // A doorway that need not change floor: the pick keeps it level; its range is the bound.
         expect(conn(sol, 'a', 's')).toMatchObject({ range: [-1, 1], delta: 0 });
-        expect(labels.get('A')).toBe('Floor 0B');
-        expect(labels.get('S')).toBe('Floor 0A');
+        expect(labels.get('A')).toBe('Floor 0 B');
+        expect(labels.get('S')).toBe('Floor 0 A');
         // No start at all: every group unreached.
         expect(FS.solveFloors({ ...m, layout: { ...m.layout, start: null } }).unreached).toEqual(['A', 'S', 'W', 'X']);
     });
@@ -110,7 +110,7 @@ describe('⛓ 2. contradictions: the drop rule', () => {
         expect(obj(sol.floorOf)).toEqual({ P: 0 }); // the same pick in every alternative: shown
         const labels = FS.floorLabels(sol);
         // S's range is one floor, so it reads as that floor, and shares "Floor 0" with P (letters by discovery order).
-        expect(obj(labels)).toEqual({ A: 'Floor −1 to +1 A', P: 'Floor 0B', Q: 'Floor −2 to +2 A', S: 'Floor 0A' });
+        expect(obj(labels)).toEqual({ A: 'Floor −1 to +1 A', P: 'Floor 0 B', Q: 'Floor −2 to +2 A', S: 'Floor 0 A' });
     });
     it('independent loops each lose a connection: every combination is an alternative, every cycle listed', () => {
         const m2 = model({
@@ -351,11 +351,11 @@ describe('⛓ 5. determinism, the budget, the labels', () => {
         expect(seq.every((s) => /^[A-Z]+$/.test(s))).toBe(true);
         for (const k of [-1, 1.5, null, NaN]) expect(() => L(k)).toThrow(RangeError);
     });
-    it('every label form: a single floor glues its letter; a range and "?" take it after a space', () => {
-        expect(FS.withFloorLetter('Floor 0', 0)).toBe('Floor 0A');
-        expect(FS.withFloorLetter('Floor +1', 0)).toBe('Floor +1A');
-        expect(FS.withFloorLetter('Floor −1', 1)).toBe('Floor −1B');
-        expect(FS.withFloorLetter('Floor −12', 26)).toBe('Floor −12AA');
+    it('every label form takes its letter after a space: a single floor, a range and "?"', () => {
+        expect(FS.withFloorLetter('Floor 0', 0)).toBe('Floor 0 A');
+        expect(FS.withFloorLetter('Floor +1', 0)).toBe('Floor +1 A');
+        expect(FS.withFloorLetter('Floor −1', 1)).toBe('Floor −1 B');
+        expect(FS.withFloorLetter('Floor −12', 26)).toBe('Floor −12 AA');
         expect(FS.withFloorLetter('Floor −3 to −1', 0)).toBe('Floor −3 to −1 A');
         expect(FS.withFloorLetter('Floor 0 to +2', 2)).toBe('Floor 0 to +2 C');
         expect(FS.withFloorLetter('Floor ?', 0)).toBe('Floor ? A');
@@ -367,10 +367,10 @@ describe('⛓ 5. determinism, the budget, the labels', () => {
         // a doorway chain S — g00 — g01 — …: each level with the last, so every group is Floor 0, discovered in turn.
         const links = others.map((g, i) => [i === 0 ? 's' : others[i - 1].toLowerCase(), g.toLowerCase(), 'warp']);
         const labels = FS.floorLabels(FS.solveFloors(model({ start: 's', groups, links })));
-        expect(labels.get('S')).toBe('Floor 0A');
-        expect(labels.get('G00')).toBe('Floor 0B');
-        expect(labels.get('G24')).toBe('Floor 0Z');
-        expect(labels.get('G25')).toBe('Floor 0AA');
-        expect(labels.get('G26')).toBe('Floor 0AB');
+        expect(labels.get('S')).toBe('Floor 0 A');
+        expect(labels.get('G00')).toBe('Floor 0 B');
+        expect(labels.get('G24')).toBe('Floor 0 Z');
+        expect(labels.get('G25')).toBe('Floor 0 AA');
+        expect(labels.get('G26')).toBe('Floor 0 AB');
     });
 });

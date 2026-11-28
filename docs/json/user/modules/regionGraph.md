@@ -147,7 +147,7 @@ Because a staircase or a pit never joins two levels into one floor group, the tw
   1. as few extra floors on staircases as possible (a staircase spans more than one floor only when the links between floor groups cannot agree otherwise);
   2. then as few doorways that change floor as possible;
   3. then as few floors in all as possible.
-  Every floor group then gets a **letter**, in the order the groups on that floor are reached from the start (A is the nearest): **Floor 0A**, **Floor 0B**, **Floor +1A**, **Floor −1A**, **Floor −1B**, …; after Z come AA, AB, …. A floor group gets a letter even when it is the only one on its floor. The floor group's first level (its old label) is kept on the box (hover it) for tools that read it.
+  Every floor group then gets a **letter**, in the order the groups on that floor are reached from the start (A is the nearest): **Floor 0 A**, **Floor 0 B**, **Floor +1 A**, **Floor −1 A**, **Floor −1 B**, …; after Z come AA, AB, …. A floor group gets a letter even when it is the only one on its floor. The floor group's first level (its old label) is kept on the box (hover it) for tools that read it.
 - **When the links cannot agree**, for example pits leading round in a loop back to the start with no way up, as few links as possible are set aside. A floor group whose floor then depends on which ones are set aside shows the **range** of floors it could be, with its letter after a space: **Floor −3 to −1 A**.
 - **Floor ? A** marks a floor group that no link from the start reaches at all (lettered in the order of their first level's name).
 

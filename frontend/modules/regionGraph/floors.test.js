@@ -187,16 +187,16 @@ describe('⛓ 2. floor numbers and labels (the numbering itself: floorSolver.tes
         expect(report.floors).toMatchObject({ numbered: 43, ranged: 0, unreached: 0, contradictions: 0, floorRange: [-5, 1], exact: true });
         expect(report.floors.spans).toEqual({ pick: 7, min: 7, max: 8 });
         const byRoot = Object.fromEntries(boxes.map((b) => [b.root, b.label]));
-        expect(byRoot.level_0).toBe('Floor 0A');
-        expect(byRoot.level_2).toBe('Floor −1B');
-        expect(byRoot.level_48).toBe('Floor 0H'); // the BFS numbering's "Floor ?": entered by a doorway
+        expect(byRoot.level_0).toBe('Floor 0 A');
+        expect(byRoot.level_2).toBe('Floor −1 B');
+        expect(byRoot.level_48).toBe('Floor 0 H'); // the BFS numbering's "Floor ?": entered by a doorway
         expect(boxes.length).toBe(11);
         // The DOM box keeps the root id.
         ui.floorBoxes = new FloorBoxLayer(ui, { doc });
         ui.floorBoxes.show(boxes);
         const el = ui.floorBoxes.boxes.find((b) => b.root === 'level_0').el;
-        expect([el.dataset.root, el.title]).toEqual(['level_0', 'Floor 0A (level_0)']);
-        expect(ui.floorBoxes.report().find((b) => b.root === 'level_0').label).toBe('Floor 0A');
+        expect([el.dataset.root, el.title]).toEqual(['level_0', 'Floor 0 A (level_0)']);
+        expect(ui.floorBoxes.report().find((b) => b.root === 'level_0').label).toBe('Floor 0 A');
         ui.mapLook.dispose();
     });
 });
@@ -267,7 +267,7 @@ describe('⛓ 4. what does not change', () => {
         for (const floorGap of [0, 160, 600]) expect(digest(layout(lcm, 'twoStep', { floorGap }).positions)).toBe('8761ce1d6ebe287a');
         const { boxes } = layout(lcm, 'twoStepBoxes');
         // ⛓ region-graph-floor-solver: the doorway-entered box is now numbered by the solve (it read "Floor ?" under BFS).
-        expect(boxes.map((b) => [b.root, b.label])).toEqual([['dungeon1_room1', 'Floor 0B']]);
+        expect(boxes.map((b) => [b.root, b.label])).toEqual([['dungeon1_room1', 'Floor 0 B']]);
         ui.mapLook.dispose();
         for (const [preset, want] of [['alttp', '64fd43393961d213'], ['procgen_maze', 'f6866e94f5279b9e']]) {
             const b = build(preset, 'separate');

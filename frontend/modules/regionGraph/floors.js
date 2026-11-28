@@ -35,7 +35,7 @@
  * ── 3. FLOOR NUMBERS AND LABELS ─────────────────────────────────────────────────────────────────────────────────
  * ⛓ region-graph-floor-solver: a CONSTRAINT SOLVE over every link between groups (stairs, pits AND doorways /
  * teleporters), not a BFS: `floorSolver.js` (`solveFloors`, `floorLabels`). The labels (⛓ region-graph-floor-rename-letters):
- * "Floor 0A", "Floor +1A", "Floor −1B" — the floor, then a letter per group on it (A nearest the start); a range
+ * "Floor 0 A", "Floor +1 A", "Floor −1 B" — the floor, then a letter per group on it (A nearest the start); a range
  * "Floor −3 to −1 A" where a contradiction leaves no consistent pick; "Floor ? A" for a group no link from the start
  * reaches. The group's root level id stays in the box's tooltip.
  *
