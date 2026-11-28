@@ -385,17 +385,21 @@ describe('the corpus census — printed, then pinned', () => {
          *              (`same-doc` 45 → 46), and substrate-registry.md's new `regionBiomeOf` row → it (`doc` 337 → 338).
          *   450 → 452  document library B3 (2026-11-23): editing-core.md § The document library → seedling-editor.md
          *              § Saving to the library, and that section → editing-core.md § The document library (`doc` 338 → 340).
-         *   452 → 455  document library B5 (2026-11-23): seedling-editor.md's playing-set bullet → editing-core.md § The app
-         *              reads the library (`doc` 340 → 341), and two links in editing-core.md to that § (`same-doc` 46 → 48).
+         *   452 → 453  ActionNodes AN-OMSI-2 (2026-11-24): action-nodes.md's fill-retry measurement → its own new
+         *              § The omsi town (`same-doc` 46 → 47).
+         *   453 → 456  mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (`doc` 340 → 343).
+         *   456 → 459  AN-MYST-1 mystery link (2026-11-27): action-nodes.md's `mystery` field row → § The mystery link (`same-doc` 47 → 48), that section → mystery.md#at-play, and mystery.md's `loop` bullet → action-nodes.md#the-mystery-link (`doc` 343 → 345).
+         *   459 → 462  document library B5 (2026-11-23): seedling-editor.md's playing-set bullet → editing-core.md § The app
+         *              reads the library (`doc` 345 → 346), and two links in editing-core.md to that § (`same-doc` 48 → 50).
          */
         expect(by).toEqual({
-            'same-doc': 48,
-            doc: 341,
+            'same-doc': 50,
+            doc: 346,
             external: 22,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(455);
+        expect(CORPUS.length).toBe(462);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -413,8 +417,10 @@ describe('the corpus census — printed, then pinned', () => {
         //   links in to it from maze.md and pipeline-presets.md (5 doc).
         //   337 → 338: content sets GEN-1 — the registry's `regionBiomeOf` row → maze.md § Region biomes (1 doc).
         //   338 → 340: document library B3 — editing-core.md ↔ seedling-editor.md § Saving to the library (2 doc).
-        //   340 → 341: document library B5 — seedling-editor.md → editing-core.md § The app reads the library (1 doc).
-        expect(docs).toHaveLength(341);
+        //   340 → 343: mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (3 doc).
+        //   343 → 345: AN-MYST-1: action-nodes.md § The mystery link → mystery.md#at-play, and mystery.md → action-nodes.md#the-mystery-link (2 doc).
+        //   345 → 346: document library B5 — seedling-editor.md → editing-core.md § The app reads the library (1 doc).
+        expect(docs).toHaveLength(346);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);
