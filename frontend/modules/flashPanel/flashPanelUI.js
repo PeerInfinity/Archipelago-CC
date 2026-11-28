@@ -588,6 +588,8 @@ export class FlashPanelUI {
         deliveredSet: this._seedlingRealSet ?? null,
         getGame: () => this.adapter?._getFlash?.() ?? null,
         getWin: () => this.adapter?._getWin?.() ?? null,
+        // ⛓ seedling-p4h-beside — the running build's manifest `capabilities` (read at the AP load; [] until then).
+        capabilities: this._wasmBuildCapabilities ?? [],
         teleport: (p) => this.adapter?.teleport?.(p) ?? false,
         mapPath: this._atlasMapPath ?? null,
         // ⛓ O3 — the solve budget knob, work units (null until the setting is read: the engine's own default then).
@@ -2055,6 +2057,9 @@ export class FlashPanelUI {
       }
     }
     if (this.adapter !== adapter) return;
+    // ⛓ seedling-p4h-beside — what the running build declares (the wasm playback reads AP chests by `apchest`).
+    this._wasmBuildCapabilities = manifest
+      ? (capabilitiesOf(manifest, buildNameFromWasmPath(flashPanel?.wasm)).capabilities ?? []) : [];
 
     /**
      * ⛓⛓ SLICE G — ASKED AGAIN AT BRIDGE-READY. A rules load that lands while a game is still booting (an adapter,
