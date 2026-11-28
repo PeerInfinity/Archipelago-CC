@@ -1,0 +1,52 @@
+A1-18-11-A       leg 18 request 11 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['a52db2c93b64'] work=[642] live=a52db2c93b64 | counts: ok=true kind=null work=642 answer=a52db2c93b64 ms=6388 ticks=3345 hits=0 deaths=0 []
+A1-18-11-D       leg 18 request 11 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['a52db2c93b64'] work=[642] live=a52db2c93b64 | counts: ok=true kind=null work=642 answer=a52db2c93b64 ms=5978 ticks=3345 hits=0 deaths=0 []
+A1-19-1-A        leg 19 request 1 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['7635932e5e2c'] work=[642] live=7635932e5e2c | counts: ok=false kind=refusal work=642 answer=7635932e5e2c ms=53654
+A1-19-1-D        leg 19 request 1 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['7635932e5e2c'] work=[642] live=7635932e5e2c | counts: ok=false kind=refusal work=642 answer=7635932e5e2c ms=51763
+A1-19-2-A        leg 19 request 2 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['3c96d46580cc'] work=[1736] live=3c96d46580cc | counts: ok=true kind=null work=1736 answer=3c96d46580cc ms=77888 ticks=1663 hits=0 deaths=0 []
+A1-19-2-D        leg 19 request 2 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['9d91691740df'] work=[926] live=3c96d46580cc | counts: ok=false kind=refusal work=926 answer=9d91691740df ms=69324
+A1-24-3-A        leg 24 request 3 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['ea358a138d43'] work=[282] live=ea358a138d43 | counts: ok=true kind=null work=282 answer=ea358a138d43 ms=4509 ticks=1530 hits=1 deaths=0 ["t863 tentacle:tentacle#41"]
+A1-24-3-D        leg 24 request 3 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['ea358a138d43'] work=[282] live=ea358a138d43 | counts: ok=true kind=null work=282 answer=ea358a138d43 ms=4484 ticks=1530 hits=1 deaths=0 ["t863 tentacle:tentacle#41"]
+A1-26-7-A        leg 26 request 7 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['5bb7994e268e'] work=[1468] live=5bb7994e268e | counts: ok=true kind=null work=1468 answer=5bb7994e268e ms=5739 ticks=2567 hits=0 deaths=0 []
+A1-26-7-D        leg 26 request 7 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['5bb7994e268e'] work=[1468] live=5bb7994e268e | counts: ok=true kind=null work=1468 answer=5bb7994e268e ms=6093 ticks=2567 hits=0 deaths=0 []
+A1-37-7-A        leg 37 request 7 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['948269aa1764'] work=[2337] live=948269aa1764 | counts: ok=true kind=null work=2337 answer=948269aa1764 ms=26951 ticks=497 hits=0 deaths=0 []
+A1-37-7-D        leg 37 request 7 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['948269aa1764'] work=[2337] live=948269aa1764 | counts: ok=true kind=null work=2337 answer=948269aa1764 ms=25706 ticks=497 hits=0 deaths=0 []
+A1-37-8-A        leg 37 request 8 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['00ff039aabc7'] work=[200] live=00ff039aabc7 | counts: ok=true kind=null work=200 answer=00ff039aabc7 ms=1225 ticks=593 hits=0 deaths=0 []
+A1-37-8-D        leg 37 request 8 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['00ff039aabc7'] work=[200] live=00ff039aabc7 | counts: ok=true kind=null work=200 answer=00ff039aabc7 ms=1414 ticks=593 hits=0 deaths=0 []
+A1-38-12-A       leg 38 request 12 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['4e1b1b95b577'] work=[643] live=4e1b1b95b577 | counts: ok=false kind=refusal work=643 answer=4e1b1b95b577 ms=2541
+A1-38-12-D       leg 38 request 12 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['4e1b1b95b577'] work=[643] live=4e1b1b95b577 | counts: ok=false kind=refusal work=643 answer=4e1b1b95b577 ms=2810
+A1-38-13-A       leg 38 request 13 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['733c3d7160f8'] work=[2562] live=733c3d7160f8 | counts: ok=true kind=null work=2562 answer=733c3d7160f8 ms=9813 ticks=1081 hits=0 deaths=0 []
+A1-38-13-D       leg 38 request 13 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['e410e113fd01'] work=[1876] live=733c3d7160f8 | counts: ok=false kind=refusal work=1876 answer=e410e113fd01 ms=6547
+A1-38-2-A        leg 38 request 2 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['3aaff030ee8b'] work=[581] live=3aaff030ee8b | counts: ok=true kind=null work=581 answer=3aaff030ee8b ms=6922 ticks=694 hits=0 deaths=0 []
+A1-38-2-D        leg 38 request 2 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['ced4eb40568d'] work=[642] live=3aaff030ee8b | counts: ok=false kind=refusal work=642 answer=ced4eb40568d ms=6922
+A1-39-1-A        leg 39 request 1 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['82c6259304c4'] work=[644] live=82c6259304c4 | counts: ok=false kind=refusal work=644 answer=82c6259304c4 ms=3998
+A1-39-1-D        leg 39 request 1 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['82c6259304c4'] work=[644] live=82c6259304c4 | counts: ok=false kind=refusal work=644 answer=82c6259304c4 ms=3801
+A1-39-2-A        leg 39 request 2 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['10274690e672'] work=[2563] live=10274690e672 | counts: ok=false kind=refusal work=2563 answer=10274690e672 ms=22739
+A1-39-2-D        leg 39 request 2 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['10274690e672'] work=[2563] live=10274690e672 | counts: ok=false kind=refusal work=2563 answer=10274690e672 ms=24006
+A1-5-7-A         leg 5 request 7 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['4ef7e74de551'] work=[170] live=4ef7e74de551 | counts: ok=true kind=null work=170 answer=4ef7e74de551 ms=1359 ticks=161 hits=1 deaths=0 ["t273 chaser:bob@96,32"]
+A1-5-7-D         leg 5 request 7 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['4ef7e74de551'] work=[170] live=4ef7e74de551 | counts: ok=true kind=null work=170 answer=4ef7e74de551 ms=1448 ticks=161 hits=1 deaths=0 ["t273 chaser:bob@96,32"]
+L1-18-11-A       leg 18 request 11 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['e92ccbb96f88'] work=[643] live=e92ccbb96f88 | counts: ok=true kind=null work=643 answer=e92ccbb96f88 ms=3861 ticks=2864 hits=1 deaths=0 ["t1522 spinner-hammer:spinner@112,88"]
+L1-18-11-D       leg 18 request 11 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['e92ccbb96f88'] work=[643] live=e92ccbb96f88 | counts: ok=true kind=null work=643 answer=e92ccbb96f88 ms=3777 ticks=2864 hits=1 deaths=0 ["t1522 spinner-hammer:spinner@112,88"]
+L1-37-8-A        leg 37 request 8 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['948269aa1764'] work=[2337] live=9c5ba5c37277 | counts: ok=true kind=null work=2337 answer=948269aa1764 ms=31791 ticks=497 hits=0 deaths=0 []
+L1-37-8-D        leg 37 request 8 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['9c5ba5c37277'] work=[2062] live=9c5ba5c37277 | counts: ok=false kind=refusal work=2062 answer=9c5ba5c37277 ms=33154
+N1-38-2-A        leg 38 request 2 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['3aaff030ee8b'] work=[581] live=ced4eb40568d | counts: ok=true kind=null work=581 answer=3aaff030ee8b ms=6662 ticks=694 hits=0 deaths=0 []
+N1-38-2-D        leg 38 request 2 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['ced4eb40568d'] work=[642] live=ced4eb40568d | counts: ok=false kind=refusal work=642 answer=ced4eb40568d ms=6849
+N1-38-2-N        leg 38 request 2 (budget 640): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['ced4eb40568d'] work=[642] live=ced4eb40568d | counts: ok=false kind=refusal work=642 answer=ced4eb40568d ms=6217
+N1-38-3-D        leg 38 request 3 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['e80ac309abe1'] work=[689] live=e80ac309abe1 | counts: ok=true kind=null work=689 answer=e80ac309abe1 ms=6398 ticks=651 hits=1 deaths=0 ["t459 chaser:jellyfish@192,56"]
+N1-38-3-N        leg 38 request 3 (budget 2560): 1 distinct answer(s) over 3, 1 distinct trace(s) | answers=['e80ac309abe1'] work=[689] live=e80ac309abe1 | counts: ok=true kind=null work=689 answer=e80ac309abe1 ms=6154 ticks=651 hits=1 deaths=0 ["t459 chaser:jellyfish@192,56"]
+ablate-A1-19-2-noPKH (no REPLAY line) | answers=[] work=[] live=None | counts: -
+ablate-A1-37-7-noWAND (no REPLAY line) | answers=[] work=[] live=None | counts: -
+ablate-A1-38-13-noKPS (no REPLAY line) | answers=[] work=[] live=None | counts: -
+ablate-A1-38-13-noWBA (no REPLAY line) | answers=[] work=[] live=None | counts: -
+ablate-A1-38-2-noSPGW (no REPLAY line) | answers=[] work=[] live=None | counts: -
+ablate-L1-37-8-noAXE (no REPLAY line) | answers=[] work=[] live=None | counts: -
+ablate-L1-37-8-noWAND (no REPLAY line) | answers=[] work=[] live=None | counts: -
+ablate-L1-37-8-noWBA (no REPLAY line) | answers=[] work=[] live=None | counts: -
+only-A1-37-7-WBA (no REPLAY line) | answers=[] work=[] live=None | counts: -
+only-A1-38-13-KPS (no REPLAY line) | answers=[] work=[] live=None | counts: -
+only-A1-38-2-PGF (no REPLAY line) | answers=[] work=[] live=None | counts: -
+only-L1-37-8-WBA (no REPLAY line) | answers=[] work=[] live=None | counts: -
+rm12-A1-37-8-ALLplus (no REPLAY line) | answers=[] work=[] live=None | counts: -
+rm12-A1-37-9-ALLplus (no REPLAY line) | answers=[] work=[] live=None | counts: -
+rm12-A1-37-9-WBAonly (no REPLAY line) | answers=[] work=[] live=None | counts: -
+rm12-A1-37-9-rm12ALL (no REPLAY line) | answers=[] work=[] live=None | counts: -
+rm12-A1-38-2-ALLplus (no REPLAY line) | answers=[] work=[] live=None | counts: -
