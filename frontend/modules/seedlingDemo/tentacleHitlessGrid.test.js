@@ -11,44 +11,18 @@
  * searched" row reds; M2 accept the first `ok` row whatever its hits → the fight row's ON hits red (grid row 0 takes 1);
  * M3 leave the listed variants in the grid → the grid row reds (128, not 123); M4 drop the `(params, choice)` write in
  * `execTentacleBeast` → the fight row's ON choice/hits red.
+ * RUN (2026-11-28): M1 the gate row alone; M2 the fight row AND the chooser row (not predicted: its `{k: 0}` row is ok with
+ * a hit); M3 the grid row AND the fight row (not predicted: a listed variant first changes which row wins); M4 the fight
+ * row alone; M5 (train file) the door row.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { atlasLevelSource } from './levelSource.js';
-import { parseTape } from './tapeFormat.js';
-import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
-import { withContactFidelity } from './contactFidelity.js';
-import { solveSegment } from './solverBot.js';
 import { TENTACLE_BEAST_POLICY_VARIANTS } from './tentacleBeastPolicy.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import {
     TENTACLE_HITLESS_GRID, TENTACLE_HITLESS_GRID_DEFAULT, tentacleHitlessGrid, tentacleHitlessGridChoice,
     withTentacleHitlessGrid,
 } from './tentacleHitlessGrid.js';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = atlasLevelSource();
-const GOALS = [
-    { kind: 'clear-tag', tag: { level: 57, tag: 0 }, at: { x: 80, y: 48 }, obstacle: 'tentaclebeast@80,48' },
-    { kind: 'reach-exit', exit: { x: 96, y: 64 } },
-];
-
-/** Solve the L57 fight from a committed witness's staging at `seed` (the unit path the existing HITLESS rows use). */
-export function solveTentacleAt(name, seed, grid) {
-    const w = JSON.parse(readFileSync(join(HERE, 'fixtures', 'tentaclebeast-witness', `${name}.json`), 'utf8'));
-    return withTentacleHitlessGrid(grid, () => withContactFidelity({ tentacleBeastFight: true, tentacleHitlessFirst: true }, () => {
-        const staging = stagingFromTape(parseTape(JSON.stringify({ ...w.tape, rng: { ...w.tape.rng, seed }, inputs: [], tick_count: 0 })));
-        const run = createRunForStaging(staging, SRC);
-        const out = solveSegment({ run, goals: GOALS, name: `grid-${name}-s${seed}`, boot: staging.boot,
-            forkRun: () => createRunForStaging(staging, SRC) });
-        const rec = out.records.find((r) => r.verb === 'tentaclebeast');
-        return { ticks: out.perTick.length, hits: (run.ledger('playerHits') ?? []).map((h) => `${h.t}:${h.source}`),
-            level: run.level, deaths: run.playerDeaths.length, choice: rec.choice, tried: rec.tried.map((t) => t.hits) };
-    }));
-}
+import { solveTentacleAt } from './hammerTentacleHitlessGridRows.js';
 
 describe('hammer-phase 24:3 TENTACLE HIT — the grid search (`TENTACLE_HITLESS_GRID`)', () => {
     it('is OFF by default, a solver-env name, and `with…` restores', () => {
