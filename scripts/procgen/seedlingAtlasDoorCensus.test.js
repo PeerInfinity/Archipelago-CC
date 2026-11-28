@@ -139,7 +139,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-k-pursuit-resume: rule K + (b) on the line-cut pull disc; re-recorded from the producers (ea1ef5ba -> b856f0fc).
         // ⛓ rules-l25-wand-arm: L25 west->east's no-hit gate gains the witnessed Wand arm; one internal row's rule widens, no
         //   exit or door moves; re-recorded from the producers (b856f0fc -> 4586de3a).
-        expect(c.atlasId).toBe('seedling-4586de3a');
+        // ⛓ rules-axe-arc-build: the SpinningAxe spin-direction gates (L61 +r5c10 +r6c12, L71 +r6c16, L75's four in-arc
+        //   sub-regions dissolve); re-recorded from the producers (4586de3a -> 687c4f30).
+        expect(c.atlasId).toBe('seedling-687c4f30');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -158,13 +160,16 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   internal exits (rule T's gated discs split both rooms). Swim rows unmoved.
         // ⛓ rules-k-pursuit-resume: 57 -> 60 regions with a subgraph (L72, L74, L75), 216 -> 251 sub-regions, 355 -> 489
         //   internal exits (rule K + (b): the lavarunners' leash cuts; sub-regions/rows L72 +9/+36, L73 +3/+6, L74 +4/+6, L75 +9/+36, L78 +4/+36, L80 +3/+8, L99 +3/+6). Swim rows unmoved.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 60, 251, 489, 207]);
+        // ⛓ rules-axe-arc-build: 251 -> 250 sub-regions, 489 -> 473 internal exits (the SpinningAxe spin-direction gates;
+        //   sub-regions/rows L61 3/1 -> 5/7, L71 5/5 -> 6/7, L75 9/36 -> 5/12: its four in-arc sub-regions dissolve). Swim rows unmoved.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 60, 250, 473, 207]);
         expect(c.swimLevels).toHaveLength(23);
         // ⛓ rules-k-pursuit-resume: the second most common internal rule is now K's lava crossing, the Dark Suit AND the
         //   kill-lock arm (75 rows: a leash cut over lava, mostly L72's and L75's), above Has(Swim, 2) (32, unmoved).
         expect(c.byRule.slice(0, 2)).toEqual([
             { rule: 'Has(Progressive Swim)', count: 166 },
-            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 75 },
+            // ⛓ rules-axe-arc-build: 75 -> 58 (L75's in-arc sub-regions dissolve: their Dark-Suit-and-arm rows go with them).
+            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 58 },
         ]);
         expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(32);
     });
