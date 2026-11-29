@@ -37,7 +37,9 @@ function fixture() {
     const calls = { notes: [], displays: [] };
     const host = {
         eventBus: { publish: (event, data) => calls.notes.push({ event, data }) },
-        displayLoadedJsonFileDetails: (doc, fileName, opts) => calls.displays.push({ doc, fileName, opts }),
+        // ⛓ what the caches hold AT the display: the atlas and the set are put BEFORE the rules are published
+        displayLoadedJsonFileDetails: (doc, fileName, opts) => calls.displays.push({ doc, fileName, opts,
+            cachesAtDisplay: { atlases: atlasCache.ids(), sets: levelSetCache.refs().map((r) => r.set_id) } }),
     };
     const intakes = [];
     const section = createLabSetsSection({
@@ -91,6 +93,7 @@ describe('B6: version → members (by fingerprint) → the bundle intake', () =>
         expect(f.calls.displays).toHaveLength(1);
         expect(f.calls.displays[0]).toMatchObject({ fileName: 'Demo set v1 → rules', opts: { isRules: true } });
         expect(f.calls.displays[0].doc).toEqual(SMALL_RULES);
+        expect(f.calls.displays[0].cachesAtDisplay).toEqual({ atlases: [SMALL_ATLAS.atlas_id], sets: [VANILLA_SET.set_id] });
         expect(out.put).toEqual({ atlases: [SMALL_ATLAS.atlas_id], levelSets: [{ set_id: VANILLA_SET.set_id, content_hash: '02408e1d' }] });
     });
 

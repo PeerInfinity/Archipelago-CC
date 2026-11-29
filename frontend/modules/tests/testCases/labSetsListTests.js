@@ -96,9 +96,16 @@ async function pressLoad(tc, label, open, seq) {
 }
 
 /** The Region Map, through the door-A rows' reader, drawing `atlas` (by its id, which the other version's lacks). */
-async function mapDraws(tc, label, atlas, otherAtlasId) {
+async function mapDraws(tc, label, atlas, otherAtlasId, before) {
   const got = await regionMapStats(tc);
   const p = getPanelInstances()[0] ?? null;
+  if (before) {
+    // ⛓ cc-23 (b): the map was open before the press, so its OWN counters must move: a rebuild and a paint after it
+    const moved = await tc.pollForCondition(() => (p?.counters?.modelBuilds ?? 0) > before.modelBuilds
+      && (p?.counters?.paints ?? 0) > before.paints, `[${label}] the Region Map rebuilt AND painted after the press`, WAIT, 50);
+    tc.reportCondition(`[${label}] the Region Map rebuilt AND painted after the press (builds ${before.modelBuilds}→`
+      + `${p?.counters?.modelBuilds}, paints ${before.paints}→${p?.counters?.paints})`, !!moved);
+  }
   const named = p?.source?.rules?.region_atlas?.['1']?.atlas_id ?? null;
   const ctxAtlases = p?._hookCtx?.()?.atlases ?? {};
   tc.assertEqual(`[${label}] the Region Map REBUILT on the loaded rules and names this version's atlas (${atlas.atlas_id})`,
@@ -202,9 +209,10 @@ const listLoadsVersion = (runtime) => async (tc) => {
     tc.assertEqual(`[${runtime}] (no swap without a press) opening the list changed nothing in the running game`,
       `true/true/${v1.set.set_id}`, `${panel.adapter === runningAdapter}/${panel._apLoadResult === runningLoad}/`
         + `${panel._seedlingRealSet?.set_id ?? null}`);
+    const mapBefore = { ...(getPanelInstances()[0]?.counters ?? {}) };
     const l2 = await pressLoad(tc, `${runtime} v2`, open2, 2);
     tc.assertEqual(`[${runtime}] Load v2 took the bundle intake`, `true/${v2.answer.entry_id}`, `${l2?.ok}/${l2?.entry_id}`);
-    mapOpened = (await mapDraws(tc, `${runtime} v2`, v2.atlas, v1.atlas.atlas_id)) || mapOpened;
+    mapOpened = (await mapDraws(tc, `${runtime} v2`, v2.atlas, v1.atlas.atlas_id, Number.isInteger(mapBefore.modelBuilds) ? mapBefore : null)) || mapOpened;
     const panel2 = await nextLoad(tc, runtime, runningLoad);
     if (!panel2) return tc.getOverallResult();
     tc.log(`[${runtime}] FOLLOW-LIVE MEASURED: Load v2 pressed while v1 played → the Flash panel ran a new AP load `

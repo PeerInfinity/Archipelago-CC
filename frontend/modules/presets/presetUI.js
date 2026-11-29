@@ -1698,12 +1698,6 @@ export class PresetUI {
   }
 
   /**
-   * ⛓ Wire the "Open in APWorld Editor" control on whichever screen just
-   * rendered it. ⛔ The selector is DERIVED from the same descriptor the markup
-   * is, so the two cannot drift apart; a screen that did not render the button
-   * simply finds nothing and wires nothing.
-   */
-  /**
    * ⛓ document library B6 — **THE "LAB SETS" SECTION**: the library's saved lab sets and their versions; Load =
    * `intakeLibraryVersion`. Its module and the library's are imported at the section's FIRST OPEN (raw, on either
    * boot), and every open re-reads the library; nothing listens for saves (follow-live is C's).
@@ -1733,6 +1727,12 @@ export class PresetUI {
     await this._labSets.refresh();
   }
 
+  /**
+   * ⛓ Wire the "Open in APWorld Editor" control on whichever screen just
+   * rendered it. ⛔ The selector is DERIVED from the same descriptor the markup
+   * is, so the two cannot drift apart; a screen that did not render the button
+   * simply finds nothing and wires nothing.
+   */
   _wireApworldEditorButton(container) {
     const btn = container && container.querySelector(`#${APWORLD_EDITOR_BUTTON.id}`);
     if (!btn) return;
