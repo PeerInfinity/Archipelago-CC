@@ -926,6 +926,12 @@
             "_comment": "document library B5, js-23 M2 (after P1 sdc-wasm-save-host). With the wasm save ON (row-local, saves isolated): one saved version delivered through save-host's beforeDeliver by door A's CARRIED body (leg A) and by a LIBRARY FILL on an empty front (leg B), after leg 0 stored the room's save: both RESTORE it and their step logs (timings dropped) are byte-identical. Own database; Flash panel closed (J4)."
         },
         {
+            "id": "seedling-wasm-runtime-lab-sets-list-loads-version",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). The wasm twin of seedling-js-runtime-lab-sets-list-loads-version (WebGPU; ▶ Start). Own database (asserted absent = an EMPTY library); Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
             "id": "seedling-wasm-runtime-solver-stop-button",
             "enabled": true,
             "category": "Seedling wasm runtime",
@@ -1014,6 +1020,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). J2 retired + js-23 (d): v1 plays from the library; a NEW version saved while it runs changes nothing (same adapter, AP load, mount key, rooms); five other puts leave v1 served; a re-load and Edit ▸ still answer held; the holder heartbeats its library hold. Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-js-runtime-lab-sets-list-loads-version",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). Study §7's gate: from an EMPTY library (the row's own database, asserted absent) the lab's writer saves v1, v2 and a won't-play draft; the Presets panel's Lab sets section lists them newest first, the draft marked and its Load disabled with the reason; Load v1 plays v1 (set id, room 10's trees) and the Region Map draws v1's atlas (by atlas_id, which v2's lacks); Load v2, pressed while v1 plays, then plays v2 and the map draws v2's. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-lab-library-leave-warning-navigation",

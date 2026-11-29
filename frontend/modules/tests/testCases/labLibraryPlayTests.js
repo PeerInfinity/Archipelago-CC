@@ -43,9 +43,9 @@ const fetchJson = async (rel) => {
   return res.json();
 };
 const rawRules = () => getLastRawJsonData()?.rawJsonData ?? null;
-const clearCaches = () => { atlasCache.clear(); levelSetCache.clear(); };
-const treesIn = (record) => (record?.entities ?? []).filter((e) => e.type === 'tree').length;
-const dbNameOf = (rowId) => `archipelago-cc-document-library-test-${rowId}`;
+export const clearCaches = () => { atlasCache.clear(); levelSetCache.clear(); };
+export const treesIn = (record) => (record?.entities ?? []).filter((e) => e.type === 'tree').length;
+export const dbNameOf = (rowId) => `archipelago-cc-document-library-test-${rowId}`;
 
 /** The library's modules, fetched raw on either boot (they are never in the bundle). */
 const libraryModules = async () => {
@@ -61,7 +61,7 @@ const libraryModules = async () => {
  * `trees` MORE trees in room 10 than vanilla — v1 one (HELD_TREE), v2 two — and returns the saved entry with its members' documents
  * read back BY FINGERPRINT (`{entry, set, rules, atlas}`).
  */
-async function labWriter(dbName) {
+export async function labWriter(dbName) {
   const [{ createLibraryEngine }, { editorVanillaSet }, { emptyOverlay }] = await Promise.all([
     import(/* @vite-ignore */ appUrl('./modules/seedlingDemo/watchLibraryEngine.js')),
     import(/* @vite-ignore */ appUrl('./modules/seedlingDemo/watchSetEditor.js')),
@@ -99,26 +99,32 @@ async function labWriter(dbName) {
       if (answer.status !== 'saved') throw new Error(`the lab writer did not save: ${JSON.stringify(answer).slice(0, 300)}`);
       return { answer, ...(await readBack(answer.entry_id)) };
     },
+    /** B6: a save point over the vanilla 116 after `mutate(set)` — a set that does not validate is a WON'T-PLAY draft. */
+    async saveEdited(mutate) {
+      const set = editorVanillaSet(vanilla, map).set;
+      mutate(set);
+      return engine.save({ record: { set, overlay: emptyOverlay() }, kind: 'version', savedBecause: 'report' });
+    },
     close: () => engine.close(),
   };
 }
 
 /** One library call on a short-lived connection of the row's database. */
-async function withLibrary(dbName, fn) {
+export async function withLibrary(dbName, fn) {
   const { core, idb } = await libraryModules();
   const backend = idb.createIdbBackend({ dbName });
   try { return await fn(core.createDocumentLibrary({ backend })); } finally { await backend.close(); }
 }
 
 /** The row's start: its database is not there, and the app is pointed at it. */
-async function startRowDb(tc, dbName) {
+export async function startRowDb(tc, dbName) {
   const { idb } = await libraryModules();
   tc.assertEqual(`the row's database ${dbName} does not exist at the start`, false, await idb.libraryDatabaseExists(dbName));
   levelSetLibrarySource.dbName = dbName;
 }
 
 /** The row's end: the seam back to null, the database deleted and no longer listed. */
-async function endRowDb(tc, dbName) {
+export async function endRowDb(tc, dbName) {
   levelSetLibrarySource.dbName = null;
   const { idb } = await libraryModules();
   let gone = null;
@@ -131,7 +137,7 @@ async function endRowDb(tc, dbName) {
 }
 
 /** Raise the Flash panel and wait for `runtime` to play THIS load (a fresh adapter; ▶ Start on wasm). */
-async function playLoad(tc, runtime, staleAdapter, staleLoad) {
+export async function playLoad(tc, runtime, staleAdapter, staleLoad) {
   if (!await raiseFlashPanel(tc)) return null;
   const panel = await tc.pollForValue(() => {
     const p = getActivePanelInstance();
@@ -169,7 +175,7 @@ const liveHoldsOf = (dbName, lineageId) => withLibrary(dbName, async (lib) => {
 });
 
 /** Stop the game and close the Flash panel (J4), measured; then wait until the library hold is gone. */
-async function stopAndMeasure(tc, runtime, dbName, lineageId) {
+export async function stopAndMeasure(tc, runtime, dbName, lineageId) {
   getActivePanelInstance()?._heldSetEditHandle?.close?.();
   const closed = await closeFlashPanel(tc);
   tc.log(`(J4) ${closed.line}`);
