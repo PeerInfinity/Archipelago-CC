@@ -74,6 +74,8 @@ import {
     runSpear, livePerVisitOpts,
 } from './botDriverV2.js';
 import { resolvePresser } from './botDriverV2.js';
+// ⛓⛓ hammer-phase 24:3 TENTACLE HIT: the Tentacled Beast's grid search (behind `TENTACLE_HITLESS_GRID`, OFF).
+import { tentacleHitlessGridChoice } from './tentacleHitlessGrid.js';
 // ⛓⛓⛓ hammer-phase GHOSTROPE: the PULL rung's and the `rope` verb's ghost swing (behind `GHOST_ROPE_CUT`, OFF).
 import { GHOST_ROPE_STRAY_ARMS, ropeSwingFor } from './ghostRopeCut.js';
 // ⛓ SEEDLING FIDELITY CRUSHER — the `bait` verb (behind `CRUSHER_BAIT`).
@@ -24031,6 +24033,18 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
             { obstacle });
         }
         params = TENTACLE_BEAST_POLICY_VARIANTS[choice.variant];
+        // ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, OFF): no variant hitless → the grid's first hitless one.
+        const gridPick = tentacleHitlessGridChoice(choice, (v) => {
+            const f = ctx.fork();
+            if (!f) return null;
+            try {
+                return playTentacleBeastPolicy(f, null, v, ctx, { settle: true });
+            } catch (e) {
+                if (!/calls `Player\.drown\(\)` from outside the player/.test(String(e?.message))) throw e;
+                return { ok: false, hits: null, spent: null };
+            }
+        });
+        if (gridPick !== null) ({ params, choice } = gridPick);
     } else if (typeof ctx.fork === 'function') {
         params = null;
         for (const v of TENTACLE_BEAST_POLICY_VARIANTS) {
