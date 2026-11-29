@@ -9,7 +9,7 @@
  *   alttp-crowded-zoom.png  alttp's most crowded region (Eastern Palace, 9), zoomed in
  *   alttp-crowded-label.png the same at the label threshold, cropped
  *   alttp-fit.png           Fit all
- *   soe-crowded-zoom.png    the most crowded region over the committed presets (soe `Ingame`, 340), zoomed in
+ *   terraria-crowded-zoom.png  the most crowded region over the committed presets (terraria `Menu`, 244; soe `Ingame` until its preset was removed 2026-11-29), zoomed in
  *   maze-fit.png / maze-art-zoom.png / maze-art-label.png  seedling_playthrough_maze: Fit all, and an untiled cell that
  *                           draws maze art (4 locations) zoomed in and at the label threshold; maze-bare-*.png the
  *                           most crowded untiled maze cell that draws NO art
@@ -29,7 +29,7 @@ const arg = (name, dflt = null) => process.argv.find((a) => a.startsWith(`--${na
 const PORT = arg('port', process.env.TEST_PORT ?? '8000');
 const OUT = arg('out', null);
 const FEW = arg('few', 'Sewers Secret Room');
-const GAMES = (arg('games', null) ?? 'alttp,tunic,ladx,seedling_playthrough,soe,seedling_playthrough_maze').split(',');
+const GAMES = (arg('games', null) ?? 'alttp,tunic,ladx,seedling_playthrough,terraria,seedling_playthrough_maze').split(',');
 const PHONE_ON = arg('phone', '1') === '1';
 if (!OUT) { console.error('--out=<dir> is required'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
@@ -157,7 +157,7 @@ try {
             m.ringIn = await squareStats(page);
         }
         if (crowded.key) {
-            m.zoomCrowded = await shotCell(page, crowded.key, 'in', game === 'alttp' ? 'alttp-crowded-zoom.png' : game === 'soe' ? 'soe-crowded-zoom.png' : game === 'seedling_playthrough_maze' ? 'maze-art-zoom.png' : `${game}-crowded-zoom.png`);
+            m.zoomCrowded = await shotCell(page, crowded.key, 'in', game === 'alttp' ? 'alttp-crowded-zoom.png' : game === 'terraria' ? 'terraria-crowded-zoom.png' : game === 'seedling_playthrough_maze' ? 'maze-art-zoom.png' : `${game}-crowded-zoom.png`);
             m.labelCrowded = await shotCell(page, crowded.key, 64, game === 'alttp' ? 'alttp-crowded-label.png' : game === 'seedling_playthrough_maze' ? 'maze-art-label.png' : `${game}-crowded-label.png`);
         }
         if (game === 'seedling_playthrough_maze') {
