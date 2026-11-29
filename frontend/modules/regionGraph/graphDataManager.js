@@ -166,13 +166,17 @@ export class GraphDataManager {
       if (looksLikeShape2) {
         addFromDefaultAvailable(startRegionsRaw);
       } else {
-        // Shape 3: per-player wrapper. Use snapshot.playerId if set,
-        // otherwise scan all entries (covers stateInterface tests where
-        // playerId may not surface; harmless extra scans for one-player
-        // presets).
-        const playerId = startRegionsSnapshot?.playerId ?? startRegionsSnapshot?.player?.id ?? '1';
-        if (startRegionsRaw[playerId]) {
-          addFromDefaultAvailable(startRegionsRaw[playerId]);
+        // Shape 3: per-player wrapper. ⛓ sdc-graph-player-fallback — read the LOADED player (the snapshot's,
+        // else the loaded document's selectedPlayerInfo, as worldKey() does, else staticData.playerId). A
+        // named player missing from the wrapper marks NOTHING: on a slot ≥2 document every other key is
+        // another slot's start, and a missing class only costs the smaller node size. '1', then the union
+        // of every slot, stay only for when no player is named at all (one-player presets, stateInterface
+        // tests).
+        const named = this._loadedPlayerId(startRegionsSnapshot);
+        if (named !== null) {
+          addFromDefaultAvailable(startRegionsRaw[named]);
+        } else if (startRegionsRaw['1']) {
+          addFromDefaultAvailable(startRegionsRaw['1']);
         } else {
           for (const v of Object.values(startRegionsRaw)) addFromDefaultAvailable(v);
         }
@@ -715,6 +719,23 @@ export class GraphDataManager {
     const key = this.worldKey();
     if (!this.ui.openSubRegionGroups.has(key)) this.ui.openSubRegionGroups.set(key, new Set());
     return this.ui.openSubRegionGroups.get(key);
+  }
+
+  /**
+   * ⛓ sdc-graph-player-fallback — the loaded player's id as a string, or null when nothing names one:
+   * the snapshot's `playerId` / `player.id`, else the loaded document's `selectedPlayerInfo.playerId`,
+   * else `staticData.playerId`.
+   */
+  _loadedPlayerId(snapshot) {
+    const named = (v) => (v === undefined || v === null || v === '' ? null : String(v));
+    let id = named(snapshot?.playerId) ?? named(snapshot?.player?.id);
+    if (id === null) {
+      try { id = named(getLastRawJsonData?.()?.selectedPlayerInfo?.playerId); } catch { id = null; }
+    }
+    if (id === null) {
+      try { id = named(stateManager.getStaticData?.()?.playerId); } catch { id = null; }
+    }
+    return id;
   }
 
   /** The loaded world, for the open set: the rules' seed, game directory and the player. */
