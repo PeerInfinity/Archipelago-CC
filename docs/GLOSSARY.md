@@ -10,16 +10,15 @@ explained in [Introduction to Archipelago](./json/intro/introduction-to-archipel
 [How this project is developed](../README.md#how-this-project-is-developed)). It is in the repository's name and in
 the top-level `CC/` directory, which holds the Claude Code sessions' scripts, plans and reports.
 
-**One project, also called:** *Archipelago JSON Export Tools* (the README title) = *Archipelago-CC* (this
-repository) = *JSON Web Client* and *Archipelago JSON Tool* (the browser app: the first is the tab title, the second
-the heading on its page) = *JSONExport* (the branch of `PeerInfinity/Archipelago` that holds the older stable
-snapshot).
+**Archipelago JSON Tools**, also called: *Archipelago JSON Export Tools* (the older name) = *Archipelago-CC* (the
+repository; CC = Claude Code) = *JSON Web Client* (the browser app) = *JSONExport* (the stable branch, in
+`PeerInfinity/Archipelago`).
 
 | Name | What it is |
 |---|---|
-| Archipelago JSON Export Tools | The project as a whole: the exporter, the web frontend and the procgen tools |
+| Archipelago JSON Tools | The project's main name: the exporter, the web frontend and the procgen tools as a whole. *Archipelago JSON Export Tools* is its older name |
 | Archipelago-CC | This repository, `PeerInfinity/Archipelago-CC`, where the project is developed. A fork of `ArchipelagoMW/Archipelago` |
-| JSON Web Client, Archipelago JSON Tool | The browser app in `frontend/`. The development version is served from this repository's GitHub Pages site |
+| JSON Web Client | The browser app in `frontend/`. The development version is served from this repository's GitHub Pages site |
 | JSONExport, the stable snapshot | The `JSONExport` branch of `PeerInfinity/Archipelago`: an older copy of this repository, with no git history, and its own Pages site |
 | upstream | `ArchipelagoMW/Archipelago`, the main Archipelago project |
 

@@ -1,6 +1,6 @@
 # Contributing
 
-This page is for people working on Archipelago-CC itself. To set up a checkout and run something, start with
+This page is for people working on Archipelago JSON Tools in this repository, Archipelago-CC. To set up a checkout and run something, start with
 [Getting Started for Developers](docs/json/developer/getting-started.md); none of the detail below is needed for that.
 Unfamiliar words are in the [glossary](docs/GLOSSARY.md).
 
