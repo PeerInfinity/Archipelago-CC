@@ -13,7 +13,7 @@
  * question) can end it. Optional; it changes no plan.
  *
  * `planLoop(context)` returns `{kind, path, reason, lines, key}`: `kind` 'done' ends the run, 'unreachable' waits and
- * retries; any other kind is a loop whose `path` (gameState path entries) the runner writes as the queue, as it does
+ * retries, 'failed' (AN-MYST-3) ends the run as failed with its `reason`; any other kind is a loop whose `path` (gameState path entries) the runner writes as the queue, as it does
  * for its own plans. `lines` is the reasoning log.
  *
  * Pure: the registry is passed in.

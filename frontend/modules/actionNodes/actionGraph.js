@@ -95,8 +95,6 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     // The mystery link (AN-MYST-1/2): `mystery: {story, version, case, questions: {<question>: {name}}, goal: <question>,
     // papers: {<boon>: <paper>}}`.
     BAD_MYSTERY: 'bad-mystery',
-    // ⚖ planner 2026-11-28 (pending Robert's pool decision): a question other than the goal is refused by name.
-    MYSTERY_POOL_DECISION_PENDING: 'mystery-pool-decision-pending',
     // Knowledge (AN-TIME-1, ⚖ Q8 brought forward): flags learned by performing a node, kept across loops.
     UNKNOWN_KNOWLEDGE: 'unknown-knowledge',
     KNOWLEDGE_NEVER_LEARNED: 'knowledge-never-learned',
@@ -158,6 +156,18 @@ export const TIMED_GRAPH_SETTINGS = Object.freeze({ xpEffect: 'none' });
 export const knowledgeItemNameOf = (name) => `Knows: ${name}`;
 /** The name of the event location where node `nodeName` teaches flag `flagName`. */
 export const knowledgeLocationNameOf = (nodeName, flagName) => `${nodeName} (learns ${flagName})`;
+/**
+ * The name of the EVENT location, and of its locked event item, that stands for "mystery question `name` is solved"
+ * (AN-MYST-3, ⚖ Robert 2026-11-28 "Real item + hidden marker"): what another question's `requires` tests.
+ */
+export const mysterySolvedNameOf = (name) => `Solved: ${name}`;
+/** The declared mystery questions other than the goal: each a real check holding a pool item (AN-MYST-3). */
+export const nonGoalMysteryQuestionIdsOf = (graph) => {
+    const m = graph?.mystery;
+    // Only for a well-formed block (the goal one of the questions): a bad one is refused by name on its own.
+    if (!isPlainObject(m) || !isPlainObject(m.questions) || !Object.hasOwn(m.questions, m.goal)) return [];
+    return Object.keys(m.questions).filter((qid) => qid !== m.goal);
+};
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNonNegInt = (v) => Number.isInteger(v) && v >= 0;
@@ -327,9 +337,14 @@ export function validateActionGraph(graph) {
         claimName(knowledgeItemNameOf(def.name), path);
     }
     const learned = new Set();
-    // The mystery questions' location names share the one name space (they are locations of the world).
+    // The mystery questions' location names share the one name space (they are locations of the world), and so does
+    // each one's "Solved: <name>" event (AN-MYST-3: placed only for a question another one requires, which the case's
+    // logic says, so every question's is claimed).
     for (const [qid, q] of Object.entries(isPlainObject(graph.mystery?.questions) ? graph.mystery.questions : {})) {
-        if (isPlainObject(q) && typeof q.name === 'string' && q.name) claimName(q.name, `mystery.questions.${qid}`);
+        if (isPlainObject(q) && typeof q.name === 'string' && q.name) {
+            claimName(q.name, `mystery.questions.${qid}`);
+            claimName(mysterySolvedNameOf(q.name), `mystery.questions.${qid}`);
+        }
     }
 
     // Nodes.
@@ -455,7 +470,9 @@ export function validateActionGraph(graph) {
         }
     }
 
-    // The item pool fills the check locations exactly (the goal holds the Victory event, not a pool item).
+    // The item pool fills the check locations exactly (the goal holds the Victory event, not a pool item). AN-MYST-3:
+    // a mystery question other than the goal is a check location too, filled like a node's.
+    checks += nonGoalMysteryQuestionIdsOf(graph).length;
     if (errors.length === 0) {
         if (poolSize > checks) {
             err(R.ITEM_POOL_OVERFLOW, 'boons', `${poolSize} boon copies for ${checks} check locations`);
@@ -485,7 +502,8 @@ export function validateActionGraph(graph) {
  * `papers` maps each paper boon to the case's paper id. AN-MYST-2 (⚖ Robert 2026-11-26, Q1): `questions` declares the
  * case's questions as locations (`{<question id>: {name}}`, the name being the location's) and `goal` names the one
  * that holds Victory; the graph then has no goal node. What a question needs is NOT here: it is the case's own logic,
- * read from the export (`mysteryCaseLogic.js`). Until Robert's pool decision, the goal is the only question allowed.
+ * read from the export (`mysteryCaseLogic.js`). AN-MYST-3 (⚖ Robert 2026-11-28, "Real item + hidden marker"): every
+ * other declared question is a real check holding a pool item, so it counts toward the pool like a check node.
  * The compiler turns the block into `slot_data.mystery` (actionGraphCompiler.js `mysterySlotDataOf`).
  */
 function validateMysteryLink(graph, err) {
@@ -508,12 +526,6 @@ function validateMysteryLink(graph, err) {
         }
         if (!nonEmpty(m.goal)) err(R.BAD_MYSTERY, 'mystery.goal', 'the id of the declared question that is the goal');
         else if (!Object.hasOwn(questions, m.goal)) err(R.BAD_MYSTERY, 'mystery.goal', `'${m.goal}' is not a declared question`);
-        for (const qid of Object.keys(questions)) {
-            if (nonEmpty(m.goal) && Object.hasOwn(questions, m.goal) && qid !== m.goal) {
-                err(R.MYSTERY_POOL_DECISION_PENDING, `mystery.questions.${qid}`,
-                    'mystery questions other than the goal need a pool decision (pending Robert)');
-            }
-        }
     }
     const papers = m.papers;
     if (!isPlainObject(papers) || Object.keys(papers).length === 0) {

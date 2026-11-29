@@ -17,6 +17,18 @@
  * question is not asked again in this run (its reason stands, the bot waits on it and says so); a stop or a new world
  * clears the glue.
  *
+ * ⛓ ONE REQUEST AT A TIME (AN-MYST-3; mpa-2's answer: the controller holds one walk and one `next`, and the page
+ * answers a second request that names a question while its reader runs with a `failed` the controller never routes).
+ * While one question is `asking`, no other is asked; the next plan asks the next ready one. A question's `requires`
+ * are part of "ready" (its required questions' locations are checked), so the asks come in `requires` order. The
+ * page also solves what an asked question rests on, and sends questionSolved for each: such a check is a real solve,
+ * read from `checkedLocations` at every plan, so the question is never asked again.
+ *
+ * ⛓ THE STOP ENDS THE PAGE'S READER (AN-MYST-3, AN-MYST-2's defect 3). At the visible pace the page's reader goes on
+ * after its question's check (the check comes first, its `done` later), so a bot that finished with the goal checked
+ * left it running. `stop()` ends the page's request whenever the mystery module says one is in flight
+ * (`isSolving`), not only while an entry is `asking`.
+ *
  * Pure: the solve function and the clock are handed in.
  */
 
@@ -34,11 +46,14 @@ export const PAGE_GLUE_CAP_MS = 120000;
  * @param {object} deps
  * @param {() => ((request: object) => boolean)|null} deps.getSolve - the mystery module's `solveQuestion`, or null
  * @param {() => void} [deps.stopSolving] - the mystery module's `stopSolving`
+ * @param {() => boolean} [deps.isSolving] - the mystery module's `isSolving`: a page request in flight
  * @param {() => number} [deps.now]
  * @param {number} [deps.capMs]
  * @param {(level: string, msg: string) => void} [deps.log]
  */
-export function createMysteryPageGlue({ getSolve, stopSolving = () => {}, now = () => Date.now(), capMs = PAGE_GLUE_CAP_MS, log = () => {} }) {
+export function createMysteryPageGlue({
+    getSolve, stopSolving = () => {}, isSolving = () => false, now = () => Date.now(), capMs = PAGE_GLUE_CAP_MS, log = () => {},
+}) {
     /** question id → {state: 'asking'|'answered'|'failed', at, reason?, location} for the current model. */
     let entries = new Map();
     let modelKey = null;
@@ -62,16 +77,18 @@ export function createMysteryPageGlue({ getSolve, stopSolving = () => {}, now = 
             const checked = new Set(checkedLocations);
             const solved = new Set(questions.filter((q) => checked.has(q.location)).map((q) => q.id));
             const held = Object.fromEntries((model.boons ?? []).map((b) => [b.id, Number(inventory[b.name]) || 0]));
+            let busy = false;
             for (const q of questions) {
                 if (solved.has(q.id)) { entries.delete(q.id); continue; }
                 const e = entries.get(q.id);
                 if (e && (e.state === 'asking' || e.state === 'answered')) {
                     if (now() - e.at > capMs) fail(q, e.state === 'answered' ? PAGE_GLUE_FAILURES.NO_CHECK : PAGE_GLUE_FAILURES.NEVER_ENDED);
+                    else if (e.state === 'asking') busy = true;
                     continue;
                 }
                 if (e?.state === 'failed') continue;
                 const ready = q.ways.some((w) => w.boons.every((b) => (held[b] ?? 0) >= 1) && w.requires.every((r) => solved.has(r)));
-                if (!ready) continue;
+                if (!ready || busy) continue;
                 const solve = getSolve();
                 if (typeof solve !== 'function') { fail(q, PAGE_GLUE_FAILURES.NO_MODULE); continue; }
                 const entry = { state: 'asking', at: now(), location: q.location };
@@ -85,6 +102,8 @@ export function createMysteryPageGlue({ getSolve, stopSolving = () => {}, now = 
                 };
                 const ok = solve({ story: q.story, question: q.id, location: q.location, regionId: q.regionId ?? null, onEnd });
                 if (!ok && entries.get(q.id) === entry) fail(q, PAGE_GLUE_FAILURES.REFUSED);
+                // Still asking (its end did not come back at once): the others wait for it.
+                if (entries.get(q.id)?.state === 'asking') busy = true;
             }
             return glue.status();
         },
@@ -104,7 +123,9 @@ export function createMysteryPageGlue({ getSolve, stopSolving = () => {}, now = 
         stop() {
             const had = [...entries.values()].some((e) => e.state === 'asking');
             entries = new Map();
-            if (had) stopSolving();
+            let inFlight = false;
+            try { inFlight = !!isSolving(); } catch { /* no module: nothing in flight */ }
+            if (had || inFlight) stopSolving();
         },
     };
     return glue;

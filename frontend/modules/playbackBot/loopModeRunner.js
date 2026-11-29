@@ -24,6 +24,13 @@
  * queue ends with mana left and an item arrived during the loop, the runner asks it for the REST of the loop
  * (`context.continueFrom`) and appends that to the queue (`_continuation`). Every other world plans exactly as before.
  *
+ * ⛓ A TERMINAL FAILURE (AN-MYST-3). ⚖ The user, 2026-10-11: "it never gives up (a loop that cannot run waits and
+ * retries; the user stops it)". ⚖ Robert, 2026-11-28 (the AN-MYST-3 launch): "a real 'failed' state when the page's
+ * solve fails (today the bot waits, showing a named reason)". So a plan of kind `failed` (its `reason` names what
+ * failed) ENDS the run: the status reads `failed — <reason>`, the runner stops, and `deps.onFailed(plan)` is told.
+ * Only a substrate's own plan produces it (today ActionNodes' mystery page glue, once waiting on a page solve that
+ * failed is all that is left); a plan that merely waits stays `unreachable`, retried as before — never final.
+ *
  * Every dependency is injected, so the runner is exercised in vitest without the app.
  */
 import { DEFAULT_MANA_STRATEGY, availableTasks, planNextLoop } from './loopDriver.js';
@@ -71,6 +78,9 @@ const FREE_SPIN_LIMIT = 200;
 // moves: no clock, no counter of its own.
 const PROGRESS_MS = 2000;
 
+/** Published by the bot's panel when a loop run ENDS as failed (AN-MYST-3): `{reason, substrate, loops, pageFailure?}`. */
+export const LOOP_RUN_FAILED_EVENT = 'playbackBot:loopRunFailed';
+
 export class LoopModeRunner {
     /**
      * @param {Object} deps
@@ -88,6 +98,7 @@ export class LoopModeRunner {
      * @param {() => string} [deps.getStrategy]
      * @param {(text: string) => void} [deps.onStatus]
      * @param {() => void} [deps.onFinished]
+     * @param {(plan: {reason: string}) => void} [deps.onFailed]   a `failed` plan ended the run (AN-MYST-3)
      * @param {() => number} [deps.random]
      * @param {() => Promise|null} [deps.flush]           settle the worker's snapshot before the next plan
      * @param {() => Array<{name: string, instance: number}>} [deps.queueBlocks]  the queue's blocks (resolveQueueBlocks)
@@ -306,7 +317,8 @@ export class LoopModeRunner {
         if (!diverged) return null;
         const region = gameState.getCurrentRegion?.() ?? gameState.currentRegion ?? null;
         const next = this._substratePlan(substrate, gameState, { continueFrom: { region, mana } });
-        if (next.kind === 'done' || next.kind === 'unreachable' || !next.path.length) return null;
+        // A continuation that is done, waits, or (AN-MYST-3) failed ends this loop; the next plan says what follows.
+        if (next.kind === 'done' || next.kind === 'unreachable' || next.kind === 'failed' || !next.path.length) return null;
         return next;
     }
 
@@ -337,6 +349,13 @@ export class LoopModeRunner {
             this._status(`finished — ${this._loops} loop${this._loops === 1 ? '' : 's'}`);
             this.stop();
             d.onFinished?.();
+            return undefined;
+        }
+        if (plan.kind === 'failed') {
+            // AN-MYST-3: terminal, by name. Not `done` (nothing reads it as finished) and not a wait.
+            this._status(`failed — ${plan.reason}`);
+            this.stop();
+            d.onFailed?.(plan);
             return undefined;
         }
         if (plan.kind === 'unreachable') return this._retry(`waiting: ${plan.reason}`);
