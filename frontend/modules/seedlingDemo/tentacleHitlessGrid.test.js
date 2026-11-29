@@ -23,6 +23,7 @@ import {
     withTentacleHitlessGrid,
 } from './tentacleHitlessGrid.js';
 import { solveTentacleAt } from './hammerTentacleHitlessGridRows.js';
+import { P4H_CAPABILITIES } from './modelBuild.js';
 
 describe('hammer-phase 24:3 TENTACLE HIT — the grid search (`TENTACLE_HITLESS_GRID`)', () => {
     it('is OFF by default, a solver-env name, and `with…` restores', () => {
@@ -81,5 +82,14 @@ describe('hammer-phase 24:3 TENTACLE HIT — the grid search (`TENTACLE_HITLESS_
         expect(on.tried).toEqual([1, 2, 1, 1, 2]);
         expect([on.choice, on.hits, on.deaths, on.ticks, on.level]).toEqual([
             { rule: 'hitless-grid', variant: null, grid: 2, hits: 0, tried: 8, hitless: 1 }, [], 0, 1473, 58]);
+    }, 120000);
+
+    it('p4h (the default build): the same 24:3 state holds hitless variants, so OFF ships no hit and ON never asks the grid', () => {
+        const caps = { capabilities: P4H_CAPABILITIES };
+        const off = solveTentacleAt('tb-hitless-pit', 29896057, false, caps);
+        expect(off.tried).toEqual([0, 0, 1, 0, 0]);
+        expect([off.choice.rule, off.hits, off.deaths, off.level]).toEqual(['hitless', [], 0, 58]);
+        const on = solveTentacleAt('tb-hitless-pit', 29896057, true, caps);
+        expect([on.choice, on.ticks, on.hits]).toEqual([off.choice, off.ticks, off.hits]);
     }, 120000);
 });
