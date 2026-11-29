@@ -13,7 +13,8 @@
  *      that includes both bosses' rooms (L112's Owl tapes, L57's Tentacled Beast witness), and the page path's plans
  *      are the same plans.
  *   3. THE REQUEST — `arrivalSolveRequest` / `continuationSolveRequest` carry `capabilities` only when given (a copy),
- *      and a request without the field (every capture made before this slice) solves exactly as a null one.
+ *      and a request without the field (every capture made before this slice) solves exactly as a null one: the
+ *      DEFAULT build's (p4h since P2; the codec stamps no era — see the row).
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -172,7 +173,7 @@ describe('p4h (the default since P2) ≡ null on a seeded sample of committed ta
     });
 });
 
-describe('THE CODEC — a request\'s capabilities round-trip; a capture without them solves as p4g', () => {
+describe('THE CODEC — a request\'s capabilities round-trip; a capture without them solves as the DEFAULT build', () => {
     let request;
     beforeAll(() => {
         const { staging } = stagingFromWasmArrival({ ...reads(A), record: RECORDS.get(HOUSE) });
@@ -186,10 +187,20 @@ describe('THE CODEC — a request\'s capabilities round-trip; a capture without 
         expect(back.capabilities).toEqual(list);
         expect(declaresBossDraws(back.capabilities)).toBe(k === 'p4h');
     });
-    it('an OLD capture (no field) restores without one, and solves exactly as a p4g-stamped request', () => {
+    /**
+     * ⚖ null = the default (P2, plumb's call): the codec stays the exact inverse and does NOT stamp an era. Since P2
+     * every producer names its build (the wasm page its running build's row, the JS runtime p4g by its pin), so a
+     * field-less capture is one made before P2, on a p4g page, and it now solves as p4h. That moves nothing measured:
+     * no committed captured request reaches L57/L112, the only rooms where the two builds' models differ. A replay of
+     * a pre-P2 capture in a boss room must name p4g itself.
+     */
+    it('an OLD capture (no field) restores without one, and solves exactly as a default-stamped (p4h) request', () => {
         const old = restoreRequest(JSON.parse(JSON.stringify(captureRequest(request(null)))));
         expect('capabilities' in old).toBe(false);
         const solve = (r) => planOf(solveAnytime({ ...r, levelSource: SOURCE, clock: () => 0 }));
+        const p4h = restoreRequest(JSON.parse(JSON.stringify(captureRequest(request([...P4H])))));
+        expect(solve(p4h)).toEqual(solve(old));
+        // and, here in the house (outside L57/L112), as a p4g-stamped one too: bossdraws touches nothing here
         const p4g = restoreRequest(JSON.parse(JSON.stringify(captureRequest(request([...P4G_CAPABILITIES])))));
         expect(solve(p4g)).toEqual(solve(old));
     });

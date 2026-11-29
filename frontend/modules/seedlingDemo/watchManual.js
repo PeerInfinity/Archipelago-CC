@@ -299,6 +299,11 @@ export function createManualSession({
         run,
         staging: honest,
         /**
+         * ⛓ P2 JS-RUNTIME PIN — the build this session models, as it was given (a copy; null = the default's). The
+         * JS runtime's solver stamps it on every request, so the worker's shadow and forks model the same build.
+         */
+        capabilities: Array.isArray(capabilities) ? [...capabilities] : null,
+        /**
          * ⛓ seedling-js-item-live-delivery — a host delivery written into the LIVE run at this tick boundary
          * (`levelRun.deliver`), and RECORDED on the staging (`deliveries: [{t, change}]`) when it changed the run, so a
          * run rebuilt from `staging` and replayed through `perTick` (the JS solver's shadow) applies it at the same tick.

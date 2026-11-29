@@ -1221,8 +1221,11 @@ export const liveOf = (run) => ({ digest: runDigest(run), row: rowOf(run) });
 export function replayShadow(session, levelSource, {
     // ⛓ S3 — by default the shadow carries the session's own persistence mode.
     scratchPersistence = session.run?.scratchPersistence === true, equips = null,
+    // ⛓ P2 JS-RUNTIME PIN — by default the shadow models the session's own build.
+    capabilities = session.capabilities ?? null,
 } = {}) {
-    const shadow = replayTape({ staging: session.staging, perTick: session.perTick, levelSource, scratchPersistence, equips });
+    const shadow = replayTape({ staging: session.staging, perTick: session.perTick, levelSource, scratchPersistence, equips,
+        capabilities });
     return assertShadow(shadow, liveOf(session.run), session.perTick.length);
 }
 
@@ -1410,7 +1413,7 @@ export function forcedHitNote(plan) {
 export function solveFromLive({ session, levelSource, solverGoal, name = 'js-runtime-solve', scratchPersistence = false,
     equips = null, clock = () => Date.now() }) {
     return solveFromTape({ staging: session.staging, perTick: session.perTick, live: liveOf(session.run), levelSource,
-        solverGoal, name, scratchPersistence, equips, clock });
+        solverGoal, name, scratchPersistence, equips, clock, capabilities: session.capabilities ?? null });
 }
 
 /**
@@ -1611,6 +1614,8 @@ export function createRuntimeSolver({
         if (!session || session.run !== run) throw new ShadowDivergence('the walker\'s run is not the page session\'s run');
         const request = {
             staging: session.staging, perTick: session.perTick, live: liveOf(run), solverGoal,
+            // ⛓ P2 JS-RUNTIME PIN — the session's build (jsRuntimeCore: p4g), only when it names one, as a copy.
+            ...(Array.isArray(session.capabilities) ? { capabilities: [...session.capabilities] } : {}),
             name: `js-runtime-L${goal.level}-${goal.kind}`,
             // ⛓ S3 — the shadow carries the LIVE run's own persistence mode, never a second answer.
             scratchPersistence: run.scratchPersistence === true,
