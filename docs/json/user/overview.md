@@ -60,7 +60,7 @@ The installer downloads the exporter, frontend, and other components directly fr
 
 For full access to the source code, or if you want to contribute to development, you can clone the repository directly.
 
-**Which repository should I use?** Clone `PeerInfinity/Archipelago-CC` (shown below), where this project is developed. The older stable snapshot, the `JSONExport` branch of `PeerInfinity/Archipelago`, is behind it. See [Tips & Tricks](./tips-and-tricks.md#which-repository-should-i-use) for details.
+**Which repository should I use?** Clone `PeerInfinity/Archipelago-CC` (shown below), where this project is developed. The older stable snapshot, the `JSONExport` branch of `PeerInfinity/Archipelago`, is behind it. See [Tips & Tricks](./tips-and-tricks.md#frequently-asked-questions-faqs) ("Which repository should I use?") for details.
 
 ```bash
 # Clone the repository
