@@ -725,11 +725,16 @@ export class GraphDataManager {
     return id;
   }
 
-  /** The loaded world, for the open set: the rules' seed, game directory and the player. */
+  /**
+   * The loaded world, for the open set: the rules' seed, game directory and the player.
+   * ⛓ sdc-graph-tidy — the player is `_loadedPlayerId()` (no snapshot: selectedPlayerInfo → staticData.playerId),
+   * '1' only when nothing names one. Whenever selectedPlayerInfo names a player the key string is the one the old
+   * `selectedPlayerInfo.playerId ?? '1'` gave, so no open set is orphaned.
+   */
   worldKey() {
     const last = getLastRawJsonData?.();
     const r = last?.rawJsonData;
-    const pid = String(last?.selectedPlayerInfo?.playerId ?? '1');
+    const pid = this._loadedPlayerId() ?? '1';
     return `${r?.seed_name ?? ''}|${r?.game_directory ?? JSON.stringify(r?.game_name ?? null)}|${pid}`;
   }
 
@@ -814,12 +819,15 @@ export class GraphDataManager {
     return normaliseSubRegionView(this.ui.subRegionView);
   }
 
-  /** The display groups of 2+ members over `regions` (`subRegionGroups.multiMemberGroups`, the view model's fold). */
+  /**
+   * The display groups of 2+ members over `regions` (`subRegionGroups.multiMemberGroups`, the view model's fold).
+   * ⛓ sdc-graph-tidy — the player is `_loadedPlayerId()`, as `worldKey()` reads it; '1' only when none is named.
+   */
   multiMemberGroups(regions) {
     const last = getLastRawJsonData?.();
     return multiMemberGroups(regions.keys(), {
       rules: last?.rawJsonData ?? null,
-      playerId: String(last?.selectedPlayerInfo?.playerId ?? '1'),
+      playerId: this._loadedPlayerId() ?? '1',
       registry: substrateRegistry,
     });
   }

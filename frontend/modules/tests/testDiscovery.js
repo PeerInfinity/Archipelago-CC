@@ -88,6 +88,8 @@ export const TEST_CASE_FILES = [
   './testCases/labApworldDoorTests.js',
   // ⛓ document library B5: after the door rows, LAST for the same reason (its rows start games, and close them, J4).
   './testCases/labLibraryPlayTests.js',
+  // ⛓ document library B6: the Lab sets list row, after B5's, LAST for the same reason (it starts a game and closes it, J4).
+  './testCases/labSetsListTests.js',
   //'./testCases/manualTests.js',
 ];
 

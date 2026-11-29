@@ -127,7 +127,7 @@ export async function handOverAndApply(tc, rules, atlases, levelSets) {
 }
 
 /** The Region Map, opened if it is not, rebuilt on the app's CURRENT rules. Returns `{opened, stats}` or null. */
-async function regionMapStats(tc) {
+export async function regionMapStats(tc) {
   const opened = getPanelInstances().length === 0;
   if (opened) await panelManager.createPanelForComponent(REGION_MAP, 'Region Map', 2);
   tc.eventBus.publish('ui:activatePanel', { panelId: REGION_MAP }, 'tests');
@@ -152,7 +152,7 @@ async function regionMapStats(tc) {
   };
 }
 
-async function closeRegionMap(tc, opened) {
+export async function closeRegionMap(tc, opened) {
   if (!opened) return;
   try { await panelManager.destroyPanelByComponentType(REGION_MAP); } catch (e) { tc.log(`close Region Map: ${e.message}`); }
 }
