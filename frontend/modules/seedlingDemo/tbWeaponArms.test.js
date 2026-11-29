@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { atlasLevelSource } from './levelSource.js';
 import { INVENTORY_ITEM_IDS, appendInventorySlots, parseTape } from './tapeFormat.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
+import { P4G_CAPABILITIES, P4H_CAPABILITIES } from './modelBuild.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { SPEAR_ANIM_TICKS } from './combatVerbs.js';
 import { SPEAR_LENGTH } from './presses.js';
@@ -99,8 +100,12 @@ describe('TB-WEAPONS: the policy', () => {
     });
 });
 
-/** The L57 clear-tag + the mouth, on a committed witness staging, with the given arm's bag and its own slot. */
-function solveL57(name, arm) {
+/**
+ * The L57 clear-tag + the mouth, on a committed witness staging, with the given arm's bag and its own slot.
+ * `capabilities` is the build the run models: p4g (the shipped-RNG rows, game-witnessed on p4g) unless a row names
+ * p4h (the default build since P2; its values are the report's p4h game witnesses, 2 seeds each).
+ */
+function solveL57(name, arm, { capabilities = P4G_CAPABILITIES } = {}) {
     const w = JSON.parse(readFileSync(join(here, 'fixtures/tentaclebeast-witness', `${name}.json`), 'utf8'));
     const items = { ...w.tape.seam.items, hasSword: arm === 'sword', hasSpear: arm === 'spear', hasWand: arm === 'wand' };
     // the staged primary stays slot 0 (the Fire in a bladeless bag): the verb selects its weapon itself
@@ -113,10 +118,10 @@ function solveL57(name, arm) {
     const SRC = atlasLevelSource();
     return withContactFidelity({ tentacleBeastFight: true, tentacleHitlessFirst: true }, () => {
         const staging = stagingFromTape(parseTape(JSON.stringify(tape)));
-        const run = createRunForStaging(staging, SRC);
+        const run = createRunForStaging(staging, SRC, { capabilities });
         try {
             const out = solveSegment({ run, goals, name: `${name}-${arm}`, boot: staging.boot,
-                forkRun: () => createRunForStaging(staging, SRC) });
+                forkRun: () => createRunForStaging(staging, SRC, { capabilities }) });
             const rec = out.records.find((r) => r.verb === 'tentaclebeast');
             return { ok: true, level: run.level, ticks: out.perTick.length, hits: (run.ledger('playerHits') ?? []).length,
                 deaths: run.playerDeaths.length, cleared: run.earnedClears.map((c) => `${c.level}:${c.tag}`), rec,
@@ -154,5 +159,23 @@ describe('TB-WEAPONS: the solver on the L57 witness stagings (shipped-RNG model)
     it('ON: a sword run is today\'s (door: 977 t, 0 hits)', () => {
         const r = withTbWeaponArms(true, () => solveL57('tb-hitless-door', 'sword'));
         expect([r.ok, r.level, r.ticks, r.hits]).toEqual([true, 58, 977, 0]);
+    });
+});
+
+describe('TB-WEAPONS: the same stagings on the p4h model (the default build since P2)', () => {
+    const caps = { capabilities: P4H_CAPABILITIES };
+    it('ON: the Spear opens the mouth with no hit, door 2659 t and pit 2612 t (the p4h game witnesses)', () => {
+        const door = withTbWeaponArms(true, () => solveL57('tb-hitless-door', 'spear', caps));
+        expect(door.ok, door.error).toBe(true);
+        expect({ level: door.level, ticks: door.ticks, hits: door.hits, deaths: door.deaths, cleared: door.cleared,
+            weapons: door.weapons }).toEqual({ level: 58, ticks: 2659, hits: 0, deaths: 0, cleared: ['57:0'],
+            weapons: ['spear'] });
+        const pit = withTbWeaponArms(true, () => solveL57('tb-hitless-pit', 'spear', caps));
+        expect(pit.ok, pit.error).toBe(true);
+        expect([pit.level, pit.ticks, pit.hits, pit.deaths]).toEqual([58, 2612, 0, 0]);
+    });
+    it('ON: a sword run is the p4h default\'s (door: 1149 t, 0 hits)', () => {
+        const r = withTbWeaponArms(true, () => solveL57('tb-hitless-door', 'sword', caps));
+        expect([r.ok, r.level, r.ticks, r.hits]).toEqual([true, 58, 1149, 0]);
     });
 });
