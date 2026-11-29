@@ -4,6 +4,13 @@ This repository is released under the MIT licence in [`LICENSE`](LICENSE), with 
 exceptions below. Parts with their own licence files (for example some directories under
 `worlds/`, and the git submodules) are covered by those files instead.
 
+The copyright lines in `LICENSE` are upstream Archipelago's, and `LICENSE` is kept as
+upstream has it. This fork's own changes and additions are:
+
+    Copyright (c) 2025-2026 PeerInfinity
+
+and are released under the same MIT licence.
+
 ## Journey to Ascension
 
 [Journey to Ascension](https://meneth.github.io/journey-to-ascension/) is a game by
@@ -39,3 +46,41 @@ contain its action names and data.
 - **Other contributors** whose changes were merged along the way did not add a licence.
 
 See the fork's [LICENSE.md](https://github.com/PeerInfinity/omsi-loops/blob/substrate/LICENSE.md).
+
+## Cavernous II
+
+The `cavernous-ii` submodule is a fork of [Cavernous II](https://github.com/Nucaranlaeg/Nucaranlaeg.github.io/tree/master/incremental/CavernousII),
+an incremental game by Sam Benner. It keeps the upstream licence unchanged, so it is
+**not** covered by this repository's MIT licence. That licence is BSD-style, Copyright (c)
+2022 Sam Benner, with a fourth clause:
+
+> 4. Any commercial use of this source code must first be authorized by
+>    Sam Benner or follow a good-faith attempt to obtain permission.
+
+Source: [`LICENSE.md`](https://github.com/Nucaranlaeg/Nucaranlaeg.github.io/blob/master/LICENSE.md)
+in the upstream repository, the same text as the fork's
+[LICENSE.md](https://github.com/PeerInfinity/cavernous-ii/blob/substrate/LICENSE.md). This
+project is non-commercial.
+
+## Cloudberry Kingdom
+
+The `cloudberry` substrate (`frontend/modules/cloudberryDemo/`) plays levels of
+**Cloudberry Kingdom**, © Pwnee Studios
+([PwneeStudios/Cloudberry-Kingdom](https://github.com/PwneeStudios/Cloudberry-Kingdom)),
+whose repository carries **no licence**. No Cloudberry Kingdom code, build output or game
+data is committed to this repository:
+
+- The game page and its level generator live in the separate repository
+  [PeerInfinity/cloudberry-kingdom-wasm](https://github.com/PeerInfinity/cloudberry-kingdom-wasm),
+  and the panel loads that repository's GitHub Pages site. Its
+  [LICENSE.md](https://github.com/PeerInfinity/cloudberry-kingdom-wasm/blob/main/LICENSE.md)
+  sets out the terms: no licence is granted for Pwnee Studios' code and data; fera89's FNA
+  revival patches are MIT; PeerInfinity's additions are MIT. Its
+  [NOTICE.md](https://github.com/PeerInfinity/cloudberry-kingdom-wasm/blob/main/NOTICE.md)
+  lists the third-party components of a built page (FNA under the Ms-PL, and others).
+- For local runs, `scripts/setup/fetch-cloudberry-site.mjs` downloads that site into
+  `frontend/external/cloudberry/`, which is gitignored.
+
+What is committed here is this repository's own substrate code, and region payloads
+holding level requests (seed, tileset, length) and the facts the rules read off the
+documents the game's generator returns.
