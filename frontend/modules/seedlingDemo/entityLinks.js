@@ -66,6 +66,9 @@ const as3Int = (raw) => {
     return Number.isFinite(n) ? Math.trunc(n) : 0;
 };
 
+/** ⛓ The group an attribute set puts a body in (`int(tset)`; unset is group 0). */
+export const groupOf = (attrs) => as3Int(attrs?.tset);
+
 const declaresTset = (schema, type) => (schema?.entities?.[type]?.values ?? []).some((v) => v.name === 'tset');
 const declaresNodes = (schema, type) => (schema
     ? Boolean(schema.entities?.[type]?.nodes)
@@ -234,6 +237,31 @@ export function freshGroup(record, { schema }) {
     let t = 0;
     while (used.has(t)) t += 1;
     return t;
+}
+
+/**
+ * ⛓ The wire groups this room holds, ascending: every non-sentinel `t` a member uses (a cross-room `buttonroom`'s
+ * flag is not one) and every group an implicit publisher reaches.
+ */
+export function groupsInRoom(record, { schema }) {
+    const ts = new Set(groupMembers(record, { schema }).filter((m) => m.role !== 'cross-room' && m.t >= 0).map((m) => m.t));
+    for (const p of implicitPublishers(record)) ts.add(p.t);
+    return [...ts].sort((a, b) => a - b);
+}
+
+/**
+ * ⛓ What group `t` holds, in this file's words: `<button> at (80,192) + <cover> at (144,112)`, publishers first, the
+ * implicit ones marked. Past three bodies the rest are counted.
+ */
+export function groupContents(record, t, { schema }) {
+    const members = groupMembers(record, { schema }).filter((m) => m.role !== 'cross-room' && m.t === t);
+    const names = [
+        ...members.filter((m) => m.role === 'publisher').map((m) => nameOf(m)),
+        ...implicitPublishers(record).filter((p) => p.t === t).map((p) => `${nameOf(p)} (implicit, ${p.how})`),
+        ...members.filter((m) => m.role === 'responder').map((m) => nameOf(m)),
+    ];
+    if (names.length === 0) return 'empty';
+    return names.length <= 3 ? names.join(' + ') : `${names.slice(0, 3).join(' + ')} + ${names.length - 3} more`;
 }
 
 /** The `attrs` op that puts one entity in group `t`, keeping its other attributes. */
