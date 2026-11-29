@@ -35,7 +35,8 @@
     "strategySwitch.js",
     "strikePolicy.js",
     "strikeSlot.js",
-    "tentacleBeastPolicy.js"
+    "tentacleBeastPolicy.js",
+    "tentacleHitlessGrid.js"
   ],
   "simulation": {
     "entry": "frontend/modules/seedlingDemo/levelRun.js",
@@ -185,9 +186,9 @@
       "files": {
         "botDriverV2.js": 27,
         "lightsVerb.js": 1,
-        "solverBot.js": 84
+        "solverBot.js": 86
       },
-      "sites": 112,
+      "sites": 114,
       "seen": "both",
       "via": [
         "direct",
@@ -361,9 +362,9 @@
       "class": "seedling",
       "form": "forecast",
       "files": {
-        "solverBot.js": 9
+        "solverBot.js": 10
       },
-      "sites": 9,
+      "sites": 10,
       "seen": "both",
       "via": [
         "direct"
@@ -584,9 +585,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 28,
         "lightsVerb.js": 1,
-        "solverBot.js": 260
+        "solverBot.js": 264
       },
-      "sites": 402,
+      "sites": 406,
       "seen": "both",
       "via": [
         "direct",
@@ -647,7 +648,7 @@
         },
         "chasers": {
           "dangerMap.js": 2,
-          "solverBot.js": 26
+          "solverBot.js": 28
         },
         "crushers": {
           "botDriverV2.js": 8,
@@ -724,7 +725,7 @@
         },
         "strikeBodies": {
           "botDriverV2.js": 3,
-          "solverBot.js": 27
+          "solverBot.js": 29
         },
         "talkCircles": {
           "solverBot.js": 5
@@ -888,9 +889,9 @@
         "director.js": 4,
         "forcedHit.js": 2,
         "oppFallbackHits.js": 1,
-        "solverBot.js": 154
+        "solverBot.js": 159
       },
-      "sites": 218,
+      "sites": 223,
       "seen": "both",
       "via": [
         "direct",
@@ -956,13 +957,13 @@
           "botDriverV2.js": 5,
           "dangerMap.js": 1,
           "forcedHit.js": 1,
-          "solverBot.js": 24
+          "solverBot.js": 26
         },
         "playerHits": {
           "botDriverV2.js": 6,
           "forcedHit.js": 1,
           "oppFallbackHits.js": 1,
-          "solverBot.js": 89
+          "solverBot.js": 92
         },
         "presses": {
           "botDriverV2.js": 1,
@@ -1081,9 +1082,9 @@
       "files": {
         "botDriverV2.js": 2,
         "dangerMap.js": 1,
-        "solverBot.js": 28
+        "solverBot.js": 29
       },
-      "sites": 31,
+      "sites": 32,
       "seen": "both",
       "via": [
         "direct"
@@ -1216,10 +1217,10 @@
         "botDriverV2.js": 27,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 173,
+        "solverBot.js": 177,
         "strikePolicy.js": 2
       },
-      "sites": 208,
+      "sites": 212,
       "seen": "both",
       "via": [
         "direct",
@@ -1253,10 +1254,10 @@
         "inventory": {
           "botDriverV2.js": 7,
           "lightsVerb.js": 3,
-          "solverBot.js": 61
+          "solverBot.js": 62
         },
         "inventorySlots": {
-          "solverBot.js": 26
+          "solverBot.js": 27
         },
         "keys": {
           "botDriverV2.js": 6,
@@ -1264,7 +1265,7 @@
         },
         "primary": {
           "botDriverV2.js": 1,
-          "solverBot.js": 29
+          "solverBot.js": 31
         },
         "primaryWeapon": {
           "botDriverV2.js": 3,
@@ -1464,9 +1465,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 780
+        "solverBot.js": 802
       },
-      "sites": 921,
+      "sites": 943,
       "seen": "both",
       "via": [
         "direct",
@@ -1529,9 +1530,9 @@
         "botDriverV2.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 147
+        "solverBot.js": 148
       },
-      "sites": 170,
+      "sites": 171,
       "seen": "both",
       "via": [
         "direct",
@@ -1664,9 +1665,9 @@
         "dangerMap.js": 3,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 379
+        "solverBot.js": 383
       },
-      "sites": 452,
+      "sites": 456,
       "seen": "both",
       "via": [
         "direct",
@@ -2015,9 +2016,9 @@
       "files": {
         "botDriverV2.js": 1,
         "solveProgress.js": 1,
-        "solverBot.js": 26
+        "solverBot.js": 27
       },
-      "sites": 28,
+      "sites": 29,
       "seen": "both",
       "via": [
         "const-alias",
@@ -2420,9 +2421,9 @@
         "botDriverV2.js": 2,
         "crusherBait.js": 1,
         "dangerMap.js": 1,
-        "solverBot.js": 3
+        "solverBot.js": 4
       },
-      "sites": 7,
+      "sites": 8,
       "seen": "static",
       "via": [
         "direct"
@@ -2599,9 +2600,9 @@
       "files": {
         "botDriverV2.js": 3,
         "solveProgress.js": 1,
-        "solverBot.js": 26
+        "solverBot.js": 27
       },
-      "sites": 30,
+      "sites": 31,
       "seen": "both",
       "via": [
         "const-alias",
@@ -2957,9 +2958,9 @@
         "crusherBait.js": 2,
         "dangerMap.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 295
+        "solverBot.js": 305
       },
-      "sites": 365,
+      "sites": 375,
       "seen": "both",
       "via": [
         "const-alias",
@@ -2993,9 +2994,9 @@
         "crusherBait.js": 2,
         "dangerMap.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 299
+        "solverBot.js": 309
       },
-      "sites": 372,
+      "sites": 382,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3848,9 +3849,9 @@
       "form": "geometry-query",
       "files": {
         "dangerMap.js": 5,
-        "solverBot.js": 3
+        "solverBot.js": 5
       },
-      "sites": 8,
+      "sites": 10,
       "seen": "static",
       "via": [
         "import"
@@ -4107,9 +4108,9 @@
         "bulbPlacement.js": 2,
         "dangerMap.js": 4,
         "encounters.js": 1,
-        "solverBot.js": 19
+        "solverBot.js": 21
       },
-      "sites": 26,
+      "sites": 28,
       "seen": "static",
       "via": [
         "import"
@@ -4291,9 +4292,9 @@
       "form": "constant",
       "files": {
         "botDriverV2.js": 2,
-        "solverBot.js": 11
+        "solverBot.js": 13
       },
-      "sites": 13,
+      "sites": 15,
       "seen": "static",
       "via": [
         "import"
@@ -5529,10 +5530,10 @@
         "botDriverV2.js": 12,
         "dangerMap.js": 24,
         "forcedHit.js": 1,
-        "solverBot.js": 21,
+        "solverBot.js": 22,
         "strikePolicy.js": 2
       },
-      "sites": 62,
+      "sites": 63,
       "seen": "static",
       "via": [
         "import"
@@ -5569,9 +5570,9 @@
         "botDriverV2.js": 54,
         "bulbPlacement.js": 2,
         "crusherBait.js": 4,
-        "solverBot.js": 261
+        "solverBot.js": 264
       },
-      "sites": 321,
+      "sites": 324,
       "seen": "static",
       "via": [
         "import"
@@ -6267,11 +6268,11 @@
         "botDriverV2.js": 1,
         "lavaBossPolicy.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 28,
+        "solverBot.js": 29,
         "strikePolicy.js": 2,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 34,
+      "sites": 35,
       "seen": "static",
       "via": [
         "import"
@@ -6396,10 +6397,10 @@
       "form": "geometry-query",
       "files": {
         "lightsVerb.js": 1,
-        "solverBot.js": 14,
+        "solverBot.js": 16,
         "spearArm.js": 1
       },
-      "sites": 16,
+      "sites": 18,
       "seen": "static",
       "via": [
         "import"
@@ -6456,10 +6457,10 @@
       "files": {
         "botDriverV2.js": 2,
         "ghostRopeCut.js": 1,
-        "solverBot.js": 13,
+        "solverBot.js": 14,
         "spearArm.js": 1
       },
-      "sites": 17,
+      "sites": 18,
       "seen": "static",
       "via": [
         "import"
@@ -6537,10 +6538,10 @@
       "form": "geometry-query",
       "files": {
         "lightsVerb.js": 1,
-        "solverBot.js": 13,
+        "solverBot.js": 15,
         "spearArm.js": 1
       },
-      "sites": 15,
+      "sites": 17,
       "seen": "static",
       "via": [
         "import"
@@ -7437,7 +7438,7 @@
       "surface": "import",
       "name": "assertTapeWithinRuntimeBudget",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 2412,
+      "line": 2478,
       "class": "physics",
       "form": "function",
       "files": {
@@ -7455,7 +7456,7 @@
       "surface": "import",
       "name": "coerceTerrainState",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 1679,
+      "line": 1732,
       "class": "seedling",
       "form": "function",
       "files": {
@@ -7473,7 +7474,7 @@
       "surface": "import",
       "name": "GAME_VISIBLE_DROPS",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 2136,
+      "line": 2195,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -7491,7 +7492,7 @@
       "surface": "import",
       "name": "heldKeysAt",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 2059,
+      "line": 2118,
       "class": "physics",
       "form": "function",
       "files": {
@@ -7509,14 +7510,14 @@
       "surface": "import",
       "name": "INVENTORY_ITEM_IDS",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 887,
+      "line": 908,
       "class": "seedling",
       "form": "constant",
       "files": {
-        "solverBot.js": 37,
+        "solverBot.js": 38,
         "spearArm.js": 1
       },
-      "sites": 38,
+      "sites": 39,
       "seen": "static",
       "via": [
         "import"
@@ -7528,7 +7529,7 @@
       "surface": "import",
       "name": "KEY_CODES",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 338,
+      "line": 359,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -7546,7 +7547,7 @@
       "surface": "import",
       "name": "KEY_NAMES",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 367,
+      "line": 388,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -7564,7 +7565,7 @@
       "surface": "import",
       "name": "LEVEL_COUNT",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 695,
+      "line": 716,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -7582,7 +7583,7 @@
       "surface": "import",
       "name": "requiredTapeVersion",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 2256,
+      "line": 2318,
       "class": "physics",
       "form": "function",
       "files": {
@@ -7600,7 +7601,7 @@
       "surface": "import",
       "name": "serializeTape",
       "module": "frontend/modules/seedlingDemo/tapeFormat.js",
-      "line": 2274,
+      "line": 2337,
       "class": "physics",
       "form": "function",
       "files": {
