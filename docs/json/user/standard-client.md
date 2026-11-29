@@ -11,9 +11,9 @@ The same client also plays worlds this project generates; see [For Players](../i
 
 ## Getting Started
 
-1.  **Generate Your Game:** When generating your seed, ensure you receive both your `.archipelago` file (for your in-game client) and the corresponding `rules.json` file (for this web client). You must use a version of the Archipelago source code that contains the JSON exporter tool, which can be downloaded from the [Archipelago JSONExport branch](https://github.com/PeerInfinity/Archipelago/tree/JSONExport).  Make sure you specifically download the JSONExport branch, not the main branch.
+1.  **Generate Your Game:** When generating your seed, ensure you receive both your `.archipelago` file (for your in-game client) and the corresponding `rules.json` file (for this web client). You must use a version of the Archipelago source code that contains the JSON exporter tool, which can be downloaded from [PeerInfinity/Archipelago-CC](https://github.com/PeerInfinity/Archipelago-CC). An older option is the stable snapshot, the [`JSONExport` branch of PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago/tree/JSONExport).
 
-2.  **Open the Web Client:** Visit the [JSON Web Client](https://peerinfinity.github.io/Archipelago/).
+2.  **Open the Web Client:** Visit the [JSON Web Client](https://peerinfinity.github.io/Archipelago-CC/) (the development version; the older [stable version](https://peerinfinity.github.io/Archipelago/) also works for tracking).
 
 3.  **Load Your Rules:**
 

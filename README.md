@@ -48,7 +48,7 @@ The JavaScript frontend reads this JSON, connects to an Archipelago server, and 
 
 ## Installation
 
-You can clone the whole repository, or use the **[installer APWorld](https://github.com/PeerInfinity/Archipelago/raw/JSONExport/apworlds/json_tools_installer.apworld)**, which adds an installer tool to the Archipelago Launcher menu. Use it to select which components to download and install into your Archipelago directory. The exporter runs automatically during seed generation via runtime hooks — no modifications to existing Archipelago files are needed. It can install from the stable snapshot or from this development repository.
+You can clone the whole repository, or use the **[installer APWorld](https://github.com/PeerInfinity/Archipelago-CC/raw/main/apworlds/json_tools_installer.apworld)**, which adds an installer tool to the Archipelago Launcher menu. Use it to select which components to download and install into your Archipelago directory. The exporter runs automatically during seed generation via runtime hooks — no modifications to existing Archipelago files are needed. It can install from the stable snapshot or from this development repository.
 
 The installer also has an option to patch world init files so the generator and exporter can run without requiring any ROM files.
 
@@ -70,7 +70,9 @@ This is the active development repository for the Archipelago JSON Export Tools 
 
 ### Related Repositories
 
-- **[PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago)** (JSONExport branch) - Stable snapshot, periodically updated with current files (no git history). Use this for a clean starting point.
+How they relate: `ArchipelagoMW/Archipelago` (upstream) → `PeerInfinity/Archipelago-CC` (this repository, where development happens) → `PeerInfinity/Archipelago`, branch `JSONExport` (the stable snapshot: older, copied from this repository from time to time, no git history).
+
+- **[PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago)** (JSONExport branch) - Stable snapshot, periodically updated with current files (no git history). An older option: it is behind this repository.
 - **[ArchipelagoMW/Archipelago](https://github.com/ArchipelagoMW/Archipelago)** - The main upstream Archipelago project.
 
 ### Repository Notes

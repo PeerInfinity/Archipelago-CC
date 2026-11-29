@@ -29,7 +29,7 @@ For the current compatibility status of each game, see the [Test Results Summary
 
 ## Quick Demo
 
-The [live demo](https://peerinfinity.github.io/Archipelago/) includes preset files for each supported game. To explore:
+The [live demo](https://peerinfinity.github.io/Archipelago-CC/) includes preset files for each supported game. To explore:
 
 1. Open the demo
 2. Find the **Presets** panel
@@ -60,12 +60,12 @@ The installer downloads the exporter, frontend, and other components directly fr
 
 For full access to the source code, or if you want to contribute to development, you can clone the repository directly.
 
-**Which repository should I use?** Clone `PeerInfinity/Archipelago` (shown below) for a clean setup. The `-CC` variant is for active development with Claude Code. See [Tips & Tricks](./tips-and-tricks.md#which-repository-should-i-use) for details.
+**Which repository should I use?** Clone `PeerInfinity/Archipelago-CC` (shown below), where this project is developed. The older stable snapshot, the `JSONExport` branch of `PeerInfinity/Archipelago`, is behind it. See [Tips & Tricks](./tips-and-tricks.md#which-repository-should-i-use) for details.
 
 ```bash
 # Clone the repository
-git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git archipelago-json
-cd archipelago-json
+git clone --recurse-submodules https://github.com/PeerInfinity/Archipelago-CC.git
+cd Archipelago-CC
 
 # Run the automated setup script
 python scripts/setup/setup_dev_environment.py
