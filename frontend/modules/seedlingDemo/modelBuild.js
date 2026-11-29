@@ -8,9 +8,10 @@
  *     is the same fight and no seed premise or re-entry refusal is owed (`levelRun`);
  *   · anything else: today's seeded `OwlDrawStream` / `TentacleDrawStream`, byte for byte.
  *
- * ⛔ A CALLER THAT NAMES NO BUILD GETS p4g's ANSWER. `null`/`undefined` capabilities resolve to
- * `modelBuildDefault()`, which is the default build's word list (`P4G_CAPABILITIES`, held equal to `builds.json`'s
- * `role: 'default'` row by `fidelityP4hPort.test.js`) until P2 flips the default. There is no data path from a tape
+ * ⛔ A CALLER THAT NAMES NO BUILD GETS p4h's ANSWER (since P2, the p4g → p4h default move; p4g's before it).
+ * `null`/`undefined` capabilities resolve to `modelBuildDefault()`, which is the default build's word list
+ * (`P4H_CAPABILITIES`, held equal to `builds.json`'s `role: 'default'` row by `fidelityP4hPort.test.js`; p4g, now a
+ * `control`, keeps `P4G_CAPABILITIES`, held equal to its row there too). There is no data path from a tape
  * to this choice: only code passes `capabilities`.
  *
  * ⚠ `setModelBuildDefault` exists for MEASUREMENT ONLY (a vitest setup file that asks a whole test file "what would
@@ -19,12 +20,16 @@
 
 import { BOSS_DRAWS_CAPABILITY } from '../flashPanel/seedlingRandomizerEligibility.js';
 
-/** The default build (`seedling_bot_ap_p4g`)'s manifest capabilities, in the manifest's order. */
+/** p4g's (`seedling_bot_ap_p4g`, the default until P2, a `control` since) manifest capabilities, in the manifest's order. */
 export const P4G_CAPABILITIES = Object.freeze(['arm', 'apitem', 'hold', 'tag', 'freeze', 'sincebegin', 'bossreport']);
 
-let defaultCapabilities = P4G_CAPABILITIES;
+/** The default build (`seedling_bot_ap_p4h`, since P2)'s manifest capabilities, in the manifest's order. */
+export const P4H_CAPABILITIES = Object.freeze([...P4G_CAPABILITIES,
+    'secondaries', 'apchest', 'activators', 'checkpoint', 'bossdraws', 'sosave']);
 
-/** The capabilities a caller that names no build is answered for (p4g's, unless a measurement swapped them). */
+let defaultCapabilities = P4H_CAPABILITIES;
+
+/** The capabilities a caller that names no build is answered for (p4h's, unless a measurement swapped them). */
 export const modelBuildDefault = () => defaultCapabilities;
 
 /**

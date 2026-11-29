@@ -465,7 +465,7 @@ export function arrivalSolverGoal(goal, { staging, levelSource, record, run: giv
  * ⛓ seedling-p4h-capability-plumbing — `capabilities`: the page's RUNNING build (its manifest row's). The `live` run is
  * built for it, and the request CARRIES it (`capabilities`) so the worker's shadow and forks model the same build
  * (`jsRuntimeSolver.solveFromTape`). null = no field on the request (the request every caller made before this slice):
- * the worker answers for the default build (p4g).
+ * the worker answers for the default build (p4h since P2; jsRuntimeCore's own sessions pin p4g).
  */
 export function arrivalSolveRequest({ staging, solverGoal, levelSource, records, name = 'wasm-arrival-solve',
     scratchPersistence = false, capabilities = null }) {

@@ -21,7 +21,7 @@ import { createOwlRoom } from './finalBossFight.js';
 import {
     TENTACLE_BEAST, TentacleDrawStream, TentaclePatternStream, createTentacleBeastFight, stepTentacleBeast,
 } from './tentacleBeast.js';
-import { P4G_CAPABILITIES, declaresBossDraws, modelBuildDefault, setModelBuildDefault } from './modelBuild.js';
+import { P4G_CAPABILITIES, P4H_CAPABILITIES, declaresBossDraws, modelBuildDefault, setModelBuildDefault } from './modelBuild.js';
 import { createLevelRun } from './levelRun.js';
 import { atlasLevelSource } from './levelSource.js';
 import { ROLES } from './levelWorld.js';
@@ -55,18 +55,20 @@ const W_MARGIN = { x: 16, y: 16, width: 16, height: 16 };  // TentacleBeast.as:2
 describe('the build reaches the model (modelBuild)', () => {
     it('a caller that names no build gets the default build\'s answer, and that is the manifest\'s default row', () => {
         const def = MANIFEST.builds.find((b) => b.role === 'default');
-        expect(def.name).toBe('seedling_bot_ap_p4g');
-        expect([...P4G_CAPABILITIES]).toEqual(def.capabilities);
-        expect(modelBuildDefault()).toBe(P4G_CAPABILITIES);
-        expect(declaresBossDraws(null)).toBe(false);
-        expect(declaresBossDraws(undefined)).toBe(false);
-        expect(declaresBossDraws(P4H_CAPS)).toBe(true);
+        expect(def.name).toBe('seedling_bot_ap_p4h');
+        expect([...P4H_CAPABILITIES]).toEqual(def.capabilities);
+        expect(modelBuildDefault()).toBe(P4H_CAPABILITIES);
+        expect(declaresBossDraws(null)).toBe(true);
+        expect(declaresBossDraws(undefined)).toBe(true);
+        // p4g, the previous default (a `control` since P2): its row still equals P4G_CAPABILITIES, and it draws no bosses.
+        expect([...P4G_CAPABILITIES]).toEqual(MANIFEST.builds.find((b) => b.name === 'seedling_bot_ap_p4g').capabilities);
+        expect(declaresBossDraws(P4G_CAPABILITIES)).toBe(false);
     });
 
-    it('a measurement can ask "what would p4h say" and restore the default', () => {
-        const restore = setModelBuildDefault(P4H_CAPS);
-        try { expect(declaresBossDraws(null)).toBe(true); } finally { restore(); }
-        expect(declaresBossDraws(null)).toBe(false);
+    it('a measurement can ask "what would p4g say" and restore the default', () => {
+        const restore = setModelBuildDefault(P4G_CAPABILITIES);
+        try { expect(declaresBossDraws(null)).toBe(false); } finally { restore(); }
+        expect(declaresBossDraws(null)).toBe(true);
     });
 
     it('the p4g arm builds today\'s streams; the p4h arm builds the patterns', () => {
@@ -237,7 +239,7 @@ describe('levelRun on bossdraws: every entry is the same fight', () => {
         expect(owlSig(b)).toEqual(owlSig(a));
         expect(a.owlStreamState).not.toBe(null);   // the boot room's seeded build: Enemy.coins' position is known
         expect(b.owlStreamState).toBe(null);       // a walk-in's is not, and nothing gameplay reads it
-        const g = owlRun(tape, { seed: 7, capabilities: null, boot: { level: 111, x: 128, y: 80 },
+        const g = owlRun(tape, { seed: 7, capabilities: P4G_CAPABILITIES, boot: { level: 111, x: 128, y: 80 },   // p4g by name (null = p4h since P2)
             extraGrants: [{ level: 111, items: ['sword'] }] });
         expect(() => { for (let t = 0; t < 60; t += 1) g.advance(new Set(['up'])); }).toThrow(/would open in level 112/);
     });

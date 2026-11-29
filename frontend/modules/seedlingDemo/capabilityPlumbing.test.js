@@ -8,7 +8,8 @@
  *
  *   1. REACH — every `createRunForStaging` the page path makes receives the caller's capabilities, untouched (a spy on
  *      the one construction): null in → null everywhere, p4g's → p4g's, p4h's → p4h's.
- *   2. p4g ≡ null — a run built for p4g's capabilities is the run built for none, tick for tick, on a seeded sample
+ *   2. p4h ≡ null (p4g ≡ null until P2 made p4h the default) — a run built for the default's capabilities is the run
+ *      built for none, tick for tick, on a seeded sample
  *      that includes both bosses' rooms (L112's Owl tapes, L57's Tentacled Beast witness), and the page path's plans
  *      are the same plans.
  *   3. THE REQUEST — `arrivalSolveRequest` / `continuationSolveRequest` carry `capabilities` only when given (a copy),
@@ -95,13 +96,13 @@ function pagePath(capabilities) {
     return { request, cont: c.request, chest: planOf(chest), door: planOf(door), delivery, caps: [...seen.caps] };
 }
 
-describe('the p4h candidate row the panel reads (the fixture for this file)', () => {
-    it('declares bossdraws; the default p4g row equals P4G_CAPABILITIES and does not', () => {
+describe('the p4h row the panel reads (the fixture for this file; the default since P2)', () => {
+    it('declares bossdraws; the p4g row (the control, the default until P2) equals P4G_CAPABILITIES and does not', () => {
         expect(declaresBossDraws(P4H)).toBe(true);
-        const def = MANIFEST.builds.find((b) => b.role === 'default');
-        expect(def.capabilities).toEqual([...P4G_CAPABILITIES]);
-        expect(declaresBossDraws(def.capabilities)).toBe(false);
-        expect(declaresBossDraws(null)).toBe(false);
+        const p4g = MANIFEST.builds.find((b) => b.name === 'seedling_bot_ap_p4g');
+        expect(p4g.capabilities).toEqual([...P4G_CAPABILITIES]);
+        expect(declaresBossDraws(p4g.capabilities)).toBe(false);
+        expect(declaresBossDraws(null)).toBe(true);   // null = the default build, p4h since P2
     });
 });
 
@@ -133,9 +134,9 @@ describe('REACH — every model the page path builds is built for the caller\'s 
         expect(capabilitiesField(undefined)).toEqual({});
     });
 
-    it('p4g ≡ null: the same plans, the same delivery verdict, the same number of constructions', () => {
+    it('p4h (the default since P2) ≡ null: the same plans, the same delivery verdict, the same number of constructions', () => {
         const strip = ({ request, cont, caps, ...rest }) => ({ ...rest, constructions: caps.length });
-        expect(strip(paths.p4g)).toEqual(strip(paths.none));
+        expect(strip(paths.p4h)).toEqual(strip(paths.none));
     });
 
     it('outside L57/L112 p4h plans the house as p4g does (bossdraws touches nothing here)', () => {
@@ -143,7 +144,7 @@ describe('REACH — every model the page path builds is built for the caller\'s 
     });
 });
 
-describe('p4g ≡ null on a seeded sample of committed tapes (both boss rooms included)', () => {
+describe('p4h (the default since P2) ≡ null on a seeded sample of committed tapes (both boss rooms included)', () => {
     const TAPES = join(HERE, 'fixtures/tapes');
     const tapeAt = (file) => parseTape(readFileSync(file, 'utf8'));
     const digests = (tape, capabilities) => {
@@ -154,18 +155,18 @@ describe('p4g ≡ null on a seeded sample of committed tapes (both boss rooms in
     };
     it.each(['r6-owl-control.json', 'r6-owl-kill.json', 'r9-l6-sword-dash-hit.json'])('%s: tick for tick', (name) => {
         const tape = tapeAt(join(TAPES, name));
-        expect(digests(tape, [...P4G_CAPABILITIES])).toEqual(digests(tape, null));
+        expect(digests(tape, [...P4H])).toEqual(digests(tape, null));
     });
     it('L57: the Tentacled Beast door witness (fight on), tick for tick', () => {
         const tape = parseTape(JSON.stringify(readJson('frontend/modules/seedlingDemo/fixtures/tentaclebeast-witness/tb-hitless-door.json').tape));
         const run = (caps) => withContactFidelity({ tentacleBeastFight: true }, () => digests(tape, caps));
         expect(tape.boot.level).toBe(57);
-        expect(run([...P4G_CAPABILITIES])).toEqual(run(null));
+        expect(run([...P4H])).toEqual(run(null));
     });
-    it('replayTape (the page\'s shadow) answers the same for p4g and null', () => {
+    it('replayTape (the page\'s shadow) answers the same for p4h and null', () => {
         const tape = tapeAt(join(TAPES, 'r6-owl-kill.json'));
         const perTick = Array.from({ length: tape.tick_count }, (_, t) => heldKeysAt(tape, t));
-        const a = replayTape({ staging: stagingFromTape(tape), perTick, levelSource: atlasLevelSource(), capabilities: [...P4G_CAPABILITIES] });
+        const a = replayTape({ staging: stagingFromTape(tape), perTick, levelSource: atlasLevelSource(), capabilities: [...P4H] });
         const b = replayTape({ staging: stagingFromTape(tape), perTick, levelSource: atlasLevelSource() });
         expect(runDigest(a)).toBe(runDigest(b));
     });

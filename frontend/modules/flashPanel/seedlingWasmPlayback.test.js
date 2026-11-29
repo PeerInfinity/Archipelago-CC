@@ -2454,12 +2454,12 @@ describe('the running build reaches the engine\'s models (p4h capability plumbin
     };
     const plans = (e) => e.service.seen.map((s) => ({ solution: s.result.plan.solution.map((k) => [...k].sort()), expected: s.result.plan.expected }));
 
-    it('no reader: no request names a build, and modelBuild() answers null / no boss draws', () => {
+    it('no reader: no request names a build, and modelBuild() answers null / the default\'s boss draws (p4h since P2)', () => {
         const e = chestThenDoor({});
         expect(e.service.seen.map((s) => 'capabilities' in s.request)).toEqual([false, false]);
-        expect(e.engine.modelBuild()).toEqual({ capabilities: null, bossDraws: false });
+        expect(e.engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
     });
-    it('p4g (the default): both requests carry P4G_CAPABILITIES, and the plans are the no-reader plans, key for key', () => {
+    it('p4g (the control, the default until P2): both requests carry P4G_CAPABILITIES, and the plans are the no-reader plans, key for key', () => {
         const none = chestThenDoor({});
         const e = chestThenDoor({ getModelCapabilities: () => [...P4G_CAPABILITIES] });
         expect(e.service.seen.map((s) => s.request.capabilities)).toEqual([[...P4G_CAPABILITIES], [...P4G_CAPABILITIES]]);
@@ -2473,7 +2473,7 @@ describe('the running build reaches the engine\'s models (p4h capability plumbin
         expect(e.engine.modelBuild()).toEqual({ capabilities: P4H, bossDraws: true });
     });
     it('a reader that throws or answers a non-array is null (the default build), never a crash', () => {
-        expect(engineOver(A, { getModelCapabilities: () => { throw new Error('gone'); } }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: false });
-        expect(engineOver(A, { getModelCapabilities: () => 'bossdraws' }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: false });
+        expect(engineOver(A, { getModelCapabilities: () => { throw new Error('gone'); } }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
+        expect(engineOver(A, { getModelCapabilities: () => 'bossdraws' }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
     });
 });
