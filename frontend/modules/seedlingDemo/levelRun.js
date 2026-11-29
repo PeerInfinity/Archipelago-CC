@@ -11288,8 +11288,8 @@ export function createLevelRun({
      * on its cleared tag. The turn-off's `Game.setPersistence(tag, false)` is the flag the arm already wrote
      * (`setPersistence(tag + 1, false)`, the same `(112, 1)`), so it books nothing new.
      *
-     * ⛔ INTERIM: called on `bossDraws` only (license: the p4g arm byte-identical). The AS3 is the same on p4g; no p4g
-     * tape walks the exit column after a kill, and lifting the gate is a hand-over.
+     * Ungated (the p4h harvest lifted the interim `bossDraws` gate, ⚖ Robert "Lift both at harvest"): the AS3 is the
+     * same on p4g and p4h, so the arm runs on every build. No p4g tape walks the exit column after a kill.
      */
     function armRockLocksForGroup(group) {
         const st = activatorStateFor(level);
@@ -11329,7 +11329,7 @@ export function createLevelRun({
         }
         // ⛓⛓ seedling-fidelity-p4hfix: the room's RockLock updates BEFORE the Owl (`Game.as:2355` adds it after
         // `finalboss` at `:2284`, and `addUpdate` prepends), so its fade runs here, above his step.
-        if (bossDraws) stepArmedRockLocksNow();
+        stepArmedRockLocksNow();
         const frozenByCeremony = ceremony !== null;
         const drawsBefore = stream.count;
         const playerBox = playerBoxAt(state.x, state.y);
@@ -11626,9 +11626,9 @@ export function createLevelRun({
                         { id: `deathrock${i}@${ticksCompleted}` }));
                 }
                 // ⛓⛓ seedling-fidelity-p4hfix: `Button.activateAll(null, 0, true)` (`FinalBoss.as:224 (p4h; :218 at p4g)`), between the
-                // rocks and the flags. ⛔ INTERIM GATE: the line is the same on p4g; it is gated on `bossDraws` only
-                // because this slice's license keeps the p4g arm byte-identical (see `armRockLocksForGroup`).
-                if (bossDraws) armRockLocksForGroup(0);
+                // rocks and the flags. The line is the same on p4g, so it runs on every build (the interim
+                // `bossDraws` gate came off at the p4h harvest; see `armRockLocksForGroup`).
+                armRockLocksForGroup(0);
                 for (const tag of [b.tag, b.tag + 1]) {
                     const flag = outOfBandFlagFor(level, tag);
                     finalBossFlags.set(ledgerKey(flag), { ...flag, id: b.id, level });
@@ -25023,10 +25023,10 @@ export function createLevelRun({
             // player's own move. `stepV2` is where the model steps the Swim channel (`playerPhysicsV2`), so a death tick
             // that skips it dropped one frame of the channel the reboot carries — measured on the p4h witnesses
             // (`tb-solve-s2` t406 and three more: the stroke boost, `moveSpeeds[state] + 0.25 * (Swim position < 0.1)`
-            // (`Player.as:548`), one tick late after the rebuild). ⛔ INTERIM GATE: the frame is owed on p4g too; it is
-            // gated on `bossDraws` only because this slice's license keeps the p4g arm byte-identical (a hand-over).
+            // (`Player.as:548`), one tick late after the rebuild). The frame is owed on p4g too, so it runs on every
+            // build (the interim `bossDraws` gate came off at the p4h harvest, ⚖ Robert "Lift both at harvest").
             let next = pendingDeath
-                ? (bossDraws && state.swim ? { ...state, swim: stepChannel({ ...state.swim }) } : state)
+                ? (state.swim ? { ...state, swim: stepChannel({ ...state.swim }) } : state)
                 : stepV2(state, acting, stepOpts);
             // ── ⛓⛓⛓ R3-swim: A DEATH FROM INSIDE `Player.update` ────────
             //
