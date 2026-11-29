@@ -212,7 +212,10 @@ const listLoadsVersion = (runtime) => async (tc) => {
     const mapBefore = { ...(getPanelInstances()[0]?.counters ?? {}) };
     const l2 = await pressLoad(tc, `${runtime} v2`, open2, 2);
     tc.assertEqual(`[${runtime}] Load v2 took the bundle intake`, `true/${v2.answer.entry_id}`, `${l2?.ok}/${l2?.entry_id}`);
-    mapOpened = (await mapDraws(tc, `${runtime} v2`, v2.atlas, v1.atlas.atlas_id, Number.isInteger(mapBefore.modelBuilds) ? mapBefore : null)) || mapOpened;
+    // ⛓ cc-23: the map is open from the v1 check, so its counters MUST be there — a missing one fails, never a skip
+    tc.reportCondition(`[${runtime}] the Region Map exposes its counters before the v2 press`,
+      Number.isInteger(mapBefore.modelBuilds) && Number.isInteger(mapBefore.paints));
+    mapOpened = (await mapDraws(tc, `${runtime} v2`, v2.atlas, v1.atlas.atlas_id, mapBefore)) || mapOpened;
     const panel2 = await nextLoad(tc, runtime, runningLoad);
     if (!panel2) return tc.getOverallResult();
     tc.log(`[${runtime}] FOLLOW-LIVE MEASURED: Load v2 pressed while v1 played → the Flash panel ran a new AP load `
