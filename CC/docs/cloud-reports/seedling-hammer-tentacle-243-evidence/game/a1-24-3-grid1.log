@@ -1,0 +1,5 @@
+SOLVE {"ok":true,"work":192,"ticks":1473,"passes":[{"pass":"dashless","ok":true,"kind":null,"ticks":1473,"work":53,"modelHits":{"hits":0,"deaths":0}},{"pass":"full","ok":true,"kind":null,"ticks":1473,"work":139,"deadline":"sword-dash","limit":"window","modelHits":{"hits":0,"deaths":0}}],"message":null}
+MODEL {"hits":[],"end":{"level":58,"x":64,"y":104}}
+# box lock: TAKEN by tentacle-243-witness (browser, pid 9130) — head c558e7d3d, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW {"finished":true,"ticks":1473,"prefix":0,"hitsAtPrefix":{"tick":0,"hits":0},"end":{"level":58,"x":64,"y":104},"hits":0,"positions":{"sampled":294,"equal":294,"firstDiff":null}}
