@@ -361,7 +361,7 @@ export const rolesForStaging = (staging) => (staging.noclip ? RELAXED_ROLES : RO
  */
 export function createRunForStaging(staging, levelSource, { scratchPersistence = false, capabilities = null } = {}) {
     // ⛓ seedling-fidelity-p4hport: `capabilities` is the BUILD the run models (`modelBuild.js`) — an argument like
-    // `scratchPersistence`, for the same reason: no tape field can switch it. Omitted, it is the default build's (p4g's).
+    // `scratchPersistence`, for the same reason: no tape field can switch it. Omitted, it is the default build's (p4h's since P2).
     // The v2 engine's level tracking, world swapping and transition log all
     // live in `createLevelRun`, because `botDriverV2` advances the same
     // physics through the same transitions while choosing its keys instead
