@@ -122,6 +122,37 @@ Only worlds whose regions carry door positions (generated and Seedling worlds, m
 
 Changing a setting while the Direction-aware layout is the one shown re-runs it straight away; otherwise the new value is used the next time you run it. The settings are `moduleSettings.regionGraph.directionStrength`, `directionSpacing` and `directionExits`. Like every layout, it moves the nodes of the view you are in only (each **Draw as** choice keeps its own positions), and opening or closing a group in **Collapsible** keeps the positions as they are.
 
+#### Floor grouping
+
+**Floor grouping** (in the same section) keeps each floor group's levels together, apart from the other floor groups. A floor group is one of the Region Map's groups: levels you walk between by their edges belong together, and a doorway, staircase, pit or teleporter into another group does not join the two (so levels behind a doorway are always a floor group, and a block, of their own). In **Separate** and **Nested**, a level's sub-regions belong to that level's floor group. Nodes the Region Map does not place (the Menu) belong to no floor group.
+
+| Value | What you see |
+|---|---|
+| **Off (as before)** (the default) | The Direction-aware layout exactly as above. Nodes from different floor groups can sit side by side. |
+| **Soft pull together** | One layout, with each node also pulled towards its own floor group and pushed away from nearby nodes of other floor groups. Floor groups mostly read as clusters, but some exit directions bend to make room. **Floor pull** (0 – 1, default 0.5) sets how strongly; 0 is the same as Off. |
+| **Two-step layout** | Each floor group is laid out on its own first, then the floor groups are placed as solid blocks, **stacked by floor**: higher floors above lower ones (see below), and, along each floor, in the left-right order their doors and stairs point to. Blocks never overlap, so no node lands inside another floor group's area. Two floor groups joined by stairs or a pit are on different **floors**: see below. |
+| **Two-step + boxes** | The same arrangement, plus a faint dashed box round each floor group of two or more nodes, labelled with its **floor** and letter (below). The box is only a drawing: it cannot be clicked, picked or pathed to, and it is not saved with the positions. It stays until another layout runs or the graph is redrawn. |
+
+In a world with no floor groups that link to each other (for example A Link to the Past, or a single maze), every value gives the same arrangement as **Off**. The settings are `moduleSettings.regionGraph.floorGrouping` (`none`, `soft`, `twoStep`, `twoStepBoxes`), `moduleSettings.regionGraph.floorGroupStrength` and `moduleSettings.regionGraph.floorGap` (below); a change re-runs the layout when it is the one shown, like the other Direction-aware settings.
+
+This setting was called **Dungeon grouping** (`dungeonGrouping`, `dungeonGroupStrength`, "Dungeon pull") until 2026-11-28; the older reports under `CC/docs/region-graph/` use those names. A value saved under the old names is not carried over: it reads as the default.
+
+#### Floors
+
+Because a staircase or a pit never joins two levels into one floor group, the two two-step values lay the floor groups out as floors:
+
+- **Walking links stay as they were.** Inside a floor group, levels you walk between by their edges are laid out exactly as before: side by side, in the direction of the door.
+- **Higher floors sit above lower ones.** Each floor is a horizontal band: Floor +1's blocks above Floor 0's, above Floor −1's, and so on, the bands the **Floor gap** apart (in Controls, under Floor pull; 0 – 600 px, default 160), plus one more gap for each empty floor between two used ones. Along a band, the blocks keep the left-right order the doors and stairs give them (stairs in the east of a level put the floor they lead to further east, so its block sits further right in its own band); the floor order always wins over a stair's up / down side. A floor group with a **range** (below) sits in the band of the middle of its range (rounded up); the **Floor ?** groups get a band of their own at the bottom; a node with no floor group (the Menu) sits with Floor 0. A world whose floor groups are all on one floor (no stairs or pits between them) is laid out as before, without bands.
+- **Each box is labelled by its floor and a letter.** The floor holding the start region is **Floor 0**. Stairs up and down change the floor by one, and so does a pit (down). A doorway or teleporter **may** change the floor by one, or not: the floor numbers are worked out so that every link between floor groups agrees, choosing, when there is a choice:
+  1. as few extra floors on staircases as possible (a staircase spans more than one floor only when the links between floor groups cannot agree otherwise);
+  2. then as few doorways that change floor as possible;
+  3. then as few floors in all as possible.
+  Every floor group then gets a **letter**, in the order the groups on that floor are reached from the start (A is the nearest): **Floor 0 A**, **Floor 0 B**, **Floor +1 A**, **Floor −1 A**, **Floor −1 B**, …; after Z come AA, AB, …. A floor group gets a letter even when it is the only one on its floor. The floor group's first level (its old label) is kept on the box (hover it) for tools that read it.
+- **When the links cannot agree**, for example pits leading round in a loop back to the start with no way up, as few links as possible are set aside. A floor group whose floor then depends on which ones are set aside shows the **range** of floors it could be, with its letter after a space: **Floor −3 to −1 A**.
+- **Floor ? A** marks a floor group that no link from the start reaches at all (lettered in the order of their first level's name).
+
+Floors come from the world's own exits, never from hand-made labels, so they follow entrance randomization or any other change to how the levels connect. Off and Soft pull together are unchanged by floors. The Region Map does not use floors.
+
 ## Where its state and actions live
 
 The Region Graph draws; it no longer decides. Whether a region is reachable, how many of its locations are checked or accessible, and whether discovery mode hides it or shows it as `???` all come from the shared region view model (`frontend/modules/regionView/regionViewModel.js`). What a click does is a list of registered click actions (`frontend/modules/regionView/clickActions.js`), shown and edited by the shared **On click** strip (`frontend/modules/regionView/clickActionsUI.js`); the actions themselves move the player, edit the path or check locations through the shared region actions (`frontend/modules/regionView/regionActions.js`). The Region Map panel uses the same files. See `frontend/modules/regionView/README.md`.

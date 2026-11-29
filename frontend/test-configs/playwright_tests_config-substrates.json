@@ -106,6 +106,12 @@
             "_comment": "AN-TIME-4: the committed timed preset The Same Monday: the pool is loop.mana (3 h, not 100), the Time line at 09:00 and after one visit, the start gate refuses a visit whose paper is not held."
         },
         {
+            "id": "an-mystery-bridge-papers-loop",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "AN-MYST-1: The Same Monday framed in the Mystery Game panel (the real page): the page asks with the world's version, every state carries loop, a visit's paper arrives by slot_data.mystery.items, a loop reset sends loop 2."
+        },
+        {
             "id": "tasw-location-check-direct-dispatch",
             "enabled": true,
             "category": "textAdventureSubstrateWrapper"
@@ -902,6 +908,30 @@
             "_comment": "lab-apworld-door-play (⚖ Robert 2026-11-21, 'Play via APWorld door'). The wasm twin of seedling-js-runtime-lab-apworld-door-set-plays-held-rooms (WebGPU): door A WITH the tree set's level set, EMPTY levelSetCache → the lab panel holds it under the rules' hash → Apply → ▶ Start → the wasm game is delivered the held set (room 10 has the tree, botLevelSet.active = its id, mount key names it). Stops the game and closes the Flash panel at the end (J4)."
         },
         {
+            "id": "seedling-wasm-runtime-lab-library-plays-saved-version",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-plays-saved-version (WebGPU; ▶ Start): an EMPTY front, v1 filled from the library and played, never v2; refused delete while held; deleted → G. Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-wasm-runtime-lab-library-running-version-held",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-running-version-held (WebGPU): no swap on a new save, never pushed out by five puts, re-load/Edit ▸ held, heartbeat. Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-wasm-runtime-lab-library-save-path-byte-identical",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B5, js-23 M2 (after P1 sdc-wasm-save-host). With the wasm save ON (row-local, saves isolated): one saved version delivered through save-host's beforeDeliver by door A's CARRIED body (leg A) and by a LIBRARY FILL on an empty front (leg B), after leg 0 stored the room's save: both RESTORE it and their step logs (timings dropped) are byte-identical. Own database; Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-wasm-runtime-lab-sets-list-loads-version",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). The wasm twin of seedling-js-runtime-lab-sets-list-loads-version (WebGPU; ▶ Start). Own database (asserted absent = an EMPTY library); Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
             "id": "seedling-wasm-runtime-solver-stop-button",
             "enabled": true,
             "category": "Seedling wasm runtime",
@@ -978,6 +1008,30 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "lab-apworld-door-play (⚖ Robert 2026-11-21, 'Play via APWorld door'). The tree set handed over door A WITH its atlas and its level set, EMPTY levelSetCache: the lab panel holds the set under the rules' content hash before the rules go over, Apply, and the JS Flash panel is delivered THAT set (its id, room 10's tree, the JS page's mounted room 10, the mount key names it); Edit ▸ then opens room 10 back in the lab with the same set id. Stops the game and closes the Flash panel at the end (J4)."
+        },
+        {
+            "id": "seedling-js-runtime-lab-library-plays-saved-version",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). Study pin 5: the lab's own writer saves v1 then v2 into the row's own database; door A hands over v1's rules with NO set (an EMPTY front); the JS Flash panel fills the front from the library by fingerprint and plays v1 (room 10's tree count is v1's, not v2's); deleting v1 is refused while it plays; stopped + deleted → G's named refusal, never vanilla, never v2. Database asserted absent at start, deleted at end; Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-js-runtime-lab-library-running-version-held",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). J2 retired + js-23 (d): v1 plays from the library; a NEW version saved while it runs changes nothing (same adapter, AP load, mount key, rooms); five other puts leave v1 served; a re-load and Edit ▸ still answer held; the holder heartbeats its library hold. Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-js-runtime-lab-sets-list-loads-version",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). Study §7's gate: from an EMPTY library (the row's own database, asserted absent) the lab's writer saves v1, v2 and a won't-play draft; the Presets panel's Lab sets section lists them newest first, the draft marked and its Load disabled with the reason; Load v1 plays v1 (set id, room 10's trees) and the Region Map draws v1's atlas (by atlas_id, which v2's lacks); Load v2, pressed while v1 plays, then plays v2 and the map draws v2's. Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-lab-library-leave-warning-navigation",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). ⚖ Q2 + js-23 M3: the hosted Seedling lab on the row's own database: a clean tab has no beforeunload handler; a pending draft arms it; the committed draft disarms it; a frame navigation with it armed completes (the harness does not hang). Logs persist()'s answer at the first save (⚖ Q3)."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
@@ -2013,6 +2067,12 @@
             "_comment": "CONTENT THEME MAZE LOOK (the user 2026-11-15: 'Can we set up a Feature Check in the Tutorials panel to load the scenario for me to see what this maze example currently looks like?'). The walk row of feature check content-theme-maze-look: meta_trial then the plain control concept_trial, each loaded, its first room's location and exit taken in the Text Adventure panel (read off its links), the Maze Room on the region that exit names (fog unticked), then the APWorld Editor's Map tab holding that document. Manual batch feature-checks."
         },
         {
+            "id": "feature-check-mystery-local-play",
+            "enabled": true,
+            "category": "Feature checks",
+            "_comment": "MYSTERY LOCAL PLAY (the user 2026-11-27: 'a tutorial, or maybe just a feature check, that plays through a mystery game preset locally, without an Archipelago server'). The walk row of feature check mystery-local-play: the committed mystery_custom_house_fire world loaded as a preset, Mystery Game opened (the real page, the submodule modules/mystery-clue-game, which starts on the app's offline state), then the page's own careful reader asked for by mystery:autoSolve and waited for until it says done; every question it solved is a check in the app and Victory is held. No server. Manual batch feature-checks."
+        },
+        {
             "id": "tutorial-walk-guided-tour",
             "enabled": true,
             "category": "Tutorial walks",
@@ -2202,7 +2262,7 @@
             "id": "region-map-zoom-pinch-links",
             "enabled": true,
             "category": "Region Map",
-            "_comment": "region-map zoom-links (2026-11-22): the toolbar's + / − (ZOOM_BUTTON_FACTOR around the centre, Follow unticks), a two-pointer synthetic pinch (distinct pointerIds: zoom x the distance ratio, no click) and the neighbour lines (lastPaint.neighbourLinks = the model's, apart from the cross-group links; off under Links), on procgen_topdown AP_1. Fast batch. Reloads the world loaded before."
+            "_comment": "region-map zoom-links (2026-11-22): the toolbar's + / − (ZOOM_BUTTON_FACTOR around the centre, Follow unticks), a two-pointer synthetic pinch (distinct pointerIds: zoom x the distance ratio, no click) and the neighbour lines (lastPaint.neighbourLinks = the model's, apart from the cross-group links; off under Links), on procgen_topdown AP_1. Fast batch. Reloads the world loaded before. region-map-maze-hooks (2026-11-27): + every maze cell has its level's extent and frame (sized by level), a substrate square per rules location, and every maze exit a direction off the panel's model. maze-arrival-spawns (2026-11-28): + generated maze exits keep the generated rule, and seedling_playthrough_maze (fetched as JSON, not loaded) has an arrivalTile on every cross-level exit and its stairs/pits down/up by Seedling's rule."
         },
         {
             "id": "region-map-mobile-tab",
@@ -2490,7 +2550,7 @@
             "id": "playback-bot-tile-kinds-demo",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "Content sets GEN-2: the committed tile_kinds_demo preset (the \"Randomly placed tiles\" maze biome: the furniture pack's rugs and pillars in a scattered 2 : classic 1 mix over Adventure) played to the end by the bot through the maze controller, loop mode off; every sphere-log location checked, and the Maze Room panel's art stack takes the recorded exists pack. Batch playback-bot (on push)."
+            "_comment": "Content sets GEN-2: the committed tile_kinds_demo preset (the \"Randomly placed tiles\" maze biome: the furniture pack's rugs and pillars and, since GEN-5, the ledges pack's one-way ledges in a scattered 2 : classic 1 mix over Adventure) played to the end by the bot through the maze controller, loop mode off; every sphere-log location checked, and the Maze Room panel's art stack takes the recorded exists packs. Batch playback-bot (on push)."
         },
         {
             "id": "playback-bot-walk-order",
@@ -2540,6 +2600,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "AN-OMSI-3: the Playback Bot plays the omsi town to Start Journey in Loop mode in EXACTLY 7 loops (XP scale 1), equal to the pure planner and the headless live path (pinned headless in actionNodesTownScale.slow.test.js)."
+        },
+        {
+            "id": "an-mystery-goal-pending",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "AN-MYST-1, PENDING (superseded by Robert's 2026-11-26 ruling; the world-side goal is AN-MYST-2): on The Same Monday a questionSolved for the goal question checks nothing and brings no mystery:state back; the Playback Bot plays the world, the goal node checks the goal, solved still lacks it."
         },
         {
             "id": "playback-bot-loop-mode-maze",
@@ -2614,16 +2680,28 @@
             "_comment": "The mystery SUBSTRATE: a case as one region of a generated world. Loads the committed mystery_street_test preset (scripts/test/generate-mystery-street-test-preset.mjs: the long case's office beside a maze street, by the top-down driver) with the stand-in page: the panel frames the region's case, mystery:state carries the world's lock and inOffice, a question solved in the street is not checked, the same question is checked in the office, and leaving says so again. Names are read off the loaded world. Category unclaimed by testBatches.js, so batch fast (on push)."
         },
         {
+            "id": "mystery-real-page-lock",
+            "enabled": true,
+            "category": "Mystery Bridge",
+            "_comment": "The page's side of the lock, in the real page (the submodule modules/mystery-clue-game at the module's default address), with no server (the page starts on the host's offline state): on the committed mystery_street_test world the page says it is locked (body.ap-locked, the line #ap-lock shown) while the player is in the street, not in the office, and again after leaving. Reads the page's own mark; clicks nothing. Category unclaimed by testBatches.js, so batch fast (on push)."
+        },
+        {
             "id": "mystery-playback-bot-plays-the-case",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "The mystery substrate's PlaybackController (mysteryArchipelago/mysteryPlaybackController.js): the committed mystery_street_test world played to the end by the Playback Bot from its own sphere log, loop mode off. The street is the maze's; in the office the controller checks each question through the host (under the client's logic gate) and takes the exit. Every sphere-log location ends checked."
+            "_comment": "The mystery substrate's PlaybackController (mysteryArchipelago/mysteryPlaybackController.js): the committed mystery_street_test world played to the end by the Playback Bot from its own sphere log, loop mode off. The street is the maze's; in the office the controller asks the page's own careful reader for each question (mystery:autoSolve with that question, instant: one burst), waits for its done, and takes the exit, so the timeline, links and answers are really made on the page. Every sphere-log location ends checked and the page said done to each."
         },
         {
             "id": "mystery-playback-bot-loop-mode",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "The mystery substrate's loopSupport: the same mystery_street_test world with the loop_costs block generateLoopCosts writes for it. Loop mode comes on, the office reads as a coarse region whose Bot is the walkTo solver, and the Playback Bot plays the world to the end through the Loops queue."
+            "_comment": "The mystery substrate's loopSupport: the same mystery_street_test world with the loop_costs block generateLoopCosts writes for it. Loop mode comes on, the office reads as a coarse region whose Bot is the walkTo solver, and the Playback Bot plays the world to the end through the Loops queue; in the office each question is played by the page's careful reader in one burst, as in the row above."
+        },
+        {
+            "id": "mystery-spiral-office-played",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "The mystery entry as a shuffled-spiral content source (zoneCount / extractZoneRules, mysterySubstrateLibrary.js): a world of three maze rooms and one office is built in the page from the committed mystery_custom_house_fire world, the case's papers standing on its own questions with the source's rules, and the Playback Bot plays it to the end. The installed case is cleared again."
         },
         {
             "id": "document-library-idb",
@@ -2762,6 +2840,12 @@
             "enabled": true,
             "category": "Seedling wasm runtime",
             "_comment": "seedling-js-panel-restart. The JS row's Restart and teleport checks on the WASM runtime (WebGPU). Batch seedling-wasm."
+        },
+        {
+            "id": "seedling-wasm-runtime-p4h-candidate-smoke",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "seedling-p4h-beside (P1, ⚖ Robert 2026-11-22). The ONE row on the p4h CANDIDATE (seedling_bot_ap_p4h, pinned beside the default p4g): its standalone page boots, botStatus reads, botActivators() answers, and r9-l6-sword-dash-hit (L6, outside L57/L112) drains byte-identically on p4h and on the manifest's default. Batch seedling-wasm (WebGPU)."
         },
         {
             "id": "seedling-wasm-runtime-restart-no-walk-hand-walk",

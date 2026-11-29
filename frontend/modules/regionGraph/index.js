@@ -5,6 +5,8 @@ import { clickActionsSchemaEntry } from './clickActionsSettings.js';
 import { SUB_REGION_VIEW_SCHEMA } from './subRegionGroups.js';
 import { NODE_LOOK_SCHEMA } from './nodeLook.js';
 import { DIRECTION_STRENGTH_SCHEMA, DIRECTION_SPACING_SCHEMA, DIRECTION_EXITS_SCHEMA } from './directionLayout.js';
+import { FLOOR_GROUPING_SCHEMA, FLOOR_GROUP_STRENGTH_SCHEMA } from './floorGroups.js';
+import { FLOOR_GAP_SCHEMA } from './floors.js';
 import { makeRegionGraphCentreAction } from './regionGraphCentreAction.js';
 import {
   registerClickAction, unregisterClickAction, REGION_CLICKED, LOCATION_CLICKED, PANEL_ACTION_IDS,
@@ -166,6 +168,10 @@ export function register(registrationApi) {
       directionStrength: { ...DIRECTION_STRENGTH_SCHEMA },
       directionSpacing: { ...DIRECTION_SPACING_SCHEMA },
       directionExits: { ...DIRECTION_EXITS_SCHEMA, enum: [...DIRECTION_EXITS_SCHEMA.enum] },
+      // ⛓ region-graph-dungeon-groups: how the Direction-aware layout keeps each floor group together, and the soft pull.
+      floorGrouping: { ...FLOOR_GROUPING_SCHEMA, enum: [...FLOOR_GROUPING_SCHEMA.enum] },
+      floorGroupStrength: { ...FLOOR_GROUP_STRENGTH_SCHEMA },
+      floorGap: { ...FLOOR_GAP_SCHEMA },
     },
   });
 }

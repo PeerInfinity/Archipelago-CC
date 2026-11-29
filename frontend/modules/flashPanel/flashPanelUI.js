@@ -12,6 +12,7 @@ import { SolveWatchView } from './seedlingSolveWatchView.js';
 import { AP_ITEM_FOUND_EVENT, RULES_RELOADED_IN_PLACE_EVENT } from './seedlingRegionGlue.js';
 import {
   CUSTOM_SET_NOT_PLAYABLE, RANDOMIZER_ARMS, entranceShuffleRefusal, seedlingRandomizerEligibility, servedRegionAtlas,
+  SO_SAVE_CAPABILITY, buildNameFromWasmPath, capabilitiesOf,
 } from './seedlingRandomizerEligibility.js';
 import { generatedRoomCensus } from '../seedlingDemo/seedlingGenRoomPayload.js';
 // ⛓ J3 — import-free (it imports nothing), so the panel's closure gains one small file.
@@ -30,13 +31,18 @@ import { seedlingMountKey } from './seedlingMountKey.js';
 // ⛓ S4 — the host's held level sets and atlases: THESE instances (static, beside `presetUI.js`, their writer) are
 // the ones handed to the wiring, which is reached through a computed URL (a second instance in the bundled build).
 import { levelSetCache } from '../procgenCore/levelSetCache.js';
-import { heldLevelSetOf } from '../procgenCore/levelSetReference.js';
+import { ensureHeld, heldLevelSetOf, levelSetRefOf } from '../procgenCore/levelSetReference.js';
+// ⛓ B5 — the app's lazy door into the document library + the running game's holds (imports nothing statically: the
+// library's own modules are fetched document-relative on the first front MISS, so the bundle carries none of it).
+import { createLevelSetHolder, createLibraryFront } from '../procgenCore/levelSetLibrary.js';
+
 import { atlasCache } from '../procgenCore/atlasCache.js';
 // ⛓ S4 — Edit ▸ opens a held set's room back in the lab: the ONE opener both Edit ▸ callers use (⚖ region-editor-launch
 // Q1). ⛔ STATIC, for the same reason as the caches: its lab-panel registry is module state.
 import { openRoomEditor } from '../procgenPipeline/regionEditors.js';
 // ⛓ RE2 — the JS runtime's save, one localStorage key per room (the mount key).
 import { createJsSaveController, JS_SAVE_DEFAULT, JS_SAVE_SETTING_KEY } from './seedlingJsSave.js';
+import { createWasmSaveController } from './seedlingWasmSave.js';
 // ⛓ USE THE SAVE / CLEAR for the Flash (Ruffle) save `…/shrumsave` (slice ruffle-save-toggle-clear).
 import {
   clearRuffleSave, endRuffleSaveRun, prepareRuffleSave, ruffleSaveKey, RUFFLE_SAVE_DEFAULT, RUFFLE_SAVE_SETTING_KEY,
@@ -153,10 +159,11 @@ const SETTINGS_CONTROLS = Object.freeze([
   { prop: 'seedlingJsMusic', label: 'Music', when: 'js' },
   { prop: 'seedlingJsMusicVolume', label: 'Music volume', when: 'js' },
   // ⛓ USE THE SAVE (slice `js-save-toggle-clear`) — shown when the JS runtime is SELECTED (the setting), so it can be
-  // set before the game loads; the "Clear this room's save" button sits on the row under it.
+  // set before the game loads; the "Clear this room's save" button sits on the row under it. ⛓ RE3 (i) (⚖ Robert
+  // 2026-11-22 "Same setting and Clear"): the wasm runtime's save rides the same switch and button.
   // ⛓ SAVE HINT (slice `js-smalls-1`, ⚖ Robert 2026-11-26 "Leave it, note it in the UI"): neither switch rewinds a game
   // that already read its save, so each says when it acts. `hint` = a muted line in the row, after the label.
-  { prop: 'seedlingJsSave', label: 'Use the save', when: 'jsSelected', hint: SAVE_SWITCH_HINT },
+  { prop: 'seedlingJsSave', label: 'Use the save', when: 'jsOrWasmSelected', hint: SAVE_SWITCH_HINT },
   // ⛓ USE THE SAVE (slice `ruffle-save-toggle-clear`) — the Flash (Ruffle) save, its own setting; shown when the Flash
   // runtime is SELECTED on Seedling, with "Clear the Flash save" on the row under it.
   { prop: 'seedlingRuffleSave', label: 'Use the save', when: 'flashSelected', hint: SAVE_SWITCH_HINT },
@@ -219,6 +226,13 @@ function ensureRuffleLoaded() {
   });
   return rufflePromise;
 }
+
+/** ⛓ B5 — ONE library connection and ONE holder per page, made on first use. */
+let levelSetLibraryFront = null;
+let levelSetHolder = null;
+const libraryFront = () => (levelSetLibraryFront ??= createLibraryFront());
+const openLevelSetLibrary = () => libraryFront().open();
+const holderOfLevelSets = () => (levelSetHolder ??= createLevelSetHolder({ cache: levelSetCache, front: libraryFront() }));
 
 export class FlashPanelUI {
   constructor(container, componentState) {
@@ -585,6 +599,8 @@ export class FlashPanelUI {
         deliveredSet: this._seedlingRealSet ?? null,
         getGame: () => this.adapter?._getFlash?.() ?? null,
         getWin: () => this.adapter?._getWin?.() ?? null,
+        // ⛓ seedling-p4h-beside — the running build's manifest `capabilities` (read at the AP load; [] until then).
+        capabilities: this._wasmBuildCapabilities ?? [],
         teleport: (p) => this.adapter?.teleport?.(p) ?? false,
         mapPath: this._atlasMapPath ?? null,
         // ⛓ O3 — the solve budget knob, work units (null until the setting is read: the engine's own default then).
@@ -1005,6 +1021,7 @@ export class FlashPanelUI {
   _teardownForReinit() {
     this._initEpoch = (this._initEpoch ?? 0) + 1;
     this._unbindJsSave();
+    this._disposeWasmSave();
     this._initRuntime = undefined;
     this._apLoadKey = undefined;
     this._apLoadRulesIgnored = false;
@@ -1463,8 +1480,8 @@ export class FlashPanelUI {
     button.className = 'flash-panel-js-save-clear';
     button.style.cssText = BUTTON_CSS;
     button.textContent = "Clear this room's save";
-    button.title = "Remove this room's Seedling JS save from this browser (the room the loaded rules mount). The game "
-      + 'in progress keeps its progress; the next load of this room starts with no save.';
+    button.title = "Remove this room's Seedling save (the JS runtime's and the wasm runtime's) from this browser (the "
+      + 'room the loaded rules mount). The game in progress keeps its progress; the next load of this room starts with no save.';
     button.addEventListener('click', () => this.clearJsSave());
     row.append(button);
     this._jsSaveClearRow = row;
@@ -1635,6 +1652,34 @@ export class FlashPanelUI {
   }
 
   /**
+   * ⛓ RE3 (i) — does the wasm build this game plays DECLARE `sosave`? Read off `builds.json` (fetched once, before
+   * boot; the panel re-renders when it lands), for the build the wiring names (`flash_panel.wasm` or the component's
+   * `wasmPath`). False until the manifest is read, and for any build that does not declare it.
+   */
+  _wasmSaveCapable() {
+    const fp = stateManager.getStaticData?.()?.flash_panel ?? null;
+    const wasmPath = this.componentState?.wasmPath || fp?.wasm || null;
+    const buildName = buildNameFromWasmPath(wasmPath);
+    if (!buildName) return false;
+    if (this._wasmManifest === undefined) {
+      this._loadWasmManifest();
+      return false;
+    }
+    return capabilitiesOf(this._wasmManifest, buildName).capabilities?.includes(SO_SAVE_CAPABILITY) === true;
+  }
+
+  /** The manifest, fetched once per panel (null when it cannot be read). */
+  _loadWasmManifest() {
+    if (this._wasmManifestLoad) return this._wasmManifestLoad;
+    this._wasmManifest = null;
+    this._wasmManifestLoad = this._loadConfig(`${WASM_DIR}builds.json`).then((m) => {
+      this._wasmManifest = m ?? null;
+      this._renderGameScope();
+    }, () => { /* no manifest: no wasm save offered */ });
+    return this._wasmManifestLoad;
+  }
+
+  /**
    * ⛓ PANEL LAYOUT — what applies to the loaded game: the title (its config's `game`), the progress line and the
    * Solver section (Seedling only: its solver is the only one), each settings row's `when`, the runtime's choices
    * (`auto` + what the wiring plays; `auto` names the runtime it picks) and the TP switch (a game that teleports).
@@ -1654,9 +1699,16 @@ export class FlashPanelUI {
     const jsSelected = transport === 'js' || (runtimeSetting === 'js' && (seedling || !this.configPath));
     // ⛓ USE THE SAVE (Flash) — the Flash runtime SELECTED on Seedling (or no game resolved yet), or it runs Seedling
     const flashSelected = (transport === 'flash' && seedling) || (runtimeSetting === 'flash' && (seedling || !this.configPath));
+    // ⛓ RE3 (i) — the wasm runtime SELECTED on Seedling (the setting says wasm, or auto picks it), or it runs Seedling
+    const wasmSetting = runtimeSetting === 'wasm' || (runtimeSetting === 'auto' && (runtimes === null || runtimes.includes('wasm')));
+    // ⛔ and only on a build that DECLARES `sosave` (the manifest, read before boot): on p4g the save cannot be kept
+    const wasmSelected = ((transport === 'wasm' && seedling) || (wasmSetting && (seedling || !this.configPath)))
+      && this._wasmSaveCapable();
+    const jsOrWasmSelected = jsSelected || wasmSelected;
     for (const c of this._settingsControls) {
       const applies = c.when === 'always' || (c.when === 'seedling' && seedling) || (c.when === 'js' && transport === 'js')
-        || (c.when === 'jsSelected' && jsSelected) || (c.when === 'flashSelected' && flashSelected) || (c.when === 'touch' && !!this.gameConfig?.touch_controls);
+        || (c.when === 'jsSelected' && jsSelected) || (c.when === 'jsOrWasmSelected' && jsOrWasmSelected)
+        || (c.when === 'flashSelected' && flashSelected) || (c.when === 'touch' && !!this.gameConfig?.touch_controls);
       c.row.style.display = applies ? 'flex' : 'none';
       if (c.prop !== 'runtime') continue;
       for (const opt of c.input.options) {
@@ -1673,8 +1725,8 @@ export class FlashPanelUI {
     }
     if (this.teleportOnClickRow) this.teleportOnClickRow.style.display = this.gameConfig?.teleport ? 'flex' : 'none';
     if (this._jsSaveClearRow) {
-      this._jsSaveClearRow.style.display = jsSelected ? 'flex' : 'none';
-      this._jsSaveClearButton.dataset.applies = String(jsSelected);
+      this._jsSaveClearRow.style.display = jsOrWasmSelected ? 'flex' : 'none';
+      this._jsSaveClearButton.dataset.applies = String(jsOrWasmSelected);
     }
     if (this._ruffleSaveClearRow) {
       this._ruffleSaveClearRow.style.display = flashSelected ? 'flex' : 'none';
@@ -1921,6 +1973,12 @@ export class FlashPanelUI {
       this._setStatus('loading wasm page…');
       await adapter.waitForRuntime(30000);
       if (this._initStale(epoch, adapter)) return;
+      // ⛓ RE3 (i) — the wasm save's hook goes on the frame's Module before ▶ Start (its load answers null at boot).
+      if (this.transport !== 'js') {
+        await this._loadWasmManifest();
+        if (this._initStale(epoch, adapter)) return;
+        if (this._wasmSaveCapable()) this._installWasmSave(adapter);
+      }
       this._heldKeys.install();
       if (this.transport === 'js' && this._jsStart === 'click') {
         // ⛓ ▶ START — the JS page waits for its ▶ Start (the tap that unlocks the sound), as the wasm page does.
@@ -2010,6 +2068,9 @@ export class FlashPanelUI {
       }
     }
     if (this.adapter !== adapter) return;
+    // ⛓ seedling-p4h-beside — what the running build declares (the wasm playback reads AP chests by `apchest`).
+    this._wasmBuildCapabilities = manifest
+      ? (capabilitiesOf(manifest, buildNameFromWasmPath(flashPanel?.wasm)).capabilities ?? []) : [];
 
     /**
      * ⛓⛓ SLICE G — ASKED AGAIN AT BRIDGE-READY. A rules load that lands while a game is still booting (an adapter,
@@ -2082,6 +2143,8 @@ export class FlashPanelUI {
         this._panelLog('ap placement: the GENERATED arm — '
           + `${cheap.checks.find((c) => c.id === 'generated')?.why ?? ''}`);
       }
+      // ⛓ B5 — the load is current while the adapter AND the mount key it read are still the panel's.
+      const loadKey = this._apLoadKey;
       const loaded = await (generatedArm ? wiring.loadSeedlingGenerated : wiring.loadSeedlingRandomizer)({
         flashPanel,
         manifest,
@@ -2094,8 +2157,11 @@ export class FlashPanelUI {
         log: (msg, cls) => this._panelLog(msg, cls),
         levelSets: levelSetCache,
         atlases: atlasCache,
+        library: () => this._levelSetLibrary(),
+        isCurrent: () => this.adapter === adapter && this._apLoadKey === loadKey,
       });
       if (this.adapter !== adapter) { overlay.remove(); return; }
+      if (loaded.stale) { this._panelLog(`ap placement: ${loaded.why}`); overlay.remove(); return; }
       if (!loaded.eligibility?.eligible) {
         this._panelLog(`ap placement: not applicable — ${loaded.why}`);
         // ⛓ VANILLA MAP — the Playback Bot's controllers refuse by THIS reason rather than wait for a map.
@@ -2119,7 +2185,7 @@ export class FlashPanelUI {
       // runtime's walks wait until the page plays its set (`SeedlingPlaybackController._deliveredSetGate`).
       this._seedlingDelivery = loaded.delivery ?? null;
       // ⛓ S4 — a HELD custom set's rooms were delivered: Edit ▸ is offered for the room the game is in.
-      this._setHeldSetEdit(loaded.assets?.recordSet?.held ?? null);
+      this._setHeldSetEdit(loaded.assets?.recordSet?.held ?? null, { body: loaded.heldSet ?? null });
 
       const glue = getSeedlingRegionGlue();
       if (!glue) {
@@ -2132,9 +2198,13 @@ export class FlashPanelUI {
       // before/after world, its wait in ms, the delivery's chunk count. A
       // browser row that could only see the END state cannot tell a reset that
       // landed from a world that was already there.
+      // ⛓ RE3 (i) — the wasm save's switch and room are read NOW: nothing between its reload and deliver() may await.
+      const wasmSave = this.transport !== 'js' ? await this._prepareWasmSave(adapter) : null;
+      if (this.adapter !== adapter) return;
       this._apLoadResult = await wiring.runSeedlingRandomizerLoad({
         loaded,
         glue,
+        ...(wasmSave ? { beforeDeliver: () => wasmSave.beforeDeliver(), afterDeliver: () => wasmSave.afterDeliver() } : {}),
         teleport: (t) => adapter.teleport(t),
         // ⛔ THE ADAPTER'S, NOT A CAPTURED `game` (maze-lab arms F-b / §17.1
         // F2). This was `const g = adapter._getFlash()` above and `g[name](arg)`
@@ -2229,6 +2299,8 @@ export class FlashPanelUI {
     // only a CHANGE acts: a broadcast of every setting (`*`) must not re-arm a binding the Clear button stopped
     if (on === this._jsSaveOn) return;
     this._jsSaveOn = on;
+    // ⛓ RE3 (i) — the same switch drives the wasm save (on: write-only once the set is mounted; off: no more writes)
+    if (on) this._wasmSaveCtl?.turnOn(); else this._wasmSaveCtl?.turnOff();
     const ctl = this._jsSaveController();
     if (!on) { ctl.turnOff(); return; }
     if (ctl.binding || this.transport !== 'js' || !this._apLoadResult?.ok || typeof this._apLoadKey !== 'string') return;
@@ -2239,6 +2311,54 @@ export class FlashPanelUI {
       this._jsSavePageHide = () => this._jsSaveCtl?.binding?.flush();
       window.addEventListener('pagehide', this._jsSavePageHide);
     }
+  }
+
+  /**
+   * ⛓⛓ RE3 (i) — THE WASM RUNTIME'S SAVE (`seedlingWasmSave.js`). One controller per panel; `_installWasmSave` puts its
+   * hook on the frame's `Module` before ▶ Start, and listens for the bridge's reports (a debounced flush) and the page
+   * hiding. A build with no hook exports (p4g, rc1) gets none of it, by name, without a throw.
+   */
+  _wasmSaveController() {
+    this._wasmSaveCtl ??= createWasmSaveController({ log: (msg, cls) => this._panelLog(msg, cls) });
+    return this._wasmSaveCtl;
+  }
+
+  _installWasmSave(adapter) {
+    const ctl = this._wasmSaveController();
+    let Module = null;
+    try { Module = adapter?._getWin?.()?.Module ?? null; } catch { Module = null; }
+    if (!ctl.install(Module)) return;
+    this._wasmSaveOffReport = adapter.addStateListener?.(() => ctl.noteChange()) ?? null;
+    if (!this._wasmSavePageHide && typeof window !== 'undefined') {
+      this._wasmSavePageHide = () => this._wasmSaveCtl?.flushNow();
+      this._wasmSaveHidden = () => { if (document.visibilityState === 'hidden') this._wasmSaveCtl?.flushNow(); };
+      window.addEventListener('pagehide', this._wasmSavePageHide);
+      document.addEventListener('visibilitychange', this._wasmSaveHidden);
+    }
+  }
+
+  /** At the AP load, before the wiring: the switch and the room. Null when this build has no hook. */
+  async _prepareWasmSave(adapter) {
+    const ctl = this._wasmSaveCtl;
+    if (!ctl?.supported || typeof this._apLoadKey !== 'string') return null;
+    const roomKey = this._apLoadKey;
+    const on = await this._readJsSaveSetting();
+    if (this.adapter !== adapter || this._apLoadKey !== roomKey) return null;
+    this._jsSaveOn = on;
+    ctl.prepareLoad({ on, roomKey });
+    return ctl;
+  }
+
+  _disposeWasmSave() {
+    this._wasmSaveCtl?.dispose();
+    this._wasmSaveOffReport?.();
+    this._wasmSaveOffReport = null;
+    if (this._wasmSavePageHide && typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', this._wasmSavePageHide);
+      document.removeEventListener('visibilitychange', this._wasmSaveHidden);
+    }
+    this._wasmSavePageHide = null;
+    this._wasmSaveHidden = null;
   }
 
   /**
@@ -2253,7 +2373,11 @@ export class FlashPanelUI {
       this._panelLog('[js save] no rules are loaded, so there is no room whose save to clear');
       result = { removed: false, none: 'no-rules' };
     } else {
-      result = this._jsSaveController().clear(this._mountKeyNow());
+      const roomKey = this._mountKeyNow();
+      result = this._jsSaveController().clear(roomKey);
+      // ⛓ RE3 (i) — the same button clears the room's wasm save (`seedlingWasmSave_<hash>`, its own key)
+      const wasm = this._wasmSaveController().clear(roomKey);
+      result = { ...result, wasm, removed: result.removed || wasm.removed, error: result.error ?? wasm.error };
     }
     if (this.rootElement) {
       this.rootElement.dataset.jsSaveClear = result.error ? 'error' : (result.removed ? 'removed' : 'none');
@@ -2556,13 +2680,44 @@ export class FlashPanelUI {
     }
   }
 
+  /** ⛓ B5 — the document library (the page's lazy opener; a test's bare panel hands its own). */
+  _levelSetLibrary() { return openLevelSetLibrary(); }
+
+  /** ⛓ B5 — the page's holder of running games' versions (a test's bare panel hands its own). */
+  _levelSetHolder() { return holderOfLevelSets(); }
+
   /**
    * ⛓⛓ S4 — **EDIT ▸ IS OFFERED FOR A HELD SET ONLY** (⚖ Robert Q4 "Open back in the lab"). `ref` is the
    * `{set_id, content_hash}` the loaded rules name and the AP load delivered from the host's `levelSetCache`
    * (`loaded.assets.recordSet.held`); null hides it. ⛔ A served preset (the original game's rooms) never sets it:
    * those rooms are read-only in a world (⚖ region-editor-launch Q4), and this panel offered no Edit ▸ for them.
    */
-  _setHeldSetEdit(ref) {
+  _setHeldSetEdit(ref, { body = null } = {}) {
+    // ⛓⛓ B5 — THE RUNNING GAME HOLDS THE VERSION IT PLAYS (front + library; `levelSetLibrary.createLevelSetHolder`),
+    // from the moment its rooms are chosen until the next load or the panel goes. A new version saved in a lab changes
+    // nothing here: nothing listens for saves, and these rooms are swapped only by a new load.
+    const same = ref && this._levelSetHold && this._levelSetHold.ref.set_id === ref.set_id
+      && this._levelSetHold.ref.content_hash === ref.content_hash;
+    if (!same) {
+      void this._levelSetHold?.release();
+      const token = {};
+      this._levelSetHoldToken = token;
+      this._levelSetHold = ref ? this._levelSetHolder().hold(ref, {
+        what: `Flash panel game (${ref.set_id})`,
+        set: body,
+        // ⛓ js-23 (3) — the readout the rows read, and one log line when the library half is settled
+        onChange: (st) => {
+          if (this._levelSetHoldToken !== token) return;
+          const was = this._levelSetHoldState?.library;
+          this._levelSetHoldState = st;
+          if (was !== st.library && st.library !== 'pending') {
+            this._panelLog(`level set hold: front ${st.front}, library ${st.library}${st.why ? ` (${st.why})` : ''}`
+              + `${st.refilled ? ' — re-put from the delivered body' : ''}`);
+          }
+        },
+      }) : null;
+      this._levelSetHoldState = this._levelSetHold?.state() ?? null;
+    }
     this._heldSetEdit = ref ? { set_id: ref.set_id, content_hash: ref.content_hash } : null;
     if (!ref) { this._heldSetEditHandle?.close?.(); this._heldSetEditHandle = null; }
     if (this.editRoomButton) this.editRoomButton.style.display = this._heldSetEdit ? '' : 'none';
@@ -2585,6 +2740,14 @@ export class FlashPanelUI {
     };
     const ref = this._heldSetEdit;
     if (!ref) return say(false, 'no held level set is loaded (only a set the host holds opens back in the lab)');
+    // ⛓ B5 — a front miss is filled from the document library first (a held game's set is a front hit).
+    // ⛓ js-23 (1) — stale is judged BY VALUE (the same set re-loaded during the await is not stale) and by the mount key.
+    const loadKey = this._apLoadKey;
+    await ensureHeld(levelSetCache, ref, { library: () => this._levelSetLibrary() });
+    const now = this._heldSetEdit;
+    if (!now || now.set_id !== ref.set_id || now.content_hash !== ref.content_hash || this._apLoadKey !== loadKey) {
+      return say(false, 'stale: another load replaced this game while its set was read');
+    }
     const got = levelSetCache.get(ref.set_id, ref.content_hash);
     if (got.status !== 'held') return say(false, got.why);
     if (got.set.provenance?.content_hash !== ref.content_hash) {
@@ -2628,6 +2791,16 @@ export class FlashPanelUI {
     const player = stateManager.getStaticData?.()?.playerId ?? playerOfRawPayload(getLastRawJsonData?.()) ?? null;
     const rooms = atlasRoomRegions(rawRules, player).map((r) => r.region);
     if (rooms.length === 0) return null;
+    // ⛓⛓ B5 — a front miss is filled from the document library BEFORE this read (both callers re-check that their
+    // load is still current after this function returns, so nothing stale acts on the answer).
+    const named = levelSetRefOf(rawRules, player);
+    if (named) {
+      const filled = await ensureHeld(levelSetCache, named, { library: () => this._levelSetLibrary() });
+      if (filled.source === 'library') {
+        this._panelLog(`the document library ${filled.status === 'held' ? 'filled' : `answered ${filled.status} for`} `
+          + `level set ${named.set_id}${filled.why ? ` — ${filled.why}` : ''}`, filled.status === 'held' ? undefined : 'warn');
+      }
+    }
     // ⛓ S4 — a set the host HOLDS (same id, same content hash) is played, not refused: the wiring delivers its rooms.
     const held = heldLevelSetOf(rawRules, player, levelSetCache);
     const guard = await servedRegionAtlas({
@@ -3016,6 +3189,7 @@ export class FlashPanelUI {
     log('info', '[FlashPanelUI] Destroying');
     this._initEpoch = (this._initEpoch ?? 0) + 1;
     this._unbindJsSave();
+    this._disposeWasmSave();
     if (this._jsSavePageHide) { window.removeEventListener('pagehide', this._jsSavePageHide); this._jsSavePageHide = null; }
     if (this._ruffleSavePageHide) { window.removeEventListener('pagehide', this._ruffleSavePageHide); this._ruffleSavePageHide = null; }
     this._unmountTouchControls();
@@ -3053,6 +3227,9 @@ export class FlashPanelUI {
     this._unregisterClickActions();
     this.unsubscribeHandles.forEach((u) => typeof u === 'function' && u());
     this.unsubscribeHandles = [];
+    // ⛓ B5 — the game's version is no longer held by this panel (front + library).
+    void this._levelSetHold?.release();
+    this._levelSetHold = null;
     setActivePanelInstance(null);
   }
 }

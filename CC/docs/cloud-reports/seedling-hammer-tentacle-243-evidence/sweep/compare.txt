@@ -1,0 +1,12 @@
+473 level_57 <- in_pit_L56_6_10 -> exit:out_tentaclebeast_80_48 | OFF done hits 0 [(True, 2177), (True, 259)] | ON done hits 0 [(True, 2177), (True, 258)] | DIFF | L57 rng [41952357] [41952357]
+474 level_57 <- in_pit_L56_6_10 -> location:Level 057 - Tentacled Beast | OFF done hits 0 [(True, 1977)] | ON done hits 0 [(True, 1977)] | same | L57 rng [41952357] [41952357]
+475 level_57 <- in_L58_48_112 -> exit:out_tentaclebeast_80_48 | OFF done hits 0 [(True, 1212), (True, 372)] | ON done hits 0 [(True, 1212), (True, 372)] | same | L57 rng [41952357] [41952357]
+476 level_57 <- in_L58_48_112 -> location:Level 057 - Tentacled Beast | OFF done hits 0 [(True, 1008)] | ON done hits 0 [(True, 1008)] | same | L57 rng [41952357] [41952357]
+685 level_89__r1c10 <- in_L91_16_144 -> exit:out_teleporter_208_0 | OFF crossed hits 0 [(True, 20)] | ON done hits 0 [(True, 20)] | DIFF | L57 rng [] []
+686 level_89__r1c10 <- in_L91_16_144 -> location:Level 089 - Feather | OFF done hits 0 [(True, 163)] | ON done hits 0 [(True, 163)] | same | L57 rng [] []
+687 level_89__r1c15 <- in_L90_48_96 -> exit:out_teleporter_256_0 | OFF done hits 0 [(True, 5)] | ON done hits 0 [(True, 5)] | same | L57 rng [] []
+688 level_89__r11c12 <- in_L0_240_0 -> exit:out_teleporter_160_304 | OFF done hits 0 [(True, 7)] | ON done hits 0 [(True, 7)] | same | L57 rng [] []
+689 level_89__r11c12 <- in_L0_240_0 -> exit:out_teleporter_288_240 | OFF failed hits 0 [(False, None)] | ON failed hits 0 [(False, None)] | same | L57 rng [] []
+690 level_89__r11c12 <- in_L87_0_144 -> exit:out_teleporter_160_304 | OFF done hits 0 [(True, 140)] | ON done hits 0 [(True, 140)] | same | L57 rng [] []
+691 level_89__r11c12 <- in_L87_0_144 -> exit:out_teleporter_288_240 | OFF done hits 0 [(True, 5)] | ON done hits 0 [(True, 5)] | same | L57 rng [] []
+same 9 of 11

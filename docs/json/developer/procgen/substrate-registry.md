@@ -50,6 +50,8 @@ Every group after Identity is optional; consumers check for the fields they need
 
 A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, departureExitId, instant })`, which replays a visit's interior and then crosses `departureExitId` itself. Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
 
+An optional `setInstant(on)` is called by the Playback Bot before each `walkTo`, with `true` when the bot is in Instant mode. It is for a controller whose walk is a request to its game, which must know the pace when the request goes out: the mystery controller asks the page's careful reader for one question, in one burst when `on`. The clock commands (`instant()`, `step()`) only follow the walk. No other controller has it.
+
 An optional `perform(target)` acts on the target at once, where `walkTo` may only queue it for the controller's own clock (the text adventure's bridge does that). It also takes `{ kind: 'explore', region }`. A loops Bot block calls `perform` when the controller has it and never calls `play` or `step`.
 
 `walkTo` may return `false` when the controller cannot take the target; the bot then stops on a named `error:` status instead of waiting. A controller can say why in a `lastRefusal` string, which the bot puts in the status. A controller that accepted a target and only later finds it cannot walk it publishes `playback:walkFailed` (`{ substrate, target, reason }`, `procgenCore/playbackEvents.js`) on the event bus, and the bot shows the same status. A controller with something to say about a walk that is still live publishes `playback:walkNote` (`{ substrate, target, note }`, same file). The bot shows the note after its status, and `note: null` clears it. The Seedling controller uses it for the solver mode's *solving…*.
@@ -366,13 +368,13 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `compositeMap` | — | — | — | 7 keys | 7 keys | — | {drawRegion} | — | — | — | {drawRegion} |
+| `compositeMap` | — | — | — | 7 keys | 7 keys | — | 5 keys | — | — | — | {drawRegion} |
 | `compositeMap.artwork` | — | — | — | yes | yes | — | — | — | — | — | — |
-| `compositeMap.displayRegionOf` | — | — | — | fn | fn | — | — | — | — | — | — |
+| `compositeMap.displayRegionOf` | — | — | — | fn | fn | — | fn | — | — | — | — |
 | `compositeMap.drawRegion` | — | — | — | fn | fn | — | fn | — | — | — | fn |
-| `compositeMap.layoutGraph` | — | — | — | fn | fn | — | — | — | — | — | — |
-| `compositeMap.locationTiles` | — | — | — | fn | fn | — | — | — | — | — | — |
-| `compositeMap.regionExtent` | — | — | — | fn | fn | — | — | — | — | — | — |
+| `compositeMap.layoutGraph` | — | — | — | fn | fn | — | fn | — | — | — | — |
+| `compositeMap.locationTiles` | — | — | — | fn | fn | — | fn | — | — | — | — |
+| `compositeMap.regionExtent` | — | — | — | fn | fn | — | fn | — | — | — | — |
 | `compositeMap.remoteLocationTiles` | — | — | — | fn | fn | — | — | — | — | — | — |
 
 **Loop mode**
@@ -458,21 +460,21 @@ Groups are this document's own § headings, matched to a field by the section th
 | `applyPipelineConfig` | — | — | — | fn | — | fn | — | fn | — | fn | — |
 | `emitsSpiralContent` | — | — | — | — | — | yes | — | — | — | — | — |
 | `entranceShuffle` | — | — | — | {atlasIds, loadHooks} | — | — | — | — | — | — | — |
-| `extractZoneRules` | — | fn | — | fn | — | fn | — | — | fn | fn | — |
+| `extractZoneRules` | — | fn | — | fn | — | fn | — | fn | fn | fn | — |
 | `fillerItem` | — | — | — | — | — | — | — | — | Noiz2sa Star | — | — |
 | `getSpiralContent` | — | — | — | — | — | fn | — | — | — | — | — |
 | `onContentEdit` | — | — | — | — | — | fn | — | — | — | — | — |
 | `pipelineConfigFromParams` | — | — | — | fn | — | fn | — | — | — | — | — |
-| `pipelineConfigKeys` | — | — | — | atlasDoc, atlasId | — | 7 items | — | caseDoc, lock | — | 5 items | — |
+| `pipelineConfigKeys` | — | — | — | atlasDoc, atlasId | — | 7 items | — | caseDoc, caseWorld, lock | — | 5 items | — |
 | `recordablePipelineConfig` | — | — | — | — | — | fn | — | fn | — | fn | — |
 | `regionSourceDefault` | — | — | — | — | — | zone | — | — | — | — | — |
 | `restartWarp` | — | — | — | {cite, label, target} | {cite, label, target} | — | — | — | — | — | — |
 | `rulesJsonBlocks` | — | — | — | fn | fn | — | — | — | — | — | — |
 | `spiralContentConfigKey` | — | — | — | — | — | datasetDoc | — | — | — | — | — |
-| `spiralItemCapacity` | — | — | — | — | — | fn | — | — | fn | — | — |
+| `spiralItemCapacity` | — | — | — | — | — | fn | — | fn | fn | — | — |
 | `victoryItem` | — | Victory | Victory | — | — | Victory | — | — | Victory | Victory | — |
 | `zoneConfigFromSlot` | — | — | — | fn | — | fn | — | — | — | — | — |
-| `zoneCount` | — | 5 | — | 4 | — | 30 | — | — | 3 | 1 | — |
+| `zoneCount` | — | 5 | — | 4 | — | 30 | — | 0 | 3 | 1 | — |
 | `zoneOfPayload` | — | — | — | fn | — | fn | — | — | — | — | — |
 | `zoneSourceLabel` | — | — | — | Atlas room | — | — | — | — | Noiz2sa segment | — | — |
 
@@ -524,7 +526,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `generateZoneForSpecs` | — | fn | fn | fn | — | fn | — | fn | fn | — | — |
 | `generateZoneForSpecsGen` | — | fn | fn | — | — | — | — | — | — | — | — |
 | `hostsSurplusExitsNatively` | — | fn | fn | — | — | — | — | — | — | — | — |
-| `libraryItems` | — | 7 keys | 13 keys | — | 3 keys | 48 keys | — | — | {Noiz2sa Star, Victory} | {Victory} | — |
+| `libraryItems` | — | 7 keys | 13 keys | — | 3 keys | 48 keys | — | {} | {Noiz2sa Star, Victory} | {Victory} | — |
 | `ownContentOnly` | — | — | — | — | — | — | — | yes | — | — | — |
 | `prepareSphereGrowth` | — | fn | — | fn | — | — | — | — | — | — | — |
 | `procgenParamsFromPayload` | — | fn | fn | — | fn | — | — | — | — | — | — |
