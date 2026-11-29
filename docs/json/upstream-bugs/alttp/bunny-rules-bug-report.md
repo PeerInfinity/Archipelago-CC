@@ -1,5 +1,7 @@
 # [ALttP] Superbunny path rules always evaluate to True due to missing invocation and late binding bugs
 
+**Live upstream as of `8d0b7201c8`:** yes. `worlds/alttp/Rules.py:1741,1744,1747,1749` (ArchipelagoMW/Archipelago main); the line numbers quoted below are from an older upstream. This report was drafted but never filed: not reported upstream.
+
 ## Explain what the problem encountered is
 
 In `worlds/alttp/Rules.py`, the `set_bunny_rules()` function has two bugs in lines 1735, 1738, 1741, and 1743 that cause superbunny access rules to always evaluate to `True`:

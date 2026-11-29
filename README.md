@@ -8,7 +8,7 @@ The frontend also **generates** worlds. A collection of games act as procedural-
 
 **[Loop mode](./docs/json/features/loops.md)** plays any of these worlds as an incremental game in the style of Idle Loops: player actions spend a pool of mana, the game restarts when it runs out, and XP and some other resources carry over between runs. Every procgen substrate supports it. Every substrate also has a **[Playback Bot](./docs/json/user/modules/playbackBot.md)** that plays a region or the whole world. For Seedling, Bounce and Maze the pipeline checks each region it generates with the same game code the bot plays with, so a generated region is one a player can complete. Combined with Loop mode, the bot turns a substrate into an incremental game, or a fully idle one.
 
-**AI disclosure:** The code and documentation in this repository are predominantly AI-generated, written with [Claude Code](https://claude.ai/code). This applies to the Archipelago-CC project's own work; bundled upstream projects (see Credits) remain the work of their original authors.
+**AI disclosure:** The code and documentation in this repository are predominantly AI-generated, written with [Claude Code](https://claude.ai/code) (the "CC" in Archipelago-CC stands for Claude Code; see [How this project is developed](#how-this-project-is-developed)). This applies to the Archipelago-CC project's own work; bundled upstream projects (see Credits) remain the work of their original authors.
 
 **Live Demos:** [Development Version](https://peerinfinity.github.io/Archipelago-CC/) (includes procedural generation) | [Stable Version](https://peerinfinity.github.io/Archipelago/) (an older snapshot: tracking only)
 
@@ -48,7 +48,7 @@ The JavaScript frontend reads this JSON, connects to an Archipelago server, and 
 
 ## Installation
 
-You can clone the whole repository, or use the **[installer APWorld](https://github.com/PeerInfinity/Archipelago/raw/JSONExport/apworlds/json_tools_installer.apworld)**, which adds an installer tool to the Archipelago Launcher menu. Use it to select which components to download and install into your Archipelago directory. The exporter runs automatically during seed generation via runtime hooks — no modifications to existing Archipelago files are needed. It can install from the stable snapshot or from this development repository.
+You can clone the whole repository, or use the **[installer APWorld](https://github.com/PeerInfinity/Archipelago-CC/raw/main/apworlds/json_tools_installer.apworld)**, which adds an installer tool to the Archipelago Launcher menu. Use it to select which components to download and install into your Archipelago directory. The exporter runs automatically during seed generation via runtime hooks — no modifications to existing Archipelago files are needed. It can install from the stable snapshot or from this development repository.
 
 The installer also has an option to patch world init files so the generator and exporter can run without requiring any ROM files.
 
@@ -63,6 +63,8 @@ For a detailed walkthrough, see the [User Quick Start Guide](./docs/json/user/qu
 - **[User Overview](./docs/json/user/overview.md)** — what this project does and how to use it
 - **[Procedural Generation](./docs/json/developer/procgen/README.md)** — the procgen pipeline, substrates, and playback tooling
 - **[Developer Getting Started](./docs/json/developer/getting-started.md)** and **[System Architecture](./docs/json/developer/architecture.md)**
+- **[Glossary](./docs/GLOSSARY.md)** — the project's several names, its jargon, and the shorthand used in plans and commit messages
+- **[Contributing](./CONTRIBUTING.md)** — how changes land, the submodules, and the paths outside the repository
 
 ## About This Repository
 
@@ -70,7 +72,9 @@ This is the active development repository for the Archipelago JSON Export Tools 
 
 ### Related Repositories
 
-- **[PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago)** (JSONExport branch) - Stable snapshot, periodically updated with current files (no git history). Use this for a clean starting point.
+How they relate: `ArchipelagoMW/Archipelago` (upstream) → `PeerInfinity/Archipelago-CC` (this repository, where development happens) → `PeerInfinity/Archipelago`, branch `JSONExport` (the stable snapshot: older, copied from this repository from time to time, no git history).
+
+- **[PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago)** (JSONExport branch) - Stable snapshot, periodically updated with current files (no git history). An older option: it is behind this repository.
 - **[ArchipelagoMW/Archipelago](https://github.com/ArchipelagoMW/Archipelago)** - The main upstream Archipelago project.
 
 ### Repository Notes
@@ -82,7 +86,7 @@ This is the active development repository for the Archipelago JSON Export Tools 
 
 ### Contributing
 
-**To contribute to this project:** Clone or fork normally. The large file history will increase clone size but won't affect your work.
+**To contribute to this project:** Clone or fork normally, and read [CONTRIBUTING.md](./CONTRIBUTING.md). The large file history will increase clone size but won't affect your work.
 
 **To contribute to upstream Archipelago or maintain your own clean fork:** Do not fork this repository directly. Instead:
 
@@ -91,6 +95,34 @@ This is the active development repository for the Archipelago JSON Export Tools 
 3. Apply the diff files (see [Diff Files](./docs/json/developer/diffs/README.md))
 
 This approach ensures your fork maintains a clean relationship with the upstream Archipelago project.
+
+## How this project is developed
+
+Archipelago-CC is developed with [Claude Code](https://claude.ai/code) sessions, directed by the maintainer. The
+sessions write almost all of the code, tests and documentation, and make the commits; the maintainer is the commit
+author and takes responsibility for them.
+
+- **How work lands on `main`.** Each piece of work is a *slice*: one session on its own branch, in its own git
+  worktree. A planning session reads the slice's report, and a landing session merges the finished slices into a
+  train branch, runs the CI gates at the merged commit, and pushes `main` only when they pass. There are no pull
+  requests; AI sessions land work on `main` directly.
+- **What the maintainer reviews, plainly.** The maintainer sets the goals, makes the rulings that the plans
+  record, and reads the slices' reports, but has read very little of the code line by line. Treat any file here as
+  unreviewed by a person unless a doc says otherwise.
+- **Most testing is automated.** The checks are the JavaScript unit tests (vitest), the in-browser test runner driven
+  by Playwright, the spoiler tests that replay each game's sphere log, and the Python tests, all in CI. Those tests are
+  also what the sessions worked towards, so passing them says less about cases they do not cover. Manual testing
+  has been mostly in the procgen substrates and Seedling.
+- **Is `main` stable?** Every push to `main` has passed its CI gates, and the [Development demo](https://peerinfinity.github.io/Archipelago-CC/)
+  deploys from it. It is still a development line, which changes several times a day, and it is not a release. For a
+  fixed snapshot, use the stable repository ([PeerInfinity/Archipelago](https://github.com/PeerInfinity/Archipelago)),
+  which is older.
+
+The sessions are why the root has a [`CLAUDE.md`](./CLAUDE.md): it is the agents' manual (workflow rules, test
+commands, traps). It is written for the agents, so much of it is session workflow rather than project documentation.
+This README and the [documentation portal](./docs/json/README.md) are the docs for people, and
+[`CONTRIBUTING.md`](./CONTRIBUTING.md) is for contributors. The shorthand used in plans and commit messages is decoded
+in the [glossary](./docs/GLOSSARY.md).
 
 ## Credits
 

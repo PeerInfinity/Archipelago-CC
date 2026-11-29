@@ -1,5 +1,7 @@
 # [ALttP] Bunny Rules Late Binding and Missing Invocation Bugs
 
+**Live upstream as of `8d0b7201c8`:** yes. `worlds/alttp/Rules.py:1741,1744,1747,1749` (ArchipelagoMW/Archipelago main) still appends `lambda state: path_to_access_rule(new_path, entrance) and …` inside the loop. Not reported upstream.
+
 **Status:** Fixed in fork (Jan 2026)
 
 **Files:** `worlds/alttp/Rules.py`

@@ -1,3 +1,9 @@
+**This file is the agents' manual.** It is the instruction file for the Claude Code sessions that develop this
+repository: workflow rules, test commands and the traps they keep hitting. It is written for those sessions, not as
+project documentation. For people, start with the [README](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[glossary](docs/GLOSSARY.md). Paths outside the repository (the maintainer's machine) are listed in CONTRIBUTING.md
+§ *Paths outside this repository*.
+
 # Quick Reference
 
 ## Prerequisites
@@ -42,14 +48,14 @@ source .venv/bin/activate
     until ! pgrep -f "[b]ench.mjs" && ! pgrep -f "checkout -q HEAD"; do sleep 10; done
     ```
     Checking "did I bracket it?" is not enough; the check is "did I bracket **all of them**?"
-  - **⛔ `pkill`/`killall` ARE REFUSED OUTRIGHT — bracketing is not the answer any more.** A `PreToolUse(Bash)` hook (`~/.claude/hooks/block-pattern-kill.sh`) denies every pattern kill, every `xargs … kill`, and any `kill` fed from a `ps`/`pgrep` harvest — brackets included, because a bracketed pattern still matches by pattern. It exists because pattern kills SIGTERMed live Claude sessions twice (seven sessions on 2026-08-11; a live session at rc=143 plus batches of siblings inside 30 ms on 2026-08-16).
+  - **⛔ `pkill`/`killall` ARE REFUSED OUTRIGHT — bracketing is not the answer any more.** A `PreToolUse(Bash)` hook on the maintainer's machine (path: CONTRIBUTING.md § *Paths outside this repository*) denies every pattern kill, every `xargs … kill`, and any `kill` fed from a `ps`/`pgrep` harvest — brackets included, because a bracketed pattern still matches by pattern. It exists because pattern kills SIGTERMed live Claude sessions twice (seven sessions on 2026-08-11; a live session at rc=143 plus batches of siblings inside 30 ms on 2026-08-16).
     **Kill by a PID you can point at instead:**
     ```bash
     p=$(ss -ltnp | grep ":8000" | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2)
     kill "$p"                      # a literal PID: allowed, and it cannot hit a sibling
     ```
     ⛑ The old advice here was *"bracket it, and restart in two commands because a restart one-liner kills itself"* — measured then and true then (plain form → exit **144**, the rest of the line never running). It is now moot: the pattern form does not run at all, and the PID form has no wrapper to SIGTERM, so a restart one-liner is fine again. **What survives is the `pgrep` half above** — that is a miscount, not a kill, and it is still live.
-    If you genuinely have no PID to point at, append `# PATTERN-KILL-OK` to override the guard; if it fired on the word as *text* (an `echo`, a `grep`, a comment, a heredoc) that is a bug in the guard — its regression net is `~/.claude/hooks/test-block-pattern-kill.py`.
+    If you genuinely have no PID to point at, append `# PATTERN-KILL-OK` to override the guard; if it fired on the word as *text* (an `echo`, a `grep`, a comment, a heredoc) that is a bug in the guard — its regression net is the hook's test file (path: CONTRIBUTING.md § *Paths outside this repository*).
   - For a listing, `ps -eo pid,cmd | grep -v eval` and read the output rather than counting it.
 - **Killing a wrapper does NOT kill its children.** `kill <wrapper-pid>` leaves the `sleep`/`node`/`npx` it spawned running (exit **143/144** = the wrapper died, not the job). After any kill: **list** the strays — `pgrep -af "^sleep"`, or `ps -eo pid,ppid,cmd | awk '$2==<wrapper-pid>'` — then **read the PIDs off that output and `kill <pid> <pid>`**. Both listings pass the guard, and so does the whole thing on one line (`pgrep -af "^sleep"; kill 111 222` — measured). ⛔ **Do NOT discharge the "and kill those too" step by piping the listing into `xargs kill` or wrapping it in `$(…)`** — `kill $(pgrep …)`, `pgrep … | xargs kill` and `for p in $(pgrep …); do kill $p; done` are all denied by the guard above, and they are the whole reason it exists: the match set is whatever happened to contain the string, siblings included.
 - **In `rm`/`rmdir`, guard every variable (`"${S:?}"/"${p:?}"`) or use a literal path:** an unguarded variable path stops the session on a permission prompt (Claude Code's built-in check, not a classifier; ⚖ Robert 2026-11-09).
