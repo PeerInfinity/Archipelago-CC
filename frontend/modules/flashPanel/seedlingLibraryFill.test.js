@@ -28,6 +28,7 @@ const { loadRulesSchema } = await import('../procgenCore/jsonSchemaFiles.js');
 const { createAtlasCache, putAtlases } = await import('../procgenCore/atlasCache.js');
 const { createLevelSetCache, levelSetCache } = await import('../procgenCore/levelSetCache.js');
 const { levelSetReferenceOf } = await import('../procgenCore/levelSetReference.js');
+const { referenceOnlyRules } = await import('../procgenCore/levelSetReference.testkit.js');
 const core = await import('../procgenCore/documentLibrary.js');
 const { createMemoryBackend } = await import('../procgenCore/documentLibraryMemory.js');
 const { createLevelSetHolder } = await import('../procgenCore/levelSetLibrary.js');
@@ -62,7 +63,10 @@ function labWorld(set) {
     const session = SA.createSetSession(SA.createSeedlingSetAdapter(DEPS), SA.setRecord(set, emptyOverlay()),
         { base: { kind: 'set', set_id: set.set_id } });
     const out = SA.rulesJsonOf(session, DEPS, { compileRegionAtlas: lab.compileRegionAtlas });
-    return { rules: out.rules, levelSet: SA.downloadSet(session).set, atlas: lab.atlasAtDoor(out.atlas, out.rules) };
+    // ⛓ SC — every row here is about the LIBRARY filling the set, so the rules are an OLD file (the reference only,
+    // `referenceOnlyRules`): a lab rules.json carries its own set since SC1, and that copy is read before the library.
+    return { rules: referenceOnlyRules(out.rules), levelSet: SA.downloadSet(session).set,
+        atlas: lab.atlasAtDoor(out.atlas, out.rules) };
 }
 const withTree = () => {
     const s = structuredClone(VANILLA);
@@ -114,8 +118,12 @@ describe('B5 — the wiring: an EMPTY front, the set in the library, both runtim
         it(`${transport}: the library fills the front before the read, and v1's OWN rooms are delivered (room 10's tree)`, async () => {
             const { lib } = await labSaved(V1, V2);
             const h = host(V1);
-            const r = await load(V1, transport, { ...h, library: async () => lib });
+            const logs = [];
+            const r = await load(V1, transport, { ...h, library: async () => lib, log: (m) => logs.push(m) });
             expect(r.eligibility).toMatchObject({ eligible: true, arm: 'atlas' });
+            // ⛓ SC (js-25 (a)) — the fill's SOURCE is the library, never the rules' own copy (these rules carry none)
+            expect(logs.some((m) => /the document library filled level set/.test(m))).toBe(true);
+            expect(logs.some((m) => /the rules' own copy/.test(m))).toBe(false);
             expect(r.set.set_id).toBe(V1.levelSet.set_id);
             expect(hasTree(roomOf(r.set, 10))).toBe(true);
             expect(treeCount(roomOf(r.set, 10))).toBe(treeCount(roomOf(V1.levelSet, 10)));

@@ -96,6 +96,7 @@ import { SeedlingLevelSetDelivery } from './seedlingLevelSetDelivery.js';
 // `atlases`): this module is reached through a computed URL, so in the bundled build these imports are a SECOND,
 // empty instance. They are only the defaults for a direct (node) caller.
 import { levelSetCache as sharedLevelSetCache } from '../procgenCore/levelSetCache.js';
+import { carriedAtlasOf } from '../procgenCore/carriedAtlas.js';
 import { ensureHeld, heldLevelSetOf, levelSetRefOf } from '../procgenCore/levelSetReference.js';
 import { atlasCache as sharedAtlasCache } from '../procgenCore/atlasCache.js';
 import { ATLAS_DIR, atlasIndexPath, atlasPathInIndex, mapDocumentPath, regionAtlasOf } from './mapDocumentPath.js';
@@ -954,8 +955,8 @@ export async function loadSeedlingRandomizer({
     const namedSet = library ? levelSetRefOf(rawRules, playerId) : null;
     if (namedSet) {
         const filled = await ensureHeld(levelSets, namedSet, { library });
-        if (filled.source === 'library') {
-            log(`[ap placement] the document library ${filled.status === 'held' ? 'filled' : `answered ${filled.status} for`} `
+        if (filled.source !== 'front') {
+            log(`[ap placement] ${filled.source === 'rules' ? 'the rules\' own copy' : 'the document library'} ${filled.status === 'held' ? 'filled' : `answered ${filled.status} for`} `
                 + `level set ${namedSet.set_id}${filled.why ? ` — ${filled.why}` : ''}`, filled.status === 'held' ? undefined : 'warn');
         }
         if (typeof isCurrent === 'function' && !isCurrent()) {
@@ -1390,14 +1391,19 @@ export async function loadSeedlingAtlas({
         const index = await fetchJson(url(atlasIndexPath()));
         const rel = atlasPathInIndex(index, atlasId);
         // ⛓ S4 — a HELD set's atlas is not served: it came in the same bundle, and the host cached it.
-        const cached = !rel && heldSet ? atlases.get(atlasId) : null;
+        // ⛓ SC — …or the rules carry it (`region_atlas[p].atlas_document`, checked by its own stamp): read on a cache
+        //   MISS only, never written into the cache.
+        const inCache = !rel && heldSet ? atlases.get(atlasId) : null;
+        const carried = !rel && heldSet && !inCache ? carriedAtlasOf(rawRules, playerId) : null;
+        const cached = inCache ?? carried?.atlas ?? null;
         if (!rel && !cached) {
             return refuse(`atlas: the atlas index lists no atlas ${JSON.stringify(atlasId)} — `
                 + 'the rules name a region atlas this page does not serve'
-                + (heldSet ? ', and the host holds no atlas under that id' : ''));
+                + (heldSet ? ', and the host holds no atlas under that id' : '')
+                + (carried && carried.why !== 'no-document' ? ` (the rules' own copy is refused: ${carried.why})` : ''));
         }
         if (cached) {
-            atlasUrl = `atlasCache:${atlasId}`;
+            atlasUrl = inCache ? `atlasCache:${atlasId}` : `rules:${atlasId}`;
             atlasDoc = cached;
         } else {
             atlasUrl = url(rel);

@@ -24,7 +24,8 @@ import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { SEEDLING_ATLAS_GAME as MAZE_LAB_SEEDLING_GAME } from '../mazeRoom/mazeSetLab.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
 import { loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
-import { levelSetContentHash, levelSetReferenceOf } from '../procgenCore/levelSetReference.js';
+import { carriedAtlasOf } from '../procgenCore/carriedAtlas.js';
+import { carriedLevelSetVerdict, levelSetContentHash, levelSetReferenceOf } from '../procgenCore/levelSetReference.js';
 import { FLASH_PANEL_WIRING, compileRegionAtlas, substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import { TILE_SIZE } from './levelWorld.js';
@@ -118,6 +119,9 @@ describe('⛓⛓⛓ the page\'s deps over the vanilla 116: Seedling rooms, its o
             atlas_id: VAN.id, game: SEEDLING_ATLAS_GAME, map_document: WATCH_SET_ATLAS.mapDocument,
             // ⛓ S3: the set the rooms came from, beside the stamp (its own describe block below)
             level_set: levelSetReferenceOf(downloadSet(VAN.session).set),
+            // ⛓ SC: …and the set ITSELF and the stamped atlas, so the rules alone play (the describe block below)
+            level_set_document: downloadSet(VAN.session).set,
+            atlas_document: VAN.lab.atlasAtDoor(VAN.rep.atlas, VAN.rep.rules),
         });
         expect(VAN.id).toMatch(new RegExp(`^${LAB_SET_ATLAS_BASE}-[0-9a-f]{8}$`));
         const refs = new Set(Object.values(VAN.rep.rules.preset_sidecars['1']).map((r) => r.playable_payload.atlas_ref));
@@ -213,9 +217,9 @@ describe('⛓⛓⛓ S3 — the rules name the SET the rooms came from: `region_a
     it('the same set twice → the same reference', () => {
         expect(reportFor(structuredClone(VANILLA_SET)).rep.rules.region_atlas['1'].level_set).toEqual(ROWS[0].ref);
     });
-    it('the only addition to `region_atlas[1]` is `level_set`; the rules validate against rules.schema.json', () => {
+    it('the only additions to `region_atlas[1]` are `level_set` and (SC) `level_set_document` + `atlas_document`; the rules validate against rules.schema.json', () => {
         for (const { name, r } of ROWS) {
-            const { level_set: _ls, ...rest } = r.rep.rules.region_atlas['1'];
+            const { level_set: _ls, level_set_document: _doc, atlas_document: _atlas, ...rest } = r.rep.rules.region_atlas['1'];
             expect(Object.keys(rest).sort(), name).toEqual(['atlas_id', 'game', 'map_document']);
             expect(rulesJsonSchemaErrors(r.rep.rules, DEPS.rulesSchema), name).toEqual([]);
         }
@@ -225,6 +229,50 @@ describe('⛓⛓⛓ S3 — the rules name the SET the rooms came from: `region_a
         const out = lab.compileRegionAtlas(VAN.rep.atlas, { mapDoc: { levels: roomsOfSet(VANILLA_SET, parseOelLevel) } });
         expect(out.rules.region_atlas['1'].atlas_id).toBe(VAN.id);
         expect(out.rules.region_atlas['1']).not.toHaveProperty('level_set');
+        expect(out.rules.region_atlas['1']).not.toHaveProperty('level_set_document');
+        expect(out.rules.region_atlas['1']).not.toHaveProperty('atlas_document');
+    });
+});
+
+/**
+ * ⛓⛓⛓ SC (the self-contained lab set) — **THE RULES CARRY THE SET, AT EVERY DOOR, THROUGH ONE FUNCTION.**
+ * The four doors that write lab rules — the rules.json download, the bundle's `rules` member, door A (the APWorld
+ * Editor hand-over) and the library's numbered version — all take `rep.rules` from the lab compile
+ * (`setEditorView.js`'s doors read `reportOf`; the library's `librarySaveOf` calls `reportOf` itself), and that compile
+ * writes `levelSetSlotFieldsOf(set)`. ⛔ MUTANT: the compile writes the reference only → every row reds; the library
+ * writer built its own rules → the library row reds.
+ */
+describe('⛓⛓⛓ SC — `region_atlas[1].level_set_document` is the set the bundle carries, at every door', () => {
+    it('every case carries the stamped set itself, and it passes the reference\'s check', () => {
+        const rows = [['vanilla', () => VANILLA_SET], ['one tile', withTile], ['one tree', withTree]].map(([name, make]) => {
+            const r = reportFor(make());
+            return { name, r, ref: r.rep.rules.region_atlas['1'].level_set, member: downloadSet(r.session).set };
+        });
+        for (const { name, r, ref, member } of rows) {
+            const doc = r.rep.rules.region_atlas['1'].level_set_document;
+            expect(doc, name).toEqual(member);
+            expect(levelSetContentHash(doc), name).toBe(ref.content_hash);
+            expect(carriedLevelSetVerdict({ ...ref, document: doc }), name).toMatchObject({ status: 'held' });
+            // …and the stamped atlas the rules were compiled from: the bundle's region-atlas member
+            expect(r.rep.rules.region_atlas['1'].atlas_document, name).toEqual(r.lab.atlasAtDoor(r.rep.atlas, r.rep.rules));
+            expect(carriedAtlasOf(r.rep.rules, '1').why, name).toBe('embedded');
+        }
+    });
+    it('the body is a COPY: editing the rules\' body changes neither the session nor the download', () => {
+        const r = reportFor(structuredClone(VANILLA_SET));
+        r.rep.rules.region_atlas['1'].level_set_document.rooms[0].name = 'edited';
+        expect(downloadSet(r.session).set.rooms[0].name).not.toBe('edited');
+    });
+    it('the library\'s numbered version carries the SAME body in its rules member (one writer)', async () => {
+        const { librarySaveOf, membersContextOf } = await import('./watchLibraryMembers.js');
+        const { loadAtlasSchema } = await import('../procgenCore/jsonSchemaFiles.js');
+        const ctx = membersContextOf({ rulesSchema: DEPS.rulesSchema, atlasSchema: loadAtlasSchema() });
+        const plan = librarySaveOf(VAN.session.record(), 'version', ctx);
+        const rules = plan.members.find((m) => m.role === 'rules')?.doc;
+        expect(rules?.region_atlas?.['1']?.level_set_document).toEqual(downloadSet(VAN.session).set);
+        expect(rules?.region_atlas?.['1']?.level_set_document).toEqual(VAN.rep.rules.region_atlas['1'].level_set_document);
+        expect(rules?.region_atlas?.['1']?.atlas_document).toEqual(VAN.rep.rules.region_atlas['1'].atlas_document);
+        expect(plan.members.find((m) => m.role === 'atlas')?.doc).toEqual(rules?.region_atlas?.['1']?.atlas_document);
     });
 });
 
