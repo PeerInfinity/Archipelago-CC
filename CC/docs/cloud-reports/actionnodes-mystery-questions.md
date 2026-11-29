@@ -228,6 +228,30 @@ None. `action-nodes-compile --check`: 3/3 byte-identical. The Same Monday spoile
   `tests/`, `procgenCore/`, `packStructure/` and `eventKinds.test.js`: 133 files, 3774 tests, green.
 - No walk moved, so there are no screenshots. The glue's stop change runs at the walk's end, and the walk passed.
 
-## 11. CI at the tip
+## 11. CI
 
-(Filled in at the final tip, after the one merge of main ⊇ AN-MYST-2.)
+**At the code commit `a1fa7aec0e`** (the planner's ruling: the rates and feature-checks run here, since the merge SHA
+may be hours away and a rate is a property of the code):
+
+| Gate | SHA | Run | Result |
+|---|---|---|---|
+| JavaScript Unit Tests (JSUT) | `a1fa7aec0e` | 46204421861 (push) | success |
+| Python unit tests (ut) | `c58364a01f` (report .md only) | 46204682700 (push) | success (the a1fa run 46204421719 was cancelled by that push) |
+| Test templates (TT) | `a1fa7aec0e` | 46204540351 | success, every job (playback-bot included, so `mystery-playback-bot-loop-mode` was green in it) |
+| feature-checks (manual) | `a1fa7aec0e` | 46204665319 | success |
+| ×8 `an-mystery-question-by-page` | `a1fa7aec0e` | 46204657788 (job 141164450599) | **Rate: 8/8** |
+| ×8 `an-mystery-solve-failed-ends-run` | `a1fa7aec0e` | 46204659718 (job 141164457355) | **Rate: 8/8** |
+| ×8 `an-mystery-goal-by-page` | `a1fa7aec0e` | 46204662385 (job 141164465585) | **Rate: 8/8** |
+
+**Headroom** (`check-batch-headroom.js` in the TT jobs, against the median of 3 main TT runs 46204467142 @`bebfa0249f`,
+46197238748 @`5d3e3f288c` and 46182763139 @`4abdde5449`):
+
+| Batch | Tip | Main (3 runs) | Median | Line |
+|---|---|---|---|---|
+| fast | 54% | 57 / 56 / 57 | 57% | 60% |
+| bundled fast | 53% | 57 / 56 / 57 | 57% | 60% |
+| playback-bot | 39% | 42 / 39 / 41 | 41% | 60% |
+
+The two new rows are in playback-bot; it is within main's own spread.
+
+**At the final tip** (after the one merge of main ⊇ AN-MYST-2): pending.
