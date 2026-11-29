@@ -490,7 +490,8 @@ export function liveOverlaysFor(session) {
  */
 export function foldRoundTrip(session, levelSource) {
     const tape = session.fold();
-    const collected = collectRun(tape, levelSource);
+    // ⛓ P2 BUILD THREAD — the fold replays on the build the session models (the JS runtime's: p4g, by its pin).
+    const collected = collectRun(tape, levelSource, { capabilities: session.capabilities ?? null });
     const { frames } = collected;
     const mismatches = [];
 

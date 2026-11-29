@@ -8,14 +8,21 @@
  *
  * The model reads its build only at construction (`createLevelRun({capabilities})` → `declaresBossDraws`; no tape field
  * can switch it), so a JS runtime whose every construction receives p4g's list IS the p4g model. These rows spy on that
- * one construction (`tapeRunner.createRunForStaging`) and hold:
+ * one construction (`levelRun.createLevelRun`) and hold:
  *   1. the premise: the default is p4h (otherwise the pin proves nothing);
  *   2. a tape played through the JS runtime builds only p4g runs, and its shadow (by default the session's build)
  *      reproduces the live run;
- *   3. a solver walk: every request carries p4g's list (a copy), and every shadow and fork the solve builds is p4g's.
+ *   3. a solver walk: every request carries p4g's list (a copy), and every shadow and fork the solve builds is p4g's;
+ *   4. THE REPLAY FACES — a session's fold round trip (`watchManual.foldRoundTrip` → `watchOverlays.collectRun` →
+ *      `tapeRunner.createTapeStepper`) replays on the session's build, `collectRun` forwards a named build untouched
+ *      (none → null), and `jsRuntimeSequence.walkChainModel` (the JS model's sequence, compared with the core's frame)
+ *      stages window 0 for the core's build, p4g.
  * MUTANTS (measured when this file was written): with the pin's `capabilities: P4G_CAPABILITIES` removed from
  * jsRuntimeCore, rows 2 and 3 go red (the session, its requests and the worker's runs are built for the default);
- * with only the request's stamp removed (`createRuntimeSolver.start`), row 3 goes red (the worker's shadow and forks).
+ * with only the request's stamp removed (`createRuntimeSolver.start`), row 3 goes red (the worker's shadow and forks);
+ * with `foldRoundTrip`'s `capabilities` removed, the fold row goes red; with `createTapeStepper`'s or `collectRun`'s
+ * forwarding removed, the fold, forwarding and walkChainModel rows go red; with `walkChainModel`'s default made null,
+ * its row goes red.
  *
  * ⛓ COUPLED: `scripts/procgen/probe-seedling-js-vs-wasm-tape.mjs` compares this runtime against the p4g wasm build
  * (`--build=`'s default) for this pin. Move the two together.
@@ -26,13 +33,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const seen = vi.hoisted(() => ({ caps: [] }));
-vi.mock('./tapeRunner.js', async (importOriginal) => {
+/**
+ * The spy sits on `levelRun.createLevelRun`, the one construction every run goes through. (`tapeRunner`'s own
+ * stepper calls `createRunForStaging` inside its module, where a module mock cannot see it.)
+ */
+vi.mock('./levelRun.js', async (importOriginal) => {
     const m = await importOriginal();
     return {
         ...m,
-        createRunForStaging: (staging, levelSource, opts) => {
+        createLevelRun: (opts, ...rest) => {
             seen.caps.push(opts?.capabilities ?? null);
-            return m.createRunForStaging(staging, levelSource, opts);
+            return m.createLevelRun(opts, ...rest);
         },
     };
 });
@@ -43,6 +54,10 @@ vi.mock('./solverBot.js', async (importOriginal) => {
 });
 
 import { createJsRuntime } from './jsRuntimeCore.js';
+import { createManualSession, foldRoundTrip, heldFromCodes } from './watchManual.js';
+import { stagingFromTape } from './tapeRunner.js';
+import { collectRun } from './watchOverlays.js';
+import { walkChainModel } from './jsRuntimeSequence.js';
 import { WALK_STATES } from './jsRuntimeWalker.js';
 import { createInPlaceSolveService, replayShadow, runDigest } from './jsRuntimeSolver.js';
 import { gameVisibleTape, parseTape } from './tapeFormat.js';
@@ -119,5 +134,36 @@ describe('a solver walk on the JS runtime: the requests and the worker\'s runs a
         const solveCaps = seen.caps.slice(before);
         expect(solveCaps.length).toBeGreaterThanOrEqual(2);          // the worker's shadow + at least the forced fork
         expect(solveCaps).toEqual(solveCaps.map(() => P4G));
+    });
+});
+
+describe('THE REPLAY FACES — a fold, collectRun and the JS model\'s sequence replay on the named build', () => {
+    const OWL = () => readJson('frontend/modules/seedlingDemo/fixtures/tapes/r6-owl-kill.json');
+    it('a p4g session\'s fold round trip replays on p4g (every construction), and is faithful', () => {
+        const staging = stagingFromTape(parseTape(readFileSync(join(ROOT, 'frontend/modules/seedlingDemo/fixtures/tapes/r8-solve-4.json'), 'utf8')));
+        const s = createManualSession({ levelSource: SRC, staging, name: 'm', capabilities: P4G });
+        for (const [codes, ticks] of [[['ArrowRight'], 30], [['ArrowLeft', 'ArrowUp'], 20], [[], 10]]) {
+            for (let i = 0; i < ticks; i += 1) s.step(heldFromCodes(codes));
+        }
+        seen.caps.length = 0;
+        const trip = foldRoundTrip(s, SRC);
+        expect(trip.mismatches).toEqual([]);
+        expect(trip.faithful).toBe(true);
+        expect(seen.caps.length).toBeGreaterThan(0);
+        expect(seen.caps).toEqual(seen.caps.map(() => P4G));
+    });
+    it('collectRun forwards a named build untouched to the run it stages; none stays null (the default)', () => {
+        collectRun(OWL(), SRC, { capabilities: P4G });
+        expect(seen.caps).toEqual([P4G]);
+        seen.caps.length = 0;
+        collectRun(OWL(), SRC);
+        expect(seen.caps).toEqual([null]);
+    });
+    it('walkChainModel stages window 0 for the JS core\'s build (p4g), unless told otherwise', () => {
+        walkChainModel([OWL()], SRC);
+        expect(seen.caps).toEqual([P4G]);
+        seen.caps.length = 0;
+        walkChainModel([OWL()], SRC, { capabilities: null });
+        expect(seen.caps).toEqual([null]);
     });
 });

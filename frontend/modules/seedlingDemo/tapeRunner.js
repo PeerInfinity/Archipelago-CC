@@ -525,6 +525,11 @@ export function createTapeStepper(tape, opts = {}) {
          * refuses by name when the declared block is not the live world's.
          */
         run: resumeRun = null,
+        /**
+         * ⛓ P2 BUILD THREAD — the build the staged run models (`createRunForStaging`'s `capabilities`; null = the
+         * default build's). An `opts` field like `run`: no tape field can switch it. A resume `run` keeps its own.
+         */
+        capabilities = null,
     } = opts;
 
     if (!t.noclip && !levelSource && !resumeRun) {
@@ -542,7 +547,7 @@ export function createTapeStepper(tape, opts = {}) {
     // slice 1) so the solver's own callers reach the same one. A parsed tape
     // IS a staging block plus inputs, so it is passed straight through.
     const run = resumeRun
-        ?? (levelSource ? createRunForStaging(t, levelSource, { scratchPersistence }) : null);
+        ?? (levelSource ? createRunForStaging(t, levelSource, { scratchPersistence, capabilities }) : null);
     if (cameraWitness) {
         if (!run) throw new Error('runTape: a cameraWitness needs a run (pass a levelSource)');
         run.witnessCamera(cameraWitness);
