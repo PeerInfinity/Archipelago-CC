@@ -154,7 +154,7 @@ async function main() {
     }
     if (SCREEN_ONLY) return;
 
-    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${PAGE}`);
         process.exit(0);

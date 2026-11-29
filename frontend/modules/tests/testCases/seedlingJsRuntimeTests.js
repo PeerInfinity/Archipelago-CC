@@ -3539,11 +3539,11 @@ for (const [id, name, fn, description] of [
  */
 registerTest({
     id: 'seedling-wasm-runtime-p4h-model-build',
-    name: 'Seedling wasm: the panel tells the model which build runs (p4h: boss draws; the default: none)',
-    description: 'seedling-p4h-capability-plumbing: the atlas preset booted on the p4h candidate (its flash_panel.wasm '
-        + 'rewritten) and then on the manifest\'s default; each time the surface\'s modelCapabilities is the build\'s '
+    name: 'Seedling wasm: the panel tells the model which build runs (p4h: boss draws; the p4g control: none)',
+    description: 'seedling-p4h-capability-plumbing: the atlas preset booted on p4h (the default since P2; its flash_panel.wasm '
+        + 'rewritten) and then on the p4g control; each time the surface\'s modelCapabilities is the build\'s '
         + 'manifest row and the controller\'s wasm playback engine answers modelBuild() = that list with bossDraws true on '
-        + 'p4h, false on the default.',
+        + 'p4h, false on p4g.',
     testFunction: seedlingWasmP4hModelBuild,
     category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-model-build'),
     enabled: false, // off by default — runs only in the test-substrates mode
@@ -6028,19 +6028,21 @@ for (const [id, fn, rt, what] of [
     });
 }
 
-// ── seedling-p4h-beside: THE p4h CANDIDATE, SMOKED BESIDE THE DEFAULT ─────────────────────────────────────────────
+// ── seedling-p4h-beside: THE p4h BUILD (the DEFAULT since P2), SMOKED BESIDE p4g ─────────────────────────────────────────────
 
 /**
- * ⛓ seedling-p4h-beside (P1, ⚖ Robert 2026-11-22) — the p4h build is pinned as a non-default `candidate`; p4g stays
- * the default, and every row that runs by default runs on p4g. This ONE row drives the candidate: its standalone page
- * boots, `botStatus` reads, `botActivators()` answers its shape, and ONE committed tape outside L57/L112 (the boss
- * draws are p4h's only gameplay change) drains IDENTICALLY on p4h and on the manifest's default.
+ * ⛓ seedling-p4h-beside (P1, ⚖ Robert 2026-11-22) pinned the p4h build as a non-default `candidate` beside p4g.
+ * ⛓ P2 (the p4g → p4h default move, 2026-11-29): p4h IS the manifest's `role: "default"` and p4g is a `control`.
+ * This row keeps its id and drives both: the p4h standalone page boots, `botStatus` reads, `botActivators()` answers
+ * its shape, and ONE committed tape outside L57/L112 (the boss draws are p4h's only gameplay change there) drains
+ * IDENTICALLY on p4h and on p4g.
  *
- * ⛓ THIS LINE IS THE PIN (`check-seedling-wasm-pins.mjs`: a build is pinned iff a tracked file names it). The A/B
- * partner is not named: it is the manifest's `role: "default"` entry, read at run time.
+ * ⛓ THESE LINES ARE THE PINS (`check-seedling-wasm-pins.mjs`: a build is pinned iff a tracked file names it).
  */
 const P4H_CANDIDATE_PAGE = './modules/flashPanel/wasm/seedling_bot_ap_p4h/game.html';
 const P4H_CANDIDATE_BUILD = P4H_CANDIDATE_PAGE.split('/').at(-2);
+/** The A/B partner: p4g, the previous default (a `control` since P2), the build without the six p4h words. */
+const P4G_CONTROL_BUILD = 'seedling_bot_ap_p4g';
 const P4H_SMOKE_TAPE = './modules/seedlingDemo/fixtures/tapes/r9-l6-sword-dash-hit.json';
 
 /** One standalone wasm page: boot it, ▶ Start, run `tapeText`, and return what it read. The frame is removed after. */
@@ -6084,9 +6086,9 @@ async function seedlingWasmP4hCandidateSmoke(tc) {
     const t0 = performance.now();
     const manifest = await (await fetch('./modules/flashPanel/wasm/builds.json', { cache: 'no-store' })).json();
     const candidate = manifest.builds.find((b) => b.name === P4H_CANDIDATE_BUILD) ?? null;
-    const def = manifest.builds.find((b) => b.role === 'default') ?? null;
-    tc.assertEqual('the manifest pins the p4h build as a non-default candidate', 'candidate', candidate?.role ?? null);
-    tc.assertEqual('the default is another build (p4g stays the default)', true, !!def && def.name !== P4H_CANDIDATE_BUILD);
+    const def = manifest.builds.find((b) => b.name === P4G_CONTROL_BUILD) ?? null;
+    tc.assertEqual('the manifest names the p4h build its default (P2)', 'default', candidate?.role ?? null);
+    tc.assertEqual('p4g is pinned as a control (the A/B partner)', 'control', def?.role ?? null);
     if (!candidate || !def) return tc.getOverallResult();
     const tapeText = await (await fetch(P4H_SMOKE_TAPE, { cache: 'no-store' })).text();
     const tape = JSON.parse(tapeText);
@@ -6105,12 +6107,12 @@ async function seedlingWasmP4hCandidateSmoke(tc) {
     const g = await runTapeOnWasmBuild(tc, def.name, tapeText);
     tc.reportCondition(`[${def.name}] boots and runs the same tape`, !!g);
     if (!g) return tc.getOverallResult();
-    tc.assertEqual(`[${def.name}] (the default) declares no botActivators`, false, g.hasActivators);
+    tc.assertEqual(`[${def.name}] (the control) declares no botActivators`, false, g.hasActivators);
     tc.assertEqual(`[${def.name}] the tape finished with no error`, 'true/', `${g.end?.finished}/${g.end?.error ?? ''}`);
     const same = typeof h.drain === 'string' && h.drain.length > 0 && h.drain === g.drain;
     if (!same) {
         tc.log(`A/B drains differ: ${P4H_CANDIDATE_BUILD} ${h.drain?.length ?? null} chars, ${def.name} ${g.drain?.length ?? null}; `
-            + `p4h ${String(h.drain).slice(0, 300)} … default ${String(g.drain).slice(0, 300)}`, 'error');
+            + `p4h ${String(h.drain).slice(0, 300)} … p4g ${String(g.drain).slice(0, 300)}`, 'error');
     }
     tc.assertEqual(`A/B: ${tape.name} (L${tape.boot.level}, ${tape.tick_count} ticks) drains IDENTICALLY on ${P4H_CANDIDATE_BUILD} and ${def.name}`,
         true, same);
@@ -6130,7 +6132,7 @@ async function seedlingWasmP4hCandidateSmoke(tc) {
         `true/${elapsed(g)}`, `${Number.isFinite(elapsed(h))}/${elapsed(h)}`);
     tc.log(`tape clock: ${P4H_CANDIDATE_BUILD} save.time ${h.latchedTime} − armed_at ${h.end?.arm?.armed_at} = ${elapsed(h)}; `
         + `${def.name} save.time ${g.latchedTime} − armed_at ${g.end?.arm?.armed_at} = ${elapsed(g)}`);
-    tc.log(`p4h candidate smoke: ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    tc.log(`p4h smoke (default vs the p4g control): ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     return tc.getOverallResult();
 }
 
@@ -6182,23 +6184,25 @@ async function p4hModelBuildArm(tc, manifest, buildName) {
 
 async function seedlingWasmP4hModelBuild(tc) {
     const manifest = await (await fetch('./modules/flashPanel/wasm/builds.json', { cache: 'no-store' })).json();
-    const def = manifest.builds.find((b) => b.role === 'default') ?? null;
-    tc.assertEqual('the default is another build (p4g stays the default)', true, !!def && def.name !== P4H_MODEL_BUILD);
+    // ⛓ P2 (the p4g → p4h default move): p4h IS the default; the no-bossdraws arm is p4g, a `control`, by name.
+    const def = manifest.builds.find((b) => b.name === 'seedling_bot_ap_p4g') ?? null;
+    tc.assertEqual('p4h is the default and p4g a control (P2)', 'default/control',
+        `${manifest.builds.find((b) => b.name === P4H_MODEL_BUILD)?.role}/${def?.role}`);
     if (!def) return tc.getOverallResult();
     return withRuntimeRestored(tc, async () => {
         const h = await p4hModelBuildArm(tc, manifest, P4H_MODEL_BUILD);
         tc.assertEqual(`[${P4H_MODEL_BUILD}] the model answers declaresBossDraws === true`, true, h?.bossDraws ?? null);
         const g = await p4hModelBuildArm(tc, manifest, def.name);
-        tc.assertEqual(`[${def.name}] (the default) the model answers declaresBossDraws === false`, false, g?.bossDraws ?? null);
+        tc.assertEqual(`[${def.name}] (the control) the model answers declaresBossDraws === false`, false, g?.bossDraws ?? null);
     });
 }
 
 registerTest({
     id: 'seedling-wasm-runtime-p4h-candidate-smoke',
-    name: 'Seedling wasm: the p4h candidate boots, reads, answers botActivators, and drains a tape as the default does',
-    description: 'seedling-p4h-beside: the candidate build seedling_bot_ap_p4h (pinned beside the default p4g) on its '
+    name: 'Seedling wasm: the p4h default boots, reads, answers botActivators, and drains a tape as the p4g control does',
+    description: 'seedling-p4h-beside (+ P2, p4h the default): seedling_bot_ap_p4h on its '
         + 'standalone page — ▶ Start, botStatus parses, botActivators() answers {tick, activators, chests}; then one '
-        + 'committed tape outside L57/L112 (r9-l6-sword-dash-hit) runs on it and on the manifest\'s default, and the two '
+        + 'committed tape outside L57/L112 (r9-l6-sword-dash-hit) runs on it and on the p4g control, and the two '
         + 'botDrain streams are byte-identical.',
     testFunction: seedlingWasmP4hCandidateSmoke,
     category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-candidate-smoke'),

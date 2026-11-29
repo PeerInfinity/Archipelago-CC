@@ -1,5 +1,6 @@
 /**
- * seedling-p4h-beside — the JS side of pinning the p4h build beside the default p4g: the six capability words, the
+ * seedling-p4h-beside — the JS side of pinning the p4h build beside p4g (p4h is the default since P2, the p4g → p4h
+ * default move; p4g is a `control`): the six capability words, the
  * AP chest roster (the chest readers), the fold's `secondaries` (emitted only for a build declaring them), and the
  * JS runtime's `botActivators` stub.
  */
@@ -21,6 +22,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const MANIFEST = JSON.parse(readFileSync(join(ROOT, 'frontend/modules/flashPanel/wasm/builds.json'), 'utf8'));
 const capsOf = (name) => MANIFEST.builds.find((b) => b.name === name)?.capabilities ?? [];
 const DEFAULT = MANIFEST.builds.find((b) => b.role === 'default');
+/** p4g — the previous default, a `control` since P2: the build without the six words (and what the JS runtime models). */
+const P4G_ROW = MANIFEST.builds.find((b) => b.name === 'seedling_bot_ap_p4g');
 
 describe('the six p4h capability words', () => {
     it('are in the declared vocabulary, spelled as the manifest spells them', () => {
@@ -32,9 +35,11 @@ describe('the six p4h capability words', () => {
         }
     });
 
-    it('the default declares none of them, and the JS runtime declares none of them', () => {
+    it('the default (p4h since P2) declares all six; the control p4g and the JS runtime declare none of them', () => {
         const six = ['secondaries', 'apchest', 'activators', 'checkpoint', 'bossdraws', 'sosave'];
-        expect(DEFAULT.capabilities.filter((c) => six.includes(c))).toEqual([]);
+        expect([DEFAULT.name, P4G_ROW.role]).toEqual(['seedling_bot_ap_p4h', 'control']);
+        expect(DEFAULT.capabilities.filter((c) => six.includes(c))).toEqual(six);
+        expect(P4G_ROW.capabilities.filter((c) => six.includes(c))).toEqual([]);
         expect(jsRuntimeCapabilities().filter((c) => six.includes(c))).toEqual([]);
     });
 });
@@ -73,9 +78,9 @@ describe('the AP chest roster (the chest readers)', () => {
         expect(readActivatorsFor({ botActivators: () => { throw new Error('x'); } }, P4H)).toBeNull();
     });
 
-    it('the pinned manifest: p4h declares `apchest`, the default does not', () => {
+    it('the pinned manifest: p4h declares `apchest`, the control p4g does not', () => {
         expect(capsOf('seedling_bot_ap_p4h')).toContain('apchest');
-        expect(DEFAULT.capabilities).not.toContain('apchest');
+        expect(P4G_ROW.capabilities).not.toContain('apchest');
     });
 });
 
@@ -99,9 +104,9 @@ describe('the fold\'s `secondaries` — emitted only for a build declaring them'
             .toBe(staging);
     });
 
-    it('`secondariesCapableOf` reads the manifest: p4h yes, the default no, unread no', () => {
+    it('`secondariesCapableOf` reads the manifest: p4h yes, the control p4g no, unread no', () => {
         expect(secondariesCapableOf(MANIFEST, '../flashPanel/wasm/seedling_bot_ap_p4h/game.html')).toBe(true);
-        expect(secondariesCapableOf(MANIFEST, `../flashPanel/wasm/${DEFAULT.name}/game.html`)).toBe(false);
+        expect(secondariesCapableOf(MANIFEST, `../flashPanel/wasm/${P4G_ROW.name}/game.html`)).toBe(false);
         expect(secondariesCapableOf(null, '../flashPanel/wasm/seedling_bot_ap_p4h/game.html')).toBe(false);
     });
 });
