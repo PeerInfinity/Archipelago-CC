@@ -84,7 +84,7 @@ function takePageSaves() {
 }
 
 /** What the page was asked: every question in the log, each once, all in one burst or none; and it said done to each. */
-function reportAsked(testController, seen, sphereLocations, rulesJson, { instant }) {
+async function reportAsked(testController, seen, sphereLocations, rulesJson, { instant }) {
     testController.reportCondition('the bot\'s walk opened the Mystery Game panel', panelIsOpen());
     const sidecar = Object.values(rulesJson.preset_sidecars['1']).find((sc) => sc?.substrate === SUBSTRATE);
     const wanted = Object.entries(sidecar.playable_payload.ap_locations).filter(([, name]) => sphereLocations.includes(name)).map(([q]) => q).sort();
@@ -94,9 +94,16 @@ function reportAsked(testController, seen, sphereLocations, rulesJson, { instant
         asked.length > 0 && asked.every((a) => (a.instant === true) === instant));
     // The page sends a question solved BEFORE it says done, and the bot goes on at the check: a request it then
     // stops (its last, when the world is finished) gets no done. Every other one does.
-    const stoppedByBot = new Set(seen.asks.filter((a) => a.stop).map((a) => a.question));
-    const done = new Set(seen.statuses.filter((st) => st.state === 'done').map((st) => st.question));
-    const owed = wanted.filter((q) => !done.has(q) && !stoppedByBot.has(q));
+    const owedNow = () => {
+        const stoppedByBot = new Set(seen.asks.filter((a) => a.stop).map((a) => a.question));
+        const done = new Set(seen.statuses.filter((st) => st.state === 'done').map((st) => st.question));
+        return wanted.filter((q) => !done.has(q) && !stoppedByBot.has(q));
+    };
+    // The last check can finish the world before the page's done for it is heard: the bot says `finished` at the
+    // check, and that done follows a moment later (measured on CI: 2 of 8 loop-mode runs read q.garrick `running`
+    // and nothing after). Give it a few seconds; a done still owed after that is a real miss.
+    if (owedNow().length > 0) await testController.pollForCondition(() => owedNow().length === 0, 'the page\'s last done', 5000, 100);
+    const owed = owedNow();
     testController.reportCondition(`the page said done to each it was not stopped on (${JSON.stringify(owed)})`, owed.length === 0);
     const bad = seen.statuses.filter((st) => ['failed', 'stopped', 'waiting'].includes(st.state));
     testController.reportCondition(`the page never failed, stopped or waited (${JSON.stringify(bad.slice(0, 2))})`, bad.length === 0);
@@ -166,7 +173,7 @@ async function playsTheCase(testController, seen) {
         const finished = await testController.pollForCondition(
             () => (bot.getStatus() || '').startsWith('finished'), 'bot reaches finished status', 180000, 250);
         reportEnd(testController, bot, finished, sphereLocations, questions);
-        reportAsked(testController, seen, sphereLocations, rulesJson, { instant: true });
+        await reportAsked(testController, seen, sphereLocations, rulesJson, { instant: true });
     } finally {
         bot.stop();
     }
@@ -215,7 +222,7 @@ async function loopMode(testController, seen) {
             () => (bot.getStatus() || '').startsWith('finished'), 'bot finishes the world in loop mode', 240000, 500);
         reportEnd(testController, bot, finished, sphereLocations, questions);
         // A Bot block's act is the controller's `perform`: one burst.
-        reportAsked(testController, seen, sphereLocations, rulesJson, { instant: true });
+        await reportAsked(testController, seen, sphereLocations, rulesJson, { instant: true });
         testController.log(`loops run: ${bot.getLoopRunner?.()?.getLoopCount?.() ?? '?'}`);
     } finally {
         bot.stop();
@@ -278,7 +285,7 @@ async function spiralOfficePlayed(testController, seen) {
         const finished = await testController.pollForCondition(
             () => (bot.getStatus() || '').startsWith('finished'), 'bot reaches finished status', 90000, 250);
         reportEnd(testController, bot, finished, sphereLocations, questions);
-        reportAsked(testController, seen, sphereLocations, rulesJson, { instant: true });
+        await reportAsked(testController, seen, sphereLocations, rulesJson, { instant: true });
     } finally {
         bot.stop();
         mysteryEntry.applyPipelineConfig({});
