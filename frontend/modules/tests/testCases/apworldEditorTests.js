@@ -14069,14 +14069,36 @@ registerTest({
 // ── .APWORLD BUILD: THE LOSSY TOGGLE (rule-node R2c) ──────────────────────
 import { LOSSY_BUILD_KEY, LOSSY_BUILD_SETTING, lossyBuildOn } from '../../apworldEditor/lossyBuild.js';
 
-/** yachtdice's helper bodies live only in its JS gameLogic module, so world_generator strict-fails on it. */
-const LOSSY_ROW_PRESET = './presets/yachtdice/AP_14089154938208861744/AP_14089154938208861744_rules.json';
-const LOSSY_ROW_HELPER = 'dice_simulation_state_change';
+/**
+ * ⛓ A made-up one-slot document with one helper call that has no body, so
+ * world_generator strict-fails on it by name. It replaced the yachtdice preset
+ * (removed 2026-11-29, js-helpers-removal; ⚖ Robert 2026-11-29T21:49:47Z
+ * "Small test fixture"). No committed preset strict-fails on a helper name any
+ * more (raft, kh1 and kh2 measured then). test/test_world_generator_apworld.py
+ * builds the same file. The helper and the game are read off the document,
+ * never typed here.
+ */
+const LOSSY_ROW_FIXTURE = './modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json';
+
+/** ⛓ The helper names `doc` calls (`_original_ast_type: 'helper'`) with no body in `helpers`. */
+function bodilessHelperNames(doc) {
+    const called = new Set();
+    const walk = (node) => {
+        if (Array.isArray(node)) { node.forEach(walk); return; }
+        if (!node || typeof node !== 'object') return;
+        if (node._original_ast_type === 'helper') called.add(node.rule);
+        Object.values(node).forEach(walk);
+    };
+    walk(doc?.regions);
+    const bodies = new Set(Object.values(doc?.helpers ?? {}).flatMap((perPlayer) => Object.keys(perPlayer ?? {})));
+    return [...called].filter((name) => !bodies.has(name));
+}
 
 /**
- * ⛓⛓ **LOSSY IS OPT-IN, AND A LOSSY BUILD IS NEVER SILENT.** On yachtdice (one
- * of the presets `world_generator` strict-fails on, by name), through the real
- * toolbar checkbox and the real Pyodide build:
+ * ⛓⛓ **LOSSY IS OPT-IN, AND A LOSSY BUILD IS NEVER SILENT.** On the fixture
+ * (`LOSSY_ROW_FIXTURE`: one helper call with no body, so `world_generator`
+ * strict-fails on it by name), through the real toolbar checkbox and the real
+ * Pyodide build:
  *   OFF (the default) → the build fails, the status names the helper and the
  *   game and points at the toggle; no record is shown.
  *   ON (a click, which writes the setting) → the build succeeds, the status says
@@ -14090,8 +14112,14 @@ export async function apworldBuildLossyToggle(testController) {
     const before = lossyBuildOn(await settingsManager.getSetting(LOSSY_BUILD_SETTING));
     try {
         await settingsManager.updateModuleSetting('apworldEditor', LOSSY_BUILD_KEY, false);
-        const panel = await openHub(testController, LOSSY_ROW_PRESET, 20000);
+        const panel = await openHub(testController, LOSSY_ROW_FIXTURE, 20000);
         if (!panel) return testController.getOverallResult();
+        const bodiless = bodilessHelperNames(panel.rulesDoc);
+        const gameName = String(panel.rulesDoc?.game_name ?? '');
+        testController.reportCondition(`⛓ premise: the document calls exactly one helper with no body (${bodiless.join(', ')})`,
+            bodiless.length === 1 && gameName !== '');
+        if (bodiless.length !== 1) return testController.getOverallResult();
+        const [helperName] = bodiless;
         let captured = null;
         URL.createObjectURL = function intercept(blob) {
             captured = blob;
@@ -14109,8 +14137,8 @@ export async function apworldBuildLossyToggle(testController) {
         const status = String(panel.statusLabel.textContent);
         testController.log(`strict status: ${status}`);
         testController.reportCondition('OFF: the build fails', strict === null && captured === null);
-        testController.reportCondition(`…naming the helper \`${LOSSY_ROW_HELPER}\` and the game`,
-            status.includes(LOSSY_ROW_HELPER) && status.includes('Yacht Dice'));
+        testController.reportCondition(`…naming the helper \`${helperName}\` and the game (${gameName})`,
+            status.includes(helperName) && status.includes(gameName));
         testController.reportCondition('…and pointing at the lossy toggle', status.includes('tick "lossy"'));
         testController.reportCondition('…with no lossy record shown', record?.hidden === true);
 
@@ -14127,7 +14155,7 @@ export async function apworldBuildLossyToggle(testController) {
         testController.reportCondition('ON: the build succeeds', !!built && !!captured);
         if (!built) return testController.getOverallResult();
         const placeholders = built.lossyPlaceholders ?? {};
-        const name = `rule_builder helper:helper ${LOSSY_ROW_HELPER}`;
+        const name = `rule_builder helper:helper ${helperName}`;
         const count = placeholders[name];
         testController.reportCondition(`…its record carries \`${name}\` (×${count})`,
             Number.isInteger(count) && count > 0);
@@ -14158,7 +14186,7 @@ export async function apworldBuildLossyToggle(testController) {
 registerTest({
     id: 'apworld-build-lossy-toggle',
     name: 'APWorld hub: the .apworld build is strict by default (errors by name) and lossy only through the toggle, which shows its record',
-    description: 'rule-node R2c. yachtdice: OFF fails naming the helper + game and points at the toggle; '
+    description: 'rule-node R2c. A fixture with one bodiless helper call: OFF fails naming the helper + game and points at the toggle; '
                + 'ON (the real checkbox, saved as a setting) builds, says LOSSY, and lists every placeholder with its count.',
     testFunction: apworldBuildLossyToggle,
     category: 'apworldEditor',

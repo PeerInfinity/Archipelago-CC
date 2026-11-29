@@ -100,10 +100,13 @@ shared with the APCalc Generator's `⭳ .apworld` button.
 Tests: `apworldBuild.test.js` (the URL rule, the protocol, the manifest's
 freshness); `test/test_world_generator_apworld.py` (the archive's shape and
 stamp, and that the package builds with only the standard library — all
-Pyodide has; and that `lossy=True` returns the record strict refuses); the in-app
+Pyodide has; and that `lossy=True` returns the record strict refuses, on the
+same fixture); the in-app
 row `apworld-build-downloads-a-loadable-apworld` (real Pyodide; reads the saved
 zip back); `lossyBuild.test.js`; and the in-app row `apworld-build-lossy-toggle`
-(yachtdice: OFF fails naming the helper and the game; ON, through the real
+(on `fixtures/lossy_helper_without_body_rules.json`, a made-up document with
+one helper call that has no body, since no committed preset strict-fails on a
+helper name now: OFF fails naming the helper and the game; ON, through the real
 checkbox, builds and lists the record).
 
 ## The document is a session, and the only way in is an op

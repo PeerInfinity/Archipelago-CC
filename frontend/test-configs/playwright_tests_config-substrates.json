@@ -1091,7 +1091,7 @@
             "id": "apworld-build-lossy-toggle",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "rule-node R2c. The .apworld build's lossy toggle on yachtdice (strict-fails: its helper bodies are JS-only). OFF (default): fails naming the helper + game. ON (the real checkbox, saved as a setting): builds, says LOSSY, and the record block lists every placeholder with its count."
+            "_comment": "rule-node R2c. The .apworld build's lossy toggle on a fixture (frontend/modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json: one helper call with no body, so strict fails on it by name; it replaced the yachtdice preset, removed 2026-11-29). OFF (default): fails naming the helper + game. ON (the real checkbox, saved as a setting): builds, says LOSSY, and the record block lists every placeholder with its count."
         },
         {
             "id": "apworld-apply-keeps-the-sphere-log",
