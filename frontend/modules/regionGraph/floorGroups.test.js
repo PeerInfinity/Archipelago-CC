@@ -116,8 +116,14 @@ function build(preset, view, { nodeLook = 'graph', open = [], doc = null } = {})
     return { ui, lcm, dm };
 }
 
+/**
+ * ⛓ region-graph-defaults-autolayout: the Direction-aware settings these rows were built and pinned at, SET here rather
+ * than read off the schema (whose Exits-used default is now `all`): border doors only.
+ */
+const AS_BUILT = D.normaliseDirectionSettings({ exits: 'border' });
+
 const run = (lcm, grouping, groupStrength = G.FLOOR_GROUP_STRENGTH_SCHEMA.default) => lcm.buildDirectionLayout(
-    D.normaliseDirectionSettings(), { grouping, groupStrength });
+    AS_BUILT, { grouping, groupStrength });
 
 describe('⛓ 1. `none` is today\'s Direction-aware layout (digests at the base 102dcbeb16, frozen fixtures)', () => {
     // Measured with the base's own `directionLayout.js` + `layoutControlsManager.js`, default settings.
@@ -133,10 +139,17 @@ describe('⛓ 1. `none` is today\'s Direction-aware layout (digests at the base 
     for (const [preset, view, nodeLook, want] of BASE) {
         it(`${preset} · ${view} · ${nodeLook}`, () => {
             const { lcm, ui } = build(preset, view, { nodeLook });
-            expect(G.normaliseGroupingSettings().grouping).toBe('none');
             expect(digest(run(lcm, 'none').positions)).toBe(want);
-            // …and the default call (no grouping argument: the schema default) is that one.
-            expect(digest(lcm.buildDirectionLayout().positions)).toBe(want);
+            // ⛓ region-graph-defaults-autolayout: the default call (no arguments: the schema defaults, now exits `all`
+            // and grouping `soft`) is that pair set explicitly, and no longer `none`'s layout.
+            expect(G.normaliseGroupingSettings().grouping).toBe('soft');
+            const dflt = digest(lcm.buildDirectionLayout().positions);
+            expect(dflt).toBe(digest(lcm.buildDirectionLayout(D.normaliseDirectionSettings({ exits: 'all' }),
+                { grouping: 'soft', groupStrength: 0.5 }).positions));
+            // alttp and the maze are inert (§ 2: no drawn edge joins two floor groups, and no interior door with a
+            // direction): the new defaults leave their layout as it was. The Seedling worlds move.
+            if (['alttp', 'procgen_maze'].includes(preset)) expect(dflt).toBe(want);
+            else expect(dflt).not.toBe(want);
             ui.mapLook.dispose();
         });
     }
@@ -248,13 +261,13 @@ describe('⛓ 5. determinism, per value', () => {
     it('two panel builds give the same digest; the inputs in other insertion orders too', () => {
         const a = build('seedling_playthrough', 'merged');
         const b = build('seedling_playthrough', 'merged');
-        const { nodes, edges, prefs, model, sidecars } = a.lcm.directionLayoutInputs();
+        const { nodes, edges, prefs, model, sidecars } = a.lcm.directionLayoutInputs(AS_BUILT);
         // ⛓ region-graph-floors: the two-step values' edges carry their vertical links (`floorsOf`), as the panel's.
         const floors = a.lcm.floorsOf(model, sidecars, nodes, edges);
         expect(floors.vertical.size).toBeGreaterThan(0);
         const flip = (p) => p && { ...p, dx: -p.dx, dy: -p.dy };
         const rotate = (xs, k) => [...xs.slice(k), ...xs.slice(0, k)];
-        const settings = D.normaliseDirectionSettings();
+        const settings = AS_BUILT;
         for (const v of VALUES) {
             const withPrefs = edges.map((e) => {
                 const vert = (v === 'twoStep' || v === 'twoStepBoxes') ? floors.vertical.get(e.id) : undefined;
@@ -391,8 +404,9 @@ describe('⛓ 6. the boxes: an overlay every reader skips', () => {
 
 describe('⛓ 7. the settings', () => {
     it('schema defaults only; out-of-range and wrong-type values read clamped or as the default', () => {
-        expect(G.normaliseGroupingSettings()).toEqual({ grouping: 'none', groupStrength: 0.5 });
-        expect(G.normaliseGroupingSettings({ grouping: 'nope', groupStrength: 9 })).toEqual({ grouping: 'none', groupStrength: 1 });
+        // ⚖ 2026-11-30T02:26:21.441Z: "Soft pull together" is the default.
+        expect(G.normaliseGroupingSettings()).toEqual({ grouping: 'soft', groupStrength: 0.5 });
+        expect(G.normaliseGroupingSettings({ grouping: 'nope', groupStrength: 9 })).toEqual({ grouping: 'soft', groupStrength: 1 });
         expect(G.normaliseGroupingSettings({ grouping: 'twoStepBoxes', groupStrength: 'x' })).toEqual({ grouping: 'twoStepBoxes', groupStrength: 0.5 });
         expect(G.FLOOR_GROUPING_SCHEMA.enum).toEqual(['none', 'soft', 'twoStep', 'twoStepBoxes']);
         expect(Object.keys(G.FLOOR_GROUPING_LABELS)).toEqual([...G.FLOOR_GROUPING_SCHEMA.enum]);
@@ -411,9 +425,9 @@ describe('⛓ 7. the settings', () => {
     it('the panel reads them with no call-site default (the mocked getSetting answers its default: undefined)', async () => {
         const { ui, lcm } = build('alttp', 'separate');
         // ⛓ region-graph-floors: the floor gap rides with them (its schema default).
-        expect(await lcm.loadGroupingSettings()).toEqual({ grouping: 'none', groupStrength: 0.5, floorGap: 160 });
+        expect(await lcm.loadGroupingSettings()).toEqual({ grouping: 'soft', groupStrength: 0.5, floorGap: 160 });
         await lcm.loadDirectionSettings();
-        expect(ui.groupingSettings).toEqual({ grouping: 'none', groupStrength: 0.5, floorGap: 160 });
+        expect(ui.groupingSettings).toEqual({ grouping: 'soft', groupStrength: 0.5, floorGap: 160 });
     });
     // ⛓ region-graph-floor-rename-letters (⚖ 2026-11-28T03:38:16.825Z "There is no need to worry about backwards
     // compatibility for the saves"): the renamed keys round-trip; the OLD keys are not read (no migration).
@@ -423,7 +437,7 @@ describe('⛓ 7. the settings', () => {
         try {
             await settingsManager.updateSetting('moduleSettings.regionGraph.dungeonGrouping', 'twoStepBoxes');
             await settingsManager.updateSetting('moduleSettings.regionGraph.dungeonGroupStrength', 0.9);
-            expect(await lcm.loadGroupingSettings()).toEqual({ grouping: 'none', groupStrength: 0.5, floorGap: 160 });
+            expect(await lcm.loadGroupingSettings()).toEqual({ grouping: 'soft', groupStrength: 0.5, floorGap: 160 });
             await settingsManager.updateSetting(G.FLOOR_GROUPING_KEY, 'twoStep');
             await settingsManager.updateSetting(G.FLOOR_GROUP_STRENGTH_KEY, 0.25);
             expect(await lcm.loadGroupingSettings()).toEqual({ grouping: 'twoStep', groupStrength: 0.25, floorGap: 160 });

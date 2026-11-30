@@ -17,9 +17,11 @@ With an override, the spoiler test reads the sphere log from the override's own 
 (spoilerTest/fileLoader.js deriveSphereLogPath), so each copy gets its preset's .jsonl beside it.
 
 The roster is the strip sweep's proposal (sdc-strip-spoiler-sweep, 2026-11-16): games whose UNSTRIPPED spoiler
-test passes and which cover every reader the sweep found: kh2 (option_definitions via use_current_key), sm (item
-type), alttp (top-level dungeons), sc2 and soe (JS-helper games), tunic, a multiworld --player row, apquest, and
-one embedded-log procgen preset. None is on the template main_test_exclude_list.
+test passes and which cover every reader the sweep found: kh2 (option_definitions via use_current_key), alttp
+(top-level dungeons), tunic, a multiworld --player row, apquest, and one embedded-log procgen preset. None is on
+the template main_test_exclude_list. The roster also had sm (item type), sc2 and soe (JS-helper games). Their
+rows were removed with their presets (js-helpers-removal, 2026-11-29): no game has a JS helper module now, and
+the item-type reader has no roster subject until one is chosen.
 """
 import argparse
 import importlib.util
@@ -48,10 +50,7 @@ RUN_TIMEOUT = int(os.environ.get("UPSTREAM_RULES_ADDON_ROW_TIMEOUT", "480"))
 #: (game folder, preset folder, rules file, --player or None)
 ROSTER = [
     ("kh2", "AP_14089154938208861744", "AP_14089154938208861744_rules.json", None),
-    ("sm", "AP_14089154938208861744", "AP_14089154938208861744_rules.json", None),
     ("alttp", "AP_14089154938208861744", "AP_14089154938208861744_rules.json", None),
-    ("sc2", "AP_14089154938208861744", "AP_14089154938208861744_rules.json", None),
-    ("soe", "AP_14089154938208861744", "AP_14089154938208861744_rules.json", None),
     ("tunic", "AP_14089154938208861744", "AP_14089154938208861744_rules.json", None),
     ("multiworld", "AP_14089154938208861744", "AP_14089154938208861744_P2_rules.json", 2),
     ("apquest", "AP_14089154938208861744", "AP_14089154938208861744_rules.json", None),

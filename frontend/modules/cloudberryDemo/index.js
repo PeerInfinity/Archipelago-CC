@@ -202,7 +202,11 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         else if (data?.key === '*') settingsManager.getSetting(SITE_SETTING_KEY, '').then(applySetting).catch(() => {});
     }, 'cloudberryDemo');
 
-    setPlaybackProxy(new CloudberryPlaybackProxy({ eventBus, controlEvent: CLOUDBERRY_PLAYBACK_CONTROL_EVENT }));
+    // Its own held walk (heldWalkTo.js, below) re-sends on the GAME page's appReady only, so the base class's re-send is off:
+    // the waiting page runs the bridge too, and two re-sends would send the walk twice.
+    setPlaybackProxy(new CloudberryPlaybackProxy({
+        eventBus, controlEvent: CLOUDBERRY_PLAYBACK_CONTROL_EVENT, resendWalkOnAppReady: false,
+    }));
     // The game page's bridge is up: a walkTo sent before it (to the waiting page) goes again. procgenPlayer re-publishes
     // the region on the same appReady; the bridge holds a walkTo until its region is configured, so the order is free.
     eventBus.subscribe('iframe:appReady', (data) => {

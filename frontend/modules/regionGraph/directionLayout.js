@@ -70,7 +70,7 @@ export const DIRECTION_SPACING_SCHEMA = Object.freeze({
     description: 'The gap (graph pixels) the Direction-aware layout aims for between two neighbouring nodes\' borders.',
 });
 export const DIRECTION_EXITS_SCHEMA = Object.freeze({
-    type: 'string', default: 'border', enum: Object.freeze(['all', 'border']),
+    type: 'string', default: 'all', enum: Object.freeze(['all', 'border']),
     label: 'Direction exits',
     description: 'Which exits give a direction: only doors on the level\'s border, the walk-off-the-edge kind (border), '
         + 'or every door with a position in its level, staircases and teleporters inside it too (all).',
@@ -175,6 +175,18 @@ export function exitDirections({ sidecars, model, tileOf, exits = DIRECTION_EXIT
     }
     twoOnOneSideLevels.sort((a, b) => cmp(a.level, b.level) || cmp(a.side, b.side));
     return { directions: out, counts: { ...counts, twoOnOneSide, twoOnOneSideLevels } };
+}
+
+/**
+ * ⛓ region-graph-defaults-autolayout: does the loaded world give the Direction-aware layout anything to work with? True
+ * when at least ONE rules exit has a direction under the `exits` filter the run will use (`exitDirections`'s
+ * `counts.withDirection > 0`). With none, `edgePreferences` is empty and the layout IS the plain spring layout (the
+ * strength term has nothing to act on), so running it by itself would only replace today's layout with a different
+ * direction-less one. No Region Map model, or no sidecars: false. Same args as `exitDirections`.
+ */
+export function directionLayoutSupported({ sidecars, model, tileOf, exits = DIRECTION_EXITS_SCHEMA.default } = {}) {
+    if (!sidecars || !model || typeof tileOf !== 'function') return false;
+    return exitDirections({ sidecars, model, tileOf, exits }).counts.withDirection > 0;
 }
 
 /* ── 2. the preference per drawn edge ─────────────────────────────────────────────────────────────────────────── */

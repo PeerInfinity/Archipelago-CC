@@ -30,8 +30,8 @@ We provide a setup script that handles most of the configuration for you.
 
 2.  **Clone the repository**:
     ```powershell
-    git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git archipelago-json
-    cd archipelago-json
+    git clone --recurse-submodules https://github.com/PeerInfinity/Archipelago-CC.git
+    cd Archipelago-CC
     ```
 
 3.  **Run the setup script**:
@@ -51,8 +51,8 @@ If you prefer to set up manually:
 
 1.  **Clone the repository**:
     ```powershell
-    git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git archipelago-json
-    cd archipelago-json
+    git clone --recurse-submodules https://github.com/PeerInfinity/Archipelago-CC.git
+    cd Archipelago-CC
     ```
 
 2.  **Set up Python Virtual Environment**:

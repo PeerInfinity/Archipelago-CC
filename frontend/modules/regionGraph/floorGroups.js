@@ -52,7 +52,7 @@ export const FLOOR_GROUPING_KEY = 'moduleSettings.regionGraph.floorGrouping';
 export const FLOOR_GROUP_STRENGTH_KEY = 'moduleSettings.regionGraph.floorGroupStrength';
 
 export const FLOOR_GROUPING_SCHEMA = Object.freeze({
-    type: 'string', default: 'none', enum: Object.freeze(['none', 'soft', 'twoStep', 'twoStepBoxes']),
+    type: 'string', default: 'soft', enum: Object.freeze(['none', 'soft', 'twoStep', 'twoStepBoxes']),
     label: 'Floor grouping',
     description: 'How the Direction-aware layout keeps each floor group (a Region Map group) together: not at all (none), '
         + 'a pull together and a push apart in one layout (soft), each floor group laid out alone and then placed as a block '

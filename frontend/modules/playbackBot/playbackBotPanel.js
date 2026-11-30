@@ -284,6 +284,8 @@ export class PlaybackBotPanel {
             isLoopModeActive: () => !!centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.(),
             loopRunnerDeps: this._loopRunnerDeps(),
             timer: this._timerDeps(),
+            // ⛓ DISCOVERY — the discovery target source's reads (playbackBotUI._discoveryView): no placements.
+            discovery: this._discoveryDeps(),
             // ⛓ CONNECTED CHECKS — a connected check lands on the server's echo, not at the flush.
             isConnected: () => !!centralRegistry.getPublicFunction?.('client', 'isConnected')?.(),
         });
@@ -383,6 +385,52 @@ export class PlaybackBotPanel {
                 eventBus.subscribe(eventName, handler, 'playbackBot');
                 return () => eventBus.unsubscribe?.(eventName, handler, 'playbackBot');
             },
+        };
+    }
+
+    /**
+     * ⛓ DISCOVERY (slice bot-discovery-mode) — what the bot's discovery source reads: is discovery mode on, the
+     * discovery state, an access rule evaluated on the latest snapshot (the bot's own inventory), and the two
+     * settings that make entering a region reveal its contents. Kept live from the discovery module's events.
+     */
+    _discoveryDeps() {
+        let active = false;
+        const content = { autoDiscoverLocations: null, autoDiscoverExits: null };
+        const read = (key, assign) => settingsManager.getSetting?.(`moduleSettings.discovery.${key}`, null)
+            ?.then?.((v) => { assign(v); this._bot?.refresh?.(); })?.catch?.(() => {});
+        read('enableDiscoveryMode', (v) => { active = v === true; });
+        read('autoDiscoverLocations', (v) => { content.autoDiscoverLocations = typeof v === 'boolean' ? v : null; });
+        read('autoDiscoverExits', (v) => { content.autoDiscoverExits = typeof v === 'boolean' ? v : null; });
+        const onMode = (data) => {
+            if (typeof data?.active === 'boolean') active = data.active;
+            this._bot?.refresh?.();
+        };
+        const onSettings = (data) => {
+            const st = data?.settings;
+            if (st) {
+                if (typeof st.enableDiscoveryMode === 'boolean') active = st.enableDiscoveryMode;
+                if (typeof st.autoDiscoverLocations === 'boolean') content.autoDiscoverLocations = st.autoDiscoverLocations;
+                if (typeof st.autoDiscoverExits === 'boolean') content.autoDiscoverExits = st.autoDiscoverExits;
+            }
+            this._bot?.refresh?.();
+        };
+        eventBus.subscribe('discovery:modeChanged', onMode, 'playbackBot');
+        eventBus.subscribe('discovery:settingsChanged', onSettings, 'playbackBot');
+        this._sphereDataSubscriptions.push(() => {
+            eventBus.unsubscribe?.('discovery:modeChanged', onMode, 'playbackBot');
+            eventBus.unsubscribe?.('discovery:settingsChanged', onSettings, 'playbackBot');
+        });
+        return {
+            isActive: () => active,
+            state: () => discoveryStateSingleton,
+            ruleHolds: (rule) => {
+                const staticData = stateManager?.getStaticData?.();
+                const snapshot = stateManager?.getLatestStateSnapshot?.();
+                if (!staticData || !snapshot) return false;
+                return evaluateRule(rule, createSnapshotInterface(snapshot, staticData)) === true;
+            },
+            contentSettings: () => (content.autoDiscoverLocations === null && content.autoDiscoverExits === null
+                ? null : { ...content }),
         };
     }
 

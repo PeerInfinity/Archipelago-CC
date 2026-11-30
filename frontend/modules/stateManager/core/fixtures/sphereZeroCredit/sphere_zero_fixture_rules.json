@@ -1,0 +1,176 @@
+{
+  "_comment": "sphereZeroCredit real-worker rows (sphereZeroCredit.test.js). A made-up one-slot document, not a game. 'Reachable Coins' is a COMPUTED item (in no location, not a starting item): the world logs 10 of it at sphere 0 and +5 when the Yard opens at sphere 1, and 'Coin Shrine' needs 15. Credited at sphere 0, the count is 15 at sphere 1 and the shrine opens where the log says; with sphere 0 skipped it is 5 and sphere 1 fails. It replaced the jakanddaxter preset's 'Reachable Orbs' (removed 2026-11-29, js-helpers-removal; Robert 2026-11-30T03:44:23Z 'JH-1 leftovers').",
+  "schema_version": 3,
+  "game_name": "Sphere Zero Fixture",
+  "game_directory": "sphere_zero_fixture",
+  "archipelago_version": "0.0.0",
+  "generation_seed": 1,
+  "player_names": {
+    "1": "Player1"
+  },
+  "regions": {
+    "1": {
+      "Menu": {
+        "name": "Menu",
+        "exits": [
+          {
+            "name": "Yard Gate",
+            "connected_region": "Yard",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Key"
+              }
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Start Chest",
+            "id": 1,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Key",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": false
+          },
+          {
+            "name": "Coin Shrine",
+            "id": 2,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Reachable Coins",
+                "count": 15
+              }
+            },
+            "item": {
+              "name": "Gem",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": false
+          }
+        ]
+      },
+      "Yard": {
+        "name": "Yard",
+        "exits": [],
+        "locations": [
+          {
+            "name": "Yard Chest",
+            "id": 3,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Lamp",
+              "player": 1,
+              "advancement": false,
+              "type": "None"
+            },
+            "locked": false
+          }
+        ]
+      }
+    }
+  },
+  "start_regions": {
+    "1": {
+      "default": [
+        "Menu"
+      ],
+      "available": []
+    }
+  },
+  "items": {
+    "1": {
+      "Boots": {
+        "name": "Boots",
+        "id": 1,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Key": {
+        "name": "Key",
+        "id": 2,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Gem": {
+        "name": "Gem",
+        "id": 3,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Lamp": {
+        "name": "Lamp",
+        "id": 4,
+        "groups": [],
+        "classification": "filler",
+        "type": null,
+        "max_count": 1
+      },
+      "Reachable Coins": {
+        "name": "Reachable Coins",
+        "id": 0,
+        "groups": [],
+        "type": "computed",
+        "max_count": 9999,
+        "classification": "filler"
+      }
+    }
+  },
+  "item_groups": {
+    "1": {}
+  },
+  "itempool_counts": {
+    "1": {
+      "Key": 1,
+      "Gem": 1,
+      "Lamp": 1
+    }
+  },
+  "progression_mapping": {
+    "1": {}
+  },
+  "starting_items": {
+    "1": [
+      "Boots"
+    ]
+  },
+  "world": {
+    "1": {
+      "game": "Sphere Zero Fixture",
+      "options": {}
+    }
+  },
+  "exporter": {
+    "1": {
+      "use_resolved_items": true,
+      "add_sphere_items_upfront": true
+    }
+  },
+  "game_info": {
+    "1": {
+      "prog_items_init": {
+        "Reachable Coins": 0
+      }
+    }
+  },
+  "helpers": {
+    "1": {}
+  }
+}

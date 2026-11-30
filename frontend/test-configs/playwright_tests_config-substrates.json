@@ -740,6 +740,12 @@
             "_comment": "Seedling JS J3. flashPanel.runtime = js on seedling_atlas: the bot walks between REAL atlas rooms — the house door to the chest, then out, down the owl's-nest stairs (a stairsdown) and the descent into the dungeon; four level-change crossings witnessed by gameState's path."
         },
         {
+            "id": "seedling-js-runtime-bot-discovery-first-goals",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:39:23Z: simple world, then Seedling): seedling_atlas on the JS runtime, discovery mode on with walk-to-reveal (session overrides), the bot's target source discovery: its first five goals from only what it has found, each entered region revealed with its locations and exits; no error: status."
+        },
+        {
             "id": "seedling-js-runtime-solver-walks-enemy-room",
             "enabled": true,
             "category": "Seedling JS solver",
@@ -786,6 +792,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "GRAPHICS G3b. jsRuntime.html?graphics=seedling&camera=follow mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to level 22 (four wallflyers, r2-wallflyer-contact's boot): each is drawn as seedling:enemy/wallflyer from the seedling pack, every sheet decodes, a frame changes (the per-tick reducer is live), zero console errors. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
+        },
+        {
+            "id": "seedling-js-runtime-hud-fixed-in-room-mode",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-js-hud-fixed (user, 2026-11-30). jsRuntime.html?graphics=seedling&camera=room mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to Game(12, 160, 256) (640 x 960); ArrowRight is held until the model's follow camera moves 40 px, and every paint's hearts are the same canvas boxes, heart 0 at the room picture's top right. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
         },
         {
             "id": "seedling-js-runtime-graphics-hazards",
@@ -908,6 +920,30 @@
             "_comment": "lab-apworld-door-play (⚖ Robert 2026-11-21, 'Play via APWorld door'). The wasm twin of seedling-js-runtime-lab-apworld-door-set-plays-held-rooms (WebGPU): door A WITH the tree set's level set, EMPTY levelSetCache → the lab panel holds it under the rules' hash → Apply → ▶ Start → the wasm game is delivered the held set (room 10 has the tree, botLevelSet.active = its id, mount key names it). Stops the game and closes the Flash panel at the end (J4)."
         },
         {
+            "id": "seedling-wasm-runtime-lab-library-plays-saved-version",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-plays-saved-version (WebGPU; ▶ Start): an EMPTY front, v1 filled from the library and played, never v2; refused delete while held; deleted → G. Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-wasm-runtime-lab-library-running-version-held",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-running-version-held (WebGPU): no swap on a new save, never pushed out by five puts, re-load/Edit ▸ held, heartbeat. Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-wasm-runtime-lab-library-save-path-byte-identical",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B5, js-23 M2 (after P1 sdc-wasm-save-host). With the wasm save ON (row-local, saves isolated): one saved version delivered through save-host's beforeDeliver by door A's CARRIED body (leg A) and by a LIBRARY FILL on an empty front (leg B), after leg 0 stored the room's save: both RESTORE it and their step logs (timings dropped) are byte-identical. Own database; Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-wasm-runtime-lab-sets-list-loads-version",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). The wasm twin of seedling-js-runtime-lab-sets-list-loads-version (WebGPU; ▶ Start). Own database (asserted absent = an EMPTY library); Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
             "id": "seedling-wasm-runtime-solver-stop-button",
             "enabled": true,
             "category": "Seedling wasm runtime",
@@ -986,6 +1022,30 @@
             "_comment": "lab-apworld-door-play (⚖ Robert 2026-11-21, 'Play via APWorld door'). The tree set handed over door A WITH its atlas and its level set, EMPTY levelSetCache: the lab panel holds the set under the rules' content hash before the rules go over, Apply, and the JS Flash panel is delivered THAT set (its id, room 10's tree, the JS page's mounted room 10, the mount key names it); Edit ▸ then opens room 10 back in the lab with the same set id. Stops the game and closes the Flash panel at the end (J4)."
         },
         {
+            "id": "seedling-js-runtime-lab-library-plays-saved-version",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). Study pin 5: the lab's own writer saves v1 then v2 into the row's own database; door A hands over v1's rules with NO set (an EMPTY front); the JS Flash panel fills the front from the library by fingerprint and plays v1 (room 10's tree count is v1's, not v2's); deleting v1 is refused while it plays; stopped + deleted → G's named refusal, never vanilla, never v2. Database asserted absent at start, deleted at end; Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-js-runtime-lab-library-running-version-held",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). J2 retired + js-23 (d): v1 plays from the library; a NEW version saved while it runs changes nothing (same adapter, AP load, mount key, rooms); five other puts leave v1 served; a re-load and Edit ▸ still answer held; the holder heartbeats its library hold. Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-js-runtime-lab-sets-list-loads-version",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). Study §7's gate: from an EMPTY library (the row's own database, asserted absent) the lab's writer saves v1, v2 and a won't-play draft; the Presets panel's Lab sets section lists them newest first, the draft marked and its Load disabled with the reason; Load v1 plays v1 (set id, room 10's trees) and the Region Map draws v1's atlas (by atlas_id, which v2's lacks); Load v2, pressed while v1 plays, then plays v2 and the map draws v2's. Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-lab-library-leave-warning-navigation",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). ⚖ Q2 + js-23 M3: the hosted Seedling lab on the row's own database: a clean tab has no beforeunload handler; a pending draft arms it; the committed draft disarms it; a frame navigation with it armed completes (the harness does not hang). Logs persist()'s answer at the first save (⚖ Q3)."
+        },
+        {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
             "enabled": true,
             "category": "Seedling JS runtime",
@@ -1043,7 +1103,7 @@
             "id": "apworld-build-lossy-toggle",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "rule-node R2c. The .apworld build's lossy toggle on yachtdice (strict-fails: its helper bodies are JS-only). OFF (default): fails naming the helper + game. ON (the real checkbox, saved as a setting): builds, says LOSSY, and the record block lists every placeholder with its count."
+            "_comment": "rule-node R2c. The .apworld build's lossy toggle on a fixture (frontend/modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json: one helper call with no body, so strict fails on it by name; it replaced the yachtdice preset, removed 2026-11-29). OFF (default): fails naming the helper + game. ON (the real checkbox, saved as a setting): builds, says LOSSY, and the record block lists every placeholder with its count."
         },
         {
             "id": "apworld-apply-keeps-the-sphere-log",
@@ -1067,7 +1127,7 @@
             "id": "apworld-raw-view-opens-the-preset-the-textarea-refused",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "APWorld hub H2b. stardew_valley is 2,620,221 pretty bytes — above H2's RAW_VIEW_LIMIT_BYTES = 2,000,000, so at H2 the tab showed it a refusal screen. The row asserts that premise off the document, then that the view holds the WHOLE document to the character: a virtualised editor draws only the visible lines, so a truncated string would look identical on screen."
+            "_comment": "APWorld hub H2b. procgen_topdown/AP_7 (≈3.26 MB pretty) is over H2's retired RAW_VIEW_LIMIT_BYTES = 2,000,000; stardew_valley (2,620,221 B, the document H2 actually refused) was the row's document until its preset was removed (js-helpers-removal, 2026-11-29). The row asserts that premise off the document, then that the view holds the WHOLE document to the character: a virtualised editor draws only the visible lines, so a truncated string would look identical on screen."
         },
         {
             "id": "apworld-map-draws-the-documents-grid",
@@ -1661,13 +1721,13 @@
             "id": "apworld-initialise-cancel-lands-nothing",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "R7. bomb_rush_cyberfunk (30 regions, slow): the Sidecars tab's door, Generate, Cancel once the ticker reads built N / M: Cancel sentence, terminated, nothing recorded, ticker cleared, no late answer."
+            "_comment": "R7. kdl3 (400 regions) at region side 96 (slow: INIT_SLOW_PATH; bomb_rush_cyberfunk until C1, pokemon_rb until its preset was removed 2026-11-29): the Sidecars tab's door, Generate, Cancel once the ticker reads built N / M: Cancel sentence, terminated, nothing recorded, ticker cleared, no late answer."
         },
         {
             "id": "apworld-initialise-runs-out-of-time-records-nothing",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "R7. initialiseTimeoutSeconds = 2 on bomb_rush_cyberfunk: timed out in running, the sentence quotes the setting + built N / M, terminated, nothing recorded; override dropped after."
+            "_comment": "R7. initialiseTimeoutSeconds = 2 on kdl3 at region side 96 (INIT_SLOW_PATH): timed out in running, the sentence quotes the setting + built N / M, terminated, nothing recorded; override dropped after."
         },
         {
             "id": "apworld-initialise-declares-the-grants-and-the-buttons-work",
@@ -2220,7 +2280,7 @@
             "id": "region-map-zoom-pinch-links",
             "enabled": true,
             "category": "Region Map",
-            "_comment": "region-map zoom-links (2026-11-22): the toolbar's + / − (ZOOM_BUTTON_FACTOR around the centre, Follow unticks), a two-pointer synthetic pinch (distinct pointerIds: zoom x the distance ratio, no click) and the neighbour lines (lastPaint.neighbourLinks = the model's, apart from the cross-group links; off under Links), on procgen_topdown AP_1. Fast batch. Reloads the world loaded before. region-map-maze-hooks (2026-11-27): + every maze cell has its level's extent and frame (sized by level), a substrate square per rules location, and every maze exit a direction off the panel's model."
+            "_comment": "region-map zoom-links (2026-11-22): the toolbar's + / − (ZOOM_BUTTON_FACTOR around the centre, Follow unticks), a two-pointer synthetic pinch (distinct pointerIds: zoom x the distance ratio, no click) and the neighbour lines (lastPaint.neighbourLinks = the model's, apart from the cross-group links; off under Links), on procgen_topdown AP_1. Fast batch. Reloads the world loaded before. region-map-maze-hooks (2026-11-27): + every maze cell has its level's extent and frame (sized by level), a substrate square per rules location, and every maze exit a direction off the panel's model. maze-arrival-spawns (2026-11-28): + generated maze exits keep the generated rule, and seedling_playthrough_maze (fetched as JSON, not loaded) has an arrivalTile on every cross-level exit and its stairs/pits down/up by Seedling's rule."
         },
         {
             "id": "region-map-mobile-tab",
@@ -2317,6 +2377,12 @@
             "enabled": true,
             "category": "Region Graph",
             "_comment": "REGION GRAPH GROUPS B (2026-11-24): on seedling_atlas (11 regions, 2 groups: the nested row's world), subRegionView = merged (set session-only by the row, restored at its end) draws one node per display group of 2+ in place of its members (counts DERIVED from the same fold at run time), no self-loop; a tap on a group node runs the REGION click on regionOfCell(key, members), the Region Map's rule, published once; restored, every region is its own node. REGION GRAPH MAP LOOK (2026-11-25): in merged it also sets nodeLook = map (session-only; no rebuild), reads that every node with a Region Map cell painted as one, and a pointer click on a location square runs the LOCATION click on it once; in collapsible the stored map takes no effect; restored, nodeLook reads graph and no map canvas is left. REGION GRAPH DIRECTION LAYOUT (2026-11-25): in merged + map it also runs the Direction-aware layout once (placed at once, no animation) and reads 0 overlaps between the drawn boxes; restored, the layout preset select and merged's saved positions are back. Runs right after test_region_graph_sub_region_nested, before test_region_graph_click_default. Reloads the world loaded before. On push (fast batch)."
+        },
+        {
+            "id": "test_region_graph_defaults_autolayout",
+            "enabled": true,
+            "category": "Region Graph",
+            "_comment": "REGION GRAPH DEFAULTS + AUTOLAYOUT (2026-11-30, \u2696 the user 02:51:17.038Z, 02:39:23.575Z): ONE small world load (seedling_generated_room: grid positions + door directions): Use grid positions on = Procgen Grid, off (session-only) = Direction-aware by itself (not a pick); a Layout Preset change is a pick and Re-layout then leaves Direction-aware out; back on after the pick re-runs nothing. The new defaults + the automatic run on a fresh load are checked inside test_region_graph_sub_region_nested (its seedling_atlas load). Restores the pick, the settings and the world."
         },
         {
             "id": "test_region_graph_click_default",
@@ -2509,6 +2575,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "Content sets GEN-2: the committed tile_kinds_demo preset (the \"Randomly placed tiles\" maze biome: the furniture pack's rugs and pillars and, since GEN-5, the ledges pack's one-way ledges in a scattered 2 : classic 1 mix over Adventure) played to the end by the bot through the maze controller, loop mode off; every sphere-log location checked, and the Maze Room panel's art stack takes the recorded exists packs. Batch playback-bot (on push)."
+        },
+        {
+            "id": "playback-bot-discovery-adventure",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:26:21Z): Adventure in direct play, discovery mode on with walk-to-reveal (session overrides the row sets and clears), target source discovery: the bot checks what it has found and takes exits it has not taken, never reading the sphere log, until its stop status; every location checked, every region found. Batch playback-bot (on push)."
         },
         {
             "id": "playback-bot-walk-order",

@@ -407,6 +407,18 @@ export class MessageHandler {
     return name || 'Player1';
   }
 
+  /**
+   * ⛓ sdc-player1-leftovers item 2 — the LOADED slot's id as a string, for the sphere log: the snapshot's
+   * `player.id` / `playerId`, else the loaded rules' `staticData.playerId`, else the slot this client connected
+   * as. `'1'` only when nothing names a slot (it used to be `snapshot.player.id || '1'`).
+   */
+  _loadedSlotId(snapshot) {
+    const named = (v) => (v === undefined || v === null || v === '' ? null : String(v));
+    let staticId = null;
+    try { staticId = named(stateManagerProxySingleton?.getStaticData?.()?.playerId); } catch { staticId = null; }
+    return named(snapshot?.player?.id) ?? named(snapshot?.playerId) ?? staticId ?? named(this.clientSlot) ?? '1';
+  }
+
   // Private message handlers
   _handleRoomInfo(data) {
     log('info', '[MessageHandler] Received RoomInfo:', data);
@@ -2190,7 +2202,7 @@ export class MessageHandler {
           if (name && name !== `Location ${id}`) {
             // Verify the name exists in the stateManager's static data
             // The DataPackage may use different names than the rules JSON
-            // (e.g., "Introductions" vs "Quest: Introductions" in Stardew Valley)
+            // (a world may prefix or rename a location in one of the two)
             const sd = stateManager.getStaticData ? stateManager.getStaticData() : null;
             if (sd && sd.locations && sd.locations instanceof Map && !sd.locations.has(name)) {
               // Name from DataPackage doesn't match rules JSON - try to find by ID
@@ -2259,7 +2271,7 @@ export class MessageHandler {
               };
 
               // Generate sphere logs for debugging
-              const playerId = snapshotBefore?.player?.id || '1';
+              const playerId = this._loadedSlotId(snapshotBefore);
               const sphereLogOptions = {
                 locationName: name,
                 playerId,

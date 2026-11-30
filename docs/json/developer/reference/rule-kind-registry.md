@@ -107,8 +107,9 @@ The known gaps above are where today's code breaks this policy. Fixing them is t
   expression generator) raise `UnknownRuleKindError`, naming the kind
   (`world_generator/_unknown_kind.py`). `--lossy` (or `WorldGenerator(lossy=True)` /
   `build_apworld(lossy=True)`) is the opt-in way to keep the always-true placeholder; it lists each
-  one by `<site>:<kind>`. Committed presets that still need `--lossy`: kh1 (`if_statement`), kh2
-  (`AST_comparison`), and smz3 (`Attribute`, `AST_lambda`). The unknown-helper-NAME fallback
+  one by `<site>:<kind>`. Committed presets that needed `--lossy` then: kh1 (`if_statement`), kh2
+  (`AST_comparison`), and smz3 (`Attribute`, `AST_lambda`); none does now (see the note after F1).
+  The unknown-helper-NAME fallback
   (`LOSSY FALLBACK: Unknown helper …`) was a separate sink then; F1 (below) routed it here too.
 - **rule_builder `ASTRule`** raises `NotImplementedError` naming the AST type, instead of answering
   `True`.
@@ -151,6 +152,19 @@ that did not hit the sink generates byte for byte as before. The committed prese
 yachtdice and yugioh06 (smz3 needed it already). All but raft keep the helper bodies in a JS
 `gameLogic` module. raft is an exporter gap: a LogicMixin's `self.has(item, player)` exports as a
 helper named `has`. Each one is on `worldgen_test_exclude_list` with that reason.
+
+⚠ **Superseded (js-helpers-removal, 2026-11-29).** raft strict-generates since 2026-10-24 (the exporter now reads a
+LogicMixin's `self.has(item, player)` as an item check). The other eight games were dropped with their presets, JS
+modules and exporters. Measured in that slice, the `raft`, `kh1` and `kh2` presets all strict-build at rc=0, so the
+kind list above (kh1, kh2, smz3) is stale too.
+
+**No committed preset needs `--lossy` (re-measured 2026-11-30, jh-leftovers, at main `ca489c80b2`).**
+`python -m world_generator <rules> --dry-run` (strict, the default) over every tracked
+`frontend/presets/**/*_rules.json` (222 files) exits 0 for all of them. What holds the strict/lossy split now is a
+made-up document, `frontend/modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json`: strict exits 1
+naming its helper and game, `--lossy` exits 0. The in-app row `apworld-build-lossy-toggle` and its pytest twin in
+`test/test_world_generator_apworld.py` build it. To re-measure the corpus, loop the command above over
+`git ls-files 'frontend/presets/*_rules.json'` and list the non-zero exits.
 
 **As built (F4, 2026-10-23): an `if_statement` with an undetermined test is undetermined.** It used
 to run neither branch and carry on, so the function answered with whatever its later statements
