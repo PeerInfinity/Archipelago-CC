@@ -391,12 +391,15 @@ describe('the corpus census — printed, then pinned', () => {
          *   456 → 459  AN-MYST-1 mystery link (2026-11-27): action-nodes.md's `mystery` field row → § The mystery link (`same-doc` 47 → 48), that section → mystery.md#at-play, and mystery.md's `loop` bullet → action-nodes.md#the-mystery-link (`doc` 343 → 345).
          *   459 → 462  document library B5 (2026-11-23): seedling-editor.md's playing-set bullet → editing-core.md § The app
          *              reads the library (`doc` 345 → 346), and two links in editing-core.md to that § (`same-doc` 48 → 50).
+         *   462 → 462  history repo H-AP1 (2026-11-29): noiz2sa.md § Pricing's two links to the measurement report
+         *              now point to the report in PeerInfinity/Archipelago-CC-history, since CC/docs/cloud-reports/
+         *              moved there (`repo` 44 → 42, `external` 22 → 24).
          */
         expect(by).toEqual({
             'same-doc': 50,
             doc: 346,
-            external: 22,
-            repo: 44,
+            external: 24,
+            repo: 42,
         });
         expect(by.page ?? 0).toBe(0);
         expect(CORPUS.length).toBe(462);
@@ -429,7 +432,8 @@ describe('the corpus census — printed, then pinned', () => {
 
     it('sends every other repo path to GitHub, fragment kept', () => {
         const repo = RESOLVED.filter((r) => r.kind === 'repo');
-        expect(repo).toHaveLength(44);
+        //   44 → 42: history repo H-AP1 — noiz2sa.md's two links to the cloud measurement report are external now.
+        expect(repo).toHaveLength(42);
         for (const r of repo) expect(r.href.startsWith(`${REPO_URL}/`), r.href).toBe(true);
         /** ⛓ The four families the corpus actually names. */
         const tops = [...new Set(repo.map((r) => r.repoPath.split('/')[0]))].sort();
