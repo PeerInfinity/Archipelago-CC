@@ -173,8 +173,9 @@ The in-app helper `graphShowsWorld` now counts a merged node's members, so "the 
 
 ## Follow-ups
 
-1. **alttp with the map look:** 7 overlapping cells (0 before). Options: run cose at the map look's drawn sizes, or keep graph
-   nodes on worlds with no Region Map art. This needs the user's ruling: the default look was their call.
+1. **alttp with the map look:** 7 overlapping cells (0 before). **RULED**, Robert, 2026-11-30T03:58:42.039Z (AskUserQuestion):
+   **"Dots where no art"**: draw the old graph dots for worlds that have no Region Map art, and Region Map cells only where there
+   is art; the setting keeps saying Region Map cells. This is a small follow-up slice after this one lands, and is not in it.
 2. The graph fits into the left third of a maximised desktop panel, before and after alike. This is pre-existing (the fit runs
    before the maximise).
 3. Phone: two `SecurityError` (a cross-origin frame) page errors on load. They are pre-existing: origin/main throws the same two.
