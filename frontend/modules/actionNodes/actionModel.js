@@ -44,9 +44,17 @@ const EPSILON = 1e-9;
 
 /**
  * Index a graph for search. Throws `ActionGraphError` when the graph is not valid.
+ *
+ * ⛓ THE GOAL AS A MYSTERY QUESTION (AN-MYST-2, ⚖ Robert 2026-11-26 Q1). A graph linked to a mystery case has no goal
+ * node: its goal is the case's goal QUESTION, a location only the mystery page's solve checks. `goalIndex` is then -1,
+ * and `questions` lists the case's questions (`mysteryCaseLogic.js` `questionsOf`, handed in as `opts.questions`:
+ * the model reads no file) with `goalQuestion` the goal's index in it. A graph with a goal node has `questions: []`
+ * and `goalQuestion: -1`, so everything that reads them is inert there.
  * @param {object} graph - an `action-graph` document
+ * @param {object} [opts]
+ * @param {Array<{id: string, name: string, goal: boolean, ways: Array<{boons: string[], requires: string[]}>}>} [opts.questions]
  */
-export function buildActionModel(graph) {
+export function buildActionModel(graph, { questions = null } = {}) {
     assertActionGraph(graph);
     const statIds = Object.keys(graph.stats);
     const resourceIds = Object.keys(graph.resources);
@@ -110,8 +118,35 @@ export function buildActionModel(graph) {
         goalIndex: nodes.findIndex((n) => n.kind === 'goal'),
         checkIndices: nodes.flatMap((n, i) => (n.kind === 'check' ? [i] : [])),
         loopMana: graph.loop.mana,
+        ...questionsPartOf(questions),
     });
 }
+
+/**
+ * The model's mystery questions (AN-MYST-2): `{questions: [{id, name, location, goal, ways: [{boons, requires}]}],
+ * goalQuestion}`. Shared by `buildActionModel` and the runtime's `runtimeModelOf`, so both read one shape. A way's
+ * `boons` are boon ids, held when at least one copy is.
+ */
+export function questionsPartOf(questions) {
+    const qs = (questions ?? []).map((q) => Object.freeze({
+        id: q.id, name: q.name, location: q.location ?? q.name, goal: q.goal === true,
+        // The runtime's (from the Case payload): the story the page is asked for, and the region holding the question.
+        ...(q.story ? { story: q.story } : {}), ...(q.regionId ? { regionId: q.regionId } : {}),
+        ways: Object.freeze((q.ways ?? []).map((w) => Object.freeze({ boons: [...(w.boons ?? [])], requires: [...(w.requires ?? [])] }))),
+    }));
+    return { questions: Object.freeze(qs), goalQuestion: qs.findIndex((q) => q.goal) };
+}
+
+/**
+ * Is mystery question `q` (an entry of `model.questions`) open to the page's solve: some way of it has every paper
+ * boon held and every question it requires solved? `items` is `{boonId: count}`; `solved` a Set of question ids.
+ */
+export function questionReady(q, items = {}, solved = new Set()) {
+    return q.ways.some((w) => w.boons.every((b) => (items[b] ?? 0) >= 1) && w.requires.every((r) => solved.has(r)));
+}
+
+/** Is the model's goal a mystery question (no goal node)? */
+export const goalIsQuestion = (model) => model.goalIndex < 0 && (model.goalQuestion ?? -1) >= 0;
 
 /** The knowledge flags of a model (none for a model that has no `knowledge`). */
 const flagsOf = (model) => model.knowledge ?? [];

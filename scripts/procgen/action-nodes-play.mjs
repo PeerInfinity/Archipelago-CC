@@ -27,6 +27,8 @@ import { buildActionModel } from '../../frontend/modules/actionNodes/actionModel
 import { playToGoal } from '../../frontend/modules/actionNodes/actionPlanner.js';
 import { placementsFromRules } from '../../frontend/modules/actionNodes/actionGraphCompiler.js';
 import { playLiveToGoal } from '../../frontend/modules/actionNodes/actionLiveSim.js';
+import { questionsOf } from '../../frontend/modules/actionNodes/mysteryCaseLogic.js';
+import { caseLogicForGraph } from './action-nodes-compile.mjs';
 
 argvHelp(import.meta.url);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -49,7 +51,10 @@ function main() {
         process.exit(2);
     }
     const graph = JSON.parse(readFileSync(resolve(REPO, graphFile), 'utf8'));
-    const model = buildActionModel(graph);
+    // AN-MYST-2: a graph whose goal is a mystery question needs the case's logic (the export, read as the compiler's
+    // CLI reads it), so the pure planner can see the question.
+    const caseLogic = caseLogicForGraph(graph);
+    const model = buildActionModel(graph, { questions: caseLogic ? questionsOf(graph, caseLogic) : null });
     const placements = placementsFromRules(rules, model, p);
     const quiet = argv.includes('--quiet');
 

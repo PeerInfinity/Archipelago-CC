@@ -22,6 +22,7 @@
 import { PlaybackBotPanel } from './playbackBotPanel.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
+import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
 import { PLAN_UPDATED_EVENT } from './botPlan.js';
 
 export const moduleInfo = {
@@ -75,6 +76,8 @@ export function register(registrationApi) {
     // panel's visualizer subscribes to (single-trigger remote-control
     // wiring from Phase 5 of the debugging-tools plan).
     registrationApi.registerEventBusPublisher('playback:command');
+    // AN-MYST-3: a loop run that ended as failed, by name (loopModeRunner.js LOOP_RUN_FAILED_EVENT).
+    registrationApi.registerEventBusPublisher(LOOP_RUN_FAILED_EVENT);
     // ⛓ BOT PLAN (slice bot-plan-path): the plan the bot holds for its current goal, on every change (botPlan.js);
     // the Region Graph draws it. `getPlan` lets a panel mounted later read the current one.
     registrationApi.registerEventBusPublisher(PLAN_UPDATED_EVENT);
