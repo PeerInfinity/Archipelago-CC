@@ -1391,6 +1391,13 @@ export class PlaybackBotUI {
                 onStatus: (text) => { this._setStatus(text); this._render(); },
                 onReasoning: (lines) => this._onReasoning(lines),
                 onFinished: () => { this._isActive = false; this._render(); },
+                // AN-MYST-3: a terminal `failed` plan — the status already names it; the bot is no longer active, and
+                // the panel's dep reports it (`playbackBot:loopRunFailed`).
+                onFailed: (plan) => {
+                    this._isActive = false;
+                    this._render();
+                    try { this._loopRunnerDeps?.onFailed?.(plan); } catch { /* a reporter's own defect */ }
+                },
             });
         }
         return this._loopRunner;

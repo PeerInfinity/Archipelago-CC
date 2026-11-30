@@ -192,7 +192,11 @@ export function createMysteryPlaybackController({
         } else if (state === 'waiting') {
             setTimer(T.waitingMs, () => fail(MYSTERY_WALK_FAILURES.PAGE_WAITING, describeWaiting(status.waiting)));
         } else if (state === 'failed') {
-            fail(MYSTERY_WALK_FAILURES.PAGE_FAILED, typeof status.failed === 'string' ? status.failed : undefined);
+            // The page says why as `failed: {move, why}` (docs/case-format.md, autoSolveStatus); a bare string is kept too.
+            // AN-MYST-3: the why is what the bot's 'failed' end names.
+            const why = typeof status.failed === 'string' ? status.failed
+                : (typeof status.failed?.why === 'string' && status.failed.why ? status.failed.why : undefined);
+            fail(MYSTERY_WALK_FAILURES.PAGE_FAILED, why);
         } else if (state === 'stopped') {
             fail(MYSTERY_WALK_FAILURES.PAGE_STOPPED, status.locked ? 'the page is locked' : undefined);
         }

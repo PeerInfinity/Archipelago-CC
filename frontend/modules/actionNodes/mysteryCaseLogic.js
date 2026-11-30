@@ -12,8 +12,11 @@
  *     or the earlier flat `goal: {question, papers: [[paper…]…]}` (each set a way with no `requires`).
  *   - `questionsOf(graph, logic)` maps it through the graph's `mystery` block: each declared question with its
  *     location name, whether it is the goal, and each way as the paper BOON ids it needs (`mystery.papers`, inverted)
- *     and the question ids it requires. Refused by name when the two do not fit, and (until the pool decision is
- *     ruled) when the case has any question but the goal or any `requires`.
+ *     and the question ids it requires. Refused by name when the two do not fit.
+ *
+ * ⚖ Robert 2026-11-28 (the pool decision, "Real item + hidden marker"; AN-MYST-3): a question other than the goal is a
+ * real check holding a pool item, and a question another one `requires` gets an automatic "Solved: <question>" event
+ * under its own rule, which is what the `requires` tests (actionGraphCompiler.js). `solvedRequiredOf` names them.
  *
  * Pure: no I/O. The compile CLI (`scripts/procgen/action-nodes-compile.mjs`) reads the export and passes it in.
  */
@@ -26,10 +29,9 @@ export const MYSTERY_CASE_REFUSALS = Object.freeze({
     UNMAPPED_PAPER: 'mystery-unmapped-paper',
     UNKNOWN_REQUIRES: 'mystery-unknown-requires',
     OTHER_GOAL: 'mystery-other-goal',
-    // ⚖ planner 2026-11-28 (pending Robert): what a NON-goal question's location holds (a pool item and a filler, a
-    // locked token, …) is the "pool decision" § 9.2 of the AN-MYST-1 report left open. Until it is ruled, a case with a
-    // question other than the goal, or a way that requires another question, is refused by name — no partial support.
-    POOL_DECISION_PENDING: 'mystery-pool-decision-pending',
+    // A `requires` chain that comes back to a question: the case could never be solved (the page's validator refuses
+    // one too; held here so a hand-made logic cannot loop the fill).
+    REQUIRES_LOOP: 'mystery-requires-loop',
 });
 
 export class MysteryCaseError extends Error {
@@ -88,13 +90,7 @@ export function questionsOf(graph, logic) {
             throw new MysteryCaseError(R.UNDECLARED_QUESTION, `the case's question '${q.id}' is not declared in mystery.questions`);
         }
     }
-    for (const id of Object.keys(declared)) {
-        if (id !== m.goal) {
-            throw new MysteryCaseError(R.POOL_DECISION_PENDING, `question '${id}' is not the goal: mystery questions other than `
-                + 'the goal need a pool decision (pending Robert)');
-        }
-    }
-    return Object.entries(declared).map(([id, def]) => {
+    const out = Object.entries(declared).map(([id, def]) => {
         const q = byId.get(id);
         if (!q || q.ways.length === 0) throw new MysteryCaseError(R.NO_WAYS, `question '${id}' has no way to its answer in the case's logic`);
         const ways = q.ways.map((w) => {
@@ -108,11 +104,31 @@ export function questionsOf(graph, logic) {
                 if (!Object.hasOwn(declared, r) || r === id) {
                     throw new MysteryCaseError(R.UNKNOWN_REQUIRES, `question '${id}' requires '${r}', which is not another declared question`);
                 }
-                throw new MysteryCaseError(R.POOL_DECISION_PENDING, `question '${id}' requires question '${r}': mystery `
-                    + 'questions other than the goal need a pool decision (pending Robert)');
             }
             return { boons, requires: [...w.requires] };
         });
         return { id, name: def.name, goal: id === m.goal, ways };
     });
+    // Every question must be solvable: some way of it whose required questions are all solvable (a least fixpoint).
+    const solvable = new Set();
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const q of out) {
+            if (!solvable.has(q.id) && q.ways.some((w) => w.requires.every((r) => solvable.has(r)))) { solvable.add(q.id); grew = true; }
+        }
+    }
+    const stuck = out.filter((q) => !solvable.has(q.id)).map((q) => q.id);
+    if (stuck.length) {
+        throw new MysteryCaseError(R.REQUIRES_LOOP, `question${stuck.length === 1 ? '' : 's'} ${stuck.map((q) => `'${q}'`).join(', ')} `
+            + 'can never be solved: every way requires a question that waits on it');
+    }
+    return out;
+}
+
+/**
+ * The ids of the questions some other question's way `requires` — each gets a "Solved: <question>" event (AN-MYST-3).
+ * @param {Array<{ways: Array<{requires: string[]}>}>} questions - `questionsOf(…)` or a model's `questions`
+ */
+export function solvedRequiredOf(questions) {
+    return new Set((questions ?? []).flatMap((q) => q.ways.flatMap((w) => w.requires)));
 }

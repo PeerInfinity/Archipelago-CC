@@ -415,6 +415,18 @@ describe('PlaybackBotUI — sphere-log play loop', () => {
         expect(walkTos.at(-1).args[0]).toEqual({ kind: 'location', name: 'Loc B' });
     });
 
+    it('AN-MYST-3: the loop runner\'s failed end leaves the bot inactive and is handed to the panel\'s reporter', () => {
+        const reported = [];
+        const bot = new PlaybackBotUI({ getSphereData: () => SAMPLE_SPHERE_DATA, loopRunnerDeps: { onFailed: (plan) => reported.push(plan.reason) } });
+        const runner = bot.getLoopRunner();
+        bot._isActive = true;
+        runner._d.onStatus('failed — the page failed');
+        runner._d.onFailed({ kind: 'failed', reason: 'the page failed' });
+        expect(bot.getStatus()).toBe('failed — the page failed');
+        expect(bot._isActive).toBe(false);
+        expect(reported).toEqual(['the page failed']);
+    });
+
     it('queue empty -> publishes stop and status reads finished', () => {
         // Single-location queue so we exercise clean-finish without
         // exiting the start region (which would need PathFinder).

@@ -12,6 +12,9 @@ The frontend also **generates** worlds. A collection of games act as procedural-
 
 **AI disclosure:** The code and documentation in this repository are predominantly AI-generated, written with [Claude Code](https://claude.ai/code) (the "CC" in Archipelago-CC stands for Claude Code; see [How this project is developed](#how-this-project-is-developed)). This applies to the Archipelago-CC project's own work; bundled upstream projects (see Credits) remain the work of their original authors.
 
+> LLMs did all the work. I just provided the prompts and did some testing.
+> — PeerInfinity
+
 **Live Demos:** [Development Version](https://peerinfinity.github.io/Archipelago-CC/) (includes procedural generation) | [Stable Version](https://peerinfinity.github.io/Archipelago/) (an older snapshot: tracking only)
 
 **Start Here:** [New to Archipelago](./docs/json/intro/introduction-to-archipelago.md) | [For Players](./docs/json/intro/for-players.md) | [For World Builders](./docs/json/intro/for-world-builders.md) | [For Developers](./docs/json/intro/for-developers.md)

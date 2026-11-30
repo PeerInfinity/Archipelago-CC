@@ -2638,6 +2638,18 @@
             "_comment": "AN-MYST-2 (renamed from an-mystery-goal-pending): the goal of The Same Monday is the mystery page's question. With the real page framed, the Playback Bot plays the world in Loop mode, asks the page's own careful reader for the goal question once its papers are held (botSolvePace instant), and the page's questionSolved checks it: Victory is reached only through the page."
         },
         {
+            "id": "an-mystery-question-by-page",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "AN-MYST-3 (⚖ Robert 2026-11-28, the pool decision 'Real item + hidden marker' and the launch 'a real failed state'): a fixture world compiled in the page (The Same Monday, its real question declared as a NON-goal question, plus a fixture goal that requires it). Half 1: the real page solves the real question, its location is checked and brings its pool item and its 'Solved:' event, and the goal is never asked before that check. Half 2: the fixture goal is a question the case does not have, so the page fails it and the Loops run ENDS as failed, by name."
+        },
+        {
+            "id": "an-mystery-solve-failed-ends-run",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "AN-MYST-3: a fixture world whose only question is a fixture goal the case does not have and that needs nothing. The bot asks the real page at once, the page answers failed, it is not asked again, and the run ENDS as failed (status 'failed — …' and playbackBot:loopRunFailed), never read as finished."
+        },
+        {
             "id": "playback-bot-loop-mode-maze",
             "enabled": true,
             "category": "Playback Bot",

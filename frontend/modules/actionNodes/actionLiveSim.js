@@ -84,15 +84,22 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
     // AN-MYST-2: the mystery page solves each question whose papers are held — as the page would, through its own
     // check (the bridge's `reportedByGame`), which here is a check like any other.
     const pageSolves = (row) => {
-        const byId = Object.fromEntries(model.boons.map((b) => [b.id, inventory[b.name] ?? 0]));
-        const solved = new Set((model.questions ?? []).filter((q) => checked.has(q.location)).map((q) => q.id));
-        for (const q of model.questions ?? []) {
-            if (solved.has(q.id) || !questionReady(q, byId, solved)) continue;
-            checked.add(q.location);
-            const item = itemAt[q.location];
-            if (item) inventory[item] = (inventory[item] ?? 0) + 1;
-            row?.checks.push(q.location);
-            runtime.onSnapshot({ inventory: { ...inventory }, checkedLocations: [...checked] });
+        // AN-MYST-3: to a fixed point — a solve may hold a paper another question needs, or be what it requires; a
+        // question other than the goal holds a pool item, received like any check's.
+        for (let grew = true; grew;) {
+            grew = false;
+            const byId = Object.fromEntries(model.boons.map((b) => [b.id, inventory[b.name] ?? 0]));
+            const solved = new Set((model.questions ?? []).filter((q) => checked.has(q.location)).map((q) => q.id));
+            for (const q of model.questions ?? []) {
+                if (solved.has(q.id) || !questionReady(q, byId, solved)) continue;
+                checked.add(q.location);
+                const item = itemAt[q.location];
+                if (item) inventory[item] = (inventory[item] ?? 0) + 1;
+                row?.checks.push(q.location);
+                runtime.onSnapshot({ inventory: { ...inventory }, checkedLocations: [...checked] });
+                grew = true;
+                break;
+            }
         }
     };
 
@@ -154,7 +161,8 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
             }
             if (stopped || mana <= EPSILON || JSON.stringify(inventory) === planned) break;
             const next = planLiveLoop({ ...context(), continueFrom: { region: at, mana, state: runtime.liveState() } });
-            if (next.kind === 'done' || next.kind === 'unreachable' || !next.path.length) break;
+            // A continuation that is DONE, a wait or (AN-MYST-3) a named failure ends this loop, as in the runner.
+            if (next.kind === 'done' || next.kind === 'unreachable' || next.kind === 'failed' || !next.path.length) break;
             row.replans += 1;
             row.lines.push(...next.lines.map((l) => `(replan) ${l}`));
             row.entries += next.path.length;
