@@ -942,7 +942,8 @@ export class RegionGraphUI {
       (event) => {
         logger.info('Received stateManager:rulesLoaded, initializing graph data');
         if (this.cy) {
-          this.loadGraphData();
+          // ⛓ region-graph-defaults-autolayout: a hidden panel builds (and lays out) on its next show instead.
+          this.whenVisible('rebuild', () => this.loadGraphData());
         }
       });
 
@@ -985,18 +986,22 @@ export class RegionGraphUI {
         // ⛓ region-graph-map-look: the node look changes how nodes DRAW, not the graph: no rebuild, no re-layout.
         // ⛓ region-graph-direction-layout: a Direction-aware setting moves nodes (if that layout is the one drawn), never
         // rebuilds the graph.
+        // ⛓ region-graph-defaults-autolayout: on a HIDDEN panel each of these only reads the setting now and does its
+        // work (a re-layout, the map look) on the next show (`whenVisible`).
         if (isDirectionSettingKey(key)) {
-          await this.layoutControlsManager.onDirectionSettingChanged();
+          if (this.isPanelVisible()) await this.layoutControlsManager.onDirectionSettingChanged();
+          else { await this.layoutControlsManager.loadDirectionSettings(); this.whenVisible('direction', () => this.layoutControlsManager.onDirectionSettingChanged()); }
           return;
         }
         // ⛓ region-graph-defaults-autolayout: Use grid positions re-runs the automatic layout choice, never rebuilds.
         if (key === USE_GRID_POSITIONS_KEY) {
-          await this.layoutControlsManager.onUseGridPositionsChanged();
+          if (this.isPanelVisible()) await this.layoutControlsManager.onUseGridPositionsChanged();
+          else { await this.layoutControlsManager.loadUseGridPositions(); this.whenVisible('useGrid', () => this.layoutControlsManager.onUseGridPositionsChanged()); }
           return;
         }
         if (key === NODE_LOOK_KEY) {
           await this.loadDisplaySettings();
-          this.mapLook?.sync();
+          this.whenVisible('look', () => this.mapLook?.sync());
           return;
         }
         if (key === '*' || key.startsWith('generalSettings.useSubstitutedNames') ||
@@ -1004,7 +1009,7 @@ export class RegionGraphUI {
           await this.loadDisplaySettings();
           if (this.controlPanel) await this.layoutControlsManager.loadLocationVisibilityMode();
           if (this.cy && this.graphInitialized) {
-            this.loadGraphData();
+            this.whenVisible('rebuild', () => this.loadGraphData());
           }
         }
       });
@@ -1154,12 +1159,54 @@ export class RegionGraphUI {
     }
   }
 
+  /**
+   * ⛓ region-graph-defaults-autolayout: is the graph's container on screen (a size above zero)? Golden Layout hides a
+   * background tab, and the mobile layout an inactive panel, with `display: none` (a zero box).
+   */
+  isPanelVisible() {
+    const r = this.graphContainer?.getBoundingClientRect?.();
+    return !!r && r.width > 0 && r.height > 0;
+  }
+
+  /**
+   * ⛓ region-graph-defaults-autolayout (⚖ js-25 / archipelago-cc-23, 2026-11-30: the new defaults' heavy work must not
+   * run for a hidden panel): run `work` now when the panel is visible; else record it under `kind` and run it on the
+   * next show (`flushHiddenWork`). A `rebuild` covers the others: it rebuilds, re-applies the look and lays out afresh
+   * (the automatic choice: the pick, Use grid positions, `directionLayoutSupported`). `hiddenWork.deferred` counts the
+   * deferrals (the rows read it).
+   */
+  whenVisible(kind, work) {
+    if (this.isPanelVisible()) return work();
+    if (!this.hiddenWork) this.hiddenWork = { pending: new Map(), deferred: 0, flushed: 0 };
+    this.hiddenWork.pending.set(kind, work);
+    this.hiddenWork.deferred += 1;
+    return undefined;
+  }
+
+  /** Run what a hidden panel put off, once, in order: the rebuild (which supersedes the rest), else each other kind. */
+  flushHiddenWork() {
+    const hw = this.hiddenWork;
+    if (!hw || hw.pending.size === 0) return false;
+    const pending = new Map(hw.pending);
+    hw.pending.clear();
+    hw.flushed += 1;
+    if (pending.has('rebuild')) {
+      pending.get('rebuild')();
+      return true;
+    }
+    for (const kind of ['look', 'direction', 'useGrid']) pending.get(kind)?.();
+    return true;
+  }
+
   onPanelShow() {
     logger.debug('Panel shown', { hasCytoscape: !!this.cy });
     if (this.cy) {
       this.cy.resize();
+      // ⛓ region-graph-defaults-autolayout: the work a hidden panel put off (a world load, a setting) runs now; its
+      // layout fits the view itself.
+      const flushed = this.flushHiddenWork();
       // ⛓ G4: a "Centre the Region Graph on it" that landed while the tab was hidden is applied now, in place of the fit.
-      if (!applyPendingCentre(this)) this.cy.fit(30);
+      if (!applyPendingCentre(this) && !flushed) this.cy.fit(30);
     } else {
       logger.debug('Panel shown but no Cytoscape instance, checking if libraries are loaded...');
       logger.verbose('Library check', { cytoscape: !!window.cytoscape, coseBase: !!window.coseBase, cytoscapeFcose: !!window.cytoscapeFcose });

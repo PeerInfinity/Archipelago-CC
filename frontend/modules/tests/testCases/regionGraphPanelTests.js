@@ -9,7 +9,7 @@ import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { SUB_REGION_VIEW_KEY, SUB_REGION_VIEW_SCHEMA, multiMemberGroups, isRegionGroupNode, groupNodeId } from '../../regionGraph/subRegionGroups.js';
 import { regionOfCell } from '../../regionView/regionViewModel.js';
 import { NODE_LOOK_KEY, NODE_LOOK_SCHEMA } from '../../regionGraph/nodeLook.js';
-import { layoutRunOf } from '../../regionGraph/layoutRun.js';
+import { layoutRunOf, layoutSettledCount } from '../../regionGraph/layoutRun.js';
 import { FLOOR_GROUPING_KEY, FLOOR_GROUPING_SCHEMA } from '../../regionGraph/floorGroups.js';
 import { DIRECTION_EXITS_SCHEMA } from '../../regionGraph/directionLayout.js';
 import { USE_GRID_POSITIONS_KEY, resetLayoutPicked, layoutPicked } from '../../regionGraph/autoLayout.js';
@@ -1141,11 +1141,43 @@ export async function testRegionGraphDefaultsAutolayout(testController) {
   try {
     resetLayoutPicked();
     testController.eventBus.publish('ui:activatePanel', { panelId: PANEL_ID });
+    const ui0 = await testController.pollForValue(() => graphUi(), 'the Region Graph panel (map look)', MAX_WAIT_TIME, 50);
+    if (!ui0) throw new Error('no Region Graph panel');
+    await layoutSettled(testController, graphCy());
+    // ⛓ A HIDDEN panel does no work on a world load (⚖ js-25 / archipelago-cc-23, 2026-11-30): another panel is shown,
+    // the world loads, and the graph is neither rebuilt nor laid out, nor its map look rebuilt, until it is shown.
+    // Hide it as a person does: click another tab of the Region Graph's own stack (Golden Layout), or (mobile) another tab.
+    const stack = document.querySelector('.region-graph-panel-container')?.closest('.lm_stack');
+    const otherTab = stack ? [...stack.querySelectorAll('.lm_tab')].find((t) => !t.classList.contains('lm_active')) : null;
+    if (otherTab) otherTab.click();
+    else testController.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });
+    const hidden = await testController.pollForCondition(() => !ui0.isPanelVisible(), 'the Region Graph is hidden', 5000, 20);
+    testController.reportCondition(`the Region Graph is hidden (${otherTab ? `tab "${otherTab.textContent.trim()}" shown in its stack` : 'another panel shown'})`, hidden);
+    const settled0 = layoutSettledCount(ui0);
+    const built0 = ui0.lastBuiltStaticData;
+    const model0 = ui0.mapLook?.model ?? null;
+    const deferred0 = ui0.hiddenWork?.deferred ?? 0;
+    const flushed0 = ui0.hiddenWork?.flushed ?? 0;
     await ctx.loadRulesPath(GRID_RULES);
+    await new Promise((r) => setTimeout(r, 600)); // time for any work a load would start
+    const staticNow = stateManagerProxySingleton.getStaticData();
+    testController.reportCondition(`a world load into the HIDDEN panel builds nothing: rebuilt ${ui0.lastBuiltStaticData === staticNow}, `
+      + `layouts settled ${layoutSettledCount(ui0) - settled0} (running ${!!ui0.isLayoutRunning}), map look model rebuilt ${(ui0.mapLook?.model ?? null) !== model0}, `
+      + `deferred ${(ui0.hiddenWork?.deferred ?? 0) - deferred0}`,
+      hidden && staticNow !== built0 && ui0.lastBuiltStaticData === built0 && layoutSettledCount(ui0) === settled0 && !ui0.isLayoutRunning
+      && (ui0.mapLook?.model ?? null) === model0 && (ui0.hiddenWork?.deferred ?? 0) > deferred0);
+    // Shown: the put-off rebuild runs once, and lays out ONCE (the automatic choice: here the grid).
+    const tShow = performance.now();
+    testController.eventBus.publish('ui:activatePanel', { panelId: PANEL_ID });
     const gridShown = await testController.pollForCondition(() => graphShowsWorld()
       && graphUi()?.lastBuiltStaticData === stateManagerProxySingleton.getStaticData() && graphUi()?.lastAutoLayout?.hasGrid === true,
     'the graph shows seedling_generated_room', MAX_WAIT_TIME, 50);
     await layoutSettled(testController, graphCy());
+    const showMs = Math.round(performance.now() - tShow);
+    await new Promise((r) => setTimeout(r, 300));
+    testController.reportCondition(`shown after the load: one rebuild, ONE layout settled (${layoutSettledCount(ui0) - settled0}), `
+      + `the deferred work flushed once (${(ui0.hiddenWork?.flushed ?? 0) - flushed0}), nothing pending (${ui0.hiddenWork?.pending?.size ?? 0}) (show to settled ${showMs} ms)`,
+      gridShown && layoutSettledCount(ui0) - settled0 === 1 && (ui0.hiddenWork?.flushed ?? 0) - flushed0 === 1 && (ui0.hiddenWork?.pending?.size ?? 0) === 0);
     const g = graphUi();
     testController.reportCondition(`Use grid positions on (the default, ${g?.useGridPositions}): grid positions win, `
       + `choice "${g?.lastAutoLayout?.choice}", preset "${g?.currentLayoutPreset}"`,
@@ -1251,6 +1283,10 @@ async function clickActionsSetUp(testController, ctx, clickActions, expectSummar
   let built = await testController.pollForCondition(graphShowsWorld, 'the graph shows the current world', MAX_WAIT_TIME, 100);
   if (!built) throw new Error('the graph did not build');
   if (alttp) {
+    // ⛓ region-graph-defaults-autolayout: the row SETS the graph node look (session-only; the caller restores its
+    // settings). The default is now the Region Map look, which would draw ALTTP's 239 regions as map cells (measured
+    // +8.8 s on this row in CI's fast batch) for a row about the click wiring, not the look.
+    await ctx.setSetting(NODE_LOOK_KEY, 'graph');
     const oldNode = regionNodes(graphCy())[0];
     await testController.loadALTTPRules();
     built = await testController.pollForCondition(() => !!oldNode?.removed() && graphShowsWorld(),
@@ -1332,8 +1368,10 @@ export async function testRegionGraphClickDefault(testController) {
     testController.reportCondition(`default click test error-free: ${error.message}`, false);
   } finally {
     rec?.stop();
-    await ctx.restoreSettings();
+    // The world first, then the settings: the node look's restore then draws the restored (small) world's map look,
+    // not ALTTP's.
     await restoreWorld(testController, ctx, before, { always: true });
+    await ctx.restoreSettings();
     ctx.dispose();
   }
   return testController.getOverallResult();

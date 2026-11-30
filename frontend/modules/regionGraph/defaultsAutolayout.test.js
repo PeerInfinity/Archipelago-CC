@@ -326,3 +326,42 @@ describe('⛓ 5. Use grid positions', () => {
         expect(ui.currentLayoutPreset).toBe('procgen-grid'); // nothing re-ran
     });
 });
+
+describe('⛓ 6. a HIDDEN panel puts its work off to the next show (⚖ js-25 / archipelago-cc-23, 2026-11-30)', () => {
+    const P = RegionGraphUI.prototype;
+    const panel = (w, h) => ({ graphContainer: { getBoundingClientRect: () => ({ width: w, height: h }) }, isPanelVisible: P.isPanelVisible });
+    it('visible: the work runs now; hidden: it is recorded, not run', () => {
+        const ui = panel(800, 600);
+        let n = 0;
+        P.whenVisible.call(ui, 'rebuild', () => { n += 1; });
+        expect([n, ui.hiddenWork]).toEqual([1, undefined]);
+        const h = panel(0, 0);
+        expect(P.isPanelVisible.call(h)).toBe(false);
+        P.whenVisible.call(h, 'rebuild', () => { n += 1; });
+        P.whenVisible.call(h, 'rebuild', () => { n += 1; }); // a second world load: still ONE rebuild owed
+        expect(n).toBe(1);
+        expect(h.hiddenWork.deferred).toBe(2);
+        expect(h.hiddenWork.pending.size).toBe(1);
+    });
+    it('the show runs it once: a rebuild supersedes the look / re-layout kinds; else each kind once, in order', () => {
+        const h = panel(0, 0);
+        const ran = [];
+        for (const k of ['look', 'rebuild', 'direction', 'useGrid']) P.whenVisible.call(h, k, () => ran.push(k));
+        expect(P.flushHiddenWork.call(h)).toBe(true);
+        expect(ran).toEqual(['rebuild']);
+        expect(P.flushHiddenWork.call(h)).toBe(false); // nothing left: a second show does nothing
+        for (const k of ['useGrid', 'direction', 'look']) P.whenVisible.call(h, k, () => ran.push(k));
+        P.flushHiddenWork.call(h);
+        expect(ran).toEqual(['rebuild', 'look', 'direction', 'useGrid']);
+        expect(h.hiddenWork.flushed).toBe(2);
+    });
+    it('a world load, a rebuilding setting, the node look and the layout settings all go through it; the show flushes', () => {
+        const src = readFileSync(join(HERE, 'regionGraphUI.js'), 'utf8');
+        expect(src).toMatch(/stateManager:rulesLoaded[\s\S]{0,400}this\.whenVisible\('rebuild', \(\) => this\.loadGraphData\(\)\)/);
+        expect(src).toMatch(/graphInitialized\) \{\n\s+this\.whenVisible\('rebuild', \(\) => this\.loadGraphData\(\)\);/);
+        expect(src).toMatch(/this\.whenVisible\('look', \(\) => this\.mapLook\?\.sync\(\)\)/);
+        expect(src).toMatch(/this\.whenVisible\('direction', /);
+        expect(src).toMatch(/this\.whenVisible\('useGrid', /);
+        expect(src).toMatch(/onPanelShow\(\) \{[\s\S]{0,400}const flushed = this\.flushHiddenWork\(\);/);
+    });
+});
