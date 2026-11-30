@@ -320,6 +320,38 @@ describe('bot plan — work only where it is seen', () => {
     });
 });
 
+describe('bot plan — the map node look hides labels', () => {
+    it('a map node on the plan shows its suffix alone, visible; cleared, the look\'s hidden label returns', async () => {
+        const { MAP_SCRATCH_KEY } = await import('./mapLookLayer.js');
+        const { regions } = loadAdventure();
+        const ui = build(regions);
+        ui.mapLook = { on: true };
+        const menu = ui.cy.getElementById('Menu');
+        menu.scratch(MAP_SCRATCH_KEY, 'Menu');
+        // (a headless Cytoscape has no style to read back: the bypass calls are recorded)
+        const bypass = [];
+        const nodeProto = Object.getPrototypeOf(menu);
+        const spy = vi.spyOn(nodeProto, 'style').mockImplementation(function style(k, v) {
+            if (this.id() === 'Menu' && typeof k === 'string' && v !== undefined) bypass.push([k, v]);
+            return this;
+        });
+        ui.botPlanLayer.onPlanUpdated(planFromDiscoveryGoal({
+            kind: 'exit', regionName: 'Menu', exitName: 'GameStart', to: null, toKnown: false, reason: '', hops: hops(['Menu', 'GameStart', null]),
+        }, 'Menu'));
+        expect(menu.data('botPlanLabel')).toBe('→ ??? ◎');
+        expect(bypass).toEqual([['text-opacity', 1], ['label', '→ ??? ◎']]);
+        // A snapshot rewrites the labels: the map node keeps its suffix alone.
+        menu.data('label', 'Menu\n0, 0, 0 / 0');
+        ui.botPlanLayer.onLabelsRewritten();
+        expect(menu.data('botPlanLabel')).toBe('→ ??? ◎');
+        ui.botPlanLayer.onPlanUpdated({ source: 'discovery', currentRegion: 'Overworld', reason: '', goal: null, path: [] });
+        expect(bypass).toEqual([['text-opacity', 1], ['label', '→ ??? ◎'], ['text-opacity', 0]]);
+        spy.mockRestore();
+        expect(menu.data('botPlanLabel')).toBeUndefined();
+        expect(menu.data('botPlanMap')).toBeUndefined();
+    });
+});
+
 describe('bot plan — the merged view (frozen seedling_playthrough)', () => {
     it('a plan through group nodes marks the group nodes, and no edge inside one group', () => {
         const rules = kit.loadFrozenRules('seedling_playthrough');

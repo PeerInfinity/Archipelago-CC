@@ -17,9 +17,15 @@
  * ⚖ The planner's GO (archipelago-cc-23, 2026-11-30): a HIDDEN panel does no Cytoscape work — it only stores the last
  * plan, and draws it once on the next show (or when the toggle goes back on). No plan and nothing drawn = no work.
  *
+ * The suffix is shown through a `label` style BYPASS (the literal `botPlanLabel`) on the marked node (removed when the mark goes).
+ * Under the map node look (`mapLookLayer.js`) a node's label is hidden (a `text-opacity: 0` bypass): a map node on the
+ * plan shows only its suffix (`→ ???` / `◎`), with the label made visible while the plan marks it, and hidden again
+ * when the mark goes.
+ *
  * The toggle is `moduleSettings.regionGraph.showBotPlan` (BOT_PLAN_SCHEMA; its `default` is the ONLY default).
  */
 import { graphNodeIdOf } from './subRegionGroups.js';
+import { MAP_SCRATCH_KEY } from './mapLookLayer.js';
 
 export const SHOW_BOT_PLAN_KEY = 'moduleSettings.regionGraph.showBotPlan';
 
@@ -57,18 +63,17 @@ export function botPlanStyles() {
             selector: `node.${BOT_PLAN_CLASSES.goal}`,
             style: { 'underlay-color': BOT_PLAN_COLOR, 'underlay-padding': 11, 'underlay-opacity': 0.85 },
         },
-        { selector: `node.${BOT_PLAN_CLASSES.label}`, style: { label: 'data(botPlanLabel)' } },
         {
             selector: `edge.${BOT_PLAN_CLASSES.edge}`,
             style: {
                 'line-color': BOT_PLAN_COLOR, 'target-arrow-color': BOT_PLAN_COLOR, 'line-style': 'dashed',
                 width: 4, opacity: 1, 'z-index': 11,
-                'underlay-color': BOT_PLAN_COLOR, 'underlay-padding': 3, 'underlay-opacity': 0.35,
+                'underlay-color': BOT_PLAN_COLOR, 'underlay-padding': 5, 'underlay-opacity': 0.55,
             },
         },
         {
             selector: `edge.${BOT_PLAN_CLASSES.goal}`,
-            style: { width: 5, 'underlay-padding': 5, 'underlay-opacity': 0.6 },
+            style: { width: 5, 'underlay-padding': 7, 'underlay-opacity': 0.75 },
         },
         // Both paths on one edge: Loop's solid purple line, the bot's halo round it.
         {
@@ -178,6 +183,9 @@ export class BotPlanLayer {
     /** The panel was shown, or its graph rebuilt (every element is new), or Loop's path rewrote the labels. */
     onShow() { if (this.dirty) this.apply(); }
 
+    /** The node look changed on the same elements: redraw a drawn plan (its labels follow the look). */
+    onLookChanged() { if (this.drawn) this.refresh(); }
+
     onGraphRebuilt() {
         this.drawn = false;
         if (this.plan && this.enabled) this.refresh();
@@ -187,15 +195,28 @@ export class BotPlanLayer {
     onLabelsRewritten() {
         if (!this.drawn || !this.ui?.cy) return;
         this.ui.cy.nodes(`.${BOT_PLAN_CLASSES.label}`).forEach((n) => {
+            if (n.data('botPlanMap')) return;       // a map node shows the suffix alone
             n.data('botPlanLabel', `${n.data('label') ?? ''}${n.data('botPlanSuffix') ?? ''}`);
+            n.style('label', n.data('botPlanLabel'));
         });
+    }
+
+    /** A node the map look draws as a cell (its label hidden by the look's bypass). */
+    _isMapNode(n) {
+        return !!this.ui?.mapLook?.on && n.scratch(MAP_SCRATCH_KEY) != null;
     }
 
     clear() {
         const cy = this.ui?.cy;
         if (!cy || !this.drawn) return;
         cy.batch(() => {
-            cy.nodes(`.${BOT_PLAN_CLASSES.label}`).removeData('botPlanLabel botPlanSuffix');
+            const labelled = cy.nodes(`.${BOT_PLAN_CLASSES.label}`);
+            // A map node's label goes back to the look's hidden one (if the look is still on it).
+            labelled.filter((n) => n.data('botPlanMap')).forEach((n) => {
+                if (this._isMapNode(n)) n.style('text-opacity', 0);
+            });
+            labelled.removeStyle('label');
+            labelled.removeData('botPlanLabel botPlanSuffix botPlanMap');
             cy.elements(ANY_SELECTOR).removeClass(ALL_CLASSES);
         });
         this.drawn = false;
@@ -218,7 +239,17 @@ export class BotPlanLayer {
             for (const [id, suffix] of marks.labels) {
                 const n = cy.getElementById(id);
                 n.data('botPlanSuffix', suffix);
-                n.data('botPlanLabel', `${n.data('label') ?? ''}${suffix}`);
+                if (this._isMapNode(n)) {
+                    n.data('botPlanMap', true);
+                    n.data('botPlanLabel', suffix.trim());
+                    n.style('text-opacity', 1);
+                } else {
+                    n.data('botPlanLabel', `${n.data('label') ?? ''}${suffix}`);
+                }
+                // A bypass, not a stylesheet rule: the zoom-based label visibility appends `node.region` label rules
+                // after every stylesheet rule, so only a bypass keeps the suffix (a plan node is labelled at any zoom).
+                // A literal: a `data(…)` mapper does not hold in a bypass (measured: it resolved to the base label).
+                n.style('label', n.data('botPlanLabel'));
                 n.addClass(BOT_PLAN_CLASSES.label);
             }
             for (const { a, b, classes } of marks.edges) {

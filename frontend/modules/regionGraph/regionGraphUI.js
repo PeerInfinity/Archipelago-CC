@@ -1040,6 +1040,8 @@ export class RegionGraphUI {
         if (key === NODE_LOOK_KEY) {
           await this.loadDisplaySettings();
           this.whenVisible('look', () => this.mapLook?.sync());
+          // ⛓ bot-plan-path: a drawn plan's labels follow the look (on a hidden panel: drawn on show, after the look).
+          this.botPlanLayer.onLookChanged();
           return;
         }
         if (key === '*' || key.startsWith('generalSettings.useSubstitutedNames') ||

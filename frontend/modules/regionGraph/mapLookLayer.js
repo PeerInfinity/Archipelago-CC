@@ -46,6 +46,8 @@ export const MAP_NODE_MIN_PX = 16;
 /** The style bypass a map node carries (and loses when the layer turns off). */
 export const MAP_NODE_STYLE_KEYS = Object.freeze(['shape', 'width', 'height', 'background-opacity', 'text-opacity']);
 const SCRATCH_KEY = '_rgMapKey';
+/** The scratch key a map node carries (read by `botPlanLayer.js` to tell a map node, whose label the look hides). */
+export const MAP_SCRATCH_KEY = SCRATCH_KEY;
 const OWNER = 'regionGraph:mapLook';
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
