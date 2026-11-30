@@ -37,7 +37,7 @@
  * Pure: no registry, no DOM, no I/O.
  */
 
-import { assertActionGraph, resolvedBoostOf } from './actionGraph.js';
+import { assertActionGraph, resolvedBoostOf, mysterySolvedNameOf, nodeSolvedQuestionIdsOf, solvedFlagIdOf } from './actionGraph.js';
 
 /** Mana comparisons tolerate float dust from discounted prices. */
 const EPSILON = 1e-9;
@@ -63,7 +63,9 @@ export function buildActionModel(graph, { questions = null } = {}) {
     const statIx = new Map(statIds.map((id, i) => [id, i]));
     const resIx = new Map(resourceIds.map((id, i) => [id, i]));
     const nodeIx = new Map(nodeIds.map((id, i) => [id, i]));
-    const knowledgeIds = Object.keys(graph.knowledge ?? {});
+    // AN-MYST-4: each question a node's `requires.solved` names is one more flag after the graph's own, with no learner.
+    const solvedQids = nodeSolvedQuestionIdsOf(graph);
+    const knowledgeIds = [...Object.keys(graph.knowledge ?? {}), ...solvedQids.map(solvedFlagIdOf)];
     const knowIx = new Map(knowledgeIds.map((id, i) => [id, i]));
     const pairs = (amounts, ix) => Object.entries(amounts ?? {}).map(([id, n]) => [ix.get(id), n]);
 
@@ -83,15 +85,18 @@ export function buildActionModel(graph, { questions = null } = {}) {
             after: (n.after ?? []).map((set) => set.map((ref) => nodeIx.get(ref))),
             from: n.window?.from ?? -Infinity,
             until: n.window?.until ?? Infinity,
-            reqKnow: (n.requires?.knowledge ?? []).map((k) => knowIx.get(k)),
+            reqKnow: [...(n.requires?.knowledge ?? []), ...(n.requires?.solved ?? []).map(solvedFlagIdOf)].map((k) => knowIx.get(k)),
             learns: (n.results?.learns ?? []).map((k) => knowIx.get(k)),
         });
     });
-    const knowledge = knowledgeIds.map((id) => Object.freeze({
-        id,
-        name: graph.knowledge[id].name,
-        learners: nodes.flatMap((node, i) => (node.learns.includes(knowIx.get(id)) ? [i] : [])),
-    }));
+    const knowledge = [
+        ...Object.keys(graph.knowledge ?? {}).map((id) => Object.freeze({
+            id,
+            name: graph.knowledge[id].name,
+            learners: nodes.flatMap((node, i) => (node.learns.includes(knowIx.get(id)) ? [i] : [])),
+        })),
+        ...solvedQids.map((qid) => solvedFlagOf(qid, graph.mystery.questions[qid].name)),
+    ];
     const boons = boonIds.map((id) => {
         const b = graph.boons[id];
         const boost = resolvedBoostOf(b);
@@ -143,6 +148,14 @@ export function questionsPartOf(questions) {
  */
 export function questionReady(q, items = {}, solved = new Set()) {
     return q.ways.some((w) => w.boons.every((b) => (items[b] ?? 0) >= 1) && w.requires.every((r) => solved.has(r)));
+}
+
+/**
+ * The model's flag for "question `qid` is solved" (AN-MYST-4, `requires.solved`): no learner, `solves` names the
+ * question, `item` is its `Solved: <name>` event. Shared by the compiler's model and the runtime's.
+ */
+export function solvedFlagOf(qid, name) {
+    return Object.freeze({ id: solvedFlagIdOf(qid), name, item: mysterySolvedNameOf(name), solves: qid, learners: Object.freeze([]) });
 }
 
 /** Is the model's goal a mystery question (no goal node)? */
@@ -284,7 +297,11 @@ export function whyNot(model, state, i, { costs, ignoreMana = false } = {}) {
         }
     }
     for (const k of node.reqKnow ?? []) {
-        if (!knows(state, k)) return { code: 'knowledge', text: `needs to know ${model.knowledge[k].name}` };
+        if (!knows(state, k)) {
+            const flag = model.knowledge[k];
+            return flag.solves ? { code: 'solved', text: `needs "${flag.name}" solved` }
+                : { code: 'knowledge', text: `needs to know ${flag.name}` };
+        }
     }
     const wait = waitOf(model, state, i);
     const until = node.until ?? Infinity;

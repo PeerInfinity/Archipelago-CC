@@ -1,0 +1,75 @@
+{
+  "kind": "action-graph",
+  "schema_version": 1,
+  "graph_id": "before-the-poll",
+  "name": "Before the Poll",
+  "provenance": {
+    "sources": {
+      "case": {
+        "type": "game",
+        "name": "Before the Poll (mystery-clue-game miniature)",
+        "repo": "PeerInfinity/mystery-clue-game",
+        "commit": "0c9a28f3a8",
+        "files": ["cases/miniatures/before-the-poll/visits.json"],
+        "note": "the six visits (labels, costs in hours, the `needs.read` and `needs.solved` gates), the six paper titles, the day of 3 hours, and the three questions (q.way; q.when, which requires q.way; q.who, the goal, which requires q.when), whose names are the case's own (cleared by mystery-template-forms: each is asked in the story's first paragraph). Structure, labels, titles and question names only: no story text"
+      },
+      "an-myst4": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-11-30",
+        "session": "actionnodes-mystery-poll",
+        "note": "The case as a timed ActionNodes world (slice AN-MYST-4), in The Same Monday's form. A visit made is a check; the six papers are the items, shuffled across the six visits and the two questions other than the goal (each a real check, AN-MYST-3), with two copies of a filler note making up the pool. `needs.read: [inn]` becomes holding the inn paper (a boon giving that paper's stat), as in The Same Monday; `needs.solved: [q.way]` becomes `requires.solved` (the question's `Solved:` event). The day starts at nine as The Same Monday's (the case gives no start hour). Region XP off (a timed world).",
+        "approved": {
+          "by": "planner concept-library-content-planning-7 (Robert's 2026-11-30 ruling: 'Yes, ask mystery-template-forms'; names under the AN-TIME-4 ruling 'Yes, case names')",
+          "date": "2026-11-30",
+          "ruling": "requires.solved as the one format addition; needs.read mirrored as the paper's stat; filler 'A loose note'; start 'The morning'"
+        }
+      }
+    },
+    "default": "an-myst4"
+  },
+  "mystery": {
+    "story": "before-the-poll", "version": "abe7a6d8bf85", "case": "cases/miniatures/before-the-poll",
+    "questions": {
+      "q.way": { "name": "How was the press-room got into?" },
+      "q.when": { "name": "When was the proof taken?" },
+      "q.who": { "name": "Who took the proof from the press-room?" }
+    },
+    "goal": "q.who",
+    "papers": { "paper-pressroom": "pressroom", "paper-yard": "yard", "paper-inn": "inn", "paper-coach": "coach", "paper-lamplighter": "lamplighter", "paper-marsh": "marsh" }
+  },
+  "clock": { "start": "09:00", "minutesPerUnit": 60 },
+  "pool": { "name": "Time", "unit": "h" },
+  "loop": { "mana": 3 },
+  "stats": {
+    "pressroom": { "name": "Read: The press-room", "src": "case" },
+    "yard": { "name": "Read: The yard", "src": "case" },
+    "inn": { "name": "Read: At the Plough", "src": "case" },
+    "coach": { "name": "Read: The coach office", "src": "case" },
+    "lamplighter": { "name": "Read: The lamplighter", "src": "case" },
+    "marsh": { "name": "Read: At Marsh's lodging", "src": "case" }
+  },
+  "resources": {},
+  "boons": {
+    "paper-pressroom": { "name": "The press-room", "count": 1, "gives": { "stats": { "pressroom": 1 }, "mana": 0 }, "src": "case" },
+    "paper-yard": { "name": "The yard", "count": 1, "gives": { "stats": { "yard": 1 }, "mana": 0 }, "src": "case" },
+    "paper-inn": { "name": "At the Plough", "count": 1, "gives": { "stats": { "inn": 1 }, "mana": 0 }, "src": "case" },
+    "paper-coach": { "name": "The coach office", "count": 1, "gives": { "stats": { "coach": 1 }, "mana": 0 }, "src": "case" },
+    "paper-lamplighter": { "name": "The lamplighter", "count": 1, "gives": { "stats": { "lamplighter": 1 }, "mana": 0 }, "src": "case" },
+    "paper-marsh": { "name": "At Marsh's lodging", "count": 1, "gives": { "stats": { "marsh": 1 }, "mana": 0 }, "src": "case" },
+    "loose-note": { "name": "A loose note", "count": 1, "gives": { "mana": 0 } }
+  },
+  "filler": "loose-note",
+  "start": "morning",
+  "nodes": {
+    "morning": { "name": "The morning", "kind": "start", "time": 0, "limit": 1 },
+    "pressroom": { "name": "Look over the press-room", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" },
+    "yard": { "name": "Ask the carter in the yard", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]],
+      "requires": { "solved": ["q.way"] }, "src": "case" },
+    "inn": { "name": "Ask at the Plough", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" },
+    "coach": { "name": "Ask at the coach office", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" },
+    "lamplighter": { "name": "Find the lamplighter over the cooper's", "kind": "check", "time": 2, "limit": 1, "after": [["morning"]],
+      "requires": { "stats": { "inn": 1 } }, "src": "case" },
+    "marsh": { "name": "Call on Daniel Marsh at his lodging", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" }
+  }
+}

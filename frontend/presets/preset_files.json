@@ -7034,5 +7034,24 @@
         "has_procgen_data": true
       }
     }
+  },
+  "action_nodes_before_the_poll": {
+    "name": "Action Nodes Before the Poll",
+    "folders": {
+      "AP_1": {
+        "seed": 1,
+        "games": [
+          {
+            "player": 1,
+            "name": "Player1",
+            "game": "Action Nodes"
+          }
+        ],
+        "files": [
+          "AP_1_rules.json"
+        ],
+        "has_procgen_data": true
+      }
+    }
   }
 }
