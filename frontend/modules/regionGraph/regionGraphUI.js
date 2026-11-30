@@ -12,6 +12,7 @@ import { GraphDataManager } from './graphDataManager.js';
 import { GraphInteractionManager } from './graphInteractionManager.js';
 import { NavigationManager } from './navigationManager.js';
 import { LayoutControlsManager, isDirectionSettingKey } from './layoutControlsManager.js';
+import { USE_GRID_POSITIONS_KEY } from './autoLayout.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { defaultClickActions } from '../regionView/clickActions.js';
@@ -887,7 +888,10 @@ export class RegionGraphUI {
             this.captureGridLayoutFromRules(rawPayload);
             // If the graph already built (rulesLoaded beat us here),
             // it was laid out without the grid — re-run now.
-            if (this.gridLayout && this.graphInitialized) {
+            // ⛓ region-graph-defaults-autolayout: only when the automatic choice now differs (Use grid positions off:
+            // the grid does not change it).
+            if (this.gridLayout && this.graphInitialized
+              && this.layoutControlsManager.automaticChoice().choice !== this.lastAutoLayout?.choice) {
               this.runLayout(true);
             }
           }
@@ -983,6 +987,11 @@ export class RegionGraphUI {
         // rebuilds the graph.
         if (isDirectionSettingKey(key)) {
           await this.layoutControlsManager.onDirectionSettingChanged();
+          return;
+        }
+        // ⛓ region-graph-defaults-autolayout: Use grid positions re-runs the automatic layout choice, never rebuilds.
+        if (key === USE_GRID_POSITIONS_KEY) {
+          await this.layoutControlsManager.onUseGridPositionsChanged();
           return;
         }
         if (key === NODE_LOOK_KEY) {

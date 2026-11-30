@@ -177,6 +177,18 @@ export function exitDirections({ sidecars, model, tileOf, exits = DIRECTION_EXIT
     return { directions: out, counts: { ...counts, twoOnOneSide, twoOnOneSideLevels } };
 }
 
+/**
+ * ⛓ region-graph-defaults-autolayout: does the loaded world give the Direction-aware layout anything to work with? True
+ * when at least ONE rules exit has a direction under the `exits` filter the run will use (`exitDirections`'s
+ * `counts.withDirection > 0`). With none, `edgePreferences` is empty and the layout IS the plain spring layout (the
+ * strength term has nothing to act on), so running it by itself would only replace today's layout with a different
+ * direction-less one. No Region Map model, or no sidecars: false. Same args as `exitDirections`.
+ */
+export function directionLayoutSupported({ sidecars, model, tileOf, exits = DIRECTION_EXITS_SCHEMA.default } = {}) {
+    if (!sidecars || !model || typeof tileOf !== 'function') return false;
+    return exitDirections({ sidecars, model, tileOf, exits }).counts.withDirection > 0;
+}
+
 /* ── 2. the preference per drawn edge ─────────────────────────────────────────────────────────────────────────── */
 
 /**
