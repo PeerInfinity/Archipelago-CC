@@ -2618,7 +2618,11 @@ export class PlaybackBotUI {
             }
         }
 
-        if (this._routeStatsEl) {
+        if (this._routeStatsEl && this._usesDiscovery()) {
+            // ⛓ DISCOVERY — no walk order applies: the line counts the run's goals and taken exits instead.
+            this._routeStatsEl.textContent = `Discovery: ${this._discoveryGoals.length} goal${this._discoveryGoals.length === 1 ? '' : 's'}, `
+                + `${this._takenExits.size} exit${this._takenExits.size === 1 ? '' : 's'} taken`;
+        } else if (this._routeStatsEl) {
             const st = this._routeStats;
             this._routeStatsEl.textContent = `Walk order: ${WALK_ORDER_LABELS[this._walkOrder]}`
                 + (this._inLoopMode() ? ' (loop mode: sphere order)' : '')
@@ -2647,8 +2651,9 @@ export class PlaybackBotUI {
         if (this._manualWalkToErrEl && manualDisabled) {
             // Replace any prior error with the disabled-reason hint
             // so the user knows why the controls are inert.
-            this._manualWalkToErrEl.textContent = '(disabled while sphere queue is active)';
-        } else if (this._manualWalkToErrEl && this._manualWalkToErrEl.textContent === '(disabled while sphere queue is active)') {
+            this._manualWalkToErrEl.textContent = this._usesDiscovery()
+                ? '(disabled while the discovery walk is active)' : '(disabled while sphere queue is active)';
+        } else if (this._manualWalkToErrEl && /^\(disabled while (sphere queue|the discovery walk) is active\)$/.test(this._manualWalkToErrEl.textContent)) {
             this._manualWalkToErrEl.textContent = '';
         }
 
