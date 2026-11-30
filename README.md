@@ -105,9 +105,6 @@ This approach ensures your fork maintains a clean relationship with the upstream
 
 ## How this project is developed
 
-> LLMs did all the work. I just provided the prompts and did some testing.
-> — PeerInfinity
-
 Archipelago-CC is developed with [Claude Code](https://claude.ai/code) sessions, directed by the maintainer. The
 sessions write almost all of the code, tests and documentation, and make the commits; the maintainer is the commit
 author and takes responsibility for them.
