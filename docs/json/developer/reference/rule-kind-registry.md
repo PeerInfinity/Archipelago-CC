@@ -152,6 +152,11 @@ yachtdice and yugioh06 (smz3 needed it already). All but raft keep the helper bo
 `gameLogic` module. raft is an exporter gap: a LogicMixin's `self.has(item, player)` exports as a
 helper named `has`. Each one is on `worldgen_test_exclude_list` with that reason.
 
+⚠ **Superseded (js-helpers-removal, 2026-11-29).** raft strict-generates since 2026-10-24 (the exporter now reads a
+LogicMixin's `self.has(item, player)` as an item check). The other eight games were dropped with their presets, JS
+modules and exporters. Measured in that slice, the `raft`, `kh1` and `kh2` presets all strict-build at rc=0, so the
+kind list above (kh1, kh2, smz3) is stale too.
+
 **As built (F4, 2026-10-23): an `if_statement` with an undetermined test is undetermined.** It used
 to run neither branch and carry on, so the function answered with whatever its later statements
 said. Now the enclosing function's answer is undetermined (the `if` returns `undefined` as a
