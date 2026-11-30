@@ -1,4 +1,4 @@
-// actionNodes — the mystery link (AN-MYST-1, AN-MYST-2): a graph's `mystery` block, validated; the goal as the case's
+// actionNodes — the mystery link (AN-MYST-1, AN-MYST-2, AN-MYST-3): a graph's `mystery` block, validated; the goal as the case's
 // goal QUESTION (⚖ Robert 2026-11-26: Q1 "Page questions only", Q5 "Full: papers + requires"), with its rule from the
 // case's own export; and the `slot_data.mystery` the compiler writes for the mystery page's bridge.
 import { describe, expect, it } from 'vitest';
@@ -15,6 +15,7 @@ import { playLiveToGoal } from './actionLiveSim.js';
 import { caseLogicForGraph, committedActionPresets } from '../../../scripts/procgen/action-nodes-compile.mjs';
 import { GAME_SUBMODULE_PATH } from '../mysteryArchipelago/mysteryPage.js';
 import { GOAL_ITEM } from '../procgenCore/goalItem.js';
+import { threeQuestionCase } from './fixtures/mysteryQuestionCases.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '../../..');
@@ -61,23 +62,129 @@ describe('a graph\'s mystery link is validated', () => {
     });
 });
 
-describe('⚖ the pool decision is pending (planner 2026-11-28): only the goal question is allowed', () => {
-    const twoQuestions = withMystery({ questions: { ...SAME_MONDAY.mystery.questions, 'q.how': { name: 'How was it done?' } } });
-    it('the validator refuses a declared question other than the goal, by name', () => {
-        expect(codes(twoQuestions)).toEqual([`${ACTION_GRAPH_REFUSALS.MYSTERY_POOL_DECISION_PENDING} mystery.questions.q.how`]);
+// ⚖ Robert 2026-11-28 (the pool decision, "Real item + hidden marker"; AN-MYST-3). A SYNTHETIC three-question case
+// over The Same Monday's papers (fixtures/mysteryQuestionCases.js; generic names): QA needs one paper; QB another and
+// QA; QG, the goal, a third and QB. Plus a filler boon, since two more checks now need items.
+const { graph: SYNTHETIC, visits: SYN_VISITS } = threeQuestionCase(SAME_MONDAY);
+const SYN_LOGIC = caseLogicOf(SYN_VISITS);
+const nameOfPaper = (paper) => SAME_MONDAY.boons[Object.keys(SAME_MONDAY.mystery.papers).find((b) => SAME_MONDAY.mystery.papers[b] === paper)].name;
+const ruleKinds = (rule, out = new Set()) => {
+    if (!rule || typeof rule !== 'object') return out;
+    out.add(rule.rule);
+    for (const c of rule.children ?? []) ruleKinds(c, out);
+    return out;
+};
+
+describe('⚖ the pool decision (Robert 2026-11-28, "Real item + hidden marker"): every question is a check', () => {
+    const { rules, report } = compileActionGraph(SYNTHETIC, { seed: 1, caseLogic: SYN_LOGIC });
+    const caseLocs = rules.regions['1'][MYSTERY_CASE_REGION].locations;
+    const byName = Object.fromEntries(caseLocs.map((l) => [l.name, l]));
+    const model = buildActionModel(SYNTHETIC, { questions: questionsOf(SYNTHETIC, SYN_LOGIC) });
+
+    it('the validator accepts questions other than the goal (no more mystery-pool-decision-pending)', () => {
+        expect(validateActionGraph(SYNTHETIC).errors).toEqual([]);
+        expect(Object.values(ACTION_GRAPH_REFUSALS)).not.toContain('mystery-pool-decision-pending');
+        expect(Object.values(MYSTERY_CASE_REFUSALS)).not.toContain('mystery-pool-decision-pending');
+        // A non-goal question counts as a check of the pool: without the filler, the pool is short.
+        const { filler: _, ...noFiller } = SYNTHETIC;
+        expect(codes(noFiller)).toEqual([`${ACTION_GRAPH_REFUSALS.ITEM_POOL_SHORT} boons`]);
+        // Each question's "Solved:" name is a name of the world too.
+        expect(codes({ ...SYNTHETIC, boons: { ...SYNTHETIC.boons, [SYNTHETIC.filler]: { name: 'Solved: Question A', count: 1 } } }))
+            .toEqual([`${ACTION_GRAPH_REFUSALS.DUPLICATE_NAME} mystery.questions.q.a`]);
     });
-    it('the case reader keeps `requires` in the export\'s shape, and refuses a way that requires another question', () => {
-        const logic = caseLogicOf({
-            goal: { question: 'q.who' },
-            questions: [{ id: 'q.who', ways: [{ papers: ['inn'], requires: ['q.how'] }] }, { id: 'q.how', ways: [{ papers: ['office'] }] }],
+    it('the case reader keeps `requires` in the export\'s shape, and refuses an unknown or circular one by name', () => {
+        expect(SYN_LOGIC.questions.find((q) => q.id === 'q.b').ways).toEqual([{ papers: ['inn'], requires: ['q.a'] }]);
+        const unknown = caseLogicOf({ goal: { question: 'q.g' }, questions: [...SYN_LOGIC.questions.slice(0, 2), { id: 'q.g', ways: [{ papers: [], requires: ['q.zz'] }] }] });
+        expect(codeOf(() => questionsOf(SYNTHETIC, unknown))).toBe(MYSTERY_CASE_REFUSALS.UNKNOWN_REQUIRES);
+        const circular = caseLogicOf({
+            goal: { question: 'q.g' },
+            questions: [{ id: 'q.a', ways: [{ papers: [], requires: ['q.b'] }] }, ...SYN_LOGIC.questions.slice(1)],
         });
-        expect(logic.questions.map((q) => q.id)).toEqual(['q.how', 'q.who']);
-        expect(logic.questions[1].ways).toEqual([{ papers: ['inn'], requires: ['q.how'] }]);
-        expect(codeOf(() => questionsOf(twoQuestions, logic))).toBe(MYSTERY_CASE_REFUSALS.POOL_DECISION_PENDING);
-        // Even with only the goal declared, a `requires` is refused by name.
-        const requiresOnly = { goal: 'q.who', questions: [{ id: 'q.who', ways: [{ papers: ['inn'], requires: ['q.who2'] }] }] };
-        const declared = withMystery({ questions: { 'q.who': SAME_MONDAY.mystery.questions['q.who'] } });
-        expect(codeOf(() => questionsOf(declared, requiresOnly))).toBe(MYSTERY_CASE_REFUSALS.UNKNOWN_REQUIRES);
+        expect(codeOf(() => questionsOf(SYNTHETIC, circular))).toBe(MYSTERY_CASE_REFUSALS.REQUIRES_LOOP);
+    });
+    it('the Case region: each question a location; a "Solved:" event beside each REQUIRED one; the goal holds Victory', () => {
+        expect(caseLocs.map((l) => l.name)).toEqual(['Question A', 'Solved: Question A', 'Question B', 'Solved: Question B', 'Question G']);
+        for (const q of ['Question A', 'Question B']) {
+            const loc = byName[q];
+            expect(loc.locked).toBeUndefined();
+            expect(loc.id).toEqual(expect.any(Number));
+            expect(Object.keys(SYNTHETIC.boons).map((b) => SYNTHETIC.boons[b].name)).toContain(loc.item.name);
+            const ev = byName[`Solved: ${q}`];
+            // The SAME rule as its question; a locked event item of its own name; no AP id; NO event_kind.
+            expect(ev.access_rule).toEqual(loc.access_rule);
+            expect([ev.id, ev.locked, ev.event, ev.item.name, ev.event_kind]).toEqual([null, true, true, `Solved: ${q}`, undefined]);
+            expect(rules.items['1'][`Solved: ${q}`]).toMatchObject({ id: null, event: true, classification: 'progression', max_count: 1 });
+        }
+        expect(byName['Solved: Question G']).toBeUndefined(); // nothing requires the goal
+        expect([byName['Question G'].item.name, byName['Question G'].locked]).toEqual([GOAL_ITEM, true]);
+        expect(rules.world['1'].slot_data.mystery.locations).toEqual({ 'Question A': 'q.a', 'Question B': 'q.b', 'Question G': 'q.g' });
+    });
+    it('⛓ `requires` is a plain Has of the required question\'s "Solved:" event — no new rule kind', () => {
+        const has = (item) => ({ rule: 'Has', args: { item_name: item, count: 1 } });
+        const hasOf = (rule) => (rule.rule === 'And' ? rule.children : [rule]).map((h) => h.args.item_name);
+        expect(hasOf(byName['Question A'].access_rule)).toEqual([nameOfPaper('office')]);
+        expect(hasOf(byName['Question B'].access_rule)).toEqual([nameOfPaper('inn'), 'Solved: Question A']);
+        expect(hasOf(byName['Question G'].access_rule)).toEqual([nameOfPaper('watch'), 'Solved: Question B']);
+        const kinds = new Set(caseLocs.flatMap((l) => [...ruleKinds(l.access_rule)]));
+        const sameMondayKinds = new Set(Object.values(compileActionGraph(SAME_MONDAY, { seed: 1, caseLogic: LOGIC }).rules.regions['1'])
+            .flatMap((r) => [...r.locations.map((l) => l.access_rule), ...r.exits.map((e) => e.access_rule)]).flatMap((r) => [...ruleKinds(r)]));
+        expect([...kinds].filter((k) => !sameMondayKinds.has(k))).toEqual([]);
+        expect(has('x').rule).toBe('Has');
+        expect(report.targets['Question B']).toMatchObject({ kind: 'question', rule: `Has(${nameOfPaper('inn')}) & Has(Solved: Question A)`, solved_event: 'Solved: Question B' });
+    });
+    it('the fill counts the question locations: the pool is node checks + non-goal questions, and both hold pool items', () => {
+        const poolTotal = Object.entries(rules.itempool_counts['1'])
+            .filter(([name]) => Object.values(SYNTHETIC.boons).some((b) => b.name === name))
+            .reduce((n, [, k]) => n + k, 0);
+        expect(poolTotal).toBe(model.checkIndices.length + 2);
+        const placements = report.placements;
+        expect(Object.keys(placements)).toEqual(expect.arrayContaining(['Question A', 'Question B']));
+        expect(Object.keys(placements)).toHaveLength(model.checkIndices.length + 2);
+        expect(placementsFromRules(rules, model)['Question A']).toBeDefined();
+    });
+    it('A6: the goal is in the sphere log, after both events, each event after its question\'s papers', () => {
+        const spheres = rules.sphere_log.filter((e) => e.type === 'state_update').map((e) => e.player_data['1'].sphere_locations ?? []);
+        const at = (name) => spheres.findIndex((s) => s.includes(name));
+        expect(at('Question G')).toBeGreaterThan(at('Solved: Question B'));
+        expect(at('Solved: Question B')).toBeGreaterThan(at('Solved: Question A'));
+        expect(at('Solved: Question A')).toBeGreaterThanOrEqual(0);
+        // The sphere log's own walk: "Solved: QA" is reached only once the office paper's check is.
+        expect(at('Solved: Question A')).toBeGreaterThan(at(SAME_MONDAY.nodes.office.name));
+    });
+    it('the bot plays it to the goal on both paths, each question in `requires` order, receiving each question\'s item', () => {
+        const pure = playToGoal(model, { placements: placementsFromRules(rules, model) });
+        expect(pure.reachedGoal).toBe(true);
+        const order = pure.loops.flatMap((l) => l.checks).filter((c) => c.startsWith('Question '));
+        expect(order).toEqual(['Question A', 'Question B', 'Question G']);
+        const received = pure.loops.flatMap((l) => l.received);
+        expect(received).toEqual(expect.arrayContaining([byName['Question A'].item.name, byName['Question B'].item.name]));
+        const live = playLiveToGoal(rules);
+        expect(live.reachedGoal).toBe(true);
+        expect(live.loops.flatMap((l) => l.checks).filter((c) => c.startsWith('Question '))).toEqual(['Question A', 'Question B', 'Question G']);
+    });
+    it('⛓ every evaluator auto-collects the kind-less "Solved:" event, and only once its question\'s ways are held', async () => {
+        const { autoCollectsEvent } = await import('../stateManager/core/eventKinds.js');
+        expect(autoCollectsEvent(byName['Solved: Question A'])).toBe(true);
+        const { StateManager } = await import('../stateManager/stateManager.js');
+        const { evaluateRule } = await import('../shared/ruleEngine.js');
+        const { workerLoggerInstance } = await import('../../app/core/universalLogger.js');
+        const sm = new StateManager(evaluateRule, workerLoggerInstance);
+        sm.loadFromJSON(structuredClone(rules), '1');
+        sm.computeReachableRegions();
+        const give = (itemName) => {
+            sm.applyRuntimeState({ resetInventory: false, receivedItemsForProcessing: [{ itemName, locationNameToMark: null }] });
+            sm.computeReachableRegions();
+        };
+        const held = (name) => sm.inventory[name] ?? 0;
+        const reachable = (name) => sm.isLocationAccessible({ ...byName[name], region: MYSTERY_CASE_REGION });
+        expect([held('Solved: Question A'), reachable('Question A'), reachable('Question B')]).toEqual([0, false, false]);
+        give(nameOfPaper('inn'));
+        // QB's own paper alone is not enough: it requires QA, whose event is not collected.
+        expect([held('Solved: Question A'), reachable('Question B')]).toEqual([0, false]);
+        give(nameOfPaper('office'));
+        expect([held('Solved: Question A'), reachable('Question A'), reachable('Question B')]).toEqual([1, true, true]);
+        expect(held('Solved: Question B')).toBe(1);
+        expect(reachable('Question G')).toBe(false); // the watch paper is not held
     });
 });
 

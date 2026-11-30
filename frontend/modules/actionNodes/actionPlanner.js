@@ -236,11 +236,16 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
         return { kind: PLAN_KINDS.DONE, plan: [], attempt: null, earns: [], manaLeft: first.mana, lines: ['The goal is done.'] };
     }
     if (goalQ && openChecks.length === 0) {
-        const ready = questionReady(goalQ, items, solvedSet);
+        // AN-MYST-3: any open question the page can solve now (the goal first), not the goal alone: another question's
+        // check may hold what the goal still needs.
+        const ready = questionReady(goalQ, items, solvedSet) ? goalQ
+            : (model.questions ?? []).find((q) => !solvedSet.has(q.id) && questionReady(q, items, solvedSet)) ?? null;
+        const line = !ready ? `Every check is taken. The goal, ${goalQ.location}, waits for papers not held yet.`
+            : ready === goalQ ? `Every check is taken. The goal, ${goalQ.location}, is the mystery page's to solve: its papers are held.`
+                : `Every check is taken. ${ready.location} is the mystery page's to solve: its papers are held.`;
         return {
             kind: ready ? PLAN_KINDS.PAGE : PLAN_KINDS.WAIT, plan: [], attempt: null, earns: [], manaLeft: first.mana,
-            lines: [ready ? `Every check is taken. The goal, ${goalQ.location}, is the mystery page's to solve: its papers are held.`
-                : `Every check is taken. The goal, ${goalQ.location}, waits for papers not held yet.`],
+            lines: [line], ...(ready ? { question: ready.id } : {}),
         };
     }
 
@@ -384,6 +389,7 @@ function notThisLoop(model, start, t, costs, budget) {
  * takes effect at once (A4), so the bot plans the rest of the loop again from there. Region XP accrues at
  * `xpGainScale` per mana spent in a node, an attempt drains what is left into its node, and XP lowers later prices.
  *
+ * AN-MYST-3: a question other than the goal holds a pool item (`placements[<its location>]`), received on its solve.
  * AN-MYST-2: a mystery question is checked the moment its papers are held, as the page would solve it (its check holds
  * no pool item: the goal's holds Victory).
  *
@@ -400,12 +406,26 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
     const loops = [];
     const boonIx = new Map(model.boons.map((b, i) => [b.id, i]));
     // AN-MYST-2: the page solves every question whose papers are held.
+    // → the boon indices the solves delivered, so the caller applies their boosts at once (A4), as a check's own.
     const pageSolves = (row) => {
-        for (const q of model.questions ?? []) {
-            if (solved.has(q.id) || !questionReady(q, items, solved)) continue;
-            solved.add(q.id);
-            row.checks.push(q.location);
+        const got = [];
+        for (let grew = true; grew;) {
+            grew = false;
+            for (const q of model.questions ?? []) {
+                if (solved.has(q.id) || !questionReady(q, items, solved)) continue;
+                solved.add(q.id);
+                grew = true;
+                row.checks.push(q.location);
+                // AN-MYST-3: a question other than the goal holds a pool item (`placements[<its location>]`).
+                const boonId = placements[q.location];
+                if (boonId !== undefined && boonIx.has(boonId)) {
+                    items[boonId] += 1;
+                    row.received.push(model.boons[boonIx.get(boonId)].name);
+                    got.push(boonIx.get(boonId));
+                }
+            }
         }
+        return got;
     };
     const won = () => (model.goalIndex >= 0 ? checked.has(model.nodes[model.goalIndex].id)
         : solved.has(model.questions?.[model.goalQuestion]?.id));
@@ -414,7 +434,7 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
         loops.push(row);
         let state = loopStartState(model, items);
         for (let pass = 0; ; pass += 1) {
-            pageSolves(row);
+            for (const b of pageSolves(row)) state = applyBoost(model, state, b);
             const p = planLoop(model, { items, checked, xp, start: state, solved, budget });
             row.kind ??= p.kind;
             row.lines.push(...(pass ? p.lines.map((l) => `(replan) ${l}`) : p.lines));

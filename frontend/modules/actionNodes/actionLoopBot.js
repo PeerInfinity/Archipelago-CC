@@ -163,7 +163,9 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
     // AN-MYST-2: nothing to perform; the goal question is the mystery page's. A wait, not a dead end: the loop runner
     // retries it (`unreachable`), and the registry entry's glue (actionNodesLibrary.js) asks the page meanwhile.
     if (kind === PLAN_KINDS.PAGE) {
-        return { ...p, kind: 'unreachable', planKind: kind, path: [], reason: 'waiting for the mystery page to solve the goal question', key: 'page', lines: p.lines };
+        // AN-MYST-3: the question waited on may be one other than the goal (its check holds a pool item).
+        const which = p.question === model.questions?.[model.goalQuestion]?.id ? 'the goal question' : 'a mystery question';
+        return { ...p, kind: 'unreachable', planKind: kind, path: [], reason: `waiting for the mystery page to solve ${which}`, key: 'page', lines: p.lines };
     }
     const path = routeOfPlan(model, start, p.plan, p.attempt, {
         startRegion, from: continueFrom?.region ?? null, costs: livePrices(model, xp), unit,
