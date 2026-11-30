@@ -384,6 +384,12 @@ export async function testNodeSelection(testController) {
   const unsubscribeRetired = testController.eventBus.subscribe('regionGraph:nodeSelected', (data) => retired.push(data), 'tests');
   try {
     testController.eventBus.publish('ui:activatePanel', { panelId: PANEL_ID });
+    // ⛓ region-graph-defaults-autolayout: the row SETS the graph node look (session-only; restored below). The
+    // default is now the Region Map look, where a tap on a node's centre can land on a LOCATION square (the location
+    // click, by design: map-look §12), and this row is about the REGION tap.
+    await ctx.setSetting(NODE_LOOK_KEY, 'graph');
+    await testController.pollForCondition(() => !document.querySelector('.region-graph-panel-container .rg-map-look-canvas'),
+      'the graph node look is drawn', MAX_WAIT_TIME, 50);
     const built = await testController.pollForCondition(graphShowsWorld, 'the graph shows the current world', MAX_WAIT_TIME, 100);
     if (!built) throw new Error('the graph did not build');
     const cy = graphCy();
@@ -413,6 +419,7 @@ export async function testNodeSelection(testController) {
   } finally {
     unsubscribe?.();
     unsubscribeRetired?.();
+    await ctx.restoreSettings();
     await restoreWorld(testController, ctx, before, { always: true });
     ctx.dispose();
   }
@@ -1108,17 +1115,27 @@ export async function testRegionGraphDefaultsAutolayout(testController) {
       + `${auto?.withDirection} exit directions, ${Math.round(auto?.totalMs ?? -1)} ms; status "${status}"`,
       auto?.choice === 'direction-aware' && ui.currentLayoutPreset === 'direction-aware' && ui.lastDirectionLayout?.auto === true
       && /^Ran automatically/.test(status) && auto?.withDirection > 0);
-    // The settled positions ARE that layout's (recomputed: it is deterministic), not a spring layout's.
+    // The settled positions ARE that layout's (recomputed: it is deterministic), not a spring layout's. Within 2 px: the
+    // recompute reads the nodes' drawn sizes NOW, and a state recolour after the run (a border class) changes them by a
+    // fraction of a pixel (measured 0.1–0.3 px on the bundled boot); another layout lands tens of pixels away.
     const built = ui.layoutControlsManager.buildDirectionLayout();
-    let off = 0; let n = 0;
+    let off = 0; let n = 0; let worst = 0;
+    const offIds = [];
     for (const [id, p] of built.positions) {
       const node = graphCy().getElementById(id);
       if (node.empty()) continue;
       n += 1;
-      if (Math.abs(node.position('x') - p.x) > 0.01 || Math.abs(node.position('y') - p.y) > 0.01) off += 1;
+      const d = Math.hypot(node.position('x') - p.x, node.position('y') - p.y);
+      worst = Math.max(worst, d);
+      if (d > 2) {
+        off += 1;
+        offIds.push(`${id} at (${node.position('x').toFixed(1)}, ${node.position('y').toFixed(1)}) want (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) size ${node.outerWidth().toFixed(0)}x${node.outerHeight().toFixed(0)}`);
+      }
     }
+    const runs = layoutRunOf(graphCy());
     testController.reportCondition(`the settled positions are the Direction-aware layout's: ${n - off} of ${n} nodes on its spot `
-      + `(load to settled ${settleMs} ms)`, n > 0 && off === 0);
+      + `(worst ${worst.toFixed(2)} px; load to settled ${settleMs} ms; auto ran ${Math.round((auto?.at ?? 0) - (Date.now() - (performance.now() - t0)))} ms after the load began; `
+      + `${runs?.settled} runs settled, running ${runs?.running}, last layout "${ui.currentLayout?.options?.name}"${off ? `; off: ${offIds.join('; ')}` : ''})`, n > 0 && off === 0);
     testController.log(`[defaultsAutolayout] seedling_atlas: nodes=${n} withDirection=${auto?.withDirection} autoMs=${auto?.totalMs?.toFixed?.(1)} `
       + `decideMs=${auto?.decideMs?.toFixed?.(2)} loadToSettledMs=${settleMs}`);
 
