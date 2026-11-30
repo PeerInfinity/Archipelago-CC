@@ -110,7 +110,8 @@ describe('the Presets panel\'s "Loaded: <file>" view uses the fold (the real dis
         const host = {
             presetsListContainer: container, _ensureStylesInjected() {}, escapeHtml: (s) => String(s),
             _wireApworldEditorButton() {}, renderGamesList() {},
-            resolvePlayerIdInteractive: () => Promise.resolve(null),
+            // never settles: the view is under test, not the hand-off after it (a cancel there reaches `document`)
+            resolvePlayerIdInteractive: () => new Promise(() => {}),
         };
         PresetUI.prototype.displayLoadedJsonFileDetails.call(host, doc, 'lab_rules.json', { isRules: true });
         await Promise.resolve();
