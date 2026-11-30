@@ -148,6 +148,7 @@ Direction-aware layout, including its 1 s animation. The automatic layout is abo
 | a58f681cd4 (before (b); first version of the new row, 4 world loads) | 364.0, re-sample 369.2 s | +29.8 / +35.0 |
 | 0fe41ec4b0 (new row cut to 1 load) | 373.8 s | +39.6 |
 | a8b98e7e91 ((b) + click_default's state) | 332.6 s and 358.5 s | −1.6 / +24.3 |
+| **d6d4af4e7a** (+ data_loading's settle wait removed; the gated tip) | **339.2 s and 352.5 s** (runs 46367511296, 46367514297) | **+5.0 / +18.3, median +11.7** |
 
 repeat=8 (solo rows, CI), median Δ vs main ca489c80b2:
 
@@ -252,4 +253,8 @@ The in-app helper `graphShowsWorld` now counts a merged node's members, so "the 
    is art; the setting keeps saying Region Map cells. This is a small follow-up slice after this one lands, and is not in it.
 2. The graph fits into the left third of a maximised desktop panel, before and after alike. This is pre-existing (the fit runs
    before the maximise).
-3. Phone: two `SecurityError` (a cross-origin frame) page errors on load. They are pre-existing: origin/main throws the same two.
+3. **`test_region_graph_click_default` is +5 s in CI, UNEXPLAINED** (repeat=8 at a8b98e7e91: 6.3 → 11.3 s, after the merged
+   row). Already ruled out: the map look (the row uses the graph look), the painter's bake queue (empty), and a second Cytoscape
+   instance (only one: 11 nodes, not animating). A local CPU profile of the merged → click_default sequence shows Cytoscape's
+   style/render frames at 9.6 s against 7.7 s on main. Follow-up slice: find what leaves that render work behind.
+4. Phone: two `SecurityError` (a cross-origin frame) page errors on load. They are pre-existing: origin/main throws the same two.
