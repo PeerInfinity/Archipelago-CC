@@ -233,22 +233,18 @@ const PRESET_PATH = './presets/procgen_maze/AP_1/AP_1_rules.json';
 const NO_GRID_PRESET_PATH =
     './presets/jta_substrate_test/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 /**
- * ⛓ H2b — **the document H2's textarea REFUSED**: `stardew_valley` at 2,620,221
- * pretty bytes, over the retired `RAW_VIEW_LIMIT_BYTES = 2_000_000`. It is a
- * committed preset rather than a padded fixture because the claim is about the
- * corpus. (It is the FOURTH-largest, under the three alttp top-down worlds; the
- * largest, `procgen_topdown/AP_8` at 3,264,523 B, is the instrument's `--all`
- * arm's business — this row wants the document whose refusal a person
- * actually saw.)
- *
- * ⚠ **2,620,221, not the 2,620,225 the plan's §12.3 table says.** H2's pretty
- * column for this one preset came from `json.dumps(indent=2)`, whose default
- * `ensure_ascii` spells four non-ASCII bytes as escape sequences; the raw
- * view's units are `JSON.stringify`'s. Here the two agree with the file on
- * disk, because stardew is one of the 192 written pretty already.
+ * ⛓ H2b — **a document H2's textarea would have REFUSED**: over the retired
+ * `RAW_VIEW_LIMIT_BYTES = 2_000_000`. It is a committed preset rather than a
+ * padded fixture because the claim is about the corpus. The row's document was
+ * `stardew_valley` (2,620,221 pretty bytes, the one whose refusal a person
+ * actually saw) until its preset was removed (js-helpers-removal, 2026-11-29).
+ * Measured then, the only committed documents over the limit are
+ * `procgen_topdown` AP_7–9 (≈3,263,500 B each) and `seedling_playthrough_maze`
+ * AP_1 (3,063,527 B). The row now opens `procgen_topdown/AP_7`, which the hub
+ * already opens in the I2 row. The byte count is read off the document at run
+ * time, and the premise (> 2,000,000) is asserted, not assumed.
  */
-const REFUSED_PRESET_PATH =
-    './presets/stardew_valley/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const REFUSED_PRESET_PATH = './presets/procgen_topdown/AP_7/AP_7_rules.json';
 /**
  * ⛓⛓ **H4a — THE FOUR-PLAYER FIXTURE**, and the only committed document whose
  * `preset_sidecars` carry more than one slot. Measured over the presets tree
@@ -1153,9 +1149,10 @@ export async function apworldRawViewUndoInsideTheEditorIsTheEditors(testControll
 /**
  * ⛓⛓⛓ **THE DOCUMENT THE TEXTAREA REFUSED.**
  *
- * `stardew_valley` is 2,620,221 pretty bytes — above H2's measured
+ * `stardew_valley` was 2,620,221 pretty bytes — above H2's measured
  * `RAW_VIEW_LIMIT_BYTES = 2_000_000`, so at H2 the raw tab showed it a refusal
- * screen and a download button instead of the document. H2b's whole claim is
+ * screen and a download button instead of the document. Its preset is gone
+ * (2026-11-29); `REFUSED_PRESET_PATH` is now a document over the same limit. H2b's whole claim is
  * that this is no longer true, and the way to test a claim about a specific
  * document is to open that document.
  *
@@ -1876,8 +1873,8 @@ registerTest({
 
 registerTest({
     id: 'apworld-raw-view-opens-the-preset-the-textarea-refused',
-    name: 'APWorld hub: the raw view opens the 2.6 MB preset H2\'s limit refused, whole',
-    description: 'Opens stardew_valley (2,620,221 pretty bytes, over H2\'s retired '
+    name: 'APWorld hub: the raw view opens a preset over H2\'s retired 2 MB limit, whole',
+    description: 'Opens procgen_topdown/AP_7 (over H2\'s retired '
                + 'RAW_VIEW_LIMIT_BYTES), asserts that premise off the document itself, and '
                + 'then that the tab mounts with no refusal screen and the view holds the WHOLE '
                + 'document to the character — a virtualised editor draws only the visible '
@@ -12128,6 +12125,12 @@ registerTest({
  * fastest observed 64 build (≤ 3.8 s) becomes ≈ 10 s, ≈5× the budget. Both
  * rows STOP the build (Cancel ≈2 s in; the 2 s timeout), so the side costs
  * them no wall time.
+ * ⛓ The slow document is now `kdl3` (400 regions, 399 to build), the largest
+ * committed seed-1 document since `pokemon_rb`'s preset was removed
+ * (js-helpers-removal, 2026-11-29). In node at `8a374e7dec` (load ≈1) its 96×96
+ * build took 34.8 s, against pokemon_rb's 29.1–29.9 s. At 2 s it read
+ * *region 23 / 399*, so the ticker still moves well before both rows stop it.
+ * The pokemon_rb figures above are kept as the measurements they were.
  * ══════════════════════════════════════════════════════════════════════ */
 
 // eslint-disable-next-line import/first
@@ -12143,7 +12146,7 @@ import { INITIALISE_RETURN_EXITS_ADDED, INITIALISE_RETURN_EXITS_OFF } from '../.
 
 const INIT_ADVENTURE_PATH = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 const INIT_APCALC_PATH = './presets/apcalc/AP_14089154938208861744/AP_14089154938208861744_rules.json';
-const INIT_SLOW_PATH = './presets/pokemon_rb/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const INIT_SLOW_PATH = './presets/kdl3/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 /** ⛓ The region side the slow rows set in the form's bag (see the section note). */
 const INIT_SLOW_REGION_SIDE = 96;
 
@@ -14066,14 +14069,36 @@ registerTest({
 // ── .APWORLD BUILD: THE LOSSY TOGGLE (rule-node R2c) ──────────────────────
 import { LOSSY_BUILD_KEY, LOSSY_BUILD_SETTING, lossyBuildOn } from '../../apworldEditor/lossyBuild.js';
 
-/** yachtdice's helper bodies live only in its JS gameLogic module, so world_generator strict-fails on it. */
-const LOSSY_ROW_PRESET = './presets/yachtdice/AP_14089154938208861744/AP_14089154938208861744_rules.json';
-const LOSSY_ROW_HELPER = 'dice_simulation_state_change';
+/**
+ * ⛓ A made-up one-slot document with one helper call that has no body, so
+ * world_generator strict-fails on it by name. It replaced the yachtdice preset
+ * (removed 2026-11-29, js-helpers-removal; ⚖ Robert 2026-11-29T21:49:47Z
+ * "Small test fixture"). No committed preset strict-fails on a helper name any
+ * more (raft, kh1 and kh2 measured then). test/test_world_generator_apworld.py
+ * builds the same file. The helper and the game are read off the document,
+ * never typed here.
+ */
+const LOSSY_ROW_FIXTURE = './modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json';
+
+/** ⛓ The helper names `doc` calls (`_original_ast_type: 'helper'`) with no body in `helpers`. */
+function bodilessHelperNames(doc) {
+    const called = new Set();
+    const walk = (node) => {
+        if (Array.isArray(node)) { node.forEach(walk); return; }
+        if (!node || typeof node !== 'object') return;
+        if (node._original_ast_type === 'helper') called.add(node.rule);
+        Object.values(node).forEach(walk);
+    };
+    walk(doc?.regions);
+    const bodies = new Set(Object.values(doc?.helpers ?? {}).flatMap((perPlayer) => Object.keys(perPlayer ?? {})));
+    return [...called].filter((name) => !bodies.has(name));
+}
 
 /**
- * ⛓⛓ **LOSSY IS OPT-IN, AND A LOSSY BUILD IS NEVER SILENT.** On yachtdice (one
- * of the presets `world_generator` strict-fails on, by name), through the real
- * toolbar checkbox and the real Pyodide build:
+ * ⛓⛓ **LOSSY IS OPT-IN, AND A LOSSY BUILD IS NEVER SILENT.** On the fixture
+ * (`LOSSY_ROW_FIXTURE`: one helper call with no body, so `world_generator`
+ * strict-fails on it by name), through the real toolbar checkbox and the real
+ * Pyodide build:
  *   OFF (the default) → the build fails, the status names the helper and the
  *   game and points at the toggle; no record is shown.
  *   ON (a click, which writes the setting) → the build succeeds, the status says
@@ -14087,8 +14112,14 @@ export async function apworldBuildLossyToggle(testController) {
     const before = lossyBuildOn(await settingsManager.getSetting(LOSSY_BUILD_SETTING));
     try {
         await settingsManager.updateModuleSetting('apworldEditor', LOSSY_BUILD_KEY, false);
-        const panel = await openHub(testController, LOSSY_ROW_PRESET, 20000);
+        const panel = await openHub(testController, LOSSY_ROW_FIXTURE, 20000);
         if (!panel) return testController.getOverallResult();
+        const bodiless = bodilessHelperNames(panel.rulesDoc);
+        const gameName = String(panel.rulesDoc?.game_name ?? '');
+        testController.reportCondition(`⛓ premise: the document calls exactly one helper with no body (${bodiless.join(', ')})`,
+            bodiless.length === 1 && gameName !== '');
+        if (bodiless.length !== 1) return testController.getOverallResult();
+        const [helperName] = bodiless;
         let captured = null;
         URL.createObjectURL = function intercept(blob) {
             captured = blob;
@@ -14106,8 +14137,8 @@ export async function apworldBuildLossyToggle(testController) {
         const status = String(panel.statusLabel.textContent);
         testController.log(`strict status: ${status}`);
         testController.reportCondition('OFF: the build fails', strict === null && captured === null);
-        testController.reportCondition(`…naming the helper \`${LOSSY_ROW_HELPER}\` and the game`,
-            status.includes(LOSSY_ROW_HELPER) && status.includes('Yacht Dice'));
+        testController.reportCondition(`…naming the helper \`${helperName}\` and the game (${gameName})`,
+            status.includes(helperName) && status.includes(gameName));
         testController.reportCondition('…and pointing at the lossy toggle', status.includes('tick "lossy"'));
         testController.reportCondition('…with no lossy record shown', record?.hidden === true);
 
@@ -14124,7 +14155,7 @@ export async function apworldBuildLossyToggle(testController) {
         testController.reportCondition('ON: the build succeeds', !!built && !!captured);
         if (!built) return testController.getOverallResult();
         const placeholders = built.lossyPlaceholders ?? {};
-        const name = `rule_builder helper:helper ${LOSSY_ROW_HELPER}`;
+        const name = `rule_builder helper:helper ${helperName}`;
         const count = placeholders[name];
         testController.reportCondition(`…its record carries \`${name}\` (×${count})`,
             Number.isInteger(count) && count > 0);
@@ -14155,7 +14186,7 @@ export async function apworldBuildLossyToggle(testController) {
 registerTest({
     id: 'apworld-build-lossy-toggle',
     name: 'APWorld hub: the .apworld build is strict by default (errors by name) and lossy only through the toggle, which shows its record',
-    description: 'rule-node R2c. yachtdice: OFF fails naming the helper + game and points at the toggle; '
+    description: 'rule-node R2c. A fixture with one bodiless helper call: OFF fails naming the helper + game and points at the toggle; '
                + 'ON (the real checkbox, saved as a setting) builds, says LOSSY, and lists every placeholder with its count.',
     testFunction: apworldBuildLossyToggle,
     category: 'apworldEditor',
