@@ -740,6 +740,12 @@
             "_comment": "Seedling JS J3. flashPanel.runtime = js on seedling_atlas: the bot walks between REAL atlas rooms — the house door to the chest, then out, down the owl's-nest stairs (a stairsdown) and the descent into the dungeon; four level-change crossings witnessed by gameState's path."
         },
         {
+            "id": "seedling-js-runtime-bot-discovery-first-goals",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:39:23Z: simple world, then Seedling): seedling_atlas on the JS runtime, discovery mode on with walk-to-reveal (session overrides), the bot's target source discovery: its first five goals from only what it has found, each entered region revealed with its locations and exits; no error: status."
+        },
+        {
             "id": "seedling-js-runtime-solver-walks-enemy-room",
             "enabled": true,
             "category": "Seedling JS solver",
@@ -2379,6 +2385,12 @@
             "_comment": "REGION GRAPH GROUPS B (2026-11-24): on seedling_atlas (11 regions, 2 groups: the nested row's world), subRegionView = merged (set session-only by the row, restored at its end) draws one node per display group of 2+ in place of its members (counts DERIVED from the same fold at run time), no self-loop; a tap on a group node runs the REGION click on regionOfCell(key, members), the Region Map's rule, published once; restored, every region is its own node. REGION GRAPH MAP LOOK (2026-11-25): in merged it also sets nodeLook = map (session-only; no rebuild), reads that every node with a Region Map cell painted as one, and a pointer click on a location square runs the LOCATION click on it once; in collapsible the stored map takes no effect; restored, nodeLook reads graph and no map canvas is left. REGION GRAPH DIRECTION LAYOUT (2026-11-25): in merged + map it also runs the Direction-aware layout once (placed at once, no animation) and reads 0 overlaps between the drawn boxes; restored, the layout preset select and merged's saved positions are back. Runs right after test_region_graph_sub_region_nested, before test_region_graph_click_default. Reloads the world loaded before. On push (fast batch)."
         },
         {
+            "id": "test_region_graph_defaults_autolayout",
+            "enabled": true,
+            "category": "Region Graph",
+            "_comment": "REGION GRAPH DEFAULTS + AUTOLAYOUT (2026-11-30, \u2696 the user 02:51:17.038Z, 02:39:23.575Z): ONE small world load (seedling_generated_room: grid positions + door directions): Use grid positions on = Procgen Grid, off (session-only) = Direction-aware by itself (not a pick); a Layout Preset change is a pick and Re-layout then leaves Direction-aware out; back on after the pick re-runs nothing. The new defaults + the automatic run on a fresh load are checked inside test_region_graph_sub_region_nested (its seedling_atlas load). Restores the pick, the settings and the world."
+        },
+        {
             "id": "test_region_graph_click_default",
             "enabled": true,
             "category": "Region Graph",
@@ -2569,6 +2581,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "Content sets GEN-2: the committed tile_kinds_demo preset (the \"Randomly placed tiles\" maze biome: the furniture pack's rugs and pillars and, since GEN-5, the ledges pack's one-way ledges in a scattered 2 : classic 1 mix over Adventure) played to the end by the bot through the maze controller, loop mode off; every sphere-log location checked, and the Maze Room panel's art stack takes the recorded exists packs. Batch playback-bot (on push)."
+        },
+        {
+            "id": "playback-bot-discovery-adventure",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:26:21Z): Adventure in direct play, discovery mode on with walk-to-reveal (session overrides the row sets and clears), target source discovery: the bot checks what it has found and takes exits it has not taken, never reading the sphere log, until its stop status; every location checked, every region found. Batch playback-bot (on push)."
         },
         {
             "id": "playback-bot-walk-order",

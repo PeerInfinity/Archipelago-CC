@@ -1,6 +1,6 @@
 import { RegionGraphLayoutEditor } from './regionGraphLayoutEditor.js';
 import { pickerHTML, setupNodePicker } from './nodePicker.js';
-import { startLayout } from './layoutRun.js';
+import { startLayout, supersedeLayout } from './layoutRun.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
@@ -10,7 +10,7 @@ import { exitTileOf } from '../regionMap/regionMapModel.js';
 import {
   DIRECTION_STRENGTH_KEY, DIRECTION_SPACING_KEY, DIRECTION_EXITS_KEY, DIRECTION_STRENGTH_SCHEMA, DIRECTION_SPACING_SCHEMA,
   DIRECTION_EXITS_SCHEMA, DIRECTION_EXITS_LABELS, DIRECTION_LAYOUT_PRESET, normaliseDirectionSettings, exitDirections,
-  edgePreferences, directionLayout, overlapCount, angleErrors,
+  directionLayoutSupported, edgePreferences, directionLayout, overlapCount, angleErrors,
 } from './directionLayout.js';
 import {
   FLOOR_GROUPING_KEY, FLOOR_GROUP_STRENGTH_KEY, FLOOR_GROUPING_SCHEMA, FLOOR_GROUPING_LABELS,
@@ -21,6 +21,10 @@ import {
   FLOOR_GAP_KEY, FLOOR_GAP_SCHEMA, normaliseFloorGap, verticalExits, verticalEdges,
 } from './floors.js';
 import { solveFloors, floorLabels } from './floorSolver.js';
+import {
+  USE_GRID_POSITIONS_KEY, USE_GRID_POSITIONS_SCHEMA, USE_GRID_POSITIONS_HINT, normaliseUseGridPositions, AUTO_CHOICE,
+  automaticLayoutChoice, markLayoutPicked, layoutPicked,
+} from './autoLayout.js';
 
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -65,6 +69,11 @@ export class LayoutControlsManager {
         </div>
         ${pickerHTML()}
         <div id="layoutEditorContainer"></div>
+        <label style="display: block; margin: 6px 0 0 0; cursor: pointer;" title="${USE_GRID_POSITIONS_SCHEMA.description}">
+          <input type="checkbox" id="useGridPositions" ${USE_GRID_POSITIONS_SCHEMA.default ? 'checked' : ''} style="margin-right: 5px;">
+          ${USE_GRID_POSITIONS_SCHEMA.label}
+        </label>
+        <div id="useGridPositionsHint" style="margin: 0 0 4px 0; font-size: 11px; color: #aaa;">${USE_GRID_POSITIONS_HINT}</div>
         <details class="rg-direction-layout" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #555;">
           <summary style="font-weight: bold; margin-bottom: 5px; cursor: pointer; user-select: none;">Direction-aware layout:</summary>
           <div style="margin: 0 0 4px 0; font-size: 11px; color: #aaa;">Places each neighbour on the side of the exit that leads to it, as near as it can.</div>
@@ -390,8 +399,57 @@ export class LayoutControlsManager {
     }
     this.ui.directionSettings = normaliseDirectionSettings(raw);
     await this.loadGroupingSettings();
+    await this.loadUseGridPositions();
     this.syncDirectionControls();
     return this.ui.directionSettings;
+  }
+
+  /** ⛓ region-graph-defaults-autolayout: read Use grid positions into `ui.useGridPositions` (schema default only). */
+  async loadUseGridPositions() {
+    let raw;
+    try {
+      raw = await settingsManager.getSetting(USE_GRID_POSITIONS_KEY);
+    } catch (error) {
+      logger.warn(`Could not load ${USE_GRID_POSITIONS_KEY}; using the schema default:`, error);
+    }
+    this.ui.useGridPositions = normaliseUseGridPositions(raw);
+    const box = this.ui.controlPanel?.querySelector?.('#useGridPositions');
+    if (box) box.checked = this.ui.useGridPositions;
+    return this.ui.useGridPositions;
+  }
+
+  /**
+   * ⛓ region-graph-defaults-autolayout: Use grid positions changed. Re-run the automatic choice (forced: a fresh layout)
+   * unless the user has picked a layout in this page session. The change is not itself a pick.
+   */
+  async onUseGridPositionsChanged() {
+    await this.loadUseGridPositions();
+    if (layoutPicked() || !this.ui.cy || !this.ui.graphInitialized) return false;
+    // A layout still animating (the load's own) would make `runLayout` a no-op: the new choice replaces it.
+    if (this.ui.isLayoutRunning) supersedeLayout(this.ui, { release: false });
+    this.runLayout(true);
+    return true;
+  }
+
+  /**
+   * ⛓ region-graph-defaults-autolayout: does the LOADED world give the Direction-aware layout anything to work with,
+   * under the Exits-used setting the run would use (`directionLayoutSupported`)? → `{ supported, withDirection, exits }`.
+   */
+  directionSupport(settings = this.ui.directionSettings ?? normaliseDirectionSettings()) {
+    const got = this.ui.mapLook?.regionMapModel?.() ?? null;
+    const sidecars = got?.rules?.preset_sidecars?.[got.playerId] ?? null;
+    const supported = directionLayoutSupported({ sidecars, model: got?.model ?? null, tileOf: exitTileOf, exits: settings.exits });
+    return { supported, exits: settings.exits };
+  }
+
+  /** ⛓ region-graph-defaults-autolayout: the automatic choice for the loaded world now → `{ choice, hasGrid, useGrid, supported, picked }`. */
+  automaticChoice() {
+    const hasGrid = !!(this.ui.gridLayout && this.ui.gridLayout.size > 0);
+    const useGrid = this.ui.useGridPositions ?? normaliseUseGridPositions(undefined);
+    const picked = layoutPicked();
+    // The support check is only needed when the grid does not win.
+    const { supported } = hasGrid && useGrid ? { supported: null } : this.directionSupport();
+    return { choice: automaticLayoutChoice({ hasGrid, useGrid, supported: !!supported, picked: !!picked }), hasGrid, useGrid, supported, picked: picked?.how ?? null };
   }
 
   /** ⛓ region-graph-dungeon-groups: read the grouping settings into `ui.groupingSettings` (schema defaults only). */
@@ -459,7 +517,12 @@ export class LayoutControlsManager {
     });
     gs?.addEventListener('change', (e) => save(FLOOR_GROUP_STRENGTH_KEY, parseFloat(e.target.value)));
     panel.querySelector('#floorGap')?.addEventListener('change', (e) => save(FLOOR_GAP_KEY, parseFloat(e.target.value)));
-    panel.querySelector('#runDirectionLayout')?.addEventListener('click', () => this.runDirectionLayout());
+    panel.querySelector('#runDirectionLayout')?.addEventListener('click', () => {
+      markLayoutPicked('run-direction-layout');
+      this.runDirectionLayout();
+    });
+    // ⛓ region-graph-defaults-autolayout: the setting (its settings:changed re-runs the automatic choice).
+    panel.querySelector('#useGridPositions')?.addEventListener('change', (e) => save(USE_GRID_POSITIONS_KEY, !!e.target.checked));
   }
 
   /** A Direction-aware setting changed: reload it, and re-run the layout if it is the one the graph shows. */
@@ -616,10 +679,12 @@ export class LayoutControlsManager {
    * Run the Direction-aware layout on the graph as drawn (positions saved when the run settles, as every layout's).
    * `animate: false` (the in-app row) places the nodes at once instead of over the 1 s animation.
    */
-  runDirectionLayout({ animate = true } = {}) {
+  runDirectionLayout({ animate = true, auto = null } = {}) {
     if (!this.ui.cy) return null;
     const built = this.buildDirectionLayout();
     const { report } = built;
+    // ⛓ region-graph-defaults-autolayout: `auto` = the automatic choice ran it (`runLayout`), not a user or a caller.
+    report.auto = !!auto;
     const options = animate ? built.options : { ...built.options, animate: false };
     this.ui.currentLayoutPreset = DIRECTION_LAYOUT_PRESET;
     const select = this.ui.controlPanel?.querySelector?.('#layoutPreset');
@@ -628,9 +693,11 @@ export class LayoutControlsManager {
     if (status) {
       const err = report.meanAngleError == null ? 'no exit directions in this world' : `mean direction error ${report.meanAngleError.toFixed(0)}°`;
       const mix = report.grouping.grouping === 'none' ? '' : `, ${report.mixing.mixed}/${report.mixing.eligible} nodes mixed`;
-      status.textContent = `${report.nodes} nodes in ${Math.round(report.totalMs)} ms, ${report.overlaps} overlaps, ${err}${mix}`;
+      const how = auto ? `Ran automatically (this world has ${report.counts?.withDirection ?? 0} exit directions): ` : '';
+      status.textContent = `${how}${report.nodes} nodes in ${Math.round(report.totalMs)} ms, ${report.overlaps} overlaps, ${err}${mix}`;
     }
-    this.ui.updateStatus?.('Running Direction-aware layout...');
+    this.ui.updateStatus?.(auto ? 'Running layout (Direction-aware, automatically: this world has exit directions)...'
+      : 'Running Direction-aware layout...');
     // The player marker is a LOCKED node (no layout moves it): re-seat it on its region once the nodes have landed.
     startLayout(this.ui, options, {
       beforeSettle: () => {
@@ -795,7 +862,19 @@ export class LayoutControlsManager {
     // layout instead of running a force-directed pass. Picked ahead
     // of the DAG/cose auto-detection so a procgen-emitted graph
     // doesn't get re-laid-out by Cytoscape's heuristics.
-    if (this.ui.gridLayout && this.ui.gridLayout.size > 0) {
+    // ⛓ region-graph-defaults-autolayout: the automatic choice (autoLayout.js). Grid positions (when Use grid positions
+    // is on) win; else the Direction-aware layout when the world supports it and the user has not picked a layout;
+    // else today's choice below. Recorded in `ui.lastAutoLayout` (the rows and the report read it).
+    const t0 = nowMs();
+    const auto = this.automaticChoice();
+    this.ui.lastAutoLayout = { ...auto, decideMs: nowMs() - t0, at: Date.now() };
+    if (auto.choice === AUTO_CHOICE.DIRECTION) {
+      const report = this.runDirectionLayout({ auto: true });
+      this.ui.lastAutoLayout.totalMs = report?.totalMs ?? null;
+      this.ui.lastAutoLayout.withDirection = report?.counts?.withDirection ?? null;
+      return;
+    }
+    if (auto.choice === AUTO_CHOICE.GRID) {
       const gridOptions = this.buildProcgenGridLayout();
       if (gridOptions) {
         const layoutPresetSelect = this.ui.controlPanel?.querySelector('#layoutPreset');

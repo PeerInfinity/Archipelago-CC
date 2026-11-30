@@ -110,7 +110,9 @@ function build(preset, view, { nodeLook = 'graph', open = [], doc = null } = {})
 
 const F = await import('./floors.js');
 const FS = await import('./floorSolver.js');
-const S = () => D.normaliseDirectionSettings();
+// ⛓ region-graph-defaults-autolayout: the Direction-aware settings these rows were pinned at (border doors only), SET
+// here rather than read off the schema, whose Exits-used default is now `all`.
+const S = () => D.normaliseDirectionSettings({ exits: 'border' });
 const layout = (lcm, grouping, extra = {}, opts = {}) => lcm.buildDirectionLayout(S(), { grouping, groupStrength: 0.5, ...extra }, opts);
 
 /** A small synthetic Region Map model: display key = group-member level; `links` `[from, to, kind]`. */
