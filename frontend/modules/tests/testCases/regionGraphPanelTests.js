@@ -254,8 +254,8 @@ export async function testGraphDataLoading(testController) {
     testController.reportCondition('a rules load rebuilds the graph for the new world', rebuilt);
     // ⛓ region-graph-defaults-autolayout: ALTTP (no door directions, no sub-regions) at the new defaults: merged + map
     // look (every region its own cell), and today's layout (no automatic Direction-aware run).
+    // (No wait for the layout to settle: the automatic choice is recorded, and the preset set, when the layout STARTS.)
     const rg = graphUi();
-    await layoutSettled(testController, graphCy());
     testController.reportCondition(`ALTTP at the new defaults: view "${rg?.subRegionView}", look "${rg?.nodeLook}", `
       + `the automatic choice "${rg?.lastAutoLayout?.choice}" (supported ${rg?.lastAutoLayout?.supported}), layout "${rg?.currentLayoutPreset}"`,
       !!rg && rg.subRegionView === SUB_REGION_VIEW_SCHEMA.default && rg.nodeLook === NODE_LOOK_SCHEMA.default
