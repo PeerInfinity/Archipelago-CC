@@ -26,6 +26,7 @@ import {
 } from '../utils/debugSphereLogger.js';
 import { APCALC_GAME } from '../../apcalc/apcalcRulesBuilder.js';
 import { sharedClientState } from './sharedState.js';
+import { getSlotRulesPending, setSlotRulesPending } from '../../commonUI/rulesPendingNotice.js';
 import { getLastRawJsonData, stateManagerProxySingleton } from '../../stateManager/index.js';
 import {
   checkLocalWorld,
@@ -632,7 +633,7 @@ export class MessageHandler {
 
     const game = chosen || (roomGames.length === 1 ? roomGames[0] : null) || fallbackGame;
     if (game && hasServerDataBuilder(game)) {
-      this._serverBuild = { game, connected: null, held: [], timer: null };
+      this._setServerBuild({ game, connected: null, held: [], timer: null });
       this._printToConsole(
         `No preset matches this room; building ${game} rules from the server's data after login…`,
         'info'
@@ -800,9 +801,9 @@ export class MessageHandler {
    * local document before the ONE load (_completeServerBuild).
    */
   _connectWithOverlay(game, local, { fromLoadedRules = false, presetsAtOtherSeeds = null } = {}) {
-    this._serverBuild = {
+    this._setServerBuild({
       game, mode: 'overlay', local, presetsAtOtherSeeds, connected: null, held: [], timer: null,
-    };
+    });
     if (local) {
       this._printToConsole(
         `Using the local ${game} rules (${local.source}) unless the server sends its own; ` +
@@ -859,6 +860,8 @@ export class MessageHandler {
       'warning'
     );
     this.eventBus?.publish('client:rulesNeeded', { game });
+    build.waiting = true;
+    this._publishSlotRulesPending();
     const unsubscribe = this.eventBus?.subscribe('stateManager:rulesLoaded', () => {
       if (this._serverBuild !== build) {
         this._cancelRulesWait();
@@ -1557,7 +1560,7 @@ export class MessageHandler {
         'error'
       );
     }
-    this._serverBuild = null;
+    this._setServerBuild(null);
     if (this.dataPackage) initializeMappingsFromDataPackage(this.dataPackage, build.game);
     await this._handleConnected(data, { scout: false });
     for (const command of build.held) this.processMessage(command);
@@ -1721,7 +1724,29 @@ export class MessageHandler {
     if (!this._serverBuild) return;
     clearTimeout(this._serverBuild.timer);
     clearTimeout(this._serverBuild.groups?.timer);
-    this._serverBuild = null;
+    this._setServerBuild(null);
+  }
+
+  /**
+   * Every change of `_serverBuild` goes through here, so the panels' waiting state follows it
+   * (commonUI/rulesPendingNotice.js, sdc-waiting-screen): set while this slot's rules are pending, cleared with it.
+   */
+  _setServerBuild(build) {
+    this._serverBuild = build;
+    this._publishSlotRulesPending();
+  }
+
+  /** Publish the pending state (builder / overlay / wait), or its clear when it was set. */
+  _publishSlotRulesPending() {
+    const build = this._serverBuild;
+    if (build) {
+      const kind = build.waiting ? 'wait' : build.mode === 'overlay' ? 'overlay' : 'builder';
+      setSlotRulesPending({ game: build.game ?? null, kind });
+      this.eventBus?.publish('client:slotRulesPending', { ...getSlotRulesPending() });
+    } else if (getSlotRulesPending()) {
+      setSlotRulesPending(null);
+      this.eventBus?.publish('client:slotRulesPendingCleared', {});
+    }
   }
 
   _resetScouts() {

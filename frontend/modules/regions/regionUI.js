@@ -20,7 +20,8 @@ import { ExpansionStateManager } from './expansionStateManager.js';
 import { NavigationManager } from './navigationManager.js';
 import { RegionRenderer } from './regionRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
-import { clearRegionsLoading, showRegionsLoading } from './regionsLoadingState.js';
+import { clearRegionsLoading, showRegionsLoading, SECTION_IDS, CONTENT_IDS } from './regionsLoadingState.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -741,6 +742,17 @@ export class RegionUI {
       );
       return;
     }
+
+    // sdc-waiting-screen: while this slot's rules are pending, the loaded rules are not this slot's. The sections'
+    // CONTENT is emptied and the sections hidden; the skeleton stays (as regionsLoadingState.js does).
+    const container = this.regionsContainer;
+    if (getSlotRulesPending()) {
+      const byId = (id) => container?.querySelector(`#${id}`);
+      clearRegionsLoading(container);
+      showRulesPendingNotice(container, { empty: CONTENT_IDS.map(byId), hide: SECTION_IDS.map(byId) });
+      return;
+    }
+    clearRulesPendingNotice(container);
 
     const snapshot = stateManager.getLatestStateSnapshot();
     const staticData = stateManager.getStaticData();
