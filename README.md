@@ -126,22 +126,36 @@ in the [glossary](./docs/GLOSSARY.md).
 
 ## Credits
 
+Licences and terms for everything below that is not MIT are in [NOTICE.md](NOTICE.md).
+
+### Archipelago and its community
+
 - Based on the original [Archipelago](https://github.com/ArchipelagoMW/Archipelago) multiworld system.
-- Web client interface derived from [ArchipIDLE](https://github.com/LegendaryLinux/archipidle-client).
-- Loop mode inspired by games like [Idle Loops](https://github.com/dmchurch/omsi-loops/), Increlution, and Stuck In Time.
-- Uses [Golden Layout](https://github.com/golden-layout/golden-layout) for panel management.
-- Uses [CodeMirror](https://github.com/codemirror/dev)
-- Uses [Cytoscape.js](https://github.com/cytoscape/cytoscape.js) for graph visualization, with the [fCoSE](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) layout and [edgehandles](https://github.com/cytoscape/cytoscape.js-edgehandles) extensions
-- Uses [archipelago.js](https://github.com/ThePhar/archipelago.js) by Zach Parks (MIT), [jQuery](https://jquery.com/), [JSZip](https://stuk.github.io/jszip/) and [marked](https://github.com/markedjs/marked)
-- Uses [metamath-py](https://pypi.org/project/metamath-py/) for the MetaMath apworld
 - Uses [Rule Builder](https://github.com/ArchipelagoMW/Archipelago/pull/5048) by drtchops
 - Universal Tracker based on [FarisTheAncient/Archipelago](https://github.com/FarisTheAncient/Archipelago)
 - Fuzzer based on [Archipelago-fuzzer](https://github.com/Eijebong/Archipelago-fuzzer) by Eijebong
 - APWorld Manager from [silasary/Archipelago](https://github.com/silasary/Archipelago)
 - APWorld Index from [silasary/apworlds](https://github.com/silasary/apworlds)
+- Web client interface derived from [ArchipIDLE](https://github.com/LegendaryLinux/archipidle-client).
+- Uses [archipelago.js](https://github.com/ThePhar/archipelago.js) by Zach Parks (MIT)
+
+### Embedded games and their licences
+
 - APWorld and Iframe integration of [Journey to Ascension](https://github.com/meneth/journey-to-ascension/) by Meneth (used with permission, non-commercial; see [NOTICE.md](NOTICE.md))
+- The Idle Loops substrate runs [Idle Loops](https://github.com/StopSign/stopsign.github.io) by StopSign, via the [omsi-loops](https://github.com/dmchurch/omsi-loops) fork (no single licence covers it; see [NOTICE.md](NOTICE.md))
 - [Seedling](https://github.com/PeerInfinity/Seedling) by Connor Ullmann, music and sound effects by Rekcahdam (released into the public domain), built with the FlashPunk library and the Ogmo Editor
-- Flash games recompiled to WebAssembly with SWFRecomp and SWFModernRuntime by LittleCube (MIT), via the [SWFRecomp-CC](https://github.com/PeerInfinity/SWFRecomp-CC) fork; the in-browser recompiler's bundled libraries are listed in [swfrecomp-browser](https://github.com/PeerInfinity/swfrecomp-browser)
 - The Noiz2sa substrate plays Kenta Cho's Noiz2sa (BSD) with a JavaScript port of shinichiro.h's libBulletML (BSD), via [bulletml-dodge](https://github.com/PeerInfinity/bulletml-dodge)
-- The Idle Loops substrate runs [Idle Loops](https://github.com/StopSign/stopsign.github.io) by StopSign, via the [omsi-loops](https://github.com/dmchurch/omsi-loops) fork
+- The Cloudberry substrate plays [Cloudberry Kingdom](https://github.com/PwneeStudios/Cloudberry-Kingdom) by Pwnee Studios (no licence; nothing of it is committed here), through [cloudberry-kingdom-wasm](https://github.com/PeerInfinity/cloudberry-kingdom-wasm), which builds on fera89's [FNA revival](https://github.com/fera89/cloudberry-kingdom-fna-revival) (MIT); see [NOTICE.md](NOTICE.md)
+- [Cavernous II](https://github.com/Nucaranlaeg/Nucaranlaeg.github.io/tree/master/incremental/CavernousII) by Sam Benner, via the [cavernous-ii](https://github.com/PeerInfinity/cavernous-ii) fork (BSD-style, with a clause on commercial use; see [NOTICE.md](NOTICE.md))
+- The mystery substrate plays [mystery-clue-game](https://github.com/PeerInfinity/mystery-clue-game) (MIT), this project's own; its two full cases are Arthur Conan Doyle's stories (public domain)
+- Loop mode inspired by games like [Idle Loops](https://github.com/dmchurch/omsi-loops/), Increlution, and Stuck In Time.
+
+### Tools and libraries
+
+- Uses [Golden Layout](https://github.com/golden-layout/golden-layout) for panel management.
+- Uses [CodeMirror](https://github.com/codemirror/dev)
+- Uses [Cytoscape.js](https://github.com/cytoscape/cytoscape.js) for graph visualization, with the [fCoSE](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) layout and [edgehandles](https://github.com/cytoscape/cytoscape.js-edgehandles) extensions
+- Uses [jQuery](https://jquery.com/), [JSZip](https://stuk.github.io/jszip/) and [marked](https://github.com/markedjs/marked)
+- Uses [metamath-py](https://pypi.org/project/metamath-py/) for the MetaMath apworld
+- Flash games recompiled to WebAssembly with SWFRecomp and SWFModernRuntime by LittleCube (MIT), via the [SWFRecomp-CC](https://github.com/PeerInfinity/SWFRecomp-CC) fork; the in-browser recompiler's bundled libraries are listed in [swfrecomp-browser](https://github.com/PeerInfinity/swfrecomp-browser)
 - Optional Flash playback through [Ruffle](https://ruffle.rs/), loaded from a CDN
