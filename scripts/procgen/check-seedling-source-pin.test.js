@@ -58,8 +58,9 @@ function forkRepo(dir) {
  * A fixture: `gitlink` recorded at HEAD, the checkout at `checkout`, and a
  * manifest whose default/demo builds name `manifest.default` / `manifest.demo`.
  * `release` is the swfrecomp-browser `release.json` (row iv): `false` = the
- * submodule uninitialised; by default, release 2's shape — stamped with the
- * builds' recompiler, a page-only diff of the one allowlisted path.
+ * submodule uninitialised; by default, release 2's shape — stamped (with the
+ * builds' recompiler, which row (iv) no longer requires), a page-only diff of
+ * the one allowlisted path.
  */
 const RELEASE_2 = () => ({ source: { repo: 'PeerInfinity/SWFRecomp-CC', commit: RECOMP,
     buildInputsUnchanged: { from: RECOMP, to: RECOMP_LATER, paths: ['SWFRecomp', 'SWFModernRuntime'], diff: [OFL],
@@ -80,7 +81,7 @@ function fixture({ gitlink, checkout, manifest, initialised = true, withManifest
                     recompiler: manifest?.recompiler ?? RECOMP } },
             { name: 'original_build', role: 'demo', demo: true,
                 source: { repo: FORK, branch: 'main', commit: pick(manifest?.demo, 'demo'), recompiler: RECOMP } },
-            { name: 'elsewhere', role: 'demo', source: { repo: 'someone/Else', commit: 'f'.repeat(40) } },
+            { name: 'elsewhere', role: 'demo', source: { repo: 'someone/Else', commit: 'f'.repeat(40), recompiler: RECOMP } },
         ] }));
     }
     git(root, 'update-index', '--add', '--cacheinfo', `160000,${pick(gitlink, 'pin')},vendor/seedling`);
@@ -103,13 +104,13 @@ const spawnGate = (root) => {
 };
 
 describe('check-seedling-source-pin', () => {
-    it('the agreeing pair: gitlink = default source, checkout at it, demo an ancestor, release = recompiler → 5/0, exit 0', () => {
+    it('the agreeing pair: gitlink = default source, checkout at it, demo an ancestor, release stamped, recompilers named → 6/0, exit 0', () => {
         const { root } = fixture();
         const res = checkSourcePin({ repo: root });
-        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'PASS', 'PASS', 'PASS']);
+        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS']);
         const g = spawnGate(root);
-        expect(g.head.value).toBe('5/0');
-        expect(g.head.total).toMatch(/^ALL PASS — 5 VERIFIED/);
+        expect(g.head.value).toBe('6/0');
+        expect(g.head.total).toMatch(/^ALL PASS — 6 VERIFIED/);
         expect(g.status).toBe(0);
     });
 
@@ -119,26 +120,26 @@ describe('check-seedling-source-pin', () => {
         expect(res.rows[0]).toMatchObject({ kind: 'FAIL' });
         expect(res.rows[0].msg).toMatch(/^\(i\) .* is NOT the default build bot_build's source\.commit/);
         const g = spawnGate(root);
-        expect(g.head.value).toBe('4/1');
+        expect(g.head.value).toBe('5/1');
         expect(g.status).toBe(1);
     });
 
     it('⛔ the manifest\'s commit EDITED with the gitlink unchanged → (i) FAIL', () => {
         const { root } = fixture({ manifest: { default: 'later' } });
-        expect(kinds(checkSourcePin({ repo: root }).rows)).toEqual(['FAIL', 'PASS', 'PASS', 'PASS', 'PASS']);
+        expect(kinds(checkSourcePin({ repo: root }).rows)).toEqual(['FAIL', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS']);
     });
 
     it('⛔ a checkout that drifted off the gitlink → (ii) FAIL', () => {
         const { root } = fixture({ checkout: 'later' });
         const res = checkSourcePin({ repo: root });
-        expect(kinds(res.rows)).toEqual(['PASS', 'FAIL', 'PASS', 'PASS', 'PASS']);
+        expect(kinds(res.rows)).toEqual(['PASS', 'FAIL', 'PASS', 'PASS', 'PASS', 'PASS']);
         expect(res.rows[1].msg).toMatch(/NOT at the gitlink/);
     });
 
     it('⛔ a demo source that is NOT an ancestor of the gitlink → (iii) FAIL', () => {
         const { root } = fixture({ manifest: { demo: 'side' } });
         const res = checkSourcePin({ repo: root });
-        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'FAIL', 'PASS', 'PASS']);
+        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'FAIL', 'PASS', 'PASS', 'PASS']);
         expect(res.rows[2].msg).toMatch(/original_build.* is NOT an ancestor/);
     });
 
@@ -162,7 +163,7 @@ describe('check-seedling-source-pin', () => {
 
     /**
      * ⚖ js-22 2026-11-22 (P1 p4h-beside): a candidate's source is checked by DESCENT, not equality — the vendor tree
-     * and swfrecomp-browser follow the build everything runs by default. (R9 slice P4E had the candidate pin them.)
+     * follows the build everything runs by default. (R9 slice P4E had the candidate pin it.)
      */
     it('⛓ with a CANDIDATE, the gitlink still pins the DEFAULT, and the candidate DESCENDS from it (iii-c)', () => {
         const { root, shas } = fixture();
@@ -228,22 +229,33 @@ describe('check-seedling-source-pin', () => {
         expect(res.rows[0].msg).toMatch(/is NOT the default build bot_build's source\.commit/);
     });
 
-    it('an UNINITIALISED submodule (both) is a REFUSAL: SKIP, exit 0, 0/0/2', () => {
-        const { root } = fixture({ initialised: false, release: false });
+    it('all three submodules UNINITIALISED is a REFUSAL: SKIP, exit 0, 0/0/3', () => {
+        const { root } = fixture({ initialised: false, release: false, withManifest: false });
         const res = checkSourcePin({ repo: root });
         expect(res.refused).toBe(true);
         expect(res.rows[0].msg).toMatch(/submodule is not initialised — git submodule update --init vendor\/seedling/);
         const g = spawnGate(root);
-        expect(g.head.value).toBe('0/0/2');
+        expect(g.head.value).toBe('0/0/3');
         expect(g.head.total).toMatch(/^ALL PASS — REFUSED/);
         expect(g.status).toBe(0);
     });
 
-    it('no builds.json (the wasm submodule uninitialised) is a REFUSAL too', () => {
+    it('vendor/seedling and the browser uninitialised: (iv-r) still answers off builds.json — NOT a refusal, 1/0/2', () => {
+        const { root } = fixture({ initialised: false, release: false });
+        const res = checkSourcePin({ repo: root });
+        expect(res.refused).toBe(false);
+        expect(kinds(res.rows)).toEqual(['SKIP', 'SKIP', 'PASS']);
+        expect(spawnGate(root).head.value).toBe('1/0/2');
+    });
+
+    it('no builds.json (the wasm submodule uninitialised): (i)–(iii) and (iv-r) SKIP, the release\'s own stamp still answers', () => {
         const { root } = fixture({ withManifest: false });
         const res = checkSourcePin({ repo: root });
-        expect(res).toMatchObject({ refused: true });
-        expect(kinds(res.rows)).toEqual(['SKIP', 'SKIP']);
+        expect(res).toMatchObject({ refused: false });
+        expect(kinds(res.rows)).toEqual(['SKIP', 'PASS', 'PASS', 'SKIP']);
+        expect(row(res, 'iv-r').msg).toMatch(/no .*builds\.json — the wasm submodule is not initialised/);
+        expect(kinds(checkSourcePin({ repo: fixture({ withManifest: false, release: false }).root }).rows))
+            .toEqual(['SKIP', 'SKIP', 'SKIP']);
     });
 
     it('a SHALLOW submodule answers (i) and (ii) and SKIPs (iii) by name', () => {
@@ -260,61 +272,90 @@ describe('check-seedling-source-pin', () => {
         git(root, 'update-index', '--cacheinfo', `160000,${shas.later},vendor/seedling`);
         git(root, 'commit', '-q', '-m', 'pin later');
         const res = checkSourcePin({ repo: root });
-        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'SKIP', 'PASS', 'PASS']);
+        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'SKIP', 'PASS', 'PASS', 'PASS']);
         expect(res.rows[2].msg).toMatch(/SHALLOW clone/);
-        expect(spawnGate(root).head.value).toBe('4/0/1');
+        expect(spawnGate(root).head.value).toBe('5/0/1');
     });
 
-    // ── row (iv): swfrecomp-browser's release = the pinning build's recompiler (⚖ js-6) ──
+    // ── row (iv): swfrecomp-browser's release is STAMPED; it is held equal to NO build's recompiler ──
+    // ⚖ Robert 2026-11-30 (slice pin-row-iv-relax): "Drop the match, keep the records". Until then (⚖ js-6) the
+    // release's source.commit had to EQUAL the default build's source.recompiler; these rows pin that it no longer does.
 
     const row = (res, tag) => res.rows.find((r) => r.msg.startsWith(`(${tag}) `));
+    /** The fixture's release, stamped from `commit` (its page-only diff re-anchored there, so (iv-b) still holds). */
+    const releaseFrom = (commit) => {
+        const rel = RELEASE_2();
+        rel.source.commit = commit;
+        rel.source.buildInputsUnchanged.from = commit;
+        return rel;
+    };
 
-    it('(iv) EQUAL: the release\'s source.commit = the default build\'s source.recompiler, full SHAs named', () => {
+    it('(iv) STAMPED: the release names its full SWFRecomp-CC commit → PASS, naming it', () => {
         const res = checkSourcePin({ repo: fixture().root });
         expect(row(res, 'iv')).toMatchObject({ kind: 'PASS' });
-        expect(row(res, 'iv').msg).toContain(`${RECOMP} EQUALS the default build bot_build's source.recompiler ${RECOMP}`);
+        expect(row(res, 'iv').msg).toContain(`is STAMPED: built from SWFRecomp-CC ${RECOMP}`);
+        expect(row(res, 'iv').msg).not.toMatch(/EQUALS/);
     });
 
-    it('⛔ (iv) UNEQUAL: a release from another recompiler commit → FAIL naming both SHAs and the remedy', () => {
-        const rel = RELEASE_2();
-        rel.source.commit = RECOMP_LATER;
-        rel.source.buildInputsUnchanged.from = RECOMP_LATER;
-        const { root } = fixture({ release: rel });
+    it('(iv) the equality is ABSENT: a release from ANOTHER commit than the default build\'s recompiler → PASS, exit 0', () => {
+        const { root } = fixture({ release: releaseFrom(RECOMP_LATER) });
         const res = checkSourcePin({ repo: root });
-        expect(row(res, 'iv')).toMatchObject({ kind: 'FAIL' });
+        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS']);
         expect(row(res, 'iv').msg).toContain(RECOMP_LATER);
-        expect(row(res, 'iv').msg).toContain(RECOMP);
-        expect(row(res, 'iv').msg).toContain('re-release swfrecomp-browser from the default build\'s recompiler commit, '
-            + 'or a re-pin (user-gated)');
-        expect(spawnGate(root).status).toBe(1);
+        const g = spawnGate(root);
+        expect(g.head.value).toBe('6/0');
+        expect(g.status).toBe(0);
     });
 
-    it('(iv) CANDIDATE: with a candidate pinned, the release is still held to THE DEFAULT\'s recompiler (⚖ js-22)', () => {
+    it('(iv) CANDIDATE: a release equal to the candidate\'s recompiler, or to no build\'s, is a PASS alike', () => {
         const { root, shas } = fixture();
         withCandidate(root, shas.later);
         const m = JSON.parse(readFileSync(join(root, BUILDS_JSON), 'utf8'));
         m.builds.find((b) => b.role === 'candidate').source.recompiler = RECOMP_LATER;
         writeFileSync(join(root, BUILDS_JSON), JSON.stringify(m));
-        let res = checkSourcePin({ repo: root });
-        expect(row(res, 'iv')).toMatchObject({ kind: 'PASS' });
-        expect(row(res, 'iv').msg).toMatch(/EQUALS the default build bot_build's source\.recompiler/);
-        const rel = RELEASE_2();
-        rel.source.commit = RECOMP_LATER;
-        rel.source.buildInputsUnchanged.from = RECOMP_LATER;
-        writeFileSync(join(root, RELEASE_JSON), JSON.stringify(rel));
-        res = checkSourcePin({ repo: root });
-        expect(row(res, 'iv')).toMatchObject({ kind: 'FAIL' });
-        expect(row(res, 'iv').msg).toMatch(/is NOT the default build bot_build's source\.recompiler/);
+        for (const commit of [RECOMP, RECOMP_LATER, 'a'.repeat(40)]) {
+            writeFileSync(join(root, RELEASE_JSON), JSON.stringify(releaseFrom(commit)));
+            const res = checkSourcePin({ repo: root });
+            expect(res.rows.every((r) => r.kind === 'PASS'), commit).toBe(true);
+        }
     });
 
-    it('(iv) ABSENT: the browser submodule uninitialised → SKIP by name; rows (i)–(iii) still answer, exit 0', () => {
+    /**
+     * ⛓ THE MUTANT: restore the dropped equality in a copy of the gate (one anchored edit), and the differing release
+     * goes RED — so the PASS above is this gate's absence, not a fixture that never differed. The anchor is asserted
+     * to occur exactly once: a gate edit that moves it reds HERE, never silently passes.
+     */
+    it('⛓ MUTANT: the gate with the equality RESTORED reds the differing release; the agreeing one stays green', () => {
+        const src = readFileSync(GATE, 'utf8');
+        const anchor = "    row('PASS', `(iv) swfrecomp-browser's ${RELEASE_JSON} is STAMPED";
+        expect(src.split(anchor)).toHaveLength(2);
+        const mutated = src.replace(anchor, '    { const dflt = JSON.parse(readFileSync(join(repo, BUILDS_JSON), \'utf8\'))'
+            + '.builds.find((b) => b.role === \'default\'); if (commit !== dflt.source.recompiler) { '
+            + 'row(\'FAIL\', `(iv) MUTANT: ${commit} is NOT the default build\'s source.recompiler`); return; } }\n'
+            + anchor);
+        const mutant = join(HERE, `.check-seedling-source-pin.mutant-${process.pid}.mjs`);
+        writeFileSync(mutant, mutated);
+        try {
+            const run = (root) => spawnSync(process.execPath, [mutant, `--repo=${root}`], { encoding: 'utf8', timeout: 60000 });
+            const red = run(fixture({ release: releaseFrom(RECOMP_LATER) }).root);
+            expect(red.stdout).toMatch(/^FAIL: \(iv\) MUTANT: /m);
+            expect(red.status).toBe(1);
+            const green = run(fixture().root);
+            expect(green.stdout).not.toMatch(/FAIL/);
+            expect(green.status).toBe(0);
+        } finally {
+            rmSync(mutant, { force: true });
+        }
+    });
+
+    it('(iv) ABSENT: the browser submodule uninitialised → SKIP by name; rows (i)–(iii) and (iv-r) still answer, exit 0', () => {
         const { root } = fixture({ release: false });
         const res = checkSourcePin({ repo: root });
-        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'PASS', 'SKIP']);
+        expect(kinds(res.rows)).toEqual(['PASS', 'PASS', 'PASS', 'SKIP', 'PASS']);
         expect(res.refused).toBe(false);
         expect(row(res, 'iv').msg).toContain(`git submodule update --init ${BROWSER_SUBMODULE}`);
         const g = spawnGate(root);
-        expect(g.head.value).toBe('3/0/1');
+        expect(g.head.value).toBe('4/0/1');
         expect(g.status).toBe(0);
     });
 
@@ -330,10 +371,34 @@ describe('check-seedling-source-pin', () => {
         expect(row(res, 'iv')).toMatchObject({ kind: 'FAIL' });
     });
 
-    it('⛔ (iv) a pinning build with no full-SHA source.recompiler → FAIL by name', () => {
+    // ── (iv-r): the manifest's half of "keep the records" — every build names its recompiler ──
+
+    it('⛔ (iv-r) the default build with no full-SHA source.recompiler → FAIL naming it; (iv) is not affected', () => {
         const res = checkSourcePin({ repo: fixture({ manifest: { recompiler: '4c450f0' } }).root });
-        expect(row(res, 'iv')).toMatchObject({ kind: 'FAIL' });
-        expect(row(res, 'iv').msg).toMatch(/records source\.recompiler "4c450f0", not a full SHA/);
+        expect(row(res, 'iv-r')).toMatchObject({ kind: 'FAIL' });
+        expect(row(res, 'iv-r').msg).toMatch(/1 of 3 build\(s\) .* name no full-SHA source\.recompiler: bot_build \("4c450f0"\)/);
+        expect(row(res, 'iv')).toMatchObject({ kind: 'PASS' });
+    });
+
+    it('⛔ (iv-r) ANY build without one reds it — a demo, a non-fork build, a candidate — each named', () => {
+        const { root, shas } = fixture();
+        withCandidate(root, shas.later);
+        const m = JSON.parse(readFileSync(join(root, BUILDS_JSON), 'utf8'));
+        delete m.builds.find((b) => b.name === 'elsewhere').source.recompiler;
+        m.builds.find((b) => b.role === 'candidate').source.recompiler = '';
+        writeFileSync(join(root, BUILDS_JSON), JSON.stringify(m));
+        const res = checkSourcePin({ repo: root });
+        expect(row(res, 'iv-r')).toMatchObject({ kind: 'FAIL' });
+        expect(row(res, 'iv-r').msg).toMatch(/2 of 4 build\(s\)/);
+        expect(row(res, 'iv-r').msg).toContain('elsewhere (null)');
+        expect(row(res, 'iv-r').msg).toContain('next_build ("")');
+        expect(spawnGate(root).status).toBe(1);
+    });
+
+    it('(iv-r) every build named → PASS, listing each build\'s recompiler', () => {
+        const res = checkSourcePin({ repo: fixture().root });
+        expect(row(res, 'iv-r')).toMatchObject({ kind: 'PASS' });
+        expect(row(res, 'iv-r').msg).toContain(`bot_build ${RECOMP.slice(0, 10)}, original_build ${RECOMP.slice(0, 10)}`);
     });
 
     // ── (iv-b): the offline sub-row — a page-only release's build inputs did not move ──

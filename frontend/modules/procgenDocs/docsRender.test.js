@@ -338,8 +338,9 @@ describe('⛓ the links the render emits', () => {
         //   452 → 453: ActionNodes AN-OMSI-2 — action-nodes.md → its own § The omsi town (1 same-doc).
         //   453 → 456: mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (3 doc).
         //   456 → 459: AN-MYST-1 mystery link (2026-11-27): action-nodes.md's `mystery` field row → § The mystery link (`same-doc` 47 → 48), that section → mystery.md#at-play, and mystery.md's `loop` bullet → action-nodes.md#the-mystery-link (`doc` 343 → 345).
+        //   459 → 462: document library B5 — editing-core.md § The app reads the library (1 doc in, 2 same-doc).
         //   459 → 461: AN-MYST-2 (2026-11-28): action-nodes.md § The mystery link → mystery.md#the-playback-bot, and mystery.md's solveQuestion bullet → action-nodes.md#the-mystery-link (`doc` 345 → 347).
-        expect(checked).toBe(461);
+        expect(checked).toBe(464);
     });
 
     it('tags each link with the kind that produced it', () => {

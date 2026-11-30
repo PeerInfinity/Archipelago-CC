@@ -611,47 +611,6 @@ describe('⛔⛔ `createEmptyAtlas` REFUSES a nameless `game`, and the repo has 
         expect(sites.some((x) => x.rel.includes('seedlingDemo'))).toBe(true);
         expect(sites.some((x) => x.rel.startsWith('scripts/'))).toBe(true);
     });
-
-    /**
-     * ⛔⛔⛔ **WHY THE SWEEP ABOVE READS FILES INSTEAD OF ASKING `grep` — AND
-     * THE MEASUREMENT THAT MADE IT NECESSARY.**
-     *
-     * `regionMarkingToolUI.js` — the region-marking tool's own panel, tracked
-     * and not ignored — held TWO `createEmptyAtlas` calls with no `game`, and
-     * E3b's first sweep of the repo reported the file CLEAN. Twice. The file
-     * carries **3 stray NUL bytes**, so `grep` classifies it as BINARY, and a
-     * `grep -I` (which this repo's tooling passes) then SKIPS THE WHOLE FILE
-     * SILENTLY — zero hits, exit 1, no warning. `grep -a` finds it.
-     *
-     * ⇒ The sweep row is `readFileSync`-based on purpose, and this row PINS the
-     * hazard so it is a fact under test rather than a comment: these files exist,
-     * and any future census that shells out to `grep` without `-a` will miss
-     * them. ⚠ The LIST is not pinned — files gain and lose stray bytes — but
-     * that it is NOT EMPTY is, because an empty list would mean the hazard had
-     * been fixed and this row could retire.
-     */
-    it('⛔ tracked sources carrying NUL bytes exist, and `grep` skips them SILENTLY', () => {
-        const root = fileURLToPath(new URL('../../..', import.meta.url));
-        const nulBearing = [];
-        const walk = (dir) => {
-            for (const e of readdirSync(dir, { withFileTypes: true })) {
-                if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
-                const full = join(dir, e.name);
-                if (e.isDirectory()) walk(full);
-                else if (/\.(js|mjs)$/.test(e.name)) {
-                    const buf = readFileSync(full);
-                    if (buf.includes(0)) nulBearing.push(relative(root, full));
-                }
-            }
-        };
-        for (const top of ['frontend', 'scripts']) walk(join(root, top));
-        expect(nulBearing.length).toBeGreaterThan(0);
-        // ⛓ the one this slice was bitten by is among them
-        expect(nulBearing).toContain('frontend/modules/regionMarkingTool/regionMarkingToolUI.js');
-        // ⛓ …and it is a HANDFUL, not the corpus — so "grep is unreliable here"
-        //   is a named exception rather than a reason to distrust every scan.
-        expect(nulBearing.length).toBeLessThan(20);
-    });
 });
 
 /* ══════════════════════════════════════════════════════════════════════

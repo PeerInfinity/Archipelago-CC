@@ -31,7 +31,11 @@ import { seedlingMountKey } from './seedlingMountKey.js';
 // ⛓ S4 — the host's held level sets and atlases: THESE instances (static, beside `presetUI.js`, their writer) are
 // the ones handed to the wiring, which is reached through a computed URL (a second instance in the bundled build).
 import { levelSetCache } from '../procgenCore/levelSetCache.js';
-import { heldLevelSetOf } from '../procgenCore/levelSetReference.js';
+import { ensureHeld, heldLevelSetOf, levelSetRefOf } from '../procgenCore/levelSetReference.js';
+// ⛓ B5 — the app's lazy door into the document library + the running game's holds (imports nothing statically: the
+// library's own modules are fetched document-relative on the first front MISS, so the bundle carries none of it).
+import { createLevelSetHolder, createLibraryFront } from '../procgenCore/levelSetLibrary.js';
+
 import { atlasCache } from '../procgenCore/atlasCache.js';
 // ⛓ S4 — Edit ▸ opens a held set's room back in the lab: the ONE opener both Edit ▸ callers use (⚖ region-editor-launch
 // Q1). ⛔ STATIC, for the same reason as the caches: its lab-panel registry is module state.
@@ -222,6 +226,13 @@ function ensureRuffleLoaded() {
   });
   return rufflePromise;
 }
+
+/** ⛓ B5 — ONE library connection and ONE holder per page, made on first use. */
+let levelSetLibraryFront = null;
+let levelSetHolder = null;
+const libraryFront = () => (levelSetLibraryFront ??= createLibraryFront());
+const openLevelSetLibrary = () => libraryFront().open();
+const holderOfLevelSets = () => (levelSetHolder ??= createLevelSetHolder({ cache: levelSetCache, front: libraryFront() }));
 
 export class FlashPanelUI {
   constructor(container, componentState) {
@@ -588,6 +599,8 @@ export class FlashPanelUI {
         deliveredSet: this._seedlingRealSet ?? null,
         getGame: () => this.adapter?._getFlash?.() ?? null,
         getWin: () => this.adapter?._getWin?.() ?? null,
+        // ⛓ seedling-p4h-beside — the running build's manifest `capabilities` (read at the AP load; [] until then).
+        capabilities: this._wasmBuildCapabilities ?? [],
         teleport: (p) => this.adapter?.teleport?.(p) ?? false,
         mapPath: this._atlasMapPath ?? null,
         // ⛓ O3 — the solve budget knob, work units (null until the setting is read: the engine's own default then).
@@ -2055,6 +2068,9 @@ export class FlashPanelUI {
       }
     }
     if (this.adapter !== adapter) return;
+    // ⛓ seedling-p4h-beside — what the running build declares (the wasm playback reads AP chests by `apchest`).
+    this._wasmBuildCapabilities = manifest
+      ? (capabilitiesOf(manifest, buildNameFromWasmPath(flashPanel?.wasm)).capabilities ?? []) : [];
 
     /**
      * ⛓⛓ SLICE G — ASKED AGAIN AT BRIDGE-READY. A rules load that lands while a game is still booting (an adapter,
@@ -2127,6 +2143,8 @@ export class FlashPanelUI {
         this._panelLog('ap placement: the GENERATED arm — '
           + `${cheap.checks.find((c) => c.id === 'generated')?.why ?? ''}`);
       }
+      // ⛓ B5 — the load is current while the adapter AND the mount key it read are still the panel's.
+      const loadKey = this._apLoadKey;
       const loaded = await (generatedArm ? wiring.loadSeedlingGenerated : wiring.loadSeedlingRandomizer)({
         flashPanel,
         manifest,
@@ -2139,8 +2157,11 @@ export class FlashPanelUI {
         log: (msg, cls) => this._panelLog(msg, cls),
         levelSets: levelSetCache,
         atlases: atlasCache,
+        library: () => this._levelSetLibrary(),
+        isCurrent: () => this.adapter === adapter && this._apLoadKey === loadKey,
       });
       if (this.adapter !== adapter) { overlay.remove(); return; }
+      if (loaded.stale) { this._panelLog(`ap placement: ${loaded.why}`); overlay.remove(); return; }
       if (!loaded.eligibility?.eligible) {
         this._panelLog(`ap placement: not applicable — ${loaded.why}`);
         // ⛓ VANILLA MAP — the Playback Bot's controllers refuse by THIS reason rather than wait for a map.
@@ -2164,7 +2185,7 @@ export class FlashPanelUI {
       // runtime's walks wait until the page plays its set (`SeedlingPlaybackController._deliveredSetGate`).
       this._seedlingDelivery = loaded.delivery ?? null;
       // ⛓ S4 — a HELD custom set's rooms were delivered: Edit ▸ is offered for the room the game is in.
-      this._setHeldSetEdit(loaded.assets?.recordSet?.held ?? null);
+      this._setHeldSetEdit(loaded.assets?.recordSet?.held ?? null, { body: loaded.heldSet ?? null });
 
       const glue = getSeedlingRegionGlue();
       if (!glue) {
@@ -2659,13 +2680,44 @@ export class FlashPanelUI {
     }
   }
 
+  /** ⛓ B5 — the document library (the page's lazy opener; a test's bare panel hands its own). */
+  _levelSetLibrary() { return openLevelSetLibrary(); }
+
+  /** ⛓ B5 — the page's holder of running games' versions (a test's bare panel hands its own). */
+  _levelSetHolder() { return holderOfLevelSets(); }
+
   /**
    * ⛓⛓ S4 — **EDIT ▸ IS OFFERED FOR A HELD SET ONLY** (⚖ Robert Q4 "Open back in the lab"). `ref` is the
    * `{set_id, content_hash}` the loaded rules name and the AP load delivered from the host's `levelSetCache`
    * (`loaded.assets.recordSet.held`); null hides it. ⛔ A served preset (the original game's rooms) never sets it:
    * those rooms are read-only in a world (⚖ region-editor-launch Q4), and this panel offered no Edit ▸ for them.
    */
-  _setHeldSetEdit(ref) {
+  _setHeldSetEdit(ref, { body = null } = {}) {
+    // ⛓⛓ B5 — THE RUNNING GAME HOLDS THE VERSION IT PLAYS (front + library; `levelSetLibrary.createLevelSetHolder`),
+    // from the moment its rooms are chosen until the next load or the panel goes. A new version saved in a lab changes
+    // nothing here: nothing listens for saves, and these rooms are swapped only by a new load.
+    const same = ref && this._levelSetHold && this._levelSetHold.ref.set_id === ref.set_id
+      && this._levelSetHold.ref.content_hash === ref.content_hash;
+    if (!same) {
+      void this._levelSetHold?.release();
+      const token = {};
+      this._levelSetHoldToken = token;
+      this._levelSetHold = ref ? this._levelSetHolder().hold(ref, {
+        what: `Flash panel game (${ref.set_id})`,
+        set: body,
+        // ⛓ js-23 (3) — the readout the rows read, and one log line when the library half is settled
+        onChange: (st) => {
+          if (this._levelSetHoldToken !== token) return;
+          const was = this._levelSetHoldState?.library;
+          this._levelSetHoldState = st;
+          if (was !== st.library && st.library !== 'pending') {
+            this._panelLog(`level set hold: front ${st.front}, library ${st.library}${st.why ? ` (${st.why})` : ''}`
+              + `${st.refilled ? ' — re-put from the delivered body' : ''}`);
+          }
+        },
+      }) : null;
+      this._levelSetHoldState = this._levelSetHold?.state() ?? null;
+    }
     this._heldSetEdit = ref ? { set_id: ref.set_id, content_hash: ref.content_hash } : null;
     if (!ref) { this._heldSetEditHandle?.close?.(); this._heldSetEditHandle = null; }
     if (this.editRoomButton) this.editRoomButton.style.display = this._heldSetEdit ? '' : 'none';
@@ -2688,6 +2740,14 @@ export class FlashPanelUI {
     };
     const ref = this._heldSetEdit;
     if (!ref) return say(false, 'no held level set is loaded (only a set the host holds opens back in the lab)');
+    // ⛓ B5 — a front miss is filled from the document library first (a held game's set is a front hit).
+    // ⛓ js-23 (1) — stale is judged BY VALUE (the same set re-loaded during the await is not stale) and by the mount key.
+    const loadKey = this._apLoadKey;
+    await ensureHeld(levelSetCache, ref, { library: () => this._levelSetLibrary() });
+    const now = this._heldSetEdit;
+    if (!now || now.set_id !== ref.set_id || now.content_hash !== ref.content_hash || this._apLoadKey !== loadKey) {
+      return say(false, 'stale: another load replaced this game while its set was read');
+    }
     const got = levelSetCache.get(ref.set_id, ref.content_hash);
     if (got.status !== 'held') return say(false, got.why);
     if (got.set.provenance?.content_hash !== ref.content_hash) {
@@ -2731,6 +2791,16 @@ export class FlashPanelUI {
     const player = stateManager.getStaticData?.()?.playerId ?? playerOfRawPayload(getLastRawJsonData?.()) ?? null;
     const rooms = atlasRoomRegions(rawRules, player).map((r) => r.region);
     if (rooms.length === 0) return null;
+    // ⛓⛓ B5 — a front miss is filled from the document library BEFORE this read (both callers re-check that their
+    // load is still current after this function returns, so nothing stale acts on the answer).
+    const named = levelSetRefOf(rawRules, player);
+    if (named) {
+      const filled = await ensureHeld(levelSetCache, named, { library: () => this._levelSetLibrary() });
+      if (filled.source === 'library') {
+        this._panelLog(`the document library ${filled.status === 'held' ? 'filled' : `answered ${filled.status} for`} `
+          + `level set ${named.set_id}${filled.why ? ` — ${filled.why}` : ''}`, filled.status === 'held' ? undefined : 'warn');
+      }
+    }
     // ⛓ S4 — a set the host HOLDS (same id, same content hash) is played, not refused: the wiring delivers its rooms.
     const held = heldLevelSetOf(rawRules, player, levelSetCache);
     const guard = await servedRegionAtlas({
@@ -3157,6 +3227,9 @@ export class FlashPanelUI {
     this._unregisterClickActions();
     this.unsubscribeHandles.forEach((u) => typeof u === 'function' && u());
     this.unsubscribeHandles = [];
+    // ⛓ B5 — the game's version is no longer held by this panel (front + library).
+    void this._levelSetHold?.release();
+    this._levelSetHold = null;
     setActivePanelInstance(null);
   }
 }

@@ -1,2 +1,0 @@
- Test Files  29 passed (29)
-      Tests  1498 passed (1498)

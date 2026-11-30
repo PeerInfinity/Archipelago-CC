@@ -3906,9 +3906,12 @@ export const INSTRUMENTS = frz({
         {
             "argvHelpers": [
                 "arg",
+                "boxTset",
                 "check",
                 "edit",
+                "hangOf",
                 "json",
+                "refusesGroup0",
                 "settled",
                 "status"
             ],
