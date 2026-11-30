@@ -26,6 +26,7 @@ import {
  * arrays drift on the first theme change and nothing reds.
  */
 import { jsonEditorExtensions } from './jsonEditorExtensions.js';
+import { createShownRenderGate } from './shownRenderGate.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -77,6 +78,17 @@ class CodeMirror6UI {
 
     this.container.element.appendChild(this.rootElement);
 
+    // ⛓ RENDER ONLY WHILE SHOWN (shownRenderGate.js): a content change that arrives while this panel is a hidden
+    // tab replaces nothing and reads nothing (the service makes the rules text only when it is read); the panel
+    // renders once when shown. `visible` is Golden Layout's; a container without it counts as shown (the old path).
+    this._renderGate = createShownRenderGate({
+      isShown: () => this.container?.visible !== false,
+      render: () => this._displayCurrentSourceContent(),
+    });
+    this.container.on('show', () => {
+      this._renderGate.onShow();
+    });
+
     // Defer full initialization until app is ready
     const readyHandler = () => {
       log('info', '[CodeMirror6UI] Received app:readyForUiDataLoad. Initializing editor.');
@@ -111,7 +123,7 @@ class CodeMirror6UI {
     this.unsubscribeContentChanged = editorDataService.onContentChanged(
       (content, sourceKey) => {
         log('info', `[CodeMirror6UI] Content changed for source: ${sourceKey}`);
-        this._displayCurrentSourceContent();
+        this._renderGate.request();
 
         // Update dropdown if source changed
         if (this.editorDropdown && this.editorDropdown.value !== sourceKey) {
@@ -248,9 +260,10 @@ class CodeMirror6UI {
     this.editorContainer.style.minHeight = '0';
     this.rootElement.appendChild(this.editorContainer);
 
-    // Get initial content
-    const content = editorDataService.getContent();
-    const initialDoc = content.loaded ? content.text : '';
+    // Get initial content — only when shown: a hidden panel starts empty and stale, and renders when shown
+    const shown = this.container?.visible !== false;
+    const content = shown ? editorDataService.getContent() : null;
+    const initialDoc = content?.loaded ? content.text : '';
 
     // Create CodeMirror 6 editor
     // Custom key binding for Apply (Ctrl+Enter)
@@ -283,6 +296,7 @@ class CodeMirror6UI {
       }),
       parent: this.editorContainer,
     });
+    if (!shown) this._renderGate.request(); // hidden → marks stale, renders nothing
 
     log('info', 'CodeMirror 6 editor created');
   }
@@ -347,6 +361,7 @@ class CodeMirror6UI {
       log('warn', `[CodeMirror6UI] Apply clicked but mode '${currentSourceKey}' not supported`);
       return;
     }
+    this._renderGate.flush(); // never apply a document older than the service's content
 
     try {
       const jsonText = this.editorView.state.doc.toString();
@@ -556,6 +571,7 @@ class CodeMirror6UI {
   // --- Legacy methods for backward compatibility ---
 
   getContent() {
+    this._renderGate.flush(); // a stale document must not be written back over newer content
     if (this.editorView) {
       const text = this.editorView.state.doc.toString();
       editorDataService.updateCurrentContent(text);
