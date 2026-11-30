@@ -1,6 +1,6 @@
-# Archipelago JSON Export Tools - Documentation
+# Archipelago JSON Tools - Documentation
 
-This is the documentation for the Archipelago JSON Export Tools and its web client, for both users of the application and developers who want to contribute or understand its architecture.
+This is the documentation for the Archipelago JSON Tools and its web client, for both users of the application and developers who want to contribute or understand its architecture.
 
 This project is a fork of the main Archipelago project that focuses on three areas:
 
