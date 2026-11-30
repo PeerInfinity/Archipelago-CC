@@ -17,8 +17,9 @@
  * The allowlist reds BOTH ways: a new mention outside it fails, and an entry
  * that no longer mentions NewDocs fails too, so the list cannot go stale.
  * `git grep --untracked` (new files count before their commit; ignored ones
- * never do) without `-I`, so a file carrying stray NUL bytes (several tracked
- * sources do) is searched, not silently skipped as binary.
+ * never do) without `-I`, so a file carrying stray NUL bytes is searched, not
+ * silently skipped as binary (tracked text is NUL-free and held there by
+ * `noNulBytesInTrackedText.test.js`, but an untracked new file is not).
  */
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';

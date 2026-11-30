@@ -1,5 +1,8 @@
 # Investigation: Lingo Rule Types
 
+> **Historic (2026-11-29).** The per-game JavaScript modules this note refers to (`frontend/modules/shared/gameLogic/<game>/`), and those games' presets and custom exporters, were removed by js-helpers-removal (`gameLogicRegistry.js` registers Generic only). Paths below may not exist.
+
+
 ## Summary
 
 This investigation analyzed what rule types are needed to support Lingo's helper functions in the Archipelago-CC rule system.

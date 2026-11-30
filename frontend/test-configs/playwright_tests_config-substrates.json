@@ -788,6 +788,12 @@
             "_comment": "GRAPHICS G3b. jsRuntime.html?graphics=seedling&camera=follow mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to level 22 (four wallflyers, r2-wallflyer-contact's boot): each is drawn as seedling:enemy/wallflyer from the seedling pack, every sheet decodes, a frame changes (the per-tick reducer is live), zero console errors. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
         },
         {
+            "id": "seedling-js-runtime-hud-fixed-in-room-mode",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-js-hud-fixed (user, 2026-11-30). jsRuntime.html?graphics=seedling&camera=room mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to Game(12, 160, 256) (640 x 960); ArrowRight is held until the model's follow camera moves 40 px, and every paint's hearts are the same canvas boxes, heart 0 at the room picture's top right. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
+        },
+        {
             "id": "seedling-js-runtime-graphics-hazards",
             "enabled": true,
             "category": "Seedling JS runtime",
@@ -1091,7 +1097,7 @@
             "id": "apworld-build-lossy-toggle",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "rule-node R2c. The .apworld build's lossy toggle on yachtdice (strict-fails: its helper bodies are JS-only). OFF (default): fails naming the helper + game. ON (the real checkbox, saved as a setting): builds, says LOSSY, and the record block lists every placeholder with its count."
+            "_comment": "rule-node R2c. The .apworld build's lossy toggle on a fixture (frontend/modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json: one helper call with no body, so strict fails on it by name; it replaced the yachtdice preset, removed 2026-11-29). OFF (default): fails naming the helper + game. ON (the real checkbox, saved as a setting): builds, says LOSSY, and the record block lists every placeholder with its count."
         },
         {
             "id": "apworld-apply-keeps-the-sphere-log",
@@ -1115,7 +1121,7 @@
             "id": "apworld-raw-view-opens-the-preset-the-textarea-refused",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "APWorld hub H2b. stardew_valley is 2,620,221 pretty bytes — above H2's RAW_VIEW_LIMIT_BYTES = 2,000,000, so at H2 the tab showed it a refusal screen. The row asserts that premise off the document, then that the view holds the WHOLE document to the character: a virtualised editor draws only the visible lines, so a truncated string would look identical on screen."
+            "_comment": "APWorld hub H2b. procgen_topdown/AP_7 (≈3.26 MB pretty) is over H2's retired RAW_VIEW_LIMIT_BYTES = 2,000,000; stardew_valley (2,620,221 B, the document H2 actually refused) was the row's document until its preset was removed (js-helpers-removal, 2026-11-29). The row asserts that premise off the document, then that the view holds the WHOLE document to the character: a virtualised editor draws only the visible lines, so a truncated string would look identical on screen."
         },
         {
             "id": "apworld-map-draws-the-documents-grid",
@@ -1709,13 +1715,13 @@
             "id": "apworld-initialise-cancel-lands-nothing",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "R7. bomb_rush_cyberfunk (30 regions, slow): the Sidecars tab's door, Generate, Cancel once the ticker reads built N / M: Cancel sentence, terminated, nothing recorded, ticker cleared, no late answer."
+            "_comment": "R7. kdl3 (400 regions) at region side 96 (slow: INIT_SLOW_PATH; bomb_rush_cyberfunk until C1, pokemon_rb until its preset was removed 2026-11-29): the Sidecars tab's door, Generate, Cancel once the ticker reads built N / M: Cancel sentence, terminated, nothing recorded, ticker cleared, no late answer."
         },
         {
             "id": "apworld-initialise-runs-out-of-time-records-nothing",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "R7. initialiseTimeoutSeconds = 2 on bomb_rush_cyberfunk: timed out in running, the sentence quotes the setting + built N / M, terminated, nothing recorded; override dropped after."
+            "_comment": "R7. initialiseTimeoutSeconds = 2 on kdl3 at region side 96 (INIT_SLOW_PATH): timed out in running, the sentence quotes the setting + built N / M, terminated, nothing recorded; override dropped after."
         },
         {
             "id": "apworld-initialise-declares-the-grants-and-the-buttons-work",
@@ -2262,7 +2268,7 @@
             "id": "region-map-zoom-pinch-links",
             "enabled": true,
             "category": "Region Map",
-            "_comment": "region-map zoom-links (2026-11-22): the toolbar's + / − (ZOOM_BUTTON_FACTOR around the centre, Follow unticks), a two-pointer synthetic pinch (distinct pointerIds: zoom x the distance ratio, no click) and the neighbour lines (lastPaint.neighbourLinks = the model's, apart from the cross-group links; off under Links), on procgen_topdown AP_1. Fast batch. Reloads the world loaded before. region-map-maze-hooks (2026-11-27): + every maze cell has its level's extent and frame (sized by level), a substrate square per rules location, and every maze exit a direction off the panel's model."
+            "_comment": "region-map zoom-links (2026-11-22): the toolbar's + / − (ZOOM_BUTTON_FACTOR around the centre, Follow unticks), a two-pointer synthetic pinch (distinct pointerIds: zoom x the distance ratio, no click) and the neighbour lines (lastPaint.neighbourLinks = the model's, apart from the cross-group links; off under Links), on procgen_topdown AP_1. Fast batch. Reloads the world loaded before. region-map-maze-hooks (2026-11-27): + every maze cell has its level's extent and frame (sized by level), a substrate square per rules location, and every maze exit a direction off the panel's model. maze-arrival-spawns (2026-11-28): + generated maze exits keep the generated rule, and seedling_playthrough_maze (fetched as JSON, not loaded) has an arrivalTile on every cross-level exit and its stairs/pits down/up by Seedling's rule."
         },
         {
             "id": "region-map-mobile-tab",

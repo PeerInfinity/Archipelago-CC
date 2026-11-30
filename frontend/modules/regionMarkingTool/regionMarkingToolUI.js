@@ -1073,7 +1073,7 @@ export class RegionMarkingToolUI {
         });
 
         const endpoints = this.session.regions().flatMap(
-            (r) => r.exits.map((e) => ({ value: `${r.region_id} ${e.exit_id}`, label: `${r.region_id}/${e.exit_id}` })),
+            (r) => r.exits.map((e) => ({ value: `${r.region_id}\0${e.exit_id}`, label: `${r.region_id}/${e.exit_id}` })),
         );
         const mkPicker = () => el('select', { class: 'rmt-select' },
             endpoints.map((o) => el('option', { value: o.value, textContent: o.label })));
@@ -1082,7 +1082,7 @@ export class RegionMarkingToolUI {
         list.append(el('div', { class: 'rmt-addrow' }, [
             from, to,
             el('button', { class: 'rmt-btn', textContent: 'Connect', onClick: () => this._try(
-                () => this.session.connect(from.value.split(' '), to.value.split(' ')), 'connected',
+                () => this.session.connect(from.value.split('\0'), to.value.split('\0')), 'connected',
             ) }),
         ]));
 
