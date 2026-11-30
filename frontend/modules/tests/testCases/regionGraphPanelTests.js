@@ -11,6 +11,8 @@ import { regionOfCell } from '../../regionView/regionViewModel.js';
 import { NODE_LOOK_KEY, NODE_LOOK_SCHEMA } from '../../regionGraph/nodeLook.js';
 import { layoutRunOf } from '../../regionGraph/layoutRun.js';
 import { FLOOR_GROUPING_KEY, FLOOR_GROUPING_SCHEMA } from '../../regionGraph/floorGroups.js';
+import { DIRECTION_EXITS_SCHEMA } from '../../regionGraph/directionLayout.js';
+import { USE_GRID_POSITIONS_KEY, resetLayoutPicked, layoutPicked } from '../../regionGraph/autoLayout.js';
 
 const PANEL_ID = 'regionGraphPanel';
 const MAX_WAIT_TIME = 10000;
@@ -250,6 +252,15 @@ export async function testGraphDataLoading(testController) {
       () => !!oldNode?.removed() && graphShowsWorld(),
       'the graph rebuilt for the ALTTP rules', MAX_WAIT_TIME, 100);
     testController.reportCondition('a rules load rebuilds the graph for the new world', rebuilt);
+    // ⛓ region-graph-defaults-autolayout: ALTTP (no door directions, no sub-regions) at the new defaults: merged + map
+    // look (every region its own cell), and today's layout (no automatic Direction-aware run).
+    const rg = graphUi();
+    await layoutSettled(testController, graphCy());
+    testController.reportCondition(`ALTTP at the new defaults: view "${rg?.subRegionView}", look "${rg?.nodeLook}", `
+      + `the automatic choice "${rg?.lastAutoLayout?.choice}" (supported ${rg?.lastAutoLayout?.supported}), layout "${rg?.currentLayoutPreset}"`,
+      !!rg && rg.subRegionView === SUB_REGION_VIEW_SCHEMA.default && rg.nodeLook === NODE_LOOK_SCHEMA.default
+      && rg.lastAutoLayout?.choice === 'auto' && rg.lastAutoLayout?.supported === false
+      && ['cose', 'hierarchical-auto'].includes(rg.currentLayoutPreset));
     const cy = graphCy();
     testController.log(`${cy ? regionNodes(cy).length : 0} region node(s), ${cy?.edges().length ?? 0} edge(s) for `
       + `${stateManagerProxySingleton.getStaticData?.()?.regions?.size ?? 0} region(s)`);
@@ -634,7 +645,9 @@ export async function testRegionGraphSubRegionNested(testController) {
     rec?.stop();
     await ctx.restoreSettings();
     const restored = await settingsManager.getSetting(SUB_REGION_VIEW_KEY);
-    const back = await testController.pollForCondition(() => graphShowsWorld() && boxes()?.length === 0,
+    // ⛓ region-graph-defaults-autolayout: the default view is merged, whose group nodes are not BOXES (nested's kind).
+    const back = await testController.pollForCondition(() => graphShowsWorld()
+      && (graphCy()?.nodes().filter((n) => isRegionGroupNode(n, 'box')).length ?? -1) === 0,
       'the graph rebuilt with no box', MAX_WAIT_TIME, 50);
     testController.reportCondition(`restored: subRegionView reads "${restored}" (the schema default) again and the graph draws no box`,
       restored === SUB_REGION_VIEW_SCHEMA.default && back);
@@ -1044,6 +1057,119 @@ export async function testRegionGraphSubRegionMerged(testController) {
       lookBack === NODE_LOOK_SCHEMA.default && canvasBack);
     await restoreWorld(testController, ctx, before, { always: moved });
     ctx.dispose();
+  }
+  return testController.getOverallResult();
+}
+
+/* ── region-graph-defaults-autolayout: the new defaults, and the Direction-aware layout by itself ───────────── */
+
+/** The grid + door-directions world of the Use grid positions leg (a generated Seedling world, 5 regions). */
+const GRID_RULES = './presets/seedling_generated_room/AP_1/AP_1_rules.json';
+/** The panel's `ui`, through the map look's canvas (the default view, merged + map, always draws it). */
+const graphUi = () => document.querySelector('.region-graph-panel-container .rg-map-look-canvas')?.mapLook?.ui ?? null;
+
+/**
+ * ⚖ 2026-11-30T02:26:21.441Z (the four defaults; the Direction-aware layout runs by itself when the data has what it
+ * needs), 02:39:23.575Z ("On load, unless I chose"), 02:51:17.038Z (Use grid positions, default on).
+ * On seedling_atlas (11 regions, door directions; the nested / merged rows' world, so the load is cheap; the 307-region
+ * seedling_playthrough is pinned over its frozen copy in defaultsAutolayout.test.js): a fresh load at the schema
+ * defaults draws merged + map look, Exits used = all, Floor grouping = soft, and the Direction-aware layout ran by
+ * itself (the status line says so; the settled positions are that layout's). Then seedling_generated_room (grid
+ * positions AND directions): Use grid positions on → Procgen Grid; off (session-only) → Direction-aware by itself; back
+ * on → the grid. Then a user pick (the Layout Preset select changed) stops the automatic run on the next load. The row
+ * sets its own state (the pick forgotten, no session overrides) and restores it.
+ */
+export async function testRegionGraphDefaultsAutolayout(testController) {
+  const ctx = buildContext({ eventBus: testController.eventBus });
+  const before = ctx.rulesSource();
+  const t00 = performance.now();
+  try {
+    resetLayoutPicked();
+    testController.eventBus.publish('ui:activatePanel', { panelId: PANEL_ID });
+    // A fresh load (forced: the graph re-lays out on every rules load).
+    const t0 = performance.now();
+    await ctx.loadRulesPath(NESTED_RULES);
+    const shown = await testController.pollForCondition(() => graphShowsWorld() && !!graphUi()?.lastAutoLayout
+      && graphUi().lastBuiltStaticData === stateManagerProxySingleton.getStaticData(), 'the graph shows seedling_atlas', MAX_WAIT_TIME, 50);
+    if (!shown) throw new Error('the graph did not build seedling_atlas');
+    const ui = graphUi();
+    await layoutSettled(testController, graphCy());
+    const settleMs = Math.round(performance.now() - t0);
+    const want = { view: SUB_REGION_VIEW_SCHEMA.default, look: NODE_LOOK_SCHEMA.default, exits: DIRECTION_EXITS_SCHEMA.default, grouping: FLOOR_GROUPING_SCHEMA.default };
+    const got = { view: ui.subRegionView, look: ui.nodeLook, exits: ui.directionSettings?.exits, grouping: ui.groupingSettings?.grouping };
+    testController.reportCondition(`the new defaults: ${JSON.stringify(got)} = ${JSON.stringify(want)} (merged, map, all, soft)`,
+      JSON.stringify(got) === JSON.stringify(want) && JSON.stringify(want) === JSON.stringify({ view: 'merged', look: 'map', exits: 'all', grouping: 'soft' }));
+    const mergedNodes = graphCy().nodes().filter((n) => isRegionGroupNode(n, 'merged')).length;
+    testController.reportCondition(`merged + map look: ${mergedNodes} merged nodes, the map look paints ${graphUi()?.mapLook?.getDebugState?.().nodes ?? 0} cells`,
+      mergedNodes > 0 && (graphUi()?.mapLook?.getDebugState?.().nodes ?? 0) > 0);
+    const auto = ui.lastAutoLayout;
+    const status = ui.controlPanel?.querySelector('#directionLayoutStatus')?.textContent ?? '';
+    testController.reportCondition(`the Direction-aware layout ran by itself: choice "${auto?.choice}", preset "${ui.currentLayoutPreset}", `
+      + `${auto?.withDirection} exit directions, ${Math.round(auto?.totalMs ?? -1)} ms; status "${status}"`,
+      auto?.choice === 'direction-aware' && ui.currentLayoutPreset === 'direction-aware' && ui.lastDirectionLayout?.auto === true
+      && /^Ran automatically/.test(status) && auto?.withDirection > 0);
+    // The settled positions ARE that layout's (recomputed: it is deterministic), not a spring layout's.
+    const built = ui.layoutControlsManager.buildDirectionLayout();
+    let off = 0; let n = 0;
+    for (const [id, p] of built.positions) {
+      const node = graphCy().getElementById(id);
+      if (node.empty()) continue;
+      n += 1;
+      if (Math.abs(node.position('x') - p.x) > 0.01 || Math.abs(node.position('y') - p.y) > 0.01) off += 1;
+    }
+    testController.reportCondition(`the settled positions are the Direction-aware layout's: ${n - off} of ${n} nodes on its spot `
+      + `(load to settled ${settleMs} ms)`, n > 0 && off === 0);
+    testController.log(`[defaultsAutolayout] seedling_atlas: nodes=${n} withDirection=${auto?.withDirection} autoMs=${auto?.totalMs?.toFixed?.(1)} `
+      + `decideMs=${auto?.decideMs?.toFixed?.(2)} loadToSettledMs=${settleMs}`);
+
+    // Use grid positions, on a world with grid positions AND door directions.
+    await ctx.loadRulesPath(GRID_RULES);
+    const gridShown = await testController.pollForCondition(() => graphShowsWorld()
+      && graphUi()?.lastBuiltStaticData === stateManagerProxySingleton.getStaticData() && graphUi()?.lastAutoLayout?.hasGrid === true,
+    'the graph shows seedling_generated_room', MAX_WAIT_TIME, 50);
+    await layoutSettled(testController, graphCy());
+    const g = graphUi();
+    testController.reportCondition(`Use grid positions on (the default, ${g?.useGridPositions}): grid positions win, `
+      + `choice "${g?.lastAutoLayout?.choice}", preset "${g?.currentLayoutPreset}"`,
+      gridShown && g?.useGridPositions === true && g?.lastAutoLayout?.choice === 'procgen-grid' && g?.currentLayoutPreset === 'procgen-grid'
+      && g?.controlPanel?.querySelector('#useGridPositions')?.checked === true);
+    await ctx.setSetting(USE_GRID_POSITIONS_KEY, false);
+    const dirOn = await testController.pollForCondition(() => graphUi()?.currentLayoutPreset === 'direction-aware'
+      && graphUi()?.lastAutoLayout?.useGrid === false, 'off: the Direction-aware layout ran', MAX_WAIT_TIME, 50);
+    await layoutSettled(testController, graphCy());
+    testController.reportCondition(`Use grid positions off: the Direction-aware layout ran by itself (choice "${graphUi()?.lastAutoLayout?.choice}", `
+      + `the box ${graphUi()?.controlPanel?.querySelector('#useGridPositions')?.checked ? 'ticked' : 'clear'}), and that is not a pick (${JSON.stringify(layoutPicked())})`,
+      dirOn && graphUi()?.lastAutoLayout?.choice === 'direction-aware' && layoutPicked() === null
+      && graphUi()?.controlPanel?.querySelector('#useGridPositions')?.checked === false);
+    await ctx.restoreSettings();
+    const gridBack = await testController.pollForCondition(() => graphUi()?.currentLayoutPreset === 'procgen-grid', 'back on: the grid', MAX_WAIT_TIME, 50);
+    await layoutSettled(testController, graphCy());
+    testController.reportCondition(`Use grid positions back on: the grid again ("${graphUi()?.currentLayoutPreset}")`, gridBack);
+
+    // A user pick (the Layout Preset select, as a person changes it) stops the automatic run on the next load.
+    const sel = graphUi()?.controlPanel?.querySelector('#layoutPreset');
+    sel.value = 'cose';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    testController.reportCondition(`a Layout Preset change is a pick (${JSON.stringify(layoutPicked()?.how)})`, layoutPicked()?.how === 'preset:cose');
+    await new Promise((r) => setTimeout(r, 150)); // the select's auto-apply (setTimeout 100) starts its layout
+    await layoutSettled(testController, graphCy());
+    await ctx.loadRulesPath(NESTED_RULES);
+    const pickedShown = await testController.pollForCondition(() => graphShowsWorld()
+      && graphUi()?.lastBuiltStaticData === stateManagerProxySingleton.getStaticData() && graphUi()?.lastAutoLayout?.hasGrid === false,
+    'the graph shows seedling_atlas again', MAX_WAIT_TIME, 50);
+    await layoutSettled(testController, graphCy());
+    const p = graphUi();
+    testController.reportCondition(`after the pick, the next load leaves the layout alone: choice "${p?.lastAutoLayout?.choice}" `
+      + `(supported ${p?.lastAutoLayout?.supported}, picked "${p?.lastAutoLayout?.picked}"), preset "${p?.currentLayoutPreset}"`,
+      pickedShown && p?.lastAutoLayout?.choice === 'auto' && p?.lastAutoLayout?.supported === true && p?.currentLayoutPreset !== 'direction-aware');
+  } catch (error) {
+    testController.reportCondition(`defaults + automatic layout test error-free: ${error.message}`, false);
+  } finally {
+    await ctx.restoreSettings();
+    resetLayoutPicked();
+    await restoreWorld(testController, ctx, before, { always: true });
+    ctx.dispose();
+    testController.log(`[defaultsAutolayout] row ${Math.round(performance.now() - t00)} ms`);
   }
   return testController.getOverallResult();
 }
@@ -1483,6 +1609,15 @@ registerTest({
   testFunction: testRegionGraphSubRegionMerged,
   enabled: false, // runs where a roster enrols it (the substrates config)
   description: 'region-graph-groups-b: on seedling_atlas (2 groups), subRegionView = merged (session-only) draws one node per display group of 2+ in place of its members, no self-loop; a tap on a group node runs the region click on regionOfCell(key, members), once; then (region-graph-map-look) nodeLook = map (session-only) paints every node with a Region Map cell as that cell with no rebuild, and a pointer click on a location square runs the location click on it, once; then (region-graph-groups-c) subRegionView = collapsible draws every group closed with a + badge, a + press opens one group into its box and a − press closes it, neither running a click action, and a body tap runs it, and the stored nodeLook = map takes no effect there; (region-graph-direction-layout) in merged + map the Direction-aware layout runs once and ends with 0 overlaps between the drawn boxes, and the layout preset and the merged view\'s saved positions are restored; (region-graph-dungeon-groups) Floor grouping = twoStepBoxes draws one box per floor group of 2+ (an overlay, no element added) with 0 node / block overlaps, (region-graph-floors) each box labelled by its floor (numbered from the group of the start region, Floor 0) and (region-graph-floor-rename-letters) a letter, "Floor 0 A" / "Floor −1 B", no two boxes alike, with its root level kept on the box, (region-graph-floor-stacking) 0 block pairs on ordered floors the wrong way up, stacked by floor exactly when the blocks span 2+ floors, and the setting goes back to its default; the settings are restored (nodeLook graph) and every region is its own node again'
+});
+
+registerTest({
+  id: 'test_region_graph_defaults_autolayout',
+  name: 'Region Graph: the new defaults, and the Direction-aware layout running by itself (Use grid positions)',
+  description: 'region-graph-defaults-autolayout: a fresh load of seedling_atlas at the schema defaults draws merged + map look, Exits used = all, Floor grouping = soft, and the Direction-aware layout ran by itself (the status line says so; the settled positions are that layout\'s); on seedling_generated_room (grid positions and door directions) Use grid positions on keeps the Procgen Grid, off (session-only) runs Direction-aware by itself and is not a pick, back on the grid; a Layout Preset change is a pick and the next load leaves the layout alone; the pick and the settings are restored',
+  testFunction: testRegionGraphDefaultsAutolayout,
+  category: 'Region Graph',
+  enabled: false, // runs where a roster enrols it (the substrates config)
 });
 
 registerTest({

@@ -2361,6 +2361,12 @@
             "_comment": "REGION GRAPH GROUPS B (2026-11-24): on seedling_atlas (11 regions, 2 groups: the nested row's world), subRegionView = merged (set session-only by the row, restored at its end) draws one node per display group of 2+ in place of its members (counts DERIVED from the same fold at run time), no self-loop; a tap on a group node runs the REGION click on regionOfCell(key, members), the Region Map's rule, published once; restored, every region is its own node. REGION GRAPH MAP LOOK (2026-11-25): in merged it also sets nodeLook = map (session-only; no rebuild), reads that every node with a Region Map cell painted as one, and a pointer click on a location square runs the LOCATION click on it once; in collapsible the stored map takes no effect; restored, nodeLook reads graph and no map canvas is left. REGION GRAPH DIRECTION LAYOUT (2026-11-25): in merged + map it also runs the Direction-aware layout once (placed at once, no animation) and reads 0 overlaps between the drawn boxes; restored, the layout preset select and merged's saved positions are back. Runs right after test_region_graph_sub_region_nested, before test_region_graph_click_default. Reloads the world loaded before. On push (fast batch)."
         },
         {
+            "id": "test_region_graph_defaults_autolayout",
+            "enabled": true,
+            "category": "Region Graph",
+            "_comment": "REGION GRAPH DEFAULTS + AUTOLAYOUT (2026-11-30, \u2696 the user 02:26:21.441Z / 02:39:23.575Z / 02:51:17.038Z): a fresh load of seedling_atlas at the schema defaults draws merged + map look, Exits used = all, Floor grouping = soft, and the Direction-aware layout ran by itself (status line, settled positions = that layout's); seedling_generated_room: Use grid positions on = Procgen Grid, off (session-only) = Direction-aware by itself (not a pick), back on = the grid; a Layout Preset change is a pick and the next load leaves the layout alone. Restores the pick, the settings and the world."
+        },
+        {
             "id": "test_region_graph_click_default",
             "enabled": true,
             "category": "Region Graph",
