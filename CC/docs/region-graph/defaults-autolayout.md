@@ -114,6 +114,74 @@ The automatic run costs **215 ms** of layout (`totalMs`) plus **5 ms** to decide
 than before, because the merged view draws 116 nodes instead of 307. The run does not block the load: it replaces the layout the
 load would have run anyway. The cap was +1 s.
 
+## A hidden panel does no work (⚖ js-25 / archipelago-cc-23, 2026-11-30)
+
+The Region Graph panel stays mounted when another tab of its stack is shown, or after its own rows, so on main it rebuilt and
+laid out on every world load even while hidden. The new defaults made that rebuild heavier: the merged build, the map look and the
+automatic layout. That cost the fast batch about +25 s in rows that never look at the graph, and it costs a user the same on
+every world load.
+
+Now, while the panel's container has no size (a background tab), four kinds of change only record their work
+(`regionGraphUI.whenVisible`):
+- a world load;
+- a settings change that rebuilds;
+- a Node look change;
+- a layout-setting change (Direction-aware, Use grid positions).
+
+The next show runs the recorded work once (`flushHiddenWork`; a rebuild supersedes the rest), with the same automatic choice:
+the pick, Use grid positions, `directionLayoutSupported`. A "Centre the Region Graph on it" still applies on show. A visible
+panel works exactly as before.
+
+**Proof:**
+- `defaultsAutolayout.test.js` § 6 pins the defer and flush logic.
+- In-app, `test_region_graph_defaults_autolayout` loads its world with the panel hidden behind a sibling tab: 0 rebuilds,
+  0 layouts, and the map look model unchanged. Shown, it does ONE rebuild and ONE layout.
+
+**First show after a hidden seedling_playthrough load** (3 samples): 2.5–2.7 s from the tab click to the settled
+Direction-aware layout, including its 1 s animation. The automatic layout is about 200 ms and the map model about 25 ms;
+0 layouts ran while hidden.
+
+## Headroom (the fast batch; main's median of its last 3 = 334.2 s: 328.4 / 334.2 / 341.5)
+
+| tip | fast | Δ vs main |
+|---|---|---|
+| a58f681cd4 (before (b); first version of the new row, 4 world loads) | 364.0, re-sample 369.2 s | +29.8 / +35.0 |
+| 0fe41ec4b0 (new row cut to 1 load) | 373.8 s | +39.6 |
+| a8b98e7e91 ((b) + click_default's state) | 332.6 s and 358.5 s | −1.6 / +24.3 |
+
+repeat=8 (solo rows, CI), median Δ vs main ca489c80b2:
+
+| Row | at 0fe41ec4b0 (before (b)) | at a8b98e7e91 |
+|---|---|---|
+| maze-seedling-art-static-room | +2.5 s (n=8) | |
+| rule-converter-exact-mode-round-trips | +1.65 s (n=8) | |
+| seedling-playthrough-maze-l15-level-world | +1.85 s | |
+| mana-depletion-flag-jta | +0.2 s | |
+| test_region_graph_click_default | +0.8 s | +5.0 s (6.3 → 11.3) |
+| test_graph_data_loading | | +2.5 s (4.0 → 6.5) |
+| test_region_graph_sub_region_merged | | +1.0 s |
+| test_region_graph_sub_region_nested | | +0.8 s |
+| test_region_graph_defaults_autolayout (new) | | 5.4 s |
+
+At a8b98e7e91 the non-Region Graph spread is gone: sample A's rows sum to 332.0 s against main's 327.9 s.
+
+What remains is in the Region Graph rows. A later commit removed the data-loading row's settle wait.
+`test_region_graph_click_default` loads ALTTP because the click actions need a world with accessible neighbours, then restores
+the previous world because its tap moves the player. It sets the graph node look for the ALTTP load, and restores the world
+before the settings. It is still +5 s in CI after the merged row. Locally a CPU profile of that sequence shows Cytoscape's
+style/render frames up from 7.7 s (main) to 9.6 s (branch); the cause is not isolated.
+
+## JSUT (attributed file by file against main's run 46335519355, ca489c80b2: 1499 files / 31033 tests)
+
+At a8b98e7e91 (run 46361142413): 1500 / 31057, 0 failed, **+1 file / +24 tests**:
+- `regionGraph/defaultsAutolayout.test.js`: +1 file / +23 tests;
+- `regionView/nodeSelectedRetired.test.js`: +1 test (it enumerates the registered in-app rows; one was added).
+
+⚠ **A gitlink revert, found and fixed.** At a58f681cd4 a `git commit -a` staged the worktree's stale `frontend/modules/shared`
+checkout (b0b54c6, from before the merge) and so reverted origin/main's shared bump to 25e7034 (js-helpers-removal). It showed
+only as JSUT +1 file / +4 tests (`shared/gameLogic/soe/soeLogic.test.js` came back). The shared gitlink is restored to
+25e7034, and `git diff --raw origin/main...<tip> | grep 160000` is empty.
+
 ## Pins moved (old → new)
 
 - `directionLayout.test.js`:
@@ -164,10 +232,13 @@ The in-app helper `graphShowsWorld` now counts a merged node's members, so "the 
 - **In-app** (both boots, all 25 Region Graph + Region Map rows green):
   - `test_region_graph_sub_region_nested` checks, on its own fresh seedling_atlas load (no extra load), the four defaults and
     the automatic run: the status line, and the settled positions are that layout's within 2 px.
-  - The new row `test_region_graph_defaults_autolayout` (fast batch) makes ONE small world load, seedling_generated_room. It checks
+  - The new row `test_region_graph_defaults_autolayout` (fast batch) makes ONE small world load, seedling_generated_room, with the
+    panel HIDDEN: 0 rebuilds, 0 layouts, no map-look model; then shown: ONE rebuild and ONE layout. It also checks
     Use grid positions on → Procgen Grid, off → Direction-aware by itself and not a pick. Then a Layout Preset change is a pick,
     after which Re-layout leaves the Direction-aware layout out, and switching back on re-runs nothing.
   - `test_graph_data_loading` checks alttp at the new defaults with today's layout.
+  - `test_region_graph_click_default` sets the graph node look for its ALTTP load (session-only), and restores the world before
+    the settings.
   - seedling_playthrough's own fresh load is proved by the frozen vitest row and the shots, not in-app: its 307 regions would
     cost far more than the 1 s cap.
   - ⚑ A first version of the new row did four world loads (5.8 s in CI, over the cap). It was cut to this one.
