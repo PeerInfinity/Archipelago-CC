@@ -740,6 +740,12 @@
             "_comment": "Seedling JS J3. flashPanel.runtime = js on seedling_atlas: the bot walks between REAL atlas rooms — the house door to the chest, then out, down the owl's-nest stairs (a stairsdown) and the descent into the dungeon; four level-change crossings witnessed by gameState's path."
         },
         {
+            "id": "seedling-js-runtime-bot-discovery-first-goals",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:39:23Z: simple world, then Seedling): seedling_atlas on the JS runtime, discovery mode on with walk-to-reveal (session overrides), the bot's target source discovery: its first five goals from only what it has found, each entered region revealed with its locations and exits; no error: status."
+        },
+        {
             "id": "seedling-js-runtime-solver-walks-enemy-room",
             "enabled": true,
             "category": "Seedling JS solver",

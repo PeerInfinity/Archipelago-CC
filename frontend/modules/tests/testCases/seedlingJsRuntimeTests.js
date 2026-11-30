@@ -1123,6 +1123,96 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── bot-discovery-mode: the Playback Bot's DISCOVERY source on real atlas rooms (first goals) ──
+
+/**
+ * ⛓ DISCOVERY SOURCE on Seedling (slice bot-discovery-mode; ⚖ the user 2026-11-30T02:39:23Z: "simple world, then
+ * Seedling"). seedling_atlas on the JS runtime, discovery mode on with walk-to-reveal (session overrides, cleared
+ * after), target source discovery, Play: the bot's first goals come from only what it has found. Records, per region
+ * the bot entered, what the crossing revealed (the region, and how many of its locations and exits). Done = 5 goals
+ * reached (the 6th chosen, or the stop) with no error: status.
+ */
+export async function seedlingJsRuntimeBotDiscoveryFirstGoals(tc) {
+    const PREFIX = 'moduleSettings.discovery.';
+    const WALK_TO_REVEAL = { enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: true, autoDiscoverExits: true };
+    const { default: discovery } = await import('../../discovery/singleton.js');
+    let previous = 'auto';
+    try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    let bot = null;
+    let previousSource = 'sphere';
+    try {
+        for (const [key, value] of Object.entries(WALK_TO_REVEAL)) {
+            await settingsManager.updateSetting(`${PREFIX}${key}`, value, { persist: false });
+        }
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        bot = ready.bot;
+        previousSource = bot.getTargetSource();
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        const start = await tc.pollForValue(() => (bot.getCurrentRegion?.() === 'overworld_start__r8c0' ? true : null),
+            'the bot is in the start region (overworld_start__r8c0)', 15000, 200);
+        tc.reportCondition('the bot starts in overworld_start__r8c0', !!start);
+        if (!start) return tc.getOverallResult();
+        bot.setTargetSource('discovery');
+        tc.reportCondition('target source is "discovery"', bot.getTargetSource() === 'discovery');
+
+        const staticData = tc.stateManager.getStaticData();
+        const revealed = (r) => {
+            const region = staticData.regions.get(r);
+            const locs = (region?.locations ?? []).map((l) => l.name);
+            const exits = (region?.exits ?? []).map((e) => e.name);
+            return `${r}: region ${discovery.isRegionDiscovered(r) ? 'yes' : 'no'}, `
+                + `locations ${locs.filter((n) => discovery.isLocationDiscovered(n)).length}/${locs.length}, `
+                + `exits ${exits.filter((e) => discovery.isExitDiscovered(r, e)).length}/${exits.length}`;
+        };
+        tc.log(`at start: ${revealed('overworld_start__r8c0')}`);
+        const before = walkedRegions().length;
+        await bot.play();
+        const enough = await tc.pollForCondition(() => {
+            const g = bot.getDiscoveryGoals();
+            return g.length >= 6 || g[g.length - 1]?.kind === 'stop' || errorStatuses(bot).length > 0
+                || /^(blocked|stopped|discovery mode is off)/.test(bot.getStatus() || '');
+        }, 'the bot reached 5 discovery goals (or stopped)', 180000, 500);
+        const goals = bot.getDiscoveryGoals();
+        tc.log(`Discovery goals (${goals.length}): ${goals.map((g, i) => `${i + 1}. ${g.kind === 'location' ? `check "${g.location}" (${g.region})`
+            : g.kind === 'exit' ? `exit "${g.exit}" (${g.region}) → ${g.toKnown ? 'known' : '???'}` : `stop ${g.checked}/${g.regionsFound}`}`).join(' | ')}`);
+        const entered = [...new Set(walkedRegions().slice(before))];
+        for (const r of entered) tc.log(`entered → ${revealed(r)}`);
+        tc.log(`bot status: "${bot.getStatus()}"; log tail: ${JSON.stringify(bot.getLog?.().slice(-8) ?? [])}`);
+        tc.reportCondition(`5 goals reached (${goals.length} chosen; status "${bot.getStatus()}")`,
+            !!enough && (goals.length >= 6 || goals[goals.length - 1]?.kind === 'stop'));
+        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(bot)));
+        tc.reportCondition(`every region the bot entered was discovered with its locations and exits (${entered.length} entered)`,
+            entered.length > 0 && entered.every((r) => {
+                const region = staticData.regions.get(r);
+                return discovery.isRegionDiscovered(r)
+                    && (region?.locations ?? []).every((l) => discovery.isLocationDiscovered(l.name))
+                    && (region?.exits ?? []).every((e) => discovery.isExitDiscovered(r, e.name));
+            }));
+    } finally {
+        try { bot?.stop?.(); } catch { /* best effort */ }
+        try { bot?.setTargetSource?.(previousSource === 'discovery' ? 'sphere' : previousSource); } catch { /* best effort */ }
+        for (const key of Object.keys(WALK_TO_REVEAL)) {
+            try { await settingsManager.clearOverride(`${PREFIX}${key}`); } catch { /* best effort */ }
+        }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-bot-discovery-first-goals',
+    name: 'Seedling JS runtime: the Playback Bot\'s discovery source takes its first goals on atlas rooms',
+    description: 'seedling_atlas on the JS runtime, discovery mode on (walk-to-reveal), the bot\'s target source '
+        + '"discovery": it plays its first five goals from only what it has found (no sphere log), each entered '
+        + 'region revealed with its locations and exits; no error: status.',
+    testFunction: seedlingJsRuntimeBotDiscoveryFirstGoals,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── Seedling solver-walk S1: the Playback Bot's SOLVER mode on the live page ──
 
 const SOLVER_WALK_KEY = 'moduleSettings.flashPanel.seedlingSolverWalk';
