@@ -26,6 +26,7 @@ import { getActivePanelInstance } from '../../flashPanel/index.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
 import { levelSetCache } from '../../procgenCore/levelSetCache.js';
 import { heldLevelSetOf, putLevelSets } from '../../procgenCore/levelSetReference.js';
+import { referenceOnlyRules } from '../../procgenCore/levelSetReference.testkit.js';
 import { levelSetLibrarySource } from '../../procgenCore/levelSetLibrary.js';
 import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
 import { JS_SAVE_SETTING_KEY } from '../../flashPanel/seedlingJsSave.js';
@@ -114,6 +115,12 @@ export async function withLibrary(dbName, fn) {
   const { core, idb } = await libraryModules();
   const backend = idb.createIdbBackend({ dbName });
   try { return await fn(core.createDocumentLibrary({ backend })); } finally { await backend.close(); }
+}
+
+/** ⛓ SC — does the row's database exist (the self-contained row asserts it was never made)? */
+export async function rowDbExists(dbName) {
+  const { idb } = await libraryModules();
+  return idb.libraryDatabaseExists(dbName);
 }
 
 /** The row's start: its database is not there, and the app is pointed at it. */
@@ -215,7 +222,10 @@ const playsSavedVersion = (runtime) => async (tc) => {
     // ── an EMPTY front, a library hit: door A hands v1's RULES over with its atlas and NO set ──
     const staleAdapter = getActivePanelInstance()?.adapter ?? null;
     const staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
-    const lab = await handOverAndApply(tc, v1.rules, [v1.atlas], []);
+    // ⛓ SC — this row's claim is the LIBRARY's (an empty front, no set carried), so door A hands over an OLD rules file
+    // (the reference only): a lab rules.json carries its own set since SC1, and that copy would be read first.
+    const oldFile = referenceOnlyRules(v1.rules);
+    const lab = await handOverAndApply(tc, oldFile, [v1.atlas], []);
     if (!lab) return tc.getOverallResult();
     tc.assertEqual(`[${runtime}] door A carried no set (the player is named uncarried)`, ref1.set_id,
       lab.lastLevelSetHandover?.uncarried?.[0]?.set_id ?? null);
@@ -253,7 +263,7 @@ const playsSavedVersion = (runtime) => async (tc) => {
     levelSetCache.clear(); // the front a fresh page would have
     await loadOtherWorld(tc, ctx, before);
     const stale = staleFlash();
-    if (!await handOverAndApply(tc, v1.rules, [v1.atlas], [])) return tc.getOverallResult();
+    if (!await handOverAndApply(tc, oldFile, [v1.atlas], [])) return tc.getOverallResult();
     await assertRefused(tc, runtime, 'v1 deleted', stale);
     tc.assertEqual(`[${runtime}] [v1 deleted] the front still holds nothing (never v2, never another version)`, 0,
       levelSetCache.size);
@@ -289,7 +299,8 @@ const runningVersionHeld = (runtime) => async (tc) => {
     const ref1 = v1.rules.region_atlas['1'].level_set;
     const staleAdapter = getActivePanelInstance()?.adapter ?? null;
     const staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
-    if (!await handOverAndApply(tc, v1.rules, [v1.atlas], [])) return tc.getOverallResult();
+    // ⛓ SC (js-25's vacuity audit) — the set must come from the LIBRARY here, so the rules are an OLD file
+    if (!await handOverAndApply(tc, referenceOnlyRules(v1.rules), [v1.atlas], [])) return tc.getOverallResult();
     const panel = await playLoad(tc, runtime, staleAdapter, staleLoad);
     if (!panel) return tc.getOverallResult();
     await panel._levelSetHold?.ready;
@@ -405,7 +416,8 @@ const savePathByteIdentical = async (tc) => {
     const manifest = await fetchJson('./modules/flashPanel/wasm/builds.json');
     const byRole = (r) => manifest.builds.find((b) => b.role === r) ?? null;
     const saveBuild = manifest.builds.find((b) => (b.capabilities ?? []).includes('sosave')) ?? null;
-    const rules = structuredClone(v1.rules);
+    // ⛓ SC — leg B's claim is a LIBRARY fill, so the rules are an OLD file (the reference only; also a copy)
+    const rules = referenceOnlyRules(v1.rules);
     const fp = rules.flash_panel?.['1'] ?? null;
     const defName = byRole('default')?.name ?? null;
     if (fp?.wasm && saveBuild && defName && fp.wasm.includes(defName)) fp.wasm = fp.wasm.replace(defName, saveBuild.name);

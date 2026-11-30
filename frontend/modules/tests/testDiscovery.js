@@ -90,6 +90,8 @@ export const TEST_CASE_FILES = [
   './testCases/labLibraryPlayTests.js',
   // ⛓ document library B6: the Lab sets list row, after B5's, LAST for the same reason (it starts a game and closes it, J4).
   './testCases/labSetsListTests.js',
+  // ⛓ SC (the self-contained lab set): one lab rules.json alone plays, after B6's, LAST for the same reason (it starts a game and closes it, J4).
+  './testCases/labSelfContainedTests.js',
   //'./testCases/manualTests.js',
 ];
 

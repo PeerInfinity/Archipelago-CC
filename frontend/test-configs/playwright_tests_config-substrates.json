@@ -944,6 +944,12 @@
             "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). The wasm twin of seedling-js-runtime-lab-sets-list-loads-version (WebGPU; ▶ Start). Own database (asserted absent = an EMPTY library); Region Map closed if opened; Flash panel closed (J4)."
         },
         {
+            "id": "seedling-wasm-runtime-lab-rules-alone-plays",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "SC, the self-contained lab set (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The wasm twin of seedling-js-runtime-lab-rules-alone-plays (WebGPU; ▶ Start): EMPTY caches + library (own database, asserted absent); ONE lab rules.json through the Presets file door plays the lab set from the rules' own set and atlas; the library is never made and the atlas cache stays empty; the Region Map draws every room unsized (its reader is SC2's); control: the same world as a bundle delivers the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
             "id": "seedling-wasm-runtime-solver-stop-button",
             "enabled": true,
             "category": "Seedling wasm runtime",
@@ -1038,6 +1044,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). Study §7's gate: from an EMPTY library (the row's own database, asserted absent) the lab's writer saves v1, v2 and a won't-play draft; the Presets panel's Lab sets section lists them newest first, the draft marked and its Load disabled with the reason; Load v1 plays v1 (set id, room 10's trees) and the Region Map draws v1's atlas (by atlas_id, which v2's lacks); Load v2, pressed while v1 plays, then plays v2 and the map draws v2's. Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-js-runtime-lab-rules-alone-plays",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "SC, the self-contained lab set (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The headline: EMPTY levelSetCache, atlasCache and library (own database, asserted absent); ONE lab rules.json (region_atlas[1].level_set_document + atlas_document) through the Presets file door, no bundle, no library: the Flash panel's log says the rules' own copy filled the set, the JS game plays the lab set (its id, room 10's tree), the library database is never made, the atlas cache stays empty, and the Region Map draws every room unsized (its reader of atlas_document is SC2's). Control: the same world as a bundle — the panel never says the rules' copy filled it, the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-lab-library-leave-warning-navigation",
