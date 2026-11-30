@@ -732,8 +732,14 @@ async function playbackBotLoopModeWorld(testController, {
     await restoreSpeed();
     try {
       const { getJtaIframe } = await import('../../jtaSubstrateWrapper/test-helpers.js');
+      // The restore's instant(false) reaches the game by postMessage, so this read is a round trip in the TEST, not a
+      // race a player meets: read once the game has had the message. An immediate read races the delivery (measured
+      // on the bundled boot: still instant right after the restore); the unbundled boot hid it behind the network
+      // fetch of test-helpers.js above.
+      const notInstant = () => getJtaIframe()?.contentWindow?.isInstantMode?.() !== true;
+      testController.log(`JtA instant mode right after the restore: ${!notInstant()}`);
       testController.reportCondition('the JtA game is not left in instant mode',
-        getJtaIframe()?.contentWindow?.isInstantMode?.() !== true);
+        await testController.pollForCondition(notInstant, 'the JtA game leaves instant mode', 3000, 50));
     } catch (e) { testController.log(`instant check failed: ${e}`); }
     loopState.setInstantMode(instantBefore);
     testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
