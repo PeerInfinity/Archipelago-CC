@@ -70,7 +70,7 @@ export const DIRECTION_SPACING_SCHEMA = Object.freeze({
     description: 'The gap (graph pixels) the Direction-aware layout aims for between two neighbouring nodes\' borders.',
 });
 export const DIRECTION_EXITS_SCHEMA = Object.freeze({
-    type: 'string', default: 'border', enum: Object.freeze(['all', 'border']),
+    type: 'string', default: 'all', enum: Object.freeze(['all', 'border']),
     label: 'Direction exits',
     description: 'Which exits give a direction: only doors on the level\'s border, the walk-off-the-edge kind (border), '
         + 'or every door with a position in its level, staircases and teleporters inside it too (all).',

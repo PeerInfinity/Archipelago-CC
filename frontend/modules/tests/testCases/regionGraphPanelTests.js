@@ -6,9 +6,9 @@ import { locationState, isRegionReachable } from '../../regionView/regionViewMod
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getLastRawJsonData } from '../../stateManager/index.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
-import { SUB_REGION_VIEW_KEY, multiMemberGroups, isRegionGroupNode, groupNodeId } from '../../regionGraph/subRegionGroups.js';
+import { SUB_REGION_VIEW_KEY, SUB_REGION_VIEW_SCHEMA, multiMemberGroups, isRegionGroupNode, groupNodeId } from '../../regionGraph/subRegionGroups.js';
 import { regionOfCell } from '../../regionView/regionViewModel.js';
-import { NODE_LOOK_KEY } from '../../regionGraph/nodeLook.js';
+import { NODE_LOOK_KEY, NODE_LOOK_SCHEMA } from '../../regionGraph/nodeLook.js';
 import { layoutRunOf } from '../../regionGraph/layoutRun.js';
 import { FLOOR_GROUPING_KEY, FLOOR_GROUPING_SCHEMA } from '../../regionGraph/floorGroups.js';
 
@@ -20,16 +20,18 @@ const graphCy = () => document.querySelector('.region-graph-panel-container div[
 /** The region nodes (not the player marker, not location nodes). */
 const regionNodes = (cy) => cy.nodes('.region').filter((n) => !n.hasClass('player') && !n.hasClass('location-node'));
 /**
- * Does the graph show the loaded world? Its region nodes are exactly
- * staticData's regions. Durable state, unlike the status bar, whose
- * "Loaded N regions, M connections" the layout overwrites a moment later.
+ * Does the graph show the loaded world? Every one of staticData's regions is drawn exactly once: as its own region node,
+ * or (subRegionView = merged / collapsible, ⛓ region-graph-defaults-autolayout: merged is the default) as a member of
+ * a merged group node. Durable state, unlike the status bar, whose "Loaded N regions, M connections" the layout
+ * overwrites a moment later.
  */
 function graphShowsWorld() {
   const cy = graphCy();
   const regions = stateManagerProxySingleton.getStaticData?.()?.regions;
   if (!cy || !regions?.size) return false;
   const ids = regionNodes(cy).map((n) => n.id());
-  return ids.length === regions.size && ids.every((id) => regions.has(id)) && cy.edges().length > 0;
+  cy.nodes().filter((n) => isRegionGroupNode(n, 'merged')).forEach((n) => { for (const m of n.data('members') ?? []) ids.push(m); });
+  return ids.length === regions.size && new Set(ids).size === ids.length && ids.every((id) => regions.has(id)) && cy.edges().length > 0;
 }
 /**
  * ⛓ The panel's own "settled" signal (region-graph-layout-settled, `layoutRun.js`): `idle()` is true when no panel
@@ -577,8 +579,12 @@ export async function testRegionGraphSubRegionNested(testController) {
     testController.eventBus.publish('ui:activatePanel', { panelId: PANEL_ID });
     const built = await testController.pollForCondition(graphShowsWorld, 'the graph shows seedling_atlas', MAX_WAIT_TIME, 100);
     if (!built) throw new Error('the graph did not build');
+    // ⛓ region-graph-defaults-autolayout: the row SETS its starting view (session-only): the schema default is now merged.
+    await ctx.setSetting(SUB_REGION_VIEW_KEY, 'separate');
+    const sepOk = await testController.pollForCondition(() => graphShowsWorld() && boxes()?.length === 0
+      && graphCy().nodes().filter((n) => isRegionGroupNode(n)).length === 0, 'the graph drawn as separate', MAX_WAIT_TIME, 50);
     const startView = await settingsManager.getSetting(SUB_REGION_VIEW_KEY);
-    testController.reportCondition(`subRegionView starts at the schema default "separate" (it is "${startView}")`, startView === 'separate');
+    testController.reportCondition(`the row starts at subRegionView "separate", set by the row (it is "${startView}")`, startView === 'separate' && sepOk);
     testController.reportCondition(`separate draws no box (${boxes()?.length})`, boxes()?.length === 0);
 
     const regions = stateManagerProxySingleton.getStaticData().regions;
@@ -630,7 +636,8 @@ export async function testRegionGraphSubRegionNested(testController) {
     const restored = await settingsManager.getSetting(SUB_REGION_VIEW_KEY);
     const back = await testController.pollForCondition(() => graphShowsWorld() && boxes()?.length === 0,
       'the graph rebuilt with no box', MAX_WAIT_TIME, 50);
-    testController.reportCondition(`restored: subRegionView reads "${restored}" again and the graph draws no box`, restored === 'separate' && back);
+    testController.reportCondition(`restored: subRegionView reads "${restored}" (the schema default) again and the graph draws no box`,
+      restored === SUB_REGION_VIEW_SCHEMA.default && back);
     await restoreWorld(testController, ctx, before, { always: moved });
     ctx.dispose();
   }
@@ -657,8 +664,15 @@ export async function testRegionGraphSubRegionMerged(testController) {
     testController.eventBus.publish('ui:activatePanel', { panelId: PANEL_ID });
     const built = await testController.pollForCondition(graphShowsWorld, 'the graph shows seedling_atlas', MAX_WAIT_TIME, 100);
     if (!built) throw new Error('the graph did not build');
+    // ⛓ region-graph-defaults-autolayout: the row SETS its starting state (session-only): separate + graph look (the
+    // schema defaults are now merged + map). The rows below switch to merged, then map, as before.
+    await ctx.setSetting(NODE_LOOK_KEY, 'graph');
+    await ctx.setSetting(SUB_REGION_VIEW_KEY, 'separate');
+    const sepOk = await testController.pollForCondition(() => graphShowsWorld() && merged()?.length === 0,
+      'the graph drawn as separate', MAX_WAIT_TIME, 50);
     const startView = await settingsManager.getSetting(SUB_REGION_VIEW_KEY);
-    testController.reportCondition(`subRegionView starts at the schema default "separate" (it is "${startView}")`, startView === 'separate');
+    testController.reportCondition(`the row starts at subRegionView "separate", nodeLook "graph", set by the row (they are "${startView}", `
+      + `"${await settingsManager.getSetting(NODE_LOOK_KEY)}")`, startView === 'separate' && sepOk);
 
     const regions = stateManagerProxySingleton.getStaticData().regions;
     const last = getLastRawJsonData();
@@ -818,6 +832,10 @@ export async function testRegionGraphSubRegionMerged(testController) {
     const presetSel = ui.controlPanel?.querySelector('#layoutPreset');
     const presetBefore = presetSel?.value ?? null;
     const layoutBefore = ui.currentLayoutPreset ?? null;
+    // ⛓ region-graph-defaults-autolayout: the graph may already show the Direction-aware layout (it runs by itself on a
+    // world with door directions); a Floor-grouping write re-runs it (animated) when it is the drawn layout, so during
+    // the writes below the drawn preset reads as none, and goes back to `layoutBefore` at the end.
+    const quietPreset = layoutBefore === 'direction-aware' ? null : layoutBefore;
     const viewBefore = { zoom: graphCy().zoom(), pan: { ...graphCy().pan() } };
     const posBefore = new Map(graphCy().nodes().map((n) => [n.id(), { ...n.position() }]));
     const t5 = performance.now();
@@ -841,7 +859,7 @@ export async function testRegionGraphSubRegionMerged(testController) {
     // element) and 0 overlaps (nodes, blocks, a node in another floor group's block); then the setting goes back to its
     // default and the boxes go with the restore. The preset is put back BEFORE each write, so the write does not
     // re-run the (animated) layout by itself.
-    ui.currentLayoutPreset = layoutBefore;
+    ui.currentLayoutPreset = quietPreset;
     const t6 = performance.now();
     await ctx.setSetting(FLOOR_GROUPING_KEY, 'twoStepBoxes');
     const groupingOn = await testController.pollForCondition(() => ui.groupingSettings?.grouping === 'twoStepBoxes',
@@ -885,7 +903,7 @@ export async function testRegionGraphSubRegionMerged(testController) {
     testController.reportCondition(`floor order: ${dir2?.floorOrder?.pairs} ordered pair(s), ${dir2?.floorOrder?.violations} the wrong way up; `
       + `stacked ${dir2?.floorOrder?.stacked} (${bands ? bands.map((b) => `${b.band}:${b.blocks}`).join(' ') : 'no bands'}; ${floorsSpanned} floor(s) spanned)`,
       !!dir2?.floorOrder && dir2.floorOrder.violations === 0 && dir2.floorOrder.stacked === (floorsSpanned >= 2));
-    ui.currentLayoutPreset = layoutBefore;
+    ui.currentLayoutPreset = quietPreset;
     await ctx.setSetting(FLOOR_GROUPING_KEY, FLOOR_GROUPING_SCHEMA.default);
     const groupingOff = await testController.pollForCondition(() => ui.groupingSettings?.grouping === FLOOR_GROUPING_SCHEMA.default,
       'the panel read Floor grouping = its default again', 5000, 20);
@@ -1013,12 +1031,17 @@ export async function testRegionGraphSubRegionMerged(testController) {
     rec?.stop();
     await ctx.restoreSettings();
     const restored = await settingsManager.getSetting(SUB_REGION_VIEW_KEY);
-    const back = await testController.pollForCondition(() => graphShowsWorld() && merged()?.length === 0,
-      'the graph rebuilt as separate', MAX_WAIT_TIME, 50);
-    testController.reportCondition(`restored: subRegionView reads "${restored}" again and every region is its own node`, restored === 'separate' && back);
+    // ⛓ region-graph-defaults-autolayout: restored = the schema defaults, merged + map: one merged node per group again,
+    // painted by the map look.
+    const back = await testController.pollForCondition(() => graphShowsWorld() && merged()?.length > 0 && !graphCy().nodes().some((n) => isRegionGroupNode(n, 'box')),
+      'the graph rebuilt as merged', MAX_WAIT_TIME, 50);
+    testController.reportCondition(`restored: subRegionView reads "${restored}" (the schema default) again and the graph draws it`,
+      restored === SUB_REGION_VIEW_SCHEMA.default && back);
     const lookBack = await settingsManager.getSetting(NODE_LOOK_KEY);
-    testController.reportCondition(`restored: nodeLook reads "${lookBack}" (the default) and no map canvas is left`,
-      lookBack === 'graph' && !document.querySelector('.region-graph-panel-container .rg-map-look-canvas'));
+    const canvasBack = await testController.pollForCondition(
+      () => !!document.querySelector('.region-graph-panel-container .rg-map-look-canvas'), 'the map look is back', MAX_WAIT_TIME, 50);
+    testController.reportCondition(`restored: nodeLook reads "${lookBack}" (the default) and the map look draws it again`,
+      lookBack === NODE_LOOK_SCHEMA.default && canvasBack);
     await restoreWorld(testController, ctx, before, { always: moved });
     ctx.dispose();
   }
