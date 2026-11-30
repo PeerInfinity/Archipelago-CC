@@ -348,7 +348,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `panelComponentType` | actionNodesPanel | bounceDemoPanel | cloudberryDemoPanel | flashPanel | flashPanel | jtaSubstrateWrapperPanel | mazeRoomPanel | mysteryPanel | noiz2saSubstratePanel | omsiSubstrateWrapperPanel | textAdventureSubstrateWrapperPanel |
 | `serializeWorld` | fn | fn | fn | fn | fn | fn | fn | fn | fn | fn | fn |
 | `sharing` | {items, mana, resources, stats} | — | — | — | — | {items, mana} | {mana} | — | — | {items, mana} | {mana} |
-| `sidecarFields` | 12 keys | 7 keys | 7 keys | 7 keys | 14 keys | 5 keys | 33 keys | 9 keys | 11 keys | 9 keys | 6 keys |
+| `sidecarFields` | 14 keys | 7 keys | 7 keys | 7 keys | 14 keys | 5 keys | 33 keys | 9 keys | 11 keys | 9 keys | 6 keys |
 | `supportedFeatures` | [] | arbitrary_ap_locations, bounce_abilities | arbitrary_ap_locations, cloudberry_items | arbitrary_ap_locations | arbitrary_ap_locations, seedling_items | 2 items | 7 items | arbitrary_ap_locations | arbitrary_ap_locations | 2 items | 6 items |
 
 **Playback**
@@ -381,7 +381,7 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `loopBot` | {planLoop} | — | — | — | — | — | — | — | — | — | — |
+| `loopBot` | {onStop, planLoop} | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport` | 7 keys | 8 keys | 9 keys | 5 keys | 5 keys | 8 keys | 6 keys | 8 keys | 9 keys | 8 keys | 8 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |

@@ -3,6 +3,15 @@
 /** The setting that holds the page's address (`moduleSettings.mysteryArchipelago.pageUrl`). */
 export const PAGE_URL_SETTING = 'moduleSettings.mysteryArchipelago.pageUrl';
 
+/**
+ * ⚖ planner 2026-11-28 (Robert's Q4 "Visible, with controls"): how the page's careful reader plays a question the
+ * Playback Bot asks for by name (`solveQuestion`, an ActionNodes world's goal question): `visible` with the page's
+ * cursor, captions and speed strip, or `instant` in one burst (the CI rows). In Loop mode the bot's own Instant is Play,
+ * so the pace is this setting, not the bot's toggle.
+ */
+export const BOT_SOLVE_PACE_SETTING = 'moduleSettings.mysteryArchipelago.botSolvePace';
+export const BOT_SOLVE_PACES = Object.freeze(['visible', 'instant']);
+
 /** Where the game's repository sits in this one: a git submodule, relative to the repository root. */
 export const GAME_SUBMODULE_PATH = 'frontend/modules/mystery-clue-game';
 

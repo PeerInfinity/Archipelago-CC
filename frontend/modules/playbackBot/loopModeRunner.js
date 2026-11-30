@@ -157,6 +157,15 @@ export class LoopModeRunner {
             else loopState?.setBlockMode?.(region, instance, prior);
         }
         this._savedBlockModes.clear();
+        // AN-MYST-2: a substrate that asked its game for something outside the queue ends it (`loopBot.onStop`). Last,
+        // so the stop's own order is unchanged; a throwing hook is logged, never thrown through.
+        if (wasActive) {
+            try {
+                this._d.substrateLoopPlanner?.()?.onStop?.();
+            } catch (e) {
+                try { console.warn('[playbackBot] loopBot.onStop threw', e); } catch { /* no console */ }
+            }
+        }
     }
 
     _status(text) { this._d.onStatus?.(text); }

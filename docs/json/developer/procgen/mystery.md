@@ -98,6 +98,7 @@ A mystery world loaded as a preset plays with no Archipelago server. The host an
 - **Never a silent wait.** A walk the page cannot do ends as `playback:walkFailed` with a named reason (`MYSTERY_WALK_FAILURES`): no page, no answer (asked twice), the page's `failed` or `stopped`, or a `waiting` that lasts `waitingMs`. A target it cannot take at all is refused in `lastRefusal` (`MYSTERY_WALK_REFUSALS`).
 - **An exit.** `walkTo({kind: 'exit', name})` publishes `user:regionMove` through the host; the page knows nothing of the world around the case.
 - **A loops Bot block** calls `perform`, which always asks for one burst.
+- **A question by name** (AN-MYST-2). `solveQuestion({story, question, location?, regionId?, instant?, onEnd?})` is the same request with no region check, for a world whose case is not a `mystery` region: an ActionNodes world's `Case` region ([The mystery link](./action-nodes.md#the-mystery-link)). It shares the ONE walk slot with `walkTo` (`next`, the latest wins) and its contract (false + `lastRefusal`; `NO_QUESTION`), and its caller hears how its own request ended (`onEnd`: `done`, `failed` with the reason, `stopped`, or `replaced`). The module exposes it as `mysteryArchipelago.solveQuestion` (with `isSolving` and `stopSolving`); without its own `instant` a request takes the `botSolvePace` setting (`visible`, the default, or `instant`), since in Loop mode the bot's Instant is Play. An ActionNodes world's block is the slot's, so its states carry no `lock` or `inOffice`: the page is never locked there.
 
 ## Loop mode
 

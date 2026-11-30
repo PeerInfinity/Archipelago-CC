@@ -334,6 +334,21 @@ describe('LoopModeRunner — a substrate that plans its own loops', () => {
         expect(game.statuses.at(-1)).toMatch(/the fake loop plan failed — boom/);
     });
 
+    it('AN-MYST-2: stop() calls the planner\'s onStop once when it was running, never when idle, and a throwing hook is caught', () => {
+        const { runner } = makeGame();
+        const calls = [];
+        runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => ({ kind: 'unreachable', path: [], reason: 'x', lines: [] }), onStop: () => calls.push('stop') });
+        runner.stop();
+        expect(calls).toEqual([]);
+        runner.start();
+        runner.stop();
+        expect(calls).toEqual(['stop']);
+        runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => ({ kind: 'unreachable', path: [], reason: 'x', lines: [] }), onStop: () => { throw new Error('bad hook'); } });
+        runner.start();
+        expect(() => runner.stop()).not.toThrow();
+        expect(runner.isActive()).toBe(false);
+    });
+
     it('⛓ with no substrate planner (null) the plan is planNextLoop\'s, exactly as before', () => {
         const a = makeGame();
         a.runner._d.substrateLoopPlanner = () => null;
