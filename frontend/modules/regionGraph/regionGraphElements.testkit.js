@@ -43,8 +43,11 @@ export function loadRules(rel) {
  */
 // ⛓ region-graph-defaults-autolayout adds two (from the presets at 1e1d62594e): `seedling_generated_room` (a generated
 // Seedling world: grid positions AND door directions) and `noiz2sa_substrate_test` (grid positions, no door tile).
+// ⛓ region-graph-dots-no-art adds `omsi_substrate_test` (from the preset at ccb37d1543; minus `sphere_log`,
+// `canonical_placements`, `progression_mapping`, `itempool_counts`): a MIXED world, two maze levels with Region Map art and
+// one omsi level without.
 export const FROZEN = Object.freeze(['seedling_playthrough', 'alttp', 'procgen_maze', 'seedling_atlas',
-    'seedling_generated_room', 'noiz2sa_substrate_test']);
+    'seedling_generated_room', 'noiz2sa_substrate_test', 'omsi_substrate_test']);
 export function loadFrozenRules(name) {
     if (!FROZEN.includes(name)) throw new Error(`no frozen rules fixture "${name}"`);
     return JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'sub-region-view', `${name}.rules.json.gz`))).toString('utf8'));
