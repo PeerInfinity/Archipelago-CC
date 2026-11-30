@@ -24,6 +24,7 @@ import { PathFinder } from '../shared/pathfinder.js';
 // constructor runs before the module's initialize() has wired up
 // PlaybackBotPanel.moduleApis. Mirrors the workaround in mazeRoomUI.
 import eventBus from '../../app/core/eventBus.js';
+import { PLAN_UPDATED_EVENT } from './botPlan.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -287,6 +288,8 @@ export class PlaybackBotPanel {
             discovery: this._discoveryDeps(),
             // ⛓ CONNECTED CHECKS — a connected check lands on the server's echo, not at the flush.
             isConnected: () => !!centralRegistry.getPublicFunction?.('client', 'isConnected')?.(),
+            // ⛓ BOT PLAN — the plan the bot holds, for the Region Graph (display only).
+            publishPlan: (payload) => eventBus.publish(PLAN_UPDATED_EVENT, payload, 'playbackBot'),
         });
     }
 

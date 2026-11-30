@@ -2577,6 +2577,12 @@
             "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:26:21Z): Adventure in direct play, discovery mode on with walk-to-reveal (session overrides the row sets and clears), target source discovery: the bot checks what it has found and takes exits it has not taken, never reading the sphere log, until its stop status; every location checked, every region found. Batch playback-bot (on push)."
         },
         {
+            "id": "playback-bot-plan-path-adventure",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-plan-path (⚖ the user 2026-11-30T02:26:21.441Z): Adventure in direct play, loop mode off, discovery mode on (walk-to-reveal) and the discovery source, the Region Graph on screen; stepped part-way, the graph's magenta marks equal the bot's plan at every playbackBot:planUpdated (an unknown destination as → ??? on the region it leaves, nothing beyond); stop leaves no mark; the showBotPlan toggle off (session override) draws nothing. Batch playback-bot (on push)."
+        },
+        {
             "id": "playback-bot-walk-order",
             "enabled": true,
             "category": "Playback Bot",

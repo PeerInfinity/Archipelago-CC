@@ -20,6 +20,7 @@ The Region Graph provides an interactive visual map of the game world using a no
 | **Black fill, green border** | All locations checked (completed) |
 | **Gray** | Inaccessible region or exit |
 | **Purple border** | Region is in the current path |
+| **Magenta halo, dashed magenta edges** | The Playback Bot's planned path to its next goal (◎ marks the goal; `→ ???` marks an exit to a region the bot has not found yet) |
 | **Yellow border** | Current region (player location) |
 
 ### Zoom-Based Detail
@@ -111,6 +112,8 @@ When a world loads, the graph picks a layout by itself:
 3. **Otherwise** the graph uses COSE (Compound Spring Embedder), or a top-to-bottom hierarchy when the world's exits all point one way.
 
 Once you pick a layout yourself in this page session, the Direction-aware layout stops running by itself, on this world and on any you load next. Picking means choosing a **Layout Preset**, pressing **Apply**, or pressing **Run Direction-aware layout**. Reloading the page starts afresh, and nothing is saved. **Re-layout** is not a pick: it runs the same automatic choice again.
+
+**Show the Playback Bot's planned path** (a checkbox under Use grid positions; on by default; `moduleSettings.regionGraph.showBotPlan`). On, the graph marks the [Playback Bot](playbackBot.md)'s plan: the regions on it get a magenta halo, its hops dashed magenta edges, and the goal a stronger halo with ◎ after its name. When the next hop is an exit whose destination the bot has not found yet, the region it leaves reads `→ ???`; nothing beyond it is marked. The plan is drawn in and outside Loop mode, beside Loop mode's purple path: a region on both keeps the purple border inside the magenta halo, and an edge on both keeps Loop's solid purple line with the magenta halo round it. Off, nothing is drawn (the bot still plans).
 
 **Use grid positions** (a checkbox under the Layout Editor; on by default; `moduleSettings.regionGraph.useGridPositions`). On, a world with grid positions is laid out on its grid. Off, the grid is ignored: the Direction-aware layout runs if the world has exit directions, else COSE or the hierarchy. Changing it re-runs the automatic choice straight away (unless you have picked a layout), and changing it is not itself a pick.
 

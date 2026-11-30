@@ -27,6 +27,7 @@ import { DEFAULT_MANA_STRATEGY, MANA_STRATEGIES, MANA_STRATEGY_LABELS } from './
 import { WALK_ORDERS, WALK_ORDER_LABELS, chooseWalkTarget, frozenFindPath, hypotheticalFindPath, parseWalkOrder, rowMetaOf } from './walkOrder.js';
 import { routeEventsPlan } from './routeEvents.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
+import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
 const DEFAULT_RATE_HZ = 4;
 // LS key for the click-intercept toggle. Persisted separately from
@@ -205,7 +206,12 @@ export class PlaybackBotUI {
         timer = null,
         isConnected = null,
         discovery = null,
+        publishPlan = null,
     } = {}) {
+        // ⛓ BOT PLAN (botPlan.js) — the plan the bot holds for its current goal (null = none), and the sink that
+        // publishes it (`playbackBot:planUpdated`; the panel wires the eventBus). Display only: never read by a choice.
+        this._plan = null;
+        this._publishPlan = publishPlan;
         // ⛓ DISCOVERY — `discovery` is `{ isActive(), state(), ruleHolds(rule), contentSettings() }` (the panel builds
         // it): discovery mode on?, the discovery state (isRegionDiscovered / isLocationDiscovered / isExitDiscovered),
         // an access rule evaluated on the bot's own snapshot, and the two settings that make entering a region reveal
@@ -433,6 +439,7 @@ export class PlaybackBotUI {
         this._directOnce = false;
         this._loopRunner?.stop();
         if (this._timer?.isRunning?.()) this._timer.stop();
+        this._setPlan(null);
         this._dispatch('stop');
         this._syncControlBar();
     }
@@ -511,6 +518,7 @@ export class PlaybackBotUI {
         this._takenExits = new Map();
         this._discoveryGoals = [];
         this._discoveryPlan = null;
+        this._setPlan(null);
         this._dispatcherLog = [];       // dispatcher event log is run-scoped
         this._cancelDirectTimer();
         this._directOnce = false;
@@ -866,6 +874,9 @@ export class PlaybackBotUI {
         if (this._pendingManualTarget?.name === name) {
             this._pendingManualTarget = null;
         }
+        // ⛓ BOT PLAN — the goal's check landed: the plan is done. A walk replans below (replacing it); else it clears.
+        const head = this._plan?.path?.[0];
+        if (head?.type === 'locationCheck' && head.locationName === name && !this._walking()) this._setPlan(null);
         if (this._walking()) this._publishNextWalkTo();
         this._render();
     }
@@ -898,7 +909,15 @@ export class PlaybackBotUI {
             if (this._usesDiscovery() && typeof data?.exitName === 'string' && data.exitName && data?.sourceRegion) {
                 this._takenExits.set(`${data.sourceRegion}\0${data.exitName}`, target);
             }
+            const fromRegion = this._currentRegion;
             this._currentRegion = target;
+            // ⛓ BOT PLAN — a landed hop leaves the plan (the replan that follows replaces it).
+            if (this._plan) {
+                this._setPlan(shrinkPlan(this._plan, {
+                    sourceRegion: data?.sourceRegion ?? fromRegion, targetRegion: target,
+                    exitName: typeof data?.exitName === 'string' && data.exitName ? data.exitName : null,
+                }));
+            }
             this._lastArrivalExit = typeof data?.exitName === 'string' && data.exitName ? data.exitName : null;
             const newSubstrate = this._resolveSubstrateId(target);
             if (prevSubstrate && prevSubstrate !== newSubstrate) {
@@ -981,6 +1000,7 @@ export class PlaybackBotUI {
         if (source === TARGET_SOURCES.reachable && !this._timer) return;     // no timer module loaded
         if (source === TARGET_SOURCES.discovery && !this._discovery) return; // the panel wired no discovery state
         if (this._isActive || this._loopRunner?.isActive() || this._timerRunning()) this.stop();
+        this._setPlan(null);
         this._targetSource = source;
         saveTargetSourceToLS(source);
         if (this._targetSourceSelect) this._targetSourceSelect.value = source;
@@ -1309,6 +1329,7 @@ export class PlaybackBotUI {
             this._setStatus('stopped: discovery mode was turned off');
             this._isActive = false;
             this._lastPublishedTarget = null;
+            this._setPlan(null);
             this._dispatch('stop');
             this._render();
             return;
@@ -1321,6 +1342,7 @@ export class PlaybackBotUI {
         const plan = planDiscoveryGoal(this._discoveryView());
         this._discoveryPlan = plan;
         this._noteDiscoveryGoal(plan);
+        this._setPlan(planFromDiscoveryGoal(plan, this._currentRegion));
         if (plan.kind === 'stop') {
             this._setStatus(`finished — ${plan.reason}`);
             this._isActive = false;
@@ -1338,6 +1360,31 @@ export class PlaybackBotUI {
             this._publishWalkTo({ kind: 'exit', name: hop.exit });
         }
         this._render();
+    }
+
+    // --- ⛓ BOT PLAN (botPlan.js) ---
+
+    /** The bot's current plan (plain data, a copy), or null. Read-only. */
+    getPlan() { return this._plan ? JSON.parse(JSON.stringify(this._plan)) : null; }
+
+    /** Replace the plan; publish `playbackBot:planUpdated` only when it changed. */
+    _setPlan(plan) {
+        const next = plan ?? null;
+        if (samePlan(next, this._plan)) return;
+        this._plan = next;
+        if (!this._publishPlan) return;
+        try {
+            this._publishPlan(next ? this.getPlan() : emptyPlanPayload(this._targetSource, this._currentRegion));
+        } catch (_e) { /* a subscriber's failure never stops the bot */ }
+    }
+
+    /** The sphere walk's plan toward `head` along the route it already chose (`route` null = same region). */
+    _sphereRoutePlan(head, route) {
+        return planFromRoute({
+            source: this._targetSource, currentRegion: this._currentRegion, route,
+            location: head.locationName, locationRegion: head.regionName,
+            reason: `check "${head.locationName}" in ${head.regionName}`,
+        });
     }
 
     _noteDiscoveryGoal(plan) {
@@ -1631,6 +1678,7 @@ export class PlaybackBotUI {
             this._setStatus(`finished — ${visited} location${visited === 1 ? '' : 's'} visited`);
             this._isActive = false;
             this._lastPublishedTarget = null;
+            this._setPlan(null);
             this._dispatch('stop');
             this._render();
             return;
@@ -1667,6 +1715,7 @@ export class PlaybackBotUI {
             return;
         }
         if (head.regionName === this._currentRegion) {
+            this._setPlan(this._sphereRoutePlan(head, null));
             this._setStatus(`${sphereTag}walking to "${head.locationName}" ${progress}`);
             this._publishWalkTo({ kind: 'location', name: head.locationName });
             this._render();
@@ -1680,10 +1729,13 @@ export class PlaybackBotUI {
             this._setStatus(`error: ${why}`);
             this._isActive = false;
             this._lastPublishedTarget = null;
+            this._setPlan(null);
             this._dispatch('stop');
             this._render();
             return;
         }
+        // ⛓ BOT PLAN — display only: the route just computed, as the plan (no new pathfinding, no change to the choice).
+        this._setPlan(this._sphereRoutePlan(head, path));
         if (isRestartStep(path.steps[1])) {
             // ⛓ RETURN TO MENU — no walk from here, one from the start: Restart, then route on from the arrival.
             const halt = () => { this._isActive = false; this._dispatch('stop'); };
