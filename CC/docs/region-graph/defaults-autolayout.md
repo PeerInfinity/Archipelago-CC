@@ -162,12 +162,15 @@ The in-app helper `graphShowsWorld` now counts a merged node's members, so "the 
   - Use grid positions on a grid + directions world and on a grid-only one, and its re-run.
 - Two new frozen fixtures in `fixtures/sub-region-view/`: `seedling_generated_room` and `noiz2sa_substrate_test`.
 - **In-app** (both boots, all 25 Region Graph + Region Map rows green):
-  - The new row `test_region_graph_defaults_autolayout` (fast batch, ~7 s) runs on seedling_atlas. It checks the defaults, the
-    automatic run (status line, and the settled positions are that layout's within 2 px), the Use grid positions on/off/on on
-    seedling_generated_room, and that a Layout Preset change is a pick.
+  - `test_region_graph_sub_region_nested` checks, on its own fresh seedling_atlas load (no extra load), the four defaults and
+    the automatic run: the status line, and the settled positions are that layout's within 2 px.
+  - The new row `test_region_graph_defaults_autolayout` (fast batch) makes ONE small world load, seedling_generated_room. It checks
+    Use grid positions on → Procgen Grid, off → Direction-aware by itself and not a pick. Then a Layout Preset change is a pick,
+    after which Re-layout leaves the Direction-aware layout out, and switching back on re-runs nothing.
   - `test_graph_data_loading` checks alttp at the new defaults with today's layout.
-  - seedling_playthrough's own fresh load is proved by the frozen vitest row and the shots rather than in-app, because its 307
-    regions would cost the fast batch far more than the 1 s cap.
+  - seedling_playthrough's own fresh load is proved by the frozen vitest row and the shots, not in-app: its 307 regions would
+    cost far more than the 1 s cap.
+  - ⚑ A first version of the new row did four world loads (5.8 s in CI, over the cap). It was cut to this one.
 - **Census:** no row moves. `frontend/settings/settings.schema.json` and the storage census list no Region Graph keys; the settings
   live in the module's registered schema.
 

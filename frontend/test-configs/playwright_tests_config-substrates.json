@@ -2364,7 +2364,7 @@
             "id": "test_region_graph_defaults_autolayout",
             "enabled": true,
             "category": "Region Graph",
-            "_comment": "REGION GRAPH DEFAULTS + AUTOLAYOUT (2026-11-30, \u2696 the user 02:26:21.441Z / 02:39:23.575Z / 02:51:17.038Z): a fresh load of seedling_atlas at the schema defaults draws merged + map look, Exits used = all, Floor grouping = soft, and the Direction-aware layout ran by itself (status line, settled positions = that layout's); seedling_generated_room: Use grid positions on = Procgen Grid, off (session-only) = Direction-aware by itself (not a pick), back on = the grid; a Layout Preset change is a pick and the next load leaves the layout alone. Restores the pick, the settings and the world."
+            "_comment": "REGION GRAPH DEFAULTS + AUTOLAYOUT (2026-11-30, \u2696 the user 02:51:17.038Z, 02:39:23.575Z): ONE small world load (seedling_generated_room: grid positions + door directions): Use grid positions on = Procgen Grid, off (session-only) = Direction-aware by itself (not a pick); a Layout Preset change is a pick and Re-layout then leaves Direction-aware out; back on after the pick re-runs nothing. The new defaults + the automatic run on a fresh load are checked inside test_region_graph_sub_region_nested (its seedling_atlas load). Restores the pick, the settings and the world."
         },
         {
             "id": "test_region_graph_click_default",
