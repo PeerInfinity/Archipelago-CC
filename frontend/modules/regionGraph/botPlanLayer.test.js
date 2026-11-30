@@ -109,7 +109,12 @@ describe('bot plan — the setting and the style', () => {
         const by = Object.fromEntries(styles.map((s) => [s.selector, s.style]));
         expect(L.BOT_PLAN_COLOR).toBe('#ff4dd2');
         expect(by['edge.bot-plan']['line-style']).toBe('dashed');
-        expect(by['node.bot-plan']['underlay-color']).toBe('#ff4dd2');
+        expect(by['node.bot-plan']['outline-color']).toBe('#ff4dd2');
+        // A node mark is a ring OUTSIDE the node: never an underlay (it would tint the map look's cell art).
+        for (const sel of ['node.bot-plan', 'node.bot-plan-goal']) {
+            expect(Object.keys(by[sel]).some((k) => k.startsWith('underlay') || k.startsWith('background'))).toBe(false);
+            expect(by[sel]['outline-offset']).toBeGreaterThanOrEqual(0);
+        }
         expect(by['edge.in-path.bot-plan']).toMatchObject({ 'line-color': '#6c5ce7', 'line-style': 'solid' });
         expect(styles.every((s) => !/border-color/.test(JSON.stringify(s.style)))).toBe(true);   // never Loop's border
         // The shared-edge rule comes after the bot's own, so it wins.

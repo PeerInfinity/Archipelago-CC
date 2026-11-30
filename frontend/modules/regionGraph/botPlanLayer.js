@@ -5,8 +5,9 @@
  *
  * Its own classes, so Loop mode's path (`in-path` / `path-single` / `path-multiple`, navigationManager.onPathUpdate) is
  * never touched:
- *   node.bot-plan          a region on the plan            magenta halo (an underlay: OUTSIDE Loop's purple border)
- *   node.bot-plan-goal     the goal's region / location    a wider, stronger halo, and " ◎" after its label
+ *   node.bot-plan          a region on the plan            magenta ring (an outline: OUTSIDE the node's bounds and
+ *                                                          Loop's purple border; never over the map look's cell art)
+ *   node.bot-plan-goal     the goal's region / location    a wider, opaque ring, and " ◎" after its label
  *   node.bot-plan-unknown  a region whose planned exit leads somewhere the bot does not know: " → ???" after its label
  *   edge.bot-plan          a planned hop                   dashed magenta; on Loop's path too, Loop's solid purple line
  *                                                          stays and the magenta halo goes round it
@@ -57,11 +58,13 @@ export function botPlanStyles() {
     return [
         {
             selector: `node.${BOT_PLAN_CLASSES.node}`,
-            style: { 'underlay-color': BOT_PLAN_COLOR, 'underlay-padding': 6, 'underlay-opacity': 0.5 },
+            // An OUTLINE: a ring drawn outside the node's bounds only. An underlay sits on top of the map look's art
+            // (its canvas is under Cytoscape's and the map node's body is transparent) and tinted the whole cell.
+            style: { 'outline-color': BOT_PLAN_COLOR, 'outline-width': 4, 'outline-offset': 2, 'outline-opacity': 0.85 },
         },
         {
             selector: `node.${BOT_PLAN_CLASSES.goal}`,
-            style: { 'underlay-color': BOT_PLAN_COLOR, 'underlay-padding': 11, 'underlay-opacity': 0.85 },
+            style: { 'outline-color': BOT_PLAN_COLOR, 'outline-width': 7, 'outline-offset': 2, 'outline-opacity': 1 },
         },
         {
             selector: `edge.${BOT_PLAN_CLASSES.edge}`,
