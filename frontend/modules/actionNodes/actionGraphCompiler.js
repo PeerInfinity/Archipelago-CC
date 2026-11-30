@@ -31,8 +31,15 @@
  *      (`mystery:questionSolved` → the bridge's `reportedByGame` check). Each question's rule is the case's OWN logic
  *      (`opts.caseLogic`, the export read by the CLI; `mysteryCaseLogic.js`): Or over its ways of And(Has(<paper
  *      item>)…), the papers mapped to items through `mystery.papers`. The goal question holds `Victory`, locked.
- *      `slot_data.mystery.locations` maps each question's location name to its id. Until Robert's pool decision only
- *      the goal question is allowed (`mystery-pool-decision-pending`).
+ *      `slot_data.mystery.locations` maps each question's location name to its id.
+ *  13. ⛓ THE OTHER QUESTIONS (AN-MYST-3, ⚖ Robert 2026-11-28, the pool decision: "Real item + hidden marker"). A
+ *      question other than the goal is a normal check holding a POOL item: the fill counts it as a slot like a check
+ *      node (`itemPoolOf`, `assumedFill`), so solving it on the page sends a real item into the multiworld. For each
+ *      question another one `requires`, a separate EVENT location `Solved: <question>` under the SAME rule holds the
+ *      locked event item `Solved: <question>` (no AP id; NO `event_kind`, so the state manager auto-collects it the
+ *      moment its rule holds, like any logic event — stateManager/core/eventKinds.js), and a way's `requires` becomes
+ *      `Has(Solved: <question>)`. No new rule kind. The event is "solvable", not "solved": logic-equivalent, since the
+ *      page itself solves what a question rests on first.
  *
  * ⛓ THE A6 PROOF (design §7). A6: in each loop at least one location check can be earned. The compiler refuses by
  * name when (1) a check or the goal has no item combination that earns it (`check-never-earnable`), or (2) the sphere
@@ -48,13 +55,13 @@ import {
     makeAndRule, makeExit, makeHasRule, makeLocation, makeOrRule, makeRegion, makeRulesJsonScaffold, makeTrueRule,
 } from '../shared/rulesJsonBuilder.js';
 import { createRng } from '../shared/rng.js';
-import { questionsOf } from './mysteryCaseLogic.js';
+import { questionsOf, solvedRequiredOf } from './mysteryCaseLogic.js';
 import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
 import { DEFAULT_LOCATION_COST, DEFAULT_MANA_PER_ITEM, START_REGION_MOVE_COST } from '../shared/procgen/loopCostDefaults.js';
 import { GOAL_ITEM } from '../procgenCore/goalItem.js';
 import { allocateIdsBySortedName, namespaceNamed } from '../procgenCore/apIdNamespaces.js';
 import {
-    MYSTERY_CASE_REGION, goalIsMysteryQuestion, knowledgeItemNameOf, knowledgeLocationNameOf, predecessorsOf, resolvedBoostOf,
+    MYSTERY_CASE_REGION, goalIsMysteryQuestion, knowledgeItemNameOf, knowledgeLocationNameOf, mysterySolvedNameOf, predecessorsOf, resolvedBoostOf,
     resolvedSettingsOf, successorsOf,
 } from './actionGraph.js';
 import { buildActionModel, questionReady } from './actionModel.js';
@@ -144,6 +151,30 @@ export function closeKnowledge(model, logic, held) {
     return held;
 }
 
+/** The mystery questions that are check slots of the fill: every one but the goal (AN-MYST-3). */
+export const questionSlotsOf = (model) => (model.questions ?? []).filter((q) => !q.goal);
+
+/**
+ * The mystery questions solvable with a held vector (boon counts by boon index first): some way has every paper boon
+ * held and every question it requires solvable, to a fixed point (AN-MYST-3 — the `Solved: <q>` events). Pure.
+ * @returns {Set<string>} question ids
+ */
+export function questionsSolvableUnder(model, held) {
+    const boonIx = new Map(model.boons.map((b, i) => [b.id, i]));
+    const solved = new Set();
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const q of model.questions ?? []) {
+            if (solved.has(q.id)) continue;
+            if (q.ways.some((w) => w.boons.every((b) => (held[boonIx.get(b)] ?? 0) >= 1) && w.requires.every((r) => solved.has(r)))) {
+                solved.add(q.id);
+                grew = true;
+            }
+        }
+    }
+    return solved;
+}
+
 /**
  * How many times the assumed fill is tried before the compile is refused (`fill-failed`). The fill is one random
  * draw over the open checks at each step, so a graph with few checks open at the start can paint itself into a corner
@@ -191,12 +222,13 @@ export function fillWithRetries(model, logic, pool, progression, seed, attempts 
 }
 
 /**
- * The item pool, one entry per copy: every boon `count` times, then the filler boon to match the check count.
+ * The item pool, one entry per copy: every boon `count` times, then the filler boon to match the check count — the
+ * check nodes and (AN-MYST-3) the mystery questions other than the goal.
  * @returns {number[]} boon indices
  */
 export function itemPoolOf(model, graph) {
     const pool = model.boons.flatMap((b, i) => Array.from({ length: b.count }, () => i));
-    const short = model.checkIndices.length - pool.length;
+    const short = model.checkIndices.length + questionSlotsOf(model).length - pool.length;
     if (short > 0) {
         const filler = model.boons.findIndex((b) => b.id === graph.filler);
         for (let k = 0; k < short; k += 1) pool.push(filler);
@@ -220,12 +252,17 @@ export function progressionOf(logic, model = null) {
 /**
  * Assumed fill over the derived rules: each progression copy goes to an empty check that is in logic with every copy
  * not yet placed, plus whatever the placed copies then unlock; the rest go to the remaining checks. Seeded and
- * deterministic.
- * @returns {Map<number, number>} check node index → boon index
+ * deterministic. AN-MYST-3: a mystery question other than the goal is a slot too, keyed by its LOCATION name, in
+ * logic once it is solvable (`questionsSolvableUnder`); slots are the check nodes then the questions, so a world
+ * without any draws exactly as before.
+ * @returns {Map<number|string, number>} check node index (or question location name) → boon index
  */
 export function assumedFill(model, logic, pool, progression, seed) {
     const rng = createRng(seed);
-    const checks = model.checkIndices;
+    const questionByLocation = new Map(questionSlotsOf(model).map((q) => [q.location, q]));
+    const checks = [...model.checkIndices, ...questionByLocation.keys()];
+    const inLogic = (c, held, solvable) => (typeof c === 'number'
+        ? satisfies(logic.perform[c].map((w) => w.items), held) : solvable.has(questionByLocation.get(c).id));
     const placed = new Map();
     const prog = rng.shuffle(pool.filter((b) => progression.has(b)));
     const rest = pool.filter((b) => !progression.has(b));
@@ -241,15 +278,17 @@ export function assumedFill(model, logic, pool, progression, seed) {
         const collected = new Set();
         while (grew) {
             grew = false;
+            const solvable = questionByLocation.size ? questionsSolvableUnder(model, held) : null;
             for (const [loc, b] of placed) {
-                if (collected.has(loc) || !satisfies(logic.perform[loc].map((w) => w.items), held)) continue;
+                if (collected.has(loc) || !inLogic(loc, held, solvable)) continue;
                 collected.add(loc);
                 held[b] += 1;
                 grew = true;
             }
             if (grew) closeKnowledge(model, logic, held);
         }
-        const open = checks.filter((c) => !placed.has(c) && satisfies(logic.perform[c].map((w) => w.items), held));
+        const solvableNow = questionByLocation.size ? questionsSolvableUnder(model, held) : null;
+        const open = checks.filter((c) => !placed.has(c) && inLogic(c, held, solvableNow));
         if (!open.length) {
             throw new ActionCompileError(ACTION_COMPILE_REFUSALS.FILL_FAILED,
                 `no check in logic can hold '${model.boons[item].name}'`);
@@ -426,7 +465,7 @@ export function compileActionGraph(graph, {
         };
     });
     if (model.questions.length) {
-        const { region, sidecar } = caseRegionOf(graph, model, { p, locationIds });
+        const { region, sidecar } = caseRegionOf(graph, model, { p, locationIds, placement, progression });
         regions[MYSTERY_CASE_REGION] = region;
         sidecars[MYSTERY_CASE_REGION] = sidecar;
     }
@@ -452,6 +491,11 @@ export function compileActionGraph(graph, {
         const name = knowledgeItemNameOf(flag.name);
         itemsTable[name] = { name, id: null, groups: ['Event'], classification: 'progression', event: true, type: 'Event', max_count: flag.learners.length };
         eventCounts[name] = flag.learners.length;
+    }
+    // AN-MYST-3: one "Solved: <question>" event item per question another one requires.
+    for (const name of solvedEventNamesOf(model)) {
+        itemsTable[name] = { name, id: null, groups: ['Event'], classification: 'progression', event: true, type: 'Event', max_count: 1 };
+        eventCounts[name] = 1;
     }
     rules.items[p] = itemsTable;
     rules.itempool_counts[p] = { ...poolCounts, [GOAL_ITEM]: 1, ...eventCounts };
@@ -494,13 +538,24 @@ export function compileActionGraph(graph, {
 }
 
 /**
- * The question rule of a way list: Or over the ways of And(Has(<paper item>)…), a way with no paper being True.
- * (`requires` is refused upstream until the pool decision, `mysteryCaseLogic.js`.)
+ * The question rule of a way list: Or over the ways of And(Has(<item>)…) — the way's papers and its required
+ * questions' `Solved: <q>` events — a way that needs nothing being True. The papers keep the order (boon id) they
+ * always had, so a world without `requires` compiles to the bytes it had.
  */
 function questionRuleOf(model, q) {
     const nameOf = new Map(model.boons.map((b) => [b.id, b.name]));
-    if (q.ways.some((w) => w.boons.length === 0)) return makeTrueRule();
-    return makeOrRule(q.ways.map((w) => makeAndRule([...w.boons].sort().map((b) => makeHasRule(nameOf.get(b), 1)))));
+    const locationOf = new Map((model.questions ?? []).map((x) => [x.id, x.location]));
+    if (q.ways.some((w) => w.boons.length === 0 && w.requires.length === 0)) return makeTrueRule();
+    return makeOrRule(q.ways.map((w) => makeAndRule([
+        ...[...w.boons].sort().map((b) => makeHasRule(nameOf.get(b), 1)),
+        ...[...w.requires].sort().map((r) => makeHasRule(mysterySolvedNameOf(locationOf.get(r)), 1)),
+    ])));
+}
+
+/** The `Solved: <question>` event names of a model, in question order: one per question another one requires. */
+function solvedEventNamesOf(model) {
+    const required = solvedRequiredOf(model.questions);
+    return (model.questions ?? []).filter((q) => required.has(q.id)).map((q) => mysterySolvedNameOf(q.location));
 }
 
 /**
@@ -510,14 +565,32 @@ function questionRuleOf(model, q) {
  * region keeps the world one substrate's, so the Playback Bot still hands the loop to ActionNodes' own plan
  * (`playbackBot/substrateLoopPlanner.js`).
  */
-function caseRegionOf(graph, model, { p, locationIds }) {
+function caseRegionOf(graph, model, { p, locationIds, placement, progression }) {
     const nameOf = new Map(model.boons.map((b) => [b.id, b.name]));
-    const locations = model.questions.map((q) => {
-        const loc = makeLocation(q.location, locationIds.get(q.location), questionRuleOf(model, q));
-        // Only the goal question exists until the pool decision (mysteryCaseLogic.js): it holds Victory.
-        loc.item = { name: GOAL_ITEM, player: Number(p), advancement: true, type: 'progression' };
-        loc.locked = true;
-        return loc;
+    const required = solvedRequiredOf(model.questions);
+    const locations = model.questions.flatMap((q) => {
+        const rule = questionRuleOf(model, q);
+        const loc = makeLocation(q.location, locationIds.get(q.location), rule);
+        if (q.goal) {
+            // The goal question holds Victory.
+            loc.item = { name: GOAL_ITEM, player: Number(p), advancement: true, type: 'progression' };
+            loc.locked = true;
+        } else {
+            // AN-MYST-3: any other question is a real check, holding what the fill placed there.
+            const b = placement.get(q.location);
+            const adv = progression.has(b);
+            loc.item = { name: model.boons[b].name, player: Number(p), advancement: adv, type: adv ? 'progression' : 'useful' };
+        }
+        if (!required.has(q.id)) return [loc];
+        // AN-MYST-3: the question's "Solved" event, under the SAME rule; auto-collected (no event_kind), so another
+        // question's `requires` can test it with a plain Has. Copied from the knowledge events' shape (no AP id,
+        // locked), but NOT their `substrate_state` kind: nothing performs a question, its rule is all there is.
+        const name = mysterySolvedNameOf(q.location);
+        const ev = makeLocation(name, null, rule);
+        ev.item = { name, player: Number(p), advancement: true, type: 'None' };
+        ev.locked = true;
+        ev.event = true;
+        return [loc, ev];
     });
     const payload = {
         node_id: MYSTERY_CASE_REGION,
@@ -534,6 +607,7 @@ function caseRegionOf(graph, model, { p, locationIds }) {
             location: q.location,
             goal: q.goal,
             ways: q.ways.map((w) => ({ items: [...w.boons].map((b) => nameOf.get(b)).sort(), requires: [...w.requires] })),
+            ...(required.has(q.id) ? { solved_event: mysterySolvedNameOf(q.location) } : {}),
         })),
         exits: [],
     };
@@ -641,13 +715,21 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
         };
     });
     // AN-MYST-2: each mystery question, checked by the page's solve; its rule is the case's own logic.
+    // AN-MYST-3: a way's required questions read as their `Solved: <q>` events; a question other than the goal holds
+    // a pool item (`placements`), and a required one names its event.
     const nameOf = new Map(model.boons.map((b) => [b.id, b.name]));
+    const locationOf = new Map(model.questions.map((q) => [q.id, q.location]));
+    const required = solvedRequiredOf(model.questions);
     for (const q of model.questions) {
         targets[q.location] = {
             question: q.id,
             kind: q.goal ? 'goal' : 'question',
-            rule: q.ways.map((w) => w.boons.map((b) => `Has(${nameOf.get(b)})`).sort().join(' & ') || 'True').join(' | '),
+            rule: q.ways.map((w) => [
+                ...w.boons.map((b) => `Has(${nameOf.get(b)})`).sort(),
+                ...w.requires.map((r) => `Has(${mysterySolvedNameOf(locationOf.get(r))})`).sort(),
+            ].join(' & ') || 'True').join(' | '),
             checked_by: 'the mystery page (mystery:questionSolved)',
+            ...(required.has(q.id) ? { solved_event: mysterySolvedNameOf(q.location) } : {}),
         };
     }
     const exits = {};
@@ -668,7 +750,7 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
         for (;;) {
             closeKnowledge(model, logic, held);
             const open = targetsOf.filter((i) => !done.has(i) && satisfies(logic.perform[i].map((w) => w.items), held));
-            const openQ = model.questions.filter((q) => !doneQ.has(q.id) && questionReady(q, heldIds()));
+            const openQ = model.questions.filter((q) => !doneQ.has(q.id) && questionReady(q, heldIds(), doneQ));
             if (!open.length && !openQ.length) break;
             for (const q of openQ) doneQ.add(q.id);
             spheres.push({
@@ -679,6 +761,7 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
                 done.add(i);
                 if (placement.has(i)) held[placement.get(i)] += 1;
             }
+            for (const q of openQ) if (placement.has(q.location)) held[placement.get(q.location)] += 1;
         }
     }
     const advancementPicks = sphereLog.filter((e) => e.type === 'state_update')
@@ -691,7 +774,7 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
         },
         targets,
         exits,
-        placements: Object.fromEntries([...placement].map(([c, b]) => [model.nodes[c].name, model.boons[b].name])),
+        placements: Object.fromEntries([...placement].map(([c, b]) => [typeof c === 'number' ? model.nodes[c].name : c, model.boons[b].name])),
         // Only when a retry was needed: a world that filled first time keeps the bytes it had before retries existed.
         ...(fill.attempt > 1 ? { fill: { attempt: fill.attempt, seed: fill.seed } } : {}),
         progression_items: [...progression].map((i) => model.boons[i].name).sort(),
@@ -715,7 +798,8 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
 }
 
 /**
- * The fill of a compiled world, read back from its locations: check node id → boon id. What the headless bot plays
+ * The fill of a compiled world, read back from its locations: check node id (or, AN-MYST-3, a mystery question's
+ * location name) → boon id. What the headless bot plays
  * against, so it plays the document's own placements and never a second fill.
  */
 export function placementsFromRules(rules, model, playerId = '1') {
@@ -726,6 +810,14 @@ export function placementsFromRules(rules, model, playerId = '1') {
         for (const loc of rules.regions?.[p]?.[id]?.locations ?? []) {
             const item = typeof loc.item === 'string' ? loc.item : loc.item?.name;
             if (boonByName.has(item)) out[id] = boonByName.get(item);
+        }
+    }
+    // AN-MYST-3: a mystery question other than the goal holds a pool item too, keyed by its LOCATION name.
+    for (const q of model.questions ?? []) {
+        for (const loc of rules.regions?.[p]?.[MYSTERY_CASE_REGION]?.locations ?? []) {
+            if (loc.name !== q.location) continue;
+            const item = typeof loc.item === 'string' ? loc.item : loc.item?.name;
+            if (boonByName.has(item)) out[q.location] = boonByName.get(item);
         }
     }
     return out;

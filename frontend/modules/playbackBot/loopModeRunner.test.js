@@ -327,6 +327,30 @@ describe('LoopModeRunner — a substrate that plans its own loops', () => {
         expect(runner.isActive()).toBe(false);
     });
 
+    it('AN-MYST-3: its failed ENDS the run by name — not finished, not a wait; onFailed is told, onFinished is not', () => {
+        const { game, runner } = makeGame();
+        const told = [];
+        runner._d.onFailed = (plan) => told.push(['failed', plan.reason]);
+        runner._d.onFinished = () => told.push(['finished']);
+        let kind = 'unreachable';
+        runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => ({ kind, path: [], reason: kind === 'failed' ? 'the page failed on "Q": why' : 'nothing open', lines: [] }) });
+        runner.start();
+        // The waiting `unreachable` stays non-final: retried, still active.
+        expect(game.statuses.at(-1)).toMatch(/waiting: nothing open/);
+        vi.advanceTimersByTime(3000);
+        expect(runner.isActive()).toBe(true);
+        kind = 'failed';
+        vi.advanceTimersByTime(1000);
+        expect(game.statuses.at(-1)).toBe('failed — the page failed on "Q": why');
+        expect(game.statuses.at(-1)).not.toMatch(/^finished/);
+        expect(runner.isActive()).toBe(false);
+        expect(told).toEqual([['failed', 'the page failed on "Q": why']]);
+        // Ended: no retry is left running.
+        const n = game.statuses.length;
+        vi.advanceTimersByTime(5000);
+        expect(game.statuses.length).toBe(n);
+    });
+
     it('a planner that throws is a named wait, not a crash', () => {
         const { game, runner } = makeGame();
         runner._d.substrateLoopPlanner = () => ({ substrateId: 'fake', planLoop: () => { throw new Error('boom'); } });
