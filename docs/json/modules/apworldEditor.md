@@ -78,10 +78,12 @@ shared with the APCalc Generator's `⭳ .apworld` button.
 - **Needs the network** for the Pyodide CDN, even on a local server.
 - **Strict by default; `lossy` is opt-in (rule-node R2c).** `world_generator`
   fails on a rule kind or helper name it has no codegen for, naming it and the
-  game (⚖ D3 of the rule-node registry). In 9 committed presets it fails this
-  way: bomb_rush_cyberfunk, lingo, pokemon_rb, sc2, sm, smz3, soe, yachtdice
-  and yugioh06. All but smz3 keep their helper bodies only in a JS
-  `gameLogic/` module. The toolbar's `lossy` checkbox
+  game (⚖ D3 of the rule-node registry). At R2c it failed this way on 9
+  committed presets: bomb_rush_cyberfunk, lingo, pokemon_rb, sc2, sm, smz3,
+  soe, yachtdice and yugioh06, all but smz3 because their helper bodies lived
+  only in a JS `gameLogic/` module. All 9 games were dropped on 2026-11-29
+  (js-helpers-removal). Measured then, raft, kh1 and kh2 strict-build too, so
+  no committed preset is known to need `lossy`. The toolbar's `lossy` checkbox
   (`.apworld-build-lossy`) is the CLI's `--lossy`. It mirrors the module
   setting `moduleSettings.apworldEditor.apworldBuildLossy` (default **false**;
   a change writes it through `updateModuleSetting`, so it lives in the
@@ -98,10 +100,13 @@ shared with the APCalc Generator's `⭳ .apworld` button.
 Tests: `apworldBuild.test.js` (the URL rule, the protocol, the manifest's
 freshness); `test/test_world_generator_apworld.py` (the archive's shape and
 stamp, and that the package builds with only the standard library — all
-Pyodide has; and that `lossy=True` returns the record strict refuses); the in-app
+Pyodide has; and that `lossy=True` returns the record strict refuses, on the
+same fixture); the in-app
 row `apworld-build-downloads-a-loadable-apworld` (real Pyodide; reads the saved
 zip back); `lossyBuild.test.js`; and the in-app row `apworld-build-lossy-toggle`
-(yachtdice: OFF fails naming the helper and the game; ON, through the real
+(on `fixtures/lossy_helper_without_body_rules.json`, a made-up document with
+one helper call that has no body, since no committed preset strict-fails on a
+helper name now: OFF fails naming the helper and the game; ON, through the real
 checkbox, builds and lists the record).
 
 ## The document is a session, and the only way in is an op

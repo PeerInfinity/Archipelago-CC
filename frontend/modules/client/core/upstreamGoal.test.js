@@ -49,7 +49,8 @@ describe('deriveUpstreamGoal — one goal event at one location, decidable', () 
   });
 
   it.each([
-    ['sc2', /names no item/], // state_method can_reach_location: no single location
+    // state_method can_reach(<location>, 'Location'): no item (sc2's can_reach_location until its preset left, 2026-11-29)
+    ['v6', /names no item/],
     ['checksfinder', /names no item/], // state_method has_all_counts
   ])('%s: not derived (%s)', (dir, why) => {
     expect(deriveUpstreamGoal(preset(dir), '1').reason).toMatch(why);

@@ -31,8 +31,10 @@ const PRESETS = {
     alttp: '../../presets/alttp/AP_14089154938208861744/AP_14089154938208861744_rules.json',
     tunic: '../../presets/tunic/AP_14089154938208861744/AP_14089154938208861744_rules.json',
     ladx: '../../presets/ladx/AP_14089154938208861744/AP_14089154938208861744_rules.json',
-    // soe's `Ingame` is the most crowded region over the committed presets (the shrink case)
-    soe: '../../presets/soe/AP_14089154938208861744/AP_14089154938208861744_rules.json',
+    // terraria's `Menu` (244 places) is the most crowded untiled region over the committed presets (the
+    // shrink case). It replaced soe's `Ingame` when the soe preset was removed (js-helpers-removal,
+    // 2026-11-29); measured over every preset_files.json entry then, factorio's `Nauvis` (186) next.
+    terraria: '../../presets/terraria/AP_14089154938208861744/AP_14089154938208861744_rules.json',
     seedling_playthrough: '../../presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json',
 };
 const models = Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, buildRegionMapModel({ rules: read(p) })]));
@@ -50,7 +52,7 @@ const ZOOMS = (() => {
 const EPS = 1e-9;
 
 describe('1. the title never overlaps an untiled region\'s squares', () => {
-    for (const game of ['alttp', 'tunic', 'ladx', 'soe']) {
+    for (const game of ['alttp', 'tunic', 'ladx', 'terraria']) {
         for (const mode of ['level', 'uniform']) {
             it(`${game} (${mode}): at every zoom the label is drawn, every square's top is below the label box`, () => {
                 const m = models[game];
@@ -165,8 +167,8 @@ describe('3. bigger squares for regions without tiles; a crowded one shrinks to 
         for (const t of c.tiles) expect(t.size).toBeCloseTo(2 * SQUARE_TILE_FRACTION, 12);
         inCellNoOverlap(f, c.tiles);
     });
-    it('the most crowded region over the presets (soe) shrinks until it fits: inside, below the band, no overlap; clicks hit', () => {
-        const m = models.soe;
+    it('the most crowded region over the presets (terraria) shrinks until it fits: inside, below the band, no overlap; clicks hit', () => {
+        const m = models.terraria;
         const c = crowdest(m);
         const f = framesOf(m, 'level').get(c.key);
         expect(c.tiles[0].size).toBeLessThan(2 * SQUARE_TILE_FRACTION);
@@ -175,7 +177,7 @@ describe('3. bigger squares for regions without tiles; a crowded one shrinks to 
         for (const q of [qs[0], qs[qs.length - 1]]) expect(squareAt(qs, q.sx, q.sy)?.location).toBe(q.location);
     });
     it('every untiled cell on the classic presets is inside its cell with no overlap (both modes)', () => {
-        for (const game of ['alttp', 'tunic', 'ladx', 'soe']) {
+        for (const game of ['alttp', 'tunic', 'ladx', 'terraria']) {
             for (const mode of ['level', 'uniform']) {
                 const frames = framesOf(models[game], mode);
                 for (const c of generic(models[game])) inCellNoOverlap(frames.get(c.key), c.tiles);
