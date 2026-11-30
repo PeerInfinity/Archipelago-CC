@@ -91,12 +91,15 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         //   where the native engine refuses: it runs, and it is caught by DISAGREEING (the lift r16c1 -> r6c5 / r0c2 / r8c1
         //   prices [] where the native engine prices the Dark Suit and the arm) and by its own witness replay (a broken pull
         //   replays the r0c2 -> r6c5 witness to (7,6), not the trap tile (5,6)).
+        // ⛓ tile-pixel-pull-disc (re-merged onto k-exempt): the pixel disc re-cuts L80's discs, so the r0c2 -> r6c5 witness is
+        //   another walk and the broken pull replays it to (6,6), not (7,6). Still caught both ways: 9 lines disagree (every
+        //   r16c1 row prices []), and the witness replay fails.
         expect(native.lines.length).toBeGreaterThan(0);
         const out = certifyPlaythroughMaze(RULES, broken, { native: false, atlas: ATLAS, regions });
         expect([...out.lines].sort()).not.toEqual([...native.lines].sort());
         expect(out.lines).toContain('level_80__r16c1>level_80__r6c5=[]');
         expect(native.lines.some((l) => l.startsWith('level_80__r16c1>level_80__r6c5=[["Dark Suit"'))).toBe(true);
-        expect(out.problems.some((p) => /level_80__r0c2 → level_80__r6c5: witness .* replays to 7,6, not 5,6/.test(p))).toBe(true);
+        expect(out.problems.some((p) => /level_80__r0c2 → level_80__r6c5: witness .* replays to 6,6, not 5,6/.test(p))).toBe(true);
     });
 
     it('mutant control: with the pulls stripped from the world the lifts are not priced again', () => {
