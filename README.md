@@ -1,12 +1,12 @@
-# Archipelago JSON Export Tools
+# Archipelago JSON Tools
 
 A set of tools for working with Archipelago multiworld logic in JSON format.
 
-An **[exporter](./exporter/README.md)** runs during Archipelago multiworld generation and saves the multiworld's full logic to a `rules.json` file. A **[frontend web page](./frontend/README.md)** holds a suite of tools that use this data: it connects to an Archipelago server as a logic-aware tracker, and it is the game client for several games in this repository. Its **[APWorld Editor](./docs/json/user/modules/apworldEditor.md)** edits a world's regions, exits, locations, access rules and items, and builds a working Python `.apworld` from any `rules.json`, directly in the browser.
+An **[exporter](./exporter/README.md)** runs during Archipelago multiworld generation and saves the multiworld's full logic to a `rules.json` file. A **[frontend web page](./frontend/README.md)** holds a suite of tools that use this data: it connects to an Archipelago server as a logic-aware tracker, and it is the game client for several games in this repository. Its **[APWorld Editor](./docs/json/user/modules/apworldEditor.md)** edits a world's regions, exits, locations, access rules and items, and builds a working Python `.apworld` from any `rules.json`, directly in the browser. The logic can also travel in a room's slot data, so the tracker works on a vanilla Archipelago room with no exported files: the frontend builds the rules itself for MetaMath, DepGraph and APCalc, this project's generated `*_worldgen` worlds carry theirs, and for any other game the host can install the optional **[Upstream Rules Add-on](./docs/json/features/upstream-rules-addon.md)**.
 
 The frontend also **generates** worlds. A collection of games act as procedural-generation **[substrates](./docs/json/features/procgen-substrates.md)**. In the **[Procgen Pipeline](./docs/json/user/modules/procgenPipeline.md)** panel you choose the settings for a whole world; in its Sphere Growth mode the pipeline builds the contents of each region with that substrate's own procedural generation, then assembles the regions into a complete world with valid Archipelago progression logic. The pipeline hands the world to the APWorld Editor, which exports it as a `.apworld`. Several substrates can be combined in one world, so an exit in a maze region can lead to the entrance of a platformer region. Editors let you change a region's contents and the connections between regions by hand. These tools also work from the command line. Some substrates share stats and resources directly, without each update going through an Archipelago server.
 
-**[Loop mode](./docs/json/features/loops.md)** plays any of these worlds as an incremental game in the style of Idle Loops: player actions spend a pool of mana, the game restarts when it runs out, and XP and some other resources carry over between runs. Every procgen substrate supports it. Every substrate also has a **[Playback Bot](./docs/json/user/modules/playbackBot.md)** that plays a region or the whole world. For Seedling, Bounce and Maze the pipeline checks each region it generates with the same game code the bot plays with, so a generated region is one a player can complete. Combined with Loop mode, the bot turns a substrate into an incremental game, or a fully idle one.
+**[Loop mode](./docs/json/features/loops.md)** plays any of these worlds as an incremental game in the style of Idle Loops: player actions spend a pool of mana, the game restarts when it runs out, and XP and some other resources carry over between runs. Most substrates support Loop mode and have a **[Playback Bot](./docs/json/user/modules/playbackBot.md)** that plays a region or the whole world; [the capability chart](./docs/json/features/procgen-substrates.md) says which. For Seedling, Bounce and Maze the pipeline checks each region it generates with the same game code the bot plays with, so a generated region is one a player can complete. Combined with Loop mode, the bot turns a substrate into an incremental game, or a fully idle one.
 
 **AI disclosure:** The code and documentation in this repository are predominantly AI-generated, written with [Claude Code](https://claude.ai/code) (the "CC" in Archipelago-CC stands for Claude Code; see [How this project is developed](#how-this-project-is-developed)). This applies to the Archipelago-CC project's own work; bundled upstream projects (see Credits) remain the work of their original authors.
 
@@ -18,7 +18,7 @@ The frontend also **generates** worlds. A collection of games act as procedural-
 
 ## Procedural Generation
 
-Substrates include a grid maze, a text adventure, a Doodle-Jump-style platformer, a run of scenes from the Noiz2sa shoot-'em-up, rooms of *Seedling*, a Flash game recompiled to run in the browser, and, in Loop mode, zones of the idle games *Journey to Ascension* and *Idle Loops*. For physics-based substrates the access rules are derived from the game's physics and verified, so if the logic says you need an item to reach an exit, that is true in play.
+Substrates include a grid maze, a text adventure, a Doodle-Jump-style platformer, levels of the platformer *Cloudberry Kingdom* made by its own level generator, a run of scenes from the Noiz2sa shoot-'em-up, rooms of *Seedling*, a Flash game recompiled to run in the browser, and, in Loop mode, zones of the idle games *Journey to Ascension* and *Idle Loops*. Bounce's item gates are derived from the game's physics and verified by its generator, which keeps a level only when every pickup and exit derives exactly the items the plan asks for ([Bounce](./docs/json/developer/procgen/bounce.md)), so there, if the logic says you need an item to reach an exit, that is true in play. In Cloudberry Kingdom the platform items are realised by the game's own level generator, while Jetpack and Double Jump gates are authored locks, not physics ([Cloudberry](./docs/json/developer/procgen/cloudberry.md)). Seedling's rules are composed from its map, and rules derived from its tiles replace them only where that derivation is exact ([derived-rule table](./docs/json/developer/procgen/seedling-derived-rules.md)).
 
 The primary driver, **sphere growth**, plans the item-progression spheres first and then grows a world guaranteed to realise them; the plan doubles as a verification oracle. Other modes lay worlds out as a shuffled spiral, or start from an existing game's `rules.json` and realise each of its regions as a generated room. Generated worlds compile to the same `rules.json` format as exported games, so they play in the browser, track, and run through real Archipelago multiworld generation.
 
@@ -48,9 +48,11 @@ The JavaScript frontend reads this JSON, connects to an Archipelago server, and 
 
 ## Installation
 
-You can clone the whole repository, or use the **[installer APWorld](https://github.com/PeerInfinity/Archipelago-CC/raw/main/apworlds/json_tools_installer.apworld)**, which adds an installer tool to the Archipelago Launcher menu. Use it to select which components to download and install into your Archipelago directory. The exporter runs automatically during seed generation via runtime hooks — no modifications to existing Archipelago files are needed. It can install from the stable snapshot or from this development repository.
+You can clone the whole repository, or use the **[installer APWorld](https://github.com/PeerInfinity/Archipelago-CC/raw/main/apworlds/json_tools_installer.apworld)**, which adds an installer tool to the Archipelago Launcher menu. Use it to select which components to download and install into your Archipelago directory. The exporter runs automatically during seed generation via runtime hooks, so the installer path needs no edits to Archipelago's own files. It can install from the stable snapshot or from this development repository.
 
-The installer also has an option to patch world init files so the generator and exporter can run without requiring any ROM files.
+The installer also has an optional patch to world init files, so the generator and exporter can run without requiring any ROM files. This repository itself does change some upstream files; [Repository Changes](./docs/json/developer/diffs/repository-changes.md) lists them.
+
+To skip the install, drop [`upstream_rules_addon.apworld`](./apworlds/upstream_rules_addon.apworld) into the `custom_worlds/` folder of a vanilla Archipelago (0.6.8 or later): every room you generate then carries its rules in slot data ([Upstream Rules Add-on](./docs/json/features/upstream-rules-addon.md)).
 
 For a detailed walkthrough, see the [User Quick Start Guide](./docs/json/user/quick-start.md). For tips and FAQs, see [Tips and Tricks](./docs/json/user/tips-and-tricks.md). To develop, start with [Getting Started for Developers](./docs/json/developer/getting-started.md).
 
@@ -68,7 +70,7 @@ For a detailed walkthrough, see the [User Quick Start Guide](./docs/json/user/qu
 
 ## About This Repository
 
-This is the active development repository for the Archipelago JSON Export Tools project, configured for development with [Claude Code](https://claude.ai/code).
+This is the active development repository for the Archipelago JSON Tools project, configured for development with [Claude Code](https://claude.ai/code).
 
 ### Related Repositories
 
