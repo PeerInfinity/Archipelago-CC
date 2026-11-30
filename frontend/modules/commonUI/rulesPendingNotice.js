@@ -80,7 +80,9 @@ export function showRulesPendingNotice(host, { empty = [], hide = [], cover = []
     const notice = host.ownerDocument.createElement('p');
     notice.className = RULES_PENDING_NOTICE_CLASS;
     notice.setAttribute?.('role', 'status');
-    notice.style.cssText = 'margin: 8px; padding: 8px; border: 1px dashed #888; color: #ccc; background: #222;';
+    // `grid-column` / `align-self`: in a grid list (Locations, Exits) it spans the row and keeps its own height.
+    notice.style.cssText =
+      'margin: 8px; padding: 8px; border: 1px dashed #888; color: #ccc; background: #222; grid-column: 1 / -1; align-self: start;';
     // Over a drawing surface (a graph, a map) whose box must not move: placed on top instead of in the flow.
     if (overlay) Object.assign(notice.style, { position: 'absolute', top: '0', left: '0', right: '0', zIndex: '1001' });
     host.prepend(notice);
