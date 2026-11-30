@@ -24,7 +24,6 @@ import { GroupBadgeLayer } from './groupBadgeLayer.js';
 import { FloorBoxLayer } from './floorBoxLayer.js';
 import { NODE_LOOK_KEY, normaliseNodeLook, syncNodeLookControl } from './nodeLook.js';
 import { MapLookLayer } from './mapLookLayer.js';
-import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -938,13 +937,6 @@ export class RegionGraphUI {
     this.unsubscribePathUpdate = this.eventBus.subscribe('gameState:pathUpdated',
       (data) => this.onPathUpdate(data));
 
-    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules; read now for a late mount.
-    if (this.unsubscribeRulesPending) this.unsubscribeRulesPending();
-    const rulesPendingUnsubs = RULES_PENDING_EVENTS.map((eventName) =>
-      this.eventBus.subscribe(eventName, () => this.applyRulesPendingState()));
-    this.unsubscribeRulesPending = () => rulesPendingUnsubs.forEach((u) => (typeof u === 'function' ? u() : null));
-    this.applyRulesPendingState();
-
     // Subscribe to rules loaded event (like Regions module)
     this.unsubscribeRulesLoaded = this.eventBus.subscribe('stateManager:rulesLoaded',
       (event) => {
@@ -1164,19 +1156,6 @@ export class RegionGraphUI {
   updateStatus(message) {
     if (this.statusBar) {
       this.statusBar.innerHTML = message;
-    }
-  }
-
-  /**
-   * sdc-waiting-screen: while this slot's rules are pending the graph drawn is the loaded rules', not this slot's, so
-   * it is covered (visibility: the cytoscape box keeps its size, nothing is torn down) under the notice; cleared, it
-   * shows again — the slot's rules' rulesLoaded rebuilds it as usual.
-   */
-  applyRulesPendingState() {
-    if (getSlotRulesPending()) {
-      showRulesPendingNotice(this.rootElement, { cover: [this.graphContainer], overlay: true });
-    } else {
-      clearRulesPendingNotice(this.rootElement);
     }
   }
 
@@ -1403,10 +1382,6 @@ export class RegionGraphUI {
     }
     if (this.unsubscribeRulesLoaded) {
       this.unsubscribeRulesLoaded();
-    }
-    if (this.unsubscribeRulesPending) {
-      this.unsubscribeRulesPending();
-      this.unsubscribeRulesPending = null;
     }
     if (this.unsubscribeRawJsonLoaded) {
       this.unsubscribeRawJsonLoaded();
