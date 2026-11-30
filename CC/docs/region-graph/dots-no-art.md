@@ -119,7 +119,7 @@ the tip is the merge SHA. Train 259 (`bot-plan-path`) had not landed: not merged
   attribution above puts click_default's Δ at +0.35 s (≤ 0.5 s = noise).
 - **Closure:** `node scripts/procgen/seedlingDerivedRuleTable.js --print-engine-closure` at the tip: 42 files, closure ∩ diff = ∅;
   engineMd5 `6c8cd75145bdf58d2eed7d7cc9e6b512` (no closure file changed, so it is origin/main's).
-- 0 gitlinks; nothing under `CC/docs/cloud-reports/`, root `cloud-report-*.md` or `fuzz_output/`; no tracked file cites `NewDocs/`.
+- 0 gitlinks; nothing under `CC/docs/cloud-reports/`, root `cloud-report-*.md` or `fuzz_output/`; no tracked file cites the gitignored plans tree.
 - Lab-owned `procgenCore/mapCamera.js`, `regionLayout.js`, `regionLayoutResolve.js`: not touched.
 
 ## Follow-ups
