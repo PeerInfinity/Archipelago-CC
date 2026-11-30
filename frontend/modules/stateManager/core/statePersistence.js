@@ -1093,7 +1093,7 @@ export function applyRuntimeState(sm, payload) {
     // In canonical format, itemData and groupData are accessed from StateManager instance directly
     // No need to assign them to inventory object
 
-    // Re-add starting items (precollected items like keycards in SMZ3 when Keysanity is off)
+    // Re-add starting items (the rules.json precollected items)
     // These should always be present after a reset, just like at initial load.
     // ⚖ The plain rule (server-data arc, 2026-10-30): when the inventory comes from a server,
     // an ID-bearing starting item arrives in ReceivedItems (location -2), so only the ID-less
@@ -1409,20 +1409,8 @@ export function clearEventItems(sm, options = { recomputeAndSendUpdate: true }) 
     return;
   }
 
-  // Items that should never be cleared (managed by game-specific hooks)
-  const preservedItems = new Set([
-    'Received Progression Item',    // Stardew Valley - cumulative progression count
-    'Received Progression Percent',  // Stardew Valley - computed from progression count
-  ]);
-
   // Remove all event items from inventory and uncheck their locations
   for (const itemName in sm.itemData) {
-    // Skip preserved items that are managed by game-specific hooks
-    if (preservedItems.has(itemName)) {
-      sm._logDebug(`[StateManager] Preserving hook-managed event item: ${itemName}`);
-      continue;
-    }
-
     if (sm.itemData[itemName]?.event || sm.itemData[itemName]?.id === 0 || sm.itemData[itemName]?.id === null) {
       if (sm.inventory[itemName] > 0) {
         sm._logDebug(`[StateManager] Clearing event item: ${itemName}`);

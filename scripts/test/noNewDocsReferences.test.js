@@ -39,7 +39,6 @@ const ALLOWED = {
     'frontend/modules/procgenDocs/glossary.test.js': 'the glossary guard\'s test',
     'scripts/procgen/reference/instruments.mjs': 'skips the directory when searching the tree',
     'scripts/test/noNewDocsReferences.test.js': 'this guard',
-    'CC/docs/cloud-reports/': 'historical run records (survey output paths at the time of the run)',
 };
 
 const allowedBy = (path) => Object.keys(ALLOWED)

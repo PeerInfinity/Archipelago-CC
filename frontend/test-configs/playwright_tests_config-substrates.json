@@ -788,6 +788,12 @@
             "_comment": "GRAPHICS G3b. jsRuntime.html?graphics=seedling&camera=follow mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to level 22 (four wallflyers, r2-wallflyer-contact's boot): each is drawn as seedling:enemy/wallflyer from the seedling pack, every sheet decodes, a frame changes (the per-tick reducer is live), zero console errors. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
         },
         {
+            "id": "seedling-js-runtime-hud-fixed-in-room-mode",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-js-hud-fixed (user, 2026-11-30). jsRuntime.html?graphics=seedling&camera=room mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to Game(12, 160, 256) (640 x 960); ArrowRight is held until the model's follow camera moves 40 px, and every paint's hearts are the same canvas boxes, heart 0 at the room picture's top right. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
+        },
+        {
             "id": "seedling-js-runtime-graphics-hazards",
             "enabled": true,
             "category": "Seedling JS runtime",
