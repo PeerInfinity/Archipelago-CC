@@ -49,7 +49,6 @@ import { defaultClickActions } from '../regionView/clickActions.js';
 import { mountClickActionsStrip } from '../regionView/clickActionsUI.js';
 import { buildRegionMapPicker, setupRegionMapPicker } from './regionMapPicker.js';
 import { createCanvasGesture } from './pinch.js';
-import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 /** The tile size every level is baked at (the art's own); drawn scaled by the camera (`regionMapCellDraw.js`). */
 export { BAKE_TILE_PX };
@@ -156,12 +155,6 @@ export class RegionMapUI {
         });
         this._unsubs.push(this.view.subscribe(() => this._onView()));
         this._sub('stateManager:rulesLoaded', () => this._rebuild());
-        // sdc-waiting-screen: while this slot's rules are pending no map is built (the loaded rules are not this
-        // slot's) and the notice covers the canvas; cleared, the map is built from the rules then loaded.
-        for (const eventName of RULES_PENDING_EVENTS) {
-            this._sub(eventName, () => { this._applyRulesPending(); this._rebuild(); });
-        }
-        this._applyRulesPending();
         this._sub('app:readyForUiDataLoad', () => this._rebuild());
         this._sub('settings:changed', (d) => {
             const key = String(d?.key ?? '');
@@ -431,7 +424,6 @@ export class RegionMapUI {
     /* ── THE STATIC HALF ─────────────────────────────────────────────── */
 
     _rulesOf() {
-        if (getSlotRulesPending()) return null; // sdc-waiting-screen: not this slot's rules
         const last = getLastRawJsonData();
         if (!last?.rawJsonData) return null;
         return { rules: last.rawJsonData, playerId: String(last.selectedPlayerInfo?.playerId ?? '1') };
@@ -443,11 +435,6 @@ export class RegionMapUI {
      * See `CC/docs/region-map/atlas-cache.md`.
      */
     _hookCtx(got = this._rulesOf()) { return got ? hookCtxFor(got.rules, got.playerId) : {}; }
-
-    _applyRulesPending() {
-        if (getSlotRulesPending()) showRulesPendingNotice(this.wrap, { cover: [this.canvas], overlay: true });
-        else clearRulesPendingNotice(this.wrap);
-    }
 
     _rebuild() {
         if (this._disposed) return;

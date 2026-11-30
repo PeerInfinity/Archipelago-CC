@@ -12,7 +12,6 @@ import commonUI, {
 } from '../commonUI/index.js';
 // Discovery mode tracking will be done via event listener
 import settingsManager from '../../app/core/settingsManager.js';
-import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { getModuleEventBus, getDispatcher } from './index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import {
@@ -250,8 +249,6 @@ export class LocationUI {
 
       // Subscribe to state changes that affect location display
       subscribe('stateManager:snapshotUpdated', debouncedUpdate);
-      // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules.
-      for (const eventName of RULES_PENDING_EVENTS) subscribe(eventName, debouncedUpdate);
 
       // Keep other subscriptions for logging or potentially fine-grained updates if needed later
       subscribe('stateManager:inventoryChanged', () =>
@@ -732,13 +729,6 @@ export class LocationUI {
       );
       return;
     }
-
-    // sdc-waiting-screen: while this slot's rules are pending, the loaded rules are not this slot's: no list.
-    if (getSlotRulesPending()) {
-      showRulesPendingNotice(this.locationsGrid, { empty: [this.locationsGrid] });
-      return;
-    }
-    clearRulesPendingNotice(this.locationsGrid);
 
     const snapshot = stateManager.getLatestStateSnapshot();
     const staticData = stateManager.getStaticData();

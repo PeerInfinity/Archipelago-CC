@@ -3,7 +3,6 @@ import commonUI, { renderLogicTree } from '../commonUI/index.js';
 import { getModuleEventBus } from './index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { debounce } from '../commonUI/index.js';
-import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 
 function log(level, message, ...data) {
@@ -87,9 +86,6 @@ export class DungeonUI {
     this.eventBus.subscribe('stateManager:snapshotUpdated', debouncedUpdate);
     this.eventBus.subscribe('stateManager:rulesLoaded', () => this.update());
     this.eventBus.subscribe('ui:navigateToDungeon', navigateToDungeonHandler);
-    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules.
-    const rulesPendingHandler = () => this.update();
-    for (const eventName of RULES_PENDING_EVENTS) this.eventBus.subscribe(eventName, rulesPendingHandler);
 
     // Store handlers for cleanup
     this.unsubscribeHandles.push(
@@ -97,8 +93,7 @@ export class DungeonUI {
       () =>
         this.eventBus.unsubscribe('stateManager:snapshotUpdated', debouncedUpdate),
       () =>
-        this.eventBus.unsubscribe('ui:navigateToDungeon', navigateToDungeonHandler),
-      ...RULES_PENDING_EVENTS.map((eventName) => () => this.eventBus.unsubscribe(eventName, rulesPendingHandler))
+        this.eventBus.unsubscribe('ui:navigateToDungeon', navigateToDungeonHandler)
     );
   }
 
@@ -167,12 +162,6 @@ export class DungeonUI {
   }
 
   renderAllDungeons() {
-    // sdc-waiting-screen: while this slot's rules are pending, the loaded rules are not this slot's: no list.
-    if (getSlotRulesPending()) {
-      showRulesPendingNotice(this.dungeonsContainer, { empty: [this.dungeonsContainer] });
-      return;
-    }
-    clearRulesPendingNotice(this.dungeonsContainer);
     const staticData = stateManager.getStaticData();
     const snapshot = stateManager.getLatestStateSnapshot();
 
