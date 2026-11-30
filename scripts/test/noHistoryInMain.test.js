@@ -16,11 +16,13 @@
  * `fuzz_output/` is the fuzzer's local output directory and is gitignored; a
  * tracked file there was always an accident (`git add -f`).
  *
- * ⛓ STAYS_FOR_READERS: 16 evidence files stay tracked at their old paths
+ * ⛓ STAYS_FOR_READERS: 30 evidence files stay tracked at their old paths
  * (byte-identical to the history repo's copies) because code READS them at
- * run time — 15 are read by vitest files, one is a probe's default input.
+ * run time — 29 are read by vitest files, one is a probe's default input.
  * Measured with an fs-hook preload over the reader tests (slice
- * `h-ap1-history-repo`). Each entry names its readers, so moving a reader's
+ * `h-ap1-history-repo`); the 14 `seedling-fidelity-p4h-witness-evidence`
+ * entries came with P2 (fidelityP4hWitness.test.js reads `tb-recordings/`
+ * whole and the two `owl/` files). Each entry names its readers, so moving a reader's
  * input into its own fixtures retires the entry. The list reds BOTH ways: a
  * listed file that is not tracked fails, and so does any unlisted one.
  */
@@ -51,6 +53,20 @@ export const STAYS_FOR_READERS = Object.freeze({
         [`${SD}fidelityLapseCost.test.js`, `${SD}fidelityForcedHitXc.test.js`],
     [`${R}seedling-fidelity-lapsecost-evidence/d2/leg-773-requests.jsonl.gz`]: [`${SD}fidelityLapseCost.test.js`],
     [`${R}seedling-fidelity-lapsecost-evidence/d2/tape-773-on.json`]: [`${SD}fidelityLapseCost.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/owl/owl-exit-p4h.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/owl/owl-judge-p4h.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-death-s3.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-enter-cleared.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-door.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-door-p4h.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-pit.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-pit-p4h.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-s2.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-s2-p4h.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-idle-s1.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-policy-s2.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-solve-s2.json`]: [`${SD}fidelityP4hWitness.test.js`],
+    [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/whirlpool-drown-s15.json`]: [`${SD}fidelityP4hWitness.test.js`],
     [`${R}seedling-fidelity-presserloop-evidence/d3/witness-p4g.json`]: [`${SD}fidelityPresserHang.test.js`],
     [`${R}seedling-hammer-d1-evidence/l18-hammer-escape-kill.jsonl`]:
         [`${SD}solveProgressTap.test.js`, 'frontend/modules/flashPanel/seedlingSolveProgress.test.js'],
