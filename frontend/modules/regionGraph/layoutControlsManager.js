@@ -436,6 +436,12 @@ export class LayoutControlsManager {
    * under the Exits-used setting the run would use (`directionLayoutSupported`)? → `{ supported, withDirection, exits }`.
    */
   directionSupport(settings = this.ui.directionSettings ?? normaliseDirectionSettings()) {
+    // ⛓ region-graph-dots-no-art: no sidecar exit at all (a classic world such as ALTTP) → no exit gives a direction
+    // (`exitDirections` reads only `playable_payload.exits`), so answer without building the Region Map model.
+    const loaded = this.ui.mapLook?.loadedSidecars?.();
+    if (loaded !== undefined && !Object.values(loaded ?? {}).some((sc) => sc?.playable_payload?.exits?.length)) {
+      return { supported: false, exits: settings.exits };
+    }
     const got = this.ui.mapLook?.regionMapModel?.() ?? null;
     const sidecars = got?.rules?.preset_sidecars?.[got.playerId] ?? null;
     const supported = directionLayoutSupported({ sidecars, model: got?.model ?? null, tileOf: exitTileOf, exits: settings.exits });
