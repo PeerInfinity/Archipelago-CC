@@ -11,6 +11,8 @@ import { getActivePanel } from '../../playbackBot/index.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { _testOnly_getWarehouse } from '../../procgenPlayer/index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import settingsManager from '../../../app/core/settingsManager.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
 import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
 import { getJtaEmitZoneLocations, setJtaEmitZoneLocations } from '../../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
@@ -250,6 +252,106 @@ registerTest({
     'Loads the Adventure preset (no procgen, no substrate) with loop mode off and drives the bot at instant speed: '
     + 'it checks locations and moves through exits itself, and every sphere-log location ends checked.',
   testFunction: playbackBotDirectPlayAdventureTest,
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
+ * ⛓ DISCOVERY SOURCE (slice bot-discovery-mode; ⚖ the user 2026-11-30T02:26:21Z): Adventure in direct play, loop
+ * mode off, discovery mode ON with the walk-to-reveal settings (entering a region reveals its locations and exits),
+ * set as SESSION overrides by the row itself and cleared after. The bot's target source is "discovery": it checks
+ * what it has found, then takes exits it has not taken yet, until nothing reachable is left. Done = the bot's stop
+ * status, every location of the world checked (Adventure seed 1: all 25 are reachable), every region found, and
+ * zero sphere-log reads from the bot (the sphere state's getSphereData is wrapped and counts calls from the bot).
+ */
+async function playbackBotDiscoveryAdventureTest(testController) {
+  const PREFIX = 'moduleSettings.discovery.';
+  const WALK_TO_REVEAL = {
+    enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: true, autoDiscoverExits: true,
+  };
+  const loopModeOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  if (loopModeOn()) {
+    testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off', 5000, 100);
+  }
+  testController.reportCondition('loop mode is off', !loopModeOn());
+
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  const panel = await testController.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
+  const bot = panel?.getBot?.();
+  testController.reportCondition('bot reachable', !!bot);
+  if (!bot) return testController.getOverallResult();
+  const previousSource = bot.getTargetSource();
+
+  const sphereState = getSphereStateSingleton();
+  const ownGetSphereData = Object.prototype.hasOwnProperty.call(sphereState, 'getSphereData');
+  const realGetSphereData = sphereState.getSphereData;
+  let botSphereReads = 0;
+  sphereState.getSphereData = function countedGetSphereData(...args) {
+    if (/playbackBotUI/.test(new Error().stack ?? '') && bot.getTargetSource() === 'discovery') botSphereReads += 1;
+    return realGetSphereData.apply(this, args);
+  };
+  try {
+    for (const [key, value] of Object.entries(WALK_TO_REVEAL)) {
+      await settingsManager.updateSetting(`${PREFIX}${key}`, value, { persist: false });
+    }
+    bot.setTargetSource('discovery');
+    bot.reset();
+    testController.reportCondition('target source is "discovery"', bot.getTargetSource() === 'discovery');
+
+    await testController.loadRulesFromFile(ADVENTURE_RULES);
+    await testController.pollForCondition(() => discoveryStateSingleton.isRegionDiscovered('Menu'),
+      'the start region is discovered', 5000, 100);
+    const staticData = testController.stateManager.getStaticData();
+    const allLocations = [...staticData.regions.values()].flatMap((r) => (r.locations ?? []).map((l) => l.name));
+    const allRegions = [...staticData.regions.keys()];
+    testController.reportCondition(`Adventure loaded (${allRegions.length} regions, ${allLocations.length} locations)`,
+      allLocations.length > 0);
+    await testController.pollForCondition(() => /^Discovery: Play/.test(
+      bot.getElement()?.querySelector?.('.playback-bot-status')?.textContent ?? ''), 'the idle line names the source', 5000, 100);
+    const hintEl = bot.getElement()?.querySelector?.('.playback-bot-discovery-hint');
+    testController.reportCondition('no settings hint (walk-to-reveal is on)', !!hintEl && !hintEl.textContent);
+
+    await bot.instant();
+    const done = await testController.pollForCondition(
+      () => /^(finished|error|blocked|stopped|discovery mode is off)/.test(bot.getStatus() || ''),
+      'bot reaches a terminal status', 60000, 250);
+    const status = bot.getStatus() || '';
+    testController.reportCondition(`bot stopped on its own (status: "${status}")`,
+      done && /^finished — nothing reachable left in the discovered area:/.test(status));
+    const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
+    const missing = allLocations.filter((n) => !checked.has(n));
+    testController.reportCondition(`every location checked (missing: ${missing.slice(0, 5).join(', ') || 'none'})`,
+      missing.length === 0);
+    const unfound = allRegions.filter((r) => !discoveryStateSingleton.isRegionDiscovered(r));
+    testController.reportCondition(`every region found (unfound: ${unfound.join(', ') || 'none'})`, unfound.length === 0);
+    const goals = bot.getDiscoveryGoals();
+    testController.log(`Discovery goals (${goals.length}): ${goals.map((g) => (g.kind === 'location' ? g.location
+      : g.kind === 'exit' ? `>${g.exit}` : 'stop')).join(' | ')}`);
+    testController.reportCondition(`the goal list ends in the stop (${goals.length} goals)`,
+      goals.length > 1 && goals[goals.length - 1].kind === 'stop');
+    testController.reportCondition(`the bot read the sphere log 0 times (read ${botSphereReads})`, botSphereReads === 0);
+    if (missing.length || unfound.length) {
+      testController.log(`Bot transition log (tail): ${JSON.stringify(bot.getLog?.().slice(-12) ?? [])}`);
+    }
+  } finally {
+    bot.stop();
+    if (ownGetSphereData) sphereState.getSphereData = realGetSphereData;
+    else delete sphereState.getSphereData;
+    bot.setTargetSource(previousSource === 'discovery' ? 'sphere' : previousSource);
+    for (const key of Object.keys(WALK_TO_REVEAL)) await settingsManager.clearOverride(`${PREFIX}${key}`);
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-discovery-adventure',
+  name: 'Playback Bot: discovery source (Adventure, only what it has found)',
+  description:
+    'Adventure with discovery mode on (walk-to-reveal) and the bot\'s target source "discovery": it checks what it has '
+    + 'found and takes exits it has not taken, never reading the sphere log, until nothing reachable is left; every '
+    + 'location ends checked and every region found.',
+  testFunction: playbackBotDiscoveryAdventureTest,
   category: 'Playback Bot',
   enabled: false,
 });

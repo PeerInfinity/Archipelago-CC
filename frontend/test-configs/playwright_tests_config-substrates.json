@@ -2553,6 +2553,12 @@
             "_comment": "Content sets GEN-2: the committed tile_kinds_demo preset (the \"Randomly placed tiles\" maze biome: the furniture pack's rugs and pillars and, since GEN-5, the ledges pack's one-way ledges in a scattered 2 : classic 1 mix over Adventure) played to the end by the bot through the maze controller, loop mode off; every sphere-log location checked, and the Maze Room panel's art stack takes the recorded exists packs. Batch playback-bot (on push)."
         },
         {
+            "id": "playback-bot-discovery-adventure",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:26:21Z): Adventure in direct play, discovery mode on with walk-to-reveal (session overrides the row sets and clears), target source discovery: the bot checks what it has found and takes exits it has not taken, never reading the sphere log, until its stop status; every location checked, every region found. Batch playback-bot (on push)."
+        },
+        {
             "id": "playback-bot-walk-order",
             "enabled": true,
             "category": "Playback Bot",
