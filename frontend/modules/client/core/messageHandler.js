@@ -2202,7 +2202,7 @@ export class MessageHandler {
           if (name && name !== `Location ${id}`) {
             // Verify the name exists in the stateManager's static data
             // The DataPackage may use different names than the rules JSON
-            // (e.g., "Introductions" vs "Quest: Introductions" in Stardew Valley)
+            // (a world may prefix or rename a location in one of the two)
             const sd = stateManager.getStaticData ? stateManager.getStaticData() : null;
             if (sd && sd.locations && sd.locations instanceof Map && !sd.locations.has(name)) {
               // Name from DataPackage doesn't match rules JSON - try to find by ID
