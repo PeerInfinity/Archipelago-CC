@@ -189,6 +189,47 @@ async function shotSeedling(page, { phone = false } = {}) {
     }
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}/${phone ? 'phone-390-seedling' : 'seedling-first-goal'}.png` });
+    // ⛓ PIXEL PIN (archipelago-cc-23): the marked cell's centre is untouched by the mark; the ring just outside it is
+    // drawn. Real screenshots, plan drawn vs the toggle off, sampled at page points.
+    const pts = await page.evaluate(() => {
+        const cy = window.__bp.cy();
+        const n = cy.nodes('.bot-plan')[0];
+        const r = cy.container().getBoundingClientRect();
+        const bb = n.renderedBoundingBox({ includeLabels: false, includeOverlays: false, includeUnderlays: false, includeOutlines: false });
+        const y = r.top + (bb.y1 + bb.y2) / 2;
+        // centre: a quarter in from the left edge too (the ◎ / → ??? label sits at the middle)
+        return { id: n.id(), centre: { x: r.left + bb.x1 + (bb.x2 - bb.x1) * 0.25, y: r.top + bb.y1 + (bb.y2 - bb.y1) * 0.25 },
+            mid: { x: r.left + (bb.x1 + bb.x2) / 2, y: r.top + bb.y1 + (bb.y2 - bb.y1) * 0.8 },
+            ring: Array.from({ length: 24 }, (_, i) => ({ x: r.left + bb.x2 - 4 + i, y })) };
+    });
+    const sample = async () => {
+        const b64 = (await page.screenshot()).toString('base64');
+        return page.evaluate(async ({ b64, pts }) => {
+            const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+            const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+            const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+            const k = img.width / window.innerWidth;
+            const at = (p) => [...ctx.getImageData(Math.round(p.x * k), Math.round(p.y * k), 1, 1).data];
+            return { centre: at(pts.centre), mid: at(pts.mid), ring: pts.ring.map(at) };
+        }, { b64, pts });
+    };
+    const withPlan = await sample();
+    await page.evaluate(async () => {
+        const { settings } = await window.__bp.mods();
+        await settings.updateSetting('moduleSettings.regionGraph.showBotPlan', false, { persist: false });
+    });
+    await page.waitForTimeout(600);
+    const without = await sample();
+    await page.evaluate(async () => {
+        const { settings } = await window.__bp.mods();
+        await settings.clearOverride('moduleSettings.regionGraph.showBotPlan');
+    });
+    const delta = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    measurements[phone ? 'phone' : 'seedling'].pixelPin = {
+        node: pts.id, points: pts, withPlan, without,
+        delta: { centre: delta(withPlan.centre, without.centre), mid: delta(withPlan.mid, without.mid),
+            ring: Math.max(...withPlan.ring.map((p, i) => delta(p, without.ring[i]))) },
+    };
 }
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] });

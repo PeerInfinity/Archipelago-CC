@@ -53,14 +53,14 @@ separate event census in the repo: registration plus the module docs is how even
 
 | Class | On | Look |
 |---|---|---|
-| `bot-plan` | each region on the plan (incl. the bot's own) | magenta `#ff4dd2` underlay halo (padding 6, 0.5): it sits **outside** the node's border |
+| `bot-plan` | each region on the plan (incl. the bot's own) | magenta `#ff4dd2` **ring outside the node** (an `outline`: width 4, offset 2, 0.85). Nothing inside the node changes: a map-look cell's art stays clean |
 | `bot-plan` | each planned hop's edge | dashed magenta line, width 4, with a magenta halo (5 / 0.55) |
-| `bot-plan-goal` | the goal's region (location goal) / the goal exit's destination (known) / the region an unknown goal exit leaves | stronger halo (11 / 0.85), ` ◎` after the label |
+| `bot-plan-goal` | the goal's region (location goal) / the goal exit's destination (known) / the region an unknown goal exit leaves | thicker, opaque ring (width 7, offset 2), ` ◎` after the label |
 | `bot-plan-goal` | an exit goal's own edge (known destination) | width 5, halo 7 / 0.75 |
 | `bot-plan-unknown` | the region a `???` exit leaves | ` → ???` after the label; **nothing beyond it is marked** |
 
 **Beside Loop mode's path.** Both paths can be on screen together. A region on both keeps Loop's purple border and
-`(n)` count inside the magenta halo. An edge on both keeps Loop's **solid purple line** (`edge.in-path.bot-plan`
+`(n)` count inside the magenta ring. An edge on both keeps Loop's **solid purple line** (`edge.in-path.bot-plan`
 restores it), and the magenta halo runs round it. Outside Loop mode the purple path is the gameState path (the walk so
 far), and the magenta one is where the bot is going next. See
 [`loop-mode-both-paths-staged.png`](plan-path-shots/loop-mode-both-paths-staged.png) and
@@ -77,6 +77,24 @@ when the mark goes. Under the **map node look** (the new default, `merged` + "Re
 with a `text-opacity: 0` bypass. A marked map node shows the suffix alone (`→ ??? ◎`), with the look's 0 lifted while
 it is marked and restored on clear. The plan redraws after the map look on a rebuild and after a look change.
 
+**A ring OUTSIDE the node, never over the art** (archipelago-cc-23's fix before landing). The first tip marked nodes
+with an underlay halo. The map look draws the room art on a canvas UNDER Cytoscape's and makes the map node's body
+transparent, so the underlay was drawn over the art and tinted the whole cell. Node marks are now `outline` rings
+(Cytoscape 3.33.1), drawn outside the node's bounds only. The vitest pin holds that node marks carry no `underlay-*` or
+`background-*` property.
+**Pixel pin** (`plan-path-shots/measurements.json` → `seedling.pixelPin` / `phone.pixelPin`): real screenshots of the
+marked seedling_playthrough cell at the map look, with the plan drawn and with the toggle off.
+
+| point | Δ, desktop | Δ, 390 px phone |
+|---|---|---|
+| cell art, a quarter in from the corner | **0** (`[48,149,30]` both) | **0** |
+| bottom middle of the cell | **0** | **0** |
+| a 24-px strip across the cell's right edge (the control) | **210** | **210** |
+
+The art's pixels are untouched and the ring is there. (Sampling Cytoscape's own layer canvases in page read all-zero
+even on node borders, so the pin uses page screenshots.) The Adventure graph look still reads: see
+`adventure-part-way.png`.
+
 **The colour is measured, not assumed** (the planner's edit 2). The proposed amber `#f0932b` was checked against every
 `#rrggbb` used by the Region Graph, the Region Map and discovery styling (saturation > 0.3, lightness 0.2–0.85), by hue
 distance:
@@ -88,7 +106,7 @@ distance:
 | `#e84393` pink | 331° | `#a84444` inaccessible 29° |
 | **`#ff4dd2` magenta (chosen)** | 315° | the dim reds (`#a84444`, `#7a3030`, `#6b2e2e`) **45°**, and far lighter than them |
 
-Amber would sit on the gold "mixed" node as a halo of nearly the same hue. Magenta is at least 45° from every
+Amber would sit on the gold "mixed" node as a ring of nearly the same hue. Magenta is at least 45° from every
 colour in use, and 67° from Loop's purple `#6c5ce7`. The shots show it reading over the map-look cells (Seedling,
 desktop and phone) and over the plain graph.
 
@@ -157,7 +175,29 @@ Local: unbundled **PASSED 6.8–7.0 s**, bundled **PASSED 10.6 s**.
 
 ### CI at the tip
 
-Code tip **`dd69c72ec2`** (the report commit after it changes only `CC/docs/playback-bot/`).
+**Re-tip after the ring fix: code tip `f5d5e16376`** (the report commit after it changes only `CC/docs/playback-bot/`):
+
+- **JSUT** (run 46486247281): 1507 / 31145, 0 failed. This is the same +2 / +28 as below; the ring fix adds assertions
+  inside an existing row. **unittests** (46486247214): success.
+- **TT ×2**, every job success in both: run 46486244280 and run 46486330808. **playback-bot on the bundled boot**
+  (46486249434): success, 25 / 25. Unbundled playback-bot is in both TT runs: 25 / 25 each. Locally,
+  `playback-bot-plan-path-adventure` PASSED 6.9 s at this tip.
+- Spans (`check-batch-headroom.js`, every one HEADROOM OK), against main's last-3 medians:
+
+| batch | main median | tip samples | Δ |
+|---|---|---|---|
+| fast | 338.5 | **344.8 / 338.6** | +6.3 / +0.1 (all four tip samples, both tips: 359.4 / 346.8 / 344.8 / 338.6, median 345.8, +7.3) |
+| fast, bundled | 335.2 | 338.1 / 347.0 | +2.9 / +11.8 |
+| playback-bot | 238.9 | 220.1 / 223.3 | −18.8 / −15.6 |
+| playback-bot, bundled | — | 224.0 | — |
+| seedling-js (51-row roster: main d78 338.9) | 310.8 | 337.7 / 325.8 | −1.2 / −13.1 vs the same roster |
+
+- `test_region_graph_click_default` in-batch: fast **7.5 / 7.3 s**, fast-bundled 5.4 / 6.5 s (main's newest in-batch:
+  8.1 s; repeat=8 solo below: tip 4.0 vs main 4.4). `playback-bot-plan-path-adventure`: 6.2 s in all three runs.
+- origin/main has since moved to `ccb37d1543` (train 257, AN-MYST-2). `git merge-tree` of the tip onto it is **clean**.
+  The only file both sides touch is the substrates config, and it merges without conflict.
+
+**First tip, `dd69c72ec2`** (superseded by the re-tip; kept for the record):
 
 - **JSUT** (run 46478638815, every job green): suite **1507 files / 31145 tests, 0 failed**, slow battery 41 / 469. Main
   `d78f5780df` (run 46454161284) has 1505 / 31117, so **+2 files / +28 tests**, all mine, from the per-file diff of the
@@ -201,9 +241,9 @@ Code tip **`dd69c72ec2`** (the report commit after it changes only `CC/docs/play
 
 | Shot | What it shows |
 |---|---|
-| [adventure-part-way.png](plan-path-shots/adventure-part-way.png) | Adventure, discovery source, 21 steps in: the plan `Overworld → BlackCastle → ???` (goal: the untaken `BlackCastleVaultEntrance`). Overworld has the halo; BlackCastle has the strong halo and `→ ??? ◎`; the hop's edge keeps the walk's purple line inside the magenta halo. The grey `?` neighbours are the discovery placeholders: the vault is not marked |
+| [adventure-part-way.png](plan-path-shots/adventure-part-way.png) | Adventure, discovery source, 21 steps in: the plan `Overworld → BlackCastle → ???` (goal: the untaken `BlackCastleVaultEntrance`). Overworld has the ring; BlackCastle has the thick ring and `→ ??? ◎`; the hop's edge keeps the walk's purple line inside the magenta halo. The grey `?` neighbours are the discovery placeholders: the vault is not marked |
 | [adventure-after-stop.png](plan-path-shots/adventure-after-stop.png) | the same graph after Stop: no magenta left |
-| [seedling-first-goal.png](plan-path-shots/seedling-first-goal.png) | seedling_playthrough at the new defaults (merged, Region map cells), discovery source: the first real goal, an untaken exit of `level_0` to `???`. The halo reads over the map cell, and the cell shows `→ ??? ◎` |
+| [seedling-first-goal.png](plan-path-shots/seedling-first-goal.png) | seedling_playthrough at the new defaults (merged, Region map cells), discovery source: the first real goal, an untaken exit of `level_0` to `???`. The ring sits outside the map cell; the cell's art is untouched (the pixel pin below) and shows `→ ??? ◎` |
 | [phone-390-seedling.png](plan-path-shots/phone-390-seedling.png) | the same at 390 × 844 (`scrollWidth` 390 = `innerWidth`: no horizontal scroll) |
 | [loop-mode-both-paths-staged.png](plan-path-shots/loop-mode-both-paths-staged.png) | **STAGED.** Loop mode on, a 4-move Loops queue (purple), and a plan published on the bot's event (magenta) overlapping it on Overworld–BlackCastle. The real bot never draws both in Loop mode: discovery does not play Loop mode, and the Loop runner's plan IS the purple path. Measured: 3 purple edges, 1 shared edge with both classes |
 
