@@ -130,9 +130,9 @@ beforeEach(() => { gs.current = null; });
 const expectOnCorner = ({ dx, dy }) => { expect(Math.abs(dx)).toBeLessThan(1e-6); expect(Math.abs(dy)).toBeLessThan(1e-6); };
 
 describe('⛓ collapsible: the setting', () => {
-    it('appends `collapsible` with its label; the default stays `separate`', () => {
+    it('appends `collapsible` with its label; the default is `merged` (⚖ 2026-11-30T02:26:21.441Z)', () => {
         expect(G.SUB_REGION_VIEW_SCHEMA.enum).toEqual(['separate', 'nested', 'merged', 'collapsible']);
-        expect(G.SUB_REGION_VIEW_SCHEMA.default).toBe('separate');
+        expect(G.SUB_REGION_VIEW_SCHEMA.default).toBe('merged');
         expect(G.SUB_REGION_VIEW_LABELS.collapsible).toBe('Collapsible (click + to open)');
         expect(G.normaliseSubRegionView('collapsible')).toBe('collapsible');
     });

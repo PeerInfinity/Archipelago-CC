@@ -8,6 +8,10 @@
  * world — no sidecars, a mixed world, a substrate without the hook — gets null, and the runner plans exactly as
  * before.
  *
+ * An entry may also declare `loopBot.onStop()` (AN-MYST-2): the runner calls it when it stops while running, so a
+ * substrate that asked something of its game outside the queue (ActionNodes' glue asking the mystery page to solve a
+ * question) can end it. Optional; it changes no plan.
+ *
  * `planLoop(context)` returns `{kind, path, reason, lines, key}`: `kind` 'done' ends the run, 'unreachable' waits and
  * retries; any other kind is a loop whose `path` (gameState path entries) the runner writes as the queue, as it does
  * for its own plans. `lines` is the reasoning log.
@@ -19,7 +23,7 @@
  * @param {object|null} rulesJson
  * @param {string|number} playerId
  * @param {{get: (id: string) => object|undefined}} registry
- * @returns {{substrateId: string, planLoop: (context: object) => object}|null}
+ * @returns {{substrateId: string, planLoop: (context: object) => object, onStop?: () => void}|null}
  */
 export function substrateLoopPlannerOf(rulesJson, playerId, registry) {
     const p = String(playerId ?? '1');
@@ -41,6 +45,8 @@ export function substrateLoopPlannerOf(rulesJson, playerId, registry) {
         any = true;
     }
     if (!any) return null;
-    const planLoop = registry?.get?.(substrateId)?.loopBot?.planLoop;
-    return typeof planLoop === 'function' ? { substrateId, planLoop } : null;
+    const loopBot = registry?.get?.(substrateId)?.loopBot;
+    const planLoop = loopBot?.planLoop;
+    if (typeof planLoop !== 'function') return null;
+    return typeof loopBot.onStop === 'function' ? { substrateId, planLoop, onStop: loopBot.onStop } : { substrateId, planLoop };
 }

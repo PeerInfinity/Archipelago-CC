@@ -1,7 +1,8 @@
 /**
  * ⛓ THE NODE LOOK (region-graph-map-look; `nodeLook.js`, `mapLookLayer.js`). Through the panel's own builder on a
  * headless Cytoscape (`regionGraphElements.testkit.js`), over the FROZEN fixture presets (never a live preset digest):
- *   · the setting: its schema default is `graph`, the panel's schema registers it, an unknown value reads as `graph`;
+ *   · the setting: its schema default is `map` (⚖ 2026-11-30T02:26:21.441Z), the panel's schema registers it, an unknown
+ *     value reads as `map`;
  *     `map` takes effect only with subRegionView = merged;
  *   · `graph` IDENTITY: for every subRegionView value, with nodeLook `graph` (and with `map` in any view but merged)
  *     the element set AND every node's style bypass are exactly what the graph draws with no layer at all;
@@ -101,11 +102,13 @@ const layers = [];
 afterEach(() => { for (const l of layers.splice(0)) l.dispose(); });
 
 describe('⛓ the setting', () => {
-    it('defaults to "graph" from the schema only, and an unknown value reads as the default', () => {
-        expect(N.NODE_LOOK_SCHEMA.default).toBe('graph');
+    it('defaults to "map" from the schema only, and an unknown value reads as the default', () => {
+        // ⚖ 2026-11-30T02:26:21.441Z: "Region map cells" is the default Node look.
+        expect(N.NODE_LOOK_SCHEMA.default).toBe('map');
         expect([...N.NODE_LOOK_SCHEMA.enum]).toEqual(['graph', 'map']);
-        expect(N.normaliseNodeLook(undefined)).toBe('graph');
-        expect(N.normaliseNodeLook('cells')).toBe('graph');
+        expect(N.normaliseNodeLook(undefined)).toBe('map');
+        expect(N.normaliseNodeLook('cells')).toBe('map');
+        expect(N.normaliseNodeLook('graph')).toBe('graph');
         expect(N.normaliseNodeLook('map')).toBe('map');
         expect(N.NODE_LOOK_KEY).toBe('moduleSettings.regionGraph.nodeLook');
     });
@@ -126,7 +129,9 @@ describe('⛓ graph identity: the element set and the style bypasses are the no-
         for (const view of SUB_REGION_VIEW_SCHEMA.enum) {
             it(`${preset} · ${view}`, () => {
                 const base = capture(build(preset, { layer: false, subRegionView: view }).ui);
-                const looks = view === 'merged' ? [undefined, 'graph'] : [undefined, 'graph', 'map'];
+                // ⛓ region-graph-defaults-autolayout: in merged the default (undefined) is now `map`, which DOES draw the
+                // layer, so merged lists only `graph`, set by the row; every other view ignores the look, the default too.
+                const looks = view === 'merged' ? ['graph'] : [undefined, 'graph', 'map'];
                 for (const nodeLook of looks) {
                     const { ui, layer } = build(preset, { subRegionView: view, nodeLook });
                     layers.push(layer);

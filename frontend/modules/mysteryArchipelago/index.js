@@ -18,9 +18,12 @@ import {
 } from './mysteryPlaybackController.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 import { MysteryPanelUI } from './mysteryPanelUI.js';
-import { DEFAULT_PAGE_URL } from './mysteryPage.js';
+import { BOT_SOLVE_PACE_SETTING, BOT_SOLVE_PACES, DEFAULT_PAGE_URL } from './mysteryPage.js';
 import { MYSTERY_PANEL_COMPONENT_TYPE, MYSTERY_SUBSTRATE_ID, setPlaybackController, substrateRegistryEntry } from './mysterySubstrateLibrary.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import settingsManager from '../../app/core/settingsManager.js';
+
+
 
 // --- Module Info ---
 export const moduleInfo = {
@@ -47,6 +50,36 @@ function log(level, message, ...data) {
 }
 
 let logicInstance = null;
+/** The `botSolvePace` setting as last read (read at initialize and on every settings change; the default until then). */
+let botSolvePace = 'visible';
+async function refreshBotSolvePace() {
+  try {
+    const v = await settingsManager.getSetting(BOT_SOLVE_PACE_SETTING, 'visible');
+    botSolvePace = BOT_SOLVE_PACES.includes(v) ? v : 'visible';
+  } catch { /* no settings: keep the default */ }
+}
+
+/**
+ * ⛓ AN-MYST-2: ask the page to solve one question by name (the controller's `solveQuestion`), for a world whose case
+ * is not a `mystery` region — an ActionNodes world's Case region (actionNodesLibrary.js's loopBot glue). Without its
+ * own `instant`, the request takes the `botSolvePace` setting. false (with the controller's `lastRefusal`) when it
+ * cannot be asked, or when the bridge is not up.
+ */
+export function solveQuestion(request) {
+  if (!playbackController) return false;
+  const instant = typeof request?.instant === 'boolean' ? request.instant : botSolvePace === 'instant';
+  return playbackController.solveQuestion({ ...request, instant });
+}
+
+/** Is a question being solved (a request in flight, from either `walkTo` or `solveQuestion`)? */
+export function isSolving() {
+  return !!playbackController?.inFlight?.();
+}
+
+/** End the request in flight (and the one queued behind it): the page is told `{stop: true}` when it was asked. */
+export function stopSolving() {
+  playbackController?.stop();
+}
 let playbackController = null;
 let moduleEventBus = null;
 
@@ -132,7 +165,18 @@ export async function register(registrationApi) {
       default: DEFAULT_PAGE_URL,
       description: 'Address of the mystery clue game\'s page. The panel adds the case of the loaded world.',
     },
+    botSolvePace: {
+      type: 'string',
+      enum: [...BOT_SOLVE_PACES],
+      default: 'visible',
+      description: 'How the page solves a question the Playback Bot asks for in an ActionNodes world: "visible" with the page\'s cursor, captions and speed strip, or "instant" in one burst.',
+    },
   });
+  // AN-MYST-2: the Playback Bot's glue in an ActionNodes world asks the page for its questions by name.
+  registrationApi.registerPublicFunction?.(moduleId, 'solveQuestion', (request) => solveQuestion(request));
+  registrationApi.registerPublicFunction?.(moduleId, 'isSolving', () => isSolving());
+  registrationApi.registerPublicFunction?.(moduleId, 'stopSolving', () => stopSolving());
+  registrationApi.registerPublicFunction?.(moduleId, 'getBotSolvePace', () => botSolvePace);
 
   // Dispatcher: this module sends location checks upward
   registrationApi.registerDispatcherSender('user:locationCheck', 'bottom', 'first');
@@ -202,5 +246,7 @@ export async function initialize(mId, priorityIndex, initializationApi) {
     sourceModule: SOURCE_MODULE,
   });
   setPlaybackController(playbackController);
+  refreshBotSolvePace();
+  moduleEventBus.subscribe?.('settings:changed', () => { refreshBotSolvePace(); }, moduleId);
   log('info', 'Bridge initialized.');
 }

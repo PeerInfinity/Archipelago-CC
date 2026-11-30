@@ -52,12 +52,12 @@
  * No DOM. Every effect goes through the injected `env` (index.js wires the app's; the tests a fake).
  */
 
-import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana } from './actionModel.js';
+import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf } from './actionModel.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
-import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION } from './actionGraphCompiler.js';
+import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
 import { WAIT_ACTION, waitUnitsOf } from '../shared/procgen/loopCustomActions.js';
 
 /** The pool's name when the world names none (design §4). */
@@ -79,17 +79,33 @@ const amountPairs = (named, ix) => Object.entries(named ?? {})
     .filter(([id]) => ix.has(id))
     .map(([id, v]) => [ix.get(id), typeof v === 'number' ? v : v?.amount ?? 0]);
 
+/** Is this `playable_payload` the mystery Case region's (AN-MYST-2), not a node's? */
+export const isCasePayload = (payload) => payload?.kind === CASE_PAYLOAD_KIND;
+
+/**
+ * The model's mystery questions from the Case payload(s): each way's ITEM names mapped back to boon ids through the
+ * block's `boosts` (item name → `boon_id`), so the planner reads the shape `buildActionModel` gives it.
+ */
+function questionsOfCasePayloads(block, payloads) {
+    const boonOfItem = (item) => block.boosts?.[item]?.boon_id ?? item;
+    return Object.entries(payloads ?? {}).filter(([, c]) => isCasePayload(c)).flatMap(([region, c]) => (c.questions ?? []).map((q) => ({
+        id: q.question, name: q.location, location: q.location, goal: q.goal === true, story: c.story, regionId: region,
+        ways: (q.ways ?? []).map((w) => ({ boons: (w.items ?? []).map(boonOfItem), requires: [...(w.requires ?? [])] })),
+    })));
+}
+
 /**
  * The runtime model of a compiled world, in `buildActionModel`'s shape, from `action_nodes[p]` and the per-node
- * payloads. Throws when the block or a payload is unusable.
+ * payloads. Throws when the block or a payload is unusable. The Case region's payload (kind `case`, AN-MYST-2) is not
+ * a node: it gives the model its `questions` instead.
  * @param {object} block - `action_nodes[p]`
- * @param {object} payloads - node id → `playable_payload`
+ * @param {object} payloads - region name → `playable_payload`
  */
 export function runtimeModelOf(block, payloads) {
     if (!block || typeof block !== 'object') throw new Error('action_nodes: no block for this player');
     const statIds = Object.keys(block.stats ?? {});
     const resourceIds = Object.keys(block.resources ?? {});
-    const nodeIds = Object.keys(payloads ?? {});
+    const nodeIds = Object.keys(payloads ?? {}).filter((id) => !isCasePayload(payloads[id]));
     if (!nodeIds.includes(block.start)) throw new Error(`action_nodes: the start node '${block.start}' has no payload`);
     const statIx = new Map(statIds.map((id, i) => [id, i]));
     const resIx = new Map(resourceIds.map((id, i) => [id, i]));
@@ -150,6 +166,7 @@ export function runtimeModelOf(block, payloads) {
         startIndex: nodeIx.get(block.start),
         goalIndex: nodes.findIndex((n) => n.kind === 'goal'),
         loopMana: block.loop?.mana ?? 0,
+        ...questionsPartOf(questionsOfCasePayloads(block, payloads)),
     });
 }
 
@@ -233,7 +250,9 @@ export class ActionNodesRuntime {
         }
         this.unload();
         this.model = runtimeModelOf(block, payloads);
-        this.payloads = Object.freeze(payloads);
+        // The NODE payloads only: the Case region's (AN-MYST-2) is not a node, so no node card, state or perform
+        // reads it. Its questions are in `model.questions`.
+        this.payloads = Object.freeze(Object.fromEntries(Object.entries(payloads).filter(([, pl]) => !isCasePayload(pl))));
         this.playerId = p;
         this.historyKey = historyKeyOf(rulesJson, p, block);
         this._loadHistory();
