@@ -18,6 +18,7 @@
  */
 
 import { ActionNodesRuntime } from './actionNodesRuntime.js';
+import { questionReady } from './actionModel.js';
 import { planLiveLoop } from './actionLoopBot.js';
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { applyRegionXpCostEffect, levelFromXP } from '../shared/procgen/xpFormulas.js';
@@ -76,8 +77,24 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
     });
     runtime.loadWorld(rules, p);
     runtime.onSnapshot({ inventory: {}, checkedLocations: [] });
-    const goalLocation = runtime.model.nodes[runtime.model.goalIndex]?.location;
+    const model = runtime.model;
+    const goalLocation = model.goalIndex >= 0 ? model.nodes[model.goalIndex]?.location
+        : model.questions?.[model.goalQuestion]?.location;
     const won = () => checked.has(goalLocation) || (goalItem && inventory[goalItem] > 0);
+    // AN-MYST-2: the mystery page solves each question whose papers are held — as the page would, through its own
+    // check (the bridge's `reportedByGame`), which here is a check like any other.
+    const pageSolves = (row) => {
+        const byId = Object.fromEntries(model.boons.map((b) => [b.id, inventory[b.name] ?? 0]));
+        const solved = new Set((model.questions ?? []).filter((q) => checked.has(q.location)).map((q) => q.id));
+        for (const q of model.questions ?? []) {
+            if (solved.has(q.id) || !questionReady(q, byId, solved)) continue;
+            checked.add(q.location);
+            const item = itemAt[q.location];
+            if (item) inventory[item] = (inventory[item] ?? 0) + 1;
+            row?.checks.push(q.location);
+            runtime.onSnapshot({ inventory: { ...inventory }, checkedLocations: [...checked] });
+        }
+    };
 
     const loops = [];
     for (let loop = 1; loop <= maxLoops && !won(); loop += 1) {
@@ -94,7 +111,8 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
             acts: [], checks: [], received: [], attempt: null, manaLeft: 0, replans: 0,
         };
         loops.push(row);
-        if (plan.kind === 'done') break;
+        pageSolves(row);
+        if (plan.kind === 'done' || won()) break;
         const before = { ...inventory };
         let at = null;
         // ⛓ AN-3b: the runner's continuation. When a plan's path has run out with mana left and an item arrived during
@@ -131,6 +149,7 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
                 }
                 row.acts.push(node.name);
                 if (r.checkSent) row.checks.push(r.checkSent);
+                pageSolves(row);
                 if (won()) { stopped = true; break; }
             }
             if (stopped || mana <= EPSILON || JSON.stringify(inventory) === planned) break;

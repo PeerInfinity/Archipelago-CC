@@ -35,3 +35,5 @@ In loop mode the office counts only while the Loops queue is parked on it for yo
 ## Setting
 
 **Page address** (`moduleSettings.mysteryArchipelago.pageUrl`): where the game's page is. The default is the app's own copy, `./modules/mystery-clue-game/index.html`. The panel adds the case of the loaded world to it. The game is also published at `https://peerinfinity.github.io/mystery-clue-game/`; that page follows the game's newest version, so it may refuse a world this app's copy accepts.
+
+**Bot solve pace** (`moduleSettings.mysteryArchipelago.botSolvePace`): how the page's careful reader plays a question the Playback Bot asks for in an ActionNodes world whose goal is the case's question (The Same Monday). `visible` (the default) shows its cursor, captions and speed strip; `instant` solves it in one burst.
