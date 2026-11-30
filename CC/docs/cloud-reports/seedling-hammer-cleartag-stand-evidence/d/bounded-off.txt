@@ -1,2 +1,0 @@
- Test Files  38 passed (38)
-      Tests  754 passed | 5 skipped (759)
