@@ -459,6 +459,17 @@ export function mountJsRuntimePage(win = window) {
         get machines() { return graphics.machines ? { ...graphics.machines, ops: graphics.machines.ops.map((o) => ({ ...o })) } : null; },
         /** ⛓ G10 — the last paint's bosses. */
         get bosses() { return graphics.bosses ? { ...graphics.bosses, ops: graphics.bosses.ops.map((o) => ({ ...o })) } : null; },
+        /**
+         * ⛓ seedling-js-hud-fixed — the last paint's hearts (`seedling:hud/heart`) in the paint's room pixels, with the
+         * view and the canvas they were painted through. A copy.
+         */
+        get hud() {
+            const lp = graphics.lastPaint;
+            if (!lp) return null;
+            const hearts = lp.ops.filter((o) => o?.key === 'seedling:hud/heart' && o.sheetRef);
+            return { view: { ...lp.view }, canvas: { width: canvas.width, height: canvas.height },
+                hearts: hearts.map((o) => ({ dx: o.dx, dy: o.dy, sw: o.sw, sh: o.sh, pivotX: o.pivotX, pivotY: o.pivotY, scaleX: o.scaleX ?? 1, scaleY: o.scaleY ?? 1 })) };
+        },
         get effects() { return graphics.effects ? { ...graphics.effects, ops: graphics.effects.ops.map((o) => ({ ...o })), screen: graphics.effects.screen.map((o) => ({ ...o })) } : null; },
         /** ⛓ G4 — how many dead frames the fade hold has shown (the wall clock waited; the run did not tick). */
         get held() { return graphics.held; },
@@ -836,7 +847,8 @@ export function mountJsRuntimePage(win = window) {
         const roomMode = graphics.camera !== 'follow';
         const cam = roomMode ? cameraView('follow', world, state, runtime.run) : view;
         // ⛓ seedling-js-inventory-menu: the V menu (`Inventory.render`), in `screenOps`' own slot of `Game.render()`'s order
-        const overlays = fv ? screenOps(fv, art, { skin: graphics.effectSkin, cam, fitTo: roomMode ? world.world : null,
+        // ⚖ seedling-js-hud-fixed (user, 2026-11-30): in room mode the hearts stay at the CANVAS's top right (`hudTo`)
+        const overlays = fv ? screenOps(fv, art, { skin: graphics.effectSkin, cam, fitTo: roomMode ? world.world : null, hudTo: roomMode ? world.world : null,
             inventory: inventoryView(runtime.run, runtime.inventoryMenu) }) : [];
         graphics.effects = fv
             ? { explosions: graphics.effectSkin.explosions.length, slashes: graphics.effectSkin.slashes.length, droplets: graphics.effectSkin.droplets.length,

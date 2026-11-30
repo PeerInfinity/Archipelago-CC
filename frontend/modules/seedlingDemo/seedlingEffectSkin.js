@@ -17,7 +17,10 @@
  *     `screenOps(view, art, { skin, cam, font })` — PURE: the screen-anchored
  *     overlays, in `Game.render()`'s order (`Game.as:1071-1083`): `talk()`, the
  *     cover (`newCoverDraw`), `drawHealth()`, `cover()` (the black fade). ⚖ In
- *     room mode they are drawn over the MODEL's camera rect (user, 2026-10-21).
+ *     room mode they are drawn over the MODEL's camera rect (user, 2026-10-21),
+ *     ⚖ EXCEPT the hearts, which stay at the CANVAS's top right (user,
+ *     2026-11-30: "I don't want the health meter to move along with the
+ *     player"): `hudTo`, `hudRect`.
  *
  * ⛔⛔ THE GETTERS. Every member read here is a ledger copy or a state copy:
  * `bossBlasts`, `bombEvents`, `chaserKills`, `spinnerPressKills`, `playerHits`,
@@ -670,9 +673,29 @@ function talkOps(view, art, cam, font, R) {
  * and the black fade (`cover()`). `cam` is the camera rect's top-left in room
  * pixels (⚖ the model's camera in room mode too).
  */
-export function screenOps(view, art, { skin, cam, font = resolveFont(art), rules = EFFECT_RULES, fitTo = null, inventory = null } = {}) {
-    const ops = screenOpsAt(view, art, { skin, cam, font, rules, inventory });
-    return fitTo && cam ? fitOverlayOps(ops, cam, overlayRect(cam, fitTo)) : ops;
+export function screenOps(view, art, { skin, cam, font = resolveFont(art), rules = EFFECT_RULES, fitTo = null, inventory = null, hudTo = null } = {}) {
+    // ⚖ seedling-js-hud-fixed (user, 2026-11-30): with `hudTo` (the room, in room mode) the hearts are drawn on a
+    // screen whose top right is the CANVAS's top right, not the model camera's: they do not move with the player.
+    const hudCam = hudTo && cam ? { x: hudTo.width - SCREEN, y: 0 } : cam;
+    const parts = screenOpsAt(view, art, { skin, cam, hudCam, font, rules, inventory });
+    if (!parts) return [];
+    if (!fitTo && !hudTo) return [...parts.before, ...parts.hearts, ...parts.after];
+    const camRect = overlayRect(cam, fitTo ?? hudTo);
+    const f = (ops) => (fitTo ? fitOverlayOps(ops, cam, camRect) : ops);
+    const hearts = hudTo ? fitOverlayOps(parts.hearts, hudCam, hudRect(camRect, hudTo)) : f(parts.hearts);
+    return [...f(parts.before), ...hearts, ...f(parts.after)];
+}
+
+/**
+ * ⚖ seedling-js-hud-fixed: the rect the hearts' 160 × 160 screen is fitted into in room mode — the overlays' own
+ * scale (`overlayRect`'s min(w, h) / 160, so a heart is the size the other overlays are), pinned to the room's
+ * (the canvas's) TOP RIGHT, as `drawHealth` pins it to `FP.screen`'s (`Game.as:1544`). A room 160 px or wider on
+ * both axes gives the screen `{ x: width − 160, y: 0 }` itself, so the hearts are `drawHealth`'s offsets from
+ * the canvas's top right, op for op.
+ */
+export function hudRect(camRect, room) {
+    const k = Math.min(camRect.w, camRect.h) / SCREEN;
+    return { x: room.width - SCREEN * k, y: 0, w: SCREEN * k, h: SCREEN * k };
 }
 
 /**
@@ -709,8 +732,8 @@ export function fitOverlayOps(ops, cam, rect) {
     });
 }
 
-function screenOpsAt(view, art, { skin, cam, font, rules, inventory = null }) {
-    if (!view || !skin || !cam) return [];
+function screenOpsAt(view, art, { skin, cam, hudCam = cam, font, rules, inventory = null }) {
+    if (!view || !skin || !cam) return null;
     const R = rules === EFFECT_RULES ? rules : { ...EFFECT_RULES, ...rules };
     const ops = [...talkOps(view, art, cam, font, R)];
     const full = (colour, alpha) => ({ rect: { x: cam.x, y: cam.y, w: SCREEN, h: SCREEN, right: cam.x + SCREEN, bottom: cam.y + SCREEN }, colour, alpha, layer: 0 });
@@ -724,17 +747,18 @@ function screenOpsAt(view, art, { skin, cam, font, rules, inventory = null }) {
     // `drawHealth` (`Game.as:1537-1546`): heart i at (160 − 12 − (i % 2)·11, int(i / 2)·11), frame int(i > healthc).
     const { hits, hitsMax } = skin.hearts;
     const healthc = hitsMax - hits - 1;
+    const hearts = [];
     for (let i = 0; i < hitsMax; i += 1) {
-        const at = { x: cam.x + SCREEN - HEART.w - (i % HEART.cols) * (HEART.w - 1), y: cam.y + Math.trunc(i / 2) * (HEART.h - 1) };
+        const at = { x: hudCam.x + SCREEN - HEART.w - (i % HEART.cols) * (HEART.w - 1), y: hudCam.y + Math.trunc(i / 2) * (HEART.h - 1) };
         const frame = i > healthc ? 1 : 0;
         const fallback = { rect: { x: at.x, y: at.y, w: HEART.w, h: HEART.h, right: at.x + HEART.w, bottom: at.y + HEART.h },
             colour: frame ? '#402020' : ENEMY_COLOUR, alpha: 1, layer: 0 };
-        ops.push(art?.has(KEYS.heart) ? spriteOp(art, KEYS.heart, frame, at, { layer: 0, fallback }) : fallback);
+        hearts.push(art?.has(KEYS.heart) ? spriteOp(art, KEYS.heart, frame, at, { layer: 0, fallback }) : fallback);
     }
     // A swapped (or booted) world whose dead frames are still owed has not rendered yet: `new Game` sets `blackCover = 1`.
     const cover = skin.fadeQueue?.length && !skin.cover ? 1 : skin.cover;
-    if (cover > 0) ops.push(full('#000000', cover));
-    return ops.filter(Boolean);
+    const after = cover > 0 ? [full('#000000', cover)] : [];
+    return { before: ops.filter(Boolean), hearts: hearts.filter(Boolean), after };
 }
 
 /** One op as a golden line: `formatOp`'s shape plus the overlay fields (an alpha on a rect, a glyph code). */

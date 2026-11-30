@@ -21,12 +21,12 @@ const WASM_README = 'https://github.com/PeerInfinity/seedling-wasm#readme';
 const RECOMPILER = { panel: 'swfRecompilerPanel' };
 // The whole-game walk instrument's ?measurePlaythroughSeed=<n> plays another committed-or-local seed (inert when unset).
 const MEASURE_SEED = (() => { try { return Number(new URLSearchParams(globalThis.location?.search ?? '').get('measurePlaythroughSeed')) || null; } catch { return null; } })();
-const PLAYTHROUGH = Object.freeze({ game: 'seedling_playthrough', seed: MEASURE_SEED ?? 1, title: 'Seedling Playthrough' });
+export const PLAYTHROUGH = Object.freeze({ game: 'seedling_playthrough', seed: MEASURE_SEED ?? 1, title: 'Seedling Playthrough' });
 const botStatus = { ...BOT, selector: '.playback-bot .playback-bot-status' };
 const botButton = (name) => ({ ...BOT, selector: `.playback-bot .playback-control-bar-button-${name}` });
 
 const seedling = (t) => Object.freeze({ track: 'seedling', status: 'in-progress', doc: null, outro: null, ...t });
-const loadPlaythrough = (id) => loadPresetWorld(id, PLAYTHROUGH.game, PLAYTHROUGH.seed, `${PLAYTHROUGH.title} — the whole map as a world`);
+export const loadPlaythrough = (id) => loadPresetWorld(id, PLAYTHROUGH.game, PLAYTHROUGH.seed, `${PLAYTHROUGH.title} — the whole map as a world`);
 
 // ── S1: recompile the SWF in the browser ─────────────────────────────────
 
@@ -55,7 +55,7 @@ export const SEEDLING_RECOMPILE = seedling({
     status: 'ready',
     doc: 'docs/json/user/tutorials/seedling-recompile.md',
     intro: [
-        { prose: '*Seedling* is a Flash game. Flash is gone from browsers, so this project **recompiles** the game: SWFRecomp turns its SWF into C, and the C into WebAssembly, which any browser runs. The builds the app uses are prebuilt (see the [seedling-wasm README](' + WASM_README + ')); this tutorial does the recompile itself, in the browser, with the same SWFRecomp commit that built them.' },
+        { prose: '*Seedling* is a Flash game. Flash is gone from browsers, so this project **recompiles** the game: SWFRecomp turns its SWF into C, and the C into WebAssembly, which any browser runs. The builds the app uses are prebuilt (see the [seedling-wasm README](' + WASM_README + ')); this tutorial does the recompile itself, in the browser, with SWFRecomp\'s in-browser recompiler, whose release names the SWFRecomp commit it was built from.' },
         { prose: 'It starts with a **small** SWF, a one-frame test that draws four shapes and prints what it drew, so the whole pipeline takes about half a minute. Seedling itself is the optional last step: the same buttons, but minutes rather than seconds.' },
         { prose: 'The compile runs **clang** in your browser. The first time, it downloads the compiler package (about 110 MB, from cdn.wasmer.io); the browser keeps it after that. It needs a recent Chrome or Edge with WebGPU.' },
     ],

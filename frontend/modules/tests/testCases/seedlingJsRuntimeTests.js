@@ -799,6 +799,110 @@ registerTest({
 });
 
 /**
+ * ⚖ seedling-js-hud-fixed (user, 2026-11-30): "In Seedling, in JS mode, when the camera is set to "room", I don't want
+ * the health meter to move along with the player. I want it to stay in the top right of the canvas."
+ *
+ * The JS page mounted STANDALONE in this row's own iframe (`jsRuntime.html?graphics=seedling&camera=room`) and driven
+ * through its own `__swfBridge` to `Game(12, 160, 256)` — L12, 640 × 960, wide and tall enough that the model's
+ * follow camera scrolls. The row holds ArrowRight until the model's camera has moved ≥ 40 px, reading the hearts of
+ * every paint on the way: each paint's hearts are the SAME canvas boxes, and heart 0's top right is the room
+ * picture's top right on the canvas (`drawHealth`, `Game.as:1544`: 12 px from the screen's right, y 0). Before this
+ * slice the hearts rode the camera's screen and the row fails on the first paint after the camera moves. No panel,
+ * preset or AP state is touched; the iframe is removed however the row ends.
+ */
+export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
+    const frame = document.createElement('iframe');
+    // Visible (a display:none frame gets no animation frames, and the page paints only in rAF), but out of the way.
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '160px', height: '160px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    const errors = [];
+    try {
+        frame.src = './modules/seedlingDemo/jsRuntime.html?graphics=seedling&camera=room';
+        document.body.appendChild(frame);
+        const win = await tc.pollForValue(() => {
+            const w = frame.contentWindow;
+            return w?.__runtimeReady && w.__seedlingJsRuntime?.vanilla && w.__seedlingJsGraphics?.status === 'ready' ? w : null;
+        }, 'the standalone JS page loaded the vanilla map and the seedling pack stack', 20000, 200);
+        tc.reportCondition('the standalone page is up with its pack', !!win);
+        if (!win) return tc.getOverallResult();
+        const origError = win.console.error.bind(win.console);
+        win.console.error = (...a) => { errors.push(a.map(String).join(' ')); origError(...a); };
+        win.addEventListener('error', (e) => errors.push(`uncaught: ${e.message}`));
+        const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
+        win.__swfBridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
+        win.__swfBridge.queueItems([{ class: 'game', property: 'menu', value: false },
+            { invocation: 'new_instance', className: 'Game', args: [12, 160, 256] }]);
+        const g = win.__seedlingJsGraphics;
+        const rt = win.__seedlingJsRuntime;
+        // The hearts of the last paint (`g.hud`), as canvas boxes (`paintOps`' own mapping: the view scaled to fit, centred).
+        const heartsOnCanvas = () => {
+            const hud = g.hud;
+            if (!hud?.hearts.length || rt.run?.level !== 12) return null;
+            const v = hud.view;
+            const scale = Math.min(hud.canvas.width / v.w, hud.canvas.height / v.h);
+            const offX = Math.round((hud.canvas.width - v.w * scale) / 2);
+            const offY = Math.round((hud.canvas.height - v.h * scale) / 2);
+            const X = (x) => offX + Math.round((x - v.x) * scale);
+            const Y = (y) => offY + Math.round((y - v.y) * scale);
+            const boxes = hud.hearts.map((o) => {
+                const x = o.dx + o.pivotX - o.pivotX * o.scaleX;
+                const y = o.dy + o.pivotY - o.pivotY * o.scaleY;
+                return [X(x), Y(y), X(x + o.sw * o.scaleX), Y(y + o.sh * o.scaleY)];
+            });
+            return { key: JSON.stringify(boxes), boxes, roomRight: X(v.x + v.w), roomTop: Y(v.y), view: v };
+        };
+        const first = await tc.pollForValue(() => (g.camera === 'room' && rt.run?.cameraNow?.cam ? heartsOnCanvas() : null),
+            'the page painted L12 in room mode with the hearts', 15000, 100);
+        tc.reportCondition('the room-mode paint drew the hearts', !!first);
+        if (!first) {
+            tc.log(`no hearts: camera ${g.camera}, level ${rt.run?.level}, cameraNow ${JSON.stringify(rt.run?.cameraNow ?? null)}, `
+                + `hud ${JSON.stringify(g.hud)}, effects.screen ${JSON.stringify((g.effects?.screen ?? []).map((o) => o.key).filter(Boolean))}`, 'error');
+            return tc.getOverallResult();
+        }
+        tc.log(`hearts (canvas px): ${first.key}; room on canvas: right ${first.roomRight}, top ${first.roomTop}; view ${JSON.stringify(first.view)}`);
+        tc.assertEqual('the view is the whole room (camera = room)', '0,0,640,960', [first.view.x, first.view.y, first.view.w, first.view.h].join(','));
+        tc.assertEqual('heart 0\'s top right is the room picture\'s top right on the canvas', `${first.roomRight},${first.roomTop}`,
+            `${first.boxes[0][2]},${first.boxes[0][1]}`);
+        const cam0 = { ...rt.run.cameraNow.cam };
+        const x0 = rt.run.state?.x ?? null;
+        const seen = new Set([first.key]);
+        let paints = 0;
+        let lastFrame = g.frames;
+        const moved = await holdKeyUntil(win, 'ArrowRight', () => {
+            if (g.frames !== lastFrame) {
+                lastFrame = g.frames;
+                const h = heartsOnCanvas();
+                if (h) { seen.add(h.key); paints += 1; }
+            }
+            return Math.abs((rt.run?.cameraNow?.cam?.x ?? cam0.x) - cam0.x) >= 40;
+        }, 10000);
+        const cam1 = rt.run.cameraNow?.cam ?? null;
+        tc.log(`model camera ${JSON.stringify(cam0)} → ${JSON.stringify(cam1)}; player x ${x0} → ${rt.run.state?.x}; ${paints} paints read; distinct heart layouts: ${[...seen].join(' | ')}`);
+        tc.assertEqual('the player walked far enough that the model\'s follow camera moved ≥ 40 px', true, moved);
+        tc.assertEqual('several paints were read while it moved', true, paints >= 5);
+        tc.assertEqual('⚖ the hearts stayed put on the canvas through every paint (one layout)', 1, seen.size);
+        tc.assertEqual('every sheet decoded (none fell back to rectangles)', '[]', JSON.stringify(g.failedSheets));
+        tc.assertEqual('no console error on the page', '[]', JSON.stringify(errors));
+        tc.assertEqual('the run is in level 12 and did not halt', '12/null', `${rt.run?.level}/${rt.halted ? rt.halted.message : null}`);
+    } finally {
+        frame.remove();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-hud-fixed-in-room-mode',
+    name: 'Seedling JS runtime: in room mode the health meter stays at the canvas\'s top right',
+    description: 'Mounts jsRuntime.html?graphics=seedling&camera=room standalone in its own iframe, drives it to level 12 '
+        + '(640 × 960) through its own __swfBridge and holds ArrowRight until the model\'s follow camera has moved 40 px: '
+        + 'every paint draws the hearts at the same canvas boxes, heart 0 hugging the room picture\'s top right (⚖ the user, '
+        + '2026-11-30). Touches no panel, preset or AP state; the iframe is removed however it ends.',
+    testFunction: seedlingJsRuntimeHudFixedInRoomMode,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
  * ⛓ GRAPHICS G3c — the puzzlements' sibling row, G3b's shape one module over: the JS page mounted STANDALONE in this
  * row's own iframe and driven through its own `__swfBridge` to `Game(61, 104, 144)` — level 61's two red spinning
  * axes, the player standing where neither blade reaches (measured: no hit, no death in 600 ticks). No panel, preset
@@ -5925,6 +6029,11 @@ const heldSetPlaysOwnRooms = (runtime) => async (tc) => {
             tc.reportCondition('[js] the JS page\'s mounted room 10 has the tree', hasHeldTree(rt?.mounted?.records?.get(10)));
         }
         tc.assertEqual(`[${runtime}] Edit ▸ is offered (a held set)`, '', panel.editRoomButton?.style.display ?? null);
+        // ⛓ document library B5 (js-23 (3)): a BUNDLE's body has no library version → the game holds it in the front only
+        const hold = await tc.pollForValue(() => (panel._levelSetHoldState && panel._levelSetHoldState.library !== 'pending'
+            ? panel._levelSetHoldState : null), `[${runtime}] the game's level-set hold settled`, 10000, 100);
+        tc.assertEqual(`[${runtime}] B5: the bundle's set is held in the FRONT only (no library version names it)`,
+            'held/front-only', `${hold?.front ?? null}/${hold?.library ?? null}`);
     } catch (e) {
         tc.reportCondition(`[${runtime}] the held-set row ran without throwing: ${e.message}`, false);
     } finally {
@@ -6000,3 +6109,121 @@ for (const [id, fn, rt, what] of [
         enabled: false, // off by default — runs only in the test-substrates mode
     });
 }
+
+// ── seedling-p4h-beside: THE p4h CANDIDATE, SMOKED BESIDE THE DEFAULT ─────────────────────────────────────────────
+
+/**
+ * ⛓ seedling-p4h-beside (P1, ⚖ Robert 2026-11-22) — the p4h build is pinned as a non-default `candidate`; p4g stays
+ * the default, and every row that runs by default runs on p4g. This ONE row drives the candidate: its standalone page
+ * boots, `botStatus` reads, `botActivators()` answers its shape, and ONE committed tape outside L57/L112 (the boss
+ * draws are p4h's only gameplay change) drains IDENTICALLY on p4h and on the manifest's default.
+ *
+ * ⛓ THIS LINE IS THE PIN (`check-seedling-wasm-pins.mjs`: a build is pinned iff a tracked file names it). The A/B
+ * partner is not named: it is the manifest's `role: "default"` entry, read at run time.
+ */
+const P4H_CANDIDATE_PAGE = './modules/flashPanel/wasm/seedling_bot_ap_p4h/game.html';
+const P4H_CANDIDATE_BUILD = P4H_CANDIDATE_PAGE.split('/').at(-2);
+const P4H_SMOKE_TAPE = './modules/seedlingDemo/fixtures/tapes/r9-l6-sword-dash-hit.json';
+
+/** One standalone wasm page: boot it, ▶ Start, run `tapeText`, and return what it read. The frame is removed after. */
+async function runTapeOnWasmBuild(tc, build, tapeText, { readActivators = false } = {}) {
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '480px', height: '480px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    frame.src = `./modules/flashPanel/wasm/${build}/game.html`;
+    document.body.appendChild(frame);
+    try {
+        const win = await tc.pollForValue(() => {
+            try { return frame.contentWindow?.__runtimeReady ? frame.contentWindow : null; } catch { return null; }
+        }, `[${build}] the page's wasm runtime is up`, 120000, 250);
+        if (!win) return null;
+        win.document.getElementById('btn-start')?.click();
+        const g = await tc.pollForValue(() => {
+            const game = win.__swfBridge?.game;
+            return game && typeof game.botStatus === 'function' && typeof game.botLoadTape === 'function' ? game : null;
+        }, `[${build}] ▶ Start: the Bot callbacks appear`, 60000, 250);
+        if (!g) return null;
+        const parse = (v) => { try { return JSON.parse(v); } catch { return null; } };
+        const status0 = parse(g.botStatus());
+        const activators = readActivators && typeof g.botActivators === 'function' ? parse(g.botActivators()) : null;
+        const loaded = g.botLoadTape(tapeText);
+        const started = g.botStart();
+        const end = await tc.pollForValue(() => {
+            const st = parse(g.botStatus());
+            return st && (st.finished || (st.error ?? '') !== '') ? st : null;
+        }, `[${build}] the tape ran to its end`, 60000, 100);
+        // ⛓ The LATCHED end-of-tape clock (`seam["save.time"]`, written in the finish block), never the live `game_time`.
+        const latchedTime = typeof g.botSeam === 'function' ? (parse(g.botSeam())?.seam?.['save.time'] ?? null) : null;
+        const drain = typeof g.botDrain === 'function' ? g.botDrain() : null;
+        return { status0, activators, loaded, started, end, drain, latchedTime,
+            hasActivators: typeof g.botActivators === 'function' };
+    } finally {
+        frame.remove();
+    }
+}
+
+async function seedlingWasmP4hCandidateSmoke(tc) {
+    const t0 = performance.now();
+    const manifest = await (await fetch('./modules/flashPanel/wasm/builds.json', { cache: 'no-store' })).json();
+    const candidate = manifest.builds.find((b) => b.name === P4H_CANDIDATE_BUILD) ?? null;
+    const def = manifest.builds.find((b) => b.role === 'default') ?? null;
+    tc.assertEqual('the manifest pins the p4h build as a non-default candidate', 'candidate', candidate?.role ?? null);
+    tc.assertEqual('the default is another build (p4g stays the default)', true, !!def && def.name !== P4H_CANDIDATE_BUILD);
+    if (!candidate || !def) return tc.getOverallResult();
+    const tapeText = await (await fetch(P4H_SMOKE_TAPE, { cache: 'no-store' })).text();
+    const tape = JSON.parse(tapeText);
+    tc.assertEqual('the A/B tape stays out of L57/L112 (the boss draws)', true, ![57, 112].includes(tape.boot.level));
+
+    const h = await runTapeOnWasmBuild(tc, P4H_CANDIDATE_BUILD, tapeText, { readActivators: true });
+    tc.reportCondition(`[${P4H_CANDIDATE_BUILD}] boots and runs a tape`, !!h);
+    if (!h) return tc.getOverallResult();
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] botStatus reads (a level and a tick)`, true,
+        Number.isInteger(h.status0?.level) && Number.isInteger(h.status0?.tick));
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] botActivators() answers {tick, activators: [], chests: []}`, 'true/true/true',
+        `${Number.isInteger(h.activators?.tick)}/${Array.isArray(h.activators?.activators)}/${Array.isArray(h.activators?.chests)}`);
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] the tape loaded and started`, 'ok/ok', `${h.loaded}/${h.started}`);
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] the tape finished with no error`, 'true/', `${h.end?.finished}/${h.end?.error ?? ''}`);
+
+    const g = await runTapeOnWasmBuild(tc, def.name, tapeText);
+    tc.reportCondition(`[${def.name}] boots and runs the same tape`, !!g);
+    if (!g) return tc.getOverallResult();
+    tc.assertEqual(`[${def.name}] (the default) declares no botActivators`, false, g.hasActivators);
+    tc.assertEqual(`[${def.name}] the tape finished with no error`, 'true/', `${g.end?.finished}/${g.end?.error ?? ''}`);
+    const same = typeof h.drain === 'string' && h.drain.length > 0 && h.drain === g.drain;
+    if (!same) {
+        tc.log(`A/B drains differ: ${P4H_CANDIDATE_BUILD} ${h.drain?.length ?? null} chars, ${def.name} ${g.drain?.length ?? null}; `
+            + `p4h ${String(h.drain).slice(0, 300)} … default ${String(g.drain).slice(0, 300)}`, 'error');
+    }
+    tc.assertEqual(`A/B: ${tape.name} (L${tape.boot.level}, ${tape.tick_count} ticks) drains IDENTICALLY on ${P4H_CANDIDATE_BUILD} and ${def.name}`,
+        true, same);
+    const pick = (st) => JSON.stringify([st?.level, st?.x, st?.y, st?.hits, st?.tick]);
+    tc.assertEqual('A/B: the end status agrees (level, x, y, hits, tick)', pick(g.end), pick(h.end));
+    // ⛔ The CLOCK is compared as the ELAPSED TAPE clock: the latched end-of-tape `seam["save.time"]` minus
+    // `botStatus().arm.armed_at` (`Game.time` on the frame the tape armed, Bot.as:1916). `botStatus.game_time` is
+    // live after `finished` (measured 4844 vs 4845); and the ABSOLUTE latched value includes the frames the page
+    // ran before the tape armed, which follow wall time — measured 4844 (p4g) vs 4843 (p4h) under load 4.4 with
+    // drains and end status identical (TT 45082790472, js-22). The difference is the build property; the
+    // absolute values are printed only.
+    const elapsed = (r) => {
+        const at = r.end?.arm?.armed_at;
+        return Number.isFinite(r.latchedTime) && Number.isFinite(at) && at >= 0 ? r.latchedTime - at : null;
+    };
+    tc.assertEqual('A/B: the ELAPSED tape clock seam["save.time"] − arm.armed_at agrees (a number on both builds)',
+        `true/${elapsed(g)}`, `${Number.isFinite(elapsed(h))}/${elapsed(h)}`);
+    tc.log(`tape clock: ${P4H_CANDIDATE_BUILD} save.time ${h.latchedTime} − armed_at ${h.end?.arm?.armed_at} = ${elapsed(h)}; `
+        + `${def.name} save.time ${g.latchedTime} − armed_at ${g.end?.arm?.armed_at} = ${elapsed(g)}`);
+    tc.log(`p4h candidate smoke: ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-wasm-runtime-p4h-candidate-smoke',
+    name: 'Seedling wasm: the p4h candidate boots, reads, answers botActivators, and drains a tape as the default does',
+    description: 'seedling-p4h-beside: the candidate build seedling_bot_ap_p4h (pinned beside the default p4g) on its '
+        + 'standalone page — ▶ Start, botStatus parses, botActivators() answers {tick, activators, chests}; then one '
+        + 'committed tape outside L57/L112 (r9-l6-sword-dash-hit) runs on it and on the manifest\'s default, and the two '
+        + 'botDrain streams are byte-identical.',
+    testFunction: seedlingWasmP4hCandidateSmoke,
+    category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-candidate-smoke'),
+    enabled: false, // off by default — runs only in the test-substrates mode
+});

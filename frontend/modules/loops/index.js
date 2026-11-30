@@ -104,6 +104,8 @@ function log(level, message, ...data) {
 // and stale costs used to survive a switch to a preset WITHOUT
 // loop_costs (and re-trigger the loop-mode auto-enable there).
 let _freshInMemoryCostLoad = false;
+// ⛓ sdc-tidy-4 item 9 — the loaded slot's loop_costs block of this cycle's in-memory document (null: none).
+let _inMemoryLoopCosts = null;
 // Bumped by every in-memory load (files:jsonLoaded). handleRulesLoaded awaits
 // a fetch for a rules file with a real path; a newer load that arrives during
 // that await makes the waiting handler STALE: it must not consume the newer
@@ -129,9 +131,11 @@ function handleFilesJsonLoaded(eventData) {
   if (embedded) {
     _costDataManager.applyEmbeddedLoopCosts(embedded, sourceName);
     _freshInMemoryCostLoad = true;
+    _inMemoryLoopCosts = embedded;
   } else {
     _costDataManager.clear();
     _freshInMemoryCostLoad = false;
+    _inMemoryLoopCosts = null;
   }
 }
 
@@ -156,12 +160,14 @@ async function handleRulesLoaded(eventData) {
     let loadedNow = false;
     const generation = _loadGeneration;
     const isCurrent = () => generation === _loadGeneration;
-    if (typeof rulesPath === 'string' && rulesPath.length > 0) {
-      try {
-        loadedNow = await _costDataManager.tryLoadEmbedded(rulesPath, eventData?.playerId, { isCurrent });
-      } catch (err) {
-        log('warn', '[Loops Module] tryLoadEmbedded threw:', err);
-      }
+    // ⛓ sdc-tidy-4 item 9 — the in-memory document's loop_costs (applied by files:jsonLoaded this cycle) win;
+    // the rules file is refetched only when that document carried none for the loaded slot.
+    try {
+      loadedNow = await _costDataManager.loadForRulesCycle({
+        rulesPath, playerId: eventData?.playerId, inMemoryLoopCosts: _freshInMemoryCostLoad ? _inMemoryLoopCosts : null, isCurrent,
+      });
+    } catch (err) {
+      log('warn', '[Loops Module] loadForRulesCycle threw:', err);
     }
     if (!isCurrent()) {
       log('info', `[Loops Module] A newer world arrived while ${rulesPath} loaded; leaving it to that world's rulesLoaded`);
@@ -174,6 +180,7 @@ async function handleRulesLoaded(eventData) {
     // into a preset without loop_costs.
     const fresh = loadedNow || _freshInMemoryCostLoad;
     _freshInMemoryCostLoad = false;
+    _inMemoryLoopCosts = null;
     if (!fresh) {
       _costDataManager.clear();
       log('info', '[Loops Module] No embedded loop_costs; cost data cleared for new rules');

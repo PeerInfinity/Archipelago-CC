@@ -137,6 +137,7 @@
 import { createManualSession } from './watchManual.js';
 import { TOGGLE_KEYS, createInventoryMenu, inventoryMenuFrame } from './inventoryMenu.js';
 import { bootStaging } from './procgenOracle.js';
+import { SeedlingRng } from './rng.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
 import { parseOelLevel } from './procgenLevelOel.js';
 import { assembleLevelSetChunks } from './levelSetValidator.js';
@@ -147,7 +148,7 @@ import { playerBoxAt } from './playerPhysicsV2.js';
 import { BUILD_SPAWN, heldKeysAt, INVENTORY_ITEM_IDS, ITEM_PROPERTIES, parseTape, SAVE_SLOTS } from './tapeFormat.js';
 import { stagingFromTape } from './tapeRunner.js';
 import { createRuntimeWalker, goalTiles, WALK_STATES } from './jsRuntimeWalker.js';
-import { createRuntimeSolver } from './jsRuntimeSolver.js';
+import { createRuntimeSolver, fightExitOf } from './jsRuntimeSolver.js';
 import { VANILLA_RECORD_SET_ID_BASE } from './levelSetExporter.js';
 import { encounterReportServed, locationGoalServed } from './wasmPlayback.js';
 import { R7_GOAL_LEDGER } from './r7Acceptance.js';
@@ -178,6 +179,28 @@ export function encounterCheckAddress(goal) {
  * it the first wet tick throws (J0(a)), and `dead_frames` is the census pin.
  */
 export const JS_RUNTIME_PINS = Object.freeze(['dead_frames', 'sound']);
+
+/**
+ * ⛓⛓ seedling-js-boot-rng-clock — **THE JS ROOM BOOT'S DECLARED RANDOM STREAM** (⚖ Robert 2026-11-28T02:08:21Z: *"Random
+ * stream + clock together"*). Until this slice every non-tape boot staged `bootStaging`'s `rng {seed: 0, split: false,
+ * fp: …}`, a TAPE's "inherit the page's stream" — an origin no model has — so every model gate that needs the stream
+ * refused in a JS room: L57's Tentacled Beast (*"the run's stream has no declared seed for this room"*), L112's Owl
+ * (`assertOwlStreamPremises`), and the split-only exact camera jiggle (`levelRun` `rngSplit`). The wasm game's arrival
+ * declares its live stream (`wasmArrival.stagingFromWasmArrival`): `seed` = the begin record's `rng.gameplay`, `split` /
+ * `cosmetic` = `SHIPPED_RNG`'s, no `fp`. A JS room boot now declares the same SHAPE from the JS page's OWN stream:
+ *   seed      the page's gameplay stream (`createJsRuntime`'s `gameplayRng`) at the boot — never 0, never wasm's number;
+ *   split     true, as the shipped game runs (`SHIPPED_RNG.split`; `jsRuntimeBootRngClock.test.js` holds them equal — the
+ *             two cannot share one constant, `wasmArrival` imports this module);
+ *   cosmetic  0, `SHIPPED_RNG.cosmetic`: declared, never simulated (⚖ Robert 2026-10-10 / 10-25: no model of its draws);
+ *   fp        not staged: FlashPunk's LCG drives only the waterfall spray, no model reads it, and the JS frame has no
+ *             such generator (the wasm arrival leaves it out for the first reason).
+ * ⚠ WHERE THE JS FRAME DIFFERS FROM WASM, BY NAME: the wasm seed is the game's stream after every draw since load (each
+ * enemy's `coins`, each orb, each grass tile …), which the model books only inside a fight that reads it. So the JS page
+ * reseeds each ROOM BOOT from its own stream, as `Bot.botStart` reseeds a tape's window: one step of `SeedlingRng` per
+ * boot, from `BOOT_SEED` (a fresh build's `Math.random()` state) on a fresh page. The seeds are deterministic per run
+ * history and are not wasm's numbers.
+ */
+export const JS_BOOT_RNG = Object.freeze({ split: true, cosmetic: 0 });
 
 /**
  * What this runtime declares, in `builds.json`'s capability vocabulary — the
@@ -355,9 +378,20 @@ export function apItemsOf(record) {
  *   at        {level, x, y} | null   where the player stands, as constructor args — RECORDED, NOT USED YET (the AP
  *                                    start is the host's; resuming there is the follow-up slice)
  *   set       the mounted set's id, or null (a restore onto another set is refused by name)
+ *   time      number | null      ⛓ (version 2, sdc-js-save-day-clock; ⚖ Robert 2026-11-22: "Keep it, and make JS match")
+ *                                the day clock, `Main.time` (`Main.as:178`, `SAVE_FILE.data.time`; `Game.time` reads
+ *                                it): the run's `gameTime` when it counts, else null. A restore stages it as the next
+ *                                boot's `save.time`, the value a fresh page declares `PAGE_BOOT_TIME` for — so the
+ *                                reloaded run reads `time + BOOT_PRESWAP_FRAMES + LOAD_FADE_FRAMES` where a fresh one
+ *                                reads `PAGE_BOOT_TIME + …`, the wasm game's own arithmetic (its explicit-start reset
+ *                                is a `new Game` that keeps `Main.time`). Null / absent = a fresh start's clock.
  * ⛔ NO PLAYER DAMAGE: a reload is a fresh life.
+ * ⛓ VERSIONS READ: `JS_SAVE_VERSIONS_READ`. A version-1 save (no `time`) restores everything it has, with the clock a
+ * fresh start's; it is never refused for lacking `time`.
  */
-export const JS_SAVE_VERSION = 1;
+export const JS_SAVE_VERSION = 2;
+/** Every save version `restoreSave` reads (the current one last). */
+export const JS_SAVE_VERSIONS_READ = Object.freeze([1, JS_SAVE_VERSION]);
 
 /**
  * @param {object} [opts]
@@ -448,6 +482,8 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     const collected = new Set();
     /** ⛓ RE2 — the restore's reboot in place is pending (the ONLY reboot in place since seedling-js-item-live-delivery). */
     let deferredReboot = false;
+    /** ⛓ seedling-js-held-retry (W7) — the solver's forced re-arrival, queued (its `why`), or null. Any boot clears it. */
+    let pendingReArrival = null;
     /**
      * ⛓ seedling-js-item-live-delivery — host deliveries the session's ledgers hold and the LIVE run has not been handed
      * yet (`applyDeliveries`): `{kind: 'flag'|'key'|'totem'|'seal', …}`, `levelRun.deliver`'s vocabulary. A boot drops
@@ -456,6 +492,14 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     let pendingDeliveries = [];
     /** ⛓ RE2 — a restored save's slot order, staged by the next non-tape boot (then null). */
     let restoredSlots = null;
+    /** ⛓ sdc-js-save-day-clock — a restored save's day clock (`Main.time`), staged by the next non-tape boot (then null). */
+    let restoredTime = null;
+    /**
+     * ⛓ seedling-js-boot-rng-clock — the page's GAMEPLAY STREAM (`Math.random()`, `rng.js`): `BOOT_SEED` on a fresh page
+     * (seed 0 = the build's boot state), one step per non-tape boot, whose declared `rng.seed` it is (`JS_BOOT_RNG`).
+     * A tape's boot declares the tape's own `rng` and leaves this stream alone.
+     */
+    const gameplayRng = new SeedlingRng(0);
     /** ⛓ RE2 — the restore's own reboot in place: a fresh life, so it carries no damage. */
     let restoreBoot = false;
     /** ⛓ RE2 — a restored save no boot has staged yet. */
@@ -513,12 +557,22 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         getRecords: () => roomSource()?.records ?? null,
         placementOf: (goal) => locationEntityOf(roomRecord(goal.level), goal.tag, goal.entityType ?? null),
         onEvent: (e) => note({ type: 'solver', solver: e.type, message: e.message }),
+        // ⛓ seedling-js-held-retry (W7) — a refused CONTINUATION's forced re-arrival: QUEUED here, landed by `tickOnce` at
+        // the next tick's boundary (never inside the walker's `heldFor`, whose caller holds the old run). The JS frame's
+        // re-arrival is this page's own `boot(arrival)` — the wasm page's is a host teleport to the room's spawn.
+        reArrive: (why) => {
+            if (!session || !arrival || halted) return false;
+            pendingReArrival = why;
+            return true;
+        },
     });
     /** ⛓ S1 — `instant`: play the solver's planned keys in one burst (a page tick each). */
     let instant = false;
     let bursting = false;
     const walker = createRuntimeWalker({
         solver,
+        // ⛓ seedling-js-l57-exit-check — an exit a boss fight adds (L57's mouth, L69's Lights teleporter): `fightExit`.
+        fightExitOf: (run, goal) => fightExit(run, goal),
         apItemOf: (level, tag) => (mounted?.apItems.get(level) ?? []).find((a) => a.tag === tag) ?? null,
         // ⛓ J3 — a real room's location is an ENTITY of the room (a chest, a
         // pickup), walked to its own stance; an apitem is still the J1 row.
@@ -556,6 +610,19 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     /** The room source a boot reads: a delivered set first, else the vanilla map. */
     const roomSource = () => mounted ?? vanilla;
     function roomRecord(level) { return roomSource()?.records.get(level) ?? null; }
+
+    /**
+     * ⛓ seedling-js-l57-exit-check — **AN EXIT A BOSS FIGHT ADDS.** `TentacleBeast.createMouthEntrance` (`:211-214`, L57's
+     * mouth at the body's `(x - 8, y - 8)`) and `LightBossController.endState` (`:102-107`, L69's) put a `Teleporter`
+     * into the world at RUNTIME: it is no `.oel` entity, so no `EXIT_TYPES` cell of the record holds it. The exit is the
+     * solver's own `FIGHT_EXITS` row (`jsRuntimeSolver.fightExitOf`: the room's placement of the fight's entity, and the
+     * model's offsets), asked of the live run standing in the goal's level — the very row `solverGoalFor` maps the
+     * goal by (the fight, then the exit), so this accepts exactly the exits the solver plays. null = none.
+     */
+    function fightExit(run, goal) {
+        if (!run || run.level !== goal?.level) return null;
+        return fightExitOf(run, goal, roomSource()?.source ?? null);
+    }
 
     /**
      * Carry what the run cleared into the next boot. ⛓ J3: every in-band
@@ -671,14 +738,38 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         // ⛓ RE2 — the first non-tape boot after a restore stages the SAVED slot order (filtered against the flags,
         // which the restore set in the same step), not the run it replaces.
         const slots = restoredSlots && !declared ? slotsHeld(restoredSlots, flags) : carriedSlots();
-        if (!declared) { restoredSlots = null; restorePending = false; }
+        // ⛓ sdc-js-save-day-clock — and the SAVED day clock (`Main.time`); null = `bootStaging`'s own (a fresh page's).
+        // ⛓⛓ seedling-js-boot-rng-clock — THE CLOCK CARRIES ACROSS ROOM BOOTS: `Game.time` IS `Main.time` (`Game.as:490-497`),
+        // a static every `new Game` keeps, so the wasm game's next world reads the running clock. A non-tape boot from a
+        // live run stages that run's `gameTime` (`savedClock`: null while its clock does not count) as the next boot's
+        // `time`, the very value a save holds — so the new run reads `gameTime + BOOT_PRESWAP_FRAMES + LOAD_FADE_FRAMES`,
+        // the restore's arithmetic. Which boots keep a default, and why:
+        //   · a restore no boot has staged yet: the SAVED clock, and a save without one (version 1) a fresh start's —
+        //     the save is the state put back, not the run it replaces (unchanged);
+        //   · no live run (the first frame, the first boot after a mount — a new set is a new save): a fresh page's
+        //     `PAGE_BOOT_TIME` (unchanged);
+        //   · a tape's boot (`declared`): the tape's own declaration (unchanged).
+        // ⚠ A run replaced before its first tick (the host's start teleport right after the first frame) ran no
+        // `Game.update()` on this page, so it hands on the clock it was BOOTED with (`carriedClockOf`), not its
+        // `gameTime`, which already counts that world's fade.
+        const carriedClock = declared || restorePending ? null : carriedClockOf(session);
+        const time = !declared && restorePending ? (restoredTime ?? undefined)
+            : !declared && carriedClock !== null ? carriedClock : undefined;
+        if (!declared) { restoredSlots = null; restoredTime = null; restorePending = false; }
         // The constructor writes the statics before it builds anything (a room the model refuses included).
         lastCtor = { x, y };
         // ⛓ PHASE B — a TAPE's boot (`botStart`) stages the tape's own declaration and nothing of the session's: the
         // game's `botStart` resets the persistence table and the save arrays to a fresh start and applies only what the
         // tape declares (`Bot.as:1708-1772`, ⚖ ruling 25). Absent (every other caller), the staging below is unchanged.
-        const staging = declared ? { ...declared } : bootStaging({ boot: { level, x, y }, items: { ...flags }, pins: [...JS_RUNTIME_PINS] });
-        if (!declared) stageSession(staging, slots, playerDamage);
+        const staging = declared ? { ...declared } : bootStaging({ boot: { level, x, y }, items: { ...flags }, pins: [...JS_RUNTIME_PINS], time });
+        if (!declared) {
+            // ⛓⛓ seedling-js-boot-rng-clock — the DECLARED stream (`JS_BOOT_RNG`): the page's own gameplay stream at this
+            // boot, then one step, so the next boot declares the next state. Replaces `bootStaging`'s tape-default
+            // `{seed: 0 (inherit), split: false, fp}`.
+            staging.rng = { seed: gameplayRng.state, split: JS_BOOT_RNG.split, cosmetic: JS_BOOT_RNG.cosmetic };
+            gameplayRng.next();
+            stageSession(staging, slots, playerDamage);
+        }
         // ⛓ seedling-js-replay-continuation — a NON-tape boot (the first frame, a teleport, an in-place reboot) ends
         // the tape chain: the next `botStart` rebuilds (see `botStart`'s bounded liberty).
         if (!declared) tape.chainBoot = null;
@@ -704,6 +795,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         if (declared) bootItems = { ...flags, ...pickItems(session.run.inventory ?? {}) };
         halted = null;
         deferredReboot = false;
+        pendingReArrival = null;
         pendingDeliveries = [];
         note({ type: 'boot', level, x, y, why, message: `[js runtime] boot level ${level} at (${x}, ${y}) — ${why}` });
         saveChanged('boot');
@@ -906,6 +998,13 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         // ⛓ RE2 — a restore's reboot in place WAITS while a tape is armed (it would replace the tape's run mid-stream),
         // and lands on the first tick after the tape finishes.
         if (deferredReboot && !tape.armed && !session.run.inCeremony && !encounterHoldsDelivery()) rebootInPlace(IN_PLACE_REBOOT_WHY);
+        // ⛓ seedling-js-held-retry (W7) — the solver's forced re-arrival lands here, at a tick boundary: the room is
+        // re-booted at its arrival (`arrival`, the respawn point) with what the run banked, and the next solve is fresh.
+        if (pendingReArrival !== null && !tape.armed && arrival) {
+            const why = pendingReArrival;
+            pendingReArrival = null;
+            boot(arrival, why);
+        }
         // ⛓ seedling-js-item-live-delivery — and so does a delivery's live write (a write into a tape's run would desync
         // it): it lands at the boundary of the first tick after the tape finishes.
         applyDeliveries();
@@ -1268,13 +1367,34 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             slots: slots ? { slots: [...slots.slots], primary: slots.primary, secondary: slots.secondary, firstUse: slots.firstUse } : null,
             flags: effective,
             at: run ? { level: run.level, x: run.state.x - 8, y: run.state.y - 8 } : null,
+            // ⛓ sdc-js-save-day-clock — a restore no boot has staged yet keeps ITS clock (as `slots` keeps its order).
+            time: restorePending ? restoredTime : savedClock(run),
         };
+    }
+
+    /** `Main.time` as the save holds it: the run's `Game.time` when its clock counts, else null (a fresh start's). */
+    function savedClock(run) {
+        const t = run?.gameTime ?? null;
+        return Number.isFinite(t) && t > 0 ? t : null;
+    }
+
+    /**
+     * ⛓ seedling-js-boot-rng-clock — the `Main.time` a boot that REPLACES session `s` carries (null = none, the boot's
+     * default): the run's `savedClock` once it has stepped; before its first tick, the clock its own boot declared.
+     */
+    function carriedClockOf(s) {
+        if (!s?.run) return null;
+        if ((s.run.ticksCompleted ?? 0) > 0) return savedClock(s.run);
+        const t = s.staging?.seam?.time;
+        return Number.isFinite(t) && t > 0 ? t : null;
     }
 
     /** Why `save` cannot be restored here, or null. */
     function saveRefusal(save) {
         if (!save || typeof save !== 'object') return 'the save is not an object';
-        if (save.version !== JS_SAVE_VERSION) return `the save is version ${save.version}, this runtime reads ${JS_SAVE_VERSION}`;
+        if (!JS_SAVE_VERSIONS_READ.includes(save.version)) {
+            return `the save is version ${save.version}, this runtime reads ${JS_SAVE_VERSIONS_READ.join(' or ')}`;
+        }
         const here = mounted?.set.set_id ?? null;
         if ((save.set ?? null) !== here) return `the save is for level set ${save.set ?? '(none)'}, and ${here ?? 'no set'} is mounted`;
         const pairs = (v) => Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger));
@@ -1284,6 +1404,8 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         if (!ints(save.seals) || save.seals.length !== SAVE_SLOTS.seal_parts) return `seals must be ${SAVE_SLOTS.seal_parts} integers`;
         if (!save.flags || typeof save.flags !== 'object') return 'flags must be an object';
         if (save.slots !== null && save.slots !== undefined && !ints(save.slots.slots)) return 'slots.slots must be an integer list';
+        // ⛓ sdc-js-save-day-clock — `time` is NEVER a refusal: absent (version 1), null or malformed is a fresh start's
+        // clock, and the rest of the save is restored (js-22: "restore everything it has"; `restoreSave` names it).
         return null;
     }
 
@@ -1320,6 +1442,11 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         // ⛓ seedling-early-delivery — what the host delivered stays (a save written before it arrived lacks it).
         reseatHostDeliveries();
         restoredSlots = save.slots ? { ...save.slots, slots: [...save.slots.slots] } : null;
+        // ⛓ sdc-js-save-day-clock — the day clock; a version-1 save (no `time`), a null one or a malformed one (not a
+        // positive number) boots a fresh start's, the malformed one said by name in the note. The next write is valid.
+        const timeOk = Number.isFinite(save.time) && save.time > 0;
+        const badTime = !timeOk && save.time !== null && save.time !== undefined;
+        restoredTime = timeOk ? save.time : null;
         restorePending = true;
         if (session) {
             restoreBoot = true;
@@ -1328,7 +1455,9 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         // ⛓ seedling-js-item-live-delivery — the restored ledgers supersede any delivery not yet handed to the run.
         pendingDeliveries = [];
         note({ type: 'save', restored: true, message: `[js runtime] save restored — ${carried.size} clear(s), `
-            + `${collected.size} apitem(s), ${heldKeys.size} key(s), ${sealLog().length} seal(s), ${heldTotems.size} totem part(s)` });
+            + `${collected.size} apitem(s), ${heldKeys.size} key(s), ${sealLog().length} seal(s), ${heldTotems.size} totem part(s), `
+            + (badTime ? `the saved clock ${JSON.stringify(save.time)} was not a positive number; the clock is a fresh start's`
+                : `the clock ${restoredTime === null ? "a fresh start's" : `at ${restoredTime}`}`) });
         return { ok: true };
     }
 
@@ -1597,6 +1726,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         collected.clear();
         reportedClears.clear();
         restoredSlots = null;
+        restoredTime = null;
         restoreBoot = false;
         restorePending = false;
         session = null;
@@ -1722,6 +1852,14 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             && Math.floor(e.x / 16) === tx && Math.floor(e.y / 16) === ty))
             // ⛓ S4 — a PIT exit (`out_pit_*`): its cell is a pit tile of the room (⛓ §5.36 — any room, of any kind).
             && !tiles.some(([tx, ty]) => pitTilesOf(goal.level, record).some((p) => p.tx === tx && p.ty === ty))) {
+            // ⛓ seedling-js-l57-exit-check — or the exit a boss FIGHT adds (`fightExit`): walked by the solver's fight.
+            const fight = fightExit(session?.run ?? null, goal);
+            if (fight && !solver.enabled) {
+                return { ok: false, reason: `level ${goal.level}'s exit at (${fight.exit.x}, ${fight.exit.y}) is the teleporter a `
+                    + 'boss fight adds when it ends: it is walked by the solver\'s fight, and the solver mode is off '
+                    + '(`flashPanel.seedlingSolverWalk`)' };
+            }
+            if (fight) return { ok: true };
             return { ok: false, reason: `level ${goal.level} has no teleporter or pit on ${tiles.length === 1
                 ? `tile (${tiles[0][0]}, ${tiles[0][1]})` : `any of the tiles ${JSON.stringify(tiles)}`}` };
         }
@@ -1835,6 +1973,14 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         botMobiles: () => JSON.stringify({
             mobiles: session ? [{ cls: 'Player', x: session.run.state.x, y: session.run.state.y }] : [],
         }),
+        /**
+         * ⛓ seedling-p4h-beside — a STUB of the p4h `botActivators()` (`Bot.as`, p4h-as3 a8f1d5d316: `{tick,
+         * activators: [{cls, x, y, t, type}], chests: [{cls, x, y, type, frame, alpha, tag}]}`), so a bridge reader
+         * that asks it on the JS runtime gets the shape and not a throw. ⛔ EMPTY rosters, always: the JS runtime
+         * declares neither `activators` nor `apchest` (`jsRuntimeCapabilities`), so a reader gated on those words
+         * never reads this; one that is not gated reads "nothing here", never a fabricated roster.
+         */
+        botActivators: () => JSON.stringify({ tick: tape.tick ?? 0, activators: [], chests: [] }),
         botLoadLevels: (json) => botLoadLevels(json),
         botLevelSet: () => JSON.stringify({
             vanilla: vanilla ? vanilla.records.size : 0,

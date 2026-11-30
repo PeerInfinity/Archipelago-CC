@@ -30,9 +30,9 @@ You can set up your development environment either automatically using the provi
 For a quick and automated setup, use the provided setup script:
 
 ```bash
-# First, clone the repository
-git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git archipelago-json
-cd archipelago-json
+# First, clone the repository and its submodules
+git clone --recurse-submodules https://github.com/PeerInfinity/Archipelago-CC.git
+cd Archipelago-CC
 
 # Run the automated setup script
 python scripts/setup/setup_dev_environment.py
@@ -55,12 +55,14 @@ If you prefer to set up your environment manually or need to understand each ste
 
 #### 1. Clone the Repository
 
-First, clone the project repository from GitHub to your local machine.
+First, clone the project repository from GitHub to your local machine. `--recurse-submodules` also fetches the submodules that the frontend loads (several games and shared modules live in their own repositories).
 
 ```bash
-git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git archipelago-json
-cd archipelago-json
+git clone --recurse-submodules https://github.com/PeerInfinity/Archipelago-CC.git
+cd Archipelago-CC
 ```
+
+How the repositories relate: `ArchipelagoMW/Archipelago` (upstream) → `PeerInfinity/Archipelago-CC` (this repository, where development happens) → `PeerInfinity/Archipelago`, branch `JSONExport` (the stable snapshot: older, copied from this repository from time to time, no git history). Development happens here, so clone this one. The stable snapshot is an older option (`git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git`).
 
 #### 2. Set Up the Python Environment
 

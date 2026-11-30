@@ -472,9 +472,12 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ rules-k-pursuit-resume: rule K + (b) on the line-cut pull disc (a lavarunner that outruns the player gates its
             //   leash cut at its kill-lock arm: L72/L74/L75 split, L71/L73/L78/L80 re-cut, the L98/L99 rename); re-recorded from
             //   the producers (391ef89a -> 5c3dd651; atlas id ea1ef5ba -> b856f0fc). The overlay fixture `--check`s byte-identical.
-            // ⛓ tile-pixel-pull-disc: the pixel pull disc + the hybrid passes (L78 r1c10 absorbed; L77/L78/L80 re-cut); re-recorded
-            //   from the producers (5c3dd651 -> e1c27106; atlas id b856f0fc -> 2597b8a6). The overlay fixture `--check`s byte-identical.
-            .toBe('e1c2710688ff91d493f6211baa0a0e9f');
+            // ⛓ rules-l25-wand-arm: L25 west->east's no-hit gate gains the witnessed Wand arm (one internal row widens, no
+            //   region, exit or location moves); re-recorded from the producers (5c3dd651 -> d4bd2a66; atlas id b856f0fc ->
+            //   4586de3a). The overlay fixture `--check`s byte-identical.
+            // ⛓ rules-k-exempt-fix (re-merged onto 07787a892c, after rules-l25-wand-arm): rule K charges the step off an exempt cell into a leash (L72-L75, L77 split
+            //   their doorways off); re-recorded from the producers (d4bd2a66 -> e7cba2f8; atlas id 4586de3a -> 176214bd).
+            .toBe('e7cba2f88244e5752bf459bbb9e26d9b');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

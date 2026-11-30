@@ -346,12 +346,12 @@ say('| n | sum ms | outcome | class (numbers masked) |');
 say('|---|---|---|---|');
 const byClass = new Map();
 for (const r of rows.filter((x) => x.outcome !== 'SOLVED+discharged' && x.outcome !== 'SOLVED-no-verb')) {
-    const key = `${r.outcome} ${r.klass}`;
+    const key = `${r.outcome}\0${r.klass}`;
     if (!byClass.has(key)) byClass.set(key, []);
     byClass.get(key).push(r);
 }
 for (const [key, here] of [...byClass.entries()].sort((a, b) => b[1].length - a[1].length)) {
-    const [outcome, klass] = key.split(' ');
+    const [outcome, klass] = key.split('\0');
     say(`| ${here.length} | ${sum(here.map((r) => r.ms))} | ${outcome} | \`${klass}\` |`);
 }
 say('');
