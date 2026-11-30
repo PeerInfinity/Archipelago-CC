@@ -1,0 +1,226 @@
+{
+ "adventure": {
+  "steps": 21,
+  "status": "discovery: take untaken exit \"BlackCastleVaultEntrance\" in BlackCastle → ??? — via \"CreditsExit\"",
+  "plan": {
+   "source": "discovery",
+   "currentRegion": "Overworld",
+   "reason": "take untaken exit \"BlackCastleVaultEntrance\" in BlackCastle → ???",
+   "goal": {
+    "kind": "exit",
+    "region": "BlackCastle",
+    "exit": "BlackCastleVaultEntrance",
+    "to": null
+   },
+   "path": [
+    {
+     "type": "regionMove",
+     "sourceRegion": "Overworld",
+     "destinationRegion": "BlackCastle",
+     "exitUsed": "BlackCastlePort",
+     "instanceNumber": 1
+    },
+    {
+     "type": "regionMove",
+     "sourceRegion": "BlackCastle",
+     "destinationRegion": null,
+     "exitUsed": "BlackCastleVaultEntrance",
+     "instanceNumber": 1,
+     "destinationKnown": false,
+     "goal": true
+    }
+   ]
+  },
+  "marks": {
+   "Overworld": "bot-plan",
+   "BlackCastle": "bot-plan bot-plan-unknown bot-plan-goal bot-plan-label",
+   "Overworld|BlackCastle": "bot-plan"
+  }
+ },
+ "adventureAfterStop": {},
+ "loopBoth": {
+  "setPathOk": true,
+  "loopMode": true,
+  "loopEdges": [
+   "Menu|Overworld",
+   "Overworld|WhiteCastle",
+   "Overworld|BlackCastle"
+  ],
+  "marks": {
+   "Overworld": "bot-plan",
+   "BlackCastle": "bot-plan bot-plan-unknown bot-plan-goal bot-plan-label",
+   "Overworld|BlackCastle": "bot-plan"
+  },
+  "shared": 1
+ },
+ "seedling": {
+  "status": "discovery: take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+  "plans": [
+   {
+    "source": "discovery",
+    "currentRegion": "Menu",
+    "reason": "take untaken exit \"GameStart\" in Menu → ???",
+    "goal": {
+     "kind": "exit",
+     "region": "Menu",
+     "exit": "GameStart",
+     "to": null
+    },
+    "path": [
+     {
+      "type": "regionMove",
+      "sourceRegion": "Menu",
+      "destinationRegion": null,
+      "exitUsed": "GameStart",
+      "instanceNumber": 1,
+      "destinationKnown": false,
+      "goal": true
+     }
+    ]
+   },
+   {
+    "source": "discovery",
+    "currentRegion": "level_0__r7c6",
+    "reason": "",
+    "goal": null,
+    "path": []
+   },
+   {
+    "source": "discovery",
+    "currentRegion": "level_0__r7c6",
+    "reason": "take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+    "goal": {
+     "kind": "exit",
+     "region": "level_0__r7c6",
+     "exit": "level_0__r7c6 -> level_94__r2c16",
+     "to": null
+    },
+    "path": [
+     {
+      "type": "regionMove",
+      "sourceRegion": "level_0__r7c6",
+      "destinationRegion": null,
+      "exitUsed": "level_0__r7c6 -> level_94__r2c16",
+      "instanceNumber": 1,
+      "destinationKnown": false,
+      "goal": true
+     }
+    ]
+   }
+  ],
+  "plan": {
+   "source": "discovery",
+   "currentRegion": "level_0__r7c6",
+   "reason": "take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+   "goal": {
+    "kind": "exit",
+    "region": "level_0__r7c6",
+    "exit": "level_0__r7c6 -> level_94__r2c16",
+    "to": null
+   },
+   "path": [
+    {
+     "type": "regionMove",
+     "sourceRegion": "level_0__r7c6",
+     "destinationRegion": null,
+     "exitUsed": "level_0__r7c6 -> level_94__r2c16",
+     "instanceNumber": 1,
+     "destinationKnown": false,
+     "goal": true
+    }
+   ]
+  },
+  "marks": {
+   "region-group:level_0": "bot-plan bot-plan-unknown bot-plan-goal bot-plan-label"
+  },
+  "nodeLook": 0,
+  "view": "merged"
+ },
+ "phone": {
+  "status": "discovery: take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+  "plans": [
+   {
+    "source": "discovery",
+    "currentRegion": "Menu",
+    "reason": "take untaken exit \"GameStart\" in Menu → ???",
+    "goal": {
+     "kind": "exit",
+     "region": "Menu",
+     "exit": "GameStart",
+     "to": null
+    },
+    "path": [
+     {
+      "type": "regionMove",
+      "sourceRegion": "Menu",
+      "destinationRegion": null,
+      "exitUsed": "GameStart",
+      "instanceNumber": 1,
+      "destinationKnown": false,
+      "goal": true
+     }
+    ]
+   },
+   {
+    "source": "discovery",
+    "currentRegion": "level_0__r7c6",
+    "reason": "",
+    "goal": null,
+    "path": []
+   },
+   {
+    "source": "discovery",
+    "currentRegion": "level_0__r7c6",
+    "reason": "take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+    "goal": {
+     "kind": "exit",
+     "region": "level_0__r7c6",
+     "exit": "level_0__r7c6 -> level_94__r2c16",
+     "to": null
+    },
+    "path": [
+     {
+      "type": "regionMove",
+      "sourceRegion": "level_0__r7c6",
+      "destinationRegion": null,
+      "exitUsed": "level_0__r7c6 -> level_94__r2c16",
+      "instanceNumber": 1,
+      "destinationKnown": false,
+      "goal": true
+     }
+    ]
+   }
+  ],
+  "plan": {
+   "source": "discovery",
+   "currentRegion": "level_0__r7c6",
+   "reason": "take untaken exit \"level_0__r7c6 -> level_94__r2c16\" in level_0__r7c6 → ???",
+   "goal": {
+    "kind": "exit",
+    "region": "level_0__r7c6",
+    "exit": "level_0__r7c6 -> level_94__r2c16",
+    "to": null
+   },
+   "path": [
+    {
+     "type": "regionMove",
+     "sourceRegion": "level_0__r7c6",
+     "destinationRegion": null,
+     "exitUsed": "level_0__r7c6 -> level_94__r2c16",
+     "instanceNumber": 1,
+     "destinationKnown": false,
+     "goal": true
+    }
+   ]
+  },
+  "marks": {
+   "region-group:level_0": "bot-plan bot-plan-unknown bot-plan-goal bot-plan-label"
+  },
+  "nodeLook": 0,
+  "view": "merged",
+  "scroll": {
+   "scrollWidth": 390,
+   "innerWidth": 390
+  }
+ }
+}
