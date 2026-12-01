@@ -184,7 +184,7 @@ async function main() {
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const OUT = arg('out', null);
     const only = arg('only', null)?.split(',');
-    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) { console.log(`SKIP: no wasm artifact ${PAGE}`); process.exit(0); }
     const PAGE_URL = `${HOST}/frontend/modules/flashPanel/wasm/${PAGE}/game.html`;
     const { gameVisibleTape } = await M('tapeFormat.js');

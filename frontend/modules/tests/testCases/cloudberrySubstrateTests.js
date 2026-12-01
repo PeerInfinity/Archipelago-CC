@@ -1,11 +1,11 @@
 /**
  * In-app tests for the Cloudberry Kingdom substrate (`cloudberry`, frontend/modules/cloudberryDemo/).
  *
- * The game page is NOT in this repository (⚖ R18): the rows play the same-origin copy at
- * frontend/external/cloudberry/ (`node scripts/setup/fetch-cloudberry-site.mjs`, or `--link` a local
- * build). With no copy every row REFUSES BY NAME (a failed condition naming the fix) — never a pass.
- * That is why they run in the manual `cloudberry` batch (testBatches.js), which CI runs in
- * `cloudberry-e2e.yml` right after the site fetch, and not in an on-push batch whose job has no site.
+ * The game page is NOT in this repository (⚖ R18): the rows play the build the run is given
+ * (`--cloudberry-zip=<your build ZIP>`, ⚖ Robert 2026-12-01), dropped on the panel by
+ * cloudberryTestBuild.js. With none every row REFUSES BY NAME (a failed condition naming the fix) —
+ * never a pass — and run-tests.js refuses the batch before it starts. That is why they run in the
+ * manual, LOCAL `cloudberry` batch (testBatches.js); no CI job has a build.
  *
  * ⚖ (the user, 2026-09-26) every row SETS the state it expects: it loads its world itself (the
  * committed `cloudberry_sphere_worldgen` preset: region_2_2 [∅ | Cloud] holds Clouds → region_2_2__exit_E →
@@ -20,11 +20,11 @@
  */
 import appEventBus from '../../../app/core/eventBus.js';
 import { registerTest } from '../testRegistry.js';
+import { ensureCloudberryTestBuild, gameIframe } from '../cloudberryTestBuild.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { buildCloudberryPayload, pageParamsForWorld } from '../../cloudberryDemo/cloudberryRules.js';
 
 const CATEGORY = 'cloudberrySubstrate';
-const SITE = './external/cloudberry/';
 const PANEL = 'cloudberryDemoPanel';
 const PRESET_SEED = 'AP_14089154938208861744';
 const PRESET_RULES = `./presets/cloudberry_sphere_worldgen/${PRESET_SEED}/${PRESET_SEED}_rules.json`;
@@ -39,22 +39,11 @@ const PAGE_KEY = { north: 'ArrowUp', east: 'ArrowRight', south: 'ArrowDown', wes
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The site copy, or a REFUSAL by name. */
+/** The run's build stored and playing (cloudberryTestBuild.js), or a REFUSAL by name. */
 async function siteOrRefuse(tc) {
-    let info = null;
-    try {
-        const res = await fetch(`${SITE}build-info.json`, { cache: 'no-store' });
-        if (res.ok) info = await res.json();
-    } catch { info = null; }
-    tc.reportCondition(info
-        ? `the same-origin Cloudberry site is present (build ${String(info.build).slice(0, 12)})`
-        : 'REFUSED: no same-origin Cloudberry site at frontend/external/cloudberry/ — run '
-          + '`node scripts/setup/fetch-cloudberry-site.mjs` (or `--link` a local build)', !!info);
-    return info;
+    return ensureCloudberryTestBuild(tc);
 }
 
-function gameIframe() {
-    return document.querySelector('iframe[src*="/external/cloudberry/index.html"][src*="loadRegionEvent"]');
-}
 const gameWin = () => gameIframe()?.contentWindow ?? null;
 const embed = () => gameWin()?.__cloudberryEmbed ?? null;
 const app = () => embed()?.app ?? null;

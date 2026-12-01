@@ -1,10 +1,52 @@
 import { RegionGraphLayoutEditor } from './regionGraphLayoutEditor.js';
 import { pickerHTML, setupNodePicker } from './nodePicker.js';
+import { startLayout, supersedeLayout } from './layoutRun.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { isRegionGroupNode, SUB_REGION_VIEW_KEY, SUB_REGION_VIEW_SCHEMA, SUB_REGION_VIEW_LABELS } from './subRegionGroups.js';
 import { NODE_LOOK_KEY, NODE_LOOK_SCHEMA, NODE_LOOK_LABELS, NODE_LOOK_HINT, syncNodeLookControl } from './nodeLook.js';
+import { exitTileOf } from '../regionMap/regionMapModel.js';
+import {
+  DIRECTION_STRENGTH_KEY, DIRECTION_SPACING_KEY, DIRECTION_EXITS_KEY, DIRECTION_STRENGTH_SCHEMA, DIRECTION_SPACING_SCHEMA,
+  DIRECTION_EXITS_SCHEMA, DIRECTION_EXITS_LABELS, DIRECTION_LAYOUT_PRESET, normaliseDirectionSettings, exitDirections,
+  directionLayoutSupported, edgePreferences, directionLayout, overlapCount, angleErrors,
+} from './directionLayout.js';
+import {
+  FLOOR_GROUPING_KEY, FLOOR_GROUP_STRENGTH_KEY, FLOOR_GROUPING_SCHEMA, FLOOR_GROUPING_LABELS,
+  FLOOR_GROUP_STRENGTH_SCHEMA, normaliseGroupingSettings, groupedDirectionLayout, floorGroupReader, floorGroupsOf, floorBandsOf, floorOrderCheck,
+  mixingCount, blockCheck, blockPad, groupingDrawsBoxes,
+} from './floorGroups.js';
+import {
+  FLOOR_GAP_KEY, FLOOR_GAP_SCHEMA, normaliseFloorGap, verticalExits, verticalEdges,
+} from './floors.js';
+import { solveFloors, floorLabels } from './floorSolver.js';
+import { SHOW_BOT_PLAN_KEY, SHOW_BOT_PLAN_SCHEMA } from './botPlanLayer.js';
+import {
+  USE_GRID_POSITIONS_KEY, USE_GRID_POSITIONS_SCHEMA, USE_GRID_POSITIONS_HINT, normaliseUseGridPositions, AUTO_CHOICE,
+  automaticLayoutChoice, markLayoutPicked, layoutPicked,
+} from './autoLayout.js';
+
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** The three Direction-aware settings' keys, by field. */
+export const DIRECTION_SETTING_KEYS = Object.freeze({
+  strength: DIRECTION_STRENGTH_KEY, spacing: DIRECTION_SPACING_KEY, exits: DIRECTION_EXITS_KEY,
+});
+/** ⛓ region-graph-dungeon-groups: the floor grouping's two settings' keys, by field. */
+export const GROUPING_SETTING_KEYS = Object.freeze({
+  grouping: FLOOR_GROUPING_KEY, groupStrength: FLOOR_GROUP_STRENGTH_KEY,
+  // ⛓ region-graph-floors: the two-step values' floor gap.
+  floorGap: FLOOR_GAP_KEY,
+});
+/** ⛓ region-graph-floors: do the floors (vertical links, the floor gap, the floor labels) apply to `grouping`? */
+export const groupingUsesFloors = (grouping) => grouping === 'twoStep' || grouping === 'twoStepBoxes';
+const DIRECTION_KEY_SET = new Set([...Object.values(DIRECTION_SETTING_KEYS), ...Object.values(GROUPING_SETTING_KEYS)]);
+/**
+ * Is `key` one of the Direction-aware layout's settings, its floor grouping's included (a write re-runs that layout
+ * if it is the one drawn, never rebuilds the graph)?
+ */
+export const isDirectionSettingKey = (key) => DIRECTION_KEY_SET.has(key);
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -28,6 +70,51 @@ export class LayoutControlsManager {
         </div>
         ${pickerHTML()}
         <div id="layoutEditorContainer"></div>
+        <label style="display: block; margin: 6px 0 0 0; cursor: pointer;" title="${USE_GRID_POSITIONS_SCHEMA.description}">
+          <input type="checkbox" id="useGridPositions" ${USE_GRID_POSITIONS_SCHEMA.default ? 'checked' : ''} style="margin-right: 5px;">
+          ${USE_GRID_POSITIONS_SCHEMA.label}
+        </label>
+        <div id="useGridPositionsHint" style="margin: 0 0 4px 0; font-size: 11px; color: #aaa;">${USE_GRID_POSITIONS_HINT}</div>
+        <label style="display: block; margin: 6px 0 4px 0; cursor: pointer;" title="${SHOW_BOT_PLAN_SCHEMA.description}">
+          <input type="checkbox" id="showBotPlan" ${SHOW_BOT_PLAN_SCHEMA.default ? 'checked' : ''} style="margin-right: 5px;">
+          ${SHOW_BOT_PLAN_SCHEMA.label}
+        </label>
+        <details class="rg-direction-layout" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #555;">
+          <summary style="font-weight: bold; margin-bottom: 5px; cursor: pointer; user-select: none;">Direction-aware layout:</summary>
+          <div style="margin: 0 0 4px 0; font-size: 11px; color: #aaa;">Places each neighbour on the side of the exit that leads to it, as near as it can.</div>
+          <label style="display: block; margin: 3px 0;" title="${DIRECTION_STRENGTH_SCHEMA.description}">
+            <span style="margin-right: 5px;">Strength:</span>
+            <input type="range" id="directionStrength" min="${DIRECTION_STRENGTH_SCHEMA.minimum}" max="${DIRECTION_STRENGTH_SCHEMA.maximum}" step="0.05" value="${DIRECTION_STRENGTH_SCHEMA.default}" style="width: 90px; vertical-align: middle;">
+            <span id="directionStrengthValue" style="font-size: 11px;">${DIRECTION_STRENGTH_SCHEMA.default}</span>
+          </label>
+          <label style="display: block; margin: 3px 0;" title="${DIRECTION_SPACING_SCHEMA.description}">
+            <span style="margin-right: 5px;">Spacing (px):</span>
+            <input type="number" id="directionSpacing" min="${DIRECTION_SPACING_SCHEMA.minimum}" max="${DIRECTION_SPACING_SCHEMA.maximum}" step="5" value="${DIRECTION_SPACING_SCHEMA.default}" style="width: 60px; padding: 2px;">
+          </label>
+          <label style="display: block; margin: 3px 0;" title="${DIRECTION_EXITS_SCHEMA.description}">
+            <span style="margin-right: 5px;">Exits used:</span>
+            <select id="directionExits" style="padding: 2px;">
+              ${Object.entries(DIRECTION_EXITS_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+            </select>
+          </label>
+          <label style="display: block; margin: 3px 0;" title="${FLOOR_GROUPING_SCHEMA.description}">
+            <span style="margin-right: 5px;">Floor grouping:</span>
+            <select id="floorGrouping" style="padding: 2px;">
+              ${Object.entries(FLOOR_GROUPING_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+            </select>
+          </label>
+          <label style="display: block; margin: 3px 0;" title="${FLOOR_GROUP_STRENGTH_SCHEMA.description}">
+            <span style="margin-right: 5px;">Floor pull:</span>
+            <input type="range" id="floorGroupStrength" min="${FLOOR_GROUP_STRENGTH_SCHEMA.minimum}" max="${FLOOR_GROUP_STRENGTH_SCHEMA.maximum}" step="0.05" value="${FLOOR_GROUP_STRENGTH_SCHEMA.default}" style="width: 90px; vertical-align: middle;">
+            <span id="floorGroupStrengthValue" style="font-size: 11px;">${FLOOR_GROUP_STRENGTH_SCHEMA.default}</span>
+          </label>
+          <label style="display: block; margin: 3px 0;" title="${FLOOR_GAP_SCHEMA.description}">
+            <span style="margin-right: 5px;">Floor gap (px):</span>
+            <input type="number" id="floorGap" min="${FLOOR_GAP_SCHEMA.minimum}" max="${FLOOR_GAP_SCHEMA.maximum}" step="10" value="${FLOOR_GAP_SCHEMA.default}" style="width: 60px; padding: 2px;">
+          </label>
+          <button id="runDirectionLayout" style="margin: 2px; padding: 4px 8px;">Run Direction-aware layout</button>
+          <div id="directionLayoutStatus" style="margin: 2px 0; font-size: 11px; color: #aaa;"></div>
+        </details>
         <div id="discoveryControls" style="display: none; margin-top: 10px; padding-top: 8px; border-top: 1px solid #555;">
           <div style="font-weight: bold; margin-bottom: 5px;">Discovery Mode:</div>
           <label style="display: block; margin: 3px 0; cursor: pointer;">
@@ -295,8 +382,347 @@ export class LayoutControlsManager {
       });
     }
 
+    // ⛓ region-graph-direction-layout: the three settings (schema defaults only) and the Run button.
+    await this.loadDirectionSettings();
+    this.setupDirectionControls();
+
     // Update discovery controls visibility based on current mode
     this.updateDiscoveryControlsVisibility();
+  }
+
+  /* ── ⛓ region-graph-direction-layout ─────────────────────────────────────────────────────────────────────────── */
+
+  /** Read the Direction-aware settings into `ui.directionSettings` (no call-site default: the schema's is the only one). */
+  async loadDirectionSettings() {
+    const raw = {};
+    for (const [field, key] of Object.entries(DIRECTION_SETTING_KEYS)) {
+      try {
+        raw[field] = await settingsManager.getSetting(key);
+      } catch (error) {
+        logger.warn(`Could not load ${key}; using the schema default:`, error);
+      }
+    }
+    this.ui.directionSettings = normaliseDirectionSettings(raw);
+    await this.loadGroupingSettings();
+    await this.loadUseGridPositions();
+    this.syncDirectionControls();
+    return this.ui.directionSettings;
+  }
+
+  /** ⛓ region-graph-defaults-autolayout: read Use grid positions into `ui.useGridPositions` (schema default only). */
+  async loadUseGridPositions() {
+    let raw;
+    try {
+      raw = await settingsManager.getSetting(USE_GRID_POSITIONS_KEY);
+    } catch (error) {
+      logger.warn(`Could not load ${USE_GRID_POSITIONS_KEY}; using the schema default:`, error);
+    }
+    this.ui.useGridPositions = normaliseUseGridPositions(raw);
+    const box = this.ui.controlPanel?.querySelector?.('#useGridPositions');
+    if (box) box.checked = this.ui.useGridPositions;
+    return this.ui.useGridPositions;
+  }
+
+  /**
+   * ⛓ region-graph-defaults-autolayout: Use grid positions changed. Re-run the automatic choice (forced: a fresh layout)
+   * unless the user has picked a layout in this page session. The change is not itself a pick.
+   */
+  async onUseGridPositionsChanged() {
+    await this.loadUseGridPositions();
+    if (layoutPicked() || !this.ui.cy || !this.ui.graphInitialized) return false;
+    // A layout still animating (the load's own) would make `runLayout` a no-op: the new choice replaces it.
+    if (this.ui.isLayoutRunning) supersedeLayout(this.ui, { release: false });
+    this.runLayout(true);
+    return true;
+  }
+
+  /**
+   * ⛓ region-graph-defaults-autolayout: does the LOADED world give the Direction-aware layout anything to work with,
+   * under the Exits-used setting the run would use (`directionLayoutSupported`)? → `{ supported, withDirection, exits }`.
+   */
+  directionSupport(settings = this.ui.directionSettings ?? normaliseDirectionSettings()) {
+    // ⛓ region-graph-dots-no-art: no sidecar exit at all (a classic world such as ALTTP) → no exit gives a direction
+    // (`exitDirections` reads only `playable_payload.exits`), so answer without building the Region Map model.
+    const loaded = this.ui.mapLook?.loadedSidecars?.();
+    if (loaded !== undefined && !Object.values(loaded ?? {}).some((sc) => sc?.playable_payload?.exits?.length)) {
+      return { supported: false, exits: settings.exits };
+    }
+    const got = this.ui.mapLook?.regionMapModel?.() ?? null;
+    const sidecars = got?.rules?.preset_sidecars?.[got.playerId] ?? null;
+    const supported = directionLayoutSupported({ sidecars, model: got?.model ?? null, tileOf: exitTileOf, exits: settings.exits });
+    return { supported, exits: settings.exits };
+  }
+
+  /** ⛓ region-graph-defaults-autolayout: the automatic choice for the loaded world now → `{ choice, hasGrid, useGrid, supported, picked }`. */
+  automaticChoice() {
+    const hasGrid = !!(this.ui.gridLayout && this.ui.gridLayout.size > 0);
+    const useGrid = this.ui.useGridPositions ?? normaliseUseGridPositions(undefined);
+    const picked = layoutPicked();
+    // The support check is only needed when the grid does not win.
+    const { supported } = hasGrid && useGrid ? { supported: null } : this.directionSupport();
+    return { choice: automaticLayoutChoice({ hasGrid, useGrid, supported: !!supported, picked: !!picked }), hasGrid, useGrid, supported, picked: picked?.how ?? null };
+  }
+
+  /** ⛓ region-graph-dungeon-groups: read the grouping settings into `ui.groupingSettings` (schema defaults only). */
+  async loadGroupingSettings() {
+    const raw = {};
+    for (const [field, key] of Object.entries(GROUPING_SETTING_KEYS)) {
+      try {
+        raw[field] = await settingsManager.getSetting(key);
+      } catch (error) {
+        logger.warn(`Could not load ${key}; using the schema default:`, error);
+      }
+    }
+    this.ui.groupingSettings = { ...normaliseGroupingSettings(raw), floorGap: normaliseFloorGap(raw.floorGap) };
+    return this.ui.groupingSettings;
+  }
+
+  /** Show `ui.directionSettings` in the controls. */
+  syncDirectionControls() {
+    const panel = this.ui.controlPanel;
+    const s = this.ui.directionSettings ?? normaliseDirectionSettings();
+    const strength = panel?.querySelector?.('#directionStrength');
+    if (strength) strength.value = String(s.strength);
+    const strengthValue = panel?.querySelector?.('#directionStrengthValue');
+    if (strengthValue) strengthValue.textContent = String(s.strength);
+    const spacing = panel?.querySelector?.('#directionSpacing');
+    if (spacing) spacing.value = String(s.spacing);
+    const exits = panel?.querySelector?.('#directionExits');
+    if (exits) exits.value = s.exits;
+    const g = this.ui.groupingSettings ?? normaliseGroupingSettings();
+    const grouping = panel?.querySelector?.('#floorGrouping');
+    if (grouping) grouping.value = g.grouping;
+    const gs = panel?.querySelector?.('#floorGroupStrength');
+    if (gs) gs.value = String(g.groupStrength);
+    const gsValue = panel?.querySelector?.('#floorGroupStrengthValue');
+    if (gsValue) gsValue.textContent = String(g.groupStrength);
+    const fg = panel?.querySelector?.('#floorGap');
+    if (fg) fg.value = String(g.floorGap ?? normaliseFloorGap());
+  }
+
+  /** The controls write the settings; the panel's settings:changed handler re-runs the layout if it is the one drawn. */
+  setupDirectionControls() {
+    const panel = this.ui.controlPanel;
+    if (!panel?.querySelector || this._directionControlsBound) return;
+    this._directionControlsBound = true;
+    const save = async (key, value) => {
+      try {
+        await settingsManager.updateSetting(key, value);
+      } catch (error) {
+        logger.warn(`Failed to save setting ${key}:`, error);
+      }
+    };
+    const strength = panel.querySelector('#directionStrength');
+    strength?.addEventListener('input', (e) => {
+      const v = panel.querySelector('#directionStrengthValue');
+      if (v) v.textContent = String(e.target.value);
+    });
+    strength?.addEventListener('change', (e) => save(DIRECTION_STRENGTH_KEY, parseFloat(e.target.value)));
+    panel.querySelector('#directionSpacing')?.addEventListener('change', (e) => save(DIRECTION_SPACING_KEY, parseFloat(e.target.value)));
+    panel.querySelector('#directionExits')?.addEventListener('change', (e) => save(DIRECTION_EXITS_KEY, e.target.value));
+    panel.querySelector('#floorGrouping')?.addEventListener('change', (e) => save(FLOOR_GROUPING_KEY, e.target.value));
+    const gs = panel.querySelector('#floorGroupStrength');
+    gs?.addEventListener('input', (e) => {
+      const v = panel.querySelector('#floorGroupStrengthValue');
+      if (v) v.textContent = String(e.target.value);
+    });
+    gs?.addEventListener('change', (e) => save(FLOOR_GROUP_STRENGTH_KEY, parseFloat(e.target.value)));
+    panel.querySelector('#floorGap')?.addEventListener('change', (e) => save(FLOOR_GAP_KEY, parseFloat(e.target.value)));
+    panel.querySelector('#runDirectionLayout')?.addEventListener('click', () => {
+      markLayoutPicked('run-direction-layout');
+      this.runDirectionLayout();
+    });
+    // ⛓ region-graph-defaults-autolayout: the setting (its settings:changed re-runs the automatic choice).
+    panel.querySelector('#useGridPositions')?.addEventListener('change', (e) => save(USE_GRID_POSITIONS_KEY, !!e.target.checked));
+    // ⛓ bot-plan-path: the setting (its settings:changed draws or clears the plan; never a rebuild).
+    panel.querySelector('#showBotPlan')?.addEventListener('change', (e) => save(SHOW_BOT_PLAN_KEY, !!e.target.checked));
+  }
+
+  /** A Direction-aware setting changed: reload it, and re-run the layout if it is the one the graph shows. */
+  async onDirectionSettingChanged() {
+    await this.loadDirectionSettings();
+    if (this.ui.currentLayoutPreset === DIRECTION_LAYOUT_PRESET && this.ui.cy && this.ui.graphInitialized) {
+      this.runDirectionLayout();
+    }
+  }
+
+  /**
+   * The layout's inputs from the graph AS DRAWN → `{ nodes, edges, prefs, counts }`. Laid-out nodes: every node but the
+   * player, location nodes and a `nested` box (a box is placed by its members; its members carry `group` = the box, so
+   * they stay together). A node's size is its drawn size (`outerWidth` × `outerHeight`: the map look's rectangle in
+   * merged + map, the ellipse's box elsewhere). A merged node stands for its `members`.
+   */
+  directionLayoutInputs(settings = this.ui.directionSettings ?? normaliseDirectionSettings()) {
+    const cy = this.ui.cy;
+    const laid = cy.nodes().filter((n) => !n.hasClass('player') && !n.hasClass('location-node') && !isRegionGroupNode(n, 'box'));
+    const got = this.ui.mapLook?.regionMapModel?.() ?? null;
+    // ⛓ region-graph-dungeon-groups: each node's floor group = its DISPLAY region's Region Map group (`model.groupOf`).
+    const floorGroupOf = this.floorGroupOfNode(got?.model ?? null);
+    const ids = new Set();
+    const nodes = [];
+    laid.forEach((n) => {
+      const w = n.outerWidth?.();
+      const h = n.outerHeight?.();
+      const parent = n.data('parent');
+      const members = isRegionGroupNode(n, 'merged') ? (n.data('members') ?? []) : [n.data('regionName') ?? n.id()];
+      ids.add(n.id());
+      nodes.push({ id: n.id(), w: w > 0 ? w : 64, h: h > 0 ? h : 49, members, group: parent ?? null, floorGroup: floorGroupOf(n) });
+    });
+    const edges = [];
+    cy.edges().forEach((e) => {
+      const s = e.data('source');
+      const t = e.data('target');
+      if (ids.has(s) && ids.has(t) && s !== t) edges.push({ id: e.id(), source: s, target: t });
+    });
+    const sidecars = got?.rules?.preset_sidecars?.[got.playerId] ?? null;
+    let directions = [];
+    let counts = null;
+    if (got?.model && sidecars) {
+      ({ directions, counts } = exitDirections({ sidecars, model: got.model, tileOf: exitTileOf, exits: settings.exits }));
+    }
+    const prefs = edgePreferences(nodes, edges, directions);
+    return { nodes, edges, prefs, counts, model: got?.model ?? null, sidecars };
+  }
+
+  /**
+   * ⛓ region-graph-floors: the floors of the graph as drawn, over the Region Map `model` → `{ exits, counts, vertical:
+   * Map<edgeId, {pref, exits}>, numbering, labels: Map<group, label> }` (`floors.js`). No model: no vertical link.
+   */
+  floorsOf(model, sidecars, nodes, edges) {
+    const { exits, counts } = model && sidecars
+      ? verticalExits({ sidecars, model, tileOf: exitTileOf })
+      : { exits: [], counts: { vertical: 0, withDirection: 0, centre: 0, without: 0, inGroup: 0 } };
+    // ⛓ region-graph-floor-solver: the numbering is the constraint solve over every link between groups.
+    const t0 = nowMs();
+    const numbering = model ? solveFloors(model) : solveFloors(null);
+    const solveMs = nowMs() - t0;
+    return { exits, counts, vertical: verticalEdges(nodes, edges, exits), numbering, labels: floorLabels(numbering), solveMs };
+  }
+
+  /**
+   * ⛓ region-graph-dungeon-groups: the floor group reader for drawn nodes over a Region Map `model` → `(node) → group id |
+   * null`. A merged / collapsed node by its `groupKey` (a display key); a region node (a sub-region in separate, a
+   * nested / open box's member) by its rules region's display region. No model, or a node the model does not place
+   * (the Menu node): null.
+   */
+  floorGroupOfNode(model) {
+    if (!model) return () => null;
+    const r = floorGroupReader(model);
+    return (n) => {
+      if (isRegionGroupNode(n, 'merged')) return r.ofKey(n.data('groupKey'));
+      return r.ofRegion(n.data('regionName') ?? n.id());
+    };
+  }
+
+  /**
+   * Compute the Direction-aware positions for the graph as drawn → `{ options, report }`: `options` a Cytoscape
+   * `preset` layout (animated, fit, as the other layouts), `report` the timing and the measures (in
+   * `ui.lastDirectionLayout` too). Nodes it does not lay out keep their position (location nodes are re-seated by
+   * the layoutstop handler, as after any layout).
+   */
+  buildDirectionLayout(settings = this.ui.directionSettings ?? normaliseDirectionSettings(),
+    grouping = this.ui.groupingSettings ?? normaliseGroupingSettings(), { floorLinks = true, floorStacking = true } = {}) {
+    const t0 = nowMs();
+    const { nodes, edges, prefs, counts, model, sidecars } = this.directionLayoutInputs(settings);
+    // ⛓ region-graph-floors: in the two-step values, an edge carrying a stair / pit between two groups is a FLOOR
+    // link (`vertical`). `floorLinks: false` (the shots' "before" column only) leaves them unmarked: the two-step
+    // layout exactly as region-graph-dungeon-groups built it.
+    const usesFloors = groupingUsesFloors(grouping.grouping);
+    const floors = usesFloors ? this.floorsOf(model, sidecars, nodes, edges) : null;
+    const t1 = nowMs();
+    const withPrefs = edges.map((e) => {
+      const v = floors && floorLinks ? floors.vertical.get(e.id) : undefined;
+      return v ? { ...e, pref: prefs.get(e.id), vertical: v } : { ...e, pref: prefs.get(e.id) };
+    });
+    // ⛓ region-graph-dungeon-groups: `none` is the very same `directionLayout` call as before (groupedDirectionLayout).
+    // ⛓ region-graph-floor-stacking: the two-step values stack the blocks by floor. `floorStacking: false` (the shots'
+    // and the pins' "before" only) places them where the stairs' directions put them, as region-graph-floors built it.
+    const bands = floors && floorLinks && floorStacking ? floorBandsOf(floors.numbering) : null;
+    const { positions, stats, blocks } = groupedDirectionLayout(nodes, withPrefs, { ...settings, ...grouping, floorBands: bands });
+    const t2 = nowMs();
+    const errors = angleErrors(edges, prefs, positions);
+    const floorGroups = floorGroupsOf(nodes);
+    const check = blocks ? blockCheck(nodes, positions, blockPad(settings.spacing)) : null;
+    const floorNums = floors && check ? floorBandsOf(floors.numbering) : null;
+    const report = {
+      settings: { ...settings }, grouping: { ...grouping }, view: this.ui.subRegionView ?? null, nodeLook: this.ui.nodeLook ?? null,
+      nodes: nodes.length, edges: edges.length, preferredEdges: prefs.size,
+      inputsMs: t1 - t0, layoutMs: t2 - t1, totalMs: t2 - t0,
+      overlaps: overlapCount(nodes, positions), meanAngleError: errors.mean, p90AngleError: errors.p90,
+      floorGroups: floorGroups.filter((d) => d.floorGroup != null).length,
+      floorGroupSizes: floorGroups.filter((d) => d.floorGroup != null).map((d) => d.members.length).sort((a, b) => b - a),
+      ungrouped: floorGroups.filter((d) => d.floorGroup == null).length,
+      mixing: mixingCount(nodes, positions),
+      blockOverlaps: check ? check.blockOverlaps : null, intruders: check ? check.intruders : null,
+      counts: counts ? { ...counts, twoOnOneSide: counts.twoOnOneSide.length, twoOnOneSideLevels: counts.twoOnOneSideLevels.length } : null,
+      floors: floors ? floorReport(floors, nodes, edges, prefs, positions, floorLinks) : null,
+      // ⛓ region-graph-floor-stacking: every pair of blocks on strictly ordered floors, and how many sit the wrong way up.
+      floorOrder: floorNums ? { ...floorOrderCheck(check.blocks, floorNums.rangeOf), stacked: !!stats.grouping?.bands } : null,
+      // The distinct numbered floors the blocks stand on (a pick, or a range's band): stacking needs 2+.
+      floorBlockFloors: floorNums ? [...new Set(check.blocks.filter((b) => b.floorGroup != null)
+        .map((b) => floorNums.bandOf.get(b.floorGroup)).filter((f) => typeof f === 'number'))].sort((a, b) => a - b) : null,
+      stats,
+    };
+    this.ui.lastDirectionLayout = report;
+    return {
+      report,
+      positions,
+      // ⛓ the boxes to draw (twoStepBoxes): each floor group of 2+ drawn nodes, its label the group's id.
+      boxes: groupingDrawsBoxes(grouping.grouping) && blocks
+        ? floorGroups.filter((d) => d.floorGroup != null && d.members.length >= 2).map((d) => ({
+          floorGroup: d.floorGroup,
+          // ⛓ region-graph-floors: the FLOOR's label; the group's root level id stays in `root` (the box's tooltip).
+          label: floors?.labels.get(d.floorGroup) ?? String(d.floorGroup),
+          root: String(d.floorGroup),
+          members: d.members,
+        }))
+        : [],
+      options: {
+        name: 'preset',
+        positions: (node) => positions.get(node.id()) ?? node.position(),
+        animate: true,
+        animationDuration: 1000,
+        fit: true,
+        padding: 50,
+      },
+    };
+  }
+
+  /**
+   * Run the Direction-aware layout on the graph as drawn (positions saved when the run settles, as every layout's).
+   * `animate: false` (the in-app row) places the nodes at once instead of over the 1 s animation.
+   */
+  runDirectionLayout({ animate = true, auto = null } = {}) {
+    if (!this.ui.cy) return null;
+    const built = this.buildDirectionLayout();
+    const { report } = built;
+    // ⛓ region-graph-defaults-autolayout: `auto` = the automatic choice ran it (`runLayout`), not a user or a caller.
+    report.auto = !!auto;
+    const options = animate ? built.options : { ...built.options, animate: false };
+    this.ui.currentLayoutPreset = DIRECTION_LAYOUT_PRESET;
+    const select = this.ui.controlPanel?.querySelector?.('#layoutPreset');
+    if (select) select.value = DIRECTION_LAYOUT_PRESET;
+    const status = this.ui.controlPanel?.querySelector?.('#directionLayoutStatus');
+    if (status) {
+      const err = report.meanAngleError == null ? 'no exit directions in this world' : `mean direction error ${report.meanAngleError.toFixed(0)}°`;
+      const mix = report.grouping.grouping === 'none' ? '' : `, ${report.mixing.mixed}/${report.mixing.eligible} nodes mixed`;
+      const how = auto ? `Ran automatically (this world has ${report.counts?.withDirection ?? 0} exit directions): ` : '';
+      status.textContent = `${how}${report.nodes} nodes in ${Math.round(report.totalMs)} ms, ${report.overlaps} overlaps, ${err}${mix}`;
+    }
+    this.ui.updateStatus?.(auto ? 'Running layout (Direction-aware, automatically: this world has exit directions)...'
+      : 'Running Direction-aware layout...');
+    // The player marker is a LOCKED node (no layout moves it): re-seat it on its region once the nodes have landed.
+    startLayout(this.ui, options, {
+      beforeSettle: () => {
+        const region = this.ui.getCurrentPlayerLocation?.();
+        if (region && this.ui.cy.getElementById('player').length) this.ui.updatePlayerLocation?.(region);
+      },
+    });
+    // ⛓ region-graph-dungeon-groups: the boxes belong to THIS run (set after its `layoutstart`, which clears the old
+    // ones); any later layout's start, or a rebuild, clears them. Empty unless grouping = twoStepBoxes.
+    this.ui.floorBoxes?.show?.(built.boxes);
+    report.boxes = built.boxes.length;
+    return report;
   }
 
   /**
@@ -439,7 +865,6 @@ export class LayoutControlsManager {
       return;
     }
 
-    this.ui.isLayoutRunning = true;
     this.ui.updateStatus('Running layout...');
 
     // Pre-size nodes for overlays so layout spaces them correctly
@@ -450,14 +875,26 @@ export class LayoutControlsManager {
     // layout instead of running a force-directed pass. Picked ahead
     // of the DAG/cose auto-detection so a procgen-emitted graph
     // doesn't get re-laid-out by Cytoscape's heuristics.
-    if (this.ui.gridLayout && this.ui.gridLayout.size > 0) {
+    // ⛓ region-graph-defaults-autolayout: the automatic choice (autoLayout.js). Grid positions (when Use grid positions
+    // is on) win; else the Direction-aware layout when the world supports it and the user has not picked a layout;
+    // else today's choice below. Recorded in `ui.lastAutoLayout` (the rows and the report read it).
+    const t0 = nowMs();
+    const auto = this.automaticChoice();
+    this.ui.lastAutoLayout = { ...auto, decideMs: nowMs() - t0, at: Date.now() };
+    if (auto.choice === AUTO_CHOICE.DIRECTION) {
+      const report = this.runDirectionLayout({ auto: true });
+      this.ui.lastAutoLayout.totalMs = report?.totalMs ?? null;
+      this.ui.lastAutoLayout.withDirection = report?.counts?.withDirection ?? null;
+      return;
+    }
+    if (auto.choice === AUTO_CHOICE.GRID) {
       const gridOptions = this.buildProcgenGridLayout();
       if (gridOptions) {
         const layoutPresetSelect = this.ui.controlPanel?.querySelector('#layoutPreset');
         if (layoutPresetSelect) layoutPresetSelect.value = 'procgen-grid';
+        this.ui.currentLayoutPreset = 'procgen-grid';
         logger.debug(`Applying procgen grid layout (${this.ui.gridLayout.size} regions)`);
-        this.ui.currentLayout = this.ui.cy.layout(gridOptions);
-        this.ui.currentLayout.run();
+        startLayout(this.ui, gridOptions);
         return;
       }
     }
@@ -501,9 +938,9 @@ export class LayoutControlsManager {
     if (layoutPresetSelect) {
       layoutPresetSelect.value = selectedPreset;
     }
+    this.ui.currentLayoutPreset = selectedPreset;
 
-    this.ui.currentLayout = this.ui.cy.layout(layoutOptions);
-    this.ui.currentLayout.run();
+    startLayout(this.ui, layoutOptions);
   }
 
   /**
@@ -787,4 +1224,41 @@ export class LayoutControlsManager {
 
     this.ui.updateStatus('Positions exported to file');
   }
+}
+/**
+ * ⛓ region-graph-floors: the floors' measures for a report: the counts, the numbering (numbered / ranged / unreached /
+ * contradictions, the spans: region-graph-floor-solver), and, at `positions`, the angle error of the FLAT edges (with a preference, no vertical link; split into
+ * those inside one floor group and those between two — a warp) and of the VERTICAL ones (their vertical direction), with
+ * the flat and vertical mean centre-to-centre lengths.
+ */
+function floorReport(floors, nodes, edges, prefs, positions, floorLinks) {
+  const flat = edges.filter((e) => !floors.vertical.has(e.id));
+  const floorGroupOf = new Map(nodes.map((n) => [String(n.id), n.floorGroup ?? null]));
+  const inside = (e) => floorGroupOf.get(String(e.source)) != null && floorGroupOf.get(String(e.source)) === floorGroupOf.get(String(e.target));
+  const fin = angleErrors(flat.filter(inside), prefs, positions);
+  const fx = angleErrors(flat.filter((e) => !inside(e)), prefs, positions);
+  const vert = edges.filter((e) => floors.vertical.has(e.id));
+  const vprefs = new Map([...floors.vertical].filter(([, v]) => v.pref).map(([id, v]) => [id, v.pref]));
+  const len = (list) => {
+    let sum = 0; let n = 0;
+    for (const e of list) {
+      const a = positions.get(String(e.source)); const b = positions.get(String(e.target));
+      if (!a || !b) continue;
+      sum += Math.hypot(b.x - a.x, b.y - a.y); n += 1;
+    }
+    return n ? sum / n : null;
+  };
+  const fe = angleErrors(flat, prefs, positions);
+  const ve = angleErrors(vert, vprefs, positions);
+  const n = floors.numbering;
+  return {
+    floorLinks, counts: { ...floors.counts }, verticalEdges: vert.length, verticalEdgesWithDirection: vprefs.size,
+    // ⛓ region-graph-floor-solver: picked / ranged (a contradiction's groups) / unreached, the spans, the solve's cost.
+    numbered: n.floorOf.size, ranged: n.ranged.size, unreached: n.unreached.length, contradictions: n.contradictions.length,
+    floorRange: n.floorOf.size ? [Math.min(...n.floorOf.values()), Math.max(...n.floorOf.values())] : null,
+    spans: { ...n.spans }, stretch: n.stretch, exact: n.exact, solveOps: n.ops, solveMs: floors.solveMs,
+    flatError: { mean: fe.mean, p90: fe.p90, n: fe.n }, verticalError: { mean: ve.mean, p90: ve.p90, n: ve.n },
+    flatInsideError: { mean: fin.mean, p90: fin.p90, n: fin.n }, flatBetweenError: { mean: fx.mean, p90: fx.p90, n: fx.n },
+    meanFlatLength: len(flat), meanVerticalLength: len(vert),
+  };
 }

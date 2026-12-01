@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { TEST_FLAVOUR, TEST_FRONTEND_URL, flavourUrlParam } from '../../scripts/test/testServer.js';
+import { readTestBuild } from '../../scripts/test/cloudberryTestZip.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -93,6 +94,14 @@ test.describe('Application End-to-End Tests', () => {
   if (process.env.TEST_MEASURE_SOLVER_ENV) {
     APP_URL += `&seedlingSolverEnv=${encodeURIComponent(process.env.TEST_MEASURE_SOLVER_ENV)}`;
   }
+  // The cloudberry rows' build (--cloudberry-zip=, scripts/test/cloudberryTestZip.js): served by the
+  // routes below and named to the page by these two params. ⛔ This test-only path exists ONLY here.
+  const CLOUDBERRY_TEST_PATH = '__cloudberry-test/';
+  const cloudberryZip = process.env.TEST_CLOUDBERRY_ZIP || '';
+  if (cloudberryZip) {
+    APP_URL += `&cloudberryTestZip=${encodeURIComponent(`./${CLOUDBERRY_TEST_PATH}build.zip`)}`;
+    APP_URL += `&cloudberryTestSite=${encodeURIComponent(`./${CLOUDBERRY_TEST_PATH}site/`)}`;
+  }
   const measureCapturePath = process.env.TEST_MEASURE_CAPTURE_REQUESTS || '';
   if (measureCapturePath) {
     APP_URL += '&measureCaptureRequests=1';
@@ -180,6 +189,21 @@ test.describe('Application End-to-End Tests', () => {
     if (process.env.TEST_MEASURE_SOLVER_ENV) {
       // remeasure-7: every worker the page builds, by URL — the solve worker's carries the installed spec.
       page.on('worker', (w) => { console.log(`[MEASURE worker] ${w.url()}`); });
+    }
+    if (cloudberryZip) {
+      const testBuild = await readTestBuild(cloudberryZip);
+      console.log(`  - cloudberry build: ${cloudberryZip} (${testBuild.files.size} files)`);
+      await page.route(`**/${CLOUDBERRY_TEST_PATH}**`, (route) => {
+        const { pathname } = new URL(route.request().url());
+        const rel = pathname.slice(pathname.indexOf(CLOUDBERRY_TEST_PATH) + CLOUDBERRY_TEST_PATH.length);
+        if (rel === 'build.zip') {
+          return route.fulfill({ status: 200, contentType: 'application/zip', body: testBuild.body,
+            headers: { 'Content-Disposition': `attachment; filename="${testBuild.name}"` } });
+        }
+        const file = rel.startsWith('site/') ? testBuild.files.get(rel.slice(5) || 'index.html') : null;
+        return file ? route.fulfill({ status: 200, contentType: file.type, body: file.body })
+          : route.fulfill({ status: 404, contentType: 'text/plain', body: `not in the test build: ${rel}` });
+      });
     }
     await page.goto(APP_URL, { waitUntil: 'load', timeout: 60000 });
     console.log('PW DEBUG: Page navigation complete (load).');

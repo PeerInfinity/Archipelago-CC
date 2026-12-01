@@ -54,6 +54,8 @@ import messageHandlerSingleton, {
   MessageHandler,
   rulesNeededMessage,
   handleUserLocationCheckForClient,
+  isHeldCheckRoom,
+  heldCheckFitsSlot,
 } from './messageHandler.js';
 import { goalMet } from './goalCheck.js';
 
@@ -490,6 +492,121 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
       await flush();
       expect(handler._heldGameChecks).toEqual([]);
       expect(text().some((m) => m.endsWith('("B"); the server is another room now.'))).toBe(true);
+    });
+  });
+
+  // sdc-waiting-screen item 2: a seedless server's room is its address (+ the slot and game at the replay).
+  describe('held game checks on a SEEDLESS server (sdc-waiting-screen)', () => {
+    const ADDRESS = 'ws://localhost:38281';
+    const seedless = (r) => ({ ...r, roomInfo: { ...r.roomInfo, seed_name: '' } });
+    const heldB = (over = {}) => ({
+      eventData: { locationName: 'B' }, eventName: 'user:locationCheck',
+      seedName: '', serverAddress: ADDRESS, slotName: 'Baker', game: BAKING, ...over,
+    });
+    afterEach(() => { delete connectionMock.serverAddress; });
+
+    it('a socket-drop reconnect to the same room keeps them; replayed ONCE when the rules load (the singleton, end to end)', async () => {
+      const h = messageHandlerSingleton;
+      h.setEventBus(bus);
+      h._requestDataPackage = vi.fn();
+      h._heldGameChecks = [];
+      h.dispatcher = { publishToNextModule: vi.fn() };
+      handler = h;
+      connectionMock.serverAddress = ADDRESS;
+      const r = seedless(room());
+      await play(r, { chosen: BAKING });
+      await handleUserLocationCheckForClient({ locationName: 'B', originator: 'FlashPanel', reportedByGame: true });
+      expect(h._heldGameChecks).toHaveLength(1);
+      expect(h._heldGameChecks[0]).toMatchObject({ seedName: '', serverAddress: ADDRESS, slotName: 'Baker', game: BAKING });
+
+      // The socket drops; apClient reconnects to the same address; the same seedless room answers.
+      bus.publish('connection:close', { requested: false });
+      await play(r, { chosen: BAKING });
+      expect(h._heldGameChecks).toHaveLength(1);
+      expect(text().some((m) => m.startsWith('Not sent:'))).toBe(false);
+      expect(sent('LocationChecks')).toEqual([]);
+
+      const doc = { ...readPreset(BAKING_SEED1_PATH), seed_name: '' };
+      loadInApp(doc, '1', 'userLoadedFile');
+      bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
+      await flush(12);
+      expect(sent('LocationChecks')).toEqual([{ cmd: 'LocationChecks', locations: [9002] }]);
+      expect(h._heldGameChecks).toEqual([]);
+      h._cancelServerBuild();
+      h._cancelRulesWait();
+    });
+
+    it('a RoomInfo from another server address drops them with the warning', async () => {
+      connectionMock.serverAddress = 'ws://elsewhere:38281';
+      handler._heldGameChecks = [heldB()];
+      handler.clientSlotName = 'Baker';
+      handler.processMessage(seedless(room()).roomInfo);
+      await flush();
+      expect(handler._heldGameChecks).toEqual([]);
+      expect(text().some((m) => m.endsWith('("B"); the server is another room now.'))).toBe(true);
+    });
+
+    it("a seedless RoomInfo at the same address that no longer lists the held check's game drops them", async () => {
+      connectionMock.serverAddress = ADDRESS;
+      handler._heldGameChecks = [heldB()];
+      handler.processMessage({ ...seedless(room()).roomInfo, games: ['Archipelago', CODING] });
+      await flush();
+      expect(handler._heldGameChecks).toEqual([]);
+      expect(text().some((m) => m.endsWith('("B"); the server is another room now.'))).toBe(true);
+    });
+
+    it('a seeded room and a seedless one are never the same room, either way', async () => {
+      connectionMock.serverAddress = ADDRESS;
+      handler._heldGameChecks = [heldB()];
+      handler.processMessage(room().roomInfo); // seeded
+      await flush();
+      expect(handler._heldGameChecks).toEqual([]);
+      handler._heldGameChecks = [heldB({ seedName: ROOM_SEED })];
+      handler.processMessage(seedless(room()).roomInfo);
+      await flush();
+      expect(handler._heldGameChecks).toEqual([]);
+    });
+
+    it('the same address but ANOTHER slot at the Connected: dropped with the warning, nothing sent', async () => {
+      connectionMock.serverAddress = ADDRESS;
+      handler._heldGameChecks = [heldB()];
+      // Coder at slot 2 of the same seedless room; the wait is then ended by hand so the replay runs.
+      await play(seedless(room({ slot: 2, game: CODING, name: 'Coder' })), { chosen: CODING, name: 'Coder' });
+      handler._serverBuild = null;
+      await handler._replayHeldGameChecks();
+      expect(handler._heldGameChecks).toEqual([]);
+      expect(sent('LocationChecks')).toEqual([]);
+      expect(text().some((m) => m.includes('("B"); this server has no seed, and the slot is Coder'))).toBe(true);
+      handler._cancelRulesWait();
+    });
+
+    it('seeded: unchanged — the same seed keeps them whatever the address; the slot is not re-checked at the replay', async () => {
+      connectionMock.serverAddress = 'ws://elsewhere:38281';
+      const held = heldB({ seedName: ROOM_SEED });
+      handler._heldGameChecks = [held];
+      handler.clientSlotName = 'Baker';
+      handler.processMessage(room().roomInfo);
+      await flush();
+      expect(handler._heldGameChecks).toEqual([held]);
+      handler._serverBuild = null;
+      handler._cancelRulesWait();
+    });
+
+    it('isHeldCheckRoom / heldCheckFitsSlot', () => {
+      const ri = { games: ['Archipelago', BAKING], seed_name: '' };
+      expect(isHeldCheckRoom(heldB(), ri, ADDRESS)).toBe(true);
+      expect(isHeldCheckRoom(heldB(), { ...ri, seed_name: undefined }, ADDRESS)).toBe(true);
+      expect(isHeldCheckRoom(heldB({ seedName: null }), ri, ADDRESS)).toBe(true);
+      expect(isHeldCheckRoom(heldB(), { ...ri, games: undefined }, ADDRESS)).toBe(true);
+      expect(isHeldCheckRoom(heldB(), ri, 'ws://other:1')).toBe(false);
+      expect(isHeldCheckRoom(heldB(), ri, null)).toBe(false);
+      expect(isHeldCheckRoom(heldB({ serverAddress: null }), ri, ADDRESS)).toBe(false);
+      expect(isHeldCheckRoom(heldB({ seedName: 'S' }), { ...ri, seed_name: 'S' }, null)).toBe(true);
+      expect(isHeldCheckRoom(heldB({ seedName: 'S' }), { ...ri, seed_name: 'T' }, ADDRESS)).toBe(false);
+      expect(heldCheckFitsSlot(heldB(), 'Baker', BAKING)).toBe(true);
+      expect(heldCheckFitsSlot(heldB(), 'Coder', BAKING)).toBe(false);
+      expect(heldCheckFitsSlot(heldB(), 'Baker', CODING)).toBe(false);
+      expect(heldCheckFitsSlot(heldB({ seedName: 'S' }), 'Coder', CODING)).toBe(true);
     });
   });
 

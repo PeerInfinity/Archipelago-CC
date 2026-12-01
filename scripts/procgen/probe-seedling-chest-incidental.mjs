@@ -4,7 +4,7 @@
  * A hand-built 10x10 room (`chestIncidentalRoom`: chest A at tile (4,3) tag 1, chest B at (6,3) tag 2, the boot at
  * (1,8)) is delivered as a one-room set; the solver's own tape for the goal list [A, B] — solved with
  * `CHEST_LEG_DELTA` ON, because OFF the second chest leg refuses ("A chest the leg did not name …") and there is no
- * tape — is played on the headless game (default build p4g, logic-only). The probe asks the game:
+ * tape — is played on the headless game (the default build, logic-only — p4g when recorded; p4h since P2). The probe asks the game:
  *   · BOTH chests open on the one visit: the game's `persistence_cleared` holds {0,1} and {0,2} (`Chest.open()`
  *     clears its tag), so chest A is still open — its tag still cleared — while leg 2 opens B. That is the fact the
  *     OFF check misreads: the visit's open set keeps A, so `{A, B}` against `{B}` is not an unnamed open.
@@ -67,7 +67,7 @@ async function main() {
         ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const OUT = arg('out', null);
-    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     const { levelSourceFromAtlas } = await M('atlasSource.js');
     const { runTape } = await M('tapeRunner.js');
     const { gameVisibleTape } = await M('tapeFormat.js');

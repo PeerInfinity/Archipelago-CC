@@ -627,13 +627,6 @@ The cross-layer rule-node kind census. See **[rule-kind-registry.md](../docs/jso
   python scripts/debug/investigate_explain_support.py path/to/rules.json "Game Name"
   ```
 
-### World-Specific Scripts (scripts/worlds/)
-
-- **`worlds/yachtdice/export_yacht_weights.py`** - Export Yacht Dice item weights
-  ```bash
-  python scripts/worlds/yachtdice/export_yacht_weights.py
-  ```
-
 ### Vanilla ALttP Scripts (scripts/vanilla-alttp/)
 
 Tools for placing items in their vanilla (original game) locations in A Link to the Past. See the **[Vanilla ALttP README](vanilla-alttp/README.md)** for full documentation.

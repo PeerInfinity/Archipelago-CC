@@ -799,6 +799,110 @@ registerTest({
 });
 
 /**
+ * ⚖ seedling-js-hud-fixed (user, 2026-11-30): "In Seedling, in JS mode, when the camera is set to "room", I don't want
+ * the health meter to move along with the player. I want it to stay in the top right of the canvas."
+ *
+ * The JS page mounted STANDALONE in this row's own iframe (`jsRuntime.html?graphics=seedling&camera=room`) and driven
+ * through its own `__swfBridge` to `Game(12, 160, 256)` — L12, 640 × 960, wide and tall enough that the model's
+ * follow camera scrolls. The row holds ArrowRight until the model's camera has moved ≥ 40 px, reading the hearts of
+ * every paint on the way: each paint's hearts are the SAME canvas boxes, and heart 0's top right is the room
+ * picture's top right on the canvas (`drawHealth`, `Game.as:1544`: 12 px from the screen's right, y 0). Before this
+ * slice the hearts rode the camera's screen and the row fails on the first paint after the camera moves. No panel,
+ * preset or AP state is touched; the iframe is removed however the row ends.
+ */
+export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
+    const frame = document.createElement('iframe');
+    // Visible (a display:none frame gets no animation frames, and the page paints only in rAF), but out of the way.
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '160px', height: '160px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    const errors = [];
+    try {
+        frame.src = './modules/seedlingDemo/jsRuntime.html?graphics=seedling&camera=room';
+        document.body.appendChild(frame);
+        const win = await tc.pollForValue(() => {
+            const w = frame.contentWindow;
+            return w?.__runtimeReady && w.__seedlingJsRuntime?.vanilla && w.__seedlingJsGraphics?.status === 'ready' ? w : null;
+        }, 'the standalone JS page loaded the vanilla map and the seedling pack stack', 20000, 200);
+        tc.reportCondition('the standalone page is up with its pack', !!win);
+        if (!win) return tc.getOverallResult();
+        const origError = win.console.error.bind(win.console);
+        win.console.error = (...a) => { errors.push(a.map(String).join(' ')); origError(...a); };
+        win.addEventListener('error', (e) => errors.push(`uncaught: ${e.message}`));
+        const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
+        win.__swfBridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
+        win.__swfBridge.queueItems([{ class: 'game', property: 'menu', value: false },
+            { invocation: 'new_instance', className: 'Game', args: [12, 160, 256] }]);
+        const g = win.__seedlingJsGraphics;
+        const rt = win.__seedlingJsRuntime;
+        // The hearts of the last paint (`g.hud`), as canvas boxes (`paintOps`' own mapping: the view scaled to fit, centred).
+        const heartsOnCanvas = () => {
+            const hud = g.hud;
+            if (!hud?.hearts.length || rt.run?.level !== 12) return null;
+            const v = hud.view;
+            const scale = Math.min(hud.canvas.width / v.w, hud.canvas.height / v.h);
+            const offX = Math.round((hud.canvas.width - v.w * scale) / 2);
+            const offY = Math.round((hud.canvas.height - v.h * scale) / 2);
+            const X = (x) => offX + Math.round((x - v.x) * scale);
+            const Y = (y) => offY + Math.round((y - v.y) * scale);
+            const boxes = hud.hearts.map((o) => {
+                const x = o.dx + o.pivotX - o.pivotX * o.scaleX;
+                const y = o.dy + o.pivotY - o.pivotY * o.scaleY;
+                return [X(x), Y(y), X(x + o.sw * o.scaleX), Y(y + o.sh * o.scaleY)];
+            });
+            return { key: JSON.stringify(boxes), boxes, roomRight: X(v.x + v.w), roomTop: Y(v.y), view: v };
+        };
+        const first = await tc.pollForValue(() => (g.camera === 'room' && rt.run?.cameraNow?.cam ? heartsOnCanvas() : null),
+            'the page painted L12 in room mode with the hearts', 15000, 100);
+        tc.reportCondition('the room-mode paint drew the hearts', !!first);
+        if (!first) {
+            tc.log(`no hearts: camera ${g.camera}, level ${rt.run?.level}, cameraNow ${JSON.stringify(rt.run?.cameraNow ?? null)}, `
+                + `hud ${JSON.stringify(g.hud)}, effects.screen ${JSON.stringify((g.effects?.screen ?? []).map((o) => o.key).filter(Boolean))}`, 'error');
+            return tc.getOverallResult();
+        }
+        tc.log(`hearts (canvas px): ${first.key}; room on canvas: right ${first.roomRight}, top ${first.roomTop}; view ${JSON.stringify(first.view)}`);
+        tc.assertEqual('the view is the whole room (camera = room)', '0,0,640,960', [first.view.x, first.view.y, first.view.w, first.view.h].join(','));
+        tc.assertEqual('heart 0\'s top right is the room picture\'s top right on the canvas', `${first.roomRight},${first.roomTop}`,
+            `${first.boxes[0][2]},${first.boxes[0][1]}`);
+        const cam0 = { ...rt.run.cameraNow.cam };
+        const x0 = rt.run.state?.x ?? null;
+        const seen = new Set([first.key]);
+        let paints = 0;
+        let lastFrame = g.frames;
+        const moved = await holdKeyUntil(win, 'ArrowRight', () => {
+            if (g.frames !== lastFrame) {
+                lastFrame = g.frames;
+                const h = heartsOnCanvas();
+                if (h) { seen.add(h.key); paints += 1; }
+            }
+            return Math.abs((rt.run?.cameraNow?.cam?.x ?? cam0.x) - cam0.x) >= 40;
+        }, 10000);
+        const cam1 = rt.run.cameraNow?.cam ?? null;
+        tc.log(`model camera ${JSON.stringify(cam0)} → ${JSON.stringify(cam1)}; player x ${x0} → ${rt.run.state?.x}; ${paints} paints read; distinct heart layouts: ${[...seen].join(' | ')}`);
+        tc.assertEqual('the player walked far enough that the model\'s follow camera moved ≥ 40 px', true, moved);
+        tc.assertEqual('several paints were read while it moved', true, paints >= 5);
+        tc.assertEqual('⚖ the hearts stayed put on the canvas through every paint (one layout)', 1, seen.size);
+        tc.assertEqual('every sheet decoded (none fell back to rectangles)', '[]', JSON.stringify(g.failedSheets));
+        tc.assertEqual('no console error on the page', '[]', JSON.stringify(errors));
+        tc.assertEqual('the run is in level 12 and did not halt', '12/null', `${rt.run?.level}/${rt.halted ? rt.halted.message : null}`);
+    } finally {
+        frame.remove();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-hud-fixed-in-room-mode',
+    name: 'Seedling JS runtime: in room mode the health meter stays at the canvas\'s top right',
+    description: 'Mounts jsRuntime.html?graphics=seedling&camera=room standalone in its own iframe, drives it to level 12 '
+        + '(640 × 960) through its own __swfBridge and holds ArrowRight until the model\'s follow camera has moved 40 px: '
+        + 'every paint draws the hearts at the same canvas boxes, heart 0 hugging the room picture\'s top right (⚖ the user, '
+        + '2026-11-30). Touches no panel, preset or AP state; the iframe is removed however it ends.',
+    testFunction: seedlingJsRuntimeHudFixedInRoomMode,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
  * ⛓ GRAPHICS G3c — the puzzlements' sibling row, G3b's shape one module over: the JS page mounted STANDALONE in this
  * row's own iframe and driven through its own `__swfBridge` to `Game(61, 104, 144)` — level 61's two red spinning
  * axes, the player standing where neither blade reaches (measured: no hit, no death in 600 ticks). No panel, preset
@@ -1119,6 +1223,96 @@ registerTest({
         + 'into the dungeon — four atlas → atlas crossings (level changes, one a stairsdown), each witnessed by '
         + 'gameState\'s path; no error: status, no death, no halt.',
     testFunction: seedlingJsRuntimeBotWalksAtlasRooms,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── bot-discovery-mode: the Playback Bot's DISCOVERY source on real atlas rooms (first goals) ──
+
+/**
+ * ⛓ DISCOVERY SOURCE on Seedling (slice bot-discovery-mode; ⚖ the user 2026-11-30T02:39:23Z: "simple world, then
+ * Seedling"). seedling_atlas on the JS runtime, discovery mode on with walk-to-reveal (session overrides, cleared
+ * after), target source discovery, Play: the bot's first goals come from only what it has found. Records, per region
+ * the bot entered, what the crossing revealed (the region, and how many of its locations and exits). Done = 5 goals
+ * reached (the 6th chosen, or the stop) with no error: status.
+ */
+export async function seedlingJsRuntimeBotDiscoveryFirstGoals(tc) {
+    const PREFIX = 'moduleSettings.discovery.';
+    const WALK_TO_REVEAL = { enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: true, autoDiscoverExits: true };
+    const { default: discovery } = await import('../../discovery/singleton.js');
+    let previous = 'auto';
+    try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    let bot = null;
+    let previousSource = 'sphere';
+    try {
+        for (const [key, value] of Object.entries(WALK_TO_REVEAL)) {
+            await settingsManager.updateSetting(`${PREFIX}${key}`, value, { persist: false });
+        }
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        bot = ready.bot;
+        previousSource = bot.getTargetSource();
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        const start = await tc.pollForValue(() => (bot.getCurrentRegion?.() === 'overworld_start__r8c0' ? true : null),
+            'the bot is in the start region (overworld_start__r8c0)', 15000, 200);
+        tc.reportCondition('the bot starts in overworld_start__r8c0', !!start);
+        if (!start) return tc.getOverallResult();
+        bot.setTargetSource('discovery');
+        tc.reportCondition('target source is "discovery"', bot.getTargetSource() === 'discovery');
+
+        const staticData = tc.stateManager.getStaticData();
+        const revealed = (r) => {
+            const region = staticData.regions.get(r);
+            const locs = (region?.locations ?? []).map((l) => l.name);
+            const exits = (region?.exits ?? []).map((e) => e.name);
+            return `${r}: region ${discovery.isRegionDiscovered(r) ? 'yes' : 'no'}, `
+                + `locations ${locs.filter((n) => discovery.isLocationDiscovered(n)).length}/${locs.length}, `
+                + `exits ${exits.filter((e) => discovery.isExitDiscovered(r, e)).length}/${exits.length}`;
+        };
+        tc.log(`at start: ${revealed('overworld_start__r8c0')}`);
+        const before = walkedRegions().length;
+        await bot.play();
+        const enough = await tc.pollForCondition(() => {
+            const g = bot.getDiscoveryGoals();
+            return g.length >= 6 || g[g.length - 1]?.kind === 'stop' || errorStatuses(bot).length > 0
+                || /^(blocked|stopped|discovery mode is off)/.test(bot.getStatus() || '');
+        }, 'the bot reached 5 discovery goals (or stopped)', 180000, 500);
+        const goals = bot.getDiscoveryGoals();
+        tc.log(`Discovery goals (${goals.length}): ${goals.map((g, i) => `${i + 1}. ${g.kind === 'location' ? `check "${g.location}" (${g.region})`
+            : g.kind === 'exit' ? `exit "${g.exit}" (${g.region}) → ${g.toKnown ? 'known' : '???'}` : `stop ${g.checked}/${g.regionsFound}`}`).join(' | ')}`);
+        const entered = [...new Set(walkedRegions().slice(before))];
+        for (const r of entered) tc.log(`entered → ${revealed(r)}`);
+        tc.log(`bot status: "${bot.getStatus()}"; log tail: ${JSON.stringify(bot.getLog?.().slice(-8) ?? [])}`);
+        tc.reportCondition(`5 goals reached (${goals.length} chosen; status "${bot.getStatus()}")`,
+            !!enough && (goals.length >= 6 || goals[goals.length - 1]?.kind === 'stop'));
+        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(bot)));
+        tc.reportCondition(`every region the bot entered was discovered with its locations and exits (${entered.length} entered)`,
+            entered.length > 0 && entered.every((r) => {
+                const region = staticData.regions.get(r);
+                return discovery.isRegionDiscovered(r)
+                    && (region?.locations ?? []).every((l) => discovery.isLocationDiscovered(l.name))
+                    && (region?.exits ?? []).every((e) => discovery.isExitDiscovered(r, e.name));
+            }));
+    } finally {
+        try { bot?.stop?.(); } catch { /* best effort */ }
+        try { bot?.setTargetSource?.(previousSource === 'discovery' ? 'sphere' : previousSource); } catch { /* best effort */ }
+        for (const key of Object.keys(WALK_TO_REVEAL)) {
+            try { await settingsManager.clearOverride(`${PREFIX}${key}`); } catch { /* best effort */ }
+        }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-bot-discovery-first-goals',
+    name: 'Seedling JS runtime: the Playback Bot\'s discovery source takes its first goals on atlas rooms',
+    description: 'seedling_atlas on the JS runtime, discovery mode on (walk-to-reveal), the bot\'s target source '
+        + '"discovery": it plays its first five goals from only what it has found (no sphere log), each entered '
+        + 'region revealed with its locations and exits; no error: status.',
+    testFunction: seedlingJsRuntimeBotDiscoveryFirstGoals,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -2734,7 +2928,7 @@ async function seedlingLoopBotCleanup() {
  * with the game running and gameState at `startRegion`. Returns `{panel, win, rt?}` (rt = the JS page's core), or null.
  * ⛔ The wasm game needs a WebGPU adapter: the `seedling-js` batch launches Chromium with one (`testBatches.js`).
  */
-async function atlasPresetOn(tc, runtime, presetPath, startRegion) {
+async function atlasPresetOn(tc, runtime, presetPath, startRegion, { editRules = null } = {}) {
     if (runtime === 'js') {
         const staleAdapter = getActivePanelInstance()?.adapter ?? null;
         await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
@@ -2756,6 +2950,9 @@ async function atlasPresetOn(tc, runtime, presetPath, startRegion) {
     const logLinesBefore = getActivePanelInstance()?.logElement?.childElementCount ?? 0;
     await settingsManager.updateSetting(RUNTIME_KEY, 'wasm', { persist: false });
     const rulesJson = await (await fetch(presetPath)).json();
+    // ⛓ seedling-p4h-capability-plumbing — a row may rewrite the rules before the load (the p4h row names another build);
+    // absent = the preset as committed (every other caller).
+    if (editRules) editRules(rulesJson);
     const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
     tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: presetPath });
     await loaded;
@@ -3526,6 +3723,25 @@ for (const [id, name, fn, description] of [
         enabled: false, // off by default — runs only in the test-substrates mode
     });
 }
+
+/**
+ * ⛓ seedling-p4h-capability-plumbing — the p4h model-build row (its body is beside the p4h smoke row, below) is
+ * REGISTERED HERE, right after the cross-atlas row, on purpose: like that row it ends on `atlasPresetOn(ATLAS_PATH)`'s
+ * panel, and measured, a row that does leaves the lab-apworld door-set rows red when it runs JUST BEFORE them
+ * (`…door-set-starts-no-game`: "the Flash panel answered this load" STUCK — the cross-atlas row does it too, locally
+ * at df7e0374b8). Registered here, the rows that already follow the cross-atlas row follow it as well.
+ */
+registerTest({
+    id: 'seedling-wasm-runtime-p4h-model-build',
+    name: 'Seedling wasm: the panel tells the model which build runs (p4h: boss draws; the p4g control: none)',
+    description: 'seedling-p4h-capability-plumbing: the atlas preset booted on p4h (the default since P2; its flash_panel.wasm '
+        + 'rewritten) and then on the p4g control; each time the surface\'s modelCapabilities is the build\'s '
+        + 'manifest row and the controller\'s wasm playback engine answers modelBuild() = that list with bossDraws true on '
+        + 'p4h, false on p4g.',
+    testFunction: seedlingWasmP4hModelBuild,
+    category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-model-build'),
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
 
 /**
  * ⛓ GRAPHICS G6 — the effects switch in a real browser: `jsRuntime.html?graphics=seedling` (room mode; lights and
@@ -5925,6 +6141,11 @@ const heldSetPlaysOwnRooms = (runtime) => async (tc) => {
             tc.reportCondition('[js] the JS page\'s mounted room 10 has the tree', hasHeldTree(rt?.mounted?.records?.get(10)));
         }
         tc.assertEqual(`[${runtime}] Edit ▸ is offered (a held set)`, '', panel.editRoomButton?.style.display ?? null);
+        // ⛓ document library B5 (js-23 (3)): a BUNDLE's body has no library version → the game holds it in the front only
+        const hold = await tc.pollForValue(() => (panel._levelSetHoldState && panel._levelSetHoldState.library !== 'pending'
+            ? panel._levelSetHoldState : null), `[${runtime}] the game's level-set hold settled`, 10000, 100);
+        tc.assertEqual(`[${runtime}] B5: the bundle's set is held in the FRONT only (no library version names it)`,
+            'held/front-only', `${hold?.front ?? null}/${hold?.library ?? null}`);
     } catch (e) {
         tc.reportCondition(`[${runtime}] the held-set row ran without throwing: ${e.message}`, false);
     } finally {
@@ -6000,3 +6221,184 @@ for (const [id, fn, rt, what] of [
         enabled: false, // off by default — runs only in the test-substrates mode
     });
 }
+
+// ── seedling-p4h-beside: THE p4h BUILD (the DEFAULT since P2), SMOKED BESIDE p4g ─────────────────────────────────────────────
+
+/**
+ * ⛓ seedling-p4h-beside (P1, ⚖ Robert 2026-11-22) pinned the p4h build as a non-default `candidate` beside p4g.
+ * ⛓ P2 (the p4g → p4h default move, 2026-11-29): p4h IS the manifest's `role: "default"` and p4g is a `control`.
+ * This row keeps its id and drives both: the p4h standalone page boots, `botStatus` reads, `botActivators()` answers
+ * its shape, and ONE committed tape outside L57/L112 (the boss draws are p4h's only gameplay change there) drains
+ * IDENTICALLY on p4h and on p4g.
+ *
+ * ⛓ THESE LINES ARE THE PINS (`check-seedling-wasm-pins.mjs`: a build is pinned iff a tracked file names it).
+ */
+const P4H_CANDIDATE_PAGE = './modules/flashPanel/wasm/seedling_bot_ap_p4h/game.html';
+const P4H_CANDIDATE_BUILD = P4H_CANDIDATE_PAGE.split('/').at(-2);
+/** The A/B partner: p4g, the previous default (a `control` since P2), the build without the six p4h words. */
+const P4G_CONTROL_BUILD = 'seedling_bot_ap_p4g';
+const P4H_SMOKE_TAPE = './modules/seedlingDemo/fixtures/tapes/r9-l6-sword-dash-hit.json';
+
+/** One standalone wasm page: boot it, ▶ Start, run `tapeText`, and return what it read. The frame is removed after. */
+async function runTapeOnWasmBuild(tc, build, tapeText, { readActivators = false } = {}) {
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '480px', height: '480px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    frame.src = `./modules/flashPanel/wasm/${build}/game.html`;
+    document.body.appendChild(frame);
+    try {
+        const win = await tc.pollForValue(() => {
+            try { return frame.contentWindow?.__runtimeReady ? frame.contentWindow : null; } catch { return null; }
+        }, `[${build}] the page's wasm runtime is up`, 120000, 250);
+        if (!win) return null;
+        win.document.getElementById('btn-start')?.click();
+        const g = await tc.pollForValue(() => {
+            const game = win.__swfBridge?.game;
+            return game && typeof game.botStatus === 'function' && typeof game.botLoadTape === 'function' ? game : null;
+        }, `[${build}] ▶ Start: the Bot callbacks appear`, 60000, 250);
+        if (!g) return null;
+        const parse = (v) => { try { return JSON.parse(v); } catch { return null; } };
+        const status0 = parse(g.botStatus());
+        const activators = readActivators && typeof g.botActivators === 'function' ? parse(g.botActivators()) : null;
+        const loaded = g.botLoadTape(tapeText);
+        const started = g.botStart();
+        const end = await tc.pollForValue(() => {
+            const st = parse(g.botStatus());
+            return st && (st.finished || (st.error ?? '') !== '') ? st : null;
+        }, `[${build}] the tape ran to its end`, 60000, 100);
+        // ⛓ The LATCHED end-of-tape clock (`seam["save.time"]`, written in the finish block), never the live `game_time`.
+        const latchedTime = typeof g.botSeam === 'function' ? (parse(g.botSeam())?.seam?.['save.time'] ?? null) : null;
+        const drain = typeof g.botDrain === 'function' ? g.botDrain() : null;
+        return { status0, activators, loaded, started, end, drain, latchedTime,
+            hasActivators: typeof g.botActivators === 'function' };
+    } finally {
+        frame.remove();
+    }
+}
+
+async function seedlingWasmP4hCandidateSmoke(tc) {
+    const t0 = performance.now();
+    const manifest = await (await fetch('./modules/flashPanel/wasm/builds.json', { cache: 'no-store' })).json();
+    const candidate = manifest.builds.find((b) => b.name === P4H_CANDIDATE_BUILD) ?? null;
+    const def = manifest.builds.find((b) => b.name === P4G_CONTROL_BUILD) ?? null;
+    tc.assertEqual('the manifest names the p4h build its default (P2)', 'default', candidate?.role ?? null);
+    tc.assertEqual('p4g is pinned as a control (the A/B partner)', 'control', def?.role ?? null);
+    if (!candidate || !def) return tc.getOverallResult();
+    const tapeText = await (await fetch(P4H_SMOKE_TAPE, { cache: 'no-store' })).text();
+    const tape = JSON.parse(tapeText);
+    tc.assertEqual('the A/B tape stays out of L57/L112 (the boss draws)', true, ![57, 112].includes(tape.boot.level));
+
+    const h = await runTapeOnWasmBuild(tc, P4H_CANDIDATE_BUILD, tapeText, { readActivators: true });
+    tc.reportCondition(`[${P4H_CANDIDATE_BUILD}] boots and runs a tape`, !!h);
+    if (!h) return tc.getOverallResult();
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] botStatus reads (a level and a tick)`, true,
+        Number.isInteger(h.status0?.level) && Number.isInteger(h.status0?.tick));
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] botActivators() answers {tick, activators: [], chests: []}`, 'true/true/true',
+        `${Number.isInteger(h.activators?.tick)}/${Array.isArray(h.activators?.activators)}/${Array.isArray(h.activators?.chests)}`);
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] the tape loaded and started`, 'ok/ok', `${h.loaded}/${h.started}`);
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] the tape finished with no error`, 'true/', `${h.end?.finished}/${h.end?.error ?? ''}`);
+
+    const g = await runTapeOnWasmBuild(tc, def.name, tapeText);
+    tc.reportCondition(`[${def.name}] boots and runs the same tape`, !!g);
+    if (!g) return tc.getOverallResult();
+    tc.assertEqual(`[${def.name}] (the control) declares no botActivators`, false, g.hasActivators);
+    tc.assertEqual(`[${def.name}] the tape finished with no error`, 'true/', `${g.end?.finished}/${g.end?.error ?? ''}`);
+    const same = typeof h.drain === 'string' && h.drain.length > 0 && h.drain === g.drain;
+    if (!same) {
+        tc.log(`A/B drains differ: ${P4H_CANDIDATE_BUILD} ${h.drain?.length ?? null} chars, ${def.name} ${g.drain?.length ?? null}; `
+            + `p4h ${String(h.drain).slice(0, 300)} … p4g ${String(g.drain).slice(0, 300)}`, 'error');
+    }
+    tc.assertEqual(`A/B: ${tape.name} (L${tape.boot.level}, ${tape.tick_count} ticks) drains IDENTICALLY on ${P4H_CANDIDATE_BUILD} and ${def.name}`,
+        true, same);
+    const pick = (st) => JSON.stringify([st?.level, st?.x, st?.y, st?.hits, st?.tick]);
+    tc.assertEqual('A/B: the end status agrees (level, x, y, hits, tick)', pick(g.end), pick(h.end));
+    // ⛔ The CLOCK is compared as the ELAPSED TAPE clock: the latched end-of-tape `seam["save.time"]` minus
+    // `botStatus().arm.armed_at` (`Game.time` on the frame the tape armed, Bot.as:1916). `botStatus.game_time` is
+    // live after `finished` (measured 4844 vs 4845); and the ABSOLUTE latched value includes the frames the page
+    // ran before the tape armed, which follow wall time — measured 4844 (p4g) vs 4843 (p4h) under load 4.4 with
+    // drains and end status identical (TT 45082790472, js-22). The difference is the build property; the
+    // absolute values are printed only.
+    const elapsed = (r) => {
+        const at = r.end?.arm?.armed_at;
+        return Number.isFinite(r.latchedTime) && Number.isFinite(at) && at >= 0 ? r.latchedTime - at : null;
+    };
+    tc.assertEqual('A/B: the ELAPSED tape clock seam["save.time"] − arm.armed_at agrees (a number on both builds)',
+        `true/${elapsed(g)}`, `${Number.isFinite(elapsed(h))}/${elapsed(h)}`);
+    tc.log(`tape clock: ${P4H_CANDIDATE_BUILD} save.time ${h.latchedTime} − armed_at ${h.end?.arm?.armed_at} = ${elapsed(h)}; `
+        + `${def.name} save.time ${g.latchedTime} − armed_at ${g.end?.arm?.armed_at} = ${elapsed(g)}`);
+    tc.log(`p4h smoke (default vs the p4g control): ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    return tc.getOverallResult();
+}
+
+// ── seedling-p4h-capability-plumbing: THE PANEL TELLS THE MODEL WHICH BUILD RUNS ─────────────────────────────────
+
+/**
+ * ⛓ seedling-p4h-capability-plumbing — the panel → controller → engine path, on the p4h CANDIDATE and then on the
+ * manifest's default. The atlas preset is loaded with its `flash_panel.wasm` pointed at the candidate's page (the
+ * build is the rules' word, as in production), the game booted (▶ Start) and the AP load bound; then:
+ *   · the surface's `wasm.modelCapabilities` is the candidate's manifest row (the panel's reading, `capabilitiesOf`);
+ *   · the playback controller's engine, built for this game the way a walk builds it (`_engineFor`), answers
+ *     `modelBuild()` = that list and `bossDraws: true` — `modelBuild.declaresBossDraws` of the argument every
+ *     `createLevelRun` the engine makes receives (the vitest `capabilityPlumbing.test.js` pins that reach);
+ * and the same reads on the committed preset (the default, p4g) answer P4G's list and `bossDraws: false`. Ending on
+ * the default leaves the panel where every other row expects it.
+ */
+const P4H_MODEL_BUILD = 'seedling_bot_ap_p4h';
+
+async function p4hModelBuildArm(tc, manifest, buildName) {
+    const row = manifest.builds.find((b) => b.name === buildName) ?? null;
+    const label = `[${buildName}]`;
+    tc.reportCondition(`${label} the manifest lists the build`, !!row);
+    if (!row) return false;
+    const wasmPage = `${buildName}/game.html`;
+    const up = await atlasPresetOn(tc, 'wasm', ATLAS_PATH, OVERWORLD, {
+        editRules: (rules) => { rules.flash_panel['1'] = { ...rules.flash_panel['1'], wasm: wasmPage }; },
+    });
+    tc.reportCondition(`${label} the atlas preset booted on this build and bound its AP load`, !!up);
+    if (!up) return false;
+    let page = null;
+    try { page = up.win?.location?.pathname ?? null; } catch { page = null; }
+    tc.assertEqual(`${label} the panel's game page is this build's`, true, typeof page === 'string' && page.endsWith(`/wasm/${wasmPage}`));
+    const surface = up.panel.seedlingPlaybackSurface();
+    tc.assertEqual(`${label} the surface's modelCapabilities = the manifest row's`, JSON.stringify(row.capabilities),
+        JSON.stringify(surface?.wasm?.modelCapabilities ?? null));
+    const controller = substrateRegistry.get('flash_seedling')?.getPlaybackController?.() ?? null;
+    tc.reportCondition(`${label} the playback controller is registered`, !!controller);
+    if (!controller) return false;
+    const engine = await tc.pollForValue(() => controller._engineFor(controller._getSurface()) ?? null,
+        `${label} the controller built the wasm playback engine for this game`, 60000, 250);
+    tc.reportCondition(`${label} the wasm playback engine is built`, !!engine);
+    if (!engine) return false;
+    const model = engine.modelBuild();
+    tc.assertEqual(`${label} the engine builds its models for the running build: modelBuild() = {row, bossDraws}`,
+        JSON.stringify({ capabilities: row.capabilities, bossDraws: row.capabilities.includes('bossdraws') }), JSON.stringify(model));
+    tc.log(`${label} modelBuild() ${JSON.stringify(model)}`);
+    return model;
+}
+
+async function seedlingWasmP4hModelBuild(tc) {
+    const manifest = await (await fetch('./modules/flashPanel/wasm/builds.json', { cache: 'no-store' })).json();
+    // ⛓ P2 (the p4g → p4h default move): p4h IS the default; the no-bossdraws arm is p4g, a `control`, by name.
+    const def = manifest.builds.find((b) => b.name === 'seedling_bot_ap_p4g') ?? null;
+    tc.assertEqual('p4h is the default and p4g a control (P2)', 'default/control',
+        `${manifest.builds.find((b) => b.name === P4H_MODEL_BUILD)?.role}/${def?.role}`);
+    if (!def) return tc.getOverallResult();
+    return withRuntimeRestored(tc, async () => {
+        const h = await p4hModelBuildArm(tc, manifest, P4H_MODEL_BUILD);
+        tc.assertEqual(`[${P4H_MODEL_BUILD}] the model answers declaresBossDraws === true`, true, h?.bossDraws ?? null);
+        const g = await p4hModelBuildArm(tc, manifest, def.name);
+        tc.assertEqual(`[${def.name}] (the control) the model answers declaresBossDraws === false`, false, g?.bossDraws ?? null);
+    });
+}
+
+registerTest({
+    id: 'seedling-wasm-runtime-p4h-candidate-smoke',
+    name: 'Seedling wasm: the p4h default boots, reads, answers botActivators, and drains a tape as the p4g control does',
+    description: 'seedling-p4h-beside (+ P2, p4h the default): seedling_bot_ap_p4h on its '
+        + 'standalone page — ▶ Start, botStatus parses, botActivators() answers {tick, activators, chests}; then one '
+        + 'committed tape outside L57/L112 (r9-l6-sword-dash-hit) runs on it and on the p4g control, and the two '
+        + 'botDrain streams are byte-identical.',
+    testFunction: seedlingWasmP4hCandidateSmoke,
+    category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-candidate-smoke'),
+    enabled: false, // off by default — runs only in the test-substrates mode
+});

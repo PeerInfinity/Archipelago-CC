@@ -59,9 +59,10 @@ const effects = (r) => ({
 const tapeResult = (name, over) => withContactFidelity(over, () => JSON.stringify(runTape(loadTape(name), { levelSource: VANILLA })));
 
 describe('CHESTCOVER — the key', () => {
-    it('ships ON (flipped 2026-11-27), appended last, with a worker env name', () => {
+    it('ships ON (flipped 2026-11-27), with a worker env name; later keys appended after it', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
-        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).at(-1)).toBe(KEY);
+        // ⛓ wave 62 (PRESSERLOOP) appended `presserRecursionHang` after it.
+        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['presserRecursionHang', 'publishedButtonRoomSetter']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_CHEST_COVER_FENCEPOST');
     });
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_CHEST_COVER_FENCEPOST)(

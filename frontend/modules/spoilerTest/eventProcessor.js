@@ -348,7 +348,7 @@ export class EventProcessor {
             }
 
             // Re-add starting items (precollected items) after clearing state
-            // These are items the player starts with (e.g., keycards when Keysanity is disabled in SMZ3)
+            // These are items the player starts with (precollected_items in the rules.json)
             const startingItems = staticData?.starting_items?.[this.playerIdKey] || [];
             if (startingItems.length > 0) {
               this.logCallback('info', `Adding ${startingItems.length} starting items to inventory...`);
@@ -623,7 +623,7 @@ export class EventProcessor {
           profiler.start('pingWorker');
           await stateManager.pingWorker(
             `spoiler_sphere_${context.sphere_number}_locations_checked`,
-            180000  // Increased timeout to 180 seconds to handle very complex games like Yu-Gi-Oh! 2006
+            180000  // 180 seconds, for very complex games
           );
           profiler.end('pingWorker');
           if (this.verboseMode) {
@@ -1195,7 +1195,7 @@ export class EventProcessor {
 
     if (useResolvedItems) {
       // Old logic: Process resolved_items for games that need them (e.g., Blasphemous)
-      // These are items like "Received Progression Percent" that are computed automatically
+      // These are virtual items the world computes from other items
       // Note: resolved_items contains DELTAS (new items in this sphere), not cumulative totals
       if (Object.keys(resolvedItems).length > 0) {
         for (const [itemName, deltaCount] of Object.entries(resolvedItems)) {
@@ -1210,7 +1210,6 @@ export class EventProcessor {
           const itemDef = playerItems.get?.(itemName) || playerItems[itemName];
           if (itemDef && itemDef.event) {
             // Skip event items - they should be computed by game-specific hooks
-            // (e.g., Stardew Valley's "Received Progression Percent")
             this.logCallback('debug', `  [Player ${this.playerId}] Skipping event item "${itemName}" (computed by hooks, not added directly)`);
             continue;
           }

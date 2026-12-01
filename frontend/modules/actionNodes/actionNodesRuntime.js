@@ -52,12 +52,12 @@
  * No DOM. Every effect goes through the injected `env` (index.js wires the app's; the tests a fake).
  */
 
-import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana } from './actionModel.js';
-import { knowledgeItemNameOf, knowledgeLocationNameOf } from './actionGraph.js';
+import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf, solvedFlagOf } from './actionModel.js';
+import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
-import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION } from './actionGraphCompiler.js';
+import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
 import { WAIT_ACTION, waitUnitsOf } from '../shared/procgen/loopCustomActions.js';
 
 /** The pool's name when the world names none (design §4). */
@@ -79,26 +79,50 @@ const amountPairs = (named, ix) => Object.entries(named ?? {})
     .filter(([id]) => ix.has(id))
     .map(([id, v]) => [ix.get(id), typeof v === 'number' ? v : v?.amount ?? 0]);
 
+/** Is this `playable_payload` the mystery Case region's (AN-MYST-2), not a node's? */
+export const isCasePayload = (payload) => payload?.kind === CASE_PAYLOAD_KIND;
+
+/**
+ * The model's mystery questions from the Case payload(s): each way's ITEM names mapped back to boon ids through the
+ * block's `boosts` (item name → `boon_id`), so the planner reads the shape `buildActionModel` gives it.
+ */
+function questionsOfCasePayloads(block, payloads) {
+    const boonOfItem = (item) => block.boosts?.[item]?.boon_id ?? item;
+    return Object.entries(payloads ?? {}).filter(([, c]) => isCasePayload(c)).flatMap(([region, c]) => (c.questions ?? []).map((q) => ({
+        id: q.question, name: q.location, location: q.location, goal: q.goal === true, story: c.story, regionId: region,
+        ways: (q.ways ?? []).map((w) => ({ boons: (w.items ?? []).map(boonOfItem), requires: [...(w.requires ?? [])] })),
+    })));
+}
+
 /**
  * The runtime model of a compiled world, in `buildActionModel`'s shape, from `action_nodes[p]` and the per-node
- * payloads. Throws when the block or a payload is unusable.
+ * payloads. Throws when the block or a payload is unusable. The Case region's payload (kind `case`, AN-MYST-2) is not
+ * a node: it gives the model its `questions` instead.
  * @param {object} block - `action_nodes[p]`
- * @param {object} payloads - node id → `playable_payload`
+ * @param {object} payloads - region name → `playable_payload`
  */
 export function runtimeModelOf(block, payloads) {
     if (!block || typeof block !== 'object') throw new Error('action_nodes: no block for this player');
     const statIds = Object.keys(block.stats ?? {});
     const resourceIds = Object.keys(block.resources ?? {});
-    const nodeIds = Object.keys(payloads ?? {});
+    const nodeIds = Object.keys(payloads ?? {}).filter((id) => !isCasePayload(payloads[id]));
     if (!nodeIds.includes(block.start)) throw new Error(`action_nodes: the start node '${block.start}' has no payload`);
     const statIx = new Map(statIds.map((id, i) => [id, i]));
     const resIx = new Map(resourceIds.map((id, i) => [id, i]));
     const nodeIx = new Map(nodeIds.map((id, i) => [id, i]));
     // AN-TIME-1/2: the knowledge flags (the block's table order, as the compiler's model) and each node's window.
-    const knowledgeIds = Object.keys(block.knowledge ?? {});
+    // AN-MYST-4: then one flag per question a node's `requires.solved` names (sorted, as the compiler's model), with
+    // the question's location name from the payload.
+    const solvedNames = new Map();
+    for (const id of nodeIds) {
+        const named = payloads[id]?.requires?.solved;
+        for (const [q, v] of Object.entries(named && typeof named === 'object' ? named : {})) solvedNames.set(q, v?.name ?? q);
+    }
+    const solvedQids = [...solvedNames.keys()].sort();
+    const knowledgeIds = [...Object.keys(block.knowledge ?? {}), ...solvedQids.map(solvedFlagIdOf)];
     const knowIx = new Map(knowledgeIds.map((id, i) => [id, i]));
-    const flagsOf = (named) => Object.keys(named && typeof named === 'object' ? named : {})
-        .map((k) => knowIx.get(k)).filter((k) => k !== undefined);
+    const flagsOf = (named, idOf = (k) => k) => Object.keys(named && typeof named === 'object' ? named : {})
+        .map((k) => knowIx.get(idOf(k))).filter((k) => k !== undefined);
     const nodes = nodeIds.map((id) => {
         const p = payloads[id];
         return Object.freeze({
@@ -116,7 +140,7 @@ export function runtimeModelOf(block, payloads) {
             location: typeof p.location === 'string' && p.location ? p.location : null,
             from: typeof p.window?.from === 'number' ? p.window.from : -Infinity,
             until: typeof p.window?.until === 'number' ? p.window.until : Infinity,
-            reqKnow: flagsOf(p.requires?.knowledge),
+            reqKnow: [...flagsOf(p.requires?.knowledge), ...flagsOf(p.requires?.solved, solvedFlagIdOf)],
             learns: flagsOf(p.results?.learns),
             exits: (p.exits ?? []).map((e) => ({
                 name: e.exitName ?? e.exit_id, target: e.targetRegion ?? e.exit_id, reverse: e.reverse === true,
@@ -131,12 +155,15 @@ export function runtimeModelOf(block, payloads) {
         resources: amountPairs(b.resources, resIx),
         gives: { stats: { ...(b.stats ?? {}) }, resources: { ...(b.resources ?? {}) }, mana: b.mana },
     }));
-    const knowledge = knowledgeIds.map((id, k) => Object.freeze({
-        id,
-        name: block.knowledge[id]?.name ?? id,
-        item: block.knowledge[id]?.item ?? knowledgeItemNameOf(block.knowledge[id]?.name ?? id),
-        learners: nodes.flatMap((n, i) => (n.learns.includes(k) ? [i] : [])),
-    }));
+    const knowledge = [
+        ...Object.keys(block.knowledge ?? {}).map((id, k) => Object.freeze({
+            id,
+            name: block.knowledge[id]?.name ?? id,
+            item: block.knowledge[id]?.item ?? knowledgeItemNameOf(block.knowledge[id]?.name ?? id),
+            learners: nodes.flatMap((n, i) => (n.learns.includes(k) ? [i] : [])),
+        })),
+        ...solvedQids.map((q) => solvedFlagOf(q, solvedNames.get(q))),
+    ];
     return Object.freeze({
         graph: { stats: block.stats ?? {}, resources: block.resources ?? {} },
         block,
@@ -150,6 +177,7 @@ export function runtimeModelOf(block, payloads) {
         startIndex: nodeIx.get(block.start),
         goalIndex: nodes.findIndex((n) => n.kind === 'goal'),
         loopMana: block.loop?.mana ?? 0,
+        ...questionsPartOf(questionsOfCasePayloads(block, payloads)),
     });
 }
 
@@ -233,7 +261,9 @@ export class ActionNodesRuntime {
         }
         this.unload();
         this.model = runtimeModelOf(block, payloads);
-        this.payloads = Object.freeze(payloads);
+        // The NODE payloads only: the Case region's (AN-MYST-2) is not a node, so no node card, state or perform
+        // reads it. Its questions are in `model.questions`.
+        this.payloads = Object.freeze(Object.fromEntries(Object.entries(payloads).filter(([, pl]) => !isCasePayload(pl))));
         this.playerId = p;
         this.historyKey = historyKeyOf(rulesJson, p, block);
         this._loadHistory();
@@ -400,8 +430,11 @@ export class ActionNodesRuntime {
         for (const loc of snapshot.checkedLocations ?? []) this.checked.add(loc);
         // A flag whose event item the app holds is known (a reload, a /sync reset: the state manager re-adds it).
         let learned = false;
+        // AN-MYST-4: a solved-question flag is known from its `Solved:` event item, or once the question is checked.
+        const questionLocation = (qid) => this.model.questions?.find((q) => q.id === qid)?.location;
         for (const f of this.model.knowledge) {
-            if (!this.known.has(f.id) && (snapshot.inventory?.[f.item] ?? 0) > 0) {
+            if (!this.known.has(f.id) && ((snapshot.inventory?.[f.item] ?? 0) > 0
+                || (f.solves && this.checked.has(questionLocation(f.solves))))) {
                 this.known.add(f.id);
                 learned = true;
             }

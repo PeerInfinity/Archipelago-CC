@@ -1,7 +1,7 @@
 /**
  * Substrate registry entry for Cloudberry Kingdom (substrate id `cloudberry`) — a
- * region is one Cloudberry level, played by the game page of the Cloudberry repo
- * (`cloudberry-kingdom-wasm`, embedded mode) inside the flash-substrate panel.
+ * region is one Cloudberry level, played by the game page of a Cloudberry build the user gives the
+ * panel (embedded mode; index.js / buildController.js) inside the flash-substrate panel.
  *
  * Built like runner's entry on the flash substrate factory: flash's runtime
  * plumbing (exits-Map de/serializeWorld, the shared bridge) + Cloudberry's own

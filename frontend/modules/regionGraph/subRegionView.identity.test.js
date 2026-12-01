@@ -72,7 +72,8 @@ function capture(rules, extra = {}) {
 describe('⛓ subRegionView = separate draws the base element set (ids, data, classes) — frozen presets', () => {
     for (const preset of PRESETS) {
         it(preset, () => {
-            const got = capture(kit.loadFrozenRules(preset));
+            // ⛓ region-graph-defaults-autolayout: the row SETS `separate` (the schema default is now `merged`).
+            const got = capture(kit.loadFrozenRules(preset), { subRegionView: 'separate' });
             const digests = Object.fromEntries(Object.entries(got).map(([s, els]) => [s, kit.digestOf(els)]));
             // eslint-disable-next-line no-console
             console.log(`[identity] ${preset} (frozen) ${JSON.stringify(digests)} nodes=${got.start.filter((e) => e.group === 'nodes').length} edges=${got.start.filter((e) => e.group === 'edges').length}`);

@@ -20,6 +20,9 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { runTape } from './tapeRunner.js';
+// ⛓ P2: these rows read p4g GAME witnesses (and stagings measured on p4g), so the model is asked as p4g BY NAME
+// (the default is p4h since P2, whose `bossdraws` move the boss RNG). `P4G_CAPABILITIES` at every construction below.
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import { createLevelRun } from './levelRun.js';
 import { atlasLevelSource } from './levelSource.js';
 import {
@@ -113,8 +116,8 @@ describe.skipIf(!HAVE_SRC)('1. THE CENSUS OF RECORD — every Music.* call site,
     it('the census counts (a readout, kept honest): cued + remaining + music = every site', () => {
         const by = (st) => Object.values(SOUND_CALL_SITES).filter((r) => r.status === st).length;
         expect(by('cued') + by('remaining') + by('music')).toBe(sites.length);
-        // THE COUNT LINE (slice `seedling-js-sfx-cues`): 71 cued, 7 remaining (each with its reason), 7 music
-        expect({ cued: by('cued'), remaining: by('remaining'), music: by('music') }).toEqual({ cued: 71, remaining: 7, music: 7 });
+        // THE COUNT LINE (slice `seedling-js-sfx-cues`; P2 +1 remaining, `Pickups/APChest.as:86`): 71 cued, 8 remaining (each with its reason), 7 music
+        expect({ cued: by('cued'), remaining: by('remaining'), music: by('music') }).toEqual({ cued: 71, remaining: 8, music: 7 });
     });
 });
 
@@ -128,14 +131,14 @@ const STAND = /^stand:(\d+):(-?\d+),(-?\d+):(\d+)(?::([a-z,]+))?$/;
 function drive(name, each) {
     const m = STAND.exec(name);
     if (m) {
-        const run = createLevelRun({ levelSource: atlasLevelSource(), boot: { level: +m[1], x: +m[2], y: +m[3] }, noDamage: true });
+        const run = createLevelRun({ levelSource: atlasLevelSource(), capabilities: P4G_CAPABILITIES, boot: { level: +m[1], x: +m[2], y: +m[3] }, noDamage: true });
         const keys = new Set((m[5] ?? '').split(',').filter(Boolean));
         for (let t = 0; t < +m[4]; t += 1) { run.advance(keys); each(t, run); }
         return { out: { ticks: [] }, last: run };
     }
     let last = null;
     const out = runTape(fixture(name), {
-        levelSource: atlasLevelSource(),
+        levelSource: atlasLevelSource(), capabilities: P4G_CAPABILITIES,
         onTick: (t, now, held, run) => { last = run; each(t, run); },
     });
     return { out, last };
@@ -168,7 +171,7 @@ const CUE_TAPES = Object.freeze([
     { name: 'pushblock-l65-reach-l63', want: ['Puzzlements/PushableBlock.as:87', 'Player.as:821'] },
     { name: 'u15-turret-spit', want: ['Projectiles/TurretSpit.as:37', 'Player.as:1388'] },
     { name: 'f1-l5-lock-removal', want: ['Puzzlements/ArrowTrap.as:56', 'Projectiles/Arrow.as:59'] },
-    { name: 'stance-l46-chest', want: ['Chest.as:74'] },
+    { name: 'stance-l46-chest', want: ['Chest.as:77'] },
     { name: 'r6-watcher-talk', want: ['Game.as:1719', 'NPCs/NPC.as:198'] },
     { name: 'r2-walk-1-sword-shield', want: ['Teleporter.as:109'] },
     { name: 'prox-l38-chest', want: ['Puzzlements/Pulser.as:65'] },
@@ -178,7 +181,7 @@ const CUE_TAPES = Object.freeze([
     { name: 'r6-totem-kill', want: ['Enemies/BossTotem.as:294', 'Enemies/BossTotem.as:369', 'Enemies/BossTotem.as:455', 'Enemies/BossTotem.as:456',
         'Enemies/BossTotem.as:478', 'Projectiles/Explosion.as:48', 'Enemies/Enemy.as:160'] },
     { name: 'lavaboss-witness/kof-policy-kill', want: ['Enemies/LavaBoss.as:220', 'Enemies/LavaBoss.as:247', 'Projectiles/Explosion.as:48'] },
-    { name: 'tentaclebeast-witness/tb-policy-s2', want: ['Enemies/TentacleBeast.as:86', 'Enemies/TentacleBeast.as:96', 'Enemies/Tentacle.as:105',
+    { name: 'tentaclebeast-witness/tb-policy-s2', want: ['Enemies/TentacleBeast.as:88', 'Enemies/TentacleBeast.as:98', 'Enemies/Tentacle.as:105',
         'Enemies/Enemy.as:160'] },
     { name: 'lights-witness/lights-solve-sword', want: ['Scenery/LightBossTotem.as:50', 'Enemies/LightBoss.as:69', 'Enemies/Enemy.as:165',
         'Enemies/Enemy.as:160'] },
@@ -263,8 +266,8 @@ describe('2b. THE BOSSES — each family\'s cues tie out against its own ledger 
         const { cues, run } = cuesOf('tentaclebeast-witness/tb-policy-s2');
         const ev = run.tentacleBeastEvents;
         const n = (k) => ev.filter((r) => r.kind === k).length;
-        expect(countOf(cues, 'Enemies/TentacleBeast.as:86')).toBe(1);
-        expect(countOf(cues, 'Enemies/TentacleBeast.as:96')).toBe(1);
+        expect(countOf(cues, 'Enemies/TentacleBeast.as:88')).toBe(1);
+        expect(countOf(cues, 'Enemies/TentacleBeast.as:98')).toBe(1);
         expect(countOf(cues, 'Enemies/Tentacle.as:105')).toBe(n('tentacle-sank'));
         expect(countOf(cues, 'Enemies/Enemy.as:160', 'Enemy Die')).toBe(n('tentacle-gone'));
     }, 120000);
