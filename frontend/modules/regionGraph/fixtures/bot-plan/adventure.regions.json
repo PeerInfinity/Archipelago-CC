@@ -1,0 +1,395 @@
+{
+ "_source": "frontend/presets/adventure/AP_14089154938208861744 (rules.json) at d78f5780df: region names, exits (name, connected_region) and location names only",
+ "start_regions": {
+  "1": {
+   "default": [
+    "Menu"
+   ],
+   "available": []
+  }
+ },
+ "regions": {
+  "1": {
+   "Menu": {
+    "name": "Menu",
+    "exits": [
+     {
+      "name": "GameStart",
+      "connected_region": "Overworld",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": []
+   },
+   "Overworld": {
+    "name": "Overworld",
+    "exits": [
+     {
+      "name": "YellowCastlePort",
+      "connected_region": "YellowCastle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "WhiteCastlePort",
+      "connected_region": "WhiteCastle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "BlackCastlePort",
+      "connected_region": "BlackCastle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "CreditsWall",
+      "connected_region": "CreditsRoom",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Blue Labyrinth 0",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Blue Labyrinth 1",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Catacombs",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Adjacent to Catacombs",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Southwest of Catacombs",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "White Castle Gate",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Black Castle Gate",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Yellow Castle Gate",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Northeast of Catacombs",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Southeast of Catacombs",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Slay Yorgle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   },
+   "YellowCastle": {
+    "name": "YellowCastle",
+    "exits": [
+     {
+      "name": "YellowCastleExit",
+      "connected_region": "Overworld",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Inside Yellow Castle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Chalice Home",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   },
+   "WhiteCastle": {
+    "name": "WhiteCastle",
+    "exits": [
+     {
+      "name": "WhiteCastleExit",
+      "connected_region": "Overworld",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "WhiteCastleSecretPassage",
+      "connected_region": "WhiteCastleVault",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "WhiteCastlePeekPassage",
+      "connected_region": "WhiteCastlePreVaultPeek",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "RedMaze0",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "RedMaze1",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   },
+   "WhiteCastlePreVaultPeek": {
+    "name": "WhiteCastlePreVaultPeek",
+    "exits": [
+     {
+      "name": "WhiteCastleFromPeek",
+      "connected_region": "WhiteCastle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Red Maze Vault Entrance",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   },
+   "WhiteCastleVault": {
+    "name": "WhiteCastleVault",
+    "exits": [
+     {
+      "name": "WhiteCastleReturnPassage",
+      "connected_region": "WhiteCastle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Red Maze Vault",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Slay Grundle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   },
+   "BlackCastle": {
+    "name": "BlackCastle",
+    "exits": [
+     {
+      "name": "BlackCastleExit",
+      "connected_region": "Overworld",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "BlackCastleVaultEntrance",
+      "connected_region": "BlackCastleVault",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Dungeon0",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Dungeon1",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Black Castle Foyer",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "Slay Rhindle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   },
+   "BlackCastleVault": {
+    "name": "BlackCastleVault",
+    "exits": [
+     {
+      "name": "BlackCastleReturnPassage",
+      "connected_region": "BlackCastle",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Dungeon Vault",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   },
+   "CreditsRoom": {
+    "name": "CreditsRoom",
+    "exits": [
+     {
+      "name": "CreditsExit",
+      "connected_region": "Overworld",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     },
+     {
+      "name": "CreditsToFarSide",
+      "connected_region": "CreditsRoomFarSide",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Credits Left Side",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   },
+   "CreditsRoomFarSide": {
+    "name": "CreditsRoomFarSide",
+    "exits": [
+     {
+      "name": "CreditsFromFarSide",
+      "connected_region": "CreditsRoom",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Credits Right Side",
+      "access_rule": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   }
+  }
+ }
+}
