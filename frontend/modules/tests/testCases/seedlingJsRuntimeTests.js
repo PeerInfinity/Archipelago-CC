@@ -3727,6 +3727,20 @@ for (const [id, name, fn, description] of [
     });
 }
 
+// ⛓ region-tiles-solver-path — the wasm solver-routes row (its body is at the end of this file) is REGISTERED HERE, right
+// after the cross-atlas row, for the reason given below: it ends on an atlas preset's panel, and measured in CI at
+// 1a7472b10b, registered last it ran just before the lab-apworld door-set rows and left both red.
+registerTest({
+    id: 'seedling-wasm-solver-routes-on-tiles',
+    name: 'Seedling (wasm runtime): the wasm engine\'s solver routes reach the Region Map tiles',
+    description: 'Runtime wasm, seedling_atlas_location, the Region Map open: the Playback Bot walks in the house (the '
+        + 'chest, then the door if the first solve was unheard — the engine builds its service lazily); the route store '
+        + 'holds a FINAL route on the house\'s level, and the Region Map draws it on the house cell only.',
+    testFunction: seedlingWasmSolverRoutesOnTiles,
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 /**
  * ⛓ seedling-p4h-capability-plumbing — the p4h model-build row (its body is beside the p4h smoke row, below) is
  * REGISTERED HERE, right after the cross-atlas row, on purpose: like that row it ends on `atlasPresetOn(ATLAS_PATH)`'s
@@ -6693,13 +6707,3 @@ async function seedlingWasmSolverRoutesOnTiles(tc) {
     return tc.getOverallResult();
 }
 
-registerTest({
-    id: 'seedling-wasm-solver-routes-on-tiles',
-    name: 'Seedling (wasm runtime): the wasm engine\'s solver routes reach the Region Map tiles',
-    description: 'Runtime wasm, seedling_atlas_location, the Region Map open: the Playback Bot walks in the house (the '
-        + 'chest, then the door if the first solve was unheard — the engine builds its service lazily); the route store '
-        + 'holds a FINAL route on the house\'s level, and the Region Map draws it on the house cell only.',
-    testFunction: seedlingWasmSolverRoutesOnTiles,
-    category: 'Seedling wasm runtime',
-    enabled: false, // off by default — runs only in the test-substrates mode
-});
