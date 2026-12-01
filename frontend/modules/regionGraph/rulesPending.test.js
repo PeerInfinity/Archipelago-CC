@@ -51,6 +51,8 @@ function panel() {
   ui.graphContainer = doc.createElement('div');
   ui.rootElement.appendChild(ui.graphContainer);
   ui.eventBus = bus();
+  // The constructor's bot-plan layer (bot-plan-path), which the real subscribeToEvents now reads.
+  ui.botPlanLayer = { setEnabled() {}, onPlanUpdated() {} };
   return ui;
 }
 
