@@ -6440,10 +6440,12 @@ const GRAPH_LOOK_KEYS = Object.freeze({ 'moduleSettings.regionGraph.subRegionVie
 const DISCOVERY_MODE_KEY = 'moduleSettings.discovery.enableDiscoveryMode';
 /** seedling_playthrough rooms the row solves: arrive at `from`'s spawn, walk to `to`'s exit tile. */
 const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
-    // L6 past the bobs to the stairs (224, 32): ENEMY_ROOM, arriving at the game's own return spawn of its door from L5
-    { region: 'level_6', returnFrom: 5, toTile: [14, 2] },
+    // ⛓ L6 (the heaviest) LAST: as the first room after the page boots it stalled once (bundled, local: no settle in
+    // 90 s); the shots walk this order and were reliable every run.
     { region: 'level_7', from: 'in_L6_224_32', to: 'out_stairsdown_16_32' },
     { region: 'level_5__r1c5', from: 'in_L4_64_16', to: 'out_teleporter_48_112' },
+    // L6 past the bobs to the stairs (224, 32): ENEMY_ROOM, arriving at the game's own return spawn of its door from L5
+    { region: 'level_6', returnFrom: 5, toTile: [14, 2] },
 ]);
 /** seedling_generated_room: its two generated rooms (embedded records), arrive at the first exit's spawn, walk to another. */
 const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0' }, { region: 'region_0_1' }]);
@@ -6540,18 +6542,44 @@ const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => asy
                 spawn = door ? returnSpawnTable(vm).get(returnKey(pl.level, Math.floor(door.x / vm.tile_size), Math.floor(door.y / vm.tile_size))) ?? null : null;
             }
             if (!pl || !spawn || !target) { tc.reportCondition(`[${label}] ${room.region}: arrival spawn and goal tile`, false); continue; }
-            rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [pl.level, spawn.x, spawn.y] }]);
-            const there = await tc.pollForCondition(() => rt.run?.level === pl.level, `[${label}] in level ${pl.level}`, 10000, 100);
+            // ⛓ The host teleport can be lost right after the page boots (measured: the bundled feature-checks leg at
+            // 1d74b67156, this row's first room and another row's "did not reach level 6" in the same run): ask again.
+            let there = false;
+            for (let attempt = 1; attempt <= 3 && !there; attempt += 1) {
+                rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [pl.level, spawn.x, spawn.y] }]);
+                there = await tc.pollForCondition(() => rt.run?.level === pl.level, `[${label}] in level ${pl.level} (try ${attempt})`, 8000, 100);
+            }
             if (!there) { tc.reportCondition(`[${label}] teleported into ${room.region}`, false); continue; }
             const answer = rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
             if (!answer?.ok) { tc.log(`[${label}] ${room.region}: walkTo refused: ${JSON.stringify(answer)}`); continue; }
             rt.playback.play();
             tc.log(`[${label}] ${room.region}: walkTo ${JSON.stringify(answer)}; after play: ${rt.playback.describe?.()}`);
-            await tc.pollForCondition(() => {
+            // ⛓ A walk accepted but left IDLE (measured on the bundled boot, local at 1d74b67156+: once per run, any room;
+            // not this slice's code — the walker is untouched): asked again, and each re-ask is logged as such.
+            for (let reask = 1; reask <= 2; reask += 1) {
+                const moving = await tc.pollForCondition(() => rt.playback.state !== 'idle', `[${label}] ${room.region}: the walk started`, 3000, 50);
+                if (moving) break;
+                tc.log(`[${label}] ${room.region}: RE-ASK ${reask} — the walk stayed idle 3 s after walkTo + play (${rt.playback.describe?.()})`, 'warn');
+                rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
+                rt.playback.play();
+            }
+            const solves0 = rt.playback.solverStats?.solves ?? 0;
+            const watchLive = () => {
                 const lp = map.getDebugState?.()?.lastPaint;
                 if (lp?.liveRoutes > 0 && lp !== lastLivePaint) { liveSeen += 1; lastLivePaint = lp; }
-                return ['done', 'failed'].includes(rt.playback.state) || !!rt.halted;
-            }, `[${label}] ${room.region}: the walk settled`, 90000, 50);
+            };
+            for (let leg = 0; leg < 2; leg += 1) {
+                await tc.pollForCondition(() => {
+                    watchLive();
+                    // settled, or fallen back to IDLE without a solve (the re-ask below)
+                    return ['done', 'failed'].includes(rt.playback.state) || !!rt.halted
+                        || (rt.playback.state === 'idle' && (rt.playback.solverStats?.solves ?? 0) === solves0);
+                }, `[${label}] ${room.region}: the walk settled`, 60000, 50);
+                if (rt.playback.state !== 'idle' || (rt.playback.solverStats?.solves ?? 0) !== solves0) break;
+                tc.log(`[${label}] ${room.region}: RE-ASK — the walk fell back to idle without a solve (${rt.playback.describe?.()})`, 'warn');
+                rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
+                rt.playback.play();
+            }
             const s = rt.playback.solverStats;
             tc.log(`[${label}] ${room.region} (level ${pl.level}): ${rt.playback.describe?.()}; solves ${s.solves}; last `
                 + `${JSON.stringify({ ...(s.lastSolve ?? {}), goal: s.lastSolve?.goal?.kind })}; store levels `
