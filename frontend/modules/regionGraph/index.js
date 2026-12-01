@@ -9,6 +9,7 @@ import { FLOOR_GROUPING_SCHEMA, FLOOR_GROUP_STRENGTH_SCHEMA } from './floorGroup
 import { FLOOR_GAP_SCHEMA } from './floors.js';
 import { USE_GRID_POSITIONS_SCHEMA } from './autoLayout.js';
 import { SHOW_BOT_PLAN_SCHEMA } from './botPlanLayer.js';
+import { SHOW_SOLVER_ROUTES_SCHEMA } from '../regionMap/solverRouteConsumer.js';
 import { makeRegionGraphCentreAction } from './regionGraphCentreAction.js';
 import {
   registerClickAction, unregisterClickAction, REGION_CLICKED, LOCATION_CLICKED, PANEL_ACTION_IDS,
@@ -178,6 +179,8 @@ export function register(registrationApi) {
       useGridPositions: { ...USE_GRID_POSITIONS_SCHEMA },
       // ⛓ bot-plan-path: draw the Playback Bot's planned path (on by default).
       showBotPlan: { ...SHOW_BOT_PLAN_SCHEMA },
+      // ⛓ region-tiles-solver-path: the solver's route on each map node's tile (the map look; on by default).
+      showSolverRoutes: { ...SHOW_SOLVER_ROUTES_SCHEMA },
     },
   });
 }

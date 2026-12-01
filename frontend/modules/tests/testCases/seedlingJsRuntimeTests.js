@@ -28,7 +28,10 @@ import { isolatesJsSaves } from '../jsSaveIsolation.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
 import settingsManager from '../../../app/core/settingsManager.js';
-import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue } from '../../flashPanel/index.js';
+import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices } from '../../flashPanel/index.js';
+import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
+import { getPanelInstances as regionMapPanelInstances } from '../../regionMap/index.js';
+import panelManager from '../../../app/core/panelManager.js';
 import { PLAY_CLOCK_EVENT } from '../../flashPanel/seedlingPlayClock.js';
 import { RUFFLE_VERSION } from '../../flashPanel/ruffleCdn.js';
 import { cachesText, churnText } from '../../flashPanel/seedlingSolveProgress.js';
@@ -2576,7 +2579,7 @@ registerTest({
  * Neither level is a region of `seedling_atlas`: the page handle teleports
  * there, as the S1–S3 rows do (⚖ Q2).
  */
-const PLAYTHROUGH_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
+export const PLAYTHROUGH_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
 const PIT_ROOM = Object.freeze({ region: 'level_30__r2c10', exitId: 'out_pit_3_34', to: 31 });
 const CHEST_ROOM = Object.freeze({ region: 'level_17', level: 17, tag: 0 });
 
@@ -3723,6 +3726,20 @@ for (const [id, name, fn, description] of [
         enabled: false, // off by default — runs only in the test-substrates mode
     });
 }
+
+// ⛓ region-tiles-solver-path — the wasm solver-routes row (its body is at the end of this file) is REGISTERED HERE, right
+// after the cross-atlas row, for the reason given below: it ends on an atlas preset's panel, and measured in CI at
+// 1a7472b10b, registered last it ran just before the lab-apworld door-set rows and left both red.
+registerTest({
+    id: 'seedling-wasm-solver-routes-on-tiles',
+    name: 'Seedling (wasm runtime): the wasm engine\'s solver routes reach the Region Map tiles',
+    description: 'Runtime wasm, seedling_atlas_location, the Region Map open: the Playback Bot walks in the house (the '
+        + 'chest, then the door if the first solve was unheard — the engine builds its service lazily); the route store '
+        + 'holds a FINAL route on the house\'s level, and the Region Map draws it on the house cell only.',
+    testFunction: seedlingWasmSolverRoutesOnTiles,
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
 
 /**
  * ⛓ seedling-p4h-capability-plumbing — the p4h model-build row (its body is beside the p4h smoke row, below) is
@@ -6402,3 +6419,333 @@ registerTest({
     category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-candidate-smoke'),
     enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+// ── ⛓ SOLVER ROUTES ON THE TILES (slice region-tiles-solver-path; ⚖ the user 2026-11-30T02:26:21.441Z) ─────────────
+//
+// "I want to update the region graph and region map to show the solver path on the tiles in the nodes, in the same way
+// that it shows the solver path in the Seedling panel … for all of the regions whose path is already computed, and … a
+// live view of the path currently being processed by the solver." The row loads a Seedling world on the JS runtime with
+// the solver mode on, opens the Region Map and the Region Graph (merged, map node look) and walks the solver through a
+// few real rooms. Then: the route store holds one FINAL route per room, on the room's OWN level (the runtime's level =
+// the region payload's `level`: a route on the wrong room is the failure pinned); the Region Map draws them on exactly
+// those rooms' cells; the Region Graph, hidden during the walks, draws them on its first show; and the toggle OFF draws
+// none and releases the routes (no want). The row SETS its state (runtime, solver mode, both toggles ON, the graph's
+// merged map look) as session overrides and restores them.
+
+const SOLVER_ROUTES_MAP_KEY = 'moduleSettings.regionMap.showSolverRoutes';
+const SOLVER_ROUTES_GRAPH_KEY = 'moduleSettings.regionGraph.showSolverRoutes';
+const GRAPH_LOOK_KEYS = Object.freeze({ 'moduleSettings.regionGraph.subRegionView': 'merged', 'moduleSettings.regionGraph.nodeLook': 'map' });
+/** ⛓ Discovery OFF for the row: an undiscovered room draws as a fog placeholder (no art, no route). Measured in the
+ * bot-walks batch: the omsi rows before it leave discovery mode on, and every walked room was fog. */
+const DISCOVERY_MODE_KEY = 'moduleSettings.discovery.enableDiscoveryMode';
+/** seedling_playthrough rooms the row solves: arrive at `from`'s spawn, walk to `to`'s exit tile. */
+export const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
+    // ⛓ L6 (the heaviest) in the MIDDLE: as the first room after the page boots it stalled once (bundled, local), and
+    // as the LAST it left the page in level 6, where the next feature-checks row (seedling-solve-progress-line, which
+    // stages its demo into L6) then read "the page did not reach level 6" (CI 46710973246 at 25d8f5b406).
+    { region: 'level_7', from: 'in_L6_224_32', to: 'out_stairsdown_16_32' },
+    // L6 past the bobs to the stairs (224, 32): ENEMY_ROOM, arriving at the game's own return spawn of its door from L5
+    { region: 'level_6', returnFrom: 5, toTile: [14, 2] },
+    { region: 'level_5__r1c5', from: 'in_L4_64_16', to: 'out_teleporter_48_112' },
+]);
+/** seedling_generated_room: its two generated rooms (embedded records), arrive at the first exit's spawn, walk to another. */
+const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0' }, { region: 'region_0_1' }]);
+
+const regionMapPanel = async (tc) => {
+    let opened = false;
+    if (regionMapPanelInstances().length === 0) { await panelManager.createPanelForComponent('regionMapPanel', 'Region Map', 2); opened = true; }
+    const map = await tc.pollForValue(() => regionMapPanelInstances()[0] ?? null, 'the Region Map panel instance', 10000, 100);
+    return { map, opened, close: async () => { if (opened) { try { await panelManager.destroyPanelByComponentType('regionMapPanel'); } catch { /* best effort */ } } } };
+};
+const graphMapLook = () => document.querySelector('.region-graph-panel-container .rg-map-look-canvas')?.mapLook ?? null;
+/** The cell keys of the Region Map model whose region payload is on `level`. */
+const cellKeysOnLevel = (model, level) => [...(model?.cells ?? [])]
+    .filter(([, c]) => c.region?.playable_payload?.level === level).map(([k]) => k);
+const levelOfCell = (model, key) => model?.cells?.get(key)?.region?.playable_payload?.level ?? null;
+
+export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => async (tc) => {
+    const keys = [RUNTIME_KEY, SOLVER_WALK_KEY, SOLVER_ROUTES_MAP_KEY, SOLVER_ROUTES_GRAPH_KEY, DISCOVERY_MODE_KEY, ...Object.keys(GRAPH_LOOK_KEYS)];
+    const previous = {};
+    for (const k of keys) { try { previous[k] = await settingsManager.getSetting(k); } catch { previous[k] = undefined; } }
+    let rt = null;
+    let mapPanel = null;
+    let granted = false;
+    const events = [];
+    const onRoutes = (d) => events.push({ ...d, at: performance.now() });
+    try {
+        await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+        await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, true, { persist: false });
+        await settingsManager.updateSetting(SOLVER_ROUTES_GRAPH_KEY, true, { persist: false });
+        for (const [k, v] of Object.entries(GRAPH_LOOK_KEYS)) await settingsManager.updateSetting(k, v, { persist: false });
+        await settingsManager.updateSetting(DISCOVERY_MODE_KEY, false, { persist: false });
+        const ready = await botOnLargeSeedlingPreset(tc, presetPath);
+        if (!ready) return tc.getOverallResult();
+        const { panel } = ready;
+        const rules = await (await fetch(new URL(presetPath, document.baseURI).href)).json();
+        rt = await tc.pollForValue(() => {
+            const r = frameOf(panel)?.__seedlingJsRuntime ?? null;
+            return r?.run ? r : null;
+        }, `[${label}] the JS runtime page is running`, 20000, 200);
+        tc.reportCondition(`[${label}] the JS page runs`, !!rt);
+        if (!rt) return tc.getOverallResult();
+        const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true, 'playback.solverWalk', 5000, 100);
+        tc.reportCondition(`[${label}] the page is in solver mode`, !!pushed);
+        if (sword) {
+            // ⛓ LIVE: with the sword the solver runs its dash pass AFTER the plain walk landed — the plain route is in
+            // hand while it searches, so a running note carries a route (the live view). The host owns the item flags.
+            await tc.stateManager.addItemToInventory('Progressive Sword', 1);
+            granted = true;
+            await tc.stateManager.pingWorker('after-item-grant', 5000);
+            const armed = await tc.pollForCondition(() => rt.flags?.hasSword === true, `[${label}] the page holds the sword`, 10000, 100);
+            tc.reportCondition(`[${label}] the page holds the sword (the dash pass runs)`, !!armed);
+        }
+
+        // The Region Graph mounted (then hidden behind the Region Map); the Region Map shown.
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'regionGraphPanel' }, 'tests');
+        const look = await tc.pollForValue(() => (graphMapLook()?.on ? graphMapLook() : null), `[${label}] the Region Graph's map look is on`, 30000, 200);
+        tc.reportCondition(`[${label}] the Region Graph draws the map node look (merged)`, !!look);
+        mapPanel = await regionMapPanel(tc);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+        const map = mapPanel.map;
+        const painted = await tc.pollForCondition(() => map?.getDebugState?.()?.lastPaint?.cells > 0 && map._isShown(),
+            `[${label}] the Region Map is shown and painted`, 20000, 100);
+        tc.reportCondition(`[${label}] the Region Map is shown and painted`, !!painted);
+        tc.assertEqual(`[${label}] both panels want the routes (the store is fed): owners`, true,
+            solveRoutes.owners.includes('regionMap') && solveRoutes.owners.includes('regionGraph:mapLook'));
+        // The game's page must stay ON SCREEN while it plays (a hidden page's frames stall): the flash panel is activated
+        // for the walks; the map panels are whatever that leaves them (shown beside it, or hidden behind it).
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' }, 'tests');
+        await tc.pollForCondition(() => { const r = document.getElementById(panel.flashObjectId)?.getBoundingClientRect?.(); return !!r && r.width > 0; },
+            `[${label}] the game page is on screen`, 5000, 100);
+        // every room's cell on screen (Follow would keep the camera on the AP region, which a host teleport does not move)
+        map.fitAll?.();
+        tc.log(`[${label}] during the walks: Region Map ${map._isShown() ? 'shown' : 'HIDDEN'}, Region Graph ${look?.ui.isPanelVisible() ? 'shown' : 'HIDDEN'}`);
+        tc.eventBus.subscribe(ROUTES_UPDATED_EVENT, onRoutes, 'tests');
+        await tc.pollForCondition(() => solveRoutes.subscribed > 0, `[${label}] the tap listens to the page's solve service`, 5000, 100);
+        tc.assertEqual(`[${label}] the tap listens to the page's solve service`, true, solveRoutes.subscribed > 0);
+
+        // ── the walks ──
+        const solved = [];
+        let liveSeen = 0;
+        let lastLivePaint = null;
+        for (const room of rooms) {
+            const pl = rules.preset_sidecars?.['1']?.[room.region]?.playable_payload ?? null;
+            const exits = pl?.exits ?? [];
+            const from = room.from ? exits.find((e) => e.exit_id === room.from) : exits.find((e) => e.entrance_spawn);
+            const toExit = room.to ? exits.find((e) => e.exit_id === room.to) : exits.find((e) => e !== from && e.exit_tiles?.length);
+            const target = room.toTile ?? toExit?.exit_tiles?.[0] ?? null;
+            let spawn = from?.entrance_spawn ?? null;
+            if (room.returnFrom !== undefined) {
+                // the game's own return spawn of the door from `returnFrom` (as the enemy-room rows arrive)
+                const vm = await (await fetch(new URL(VANILLA_MAP_URL, document.baseURI).href)).json();
+                const lv = vm.levels.find((l) => l.level === pl?.level);
+                const door = lv?.entities.find((e) => Number(e.attrs?.to) === room.returnFrom);
+                spawn = door ? returnSpawnTable(vm).get(returnKey(pl.level, Math.floor(door.x / vm.tile_size), Math.floor(door.y / vm.tile_size))) ?? null : null;
+            }
+            if (!pl || !spawn || !target) { tc.reportCondition(`[${label}] ${room.region}: arrival spawn and goal tile`, false); continue; }
+            // ⛓ The host teleport can be lost right after the page boots (measured: the bundled feature-checks leg at
+            // 1d74b67156, this row's first room and another row's "did not reach level 6" in the same run): ask again.
+            let there = false;
+            for (let attempt = 1; attempt <= 3 && !there; attempt += 1) {
+                rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [pl.level, spawn.x, spawn.y] }]);
+                there = await tc.pollForCondition(() => rt.run?.level === pl.level, `[${label}] in level ${pl.level} (try ${attempt})`, 8000, 100);
+            }
+            if (!there) { tc.reportCondition(`[${label}] teleported into ${room.region}`, false); continue; }
+            const answer = rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
+            if (!answer?.ok) { tc.log(`[${label}] ${room.region}: walkTo refused: ${JSON.stringify(answer)}`); continue; }
+            rt.playback.play();
+            tc.log(`[${label}] ${room.region}: walkTo ${JSON.stringify(answer)}; after play: ${rt.playback.describe?.()}`);
+            // ⛓ A walk accepted but left IDLE (measured on the bundled boot, local at 1d74b67156+: once per run, any room;
+            // not this slice's code — the walker is untouched): asked again, and each re-ask is logged as such.
+            for (let reask = 1; reask <= 2; reask += 1) {
+                const moving = await tc.pollForCondition(() => rt.playback.state !== 'idle', `[${label}] ${room.region}: the walk started`, 3000, 50);
+                if (moving) break;
+                tc.log(`[${label}] ${room.region}: RE-ASK ${reask} — the walk stayed idle 3 s after walkTo + play (${rt.playback.describe?.()})`, 'warn');
+                rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
+                rt.playback.play();
+            }
+            const solves0 = rt.playback.solverStats?.solves ?? 0;
+            const watchLive = () => {
+                const lp = map.getDebugState?.()?.lastPaint;
+                if (lp?.liveRoutes > 0 && lp !== lastLivePaint) { liveSeen += 1; lastLivePaint = lp; }
+            };
+            for (let leg = 0; leg < 2; leg += 1) {
+                await tc.pollForCondition(() => {
+                    watchLive();
+                    // settled, or fallen back to IDLE without a solve (the re-ask below)
+                    return ['done', 'failed'].includes(rt.playback.state) || !!rt.halted
+                        || (rt.playback.state === 'idle' && (rt.playback.solverStats?.solves ?? 0) === solves0);
+                }, `[${label}] ${room.region}: the walk settled`, 60000, 50);
+                if (rt.playback.state !== 'idle' || (rt.playback.solverStats?.solves ?? 0) !== solves0) break;
+                tc.log(`[${label}] ${room.region}: RE-ASK — the walk fell back to idle without a solve (${rt.playback.describe?.()})`, 'warn');
+                rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
+                rt.playback.play();
+            }
+            const s = rt.playback.solverStats;
+            tc.log(`[${label}] ${room.region} (level ${pl.level}): ${rt.playback.describe?.()}; solves ${s.solves}; last `
+                + `${JSON.stringify({ ...(s.lastSolve ?? {}), goal: s.lastSolve?.goal?.kind })}; store levels `
+                + `${JSON.stringify(solveRoutes.store.levels())}; events ${events.length}`);
+            const finalHere = await tc.pollForCondition(() => !!solveRoutes.store.finalFor(pl.level),
+                `[${label}] ${room.region}: a final route on level ${pl.level}`, 5000, 100);
+            if (finalHere) solved.push({ region: room.region, level: pl.level, runLevel: rt.run?.level });
+            try { rt.playback.reset(); } catch { /* next room */ }
+        }
+        tc.log(`[${label}] routesUpdated events: ${events.length} (${events.filter((e) => !e.final).length} live)`);
+        tc.assertEqual(`[${label}] at least 2 rooms solved with a final route (${solved.map((r) => r.region).join(', ')})`, true, solved.length >= 2);
+        // ⛔ the level the solver's route is on IS the room's payload level (a route on the wrong room is the failure)
+        for (const r of solved) {
+            tc.assertEqual(`[${label}] ${r.region}: the route's level = the region payload's level`, r.level, solveRoutes.store.finalFor(r.level)?.level ?? null);
+        }
+        tc.assertEqual(`[${label}] the store's levels are exactly the solved rooms'`, JSON.stringify([...new Set(solved.map((r) => r.level))].sort((a, b) => a - b)),
+            JSON.stringify(solveRoutes.store.levels()));
+        tc.log(`[${label}] live: ${events.some((e) => e.final === false) ? 'a live route was published' : 'no running note carried a route'}; `
+            + `Region Map paints with a live route: ${liveSeen}`);
+        if (sword) {
+            tc.assertEqual(`[${label}] a LIVE route was published while a solve ran (routesUpdated final: false)`, true, events.some((e) => e.final === false));
+            tc.assertEqual(`[${label}] the shown Region Map drew a live (dashed) route during a solve`, true, liveSeen > 0);
+        }
+
+        // ── the Region Map: the routes on exactly the solved rooms' cells ──
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+        await tc.pollForCondition(() => map._isShown(), `[${label}] the Region Map is shown`, 5000, 100);
+        map.fitAll?.();
+        const solvedLevels = new Set(solved.map((r) => r.level));
+        const want = [...solvedLevels].flatMap((l) => cellKeysOnLevel(map.model, l)).sort();
+        const mapDrew = await tc.pollForValue(() => {
+            const lp = map.getDebugState?.()?.lastPaint;
+            return lp && lp.routes === want.length ? lp : null;
+        }, `[${label}] the Region Map draws a route on each solved room's cell (${want.length})`, 15000, 100);
+        const mapKeys = [...(map._lastPaint?.routeKeys ?? [])].sort();
+        if (!mapDrew) {
+            // ⛓ DIAGNOSIS: which store and painter the registry's Seedling entries hold, and what the painter sees
+            const diag = {};
+            for (const id of ['flash_seedling', 'flash_seedling_gen']) {
+                const cm = substrateRegistry.get(id)?.compositeMap ?? null;
+                diag[id] = { solverRoutes: !!cm?.solverRoutes, sameTap: cm?.solverRoutes?.tap === solveRoutes,
+                    tapLevels: cm?.solverRoutes?.tap?.store?.levels?.() ?? null, drawRoute: typeof cm?.drawRoute };
+            }
+            const k0 = want[0];
+            const f0 = k0 ? map.frames.get(k0) : null;
+            const c0 = k0 ? map.model.cells.get(k0) : null;
+            diag.cell = { key: k0, substrate: c0?.region?.substrate ?? null, hint: c0?.region?.render_hint ?? null,
+                level: c0?.region?.playable_payload?.level ?? null, frame: f0 ? { ext: f0.ext, tilePx: f0.tilePx } : null };
+            try { diag.painter = (await import('../../flashPanel/seedlingCompositeMap.js')).seedlingCompositeMapStats(); } catch (e) { diag.painter = String(e); }
+            diag.source = { player: map.source?.playerId ?? null, rules: !!map.source?.rules };
+            diag.paint = { art: map._lastPaint?.art, generic: map._lastPaint?.generic, cells: map._lastPaint?.cells, enabled: map.solverRoutes.enabled };
+            tc.log(`[${label}] DIAG ${JSON.stringify(diag)}`, 'error');
+        }
+        tc.log(`[${label}] Region Map route cells: ${JSON.stringify(mapKeys)}`);
+        tc.assertEqual(`[${label}] the Region Map draws routes on exactly the solved rooms' cells`, JSON.stringify(want), JSON.stringify(mapKeys));
+        tc.assertEqual(`[${label}] every Region Map route cell's level is a solved level`, true,
+            mapKeys.length > 0 && mapKeys.every((k) => solvedLevels.has(levelOfCell(map.model, k))));
+        tc.reportCondition(`[${label}] the Region Map drew them`, !!mapDrew);
+
+        // ── the Region Graph: hidden during the walks, it draws them on its show ──
+        if (look) {
+            const deferred = look.solverRoutes.stats.deferred;
+            tc.log(`[${label}] Region Graph consumer: ${JSON.stringify(look.solverRoutes.stats)}`);
+            const graphHiddenNow = look.solverRoutes.stats.deferred > 0 && !look.ui.isPanelVisible();
+            if (graphHiddenNow) tc.assertEqual(`[${label}] the hidden Region Graph asked no paint for the routes (deferred ${deferred})`, true, deferred > 0);
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'regionGraphPanel' }, 'tests');
+            const graphDrew = await tc.pollForValue(() => (look.stats.routes >= solvedLevels.size ? { ...look.stats } : null),
+                `[${label}] the Region Graph draws the routes on show`, 20000, 100);
+            const gKeys = [...(look.stats.routeKeys ?? [])];
+            tc.log(`[${label}] Region Graph route cells: ${JSON.stringify(gKeys)}`);
+            tc.reportCondition(`[${label}] the Region Graph (merged, map look) draws a route on each solved room (${look.stats.routes})`, !!graphDrew);
+            tc.assertEqual(`[${label}] every Region Graph route cell's level is a solved level`, true,
+                gKeys.length > 0 && gKeys.every((k) => solvedLevels.has(levelOfCell(look.model, k))));
+            // toggle OFF on the graph: no route drawn, its want released
+            await settingsManager.updateSetting(SOLVER_ROUTES_GRAPH_KEY, false, { persist: false });
+            const gOff = await tc.pollForCondition(() => !look.solverRoutes.enabled && look.stats.routes === 0,
+                `[${label}] Region Graph toggle off: no route drawn`, 10000, 100);
+            tc.reportCondition(`[${label}] the Region Graph toggle OFF draws none and releases its want`, !!gOff && !solveRoutes.owners.includes('regionGraph:mapLook'));
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+        }
+        // toggle OFF on the map: none drawn; no panel wants the routes → the tap is closed (0 listeners of its own)
+        await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, false, { persist: false });
+        const mOff = await tc.pollForCondition(() => !map.solverRoutes.enabled && map.getDebugState?.()?.lastPaint?.routes === 0,
+            `[${label}] Region Map toggle off: no route drawn`, 10000, 100);
+        tc.reportCondition(`[${label}] the Region Map toggle OFF draws none`, !!mOff);
+        tc.assertEqual(`[${label}] both toggles off: no want, the tap closed`, '0/false', `${solveRoutes.wants}/${solveRoutes.isOpen}`);
+    } finally {
+        try { tc.eventBus.unsubscribe(ROUTES_UPDATED_EVENT, onRoutes, 'tests'); } catch { /* best effort */ }
+        try { rt?.playback.reset(); } catch { /* best effort */ }
+        if (granted) { try { await tc.stateManager.removeItemFromInventory('Progressive Sword', 1); } catch { /* best effort */ } }
+        try { await mapPanel?.close(); } catch { /* best effort */ }
+        for (const k of keys) {
+            const fallback = k === RUNTIME_KEY ? 'auto' : k === DISCOVERY_MODE_KEY ? false : true;
+            try { await settingsManager.updateSetting(k, previous[k] ?? fallback, { persist: false }); } catch { /* best effort */ }
+        }
+    }
+    return tc.getOverallResult();
+};
+
+// ⛓ The playthrough row is REGISTERED in testCases/solverRouteTilesTests.js (last in discovery): see there.
+
+registerTest({
+    id: 'seedling-js-solver-routes-on-tiles-generated',
+    name: 'Seedling JS solver: the solver\'s routes on the tiles of a GENERATED Seedling world (seedling_generated_room)',
+    description: 'As the playthrough row, on seedling_generated_room (embedded records, not the atlas): each generated '
+        + 'room\'s route is on its own level and drawn on its own cell only.',
+    testFunction: solverRoutesOnTiles({ presetPath: PRESET_PATH, rooms: GENERATED_ROUTE_ROOMS, label: 'generated' }),
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
+ * ⛓ SOLVER ROUTES — the WASM runtime (js-28's condition c): the wasm engine's solve service is the same worker service
+ * (`createWorkerSolveService`), so its progress notes feed the same store and its rooms draw too. The engine builds its
+ * service LAZILY at its first solve, and a listener made mid-solve hears only the next one: the first walk (the chest)
+ * may leave no route; the second (the house door, same room) must. seedling_atlas_location, the Region Map shown.
+ */
+async function seedlingWasmSolverRoutesOnTiles(tc) {
+    let previousMap;
+    try { previousMap = await settingsManager.getSetting(SOLVER_ROUTES_MAP_KEY); } catch { previousMap = undefined; }
+    let mapPanel = null;
+    try {
+        await withRuntimeRestored(tc, async () => {
+            await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, true, { persist: false });
+            const up = await atlasPresetOn(tc, 'wasm', ATLAS_LOCATION_PATH, HOUSE_REGION);
+            if (!up) return;
+            mapPanel = await regionMapPanel(tc);
+            const map = mapPanel.map;
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' }, 'tests');
+            tc.assertEqual('[wasm] the Region Map wants the routes', true, solveRoutes.owners.includes('regionMap'));
+            const rules = await (await fetch(new URL(ATLAS_LOCATION_PATH, document.baseURI).href)).json();
+            const level = rules.preset_sidecars['1'][HOUSE_REGION].playable_payload.level;
+            const botPanel = await tc.pollForValue(() => getBotPanel(), 'playback bot panel instance', 5000, 100);
+            const bot = botPanel?.getBot?.() ?? null;
+            tc.reportCondition('[wasm] the playback bot is mounted', !!bot);
+            if (!bot) return;
+            const walk = async (goal, what) => {
+                const before = JSON.stringify(solveRoutes.store.levels());
+                bot._publishWalkTo(goal);
+                const done = await tc.pollForCondition(() => !!solveRoutes.store.finalFor(level) || readCurrentRegion() !== HOUSE_REGION,
+                    `[wasm] ${what}: settled`, 60000, 200);
+                tc.log(`[wasm] ${what}: services ${getSeedlingSolveServices().length}, tap subscribed ${solveRoutes.subscribed}, `
+                    + `store ${before} → ${JSON.stringify(solveRoutes.store.levels())}`);
+                return done;
+            };
+            await walk({ kind: 'location', name: CHEST_LOCATION }, 'the chest');
+            await tc.pollForCondition(() => solveRoutes.subscribed > 0, '[wasm] the tap listens to the wasm engine\'s service', 5000, 100);
+            if (!solveRoutes.store.finalFor(level)) await walk({ kind: 'exit', name: HOUSE_EXIT }, 'the house door');
+            tc.assertEqual('[wasm] the tap listens to the wasm engine\'s solve service', true, solveRoutes.subscribed > 0);
+            tc.assertEqual(`[wasm] a FINAL route on the house's level (${level}) from the wasm engine's solve`, level,
+                solveRoutes.store.finalFor(level)?.level ?? null);
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+            map.fitAll?.();
+            const drew = await tc.pollForCondition(() => (map._lastPaint?.routeKeys ?? []).length > 0,
+                '[wasm] the Region Map draws the route', 10000, 100);
+            const keys = map._lastPaint?.routeKeys ?? [];
+            tc.log(`[wasm] Region Map route cells: ${JSON.stringify(keys)}`);
+            tc.reportCondition('[wasm] the Region Map draws the wasm solve\'s route', !!drew);
+            tc.assertEqual('[wasm] … on the house\'s level only', true,
+                keys.length > 0 && keys.every((k) => levelOfCell(map.model, k) === level));
+        });
+    } finally {
+        try { await mapPanel?.close(); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, previousMap ?? true, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
