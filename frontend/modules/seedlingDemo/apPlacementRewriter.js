@@ -100,6 +100,7 @@ import {
     ITEM_FOR_KEY, ITEM_FOR_TAG, entityForLedgerRow, labelFor, levelName,
 } from './seedlingAtlasDerivation.js';
 import { stampLevelSetIdentity } from './levelSetValidator.js';
+import { AP_CHEST_CLASS, declaresApChest } from './apChestRoster.js';
 
 export class ApPlacementError extends Error {
     constructor(message) {
@@ -148,6 +149,24 @@ export function apItemAttrs(tag, look, vanillaType) {
     return vanillaType === AP_CHEST_VANILLA_TYPE
         ? { tag: String(tag), look, kind: AP_CHEST_KIND }
         : { tag: String(tag), look };
+}
+
+/** The class the game reports for an `<apitem>` WITHOUT `kind="chest"` (`getQualifiedClassName`, `botMobiles`). */
+export const AP_ITEM_CLASS = 'Pickups::APItem';
+
+/**
+ * ⛓ rules-chest-placement-gate — **THE CLASS A BUILD CONSTRUCTS AT ONE AP LOCATION**, derived from the same
+ * `apItemAttrs` the delivery writes, so a reader that expects a class cannot drift from the element it ships:
+ * `Pickups::APChest` when the delivered element carries `kind="chest"` (the replaced vanilla entity was a chest)
+ * AND the build declares `apchest` (p4h's `Game.as` apitem loop); `Pickups::APItem` everywhere else, and on every
+ * build without `apchest` (p4g ignores the attribute).
+ * @param {string} vanillaType the replaced entity's type (the placement table's `entity.type`)
+ * @param {string[]|null|undefined} capabilities the build's manifest `capabilities`
+ * @returns {string}
+ */
+export function apLocationClassFor(vanillaType, capabilities) {
+    return declaresApChest(capabilities) && apItemAttrs(0, AP_LOOK, vanillaType).kind === AP_CHEST_KIND
+        ? AP_CHEST_CLASS : AP_ITEM_CLASS;
 }
 
 /** The address M1's `pendingCheck` carries, and this table's key. */
