@@ -247,13 +247,59 @@ Local: unbundled **PASSED 6.8–7.0 s**, bundled **PASSED 10.6 s**.
 | [phone-390-seedling.png](plan-path-shots/phone-390-seedling.png) | the same at 390 × 844 (`scrollWidth` 390 = `innerWidth`: no horizontal scroll) |
 | [loop-mode-both-paths-staged.png](plan-path-shots/loop-mode-both-paths-staged.png) | **STAGED.** Loop mode on, a 4-move Loops queue (purple), and a plan published on the bot's event (magenta) overlapping it on Overworld–BlackCastle. The real bot never draws both in Loop mode: discovery does not play Loop mode, and the Loop runner's plan IS the purple path. Measured: 3 purple edges, 1 shared edge with both classes |
 
+## Re-merge onto origin/main `19d09110af` (train 259-r2: AN-MYST-3 + ai-disclosure)
+
+The slice was re-gated on a merge, `9c44ca0272`. Its diff against `19d09110af` is the same as the slice's own diff
+against `d78f5780df`: 28 files, +3480 / −3. For every file both sides touched, the +/- lines hash identically.
+
+**The one conflict** was `frontend/modules/playbackBot/index.js`, in two hunks. In both, each side only adds lines.
+The fix keeps both sides, main's lines first:
+
+| Hunk | This slice (HEAD) | AN-MYST-3 (origin/main) | Result |
+|---|---|---|---|
+| imports | `import { PLAN_UPDATED_EVENT } from './botPlan.js';` | `import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';` | both, AN-MYST-3's first |
+| `register()`, after `registerEventBusPublisher('playback:command')` | the `⛓ BOT PLAN` comment, `registerEventBusPublisher(PLAN_UPDATED_EVENT)`, `registerPublicFunction?.('playbackBot', 'getPlan', …)` | the `AN-MYST-3` comment, `registerEventBusPublisher(LOOP_RUN_FAILED_EVENT)` | both, AN-MYST-3's block first |
+
+**Auto-merged files:**
+- `playbackBotUI.js`: AN-MYST-3 adds the loop runner's `onFailed`.
+- `playbackBotPanel.js`: AN-MYST-3 adds the `LOOP_RUN_FAILED_EVENT` import and the `onFailed` dep.
+- The substrates config: AN-MYST-3 adds 22 lines of rows.
+
+Each file carries this slice's lines byte-identically. Main's changes run on the loop runner's failure path, which
+never touches the plan.
+
+| Gate at `9c44ca0272` | Result |
+|---|---|
+| Bounded vitest (playbackBot/, regionGraph/ + 5 importers, `--maxWorkers=3`) | 42 files, **687 / 687** |
+| `node --check` playbackBotTests.js | ok |
+| playback-bot, local, ES / bundled | **27 / 27** each (plan-path row 7.2 s / 6.8 s) |
+| JSUT (push run 46538977546) | **1508 / 31188**, 0 failed; slow 41 / 469 |
+| TT dispatch 46538975008 | every job green: spoilers, fast, fast (bundled), seedling-js, seedling-js-solver, seedling-wasm, playback-bot, apworld |
+| playback-bot bundled (manual 46538991838) | green |
+| tutorials-tracker (manual 46538982425) | green |
+| unittests (push 46538977593) | green |
+
+A plain `-f batch=playback-bot` dispatch to the manual workflow (46538978683) is refused by name. playback-bot is an
+on-push batch, so TT runs its ES boot. That refusal is not a test result.
+
+**Headroom.** Main's figure is the median of its last 3 TT runs (`19d09110af`, `ccb37d1543`, `d78f5780df`):
+
+| Batch | Main median | Merge | Δ |
+|---|---|---|---|
+| fast (ES) | 345.2 s | 325.9 s (54%) | −19.3 s |
+| fast (bundled) | 335.2 s | 358.7 s → re-sample **325.0 s** (54%) | +23.5 s → **−10.2 s** |
+| playback-bot | 220.2 s | 226.9 s (38%) | +6.7 s |
+
+The first bundled fast span was over +20 s. The one re-sample (the same job re-run) came in under main's median, so
+the +23.5 s was runner noise.
+
 ## Gates
 
-- Ancestry: origin/main `d78f5780df` is an ancestor of the tip (`git merge-base --is-ancestor`). **0 gitlinks** in the
-  diff (20 files).
-- Closure ∩ diff = **∅** (`node scripts/procgen/seedlingDerivedRuleTable.js --print-engine-closure` at the tip; the
-  closure is 43 maze / procgen files, none touched). engineMd5 at the merge = origin/main's (no merge: the branch sits
-  on origin/main).
+- Ancestry: origin/main `19d09110af` is an ancestor of the merge `9c44ca0272`. **0 gitlinks** in the diff (28 files).
+- Closure ∩ diff = **∅**. The closure comes from `node scripts/procgen/seedlingDerivedRuleTable.js
+  --print-engine-closure` at the merge: 42 files, engineMd5 `6c8cd75145bdf58d2eed7d7cc9e6b512`. engineMd5 at the
+  merge = origin/main's: the 17 outer files have the same blobs on both, and the 25 `shared/` files sit behind the same
+  gitlink `25e70347b5`, checked out clean.
 - Lab-owned `procgenCore/mapCamera.js`, `regionLayout.js`, `regionLayoutResolve.js`: not touched. `shared/` (submodule):
   not touched. `mapLookLayer.js` gains one read-only export (`MAP_SCRATCH_KEY`).
 - No tracked file cites the gitignored plans directory; nothing under `CC/docs/cloud-reports/`, root `cloud-report-*` or
