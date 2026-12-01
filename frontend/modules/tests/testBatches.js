@@ -92,6 +92,23 @@ export const TEST_BATCHES = Object.freeze({
         // classic-world smoke row, and step 4's generated-world clicks row) stays in fast.
         categories: Object.freeze(['Playback Bot', 'Region Map: Seedling']),
     }),
+    incremental: Object.freeze({
+        description:
+            'The incremental-game substrate rows: omsi, JtA, and the mana '
+            + 'depletion flag that runs on both. Split from fast on 2026-12-01 '
+            + '(⚖ Robert), when fast read 60 % of its budget (358.7 s of 600 s, '
+            + 'train 259-r2; HEADROOM_WARN_FRACTION is 0.7); these 41 rows were '
+            + '136.8 s of it. On push, and on the bundled boot on push too '
+            + '(test-templates.yml, substrates-bundled-incremental), so moving '
+            + 'them out of fast kept their bundled coverage.',
+        // The category is set on BOTH sides of each row: its registerTest() in
+        // testCases/ and its row in the substrates config; testBatches.test.js
+        // holds the two equal. The omsi bot walks ('Omsi bot walks') stay in
+        // bot-walks: this batch claims 'Omsi substrate' only.
+        categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate']),
+        // No WebGPU: every one of these rows ran green in fast, which launches
+        // without it.
+    }),
     apworld: Object.freeze({
         description:
             'The apworld editor rows. Over half of the substrate roster, so '

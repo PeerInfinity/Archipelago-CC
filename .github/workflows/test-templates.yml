@@ -12,7 +12,8 @@ name: Test ALTTP Spoiler & Frontend Regression
 #     each races its own 600 s in-app budget (AUTO_START_TIMEOUT_MS).
 #   - substrates-bundled: the `fast` batch on the BUNDLED boot
 #     (frontend/dist/bundle.js, what a deployed site serves) — slice
-#     ci-bundled-leg, after two rows were found red only there.
+#     ci-bundled-leg, after two rows were found red only there;
+#     substrates-bundled-incremental: the same for `incremental` (2026-12-01).
 #   Manual batches run in test-substrates-manual.yml.
 
 on:
@@ -350,6 +351,69 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: test-results-fast-bundled
+          path: |
+            test-results/
+            playwright-report.json
+          retention-days: 7
+
+  # The `incremental` batch on the BUNDLED boot (⚖ Robert 2026-12-01: "Also run
+  # incremental bundled"). Its rows (omsi, JtA, the mana depletion flag) left
+  # `fast` that day; this job keeps the bundled-boot coverage they had there.
+  # A second job, not a matrix, so the fast job above is unchanged.
+  substrates-bundled-incremental:
+    name: Substrate tests — incremental batch (bundled boot)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v6.2.0
+        with:
+          python-version: '~3.12.7'
+          check-latest: true
+
+      - name: Cache Node.js dependencies
+        uses: actions/cache@v6.1.0
+        id: cache-node
+        with:
+          path: node_modules
+          key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Node.js dependencies
+        if: steps.cache-node.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        id: cache-playwright
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install chromium
+
+      - name: Run substrate tests (incremental batch, bundled boot)
+        run: |
+          npm test -- --mode=test-substrates --batch=incremental --bundled
+
+      - name: Budget headroom (incremental batch, bundled boot)
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/test/check-batch-headroom.js --mode=test-substrates --batch=incremental --flavour=bundled
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: test-results-incremental-bundled
           path: |
             test-results/
             playwright-report.json

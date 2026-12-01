@@ -129,6 +129,18 @@ describe('testBatches', () => {
             .toEqual(rows.filter((r) => jsCategories.has(r.category)).map((r) => r.id).sort());
     });
 
+    it('incremental claims the omsi, JtA and mana-depletion-flag rows, on push, no WebGPU (split from fast, 2026-12-01)', () => {
+        for (const category of ['Omsi substrate', 'Mana depletion flag', 'JtA substrate']) {
+            expect(categoryInBatch(category, 'incremental'), category).toBe(true);
+            expect(categoryInBatch(category, 'fast'), category).toBe(false);
+        }
+        // The real-time omsi walks stay manual.
+        expect(categoryInBatch('Omsi bot walks', 'bot-walks')).toBe(true);
+        expect(listOnPushBatches()).toContain('incremental');
+        expect(batchNeedsWebgpu('incremental')).toBe(false);
+        expect(substrateRows().some((r) => testInBatch(r, 'incremental'))).toBe(true);
+    });
+
     it('the Region Map: its Seedling rows in playback-bot (on push), its one classic-world smoke row in fast (js-19 e2)', () => {
         expect(categoryInBatch('Region Map: Seedling', 'playback-bot')).toBe(true);
         expect(categoryInBatch('Region Map: Seedling', 'fast')).toBe(false);
