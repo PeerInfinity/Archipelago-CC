@@ -16,14 +16,16 @@
  * `fuzz_output/` is the fuzzer's local output directory and is gitignored; a
  * tracked file there was always an accident (`git add -f`).
  *
- * ⛓ STAYS_FOR_READERS: 31 evidence files stay tracked at their old paths
+ * ⛓ STAYS_FOR_READERS: 39 evidence files stay tracked at their old paths
  * (byte-identical to the history repo's copies) because code READS them at
- * run time — 30 are read by vitest files, one is a probe's default input.
+ * run time — 38 are read by vitest files, one is a probe's default input.
  * Measured with an fs-hook preload over the reader tests (slice
  * `h-ap1-history-repo`); the 14 `seedling-fidelity-p4h-witness-evidence`
  * entries came with P2 (fidelityP4hWitness.test.js reads `tb-recordings/`
  * whole and the two `owl/` files); the `seedling-fidelity-buttonroomclear-evidence` entry
- * came with W63 (fidelityPublishedButtonRoom.test.js reads its D3 witness). Each entry names its readers, so moving a reader's
+ * came with W63 (fidelityPublishedButtonRoom.test.js reads its D3 witness); the eight
+ * `seedling-fidelity-readerorder-evidence` / `-responderorder-evidence` entries came with W65
+ * (fidelityResponderOrder.test.js reads the W64 D3 and W65 D2 witnesses). Each entry names its readers, so moving a reader's
  * input into its own fixtures retires the entry. The list reds BOTH ways: a
  * listed file that is not tracked fails, and so does any unlisted one.
  */
@@ -70,6 +72,14 @@ export const STAYS_FOR_READERS = Object.freeze({
     [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-solve-s2.json`]: [`${SD}fidelityP4hWitness.test.js`],
     [`${R}seedling-fidelity-p4h-witness-evidence/tb-recordings/whirlpool-drown-s15.json`]: [`${SD}fidelityP4hWitness.test.js`],
     [`${R}seedling-fidelity-presserloop-evidence/d3/witness-p4g.json`]: [`${SD}fidelityPresserHang.test.js`],
+    [`${R}seedling-fidelity-readerorder-evidence/d3/witness-p4g-b1r124.json`]: [`${SD}fidelityResponderOrder.test.js`],
+    [`${R}seedling-fidelity-readerorder-evidence/d3/witness-p4g.json`]: [`${SD}fidelityResponderOrder.test.js`],
+    [`${R}seedling-fidelity-responderorder-evidence/d2/witness-corpsebump2.json`]: [`${SD}fidelityResponderOrder.test.js`],
+    [`${R}seedling-fidelity-responderorder-evidence/d2/witness-horizon.json`]: [`${SD}fidelityResponderOrder.test.js`],
+    [`${R}seedling-fidelity-responderorder-evidence/d2/witness-l40button.json`]: [`${SD}fidelityResponderOrder.test.js`],
+    [`${R}seedling-fidelity-responderorder-evidence/d2/witness-l40spinner.json`]: [`${SD}fidelityResponderOrder.test.js`],
+    [`${R}seedling-fidelity-responderorder-evidence/d2/witness-leave.json`]: [`${SD}fidelityResponderOrder.test.js`],
+    [`${R}seedling-fidelity-responderorder-evidence/d2/witness-order.json`]: [`${SD}fidelityResponderOrder.test.js`],
     [`${R}seedling-hammer-d1-evidence/l18-hammer-escape-kill.jsonl`]:
         [`${SD}solveProgressTap.test.js`, 'frontend/modules/flashPanel/seedlingSolveProgress.test.js'],
     [`${R}seedling-hammer-d1-evidence/l3-plain-walk.jsonl`]:
