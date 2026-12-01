@@ -360,17 +360,16 @@ Some Seedling tests and extractors under `scripts/procgen/` read the game's AS3 
 git submodule update --init vendor/seedling
 ```
 
-### 6. (Optional) Fetch the Cloudberry Kingdom Site
+### 6. (Optional) A Cloudberry Kingdom Build
 
-The `cloudberry` substrate's panel iframes the Cloudberry Kingdom game page, which must come from the same origin as the frontend. On GitHub Pages that is the deployed site; locally, download it once into the gitignored `frontend/external/cloudberry/` (about 26 MB), and again after the Cloudberry site is redeployed:
+The `cloudberry` substrate plays a Cloudberry Kingdom build that you make yourself; nothing of the game is in this repository, and no hosted site is assumed. Build the ZIP with `scripts/build_wasm_zip.sh <your Cloudberry-Kingdom clone> cloudberry-build.zip` in [cloudberry-kingdom-fna-revival](https://github.com/PeerInfinity/cloudberry-kingdom-fna-revival) (branch `browser`; about 4 minutes, .NET 9 + wasm-tools), then drop it on the **Cloudberry Kingdom** panel: it is stored in your browser and served by the frontend itself. Its tests run locally only:
 
 ```bash
-# From the repository root.
-node scripts/setup/fetch-cloudberry-site.mjs           # the live site
-node scripts/setup/fetch-cloudberry-site.mjs --check   # is the copy there and current?
+npm test -- --mode=test-substrates --batch=cloudberry --cloudberry-zip=<your build ZIP>
+node scripts/setup/fetch-cloudberry-site.mjs --zip <your build ZIP>   # optional: an on-disk copy for the node instruments and the panel's path option
 ```
 
-`--link <site dir>` uses a local Cloudberry build instead. See [Cloudberry Substrate](./procgen/cloudberry.md).
+See [Cloudberry Substrate](./procgen/cloudberry.md).
 
 ### Working in a git worktree
 

@@ -303,6 +303,43 @@
             "category": "cloudberrySubstrate"
         },
         {
+            "id": "cloudberry-no-build-state",
+            "enabled": true,
+            "category": "cloudberrySubstrate",
+            "batch": "fast",
+            "_comment": "The cloudberry batch's ONE on-push smoke row (2026-12-01, js-27 accepted): it needs no build (the no-build state), so it runs where no Cloudberry build is."
+        },
+        {
+            "id": "cloudberry-drop-zip-plays",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-reload-remembers",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-forget-shows-drop-zone",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-url-loads-served-build",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-folder-plays",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-worker-update-keeps-build",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
             "id": "noiz2sa-region-loop-visit",
             "enabled": true,
             "category": "noiz2saSubstrate",

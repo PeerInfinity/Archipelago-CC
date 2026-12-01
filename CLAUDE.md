@@ -215,7 +215,8 @@ npm test -- --mode=test-substrates --batch=incremental   # the omsi, JtA and man
 npm test -- --mode=test-substrates --batch=apworld       # the apworld editor rows only (on push only when its pushPaths hit)
 npm test -- --mode=test-substrates --batch=bot-walks     # MANUAL: the real-time bot legs only
 npm test -- --mode=test-substrates --batch=noiz2sa       # MANUAL: the noiz2sa substrate rows
-npm test -- --mode=test-substrates --batch=cloudberry    # MANUAL: the Cloudberry rows + its tutorial walks (needs frontend/external/cloudberry/ — scripts/setup/fetch-cloudberry-site.mjs; on push via cloudberry-e2e.yml)
+npm test -- --mode=test-substrates --batch=cloudberry --cloudberry-zip=<your build ZIP>    # MANUAL, LOCAL ONLY: the Cloudberry rows, playing YOUR build (the fork's scripts/build_wasm_zip.sh); refused by name without the flag; no CI job runs it
+npm test -- --mode=test-substrates --batch=cloudberry-walks --cloudberry-zip=<your build ZIP>    # MANUAL, LOCAL ONLY: the two Cloudberry tutorial walks, same build, same refusal
 npm test -- --mode=test-substrates --batch=tutorials     # MANUAL: the Tutorial panel rows + one walk row per tutorial (but procgen's, the tracker's and Seedling's)
 npm test -- --mode=test-substrates --batch=tutorials-procgen  # MANUAL: the procgen tutorials' walk rows
 npm test -- --mode=test-substrates --batch=tutorials-procgen-loops  # MANUAL: the procgen loop-mode tutorials' walk rows (WebGPU)

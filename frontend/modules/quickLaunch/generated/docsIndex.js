@@ -393,7 +393,7 @@ export const DOCS_INDEX = Object.freeze([
         "path": "docs/json/developer/procgen/cloudberry.md",
         "title": "Cloudberry Substrate",
         "section": "developer/procgen",
-        "summary": "Cloudberry (substrate id cloudberry, in frontend/modules/cloudberryDemo/) plays each region as a Cloudberry Kingdom level. The game, its level generator and its embedded page live in the Cloudberry…"
+        "summary": "Cloudberry (substrate id cloudberry, in frontend/modules/cloudberryDemo/) plays each region as a Cloudberry Kingdom level. The game, its level generator and its embedded page are a Cloudberry build…"
     },
     {
         "path": "docs/json/developer/procgen/concepts.md",
