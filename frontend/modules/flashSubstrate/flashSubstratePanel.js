@@ -26,6 +26,7 @@ import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { SubstrateStatusStrip } from './statusStrip.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 /**
  * Build a panel UI class for a `__swfBridge`-contract game iframe.
@@ -88,10 +89,12 @@ export function createSubstrateIframePanelClass({
             this._unsubActiveSubstrate = null;
             this._unsubLoopMode = null;
             this._unsubReload = null;
+            this._unsubRulesPending = null;
             this._initializeUI();
             this._subscribeToActiveSubstrate();
             this._subscribeToLoopMode();
             this._subscribeToReload();
+            this._subscribeToRulesPending();
         }
 
         getRootElement() {
@@ -102,6 +105,8 @@ export function createSubstrateIframePanelClass({
             if (container && typeof container.setTitle === 'function') {
                 container.setTitle(resolveTitle());
             }
+            // A panel (re)mounted mid-wait is right at once.
+            this._applyRulesPending();
         }
 
         _initializeUI() {
@@ -191,10 +196,39 @@ export function createSubstrateIframePanelClass({
             // re-injects the bridge; it re-handshakes under the same
             // iframeId (the old page's window pointer is replaced).
             this.iframe.src = next;
+            // The swapped page (cloudberry: waiting page -> build page) is covered exactly as the old one was.
+            this._applyRulesPending();
             const t = resolveTitle();
             this.iframe.setAttribute('title', t);
             if (this.container && typeof this.container.setTitle === 'function') {
                 this.container.setTitle(t);
+            }
+        }
+
+        /**
+         * sdc-waiting-screen-3: while this slot's rules are pending, the game is covered (visibility: the iframe
+         * keeps its box and keeps running; nothing is posted into it) under the rules-pending notice; cleared, it
+         * shows again. The inactive-substrate overlay (display) is a separate switch and is left alone. Applies to
+         * every panel this factory builds (flash, bounce, cloudberry, noiz2sa).
+         */
+        _subscribeToRulesPending() {
+            if (!eventBus?.subscribe) return;
+            const handler = () => this._applyRulesPending();
+            for (const ev of RULES_PENDING_EVENTS) eventBus.subscribe(ev, handler, moduleName);
+            this._unsubRulesPending = () => {
+                for (const ev of RULES_PENDING_EVENTS) eventBus.unsubscribe?.(ev, handler, moduleName);
+            };
+            this._applyRulesPending();
+        }
+
+        _applyRulesPending() {
+            if (!this.rootElement) return;
+            if (getSlotRulesPending()) {
+                const notice = showRulesPendingNotice(this.rootElement, { cover: [this.iframe], overlay: true });
+                // Over the game only: a status strip / build bar above it stays readable (best effort: 0 while hidden).
+                if (notice?.style) notice.style.top = `${this.iframe?.offsetTop || 0}px`;
+            } else {
+                clearRulesPendingNotice(this.rootElement);
             }
         }
 
@@ -252,6 +286,9 @@ export function createSubstrateIframePanelClass({
             if (this._unsubActiveSubstrate) { this._unsubActiveSubstrate(); this._unsubActiveSubstrate = null; }
             if (this._unsubLoopMode) { this._unsubLoopMode(); this._unsubLoopMode = null; }
             if (this._unsubReload) { this._unsubReload(); this._unsubReload = null; }
+            if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
+            // A torn-down mount leaves nothing covered behind it.
+            clearRulesPendingNotice(this.rootElement);
             if (this.statusStrip) { this.statusStrip.destroy(); this.statusStrip = null; }
             if (this.iframe) {
                 this.iframe.src = 'about:blank';

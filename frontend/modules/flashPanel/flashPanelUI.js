@@ -73,6 +73,7 @@ import { solverEnvPageParam } from './seedlingSolverEnvCarry.js';
 import { RUFFLE_CDN } from './ruffleCdn.js';
 import { registerClickAction, unregisterClickAction, getClickAction, isMapClickOriginator } from '../regionView/clickActions.js';
 import { makeFlashTeleportActions } from './flashClickActions.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
@@ -473,6 +474,9 @@ export class FlashPanelUI {
     this._solveDemoHandler = (payload) => { this.stageSolveDemo(payload?.demo); };
     this.eventBus.subscribe(SOLVE_DEMO_EVENT, this._solveDemoHandler);
 
+    // ⛓ sdc-waiting-screen-3 — while this slot's rules are pending the game is covered (`_applyRulesPending`).
+    this._subscribeToRulesPending();
+
     // Fast path: if rules were already loaded before this panel
     // was constructed (e.g. created by a layout change after
     // startup), skip the event wait and initialize immediately.
@@ -485,6 +489,30 @@ export class FlashPanelUI {
 
   getRootElement() {
     return this.rootElement;
+  }
+
+  /**
+   * ⛓ sdc-waiting-screen-3 — while this slot's rules are pending (`getSlotRulesPending`), the game box
+   * (`.flash-panel-swf`, which holds every runtime's embed: visibility inherits, so a re-initialized embed is covered
+   * too) is covered — `visibility`, so it keeps its box and keeps running; nothing is posted into it — under the
+   * rules-pending notice; cleared, it shows again. The notice goes IN THE FLOW at the top of the stage, not over it:
+   * the stage clips (`overflow: hidden`), takes the game's scaled height (none at all before a game is wired, which
+   * would clip an overlay to nothing), and its `position` belongs to the touch controls' placement.
+   */
+  _subscribeToRulesPending() {
+    this._rulesPendingHandler = () => { this._applyRulesPending(); };
+    for (const ev of RULES_PENDING_EVENTS) this.eventBus.subscribe(ev, this._rulesPendingHandler);
+    this._applyRulesPending();
+  }
+
+  _applyRulesPending() {
+    const stage = this.stageElement;
+    if (!stage) return;
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(stage, { cover: [this.swfContainer] });
+    } else {
+      clearRulesPendingNotice(stage);
+    }
   }
 
   /**
@@ -3242,6 +3270,12 @@ export class FlashPanelUI {
       this.eventBus.unsubscribe(SOLVE_DEMO_EVENT, this._solveDemoHandler);
       this._solveDemoHandler = null;
     }
+    if (this._rulesPendingHandler) {
+      for (const ev of RULES_PENDING_EVENTS) this.eventBus.unsubscribe(ev, this._rulesPendingHandler);
+      this._rulesPendingHandler = null;
+    }
+    // A torn-down mount leaves nothing covered behind it.
+    clearRulesPendingNotice(this.stageElement);
     if (this._apItemFoundHandler) {
       this.eventBus.unsubscribe(AP_ITEM_FOUND_EVENT, this._apItemFoundHandler);
       this._apItemFoundHandler = null;
