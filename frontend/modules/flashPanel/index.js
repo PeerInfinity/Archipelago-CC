@@ -46,6 +46,7 @@ import { createDoorGate, createSnapshotInterfaceLoader } from './seedlingDoorGat
 import { PLAY_CLOCK_EVENT, PLAY_CLOCK_SAMPLE_EVENTS, SeedlingPlayClock } from './seedlingPlayClock.js';
 import { getLastRawJsonData, stateManagerProxySingleton } from '../stateManager/index.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
+import { ROUTES_UPDATED_EVENT, configureSolveRoutes, solveRoutes } from './seedlingSolveRoutes.js';
 
 let moduleDispatcher = null;
 let _moduleEventBus = null;
@@ -388,6 +389,8 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher(PLAYBACK_WALK_NOTE_EVENT);
   // ⛓ PLAY CLOCK — the game's own clock, reported to Loops (`seedlingPlayClock.js`).
   registrationApi.registerEventBusPublisher(PLAY_CLOCK_EVENT);
+  // ⛓ SOLVER ROUTES (slice region-tiles-solver-path) — a room's solver route changed (`seedlingSolveRoutes.js`).
+  registrationApi.registerEventBusPublisher(ROUTES_UPDATED_EVENT);
 
   log('info', '[FlashPanel Module] Registration complete.');
 }
@@ -440,6 +443,21 @@ export function getSeedlingPlayClock() {
  * service is the panel's to read, off its page). The progress view re-reads this every second.
  */
 let seedlingPlaybackControllers = [];
+/**
+ * ⛓ SOLVER ROUTES — every solve service the page can reach now: the active panel's JS runtime page's, then each
+ * wasm engine's. The same list the panel's own Solver section listens to (`FlashPanelUI._solveServices`), read
+ * through the same public surface.
+ */
+export function getSeedlingSolveServices() {
+  const out = [];
+  try {
+    const svc = activePanelInstance?.seedlingPlaybackSurface?.()?.jsRuntime?.playback?.solveService ?? null;
+    if (svc) out.push(svc);
+  } catch { /* the page is not up */ }
+  try { out.push(...getSeedlingWasmSolveServices()); } catch { /* not initialized */ }
+  return out;
+}
+
 export function getSeedlingWasmSolveServices() {
   return seedlingPlaybackControllers.map((c) => c?.wasmSolveService?.() ?? null).filter(Boolean);
 }
@@ -616,11 +634,24 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     (why) => activePanelInstance?.focusGame?.(why));
   const offActivate = activationBus.subscribe(FLASH_SEEDLING_LOAD_REGION_EVENT, onLoadRegionActivate);
 
+  // ⛓ SOLVER ROUTES — the page's route store: where the services are, the bus its event goes out on; a new world
+  // (rules loaded) forgets every room's route. Fed only while a map panel wants it (`solveRoutes.want`).
+  configureSolveRoutes({
+    getServices: getSeedlingSolveServices,
+    publish: (event, data) => activationBus.publish(event, data),
+  });
+  const onRulesLoadedClearRoutes = () => solveRoutes.clear();
+  const offRoutesClear = activationBus.subscribe('stateManager:rulesLoaded', onRulesLoadedClearRoutes);
+
   log('info', '[FlashPanel Module] Initialization complete.');
 
   return () => {
     if (typeof offActivate === 'function') offActivate();
     else activationBus.unsubscribe?.(FLASH_SEEDLING_LOAD_REGION_EVENT, onLoadRegionActivate);
+    if (typeof offRoutesClear === 'function') offRoutesClear();
+    else activationBus.unsubscribe?.('stateManager:rulesLoaded', onRulesLoadedClearRoutes);
+    solveRoutes.clear();
+    configureSolveRoutes({ getServices: () => [], publish: () => {} });
     if (seedlingRegionGlue) { seedlingRegionGlue.stop(); seedlingRegionGlue = null; }
     if (seedlingPlayClock) { seedlingPlayClock.stop(); seedlingPlayClock = null; }
     setSeedlingPlaybackController(null);

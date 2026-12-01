@@ -32,7 +32,8 @@ import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { GROUPING_RULES } from '../procgenCore/regionLayout.js';
 import { hookCtxFor } from '../procgenCore/atlasCache.js';
 import { COLORS } from '../procgenCore/compositeMapRenderer.js';
-import { BAKE_TILE_PX, drawCellArt, drawCellLabel, drawCellSquares, drawPlaceholderCell } from './regionMapCellDraw.js';
+import { BAKE_TILE_PX, drawCellArt, drawCellLabel, drawCellRoute, drawCellSquares, drawPlaceholderCell } from './regionMapCellDraw.js';
+import { SHOW_SOLVER_ROUTES_LABEL, SolverRouteConsumer, normaliseShowSolverRoutes } from './solverRouteConsumer.js';
 import { buildRegionMapModel } from './regionMapModel.js';
 import { WORLD_TILE_PX, cellFrames, frameAt, framesBounds, visibleFrames } from './regionMapFrames.js';
 import { atLeast, linkShape } from './regionMapLinkGeometry.js';
@@ -141,10 +142,16 @@ export class RegionMapUI {
             this._requestPaint();
         };
 
+        // ⛓ SOLVER ROUTES (slice region-tiles-solver-path): wanted while this panel exists with its toggle on; an
+        // update repaints only a SHOWN panel (≤ 1 per frame, `_requestPaint`), a hidden one paints once on show.
+        this.solverRoutes = new SolverRouteConsumer({
+            owner: OWNER, eventBus, isShown: () => this._isShown(), requestPaint: () => this._requestPaint(),
+        });
+
         this._buildDom();
         panelInstances.add(this);
         container.on?.('resize', () => this._resize());
-        container.on?.('show', () => this._resize());
+        container.on?.('show', () => { this._resize(); this.solverRoutes.onShow(); });
         container.on?.('destroy', () => this.dispose());
 
         this.view = createRegionViewState({
@@ -228,6 +235,7 @@ export class RegionMapUI {
             follow: check('region-map-follow', 'Follow player', 'followPlayer'),
             undiscovered: check('region-map-show-undiscovered', 'Show undiscovered', 'showUndiscovered'),
             links: check('region-map-show-links', 'Links', 'showLinks'),
+            solverRoutes: check('region-map-show-solver-routes', SHOW_SOLVER_ROUTES_LABEL, 'showSolverRoutes'),
             cellSize: select('region-map-cell-size', 'Cells:', 'cellSize', [['level', 'sized by level'], ['uniform', 'uniform']]),
             grouping: select('region-map-grouping', 'Grouping:', 'groupingRule', Object.keys(GROUPING_RULES).map((k) => [k, k])),
         };
@@ -388,6 +396,7 @@ export class RegionMapUI {
         if (before.groupingRule !== this.settings.groupingRule && this.model) this._rebuild();
         else if (before.cellSize !== this.settings.cellSize && this.model) this._reframe();
         if (before.showUndiscovered !== this.settings.showUndiscovered) this.view?.refresh();
+        this.solverRoutes.setEnabled(normaliseShowSolverRoutes(this.settings.showSolverRoutes));
         this._requestPaint();
     }
 
@@ -395,6 +404,7 @@ export class RegionMapUI {
         this.controls.follow.checked = this.follow;
         this.controls.undiscovered.checked = !!this.settings.showUndiscovered;
         this.controls.links.checked = !!this.settings.showLinks;
+        this.controls.solverRoutes.checked = normaliseShowSolverRoutes(this.settings.showSolverRoutes);
         this.controls.cellSize.value = this.settings.cellSize;
         this.controls.grouping.value = this.settings.groupingRule;
     }
@@ -827,6 +837,11 @@ export class RegionMapUI {
         }
         if (this.settings.showLinks) this._drawLinks(ctx, view, stats);
         for (const f of shown) this._drawSquares(ctx, f, view);
+        // ⛓ SOLVER ROUTES: over the art and the squares, under the markers and labels; nothing at all when off.
+        stats.routes = 0;
+        stats.liveRoutes = 0;
+        stats.routeKeys = [];
+        if (this.solverRoutes.enabled) for (const f of shown) this._drawRoute(ctx, f, stats);
         this._drawMarkers(ctx, view);
         for (const f of shown) this._drawLabel(ctx, f);
         stats.squares = this._squares.length;
@@ -846,6 +861,22 @@ export class RegionMapUI {
             frame: f, cell: this.model.cells.get(f.key), camera: this.camera, vp: this.vp, dpr: this.dpr,
             source: this.source, onArt: this._onArt, registry: substrateRegistry, stats,
         });
+    }
+
+    _drawRoute(ctx, f, stats) {
+        const drew = drawCellRoute(ctx, {
+            frame: f, cell: this.model.cells.get(f.key), camera: this.camera, vp: this.vp, dpr: this.dpr,
+            source: this.source, registry: substrateRegistry,
+        });
+        if (drew) { stats.routes += 1; stats.routeKeys.push(f.key); }
+        if (drew === 'live') stats.liveRoutes += 1;
+    }
+
+    /** Is the panel shown now (a hidden tab's canvas has no box)? */
+    _isShown() {
+        if (this._disposed) return false;
+        const r = this.canvas?.getBoundingClientRect?.();
+        return !!r && r.width > 0 && r.height > 0;
     }
 
     _drawLabel(ctx, f) {
@@ -1028,6 +1059,7 @@ export class RegionMapUI {
         this._paintHandle = null;
         if (this._statusTimer) clearTimeout(this._statusTimer);
         this.clickStrip?.destroy();
+        this.solverRoutes?.dispose();
         this.view?.dispose();
         for (const u of this._unsubs.splice(0)) {
             try { u(); } catch { /* already gone */ }

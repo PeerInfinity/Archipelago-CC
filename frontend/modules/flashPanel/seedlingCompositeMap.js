@@ -43,6 +43,7 @@ import { TILE } from '../seedlingDemo/seedlingSkinRenderer.js';
 import { dirOfExit } from '../seedlingDemo/seedlingDoorDirection.js';
 import { seedlingExitLayoutKind, seedlingEdgeTransitionOf as edgeTransitionOf, EDGE_ARRIVAL_TILES } from './seedlingExitKind.js';
 import SUBREGION_PARTITION from './atlases/seedling-subregion-partition.json' with { type: 'json' };
+import { ROUTES_UPDATED_EVENT, solveRoutes } from './seedlingSolveRoutes.js';
 
 /** The dim laid over a sub-region cell's tiles that belong to the rest of its level. */
 export const OUTSIDE_SUB_REGION_DIM = 'rgba(0, 0, 0, 0.62)';
@@ -355,6 +356,94 @@ function recordKeyOf(record) {
 const sourceKeyOf = (src) => (src.kind === 'record' ? recordKeyOf(src.record) : `atlas:${src.mapPath}#${src.levelIndex}`);
 
 /**
+ * The letterbox a bake of `picW × picH` gets inside a `cellW × cellH` cell: scaled to fit, rounded, centred (floored).
+ * `drawRegion` places the art with it and `levelFrameOf` places the solver's route with it — ONE transform.
+ */
+export function letterboxOf(picW, picH, cellW, cellH) {
+    const scale = Math.min(cellW / picW, cellH / picH);
+    const w = Math.round(picW * scale);
+    const h = Math.round(picH * scale);
+    return { x: Math.floor((cellW - w) / 2), y: Math.floor((cellH - h) / 2), w, h };
+}
+
+/* ── ⛓ SOLVER ROUTES: the drawing (the Seedling panel's watcher view's look, at cell size) ───────────── */
+
+/** The watcher view's colours (`seedlingSolveWatchView.js`: ROUTE / OTHER_ROUTE / DASH / GOAL), and a dark edge. */
+export const ROUTE_STYLE = Object.freeze({
+    route: '#ffffff', other: 'rgba(255,255,255,0.4)', dash: '#f5c518', goal: '#ffffff', edge: '#0a0a0a',
+    /** a final route under a live one on the same room: faint */
+    under: 'rgba(255,255,255,0.45)',
+});
+
+/** A tile's centre in the frame (`levelFrameOf`). */
+export function routeTileCentre(frame, [c, r]) {
+    return { x: frame.x + (c + 0.5) * frame.tileW, y: frame.y + (r + 0.5) * frame.tileH };
+}
+
+/**
+ * Draw `{live, final}` (`seedlingSolveRoutes` routes) on a level placed at `frame`. A live route is the solve in flight
+ * (white DASHES); a final one a solid white line; with both, the final drawn faint under the live. Then a gold ◆ at each
+ * dash press and the goal ✕ (of the route on top). `screenPx` = screen px per frame px (widths keep ≥ 1 screen px).
+ */
+export function drawRouteOnLevel(ctx, frame, { live = null, final = null }, screenPx = 1) {
+    const tile = Math.min(frame.tileW, frame.tileH);
+    const unit = 1 / Math.max(screenPx, 1e-6); // one screen px, in frame px
+    const inside = (t) => Array.isArray(t) && t[0] >= 0 && t[1] >= 0 && t[0] < frame.cols && t[1] < frame.rows;
+    const line = (cells, colour, width, dash) => {
+        const pts = cells.filter(inside);
+        if (pts.length < 2) return;
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = width;
+        ctx.setLineDash?.(dash);
+        ctx.beginPath();
+        pts.forEach((t, i) => {
+            const p = routeTileCentre(frame, t);
+            if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+        });
+        ctx.stroke();
+        ctx.setLineDash?.([]);
+    };
+    const width = Math.max(1.5 * unit, tile / 4);
+    const top = live ?? final;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const o of top.others ?? []) line(o.cells, ROUTE_STYLE.other, Math.max(unit, tile / 8), [2 * unit, 2 * unit]);
+    if (live && final) line(final.cells, ROUTE_STYLE.under, Math.max(unit, tile / 6), []);
+    line(top.cells, ROUTE_STYLE.route, width, live ? [Math.max(4 * unit, tile), Math.max(3 * unit, tile * 0.75)] : []);
+    const h = Math.max(2 * unit, tile * 0.4);
+    ctx.fillStyle = ROUTE_STYLE.dash;
+    ctx.strokeStyle = ROUTE_STYLE.edge;
+    ctx.lineWidth = unit;
+    for (const d of top.dashes ?? []) {
+        if (!inside(d)) continue;
+        const { x, y } = routeTileCentre(frame, d);
+        ctx.beginPath();
+        ctx.moveTo(x, y - h);
+        ctx.lineTo(x + h, y);
+        ctx.lineTo(x, y + h);
+        ctx.lineTo(x - h, y);
+        ctx.closePath?.();
+        ctx.fill();
+        ctx.stroke();
+    }
+    if (inside(top.goal)) {
+        const [c, r] = top.goal;
+        const x0 = frame.x + c * frame.tileW;
+        const y0 = frame.y + r * frame.tileH;
+        ctx.strokeStyle = ROUTE_STYLE.goal;
+        ctx.lineWidth = Math.max(unit, tile / 6);
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + frame.tileW, y0 + frame.tileH);
+        ctx.moveTo(x0 + frame.tileW, y0);
+        ctx.lineTo(x0, y0 + frame.tileH);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+/**
  * Make a painter with its own cache. The registry declares the DEFAULT instance (`drawSeedlingCompositeRegion`);
  * a test makes its own with node seams (`loadArt`, `loadMapDocument`, `newCanvas`, `schedule`, `frame`).
  */
@@ -470,19 +559,56 @@ export function createSeedlingCompositePainter({
             return;
         }
         const pic = maskedCanvas(jobKey, job, src);
-        const scale = Math.min(cellW / pic.width, cellH / pic.height);
-        const dw = Math.round(pic.width * scale);
-        const dh = Math.round(pic.height * scale);
+        const box = letterboxOf(pic.width, pic.height, cellW, cellH);
         ctx.save();
         ctx.fillStyle = SEEDLING_BACKGROUND;
         ctx.fillRect(offX, offY, cellW, cellH);
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(pic, offX + Math.floor((cellW - dw) / 2), offY + Math.floor((cellH - dh) / 2), dw, dh);
+        ctx.drawImage(pic, offX + box.x, offY + box.y, box.w, box.h);
         ctx.restore();
         ctx.fillStyle = colors.exit;
         for (const { x, y } of resolveExitTilePositions(region?.exits ?? region?.playable_payload?.exits ?? [], regionSize)) {
             ctx.fillRect(offX + x * tilePx, offY + y * tilePx, tilePx, tilePx);
         }
+    }
+
+    /**
+     * ⛓ SOLVER ROUTES (slice `region-tiles-solver-path`) — where `region`'s level lies inside the cell `geom` draws:
+     * `{level, x, y, tileW, tileH, cols, rows}` in geom px (`x`/`y` the level's top-left, `offX`/`offY` included;
+     * `tileW`/`tileH` one level tile), through the SAME letterbox `drawRegion` places the bake with — or null while the
+     * bake is not ready (the art then is the generic box, and nothing is drawn over it).
+     */
+    function levelFrameOf(region, geom) {
+        const { offX = 0, offY = 0, regionSize, tilePx = TILE_PX, source = null } = geom ?? {};
+        if (!regionSize) return null;
+        const cellW = regionSize.width * tilePx;
+        const cellH = regionSize.height * tilePx;
+        let src = null;
+        try { src = seedlingLevelSourceOf(region?.playable_payload, source); } catch { src = null; }
+        if (!src) return null;
+        const job = bakes.get(`${sourceKeyOf(src)}@${cellW}x${cellH}`);
+        if (!job || job.status !== 'ready' || !job.record) return null;
+        const box = letterboxOf(job.canvas.width, job.canvas.height, cellW, cellH);
+        const cols = job.record.width;
+        const rows = job.record.height;
+        return { level: src.levelIndex, x: offX + box.x, y: offY + box.y, tileW: box.w / cols, tileH: box.h / rows, cols, rows };
+    }
+
+    /**
+     * ⛓ SOLVER ROUTES — `compositeMap.drawRoute(ctx, region, geom)`: the solver's route for `region`'s level
+     * (`seedlingSolveRoutes.js`), over the art `drawRegion` drew, in the same coordinates. Returns what it drew
+     * (`'final' | 'live' | null`). `geom.routes` is the store (default: the page's), `geom.screenPx` the screen px per
+     * geom px (line widths keep a visible minimum).
+     */
+    function drawRoute(ctx, region, geom) {
+        const store = geom?.routes ?? solveRoutes.store;
+        const frame = levelFrameOf(region, geom);
+        if (!frame || !store) return null;
+        const live = store.liveFor(frame.level);
+        const final = store.finalFor(frame.level);
+        if (!live && !final) return null;
+        drawRouteOnLevel(ctx, frame, { live, final }, geom?.screenPx ?? 1);
+        return live ? 'live' : 'final';
     }
 
     /** What the cache did: counts, the failures by reason, and the first-request → last-bake/redraw times (ms). */
@@ -492,11 +618,23 @@ export function createSeedlingCompositePainter({
         return { ...counters, pending, failures };
     }
 
-    return { drawRegion, stats };
+    return { drawRegion, drawRoute, levelFrameOf, stats };
 }
 
 /** The registry's instance — one cache per page, shared by every map that draws a Seedling cell. */
 const defaultPainter = createSeedlingCompositePainter();
 export const drawSeedlingCompositeRegion = (ctx, region, geom) => defaultPainter.drawRegion(ctx, region, geom);
+/** ⛓ SOLVER ROUTES — the registry's `compositeMap.drawRoute` (the default instance: its bakes are the art's). */
+export const drawSeedlingSolverRoute = (ctx, region, geom) => defaultPainter.drawRoute(ctx, region, geom);
+/**
+ * ⛓ SOLVER ROUTES — the registry's `compositeMap.solverRoutes`: how a map panel asks for the routes and hears them change,
+ * without importing the Seedling panel. `want(owner)` → the release (the store is fed only while someone wants it);
+ * `event` is published `{level, final}` on each change (a new world or runtime: `level` null).
+ */
+export const SEEDLING_SOLVER_ROUTES = Object.freeze({
+    want: (owner) => solveRoutes.want(owner),
+    event: ROUTES_UPDATED_EVENT,
+    tap: solveRoutes,
+});
 /** The default painter's cache counters (the screenshot probe reads them for the map-open → last-redraw time). */
 export const seedlingCompositeMapStats = () => defaultPainter.stats();
