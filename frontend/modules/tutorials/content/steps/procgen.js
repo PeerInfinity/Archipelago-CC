@@ -331,7 +331,10 @@ function clearSeedlingSaveSteps(id, { required, ruffle }) {
                 text: 'Open the **Flash Panel** tab.',
                 actions: [{ activate: FLASH }],
                 run: (ctx) => { settingsWasOpen = ctx.query(SETTINGS_SECTION)?.open === true; },
-                done: (ctx) => !!ctx.query(FLASH_ROOT) && (ctx.query(RUNTIME_CONTROL)?.value ?? '') !== '',
+                // ⛓ SAVE SCOPE SETTLED — and the buttons' `data-applies` is final (`data-save-scope`): on a wasm build
+                // the Clear button's scope waits for the build manifest, and the next step's clicks run only once
+                done: (ctx) => !!ctx.query(FLASH_ROOT) && (ctx.query(RUNTIME_CONTROL)?.value ?? '') !== ''
+                    && root(ctx).saveScope === 'settled',
                 doneTimeoutMs: 30000,
             },
         },
