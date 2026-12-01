@@ -27,6 +27,7 @@ import { MapLookLayer } from './mapLookLayer.js';
 import { BotPlanLayer, botPlanStyles, SHOW_BOT_PLAN_KEY, normaliseShowBotPlan } from './botPlanLayer.js';
 import { PLAN_UPDATED_EVENT } from '../playbackBot/botPlan.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -973,6 +974,13 @@ export class RegionGraphUI {
       if (current) this.botPlanLayer.onPlanUpdated(current);
     } catch (_e) { /* no Playback Bot module loaded */ }
 
+    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules; read now for a late mount.
+    if (this.unsubscribeRulesPending) this.unsubscribeRulesPending();
+    const rulesPendingUnsubs = RULES_PENDING_EVENTS.map((eventName) =>
+      this.eventBus.subscribe(eventName, () => this.applyRulesPendingState()));
+    this.unsubscribeRulesPending = () => rulesPendingUnsubs.forEach((u) => (typeof u === 'function' ? u() : null));
+    this.applyRulesPendingState();
+
     // Subscribe to rules loaded event (like Regions module)
     this.unsubscribeRulesLoaded = this.eventBus.subscribe('stateManager:rulesLoaded',
       (event) => {
@@ -1208,6 +1216,19 @@ export class RegionGraphUI {
   }
 
   /**
+   * sdc-waiting-screen: while this slot's rules are pending the graph drawn is the loaded rules', not this slot's, so
+   * it is covered (visibility: the cytoscape box keeps its size, nothing is torn down) under the notice; cleared, it
+   * shows again — the slot's rules' rulesLoaded rebuilds it as usual.
+   */
+  applyRulesPendingState() {
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { cover: [this.graphContainer], overlay: true });
+    } else {
+      clearRulesPendingNotice(this.rootElement);
+    }
+  }
+
+  /**
    * ⛓ region-graph-defaults-autolayout: is the graph's container on screen (a size above zero)? Golden Layout hides a
    * background tab, and the mobile layout an inactive panel, with `display: none` (a zero box).
    */
@@ -1435,6 +1456,10 @@ export class RegionGraphUI {
     }
     if (this.unsubscribeRulesLoaded) {
       this.unsubscribeRulesLoaded();
+    }
+    if (this.unsubscribeRulesPending) {
+      this.unsubscribeRulesPending();
+      this.unsubscribeRulesPending = null;
     }
     if (this.unsubscribeRawJsonLoaded) {
       this.unsubscribeRawJsonLoaded();

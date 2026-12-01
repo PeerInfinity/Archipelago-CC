@@ -26,6 +26,7 @@ import {
 } from '../utils/debugSphereLogger.js';
 import { APCALC_GAME } from '../../apcalc/apcalcRulesBuilder.js';
 import { sharedClientState } from './sharedState.js';
+import { getSlotRulesPending, setSlotRulesPending } from '../../commonUI/rulesPendingNotice.js';
 import { getLastRawJsonData, stateManagerProxySingleton } from '../../stateManager/index.js';
 import {
   checkLocalWorld,
@@ -129,6 +130,31 @@ export function dataPackageRequestFor(roomInfo) {
 /** Both seeds given and equal (a missing seed is seedless: never the same). */
 function isSameSeed(a, b) {
   return a !== undefined && a !== null && a !== '' && b !== undefined && b !== null && b !== '' && String(a) === String(b);
+}
+
+const hasSeed = (seed) => seed !== undefined && seed !== null && seed !== '';
+
+/**
+ * Is a RoomInfo still the room a held game check was made in? A seeded room is
+ * its seed. A seedless server has no seed to tell rooms apart, so the room is
+ * the server address (and the held check's game is one the room lists); the
+ * slot and game are checked again at the replay (heldCheckFitsSlot). A seeded
+ * and a seedless room are never the same. A regenerated seedless room behind the
+ * same address, slot and game cannot be told apart from the old one.
+ */
+export function isHeldCheckRoom(held, roomInfo, serverAddress) {
+  const roomSeed = roomInfo?.seed_name;
+  if (hasSeed(held.seedName) || hasSeed(roomSeed)) return isSameSeed(held.seedName, roomSeed);
+  if (!held.serverAddress || !serverAddress || String(held.serverAddress) !== String(serverAddress)) return false;
+  const games = roomGamesOf(roomInfo);
+  return !held.game || games.length === 0 || games.includes(held.game);
+}
+
+/** At the replay: a seedless room's held check goes only to the slot and game that made it. */
+export function heldCheckFitsSlot(held, slotName, game) {
+  if (hasSeed(held.seedName)) return true; // seeded: the seed already named the room (unchanged)
+  if (held.slotName && slotName && held.slotName !== slotName) return false;
+  return !held.game || !game || held.game === game;
 }
 
 // Helper function for logging with fallback
@@ -453,7 +479,10 @@ export class MessageHandler {
     // Before the connect flow touches the rules: its reload and the Connected reset both lose offline checks.
     this._captureOfflineProgress();
     this.roomInfo = data;
-    this._dropHeldGameChecks('the server is another room now', (held) => !isSameSeed(held.seedName, data.seed_name));
+    this._dropHeldGameChecks(
+      'the server is another room now',
+      (held) => !isHeldCheckRoom(held, data, connection.serverAddress)
+    );
     this._cancelServerBuild();
     this._cancelRulesWait();
     const roomInfoSeq = ++this._roomInfoSeq;
@@ -604,7 +633,7 @@ export class MessageHandler {
 
     const game = chosen || (roomGames.length === 1 ? roomGames[0] : null) || fallbackGame;
     if (game && hasServerDataBuilder(game)) {
-      this._serverBuild = { game, connected: null, held: [], timer: null };
+      this._setServerBuild({ game, connected: null, held: [], timer: null });
       this._printToConsole(
         `No preset matches this room; building ${game} rules from the server's data after login…`,
         'info'
@@ -772,9 +801,9 @@ export class MessageHandler {
    * local document before the ONE load (_completeServerBuild).
    */
   _connectWithOverlay(game, local, { fromLoadedRules = false, presetsAtOtherSeeds = null } = {}) {
-    this._serverBuild = {
+    this._setServerBuild({
       game, mode: 'overlay', local, presetsAtOtherSeeds, connected: null, held: [], timer: null,
-    };
+    });
     if (local) {
       this._printToConsole(
         `Using the local ${game} rules (${local.source}) unless the server sends its own; ` +
@@ -831,6 +860,8 @@ export class MessageHandler {
       'warning'
     );
     this.eventBus?.publish('client:rulesNeeded', { game });
+    build.waiting = true;
+    this._publishSlotRulesPending();
     const unsubscribe = this.eventBus?.subscribe('stateManager:rulesLoaded', () => {
       if (this._serverBuild !== build) {
         this._cancelRulesWait();
@@ -1114,6 +1145,12 @@ export class MessageHandler {
    */
   async _replayHeldGameChecks() {
     if (this._heldGameChecks.length === 0 || this._serverBuild) return;
+    const slotName = this.slotInfo?.[String(this.clientSlot)]?.name ?? this.clientSlotName;
+    this._dropHeldGameChecks(
+      `this server has no seed, and the slot is ${slotName} (${this.clientGameName}) now`,
+      (held) => !heldCheckFitsSlot(held, slotName, this.clientGameName)
+    );
+    if (this._heldGameChecks.length === 0) return;
     const held = this._heldGameChecks;
     this._heldGameChecks = [];
     this._printToConsole(
@@ -1523,7 +1560,7 @@ export class MessageHandler {
         'error'
       );
     }
-    this._serverBuild = null;
+    this._setServerBuild(null);
     if (this.dataPackage) initializeMappingsFromDataPackage(this.dataPackage, build.game);
     await this._handleConnected(data, { scout: false });
     for (const command of build.held) this.processMessage(command);
@@ -1687,7 +1724,29 @@ export class MessageHandler {
     if (!this._serverBuild) return;
     clearTimeout(this._serverBuild.timer);
     clearTimeout(this._serverBuild.groups?.timer);
-    this._serverBuild = null;
+    this._setServerBuild(null);
+  }
+
+  /**
+   * Every change of `_serverBuild` goes through here, so the panels' waiting state follows it
+   * (commonUI/rulesPendingNotice.js, sdc-waiting-screen): set while this slot's rules are pending, cleared with it.
+   */
+  _setServerBuild(build) {
+    this._serverBuild = build;
+    this._publishSlotRulesPending();
+  }
+
+  /** Publish the pending state (builder / overlay / wait), or its clear when it was set. */
+  _publishSlotRulesPending() {
+    const build = this._serverBuild;
+    if (build) {
+      const kind = build.waiting ? 'wait' : build.mode === 'overlay' ? 'overlay' : 'builder';
+      setSlotRulesPending({ game: build.game ?? null, kind });
+      this.eventBus?.publish('client:slotRulesPending', { ...getSlotRulesPending() });
+    } else if (getSlotRulesPending()) {
+      setSlotRulesPending(null);
+      this.eventBus?.publish('client:slotRulesPendingCleared', {});
+    }
   }
 
   _resetScouts() {
@@ -2696,7 +2755,15 @@ Location was force-checked to maintain server sync.`;
 
   /** A game's check while this slot's rules are pending: held for _replayHeldGameChecks. */
   _holdGameCheck(eventData, eventName) {
-    this._heldGameChecks.push({ eventData, eventName, seedName: this.roomInfo?.seed_name ?? null });
+    this._heldGameChecks.push({
+      eventData,
+      eventName,
+      seedName: this.roomInfo?.seed_name ?? null,
+      // A seedless server's room is these (isHeldCheckRoom / heldCheckFitsSlot).
+      serverAddress: connection.serverAddress ?? null,
+      slotName: this.clientSlotName ?? null,
+      game: this._serverBuild?.game ?? this.clientGameName ?? null,
+    });
     log('info', `[MessageHandler] Holding the game's check "${eventData.locationName}" until the rules load.`);
     this._printToConsole(
       `Holding "${eventData.locationName}" (made by the game) until this room's ${this._serverBuild?.game ?? ''} ` +
