@@ -37,6 +37,23 @@ export const NODE_LOOK_LABELS = Object.freeze({
 /** The hint beside the control while `map` cannot take effect. */
 export const NODE_LOOK_HINT = 'Region Map cells need Draw as: Merged into one node per region';
 
+/**
+ * ⛓ region-graph-dots-no-art. ⚖ The user, session 84c8ab35, 2026-11-30T03:58:42.039Z, "Dots where no art": *"Use the old
+ * graph dots for worlds that have no Region Map art, and Region Map cells only where there is art. The setting still says
+ * Region Map cells."* So with the look in effect, a node whose Region Map cell has no art (no painter: `mapLookLayer.js`
+ * `artKeysOfModel`) draws as the graph's own node. The stored value and the control keep `map`; this hint says why.
+ */
+export const NODE_LOOK_NO_ART_HINT = 'This world has no Region Map art: drawing graph nodes';
+/** The hint for a world where only some regions have art (per node: cells where there is art, graph nodes elsewhere). */
+export const NODE_LOOK_MIXED_HINT = 'Regions without Region Map art draw as graph nodes';
+
+/** The hint for an art coverage (`'none'` | `'mixed'` | `'all'` | null = not known yet) → text, or null for none. */
+export function artCoverageHint(coverage) {
+    if (coverage === 'none') return NODE_LOOK_NO_ART_HINT;
+    if (coverage === 'mixed') return NODE_LOOK_MIXED_HINT;
+    return null;
+}
+
 /** The one `subRegionView` value `map` takes effect in. */
 export const NODE_LOOK_MAP_VIEW = 'merged';
 
@@ -53,6 +70,8 @@ export function nodeLookApplies(nodeLook, subRegionView) {
 /**
  * ⛓ The "Node look" select (`#nodeLook` in the panel's Controls): shows the stored value; DISABLED (with the hint shown)
  * while `subRegionView` is not `merged`, where `map` cannot take effect. The stored value is kept either way.
+ * ⛓ region-graph-dots-no-art: while `map` is in effect and the loaded world has no art (or only some), the select stays
+ * as it is and the hint says the art-less regions draw as graph nodes (`ui.mapLook.artCoverage()`).
  */
 export function syncNodeLookControl(ui) {
     const select = ui?.controlPanel?.querySelector?.('#nodeLook');
@@ -62,5 +81,11 @@ export function syncNodeLookControl(ui) {
     select.disabled = !usable;
     select.title = usable ? '' : NODE_LOOK_HINT;
     const hint = ui.controlPanel.querySelector('#nodeLookHint');
-    if (hint) hint.style.display = usable ? 'none' : 'block';
+    if (!hint) return;
+    const artHint = usable && nodeLookApplies(ui.nodeLook, ui.subRegionView)
+        ? artCoverageHint(ui.mapLook?.artCoverage?.() ?? null) : null;
+    const text = usable ? artHint : NODE_LOOK_HINT;
+    if (text && hint.textContent !== text) hint.textContent = text;
+    hint.dataset.kind = !usable ? 'view' : (artHint ? 'art' : '');
+    hint.style.display = text ? 'block' : 'none';
 }

@@ -70,16 +70,24 @@ The `cloudberry` substrate (`frontend/modules/cloudberryDemo/`) plays levels of
 whose repository carries **no licence**. No Cloudberry Kingdom code, build output or game
 data is committed to this repository:
 
-- The game page and its level generator live in the separate repository
-  [PeerInfinity/cloudberry-kingdom-wasm](https://github.com/PeerInfinity/cloudberry-kingdom-wasm),
-  and the panel loads that repository's GitHub Pages site. Its
+- The game page and its level generator are a build the USER makes from their own copy of
+  Pwnee Studios' source, with `scripts/build_wasm_zip.sh` in
+  [PeerInfinity/cloudberry-kingdom-fna-revival](https://github.com/PeerInfinity/cloudberry-kingdom-fna-revival)
+  (branch `browser`), and drops on the Cloudberry panel; the browser stores it and this
+  frontend's own service worker serves it (`frontend/modules/cloudberryDemo/zipBuild/`). The
+  panel can also play a build served elsewhere, such as
+  [PeerInfinity/cloudberry-kingdom-wasm](https://github.com/PeerInfinity/cloudberry-kingdom-wasm)'s
+  GitHub Pages site, but nothing here requires it. That repository's
   [LICENSE.md](https://github.com/PeerInfinity/cloudberry-kingdom-wasm/blob/main/LICENSE.md)
   sets out the terms: no licence is granted for Pwnee Studios' code and data; fera89's FNA
   revival patches are MIT; PeerInfinity's additions are MIT. Its
   [NOTICE.md](https://github.com/PeerInfinity/cloudberry-kingdom-wasm/blob/main/NOTICE.md)
   lists the third-party components of a built page (FNA under the Ms-PL, and others).
-- For local runs, `scripts/setup/fetch-cloudberry-site.mjs` downloads that site into
-  `frontend/external/cloudberry/`, which is gitignored.
+- `frontend/modules/cloudberryDemo/zipBuild/zip.js`, `sw.js`, `buildLayout.js` and
+  `buildStore.js` are adapted from the fork's own loader (`loader/`, PeerInfinity's code, not
+  Pwnee's or FNA's).
+- For local runs, `scripts/setup/fetch-cloudberry-site.mjs` can unpack a build ZIP (or crawl a
+  served build) into `frontend/external/cloudberry/`, which is gitignored.
 
 What is committed here is this repository's own substrate code, and region payloads
 holding level requests (seed, tileset, length) and the facts the rules read off the

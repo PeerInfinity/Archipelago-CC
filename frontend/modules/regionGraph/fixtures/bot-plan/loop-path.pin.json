@@ -1,0 +1,84 @@
+{
+ "node Menu": {
+  "cls": [],
+  "label": "Menu"
+ },
+ "node Overworld": {
+  "cls": [
+   "in-path",
+   "path-multiple"
+  ],
+  "label": "Overworld (2)"
+ },
+ "node YellowCastle": {
+  "cls": [],
+  "label": "YellowCastle"
+ },
+ "node WhiteCastle": {
+  "cls": [
+   "in-path",
+   "path-single"
+  ],
+  "label": "WhiteCastle (1)"
+ },
+ "node WhiteCastlePreVaultPeek": {
+  "cls": [],
+  "label": "WhiteCastlePreVaultPeek"
+ },
+ "node WhiteCastleVault": {
+  "cls": [],
+  "label": "WhiteCastleVault"
+ },
+ "node BlackCastle": {
+  "cls": [
+   "in-path",
+   "path-single"
+  ],
+  "label": "BlackCastle (1)"
+ },
+ "node BlackCastleVault": {
+  "cls": [],
+  "label": "BlackCastleVault"
+ },
+ "node CreditsRoom": {
+  "cls": [],
+  "label": "CreditsRoom"
+ },
+ "node CreditsRoomFarSide": {
+  "cls": [],
+  "label": "CreditsRoomFarSide"
+ },
+ "edge Menu->Overworld": {
+  "cls": [
+   "in-path"
+  ]
+ },
+ "edge Overworld->YellowCastle": {
+  "cls": []
+ },
+ "edge Overworld->WhiteCastle": {
+  "cls": [
+   "in-path"
+  ]
+ },
+ "edge Overworld->BlackCastle": {
+  "cls": [
+   "in-path"
+  ]
+ },
+ "edge Overworld->CreditsRoom": {
+  "cls": []
+ },
+ "edge WhiteCastle->WhiteCastleVault": {
+  "cls": []
+ },
+ "edge WhiteCastle->WhiteCastlePreVaultPeek": {
+  "cls": []
+ },
+ "edge BlackCastle->BlackCastleVault": {
+  "cls": []
+ },
+ "edge CreditsRoom->CreditsRoomFarSide": {
+  "cls": []
+ }
+}

@@ -35,6 +35,7 @@
     "strategySwitch.js",
     "strikePolicy.js",
     "strikeSlot.js",
+    "tbWeaponArms.js",
     "tentacleBeastPolicy.js",
     "tentacleHitlessGrid.js"
   ],
@@ -1218,10 +1219,10 @@
         "botDriverV2.js": 27,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 177,
+        "solverBot.js": 180,
         "strikePolicy.js": 2
       },
-      "sites": 212,
+      "sites": 215,
       "seen": "both",
       "via": [
         "direct",
@@ -1258,7 +1259,7 @@
           "solverBot.js": 62
         },
         "inventorySlots": {
-          "solverBot.js": 27
+          "solverBot.js": 28
         },
         "keys": {
           "botDriverV2.js": 6,
@@ -1266,7 +1267,7 @@
         },
         "primary": {
           "botDriverV2.js": 1,
-          "solverBot.js": 31
+          "solverBot.js": 33
         },
         "primaryWeapon": {
           "botDriverV2.js": 3,
@@ -4484,11 +4485,11 @@
         "forcedHit.js": 6,
         "lightsVerb.js": 3,
         "pressEscapeExact.js": 2,
-        "solverBot.js": 155,
+        "solverBot.js": 156,
         "spearArm.js": 1,
         "strikePolicy.js": 3
       },
-      "sites": 198,
+      "sites": 199,
       "seen": "static",
       "via": [
         "import"
@@ -6271,9 +6272,10 @@
         "lightsVerb.js": 1,
         "solverBot.js": 29,
         "strikePolicy.js": 2,
+        "tbWeaponArms.js": 1,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 35,
+      "sites": 36,
       "seen": "static",
       "via": [
         "import"
@@ -7516,9 +7518,10 @@
       "form": "constant",
       "files": {
         "solverBot.js": 38,
-        "spearArm.js": 1
+        "spearArm.js": 1,
+        "tbWeaponArms.js": 1
       },
-      "sites": 39,
+      "sites": 40,
       "seen": "static",
       "via": [
         "import"
@@ -7643,9 +7646,10 @@
       "class": "seedling",
       "form": "geometry-query",
       "files": {
+        "tbWeaponArms.js": 1,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 1,
+      "sites": 2,
       "seen": "static",
       "via": [
         "import"

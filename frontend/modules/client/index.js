@@ -184,6 +184,9 @@ export function register(registrationApi) {
   // Connect flow: ask the connect form for a game, and load the room's preset
   registrationApi.registerEventBusPublisher('client:gameChoiceNeeded');
   registrationApi.registerEventBusPublisher('client:rulesNeeded');
+  // sdc-waiting-screen: this slot's rules are pending / no longer (commonUI/rulesPendingNotice.js)
+  registrationApi.registerEventBusPublisher('client:slotRulesPending');
+  registrationApi.registerEventBusPublisher('client:slotRulesPendingCleared');
   registrationApi.registerEventBusPublisher('client:roomSpoilerData');
   registrationApi.registerEventBusPublisher('files:jsonLoaded');
   registrationApi.registerEventBusPublisher('game:chatMessage');

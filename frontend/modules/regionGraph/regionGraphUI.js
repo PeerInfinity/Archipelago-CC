@@ -24,6 +24,10 @@ import { GroupBadgeLayer } from './groupBadgeLayer.js';
 import { FloorBoxLayer } from './floorBoxLayer.js';
 import { NODE_LOOK_KEY, normaliseNodeLook, syncNodeLookControl } from './nodeLook.js';
 import { MapLookLayer } from './mapLookLayer.js';
+import { BotPlanLayer, botPlanStyles, SHOW_BOT_PLAN_KEY, normaliseShowBotPlan } from './botPlanLayer.js';
+import { PLAN_UPDATED_EVENT } from '../playbackBot/botPlan.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -61,6 +65,8 @@ export class RegionGraphUI {
     this.floorBoxes = new FloorBoxLayer(this);
     // ⛓ nodeLook = map (region-graph-map-look): each node draws as its Region Map cell, under Cytoscape's canvas.
     this.mapLook = new MapLookLayer(this);
+    // ⛓ bot-plan-path: the Playback Bot's planned path (its own classes; Loop's path is untouched).
+    this.botPlanLayer = new BotPlanLayer(this);
 
     // Zoom-based visibility configuration
     this.zoomLevels = {
@@ -110,6 +116,9 @@ export class RegionGraphUI {
     
     this.rootElement = document.createElement('div');
     this.rootElement.classList.add('region-graph-panel-container', 'panel-container');
+    // The in-app rows and the probes reach the panel through its root (region-graph-dots-no-art: a world with no Region
+    // Map art draws no map canvas, which used to be the only handle).
+    this.rootElement.regionGraphUI = this;
     this.rootElement.style.width = '100%';
     this.rootElement.style.height = '100%';
     this.rootElement.style.position = 'relative';
@@ -225,6 +234,21 @@ export class RegionGraphUI {
     // `seed`: Flash's teleport = the box's setting at that moment, Discovery's discover = on, the Map's centre = off).
     this.clickStrip?.seed();
     this.clickStrip?.render();
+  }
+
+  /** ⛓ bot-plan-path: read "Show the Playback Bot's planned path" (the schema default is the only default). */
+  async loadBotPlanSetting() {
+    let raw;
+    try {
+      raw = await settingsManager.getSetting(SHOW_BOT_PLAN_KEY);
+    } catch (error) {
+      logger.warn(`Could not load ${SHOW_BOT_PLAN_KEY}; using the schema default:`, error);
+    }
+    const on = normaliseShowBotPlan(raw);
+    const box = this.controlPanel?.querySelector?.('#showBotPlan');
+    if (box) box.checked = on;
+    this.botPlanLayer.setEnabled(on);
+    return on;
   }
 
   async loadDisplaySettings() {
@@ -803,7 +827,9 @@ export class RegionGraphUI {
           }
         },
         // ⛓ subRegionView = nested: the group boxes (compound parents; subRegionGroups.js)
-        ...GROUP_STYLES
+        ...GROUP_STYLES,
+        // ⛓ bot-plan-path: the Playback Bot's planned path (botPlanLayer.js), after Loop's path rules
+        ...botPlanStyles()
       ],
       
       layout: {
@@ -937,6 +963,24 @@ export class RegionGraphUI {
     this.unsubscribePathUpdate = this.eventBus.subscribe('gameState:pathUpdated',
       (data) => this.onPathUpdate(data));
 
+    // ⛓ bot-plan-path: the Playback Bot's plan (a hidden panel only stores it; botPlanLayer.js). The current one is
+    // read once, for a panel mounted after the bot published it.
+    if (this.unsubscribeBotPlan) this.unsubscribeBotPlan();
+    this.unsubscribeBotPlan = this.eventBus.subscribe(PLAN_UPDATED_EVENT,
+      (data) => this.botPlanLayer.onPlanUpdated(data));
+    this.loadBotPlanSetting();
+    try {
+      const current = centralRegistry.getPublicFunction?.('playbackBot', 'getPlan')?.() ?? null;
+      if (current) this.botPlanLayer.onPlanUpdated(current);
+    } catch (_e) { /* no Playback Bot module loaded */ }
+
+    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules; read now for a late mount.
+    if (this.unsubscribeRulesPending) this.unsubscribeRulesPending();
+    const rulesPendingUnsubs = RULES_PENDING_EVENTS.map((eventName) =>
+      this.eventBus.subscribe(eventName, () => this.applyRulesPendingState()));
+    this.unsubscribeRulesPending = () => rulesPendingUnsubs.forEach((u) => (typeof u === 'function' ? u() : null));
+    this.applyRulesPendingState();
+
     // Subscribe to rules loaded event (like Regions module)
     this.unsubscribeRulesLoaded = this.eventBus.subscribe('stateManager:rulesLoaded',
       (event) => {
@@ -983,6 +1027,11 @@ export class RegionGraphUI {
         if (key === '*' || key === CLICK_ACTIONS_KEY) await this.loadClickActions();
         // The click configuration does not change what the graph draws: no rebuild for it.
         if (key === CLICK_ACTIONS_KEY) return;
+        // ⛓ bot-plan-path: the toggle only draws or clears the plan (on the next show when hidden), never rebuilds.
+        if (key === SHOW_BOT_PLAN_KEY) {
+          await this.loadBotPlanSetting();
+          return;
+        }
         // ⛓ region-graph-map-look: the node look changes how nodes DRAW, not the graph: no rebuild, no re-layout.
         // ⛓ region-graph-direction-layout: a Direction-aware setting moves nodes (if that layout is the one drawn), never
         // rebuilds the graph.
@@ -1002,6 +1051,8 @@ export class RegionGraphUI {
         if (key === NODE_LOOK_KEY) {
           await this.loadDisplaySettings();
           this.whenVisible('look', () => this.mapLook?.sync());
+          // ⛓ bot-plan-path: a drawn plan's labels follow the look (on a hidden panel: drawn on show, after the look).
+          this.botPlanLayer.onLookChanged();
           return;
         }
         if (key === '*' || key.startsWith('generalSettings.useSubstitutedNames') ||
@@ -1122,7 +1173,9 @@ export class RegionGraphUI {
       this.loadGraphData();
       return;
     }
-    return this.dataManager.onStateUpdate(data);
+    const out = this.dataManager.onStateUpdate(data);
+    this.botPlanLayer.onLabelsRewritten();
+    return out;
   }
 
   highlightCurrentRegion(regionName) {
@@ -1130,7 +1183,10 @@ export class RegionGraphUI {
   }
 
   onPathUpdate(data) {
-    return this.navigationManager.onPathUpdate(data);
+    const out = this.navigationManager.onPathUpdate(data);
+    // ⛓ bot-plan-path: Loop's path rewrote the region labels; the plan's suffixes follow (only when one is drawn).
+    this.botPlanLayer.onLabelsRewritten();
+    return out;
   }
   
   highlightPathEdges() {
@@ -1156,6 +1212,19 @@ export class RegionGraphUI {
   updateStatus(message) {
     if (this.statusBar) {
       this.statusBar.innerHTML = message;
+    }
+  }
+
+  /**
+   * sdc-waiting-screen: while this slot's rules are pending the graph drawn is the loaded rules', not this slot's, so
+   * it is covered (visibility: the cytoscape box keeps its size, nothing is torn down) under the notice; cleared, it
+   * shows again — the slot's rules' rulesLoaded rebuilds it as usual.
+   */
+  applyRulesPendingState() {
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { cover: [this.graphContainer], overlay: true });
+    } else {
+      clearRulesPendingNotice(this.rootElement);
     }
   }
 
@@ -1207,6 +1276,8 @@ export class RegionGraphUI {
       const flushed = this.flushHiddenWork();
       // ⛓ G4: a "Centre the Region Graph on it" that landed while the tab was hidden is applied now, in place of the fit.
       if (!applyPendingCentre(this) && !flushed) this.cy.fit(30);
+      // ⛓ bot-plan-path: a plan that arrived while hidden is drawn now, once.
+      this.botPlanLayer.onShow();
     } else {
       logger.debug('Panel shown but no Cytoscape instance, checking if libraries are loaded...');
       logger.verbose('Library check', { cytoscape: !!window.cytoscape, coseBase: !!window.coseBase, cytoscapeFcose: !!window.cytoscapeFcose });
@@ -1380,8 +1451,15 @@ export class RegionGraphUI {
     if (this.unsubscribePathUpdate) {
       this.unsubscribePathUpdate();
     }
+    if (this.unsubscribeBotPlan) {
+      this.unsubscribeBotPlan();
+    }
     if (this.unsubscribeRulesLoaded) {
       this.unsubscribeRulesLoaded();
+    }
+    if (this.unsubscribeRulesPending) {
+      this.unsubscribeRulesPending();
+      this.unsubscribeRulesPending = null;
     }
     if (this.unsubscribeRawJsonLoaded) {
       this.unsubscribeRawJsonLoaded();
