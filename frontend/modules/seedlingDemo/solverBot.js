@@ -6744,9 +6744,22 @@ function senseContacts(run) {
     // ⛓ fidelity CHESTSEAL: a chest `checkBySeal()` removed has no probe line to avoid — the static world still
     // carries its `proximity-hazard` volume (the build does not read the save), so the walk exempts it. OFF: unchanged.
     if (CONTACT_FIDELITY.chestSealRemoval && run.chestsSealRemoved === true) {
-        for (const c of run.world.chests ?? []) contacts.add(`proximity-hazard:${c.tag}@${c.x},${c.y}`);
+        for (const c of run.world.chests ?? []) {
+            if (chestSealRemovedFor(run, c)) contacts.add(`proximity-hazard:${c.tag}@${c.x},${c.y}`);
+        }
     }
     return contacts;
+}
+
+/**
+ * ⛓ W58 AP-CHEST — **IS THIS CHEST ONE `checkBySeal()` REMOVED?** The CHESTSEAL arm's question, asked per chest:
+ * the save holds all sixteen seal parts (`run.chestsSealRemoved`, a property of the SAVE) AND the chest is a vanilla
+ * `Chest`. A `Pickups/APChest` (`apChest: true`) has no `checkBySeal()` (`APChest.as`; the model's `stepChests` skips
+ * it and `openChestIdsNow` keeps it shut), so it stays a Solid with a probe line whatever the save holds. Without an
+ * `apChest` row this is exactly the old `chestSealRemoval && chestsSealRemoved === true`.
+ */
+export function chestSealRemovedFor(run, chest) {
+    return CONTACT_FIDELITY.chestSealRemoval && run.chestsSealRemoved === true && chest?.apChest !== true;
 }
 
 /**
@@ -9375,7 +9388,17 @@ export function assertGoal(goal, i) {
  * SAME goal shape selects differently in different rooms, which is what a
  * selector is for.
  */
-function resolveCollectStrategy(run, placement) {
+/**
+ * ⛓ W58 AP-CHEST — `resolveCollectStrategy`'s `collect` rejection for a `Pickups/APChest` row: the same Solid with
+ * the same probe line, but its open SPAWNS NOTHING — `APChest.open()`'s `setPersistence(tag, false)` is the AP take.
+ */
+export function apChestCollectRejection(placement, chest) {
+    return `placement (${placement.x},${placement.y}) resolves to ${chest.id} in \`world.chests\` — an AP chest `
+        + `(${chest.apItemId}) is a Solid with a probe line, not a pickup volume, and \`APChest.open()\` IS the `
+        + 'collect: its `setPersistence(tag, false)` is the AP check, and it spawns nothing to pick up';
+}
+
+export function resolveCollectStrategy(run, placement) {
     const world = run.world;
     const chest = (world.chests ?? []).find((c) => c.x === placement.x && c.y === placement.y);
     if (chest) {
@@ -9384,7 +9407,8 @@ function resolveCollectStrategy(run, placement) {
             target: chest,
             rejected: [{
                 option: 'collect',
-                why: `placement (${placement.x},${placement.y}) resolves to ${chest.id} in `
+                why: chest.apChest === true ? apChestCollectRejection(placement, chest)
+                    : `placement (${placement.x},${placement.y}) resolves to ${chest.id} in `
                     + '`world.chests` — a chest is a Solid with a probe line, not a pickup '
                     + 'volume, and `Chest.open()` is what spawns the thing to collect',
             }],
@@ -37882,7 +37906,7 @@ function solveSegmentUnder({
          * update. So the goal is satisfied by entering the level, with no verb to bind (OFF: the `chest` verb, which
          * refused *"NEVER OPENED"*). The flag is in `bankedClears` from the visit's first tick.
          */
-        if (CONTACT_FIDELITY.chestSealRemoval && resolved.strategy === 'chest' && run.chestsSealRemoved === true) {
+        if (resolved.strategy === 'chest' && chestSealRemovedFor(run, resolved.target)) {
             const c = resolved.target;
             records.push({
                 goal: 'collect-placement', strategy: 'chest', arm: 'seal-removed',
