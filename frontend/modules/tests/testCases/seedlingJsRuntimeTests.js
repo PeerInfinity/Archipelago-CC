@@ -6440,12 +6440,13 @@ const GRAPH_LOOK_KEYS = Object.freeze({ 'moduleSettings.regionGraph.subRegionVie
 const DISCOVERY_MODE_KEY = 'moduleSettings.discovery.enableDiscoveryMode';
 /** seedling_playthrough rooms the row solves: arrive at `from`'s spawn, walk to `to`'s exit tile. */
 const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
-    // ⛓ L6 (the heaviest) LAST: as the first room after the page boots it stalled once (bundled, local: no settle in
-    // 90 s); the shots walk this order and were reliable every run.
+    // ⛓ L6 (the heaviest) in the MIDDLE: as the first room after the page boots it stalled once (bundled, local), and
+    // as the LAST it left the page in level 6, where the next feature-checks row (seedling-solve-progress-line, which
+    // stages its demo into L6) then read "the page did not reach level 6" (CI 46710973246 at 25d8f5b406).
     { region: 'level_7', from: 'in_L6_224_32', to: 'out_stairsdown_16_32' },
-    { region: 'level_5__r1c5', from: 'in_L4_64_16', to: 'out_teleporter_48_112' },
     // L6 past the bobs to the stairs (224, 32): ENEMY_ROOM, arriving at the game's own return spawn of its door from L5
     { region: 'level_6', returnFrom: 5, toTile: [14, 2] },
+    { region: 'level_5__r1c5', from: 'in_L4_64_16', to: 'out_teleporter_48_112' },
 ]);
 /** seedling_generated_room: its two generated rooms (embedded records), arrive at the first exit's spawn, walk to another. */
 const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0' }, { region: 'region_0_1' }]);
