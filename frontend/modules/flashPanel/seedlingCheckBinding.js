@@ -179,7 +179,7 @@ export class SeedlingCheckBinding {
     /**
      * The AP location names this binding OWNS. The adapter stands down on
      * exactly these — no undo write, no second `user:locationCheck` — because
-     * an `APItem` grants nothing, so the only writer of the corresponding
+     * an `APItem` (or p4h `APChest`) grants nothing, so the only writer of the corresponding
      * `Main.*` flag is the bridge itself, and its own echo would otherwise read
      * as a player pickup and take the item straight back.
      */
