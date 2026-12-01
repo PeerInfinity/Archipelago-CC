@@ -28,7 +28,10 @@ import { isolatesJsSaves } from '../jsSaveIsolation.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
 import settingsManager from '../../../app/core/settingsManager.js';
-import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue } from '../../flashPanel/index.js';
+import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices } from '../../flashPanel/index.js';
+import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
+import { getPanelInstances as regionMapPanelInstances } from '../../regionMap/index.js';
+import panelManager from '../../../app/core/panelManager.js';
 import { PLAY_CLOCK_EVENT } from '../../flashPanel/seedlingPlayClock.js';
 import { RUFFLE_VERSION } from '../../flashPanel/ruffleCdn.js';
 import { cachesText, churnText } from '../../flashPanel/seedlingSolveProgress.js';
@@ -6429,11 +6432,9 @@ const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
 const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0' }, { region: 'region_0_1' }]);
 
 const regionMapPanel = async (tc) => {
-    const { getPanelInstances } = await import('../../regionMap/index.js');
-    const panelManager = (await import('../../../app/core/panelManager.js')).default;
     let opened = false;
-    if (getPanelInstances().length === 0) { await panelManager.createPanelForComponent('regionMapPanel', 'Region Map', 2); opened = true; }
-    const map = await tc.pollForValue(() => getPanelInstances()[0] ?? null, 'the Region Map panel instance', 10000, 100);
+    if (regionMapPanelInstances().length === 0) { await panelManager.createPanelForComponent('regionMapPanel', 'Region Map', 2); opened = true; }
+    const map = await tc.pollForValue(() => regionMapPanelInstances()[0] ?? null, 'the Region Map panel instance', 10000, 100);
     return { map, opened, close: async () => { if (opened) { try { await panelManager.destroyPanelByComponentType('regionMapPanel'); } catch { /* best effort */ } } } };
 };
 const graphMapLook = () => document.querySelector('.region-graph-panel-container .rg-map-look-canvas')?.mapLook ?? null;
@@ -6443,7 +6444,6 @@ const cellKeysOnLevel = (model, level) => [...(model?.cells ?? [])]
 const levelOfCell = (model, key) => model?.cells?.get(key)?.region?.playable_payload?.level ?? null;
 
 const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => async (tc) => {
-    const { solveRoutes, ROUTES_UPDATED_EVENT } = await import('../../flashPanel/seedlingSolveRoutes.js');
     const keys = [RUNTIME_KEY, SOLVER_WALK_KEY, SOLVER_ROUTES_MAP_KEY, SOLVER_ROUTES_GRAPH_KEY, ...Object.keys(GRAPH_LOOK_KEYS)];
     const previous = {};
     for (const k of keys) { try { previous[k] = await settingsManager.getSetting(k); } catch { previous[k] = undefined; } }
@@ -6643,8 +6643,6 @@ registerTest({
  * may leave no route; the second (the house door, same room) must. seedling_atlas_location, the Region Map shown.
  */
 async function seedlingWasmSolverRoutesOnTiles(tc) {
-    const { solveRoutes } = await import('../../flashPanel/seedlingSolveRoutes.js');
-    const { getSeedlingSolveServices } = await import('../../flashPanel/index.js');
     let previousMap;
     try { previousMap = await settingsManager.getSetting(SOLVER_ROUTES_MAP_KEY); } catch { previousMap = undefined; }
     let mapPanel = null;
