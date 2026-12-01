@@ -28,6 +28,7 @@ import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from
 import { R7_GOAL_LEDGER } from './r7Acceptance.js';
 import { parseTape } from './tapeFormat.js';
 import { atlasLevelSource } from './levelSource.js';
+import { P4G_CAPABILITIES } from './modelBuild.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const readJson = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
@@ -35,6 +36,9 @@ const MAP = readJson('frontend/modules/flashPanel/atlases/seedling-map.json');
 const ORACLE = readJson(L25_ORACLE);
 const SETS = l25Sets(ROOT);
 const TAPE = l25Tape(ROOT);
+// ⛓ The oracle was recorded on the p4g game, so the model rows NAME p4g: since P2 a run that names no build is p4h,
+// which builds `<apitem kind="chest">` as the Solid `Pickups/APChest` (seedling-fidelity-apchest), not this APItem.
+const P4G = { capabilities: P4G_CAPABILITIES };
 const GOALS = [{ kind: 'collect-placement', placement: { x: 96, y: 96 } }, { kind: 'reach-exit', exit: { x: 144, y: 32 } }];
 
 describe('L25APITEM D1 — the room: the delivery\'s own apitem in place of each ledger chest', () => {
@@ -69,8 +73,8 @@ describe('L25APITEM D1 — the room: the delivery\'s own apitem in place of each
 });
 
 describe('L25APITEM D1 — the game: the delivered L25 takes the chest from the north-east, at 0 px', () => {
-    const d = l25Replay(TAPE, SETS.deliveredSource);
-    const v = l25Replay(TAPE, SETS.vanillaSource);
+    const d = l25Replay(TAPE, SETS.deliveredSource, P4G);
+    const v = l25Replay(TAPE, SETS.vanillaSource, P4G);
     it('the oracle is the probe\'s, on p4g, for this tape and these sets', () => {
         expect(ORACLE).toMatchObject({ build: 'seedling_bot_ap_p4g', delivered_set: SETS.delivered.set_id,
             vanilla_set: SETS.vanilla.set_id, slot: '25,0' });
@@ -104,14 +108,14 @@ describe('L25APITEM D1 — the solver at the survey\'s call shape', () => {
     const atlas = patchedMapDocument(MAP);
     const staging = stagingFromTape(TAPE);
     it('the delivered room SOLVES: strategy `apitem`, taken on 48, the committed tape\'s 108 ticks', () => {
-        const run = createRunForStaging(staging, levelSourceFromAtlas(deliveredChestDocument(atlas)));
+        const run = createRunForStaging(staging, levelSourceFromAtlas(deliveredChestDocument(atlas)), P4G);
         const out = solveSegment({ run, goals: GOALS, name: 'l25apitem', boot: staging.boot });
         expect(out.records.map((r) => [r.goal, r.strategy ?? null, r.arm ?? null, r.takenAt ?? null]))
             .toEqual([['collect-placement', 'apitem', 'walk', 48], ['reach-exit', null, null, null]]);
         expect(out.perTick).toHaveLength(TAPE.tick_count);
     });
     it('the vanilla room still refuses on the bottom-line stance (the non-AP rule is unchanged)', () => {
-        const run = createRunForStaging(staging, levelSourceFromAtlas(atlas));
+        const run = createRunForStaging(staging, levelSourceFromAtlas(atlas), P4G);
         expect(() => solveSegment({ run, goals: GOALS, name: 'l25apitem-vanilla', boot: staging.boot }))
             .toThrow(/chest \(96,96\) stance: STANCE_REENTRY/);
     });
