@@ -119,6 +119,9 @@ describe('EventCoordinator — subscription lifecycle', () => {
       'loopState:exploreActionRepeated',
       'loops:setLoopMode',
       'gameState:pathUpdated',
+      // sdc-waiting-screen-3: the waiting state set / cleared
+      'client:slotRulesPending',
+      'client:slotRulesPendingCleared',
     ];
     for (const name of expected) {
       expect(bus.subs.has(name)).toBe(true);

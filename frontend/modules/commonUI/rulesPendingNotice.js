@@ -72,7 +72,8 @@ export function showRulesPendingNotice(host, { empty = [], hide = [], cover = []
   }
   for (const el of empty) if (el) el.innerHTML = '';
   for (const el of hide) {
-    if (!el || el.hidden) continue;
+    // `hide` may be a host's every child (Loops): never the notice itself, on a second render.
+    if (!el || el.hidden || el === state.notice) continue;
     el.hidden = true;
     state.hidden.add(el);
   }
