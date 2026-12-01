@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 120,
+        "fields": 122,
         "fieldsRead": 42,
-        "fieldsUnread": 75,
+        "fieldsUnread": 77,
         "statements": 32,
         "substrates": 11
     },
@@ -6291,10 +6291,12 @@ export const CAPABILITIES = frz({
         "canHostExitGatesBraid",
         "compositeMap.artwork",
         "compositeMap.displayRegionOf",
+        "compositeMap.drawRoute",
         "compositeMap.layoutGraph",
         "compositeMap.locationTiles",
         "compositeMap.regionExtent",
         "compositeMap.remoteLocationTiles",
+        "compositeMap.solverRoutes",
         "defaultContentPack",
         "defaultProcgenParams",
         "driftItems",

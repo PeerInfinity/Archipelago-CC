@@ -76,6 +76,8 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `compositeMap.layoutGraph` | `({ rules, player, sidecars, displayRegionOf, start, ...hookCtx }) → { nodes, links, start? }` (optional) | The substrate's half of the Region Map layout ([region-layout.md](region-layout.md)): the world's DISPLAY regions as `nodes`, and its connections as `links` `{ from, to, dir?, kind? }` — `dir` one of `N`/`E`/`S`/`W` or null, `kind` `'join'` (default: an edge transition), `'down'`, `'up'` or `'warp'` (a doorway or teleporter: drawn, never joins). `procgenCore/regionLayoutResolve.js` calls it when no stored `grid_cell` places the world and every sidecar's substrate declares the same hook. Seedling folds sub-regions onto their level, reads `kind` off the `exit_id` prefix (`out_stairsdown`/`out_pit` down, `out_stairsup` up; a join that is not an edge transition is `warp`, `seedlingEdgeTransitionOf`) and `dir` from the door's side (`seedlingSetMap.dirOfExit`), given the level sizes of an atlas it holds (`hookCtx.atlases` adds more). |
 | `compositeMap.regionExtent` | `(region, { rules, playerId, sidecars, displayRegionOf, ...hookCtx }) → { w, h } \| null` (optional) | How big the region's whole level is, in its own tiles. The Region Map panel sizes its cells by it (cells sized by level, the default) and places the location squares against it; with no answer the cell is a uniform box and its squares go on generic places. Seedling answers a generated room's embedded `record` size, else the payload's atlas region `bounds` (the shipped atlases, plus any `hookCtx.atlases`). |
 | `compositeMap.remoteLocationTiles` | `(region, { rules, playerId, sidecars, displayRegionOf }) → [{ location, displayRegion, x, y, kind }]` (optional) | The region's locations whose tile is in ANOTHER display region, with that region's key: the ones `locationTiles` leaves out. Seedling answers the events whose `obstacle.level` is another level, placed in the level that holds the object. A location neither hook places is listed by the Region Map as not on the map. |
+| `compositeMap.drawRoute` | `(ctx, region, geom) → 'final' \| 'live' \| null` (optional) | The solver's route for the region's level, drawn over the art `drawRegion` drew, in the same `geom` (the Region Map and the Region Graph's map look call it through `regionMapCellDraw.drawCellRoute`, in exactly `drawCellArt`'s transform, while their "Show solver routes on tiles" toggle is on). Seedling draws the store's final route (solid white) or the solve in flight (white dashes), ◆ at each sword-dash, ✕ at the goal, placed through the bake's own letterbox; nothing before the bake is ready. A painter without it draws no route. |
+| `compositeMap.solverRoutes` | `{ want(owner) → release, event }` (optional) | Where a map panel asks for the routes `drawRoute` reads: the store is fed only while some panel wants it, and `event` (Seedling: `seedlingSolve:routesUpdated` `{level, final}`) is published on each change. Seedling: `flashPanel/seedlingSolveRoutes.js`, a read-only tap on the solver's progress notes. |
 
 `drawCompositeMap(canvas, grid, regionSize, { selection, tilePx, colors, registry, substrateArt, source, onCellArtReady })` in `procgenCore/compositeMapRenderer.js` draws empty and stub cells, borders, connections and the selection, and resolves every other cell through `substrateRegistry.get(region.render_hint ?? region.substrate)?.compositeMap?.drawRegion`. `source` reaches every painter as `geom.source`, and `onCellArtReady` as `geom.requestRedraw`. With `substrateArt: false`, a painter declaring `artwork` is skipped for the generic box. The module also exports `resolveExitTilePositions`, `fitTextToWidth`, `canvasPointOf`, `cellAtPoint`, `compositeMapDrawsArtwork`, `substrateArtToggle` (the shared checkbox), `TILE_PX` and `COLORS`.
 
@@ -321,7 +323,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 120 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 122 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -368,14 +370,16 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `compositeMap` | — | — | — | 7 keys | 7 keys | — | 5 keys | — | — | — | {drawRegion} |
+| `compositeMap` | — | — | — | 9 keys | 9 keys | — | 5 keys | — | — | — | {drawRegion} |
 | `compositeMap.artwork` | — | — | — | yes | yes | — | — | — | — | — | — |
 | `compositeMap.displayRegionOf` | — | — | — | fn | fn | — | fn | — | — | — | — |
 | `compositeMap.drawRegion` | — | — | — | fn | fn | — | fn | — | — | — | fn |
+| `compositeMap.drawRoute` | — | — | — | fn | fn | — | — | — | — | — | — |
 | `compositeMap.layoutGraph` | — | — | — | fn | fn | — | fn | — | — | — | — |
 | `compositeMap.locationTiles` | — | — | — | fn | fn | — | fn | — | — | — | — |
 | `compositeMap.regionExtent` | — | — | — | fn | fn | — | fn | — | — | — | — |
 | `compositeMap.remoteLocationTiles` | — | — | — | fn | fn | — | — | — | — | — | — |
+| `compositeMap.solverRoutes` | — | — | — | {event, tap, want} | {event, tap, want} | — | — | — | — | — | — |
 
 **Loop mode**
 
