@@ -94,6 +94,12 @@
             "_comment": "AN-TIME-2 (Robert's Q6, minimal form): a node performed in loop 1 is marked 'completed before · loop 1' in loop 2 (not in loop 1), the panel lists the set, saved per world."
         },
         {
+            "id": "an-time-loop-record",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "AN-TIME-3: B's first record (loop 1's A, wait, B) and latest (loop 2's wait, B), pure == live; the card tag opens a height-capped box equal to the panel's view; a reload keeps it; a v1 save loads and is left untouched."
+        },
+        {
             "id": "an-omsi-town-load-and-act",
             "enabled": true,
             "category": "ActionNodes",
