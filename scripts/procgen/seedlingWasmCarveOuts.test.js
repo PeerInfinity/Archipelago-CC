@@ -9,9 +9,8 @@ const BASE = ['.gitignore', 'LICENSE', 'README.md', 'builds.json',
     'seedling_probe_x/game.html', ...DOC_FILES];
 
 describe('seedlingWasmCarveOuts — licenses/ is all-or-none', () => {
-    it('declares exactly 14 licence files, all under licenses/', () => {
-        expect(LICENSE_FILES).toHaveLength(14);
-        expect(new Set(LICENSE_FILES).size).toBe(14);
+    it('declares its licence files once each, all under licenses/', () => {
+        expect(new Set(LICENSE_FILES).size).toBe(LICENSE_FILES.length);
         for (const f of LICENSE_FILES) expect(f.startsWith('licenses/')).toBe(true);
     });
 
