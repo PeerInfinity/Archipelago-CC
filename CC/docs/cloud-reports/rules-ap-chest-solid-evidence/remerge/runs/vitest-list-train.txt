@@ -1,3 +1,0 @@
-frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.train.test.js
-frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js
-frontend/modules/mazeRoom/tileSpike/learnLattice.train.test.js
