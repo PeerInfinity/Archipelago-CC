@@ -379,7 +379,7 @@ function notThisLoop(model, start, t, costs, budget) {
     const reached = entries.filter(({ state }) => whyNot(model, state, t, { costs, ignoreMana: true })?.code !== 'not-reached');
     if (!reached.length) return 'not reached this loop with what is held';
     const refusal = whyNot(model, reached[reached.length - 1].state, t, { costs, ignoreMana: true });
-    if (refusal?.code === 'knowledge' || refusal?.code === 'too-late') return refusal.text;
+    if (refusal?.code === 'knowledge' || refusal?.code === 'solved' || refusal?.code === 'too-late') return refusal.text;
     return refusal ? `${refusal.text}, needs an item` : 'needs an item';
 }
 
@@ -416,6 +416,9 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
                 solved.add(q.id);
                 grew = true;
                 row.checks.push(q.location);
+                // AN-MYST-4: a node's `requires.solved` flag for it is held from the NEXT loop (never inside this one).
+                const flag = (model.knowledge ?? []).find((f) => f.solves === q.id);
+                if (flag) items[flag.id] = 1;
                 // AN-MYST-3: a question other than the goal holds a pool item (`placements[<its location>]`).
                 const boonId = placements[q.location];
                 if (boonId !== undefined && boonIx.has(boonId)) {

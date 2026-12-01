@@ -98,6 +98,8 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     // Knowledge (AN-TIME-1, ⚖ Q8 brought forward): flags learned by performing a node, kept across loops.
     UNKNOWN_KNOWLEDGE: 'unknown-knowledge',
     KNOWLEDGE_NEVER_LEARNED: 'knowledge-never-learned',
+    // A node gated on a mystery question being solved (AN-MYST-4: `requires.solved`, the page's `needs.solved`).
+    UNKNOWN_SOLVED_QUESTION: 'unknown-solved-question',
     // Provenance (Z.7): presence and form.
     NO_PROVENANCE: 'no-provenance',
     BAD_PROVENANCE: 'bad-provenance',
@@ -120,7 +122,7 @@ const NODE_FIELDS = Object.freeze(['name', 'kind', 'time', 'requires', 'results'
     'src', 'window']);
 const BOON_FIELDS = Object.freeze(['name', 'count', 'gives', 'src']);
 const AMOUNT_GROUPS = Object.freeze(['stats', 'resources']);
-const REQUIRE_FIELDS = Object.freeze([...AMOUNT_GROUPS, 'knowledge']);
+const REQUIRE_FIELDS = Object.freeze([...AMOUNT_GROUPS, 'knowledge', 'solved']);
 const RESULT_FIELDS = Object.freeze(['stats', 'resources', 'mana', 'learns']);
 const GIVES_FIELDS = Object.freeze(['stats', 'resources', 'mana']);
 /** Boost parts that would move the START of the clock (Q3 (b)): refused by name, never read. */
@@ -161,6 +163,18 @@ export const knowledgeLocationNameOf = (nodeName, flagName) => `${nodeName} (lea
  * (AN-MYST-3, ⚖ Robert 2026-11-28 "Real item + hidden marker"): what another question's `requires` tests.
  */
 export const mysterySolvedNameOf = (name) => `Solved: ${name}`;
+/**
+ * ⛓ A NODE GATED ON A SOLVED QUESTION (AN-MYST-4, ⚖ planner GO 2026-11-30: the AN mirror of the page's `needs.solved`).
+ * `requires.solved: [<question id>]` gates a node on the question's `Solved: <name>` event. The model carries each such
+ * question as one more knowledge-like 0/1 dimension with NO learner (it is held from an EARLIER loop, never learned
+ * inside one), keyed `solved:<question id>`; the logic names its event item, so the rule is a plain Has (no new rule
+ * kind). The prefix is reserved: no knowledge id may start with it.
+ */
+export const SOLVED_FLAG_PREFIX = 'solved:';
+export const solvedFlagIdOf = (qid) => `${SOLVED_FLAG_PREFIX}${qid}`;
+/** The question ids any node's `requires.solved` names, sorted (the model's dimension order). */
+export const nodeSolvedQuestionIdsOf = (graph) => [...new Set(Object.values(isPlainObject(graph?.nodes) ? graph.nodes : {})
+    .flatMap((n) => (Array.isArray(n?.requires?.solved) ? n.requires.solved : [])))].sort();
 /** The declared mystery questions other than the goal: each a real check holding a pool item (AN-MYST-3). */
 export const nonGoalMysteryQuestionIdsOf = (graph) => {
     const m = graph?.mystery;
@@ -275,6 +289,20 @@ export function validateActionGraph(graph) {
         for (const id of value) if (!Object.hasOwn(knowledge, id)) err(R.UNKNOWN_KNOWLEDGE, path, `no knowledge '${id}'`);
     };
 
+    // `requires.solved` (AN-MYST-4): a non-empty list of the graph's mystery question ids, never the goal (the goal's
+    // location holds Victory: nothing comes after it). A graph with no mystery block has no question to name.
+    const checkSolved = (path, value) => {
+        if (value === undefined) return;
+        if (!Array.isArray(value) || value.length === 0) { err(R.BAD_FIELD, path, 'a non-empty list of mystery question ids'); return; }
+        if (new Set(value).size !== value.length) err(R.BAD_FIELD, path, 'a question id is listed twice');
+        const declared = isPlainObject(graph.mystery?.questions) ? graph.mystery.questions : null;
+        for (const qid of value) {
+            if (!declared) err(R.UNKNOWN_SOLVED_QUESTION, path, `'${qid}': the graph has no mystery questions`);
+            else if (!Object.hasOwn(declared, qid)) err(R.UNKNOWN_SOLVED_QUESTION, path, `no mystery question '${qid}'`);
+            else if (qid === graph.mystery.goal) err(R.UNKNOWN_SOLVED_QUESTION, path, `'${qid}' is the goal: nothing comes after it`);
+        }
+    };
+
     // Amount maps: `{<id>: <integer>}` over a declared stat or resource table.
     const checkAmounts = (path, value, { sign, group }) => {
         if (value === undefined) return;
@@ -334,6 +362,7 @@ export function validateActionGraph(graph) {
         if (!isPlainObject(def) || typeof def.name !== 'string' || !def.name) { err(R.BAD_FIELD, path, 'needs a name'); continue; }
         for (const key of Object.keys(def)) if (!KNOWLEDGE_FIELDS.includes(key)) err(R.UNKNOWN_FIELD, `${path}.${key}`, 'not a knowledge field');
         if (Object.hasOwn(boons, id)) err(R.BAD_FIELD, path, `'${id}' is also a boon id`);
+        if (id.startsWith(SOLVED_FLAG_PREFIX)) err(R.BAD_FIELD, path, `'${SOLVED_FLAG_PREFIX}' ids are the solved questions' (requires.solved)`);
         claimName(knowledgeItemNameOf(def.name), path);
     }
     const learned = new Set();
@@ -379,11 +408,12 @@ export function validateActionGraph(graph) {
             else {
                 for (const key of Object.keys(node.requires)) {
                     if (key === 'max' || key === 'maximums') err(R.MAXIMUM_REQUIREMENT, `${path}.requires.${key}`, 'requirements are minimums');
-                    else if (!REQUIRE_FIELDS.includes(key)) err(R.UNKNOWN_FIELD, `${path}.requires.${key}`, 'stats, resources or knowledge');
+                    else if (!REQUIRE_FIELDS.includes(key)) err(R.UNKNOWN_FIELD, `${path}.requires.${key}`, 'stats, resources, knowledge or solved');
                 }
                 checkAmounts(`${path}.requires.stats`, node.requires.stats, { sign: 'minimum', group: 'stats' });
                 checkAmounts(`${path}.requires.resources`, node.requires.resources, { sign: 'minimum', group: 'resources' });
                 checkFlags(`${path}.requires.knowledge`, node.requires.knowledge);
+                checkSolved(`${path}.requires.solved`, node.requires.solved);
             }
         }
         // The time window: when a performance may START, in units of time spent this loop (design §1, ⚖ Q1–Q3).

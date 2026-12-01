@@ -477,7 +477,10 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   4586de3a). The overlay fixture `--check`s byte-identical.
             // ⛓ rules-k-exempt-fix (re-merged onto 07787a892c, after rules-l25-wand-arm): rule K charges the step off an exempt cell into a leash (L72-L75, L77 split
             //   their doorways off); re-recorded from the producers (d4bd2a66 -> e7cba2f8; atlas id 4586de3a -> 176214bd).
-            .toBe('e7cba2f88244e5752bf459bbb9e26d9b');
+            // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc + the hybrid passes (L78 r1c10
+            //   absorbed; L77/L78/L80 re-cut); re-recorded from the producers (e7cba2f8 -> 0008b73f; atlas id 176214bd -> 9a1b10db).
+            //   The overlay fixture `--check`s byte-identical.
+            .toBe('0008b73fb4d3f9b3b4f92a1630c72fe8');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);
