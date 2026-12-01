@@ -1,5 +1,7 @@
 # Fixing the Landstalker Memory Leak
 
+**Live upstream as of `8d0b7201c8`:** no. This was never an upstream bug: upstream `Main.py:353` calls `modify_multidata` for every world, and `worlds/landstalker/__init__.py:238-239` clears `cached_spheres` there. The leak came from this fork's exporter.
+
 > **Note:** This was a **fork-specific bug**, not an upstream bug. Upstream has always properly called `stage_modify_multidata` via `call_stage` (since d743d10b, Oct 2023).
 
 ## Overview

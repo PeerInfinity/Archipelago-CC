@@ -138,47 +138,10 @@ export class GraphDataManager {
     // Build the start-region set so each region's node can carry a
     // start-region class — used by cytoscape's style to render start
     // regions (typically just Menu) at a smaller size than the rest.
-    // snapshot.startRegions arrives in one of three shapes depending
-    // on the game / load path (mirrors what textAdventureLogic does):
-    //   1) array:               ["Overworld"]
-    //   2) default/available:   { default: ["Menu"], available: [] }
-    //   3) per-player wrapper:  { "1": { default: ["Menu"], ... } }
-    // Some games leave shape 3 unwrapped on the worker side; without
-    // handling it here, non-procgen presets would skip the smaller
-    // start-region styling entirely.
+    // snapshot.startRegions arrives in one of three shapes; `_startRegionNames` reads all three (without
+    // shape 3, non-procgen presets would skip the smaller start-region styling entirely).
     const startRegionsSnapshot = stateManager.getLatestStateSnapshot();
-    const startRegionsRaw = startRegionsSnapshot?.startRegions;
-    const startRegionSet = new Set();
-    const addFromDefaultAvailable = (obj) => {
-      if (!obj || typeof obj !== 'object') return;
-      if (Array.isArray(obj.default)) {
-        for (const r of obj.default) startRegionSet.add(r);
-      }
-      if (Array.isArray(obj.available)) {
-        for (const r of obj.available) startRegionSet.add(r);
-      }
-    };
-    if (Array.isArray(startRegionsRaw)) {
-      for (const r of startRegionsRaw) startRegionSet.add(r);
-    } else if (startRegionsRaw && typeof startRegionsRaw === 'object') {
-      // Shape 2: has its own default/available arrays directly.
-      const looksLikeShape2 = Array.isArray(startRegionsRaw.default)
-        || Array.isArray(startRegionsRaw.available);
-      if (looksLikeShape2) {
-        addFromDefaultAvailable(startRegionsRaw);
-      } else {
-        // Shape 3: per-player wrapper. Use snapshot.playerId if set,
-        // otherwise scan all entries (covers stateInterface tests where
-        // playerId may not surface; harmless extra scans for one-player
-        // presets).
-        const playerId = startRegionsSnapshot?.playerId ?? startRegionsSnapshot?.player?.id ?? '1';
-        if (startRegionsRaw[playerId]) {
-          addFromDefaultAvailable(startRegionsRaw[playerId]);
-        } else {
-          for (const v of Object.values(startRegionsRaw)) addFromDefaultAvailable(v);
-        }
-      }
-    }
+    const startRegionSet = new Set(this._startRegionNames(startRegionsSnapshot));
 
     // Create nodes for each region with location counts
     // In discovery mode, we include ALL regions but mark hidden ones with discovery-hidden class
@@ -348,16 +311,9 @@ export class GraphDataManager {
     // 2. Build a DAG by deduplicating edge pairs (shallower→deeper, alphabetical tiebreak)
     // 3. Topological sort (Kahn's) + longest-path relaxation
     const stateSnapshot = stateManager.getLatestStateSnapshot();
-    const startRegionsData = stateSnapshot?.startRegions;
-    let startRegions = [];
-    if (Array.isArray(startRegionsData)) {
-      startRegions = startRegionsData;
-    } else if (startRegionsData && typeof startRegionsData === 'object') {
-      // Handle object format with 'default' property (e.g. { default: ["Menu"], available: [] })
-      if (Array.isArray(startRegionsData.default)) {
-        startRegions = startRegionsData.default;
-      }
-    }
+    // ⛓ sdc-player1-leftovers item 1 — the same three shapes as the start-region class (shape 3 = the LOADED
+    // player's entry); it used to read `.default` only, so a per-player wrapper rooted at the first region.
+    let startRegions = this._startRegionNames(stateSnapshot);
     if (startRegions.length === 0) {
       // Fallback to first region in data
       const firstRegion = regions.keys().next().value;
@@ -636,8 +592,8 @@ export class GraphDataManager {
     this.redrawLocationNodesForMode();
     // ⛓ collapsible: the + / − badges follow the rebuilt graph (none in any other view).
     this.ui.groupBadges?.rebuild?.();
-    // ⛓ region-graph-dungeon-groups: the dungeon boxes belong to the run that drew them, not to a rebuilt graph.
-    this.ui.dungeonBoxes?.clear?.();
+    // ⛓ region-graph-dungeon-groups: the floor group boxes belong to the run that drew them, not to a rebuilt graph.
+    this.ui.floorBoxes?.clear?.();
 
     this.ui.updateStatus(`Loaded ${regionNodeCount} regions, ${elements.edges.length} connections`);
   }
@@ -718,11 +674,67 @@ export class GraphDataManager {
     return this.ui.openSubRegionGroups.get(key);
   }
 
-  /** The loaded world, for the open set: the rules' seed, game directory and the player. */
+  /**
+   * The start regions of `snapshot.startRegions`, in order, in any of its three shapes (mirrors what
+   * textAdventureLogic does):
+   *   1) array:               ["Overworld"]
+   *   2) default/available:   { default: ["Menu"], available: [] }
+   *   3) per-player wrapper:  { "1": { default: ["Menu"], ... } }
+   * ⛓ sdc-tidy-4 item 5 — `.default` only, as the reachability engine reads it. `.available` is the
+   * exporter's `can_start_at` list (objects, not names): candidate starts, not starts.
+   * ⛓ sdc-graph-player-fallback — shape 3 reads the LOADED player (`_loadedPlayerId`). A named player missing
+   * from the wrapper gives NOTHING: on a slot ≥2 document every other key is another slot's start. '1', then
+   * the union of every slot, stay only for when no player is named at all (one-player presets, stateInterface
+   * tests). Used by the start-region class and (sdc-player1-leftovers) the edge-orientation BFS root.
+   */
+  _startRegionNames(snapshot) {
+    const raw = snapshot?.startRegions;
+    const out = [];
+    const add = (obj) => {
+      if (obj && typeof obj === 'object' && Array.isArray(obj.default)) out.push(...obj.default);
+    };
+    if (Array.isArray(raw)) {
+      out.push(...raw);
+    } else if (raw && typeof raw === 'object') {
+      if (Array.isArray(raw.default) || Array.isArray(raw.available)) {
+        add(raw);
+      } else {
+        const named = this._loadedPlayerId(snapshot);
+        if (named !== null) add(raw[named]);
+        else if (raw['1']) add(raw['1']);
+        else for (const v of Object.values(raw)) add(v);
+      }
+    }
+    return [...new Set(out)];
+  }
+
+  /**
+   * ⛓ sdc-graph-player-fallback — the loaded player's id as a string, or null when nothing names one:
+   * the snapshot's `playerId` / `player.id`, else the loaded document's `selectedPlayerInfo.playerId`,
+   * else `staticData.playerId`.
+   */
+  _loadedPlayerId(snapshot) {
+    const named = (v) => (v === undefined || v === null || v === '' ? null : String(v));
+    let id = named(snapshot?.playerId) ?? named(snapshot?.player?.id);
+    if (id === null) {
+      try { id = named(getLastRawJsonData?.()?.selectedPlayerInfo?.playerId); } catch { id = null; }
+    }
+    if (id === null) {
+      try { id = named(stateManager.getStaticData?.()?.playerId); } catch { id = null; }
+    }
+    return id;
+  }
+
+  /**
+   * The loaded world, for the open set: the rules' seed, game directory and the player.
+   * ⛓ sdc-graph-tidy — the player is `_loadedPlayerId()` (no snapshot: selectedPlayerInfo → staticData.playerId),
+   * '1' only when nothing names one. Whenever selectedPlayerInfo names a player the key string is the one the old
+   * `selectedPlayerInfo.playerId ?? '1'` gave, so no open set is orphaned.
+   */
   worldKey() {
     const last = getLastRawJsonData?.();
     const r = last?.rawJsonData;
-    const pid = String(last?.selectedPlayerInfo?.playerId ?? '1');
+    const pid = this._loadedPlayerId() ?? '1';
     return `${r?.seed_name ?? ''}|${r?.game_directory ?? JSON.stringify(r?.game_name ?? null)}|${pid}`;
   }
 
@@ -807,12 +819,15 @@ export class GraphDataManager {
     return normaliseSubRegionView(this.ui.subRegionView);
   }
 
-  /** The display groups of 2+ members over `regions` (`subRegionGroups.multiMemberGroups`, the view model's fold). */
+  /**
+   * The display groups of 2+ members over `regions` (`subRegionGroups.multiMemberGroups`, the view model's fold).
+   * ⛓ sdc-graph-tidy — the player is `_loadedPlayerId()`, as `worldKey()` reads it; '1' only when none is named.
+   */
   multiMemberGroups(regions) {
     const last = getLastRawJsonData?.();
     return multiMemberGroups(regions.keys(), {
       rules: last?.rawJsonData ?? null,
-      playerId: String(last?.selectedPlayerInfo?.playerId ?? '1'),
+      playerId: this._loadedPlayerId() ?? '1',
       registry: substrateRegistry,
     });
   }

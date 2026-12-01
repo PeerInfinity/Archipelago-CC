@@ -6,7 +6,8 @@
  * Each side is a fresh page pressed ▶ Start by a real click (`#btn-start`), then driven through the SAME Bot.as
  * verbs the lab drives: `botLoadTape(gameVisibleTape(tape))` → `botStart` → poll `botStatus` until `finished` →
  * `botDrain` once. The JS side is `jsRuntime.html?start=click` (the JS core's Phase B verbs); the wasm side is the
- * default build's `game.html`. Both drains are wrapped by `gameStreamFromDrain` and compared by
+ * build the JS runtime MODELS (`--build=`, default p4g: jsRuntimeCore pins P4G_CAPABILITIES since P2, the p4g → p4h
+ * default move — like for like; ⛓ if that pin moves, this default moves with it). Both drains are wrapped by `gameStreamFromDrain` and compared by
  * `diffObservationStreams` — the comparator the lab's per-tick verdict and the node differential both feed.
  *
  * ⚠ A PROBE, NOT A GATE: a mismatch is information for the fidelity arc (the JS model vs the real game), never a

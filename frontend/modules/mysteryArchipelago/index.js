@@ -13,11 +13,17 @@ import {
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import eventBus from '../../app/core/eventBus.js';
-import { createMysteryPlaybackController } from './mysteryPlaybackController.js';
+import {
+  MYSTERY_AUTO_SOLVE_EVENT, MYSTERY_AUTO_SOLVE_STATUS_EVENT, createMysteryPlaybackController,
+} from './mysteryPlaybackController.js';
+import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 import { MysteryPanelUI } from './mysteryPanelUI.js';
-import { DEFAULT_PAGE_URL } from './mysteryPage.js';
-import { MYSTERY_SUBSTRATE_ID, setPlaybackController, substrateRegistryEntry } from './mysterySubstrateLibrary.js';
+import { BOT_SOLVE_PACE_SETTING, BOT_SOLVE_PACES, DEFAULT_PAGE_URL } from './mysteryPage.js';
+import { MYSTERY_PANEL_COMPONENT_TYPE, MYSTERY_SUBSTRATE_ID, setPlaybackController, substrateRegistryEntry } from './mysterySubstrateLibrary.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import settingsManager from '../../app/core/settingsManager.js';
+
+
 
 // --- Module Info ---
 export const moduleInfo = {
@@ -44,7 +50,43 @@ function log(level, message, ...data) {
 }
 
 let logicInstance = null;
+/** The `botSolvePace` setting as last read (read at initialize and on every settings change; the default until then). */
+let botSolvePace = 'visible';
+async function refreshBotSolvePace() {
+  try {
+    const v = await settingsManager.getSetting(BOT_SOLVE_PACE_SETTING, 'visible');
+    botSolvePace = BOT_SOLVE_PACES.includes(v) ? v : 'visible';
+  } catch { /* no settings: keep the default */ }
+}
+
+/**
+ * ⛓ AN-MYST-2: ask the page to solve one question by name (the controller's `solveQuestion`), for a world whose case
+ * is not a `mystery` region — an ActionNodes world's Case region (actionNodesLibrary.js's loopBot glue). Without its
+ * own `instant`, the request takes the `botSolvePace` setting. false (with the controller's `lastRefusal`) when it
+ * cannot be asked, or when the bridge is not up.
+ */
+export function solveQuestion(request) {
+  if (!playbackController) return false;
+  const instant = typeof request?.instant === 'boolean' ? request.instant : botSolvePace === 'instant';
+  return playbackController.solveQuestion({ ...request, instant });
+}
+
+/** Is a question being solved (a request in flight, from either `walkTo` or `solveQuestion`)? */
+export function isSolving() {
+  return !!playbackController?.inFlight?.();
+}
+
+/** End the request in flight (and the one queued behind it): the page is told `{stop: true}` when it was asked. */
+export function stopSolving() {
+  playbackController?.stop();
+}
+let playbackController = null;
 let moduleEventBus = null;
+
+/** The panel dropped its page: the bridge waits for the next page to ask before it drives one. */
+export function mysteryPageGone() {
+  logicInstance?.pageGone();
+}
 
 /** The module's event bus, for its panel. Before initialize, the core bus under this module's name. */
 export function getModuleEventBus() {
@@ -84,7 +126,22 @@ export function livePlayNow() {
   return {
     loopMode: centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true,
     region: centralRegistry.getPublicFunction?.('loops', 'livePlayRegion')?.() ?? null,
+    // The region whose question the Playback Bot is having the page solve (mysteryPlaybackController.js).
+    botRegion: playbackController?.walking() ?? null,
   };
+}
+
+/**
+ * Bring the Mystery Game panel up, as Quick Launch does (`quickLaunchUI.js`): on the desktop layout
+ * `enableModule` adds the tab of a module that is already on; the mobile layout shows a panel on
+ * `ui:activatePanel`.
+ */
+function openMysteryPanel() {
+  if (typeof window !== 'undefined' && window.goldenLayoutInstance && window.moduleManagerApi?.enableModule) {
+    window.moduleManagerApi.enableModule(moduleId);
+    return;
+  }
+  moduleEventBus?.publish('ui:activatePanel', { panelId: MYSTERY_PANEL_COMPONENT_TYPE });
 }
 
 /**
@@ -108,7 +165,18 @@ export async function register(registrationApi) {
       default: DEFAULT_PAGE_URL,
       description: 'Address of the mystery clue game\'s page. The panel adds the case of the loaded world.',
     },
+    botSolvePace: {
+      type: 'string',
+      enum: [...BOT_SOLVE_PACES],
+      default: 'visible',
+      description: 'How the page solves a question the Playback Bot asks for in an ActionNodes world: "visible" with the page\'s cursor, captions and speed strip, or "instant" in one burst.',
+    },
   });
+  // AN-MYST-2: the Playback Bot's glue in an ActionNodes world asks the page for its questions by name.
+  registrationApi.registerPublicFunction?.(moduleId, 'solveQuestion', (request) => solveQuestion(request));
+  registrationApi.registerPublicFunction?.(moduleId, 'isSolving', () => isSolving());
+  registrationApi.registerPublicFunction?.(moduleId, 'stopSolving', () => stopSolving());
+  registrationApi.registerPublicFunction?.(moduleId, 'getBotSolvePace', () => botSolvePace);
 
   // Dispatcher: this module sends location checks upward
   registrationApi.registerDispatcherSender('user:locationCheck', 'bottom', 'first');
@@ -117,6 +185,12 @@ export async function register(registrationApi) {
 
   registrationApi.registerEventBusPublisher(MYSTERY_EVENTS.STATE);
   registrationApi.registerEventBusPublisher(MYSTERY_EVENTS.REFUSED);
+  // The Playback Bot's controller: it asks the page for its careful reader, hears the page's word on it, opens the
+  // panel when no page is there, and names a walk the page could not do.
+  registrationApi.registerEventBusPublisher(MYSTERY_AUTO_SOLVE_EVENT);
+  registrationApi.registerEventBusPublisher('ui:activatePanel');
+  registrationApi.registerEventBusPublisher(PLAYBACK_WALK_FAILED_EVENT);
+  registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_AUTO_SOLVE_STATUS_EVENT);
 
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.QUESTION_SOLVED);
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.REQUEST_STATE);
@@ -133,10 +207,19 @@ export async function register(registrationApi) {
 }
 
 export async function initialize(mId, priorityIndex, initializationApi) {
+  // Enabling the module again after its panel was closed (closing disables it; Quick Launch and the bot's walk
+  // enable it to open the panel) calls initialize again, and nothing is ever uninitialized: the bridge and the
+  // controller made the first time are still subscribed. A second pair answered the page beside the first, and
+  // the bridge's `botRegion` read the new controller while the bot drove the old one (measured: the loop row's
+  // first request went out with `inOffice: false` and the page refused it as locked). Keep the first pair.
+  if (logicInstance) {
+    log('info', 'Bridge already initialized; keeping it.');
+    return;
+  }
   moduleEventBus = initializationApi.getEventBus();
-  // Re-enabling the module (its panel closed, then opened again) runs initialize again: the old
-  // bridge's subscriptions go first, or every page request would be answered twice.
-  logicInstance?.dispose();
+  // (AN-MYST-1 dropped the old bridge's subscriptions here with `logicInstance?.dispose()`; after the return above
+  // there is no old bridge to drop. `MysteryArchipelagoLogic.dispose()` and its idempotent `initialize()` stay, and
+  // keep a bridge built twice from answering twice; the return above also keeps the one playback controller.)
   logicInstance = new MysteryArchipelagoLogic({
     eventBus: moduleEventBus,
     dispatcher: initializationApi.getDispatcher(),
@@ -150,11 +233,20 @@ export async function initialize(mId, priorityIndex, initializationApi) {
     log,
   });
   logicInstance.initialize();
-  setPlaybackController(createMysteryPlaybackController({
+  playbackController = createMysteryPlaybackController({
     dispatcher: initializationApi.getDispatcher(),
+    eventBus: moduleEventBus,
     getCaseRegions: caseRegionsNow,
     getActiveRegionId: activeRegionIdNow,
+    pageHasAsked: () => logicInstance.pageHasAsked(),
+    openPanel: openMysteryPanel,
+    // `inOffice` follows a walk in flight: the page hears it before the request, and again when it ends.
+    onWalkingChanged: () => logicInstance.sendStateIfChanged(),
+    substrateId: MYSTERY_SUBSTRATE_ID,
     sourceModule: SOURCE_MODULE,
-  }));
+  });
+  setPlaybackController(playbackController);
+  refreshBotSolvePace();
+  moduleEventBus.subscribe?.('settings:changed', () => { refreshBotSolvePace(); }, moduleId);
   log('info', 'Bridge initialized.');
 }
