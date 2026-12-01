@@ -76,8 +76,16 @@ export function rulesNeededMessage(game, seedName, presetsAtOtherSeeds = null, {
   const addon =
     addonCould && game !== APCALC_GAME ? ` (a host can send them by installing the ${UPSTREAM_RULES_ADDON_NAME})` : '';
   if (presetsAtOtherSeeds?.length > 0) {
+    // A seedless server (seed_name "") has no seed to name, and no preset can be its (sdc-waiting-screen-2 (e)).
+    if (!hasSeed(seedName)) {
+      return (
+        `This ${game} room's server has no seed, so none of the ${game} presets here can be this room's, and the ` +
+        `server did not send its rules${addon}. Load this room's rules.json (the Files panel)` +
+        tail
+      );
+    }
     return (
-      `This ${game} room needs its own preset file (seed ${seedName ?? 'unknown'}), and the server did not send ` +
+      `This ${game} room needs its own preset file (seed ${seedName}), and the server did not send ` +
       `its rules${addon}. The ${game} presets here are for other seeds. Load this room's rules.json (the Files panel)` +
       tail
     );
@@ -134,6 +142,11 @@ function isSameSeed(a, b) {
 
 const hasSeed = (seed) => seed !== undefined && seed !== null && seed !== '';
 
+/** "seed X" for a seeded room; a seedless server's (seed_name "" or missing) says so instead of "seed ". */
+export function roomSeedPhrase(seed, label = 'seed') {
+  return hasSeed(seed) ? `${label} ${seed}` : 'the server has no seed';
+}
+
 /**
  * Is a RoomInfo still the room a held game check was made in? A seeded room is
  * its seed. A seedless server has no seed to tell rooms apart, so the room is
@@ -150,11 +163,23 @@ export function isHeldCheckRoom(held, roomInfo, serverAddress) {
   return !held.game || games.length === 0 || games.includes(held.game);
 }
 
-/** At the replay: a seedless room's held check goes only to the slot and game that made it. */
+/**
+ * At the replay: a held check goes only to the slot and game that made it, seeded or seedless
+ * (the room was already matched at RoomInfo: isHeldCheckRoom). The slot is its NAME: the only
+ * identity a check held before Connected has (the name the Connect carries), and what the server
+ * logs in by (upstream `connect_names`: name -> (team, slot)), so within one seed a name is one slot.
+ * A held check with no recorded name still fits.
+ */
 export function heldCheckFitsSlot(held, slotName, game) {
-  if (hasSeed(held.seedName)) return true; // seeded: the seed already named the room (unchanged)
   if (held.slotName && slotName && held.slotName !== slotName) return false;
   return !held.game || !game || held.game === game;
+}
+
+/** Why a held check that does not fit the connected slot is not sent (_replayHeldGameChecks). */
+export function heldCheckSlotDropReason(held, slotName, game) {
+  const now = `the slot is ${slotName} (${game}) now`;
+  if (!hasSeed(held.seedName)) return `this server has no seed, and ${now}`;
+  return held.slotName && held.slotName !== slotName ? `${now}, not ${held.slotName}` : `${now}, not ${held.game}`;
 }
 
 // Helper function for logging with fallback
@@ -811,9 +836,9 @@ export class MessageHandler {
         'info'
       );
     } else if (presetsAtOtherSeeds) {
-      const seed = this.roomInfo?.seed_name ?? 'unknown';
       this._printToConsole(
-        `This ${game} room (seed ${seed}) has no preset here: the ${game} presets on hand are for other seeds ` +
+        `This ${game} room (${roomSeedPhrase(this.roomInfo?.seed_name)}) has no preset here: ` +
+          `the ${game} presets on hand are for other seeds ` +
           `(${describePresetFolders(presetsAtOtherSeeds)}), and their placements are not this room's. ` +
           'Connecting to see whether the server sends its rules…',
         'warning'
@@ -1145,11 +1170,17 @@ export class MessageHandler {
    */
   async _replayHeldGameChecks() {
     if (this._heldGameChecks.length === 0 || this._serverBuild) return;
-    const slotName = this.slotInfo?.[String(this.clientSlot)]?.name ?? this.clientSlotName;
-    this._dropHeldGameChecks(
-      `this server has no seed, and the slot is ${slotName} (${this.clientGameName}) now`,
-      (held) => !heldCheckFitsSlot(held, slotName, this.clientGameName)
-    );
+    const slotName = this._connectedSlotName();
+    const game = this.clientGameName;
+    const misfits = this._heldGameChecks.filter((held) => !heldCheckFitsSlot(held, slotName, game));
+    // One warning per reason (a seedless and a seeded check, or checks of two other slots, say so apart).
+    const reasons = new Map();
+    for (const held of misfits) {
+      const why = heldCheckSlotDropReason(held, slotName, game);
+      if (!reasons.has(why)) reasons.set(why, new Set());
+      reasons.get(why).add(held);
+    }
+    for (const [why, set] of reasons) this._dropHeldGameChecks(why, (held) => set.has(held));
     if (this._heldGameChecks.length === 0) return;
     const held = this._heldGameChecks;
     this._heldGameChecks = [];
@@ -1161,6 +1192,11 @@ export class MessageHandler {
     for (const { eventData, eventName } of held) {
       await handleUserLocationCheckForClient(eventData, eventName);
     }
+  }
+
+  /** The logged-in slot's name: the server's (slot_info) when known, else the name the Connect carried. */
+  _connectedSlotName() {
+    return this.slotInfo?.[String(this.clientSlot)]?.name ?? this.clientSlotName;
   }
 
   /** Drop held game checks (those `which` selects), saying so: they were made but are never sent. */
@@ -1450,6 +1486,8 @@ export class MessageHandler {
     this.slotInfo = data.slot_info || {};
     this.missingLocationIds = data.missing_locations || [];
     this.checkedLocationIds = data.checked_locations || [];
+    // Logged in, but game:connected waits for the rules: the Console's status line says so (sdc-waiting-screen-2 (b)).
+    this.eventBus?.publish('client:slotLoggedIn', { slot: this.clientSlot, team: this.clientTeam, game: build.game ?? null });
     let message;
     if (build.mode !== 'overlay') {
       message = `Logged in; building ${build.game} rules from the server's data…`;
@@ -1522,7 +1560,7 @@ export class MessageHandler {
                 ? `(from the host's ${UPSTREAM_RULES_ADDON_NAME}) `
                 : '') +
               "with the server's placements " +
-              `(${this.getScoutedLocations().length} locations, room seed ${this.roomInfo?.seed_name ?? 'unknown'}).`,
+              `(${this.getScoutedLocations().length} locations, ${roomSeedPhrase(this.roomInfo?.seed_name, 'room seed')}).`,
             'success'
           );
         } else {
@@ -2759,9 +2797,11 @@ Location was force-checked to maintain server sync.`;
       eventData,
       eventName,
       seedName: this.roomInfo?.seed_name ?? null,
-      // A seedless server's room is these (isHeldCheckRoom / heldCheckFitsSlot).
+      // A seedless server's room is these (isHeldCheckRoom); the slot and game are checked at the replay
+      // for every room (heldCheckFitsSlot). The server's name for the slot once logged in, else the typed one.
       serverAddress: connection.serverAddress ?? null,
-      slotName: this.clientSlotName ?? null,
+      slotName: (this.clientSlot !== null && this.clientSlot !== undefined ? this._connectedSlotName() : this.clientSlotName) ??
+        null,
       game: this._serverBuild?.game ?? this.clientGameName ?? null,
     });
     log('info', `[MessageHandler] Holding the game's check "${eventData.locationName}" until the rules load.`);

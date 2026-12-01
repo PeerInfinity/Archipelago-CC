@@ -187,6 +187,8 @@ export function register(registrationApi) {
   // sdc-waiting-screen: this slot's rules are pending / no longer (commonUI/rulesPendingNotice.js)
   registrationApi.registerEventBusPublisher('client:slotRulesPending');
   registrationApi.registerEventBusPublisher('client:slotRulesPendingCleared');
+  // sdc-waiting-screen-2 (b): logged in while the slot's rules are pending (the Console's status line)
+  registrationApi.registerEventBusPublisher('client:slotLoggedIn');
   registrationApi.registerEventBusPublisher('client:roomSpoilerData');
   registrationApi.registerEventBusPublisher('files:jsonLoaded');
   registrationApi.registerEventBusPublisher('game:chatMessage');
