@@ -12,6 +12,9 @@ The frontend also **generates** worlds. A collection of games act as procedural-
 
 **AI disclosure:** The code and documentation in this repository are predominantly AI-generated, written with [Claude Code](https://claude.ai/code) (the "CC" in Archipelago-CC stands for Claude Code; see [How this project is developed](#how-this-project-is-developed)). This applies to the Archipelago-CC project's own work; bundled upstream projects (see Credits) remain the work of their original authors.
 
+> LLMs did all the work. I just provided the prompts and did some testing.
+> — PeerInfinity
+
 **Live Demos:** [Development Version](https://peerinfinity.github.io/Archipelago-CC/) (includes procedural generation) | [Stable Version](https://peerinfinity.github.io/Archipelago/) (an older snapshot: tracking only)
 
 **Start Here:** [New to Archipelago](./docs/json/intro/introduction-to-archipelago.md) | [For Players](./docs/json/intro/for-players.md) | [For World Builders](./docs/json/intro/for-world-builders.md) | [For Developers](./docs/json/intro/for-developers.md)
@@ -149,7 +152,7 @@ Licences and terms for everything below that is not MIT are in [NOTICE.md](NOTIC
 - The Idle Loops substrate runs [Idle Loops](https://github.com/StopSign/stopsign.github.io) by StopSign, via the [omsi-loops](https://github.com/dmchurch/omsi-loops) fork (no single licence covers it; see [NOTICE.md](NOTICE.md))
 - [Seedling](https://github.com/PeerInfinity/Seedling) by Connor Ullmann, music and sound effects by Rekcahdam (released into the public domain), built with the FlashPunk library and the Ogmo Editor
 - The Noiz2sa substrate plays Kenta Cho's Noiz2sa (BSD) with a JavaScript port of shinichiro.h's libBulletML (BSD), via [bulletml-dodge](https://github.com/PeerInfinity/bulletml-dodge)
-- The Cloudberry substrate plays [Cloudberry Kingdom](https://github.com/PwneeStudios/Cloudberry-Kingdom) by Pwnee Studios (no licence; nothing of it is committed here), through [cloudberry-kingdom-wasm](https://github.com/PeerInfinity/cloudberry-kingdom-wasm), which builds on fera89's [FNA revival](https://github.com/fera89/cloudberry-kingdom-fna-revival) (MIT); see [NOTICE.md](NOTICE.md)
+- The Cloudberry substrate plays [Cloudberry Kingdom](https://github.com/PwneeStudios/Cloudberry-Kingdom) by Pwnee Studios (no licence; nothing of it is committed here), through a build you make yourself and drop on its panel ([cloudberry-kingdom-fna-revival](https://github.com/PeerInfinity/cloudberry-kingdom-fna-revival)'s `scripts/build_wasm_zip.sh`, branch `browser`; a fork of fera89's [FNA revival](https://github.com/fera89/cloudberry-kingdom-fna-revival), MIT); see [NOTICE.md](NOTICE.md)
 - [Cavernous II](https://github.com/Nucaranlaeg/Nucaranlaeg.github.io/tree/master/incremental/CavernousII) by Sam Benner, via the [cavernous-ii](https://github.com/PeerInfinity/cavernous-ii) fork (BSD-style, with a clause on commercial use; see [NOTICE.md](NOTICE.md))
 - The mystery substrate plays [mystery-clue-game](https://github.com/PeerInfinity/mystery-clue-game) (MIT), this project's own; its two full cases are Arthur Conan Doyle's stories (public domain)
 - Loop mode inspired by games like [Idle Loops](https://github.com/dmchurch/omsi-loops/), Increlution, and Stuck In Time.

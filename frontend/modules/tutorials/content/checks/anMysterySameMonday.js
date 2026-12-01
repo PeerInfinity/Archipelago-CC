@@ -16,9 +16,12 @@
  * page's `mystery:questionSolved`, the Playback Bot's status line and the app's inventory. No question, paper, visit or
  * count is named here: the question is whatever the bot asks for.
  * ⛔ Imports only content files.
+ *
+ * AN-MYST-4: the walk is one form over a world (`mysteryWalkCheck`), so the same walk plays **Before the Poll**
+ * (`an-mystery-before-the-poll`): three questions in a `requires` chain, the page asked one at a time in that order.
+ * The Same Monday's check reads exactly as it did.
  */
 
-const GAME = 'action_nodes_same_monday';
 const PANEL = Object.freeze({ panel: 'mysteryPanel' });
 const PAGE = Object.freeze({ ...PANEL, frame: 'iframe', selector: 'body' });
 const LOOPS = Object.freeze({ panel: 'loopsPanel' });
@@ -38,7 +41,7 @@ const botError = (ctx) => {
     return status.startsWith('error') || /the mystery page failed/.test(status) ? `the Playback Bot says "${status}"` : null;
 };
 
-function steps() {
+function steps({ game, world, morning, chain, timeoutMs }) {
     // What the bus has carried since the bot started, in order, and the listeners' undo.
     const seen = { order: [], papers: [], asks: [], statuses: [], solved: [] };
     let unsubscribe = null;
@@ -63,20 +66,20 @@ function steps() {
         {
             step: {
                 id: 'load',
-                text: `Load **The Same Monday**: open the page with \`?game=${GAME}&seed=1\`. **Do it** loads it for you. It is an ActionNodes world: each of its nodes is a visit of the mystery case, each paper a visit finds is an item, and its goal is the case's question.`,
+                text: `Load **${world}**: open the page with \`?game=${game}&seed=1\`. **Do it** loads it for you. It is an ActionNodes world: each of its nodes is a visit of the mystery case, each paper a visit finds is an item, and its goal is the case's question.`,
                 run: async (ctx) => {
                     // The pace this check shows: the page's reader at its visible default (session-only; restored after).
                     await ctx.setSetting(PACE_SETTING, 'visible');
-                    await ctx.loadPreset(GAME, 1);
+                    await ctx.loadPreset(game, 1);
                 },
-                done: async (ctx) => ctx.rulesLoadedSinceStep() && ctx.isPresetLoaded(GAME, 1),
+                done: async (ctx) => ctx.rulesLoadedSinceStep() && ctx.isPresetLoaded(game, 1),
                 doneTimeoutMs: 30000,
             },
         },
         {
             step: {
                 id: 'loop-mode',
-                text: 'Open the **Loops** tab: the world comes up in **Loop mode**, a day of a few hours per loop. A visit costs hours; when the day runs out, the loop resets to Monday morning, with the papers kept.',
+                text: `Open the **Loops** tab: the world comes up in **Loop mode**, a day of a few hours per loop. A visit costs hours; when the day runs out, the loop resets to ${morning}, with the papers kept.`,
                 actions: [{ activate: LOOPS }, { click: { ...LOOPS, selector: '#loop-ui-generate-costs-inline', optional: true } }],
                 done: (ctx) => ctx.text(loopToggle) === 'Exit Loop Mode' && !ctx.exists({ ...LOOPS, selector: '#loop-ui-generate-costs-inline' }),
                 doneTimeoutMs: 20000,
@@ -108,13 +111,13 @@ function steps() {
                     return seen.asks.some((a) => a.instant !== true)
                         && seen.statuses.some((st) => st.state === 'running' && st.question === seen.asks.at(-1).question);
                 },
-                doneTimeoutMs: 180000,
+                doneTimeoutMs: timeoutMs,
             },
         },
         {
             step: {
                 id: 'victory',
-                text: 'The reader answers the question: the page sends it solved, which is the check of the question\'s location in the app, and that location holds **Victory**. The bot stops by itself ("finished") once the goal is done.',
+                text: `${chain ?? ''}The reader answers the question: the page sends it solved, which is the check of the question's location in the app, and that location holds **Victory**. The bot stops by itself ("finished") once the goal is done.`,
                 actions: [{ activate: PANEL }],
                 done: (ctx) => {
                     if (solvedBeforeAsked()) throw new Error(STALE);
@@ -123,28 +126,58 @@ function steps() {
                     const failed = seen.statuses.find((st) => st.state === 'failed');
                     if (failed) throw new Error(`the careful reader failed: ${JSON.stringify(failed.failed ?? failed)}`);
                     const asked = seen.asks.at(-1)?.question;
-                    const ok = !!asked && seen.solved.some((x) => x.questionId === asked)
+                    // Every question the bot asked for was solved by the page (one for The Same Monday; a chain otherwise).
+                    const ok = !!asked && seen.asks.every((a) => seen.solved.some((x) => x.questionId === a.question))
                         && Number(ctx.snapshot()?.inventory?.Victory ?? 0) > 0 && botFinished(ctx);
                     if (ok) { unsubscribe?.(); unsubscribe = null; }
                     return ok;
                 },
-                doneTimeoutMs: 180000,
+                doneTimeoutMs: timeoutMs,
             },
         },
     ];
 }
 
-export const CHECK_AN_MYSTERY_SAME_MONDAY = Object.freeze({
+const INTRO = 'In an ActionNodes world linked to a mystery case, the visits are played in the world and the question is solved in the mystery page: the papers come from the visits, and the question\'s location is checked only when the page solves it. The Playback Bot plays the visits and asks the page\'s own solver for the question once its papers are held.';
+
+/** The walk over one mystery-linked ActionNodes preset: `game` (the preset), `world` (its name in the prose). */
+function mysteryWalkCheck({ id, game, world, title, summary, morning, intro = [], chain = null, timeoutMs = 180000 }) {
+    return Object.freeze({
+        id,
+        title,
+        summary,
+        status: 'ready',
+        doc: null,
+        intro: [{ prose: INTRO }, ...intro.map((prose) => ({ prose }))],
+        sections: [
+            { id: 'play', title: 'Load, play, and solve', blocks: steps({ game, world, morning, chain, timeoutMs }) },
+        ],
+        outro: null,
+    });
+}
+
+export const CHECK_AN_MYSTERY_SAME_MONDAY = mysteryWalkCheck({
     id: 'an-mystery-same-monday',
+    game: 'action_nodes_same_monday',
+    world: 'The Same Monday',
+    morning: 'Monday morning',
     title: 'Mystery in ActionNodes: The Same Monday, played to Victory by the bot and the page',
     summary: 'Load The Same Monday in Loop mode with the mystery page beside it, start the Playback Bot, and watch it make the visits over its loops while the papers arrive in the page; then the page\'s own careful reader solves the question, visibly, and that check is Victory.',
-    status: 'ready',
-    doc: null,
-    intro: [
-        { prose: 'In an ActionNodes world linked to a mystery case, the visits are played in the world and the question is solved in the mystery page: the papers come from the visits, and the question\'s location is checked only when the page solves it. The Playback Bot plays the visits and asks the page\'s own solver for the question once its papers are held.' },
-    ],
-    sections: [
-        { id: 'play', title: 'Load, play, and solve', blocks: steps() },
-    ],
-    outro: null,
+});
+
+/**
+ * AN-MYST-4 (⚖ Robert 2026-11-30 "Yes, ask mystery-template-forms"; the walk is "Load + bot plays to Victory"): Before the
+ * Poll has three questions, each resting on the one before, and one visit opened only once the first is solved. The
+ * page is asked for one question at a time, in that order; the two before the goal are real checks bringing items.
+ */
+export const CHECK_AN_MYSTERY_BEFORE_THE_POLL = mysteryWalkCheck({
+    id: 'an-mystery-before-the-poll',
+    game: 'action_nodes_before_the_poll',
+    world: 'Before the Poll',
+    morning: 'the morning',
+    title: 'Mystery in ActionNodes: Before the Poll, its three questions solved in order by the page, to Victory',
+    summary: 'Load Before the Poll in Loop mode with the mystery page beside it, start the Playback Bot, and watch it make the visits while the papers arrive; the page\'s careful reader solves the first question, then the one resting on it, then the goal, each when the bot asks, and the last is Victory.',
+    intro: ['Before the Poll asks three questions, each resting on the one before. The first two are checks of their own: solving one brings an item, as a visit does. One visit opens only once the first question is solved.'],
+    chain: 'The bot asks for the questions one at a time, each only once the one it rests on is solved: the first, then the second, then the last. ',
+    timeoutMs: 360000,
 });

@@ -43,7 +43,7 @@ async function main() {
     const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? null;
     const RECORD = process.argv.includes('--record');
     const FROM_FIXTURE = process.argv.includes('--from-fixture');
-    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${PAGE}`);
         process.exit(0);

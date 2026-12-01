@@ -24,6 +24,7 @@ import { PathFinder } from '../shared/pathfinder.js';
 // constructor runs before the module's initialize() has wired up
 // PlaybackBotPanel.moduleApis. Mirrors the workaround in mazeRoomUI.
 import eventBus from '../../app/core/eventBus.js';
+import { PLAN_UPDATED_EVENT } from './botPlan.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -32,6 +33,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { blockKeyOf, resolveQueueBlocks } from '../loops/blockIdentity.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateLoopPlannerOf } from './substrateLoopPlanner.js';
+import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
 
 export class PlaybackBotPanel {
@@ -287,6 +289,8 @@ export class PlaybackBotPanel {
             discovery: this._discoveryDeps(),
             // ⛓ CONNECTED CHECKS — a connected check lands on the server's echo, not at the flush.
             isConnected: () => !!centralRegistry.getPublicFunction?.('client', 'isConnected')?.(),
+            // ⛓ BOT PLAN — the plan the bot holds, for the Region Graph (display only).
+            publishPlan: (payload) => eventBus.publish(PLAN_UPDATED_EVENT, payload, 'playbackBot'),
         });
     }
 
@@ -375,6 +379,11 @@ export class PlaybackBotPanel {
             // the loaded world is one of its regions; null for every other world.
             substrateLoopPlanner: () => substrateLoopPlannerOf(this._cachedRulesJson, this._cachedPlayerId ?? '1', substrateRegistry),
             getSnapshot: () => stateManager?.getLatestStateSnapshot?.() ?? null,
+            // AN-MYST-3: a loop run that ENDED as failed (a substrate's terminal `failed` plan), by name, for the rows.
+            onFailed: (plan) => eventBus.publish(LOOP_RUN_FAILED_EVENT, {
+                reason: plan?.reason ?? null, substrate: plan?.substrate ?? null, loops: this._bot?.getLoopRunner?.()?.getLoopCount?.() ?? null,
+                ...(plan?.pageFailure ? { pageFailure: { ...plan.pageFailure } } : {}),
+            }, 'playbackBot'),
             subscribe: (eventName, handler) => {
                 eventBus.subscribe(eventName, handler, 'playbackBot');
                 return () => eventBus.unsubscribe?.(eventName, handler, 'playbackBot');

@@ -35,7 +35,7 @@ const MIME = {
 export function siteDirOrThrow(dir = DEFAULT_OUT) {
     const root = resolve(dir);
     if (!existsSync(join(root, 'index.html'))) {
-        throw new Error(`no Cloudberry site at ${root} — run: node scripts/setup/fetch-cloudberry-site.mjs`);
+        throw new Error(`no Cloudberry site at ${root} — run: node scripts/setup/fetch-cloudberry-site.mjs --zip <your build ZIP>`);
     }
     return root;
 }
@@ -45,6 +45,28 @@ export function siteDirOrThrow(dir = DEFAULT_OUT) {
  * from `dir`. Resolves once the generator API and the embed bridge are ready.
  * @returns {{ page, build, close }}
  */
+/**
+ * Choose the on-disk copy (`frontend/external/cloudberry/`, fetch-cloudberry-site.mjs) as the frontend panel's
+ * build, through the panel's own path option (⚖ 2026-12-01: the panel has no automatic local-copy fallback any
+ * more). Works in the module boot and the bundled boot (the public function, through the central registry).
+ * Throws with the panel's own words when the copy is not a build.
+ */
+export async function usePathInFrontend(page, rel = './external/cloudberry/') {
+    const r = await page.evaluate(async (p) => {
+        const reg = window.centralRegistry ?? (await import('./app/core/centralRegistry.js')).centralRegistry;
+        // Read the map, not getPublicFunction: that logs an error per miss while the module registers.
+        const get = () => reg.publicFunctions?.get('cloudberryDemo')?.get('useBuildPath') ?? null;
+        for (let i = 0; i < 200 && !get(); i += 1) {
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((res) => { setTimeout(res, 100); });
+        }
+        const fn = get();
+        return fn ? fn(p) : { ok: false, error: 'the cloudberryDemo module is not registered' };
+    }, rel);
+    if (!r?.ok) throw new Error(`the Cloudberry panel refused the path ${rel}: ${r?.error}`);
+    return r.site;
+}
+
 export async function openCloudberryPage(browser, { dir = DEFAULT_OUT, log = () => {} } = {}) {
     const root = siteDirOrThrow(dir);
     const record = readRecord(root);

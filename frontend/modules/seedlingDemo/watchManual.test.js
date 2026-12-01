@@ -33,6 +33,7 @@ import { buildStagedTape } from './botDriverV1.js';
 import { KEY_NAMES, parseTape } from './tapeFormat.js';
 import { checkSolveDespawns, createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { atlasLevelSource } from './levelSource.js';
+import { P4G_CAPABILITIES } from './modelBuild.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const tape = (name) =>
@@ -313,6 +314,9 @@ describe('⛓⛓⛓ ACCEPTANCE 1 — a hand-driven session REPLAYS frame-for-fra
          */
         const s = createManualSession({
             levelSource, staging: stagingOf('r2-two-teleporters'), name: 'owl-refusal',
+            // ⛓ P2: the refusal is p4g's (its seeded Owl stream needs the split); p4h (the default since P2) draws
+            // the fight from `Pattern.vdc` and owes no split, so the row names its build.
+            capabilities: P4G_CAPABILITIES,
         });
         expect(() => drive(s, [
             [['ArrowDown'], 30], [['ArrowRight'], 35], [['ArrowDown'], 100],

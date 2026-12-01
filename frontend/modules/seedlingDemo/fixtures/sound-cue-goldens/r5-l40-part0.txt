@@ -1,6 +1,6 @@
-10 L40 Puzzlements/Lock.as:59 "Lock" -1 0.000 -0.900
-10 L40 Puzzlements/Lock.as:59 "Lock" -1 0.000 -0.900
-10 L40 Puzzlements/Lock.as:59 "Lock" -1 0.000 -0.900
+10 L40 Puzzlements/Lock.as:62 "Lock" -1 0.000 -0.900
+10 L40 Puzzlements/Lock.as:62 "Lock" -1 0.000 -0.900
+10 L40 Puzzlements/Lock.as:62 "Lock" -1 0.000 -0.900
 10 L40 Puzzlements/ButtonRoom.as:72 "Switch" -1 1.000 0.000
 62 L40 Projectiles/Explosion.as:48 "Explosion" -1 0.965 0.050
 108 L40 Projectiles/Explosion.as:48 "Explosion" -1 0.965 0.050
@@ -12,8 +12,8 @@
 246 L40 Projectiles/Explosion.as:48 "Explosion" -1 0.801 0.198
 260 L40 Player.as:797 "Sword" -1 1.000 0.000
 261 L40 Puzzlements/BreakableRock.as:62 "Rock" 1 1.000 0.000
-290 L40 Puzzlements/Lock.as:59 "Lock" -1 0.237 0.063
-290 L40 Puzzlements/Lock.as:59 "Lock" -1 0.158 0.063
+290 L40 Puzzlements/Lock.as:62 "Lock" -1 0.237 0.063
+290 L40 Puzzlements/Lock.as:62 "Lock" -1 0.158 0.063
 290 L40 Puzzlements/ButtonRoom.as:72 "Switch" -1 1.000 0.000
 292 L40 Projectiles/Explosion.as:48 "Explosion" -1 0.841 0.174
 338 L40 Projectiles/Explosion.as:48 "Explosion" -1 0.992 0.009
