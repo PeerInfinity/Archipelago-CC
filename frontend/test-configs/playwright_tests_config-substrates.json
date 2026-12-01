@@ -303,6 +303,43 @@
             "category": "cloudberrySubstrate"
         },
         {
+            "id": "cloudberry-no-build-state",
+            "enabled": true,
+            "category": "cloudberrySubstrate",
+            "batch": "fast",
+            "_comment": "The cloudberry batch's ONE on-push smoke row (2026-12-01, js-27 accepted): it needs no build (the no-build state), so it runs where no Cloudberry build is."
+        },
+        {
+            "id": "cloudberry-drop-zip-plays",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-reload-remembers",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-forget-shows-drop-zone",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-url-loads-served-build",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-folder-plays",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
+            "id": "cloudberry-worker-update-keeps-build",
+            "enabled": true,
+            "category": "cloudberrySubstrate"
+        },
+        {
             "id": "noiz2sa-region-loop-visit",
             "enabled": true,
             "category": "noiz2saSubstrate",
@@ -2346,7 +2383,7 @@
             "id": "test_graph_data_loading",
             "enabled": true,
             "category": "Region Graph",
-            "_comment": "REGION GRAPH CHECKS (2026-11-18): a rules load while the panel is up (ALTTP) rebuilds the graph for the new world (an old node is removed(), the new nodes = staticData.regions); reloads the world loaded before. On push (fast batch)."
+            "_comment": "REGION GRAPH CHECKS (2026-11-18): a rules load while the panel is up (ALTTP) rebuilds the graph for the new world (an old node is removed(), the new nodes = staticData.regions); reloads the world loaded before. REGION GRAPH DOTS NO ART (2026-11-30, \u2696 the user 03:58:42.039Z): ALTTP has no Region Map art, so at the default map look it draws graph nodes: no map canvas, no cell, the model never built, the select still map, the no-art hint shown. On push (fast batch)."
         },
         {
             "id": "test_control_buttons",
@@ -2587,6 +2624,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:26:21Z): Adventure in direct play, discovery mode on with walk-to-reveal (session overrides the row sets and clears), target source discovery: the bot checks what it has found and takes exits it has not taken, never reading the sphere log, until its stop status; every location checked, every region found. Batch playback-bot (on push)."
+        },
+        {
+            "id": "playback-bot-plan-path-adventure",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-plan-path (⚖ the user 2026-11-30T02:26:21.441Z): Adventure in direct play, loop mode off, discovery mode on (walk-to-reveal) and the discovery source, the Region Graph on screen; stepped part-way, the graph's magenta marks equal the bot's plan at every playbackBot:planUpdated (an unknown destination as → ??? on the region it leaves, nothing beyond); stop leaves no mark; the showBotPlan toggle off (session override) draws nothing. Batch playback-bot (on push)."
         },
         {
             "id": "playback-bot-walk-order",

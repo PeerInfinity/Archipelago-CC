@@ -539,6 +539,9 @@ export class GraphDataManager {
     this.ui.cy.add(elements);
     // ⛓ region-graph-map-look: the map node look re-applies to the new nodes (a no-op while it is off).
     this.ui.mapLook?.onGraphBuilt?.();
+    // ⛓ bot-plan-path: every element is new — the Playback Bot's plan redraws (when one is held and shown), after the
+    // map look gave its nodes their bypasses.
+    this.ui.botPlanLayer?.onGraphRebuilt?.();
     // ⛓ G4: a pending centre (regionGraphCentreAction.js) on a node this graph no longer draws is dropped.
     dropStalePendingCentre(this.ui);
     // The remove took every drawn location node with it.

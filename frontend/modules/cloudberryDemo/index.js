@@ -5,21 +5,27 @@
  * class comes from the flash panel factory and the injected bridge is
  * flashSubstrate/bridge.js. What is Cloudberry's own is its identity (panel
  * component, load event, iframe id, playback event) and WHERE the game page lives:
- * the Cloudberry repo's site, never this repository (⚖ R18).
+ * a Cloudberry build the user gives the panel, never this repository (⚖ R18).
  *
- * The bridge is injected into the iframe, so the page must be SAME-ORIGIN:
- *   - a local copy at ./external/cloudberry/ (scripts/setup/fetch-cloudberry-site.mjs
- *     downloads the live site there, or links a local build) — used when present;
- *   - else /cloudberry-kingdom-wasm/ — production on GitHub Pages, where both sites
- *     are on peerinfinity.github.io;
- *   - the module setting `siteUrl` overrides both.
+ * The bridge is injected into the iframe, so the page must be SAME-ORIGIN. ⚖ Robert 2026-12-01: the
+ * game is the build the USER gives the panel — nothing assumes a hosted site or a local copy, and
+ * there is no automatic fallback to either. The panel's build picker (buildPicker.js) takes:
+ *   - a dropped ZIP (the fork's scripts/build_wasm_zip.sh output) or its unzipped folder, stored in
+ *     this browser's Cache Storage and served by this frontend's own service worker
+ *     (zipBuild/sw.js, under ./modules/cloudberryDemo/zipBuild/play/) — the default when one is stored;
+ *   - a URL: played where it is when same-origin, COPIED into the store when on another site;
+ *   - a path on this server (e.g. ./external/cloudberry/, filled by scripts/setup/fetch-cloudberry-site.mjs);
+ *   - an opt-in "remember the choice" toggle (settings), and "forget the stored build".
+ * With nothing loaded the panel shows the drop zone and how to build one, and every caller (the
+ * panel, build-time generation) gets "No Cloudberry build loaded" in words (buildController.js).
  * The page gets `?embed=1` (the game side of `__swfBridge`), the bridge's event
  * names, and `packs=` this frontend's own art library (the check-coin logo).
  *
  * ⛔ Nothing is fetched before the first Cloudberry region: until then the panel shows
  * `waiting.html` (the game is ~26 MB, and most worlds have no Cloudberry region). The
- * first `cloudberry:loadRegion` probes for the local copy and swaps the iframe to the
- * game page; procgenPlayer re-publishes the active region when its bridge says appReady.
+ * first `cloudberry:loadRegion` readies the chosen build (the service worker, for a stored one) and
+ * swaps the iframe to the game page; procgenPlayer re-publishes the active region when its bridge
+ * says appReady.
  */
 
 import { createSubstrateIframePanelClass } from '../flashSubstrate/flashSubstratePanel.js';
@@ -39,30 +45,37 @@ import { createFrameGenerator } from './cloudberryGenFrame.js';
 import { createHeldWalkTo } from './heldWalkTo.js';
 import { describeCloudberryLevel } from './cloudberryStatus.js';
 
-const SITE_SETTING_KEY = 'moduleSettings.cloudberryDemo.siteUrl';
-/** The same-origin local copy (relative to the frontend page). */
-export const LOCAL_SITE = './external/cloudberry/';
-/** Production: the Cloudberry repo's Pages site, same origin as /Archipelago-CC/ on Pages. */
-export const PAGES_SITE = '/cloudberry-kingdom-wasm/';
+import { createBuildController } from './buildController.js';
+import { createBuildPicker } from './buildPicker.js';
+import { LEGACY_SITE_URL_KEY, REMEMBER_KEY, SOURCE_KIND_KEY, SOURCE_URL_KEY } from './cloudberrySource.js';
+
 /** Re-resolve the iframe URL (the panel reloads only when it changed). */
 const SITE_CHANGED_EVENT = 'cloudberry:siteChanged';
 
 const baseHref = () => (typeof document !== 'undefined' ? document.baseURI : 'http://localhost/');
 const abs = (rel) => new URL(rel, baseHref()).href;
 
-let _settingUrl = '';
-let _probedSite = null;     // set by the probe, on the first Cloudberry region
 let _active = false;        // a Cloudberry region has been entered
 let _eventBus = null;
 
-/** The site the panel iframes now (an absolute URL ending in '/'). */
+const _controller = createBuildController({
+    settings: settingsManager,
+    pageHref: baseHref,
+    onSiteChanged: () => siteChanged(),
+    log: (m) => console.log(`[cloudberryDemo] ${m}`),
+});
+
+/** The build controller (the in-app tests drive the picker through it and the DOM). */
+export function cloudberryBuildController() { return _controller; }
+
+/** The site the panel iframes now (an absolute URL ending in '/'), or null: no build loaded. */
 export function cloudberrySiteUrl() {
-    const raw = _settingUrl || _probedSite || PAGES_SITE;
-    return abs(raw.endsWith('/') ? raw : `${raw}/`);
+    return _controller.currentSite();
 }
 
 function iframeSrc() {
-    if (!_active || (!_settingUrl && !_probedSite)) {
+    const site = _controller.currentSite();
+    if (!_active || !site) {
         const w = new URLSearchParams({ iframeId: CLOUDBERRY_IFRAME_ID, loadRegionEvent: CLOUDBERRY_LOAD_REGION_EVENT });
         return `./modules/cloudberryDemo/waiting.html?${w}`;
     }
@@ -73,7 +86,10 @@ function iframeSrc() {
         playbackControlEvent: CLOUDBERRY_PLAYBACK_CONTROL_EVENT,
         packs: abs('./packs/'),
     });
-    return `${cloudberrySiteUrl()}index.html?${q}`;
+    // A new build stored at the same place (play/) must still reload the page.
+    const stamp = _controller.buildStamp();
+    if (stamp) q.set('apccBuild', stamp);
+    return `${site}index.html?${q}`;
 }
 
 // The bot's walk while the game page is not up (the waiting page, or a site swap): heldWalkTo.js.
@@ -102,25 +118,15 @@ function siteChanged() {
     _eventBus?.publish?.(SITE_CHANGED_EVENT, { site: cloudberrySiteUrl() }, 'cloudberryDemo');
 }
 
-// Is the local copy there? Asked once, on the first Cloudberry region.
-let _probe = null;
-export function localSitePresent() {
-    _probe ??= (typeof fetch === 'function'
-        ? fetch(abs(`${LOCAL_SITE}build-info.json`), { cache: 'no-store' }).then((res) => res.ok, () => false)
-        : Promise.resolve(false))
-        .then((present) => { _probedSite = present ? LOCAL_SITE : PAGES_SITE; return present; });
-    return _probe;
-}
-
-/** The first Cloudberry region: find the site, then swap the waiting page for the game. */
+/** The first Cloudberry region: ready the chosen build, then swap the waiting page for the game. */
 function activate() {
     if (_active) return;
     _active = true;
-    if (_settingUrl) siteChanged();
-    else localSitePresent().then(() => siteChanged());
+    // No build: the picker is already showing the drop zone (requireSite says so in words).
+    _controller.requireSite().catch((err) => console.warn(`[cloudberryDemo] ${err.message}`)).finally(siteChanged);
 }
 
-export const CloudberryDemoPanel = createSubstrateIframePanelClass({
+const CloudberryIframePanel = createSubstrateIframePanelClass({
     componentType: CLOUDBERRY_PANEL_COMPONENT_TYPE,
     title: 'Cloudberry Kingdom',
     iframeSrc,
@@ -136,6 +142,23 @@ export const CloudberryDemoPanel = createSubstrateIframePanelClass({
     },
 });
 
+/** The iframe panel + the build bar above it and the build picker over it (buildPicker.js). */
+export class CloudberryDemoPanel extends CloudberryIframePanel {
+    _initializeUI() {
+        super._initializeUI();
+        this._picker = createBuildPicker(_controller);
+        this.rootElement.prepend(this._picker.bar);
+        this.rootElement.appendChild(this._picker.overlay);
+        _controller.load().catch((err) => console.warn(`[cloudberryDemo] ${err.message}`));
+    }
+
+    destroy() {
+        this._picker?.destroy();
+        this._picker = null;
+        super.destroy();
+    }
+}
+
 export const moduleInfo = {
     name: 'cloudberryDemo',
     title: 'Cloudberry Kingdom',
@@ -148,14 +171,21 @@ export const moduleInfo = {
 };
 
 export function register(registrationApi) {
-    if (typeof document !== 'undefined'
-        && !document.querySelector('link[href="modules/flashSubstrate/flashSubstrate.css"]')) {
+    for (const href of ['modules/flashSubstrate/flashSubstrate.css', 'modules/cloudberryDemo/cloudberryDemo.css']) {
+        if (typeof document === 'undefined' || document.querySelector(`link[href="${href}"]`)) continue;
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'modules/flashSubstrate/flashSubstrate.css';
+        link.href = href;
         document.head.appendChild(link);
     }
     registrationApi.registerPanelComponent(CLOUDBERRY_PANEL_COMPONENT_TYPE, CloudberryDemoPanel);
+    // The panel's path option, for the node instruments (scripts/procgen/cloudberrySite.mjs usePathInFrontend),
+    // which play the on-disk copy (fetch-cloudberry-site.mjs) in either boot. Resolves { ok, error, site }.
+    registrationApi.registerPublicFunction?.('cloudberryDemo', 'useBuildPath', async (p) => {
+        const ok = await _controller.usePath(p);
+        if (ok) await _controller.requireSite();
+        return { ok, error: _controller.state().error, site: _controller.currentSite() };
+    });
     registrationApi.registerDispatcherSender('user:locationCheck', 'bottom', 'first');
     registrationApi.registerDispatcherSender('user:regionMove', 'bottom', 'first');
     registrationApi.registerEventBusPublisher(CLOUDBERRY_LOAD_REGION_EVENT);
@@ -167,16 +197,30 @@ export function register(registrationApi) {
     for (const ev of ['stateManager:snapshotUpdated', 'game:itemsReceived', 'substrate:botStatus', CLOUDBERRY_PLAYBACK_CONTROL_EVENT]) {
         registrationApi.registerEventBusSubscriberIntent(ev);
     }
+    // The panel's build choice (buildController.js). The build itself is in Cache Storage, not here.
     registrationApi.registerSettingsSchema({
         type: 'object',
         properties: {
-            siteUrl: {
+            sourceKind: {
+                type: 'string',
+                enum: ['', 'stored', 'url', 'path', 'none'],
+                default: '',
+                label: 'Cloudberry build source',
+                description: 'Which build the Cloudberry panel plays: "stored" (the ZIP/folder you gave it), "url", "path" '
+                    + '(on this server), "none"; empty = the stored build when there is one. Set by the panel\'s build '
+                    + 'picker; saved only when "Remember this choice" is on.',
+            },
+            sourceUrl: {
                 type: 'string',
                 default: '',
-                label: 'Cloudberry site URL',
-                description: 'Where the game page is loaded from. Empty = the local copy at '
-                    + `${LOCAL_SITE} when present (scripts/setup/fetch-cloudberry-site.mjs), else `
-                    + `${PAGES_SITE}. It must be on this page's origin (the bridge is injected).`,
+                label: 'Cloudberry build URL or path',
+                description: 'For the "url" and "path" sources: the build\'s folder, on this page\'s origin (the bridge is injected).',
+            },
+            rememberSource: {
+                type: 'boolean',
+                default: false,
+                label: 'Remember the Cloudberry build choice',
+                description: 'Keep the build source across reloads. A stored build is kept until forgotten either way.',
             },
         },
     });
@@ -190,16 +234,10 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     if (!eventBus) return;
     _eventBus = eventBus;
 
-    const applySetting = (value) => {
-        const next = typeof value === 'string' ? value.trim() : '';
-        if (next === _settingUrl) return;
-        _settingUrl = next;
-        siteChanged();
-    };
-    settingsManager.getSetting(SITE_SETTING_KEY, '').then(applySetting).catch(() => {});
+    _controller.load().catch((err) => console.warn(`[cloudberryDemo] ${err.message}`));
+    const CHOICE_KEYS = new Set([SOURCE_KIND_KEY, SOURCE_URL_KEY, REMEMBER_KEY, LEGACY_SITE_URL_KEY, '*']);
     eventBus.subscribe('settings:changed', (data) => {
-        if (data?.key === SITE_SETTING_KEY) applySetting(data.value);
-        else if (data?.key === '*') settingsManager.getSetting(SITE_SETTING_KEY, '').then(applySetting).catch(() => {});
+        if (CHOICE_KEYS.has(data?.key)) _controller.settingsChanged().catch(() => {});
     }, 'cloudberryDemo');
 
     // Its own held walk (heldWalkTo.js, below) re-sends on the GAME page's appReady only, so the base class's re-send is off:
@@ -222,10 +260,9 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     let store = null;
     try { store = localStorageCloudberryStore(globalThis.localStorage); } catch { store = null; }
     installCloudberryGenerator(createFrameGenerator({
-        siteUrl: async () => {
-            if (!_settingUrl) await localSitePresent();
-            return cloudberrySiteUrl();
-        },
+        // No build → NoCloudberryBuildError, in words ("No Cloudberry build loaded. Drop your build ZIP…").
+        siteUrl: () => _controller.requireSite(),
+        buildId: () => _controller.buildId(),
         packsUrl: abs('./packs/'),
         log: (m) => console.log(`[cloudberryDemo] ${m}`),
     }), { store });

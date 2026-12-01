@@ -1,0 +1,42 @@
+{
+  "shots": {
+    "alttp-before": {
+      "nodes": 239,
+      "merged": 0,
+      "view": "merged",
+      "look": "map",
+      "select": "map",
+      "mapCanvas": true,
+      "cellsPainted": 238,
+      "mapNodes": 238,
+      "artCoverage": null,
+      "artCells": null,
+      "modelBuilds": null,
+      "hint": null,
+      "layoutPreset": "cose",
+      "drawnBoxOverlaps": 12,
+      "positionsDigest": "ec16bc728e8dc779"
+    },
+    "alttp-after": {
+      "nodes": 239,
+      "merged": 0,
+      "view": "merged",
+      "look": "map",
+      "select": "map",
+      "mapCanvas": false,
+      "cellsPainted": 0,
+      "mapNodes": 0,
+      "artCoverage": "none",
+      "artCells": 0,
+      "modelBuilds": 0,
+      "hint": "This world has no Region Map art: drawing graph nodes",
+      "layoutPreset": "cose",
+      "drawnBoxOverlaps": 0,
+      "positionsDigest": "9d5417938fd51c92"
+    }
+  },
+  "errors": {
+    "alttp-before": [],
+    "alttp-after": []
+  }
+}

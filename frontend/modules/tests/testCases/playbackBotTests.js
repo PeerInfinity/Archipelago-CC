@@ -357,6 +357,173 @@ registerTest({
 });
 
 /**
+ * ⛓ BOT PLAN (slice bot-plan-path; ⚖ the user 2026-11-30T02:26:21.441Z: "mark the planned path on the region graph … also
+ * … outside of Loop mode"): Adventure in direct play, loop mode OFF, discovery mode on (walk-to-reveal, session
+ * overrides), the bot's target source "discovery", the Region Graph on screen. The bot is STEPPED part-way: on every
+ * `playbackBot:planUpdated`, the graph's magenta marks are exactly the plan's (its regions, its hops' edges, the goal
+ * ◎, an unknown destination as `→ ???` on the region it leaves and nothing beyond). Stop → no mark left. The toggle
+ * (`moduleSettings.regionGraph.showBotPlan`, a session override) off → a plan is held but nothing is drawn.
+ */
+const BOT_PLAN_CLASSES = ['bot-plan', 'bot-plan-goal', 'bot-plan-unknown'];
+const botPlanCy = () => document.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null;
+/** The graph's bot-plan marks: node id / "a|b" edge key (sorted ends) → its bot-plan classes, sorted. */
+function botPlanMarksOnGraph(cy) {
+  const out = {};
+  cy?.elements().forEach((e) => {
+    const cls = [...e.classes()].filter((c) => BOT_PLAN_CLASSES.includes(c)).sort();
+    if (!cls.length) return;
+    // A location node (drawn only on hover / zoom) and its edge are left out: the row compares the region marks.
+    if (e.isNode() ? e.id().startsWith('loc_') : (e.source().id().startsWith('loc_') || e.target().id().startsWith('loc_'))) return;
+    out[e.isEdge() ? [e.source().id(), e.target().id()].sort().join('|') : e.id()] = cls.join(' ');
+  });
+  return out;
+}
+/** What a plan should mark (Adventure draws every region as its own node). Mirrors the ruling, not the code. */
+function expectedBotPlanMarks(plan) {
+  const out = {};
+  const add = (id, c) => { const set = new Set((out[id] ?? '').split(' ').filter(Boolean)); set.add(c); out[id] = [...set].sort().join(' '); };
+  if (!plan?.goal) return out;
+  add(plan.currentRegion, 'bot-plan');
+  for (const e of plan.path) {
+    if (e.type !== 'regionMove') continue;
+    add(e.sourceRegion, 'bot-plan');
+    if (!e.destinationRegion) { add(e.sourceRegion, 'bot-plan-unknown'); if (e.goal) add(e.sourceRegion, 'bot-plan-goal'); continue; }
+    add(e.destinationRegion, 'bot-plan');
+    if (e.goal) add(e.destinationRegion, 'bot-plan-goal');
+    const key = [e.sourceRegion, e.destinationRegion].sort().join('|');
+    add(key, 'bot-plan');
+    if (e.goal) add(key, 'bot-plan-goal');
+  }
+  if (plan.goal.kind === 'location') { add(plan.goal.region, 'bot-plan'); add(plan.goal.region, 'bot-plan-goal'); }
+  return out;
+}
+
+async function playbackBotPlanPathAdventureTest(testController) {
+  const DISCOVERY = 'moduleSettings.discovery.';
+  const WALK_TO_REVEAL = {
+    enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: true, autoDiscoverExits: true,
+  };
+  const SHOW = 'moduleSettings.regionGraph.showBotPlan';
+  const loopModeOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  if (loopModeOn()) {
+    testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off', 5000, 100);
+  }
+  testController.reportCondition('loop mode is off', !loopModeOn());
+
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  const panel = await testController.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
+  const bot = panel?.getBot?.();
+  testController.reportCondition('bot reachable', !!bot);
+  if (!bot) return testController.getOverallResult();
+  const previousSource = bot.getTargetSource();
+  const events = [];
+  let unsubscribe = null;
+  try {
+    for (const [key, value] of Object.entries(WALK_TO_REVEAL)) {
+      await settingsManager.updateSetting(`${DISCOVERY}${key}`, value, { persist: false });
+    }
+    await settingsManager.updateSetting(SHOW, true, { persist: false });
+    bot.setTargetSource('discovery');
+    bot.reset();
+    await testController.loadRulesFromFile(ADVENTURE_RULES);
+    await testController.pollForCondition(() => discoveryStateSingleton.isRegionDiscovered('Menu'),
+      'the start region is discovered', 5000, 100);
+
+    // The Region Graph on screen, showing Adventure.
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'regionGraphPanel' });
+    const regions = testController.stateManager.getStaticData()?.regions;
+    const shown = await testController.pollForCondition(() => {
+      const cy = botPlanCy();
+      const r = cy?.container?.()?.getBoundingClientRect?.();
+      return !!cy && !!r && r.width > 0 && regions?.size > 0 && [...regions.keys()].every((id) => cy.getElementById(id).length > 0);
+    }, 'the Region Graph shows Adventure', 15000, 100);
+    testController.reportCondition('the Region Graph is on screen with every Adventure region', shown);
+    const cy = botPlanCy();
+    testController.reportCondition('no plan marks before the bot plays', Object.keys(botPlanMarksOnGraph(cy)).length === 0);
+
+    // Every plan the bot publishes, with the graph's marks AFTER the graph handled it (it subscribed first).
+    const onPlan = (payload) => events.push({ plan: JSON.parse(JSON.stringify(payload)), marks: botPlanMarksOnGraph(botPlanCy()) });
+    testController.eventBus.subscribe('playbackBot:planUpdated', onPlan, 'tests');
+    unsubscribe = () => testController.eventBus.unsubscribe('playbackBot:planUpdated', onPlan, 'tests');
+
+    // Step until the run has shown an unknown destination and a 2+-hop plan, and the bot is MID-ROUTE (it holds a
+    // plan with a hop still to take). Adventure's start has ten checks before the first exit: a cap of 80 steps.
+    const hasHops = (p) => !!p?.goal && p.path.some((m) => m.type === 'regionMove');
+    const seen = () => events.some((e) => e.plan.path?.some((m) => m.destinationKnown === false))
+      && events.some((e) => (e.plan.path ?? []).filter((m) => m.type === 'regionMove').length >= 2);
+    for (let i = 0; i < 80 && !(seen() && hasHops(bot.getPlan())); i += 1) {
+      const before = events.length;
+      await bot.step();
+      await testController.pollForCondition(() => events.length > before || /^(finished|error|blocked)/.test(bot.getStatus() || ''),
+        `step ${i + 1} published a plan`, 5000, 25);
+    }
+    const withGoal = events.filter((e) => e.plan.goal);
+    testController.reportCondition(`the bot published plans part-way (${events.length} events, ${withGoal.length} with a goal)`,
+      withGoal.length >= 4);
+    const unknown = withGoal.filter((e) => e.plan.path.some((m) => m.destinationKnown === false));
+    const multi = withGoal.filter((e) => e.plan.path.filter((m) => m.type === 'regionMove').length >= 2);
+    testController.reportCondition(`plans with an unknown destination (${unknown.length}) and with 2+ hops (${multi.length})`,
+      unknown.length > 0 && multi.length > 0);
+    const sorted = (o) => JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))));
+    const mismatches = events.filter((e) => sorted(e.marks) !== sorted(expectedBotPlanMarks(e.plan)));
+    testController.reportCondition(`the graph's marks equal the plan at every event (mismatches: ${mismatches.length}${
+      mismatches[0] ? `; first: plan ${JSON.stringify(mismatches[0].plan.path)} marks ${JSON.stringify(mismatches[0].marks)}` : ''})`,
+    mismatches.length === 0);
+    // ⛔ No peeking: an unknown destination's real region is never marked.
+    const peeked = unknown.filter((e) => e.plan.path.some((m) => m.destinationKnown === false && (() => {
+      const exit = (regions.get(m.sourceRegion)?.exits ?? []).find((x) => x.name === m.exitUsed);
+      return exit && e.marks[exit.connected_region] && !e.plan.path.some((o) => o.destinationRegion === exit.connected_region || o.sourceRegion === exit.connected_region)
+        && e.plan.currentRegion !== exit.connected_region;
+    })()));
+    testController.reportCondition(`no unknown destination is marked (${peeked.length} peeks)`, peeked.length === 0);
+    const live = bot.getPlan();
+    testController.reportCondition(`the bot holds a plan part-way (goal: ${JSON.stringify(live?.goal ?? null)})`, !!live?.goal);
+    testController.reportCondition('the graph shows it now',
+      sorted(botPlanMarksOnGraph(cy)) === sorted(expectedBotPlanMarks(live)) && Object.keys(botPlanMarksOnGraph(cy)).length > 0);
+    testController.log(`Plan events: ${withGoal.map((e) => `${e.plan.goal.kind === 'exit' ? `>${e.plan.goal.exit}` : e.plan.goal.location}`
+      + `[${e.plan.path.filter((m) => m.type === 'regionMove').length}]`).join(' | ')}`);
+
+    // Stop: nothing left on the graph.
+    bot.stop();
+    testController.reportCondition('stop: the bot holds no plan', bot.getPlan() === null);
+    testController.reportCondition('stop: no plan mark left on the graph', Object.keys(botPlanMarksOnGraph(cy)).length === 0);
+
+    // The toggle off: the bot plans, the graph draws nothing; back on: drawn again.
+    await settingsManager.updateSetting(SHOW, false, { persist: false });
+    await bot.step();
+    await testController.pollForCondition(() => !!bot.getPlan()?.goal, 'a plan while the toggle is off', 5000, 25);
+    testController.reportCondition(`toggle off: a plan is held (${JSON.stringify(bot.getPlan()?.goal ?? null)}) and nothing is drawn`,
+      !!bot.getPlan()?.goal && Object.keys(botPlanMarksOnGraph(cy)).length === 0);
+    await settingsManager.updateSetting(SHOW, true, { persist: false });
+    const back = await testController.pollForCondition(() => Object.keys(botPlanMarksOnGraph(cy)).length > 0,
+      'toggle on: the plan is drawn again', 5000, 25);
+    testController.reportCondition('toggle on: the held plan is drawn again', back
+      && sorted(botPlanMarksOnGraph(cy)) === sorted(expectedBotPlanMarks(bot.getPlan())));
+  } finally {
+    unsubscribe?.();
+    bot.stop();
+    bot.setTargetSource(previousSource === 'discovery' ? 'sphere' : previousSource);
+    await settingsManager.clearOverride(SHOW);
+    for (const key of Object.keys(WALK_TO_REVEAL)) await settingsManager.clearOverride(`${DISCOVERY}${key}`);
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-plan-path-adventure',
+  name: 'Playback Bot: the planned path on the Region Graph (Adventure, discovery source)',
+  description:
+    'Adventure in direct play with discovery mode on and the bot\'s target source "discovery", the Region Graph on '
+    + 'screen: stepped part-way, the graph marks exactly the bot\'s plan at every plan event (an unknown destination '
+    + 'as → ??? and nothing beyond), nothing after stop, and nothing with the toggle off.',
+  testFunction: playbackBotPlanPathAdventureTest,
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
  * ⛓ CONTENT SETS GEN-2 — THE "RANDOMLY PLACED TILES" DEMO, PLAYED TO THE END. The committed `tile_kinds_demo` preset
  * (top-down over Adventure, every region a maze room, the `furniture` pack's rugs and pillars and (GEN-5) the `ledges`
  * pack's one-way ledges placed in the `scattered` rooms of a scattered 2 : classic 1 mix), loop mode off: the bot
