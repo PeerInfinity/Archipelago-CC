@@ -21,6 +21,9 @@ import { createArtLibrary } from '../artLibrary/artLibrary.js';
 import { createJsRuntime } from './jsRuntimeCore.js';
 import { md5 } from './md5.js';
 import { runTape as runFixtureTape } from './tapeRunner.js';
+// ⛓ P2: these rows read p4g GAME witnesses (and stagings measured on p4g), so the model is asked as p4g BY NAME
+// (the default is p4h since P2, whose `bossdraws` move the boss RNG). `P4G_CAPABILITIES` at every construction below.
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import { atlasLevelSource } from './levelSource.js';
 import { formatOp } from './seedlingSkinRenderer.js';
 import { formatPlayerOp } from './seedlingPlayerSkin.js';
@@ -97,7 +100,7 @@ function drive(tape, each = () => {}) {
         let last = null;
         const stream = [];
         const out = runFixtureTape(tape.witness ? witnessTape(tape.witness) : fixture(tape.fixture), {
-            levelSource: atlasLevelSource(),
+            levelSource: atlasLevelSource(), capabilities: P4G_CAPABILITIES,
             onTick: (t, now, held, run) => { last = run; stream.push(JSON.stringify([t, run.level, now])); each(t, run); },
         });
         return { stream, end: JSON.stringify([out.ticks, out.final, ledgersOf(last)]), stateLog: '',
@@ -610,7 +613,7 @@ describe('6. ⛓ G11 `owlProjectilesNow` (⚖ fidelity-15 2026-10-27): digest-ne
     const digests = (name, readGetter) => {
         const out = [];
         let seen = 0;
-        runFixtureTape(tapeOf(name), { levelSource: atlasLevelSource(), onTick: (t, now, held, run) => {
+        runFixtureTape(tapeOf(name), { levelSource: atlasLevelSource(), capabilities: P4G_CAPABILITIES, onTick: (t, now, held, run) => {
             if (readGetter) {
                 const p = run.owlProjectilesNow;
                 seen += p.rocks.length + p.grenades.length;
@@ -631,7 +634,7 @@ describe('6. ⛓ G11 `owlProjectilesNow` (⚖ fidelity-15 2026-10-27): digest-ne
     }
     it('a mutated read (top-level AND nested) changes neither the next read nor the digest', () => {
         let checked = 0;
-        runFixtureTape(tapeOf('r6-owl-control'), { levelSource: atlasLevelSource(), onTick: (t, now, held, run) => {
+        runFixtureTape(tapeOf('r6-owl-control'), { levelSource: atlasLevelSource(), capabilities: P4G_CAPABILITIES, onTick: (t, now, held, run) => {
             const a = run.owlProjectilesNow;
             if (!a.rocks.length || !a.grenades.length) return;
             const before = JSON.stringify(a);

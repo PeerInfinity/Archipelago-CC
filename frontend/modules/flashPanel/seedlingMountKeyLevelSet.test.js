@@ -35,13 +35,15 @@ const read = (rel) => JSON.parse(readFileSync(`${REPO}${rel}`, 'utf8'));
 const sha16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
 /** ⛓ `[preset, sha256(mountKey)[0:16], jsSaveKey(mountKey)]` at the base, player `'1'`. */
+// ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the seedling_er and both seedling_playthrough rows move with
+//   their presets (the pixel pull disc + the hybrid passes re-record L77/L78/L80/L108; atlas id 176214bd -> 9a1b10db).
 const BASE = [
     ['frontend/presets/seedling_atlas/AP_1/AP_1_rules.json', 'd287026777994457', 'seedlingJsSave_88147be40519edef'],
     ['frontend/presets/seedling_atlas_host/AP_1/AP_1_rules.json', '112958cc5d97e6bc', 'seedlingJsSave_2082008aff958c93'],
     ['frontend/presets/seedling_atlas_location/AP_1/AP_1_rules.json', '20c0032352167969', 'seedlingJsSave_0f911d1fe45d1540'],
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '948d08eb56227940', 'seedlingJsSave_052a53f0e4094b65'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'c82075412c9d7592', 'seedlingJsSave_72d1032d3501f174'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'b371f47c9923697c', 'seedlingJsSave_6dc48d379beadc12'],
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '4353dcaff433dda8', 'seedlingJsSave_6ff2c3b31dba9732'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'd470255957c85aea', 'seedlingJsSave_123d278a5a8a6f1f'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '9ca15048dfabc23e', 'seedlingJsSave_08649840c3b41ed9'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

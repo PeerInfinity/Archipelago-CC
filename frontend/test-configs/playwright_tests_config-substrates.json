@@ -2091,6 +2091,12 @@
             "_comment": "AN-MYST-2 (Robert 2026-11-26 Q6 'Load + bot plays to Victory', Q4 'Visible, with controls'). The walk row of feature check an-mystery-same-monday: The Same Monday loaded in Loop mode with the Mystery Game page beside it, the Playback Bot plays the visits over its loops while the papers arrive in the page, asks the page's careful reader for the question by name at the visible pace (botSolvePace default), and the page's questionSolved checks the question's location, which holds Victory. Manual batch feature-checks."
         },
         {
+            "id": "feature-check-an-mystery-before-the-poll",
+            "enabled": true,
+            "category": "Feature checks",
+            "_comment": "AN-MYST-4 (Robert 2026-11-30 'Yes, ask mystery-template-forms'; the walk is 'Load + bot plays to Victory'). The walk row of feature check an-mystery-before-the-poll, the same walk as an-mystery-same-monday (one form, mysteryWalkCheck) over Before the Poll: three questions in a requires chain, which the bot asks the page for one at a time at the visible pace, the two before the goal bringing items, the last holding Victory. Manual batch feature-checks."
+        },
+        {
             "id": "tutorial-walk-guided-tour",
             "enabled": true,
             "category": "Tutorial walks",
@@ -2656,6 +2662,12 @@
             "_comment": "AN-MYST-3: a fixture world whose only question is a fixture goal the case does not have and that needs nothing. The bot asks the real page at once, the page answers failed, it is not asked again, and the run ENDS as failed (status 'failed — …' and playbackBot:loopRunFailed), never read as finished."
         },
         {
+            "id": "an-mystery-poll-by-page",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "AN-MYST-4 (⚖ Robert 2026-11-30 'Yes, ask mystery-template-forms'): the committed Before the Poll preset, a real visits case with three questions in a requires chain and a visit gated on the first being solved (requires.solved). The real page solves each question, each asked and checked only after the questions it requires; each non-goal question brings its pool item; the gated visit is never made before its 'Solved:' event; Victory only through the page."
+        },
+        {
             "id": "playback-bot-loop-mode-maze",
             "enabled": true,
             "category": "Playback Bot",
@@ -2893,7 +2905,13 @@
             "id": "seedling-wasm-runtime-p4h-candidate-smoke",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "seedling-p4h-beside (P1, ⚖ Robert 2026-11-22). The ONE row on the p4h CANDIDATE (seedling_bot_ap_p4h, pinned beside the default p4g): its standalone page boots, botStatus reads, botActivators() answers, and r9-l6-sword-dash-hit (L6, outside L57/L112) drains byte-identically on p4h and on the manifest's default. Batch seedling-wasm (WebGPU)."
+            "_comment": "seedling-p4h-beside (P1, ⚖ Robert 2026-11-22). The row on seedling_bot_ap_p4h (pinned beside p4g as a candidate; the DEFAULT since P2, p4g a control): its standalone page boots, botStatus reads, botActivators() answers, and r9-l6-sword-dash-hit (L6, outside L57/L112) drains byte-identically on p4h and on p4g. Batch seedling-wasm (WebGPU)."
+        },
+        {
+            "id": "seedling-wasm-runtime-p4h-model-build",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "seedling-p4h-capability-plumbing (rides P2, ⚖ Robert 2026-11-23). The panel → controller → engine path tells the model which build runs: the atlas preset booted on p4h (the default since P2; its flash_panel.wasm rewritten) answers modelCapabilities = p4h's manifest row and engine.modelBuild().bossDraws true; booted on the p4g control it answers P4G's row and false. Batch seedling-wasm (WebGPU)."
         },
         {
             "id": "seedling-wasm-runtime-restart-no-walk-hand-walk",

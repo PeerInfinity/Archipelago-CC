@@ -63,7 +63,7 @@ async function main() {
         console.error('probe-seedling-shake-exact: --record needs --name=<witness name> and --upto=<tick>');
         process.exit(2);
     }
-    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     const PAGE_URL = `http://localhost:${process.env.SEEDLING_PORT || '8000'}`
         + `/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 

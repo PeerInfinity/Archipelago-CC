@@ -98,7 +98,7 @@ const summary = (track) => ({ minRow: Math.min(...track.map((p) => rowOf(p.y))),
 
 async function main() {
     takeBoxLockOrExit({ name: 'probe-seedling-l40-flag12-lock.mjs', kind: 'browser' });
-    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     const PAGE_URL = `http://localhost:${process.env.SEEDLING_PORT || '8000'}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
     console.log('CHANNEL: headless logic-only (the wasm game) + the JS model in node');
     let failures = 0;
