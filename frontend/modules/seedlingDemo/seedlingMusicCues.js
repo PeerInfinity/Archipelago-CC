@@ -101,12 +101,12 @@ export const MUSIC_CALL_SITES = Object.freeze({
     // ── the seven bosses' `levelMusics[level]` writes (`bossWrites`) ──
     'Enemies/ShieldBoss.as:77': cued('`shieldBosses`: not destroyed, within 96 px of the player (every frame, no latch)', '0 / +1 (the player\'s position after the tick, not at the boss\'s update)'),
     'Enemies/ShieldBoss.as:94': cued('`shieldBosses` `destroy`'),
-    'Enemies/FinalBoss.as:105': cued('`finalBosses` `started`'),
-    'Enemies/FinalBoss.as:235': cued('`finalBosses` `destroy`'),
+    'Enemies/FinalBoss.as:107': cued('`finalBosses` `started`'),
+    'Enemies/FinalBoss.as:241': cued('`finalBosses` `destroy`'),
     'Enemies/LavaBoss.as:108': cued('`lavaBossFight.boss.startAttacking`'),
     'Enemies/LavaBoss.as:140': cued('`lavaBossFight.boss.destroy`'),
-    'Enemies/TentacleBeast.as:85': cued('`tentacleBeastFight.beast.activated`'),
-    'Enemies/TentacleBeast.as:97': cued('`tentacleBeastFight.beast.dead`'),
+    'Enemies/TentacleBeast.as:87': cued('`tentacleBeastFight.beast.activated`'),
+    'Enemies/TentacleBeast.as:99': cued('`tentacleBeastFight.beast.dead`'),
     'Enemies/LightBossController.as:83': cued('`lightsFight` `madeFliers`'),
     'Enemies/LightBossController.as:105': cued('`lightsFight` `totemDie` (`endState` runs with it)'),
     'Enemies/BossTotem.as:295': cued('`bossesWoken` (activated)'),
@@ -169,15 +169,15 @@ function bossWrites(run, player) {
         else if (!b.removed && Math.hypot(b.x - player.x, b.y - player.y) <= SHIELD_BOSS_MUSIC_RANGE) out.push({ site: 'Enemies/ShieldBoss.as:77', value: BOSS_MUSIC });
     }
     for (const b of read(run, 'finalBosses', []) ?? []) {
-        if (b.destroy) out.push({ site: 'Enemies/FinalBoss.as:235', value: -1 });
-        else if (b.started) out.push({ site: 'Enemies/FinalBoss.as:105', value: BOSS_MUSIC });
+        if (b.destroy) out.push({ site: 'Enemies/FinalBoss.as:241', value: -1 });
+        else if (b.started) out.push({ site: 'Enemies/FinalBoss.as:107', value: BOSS_MUSIC });
     }
     const lava = read(run, 'lavaBossFight', null)?.boss;
     if (lava?.destroy) out.push({ site: 'Enemies/LavaBoss.as:140', value: -1 });
     else if (lava?.startAttacking) out.push({ site: 'Enemies/LavaBoss.as:108', value: BOSS_MUSIC });
     const beast = read(run, 'tentacleBeastFight', null)?.beast;
-    if (beast?.dead) out.push({ site: 'Enemies/TentacleBeast.as:97', value: -1 });
-    else if (beast?.activated) out.push({ site: 'Enemies/TentacleBeast.as:85', value: BOSS_MUSIC });
+    if (beast?.dead) out.push({ site: 'Enemies/TentacleBeast.as:99', value: -1 });
+    else if (beast?.activated) out.push({ site: 'Enemies/TentacleBeast.as:87', value: BOSS_MUSIC });
     for (const f of read(run, 'lightsFight', []) ?? []) {
         if (f.totemDie) out.push({ site: 'Enemies/LightBossController.as:105', value: -1 });
         else if (f.madeFliers) out.push({ site: 'Enemies/LightBossController.as:83', value: BOSS_MUSIC });
