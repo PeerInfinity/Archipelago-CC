@@ -795,6 +795,24 @@
             "_comment": "SOLVE PROGRESS (JS half). flashPanel.runtime = js, the solver mode on and the panel's Solver section open (PANEL LAYOUT: the section replaced the retired seedlingSolveProgressView setting), on seedling_atlas: the view subscribes to the page's worker service before the L6 enemy-room solve, holds its FINAL snapshot (solved) and draws the tree, the tile canvas and the work meter; its 'last update N s ago' advances; the open section never hides it; the progress line reads the final state; closing the section hides the view and keeps it listening. seedling-js batch."
         },
         {
+            "id": "seedling-js-solver-routes-on-tiles-playthrough",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "region-tiles-solver-path (⚖ the user 2026-11-30T02:26:21.441Z: the solver path on the tiles of the Region Map and the Region Graph). Runtime js, solver mode on, seedling_playthrough: the solver walks three real rooms; the route store keeps one final route per room on the room's own (payload) level; the Region Map draws them on exactly those cells, the hidden Region Graph (merged, map look) on its show; each toggle OFF draws none; both off = the tap closed. seedling-js-solver batch."
+        },
+        {
+            "id": "seedling-js-solver-routes-on-tiles-generated",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "region-tiles-solver-path: the playthrough row on seedling_generated_room (embedded records): each generated room's route on its own level and cell only (the level-match pin on the generated kind). seedling-js-solver batch."
+        },
+        {
+            "id": "seedling-wasm-solver-routes-on-tiles",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "region-tiles-solver-path (js-28's condition c): the wasm engine's solve service is the same worker service, so its progress feeds the route store. Runtime wasm, seedling_atlas_location, the Region Map open: the bot walks in the house (the chest; the door if the first solve went unheard — the engine builds its service lazily); a final route on the house's level, drawn on the house cell only. seedling-wasm batch (WebGPU)."
+        },
+        {
             "id": "seedling-panel-layout-sections",
             "enabled": true,
             "category": "Seedling JS runtime",
