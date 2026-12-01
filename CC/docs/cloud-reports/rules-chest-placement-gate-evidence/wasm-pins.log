@@ -1,0 +1,35 @@
+# the four views
+  ADMITTED    seedling_bot_ap_p4d, seedling_bot_ap_p4g, seedling_bot_ap_p4h, seedling_original
+  WHITELIST   seedling_bot_ap_p4d, seedling_bot_ap_p4g, seedling_bot_ap_p4h, seedling_original
+  TRACKED     seedling_bot_ap_p4d, seedling_bot_ap_p4g, seedling_bot_ap_p4h, seedling_original
+  MANIFEST    seedling_bot_ap_p4d, seedling_bot_ap_p4g, seedling_bot_ap_p4h, seedling_original
+  (referenced) seedling_bot_ap_p4d, seedling_bot_ap_p4g, seedling_bot_ap_p4h
+# and the reason each admitted build is here
+  seedling_bot_ap_p4d      a tracked file of this repo names it
+  seedling_bot_ap_p4g      a tracked file of this repo names it
+  seedling_bot_ap_p4h      a tracked file of this repo names it
+  seedling_original        `demo: true` + the README links seedling_original/game.html
+
+# per-build files and hashes
+  seedling_bot_ap_p4d      seedling_bot_ap_p4d.wasm 3e2ca2c6a9db43305ef881b4b520b9c9  capabilities=[arm, apitem]
+  seedling_bot_ap_p4g      seedling_bot_ap_p4g.wasm 9da70f123ab9017bf4ad55b9a1754e5c  capabilities=[arm, apitem, hold, tag, freeze, sincebegin, bossreport]
+  seedling_bot_ap_p4h      seedling_bot_ap_p4h.wasm 5a593efb04a31b36a7995c765f38eca6  capabilities=[arm, apitem, hold, tag, freeze, sincebegin, bossreport, secondaries, apchest, activators, checkpoint, bossdraws, sosave]
+  seedling_original        seedling_original.wasm b125136a89eb215a2284c2ab98aaddae  capabilities=[]
+
+# the lab's build
+  frontend/modules/seedlingDemo/watchWasm.js
+  WASM_PAGE → seedling_bot_ap_p4h, capabilities=[arm, apitem, hold, tag, freeze, sincebegin, bossreport, secondaries, apchest, activators, checkpoint, bossdraws, sosave]; certified by 8 gate(s) naming it: scripts/procgen/check-seedling-ap-placement.mjs, scripts/procgen/check-seedling-atlas-play.mjs, scripts/procgen/check-seedling-bot-differential.mjs, scripts/procgen/check-seedling-generated-set.mjs, scripts/procgen/check-seedling-save-stamp.mjs, scripts/procgen/check-seedling-vanilla-manifest.mjs, scripts/procgen/check-seedling-wasm-bridge.mjs, scripts/procgen/check-seedling-wasm-pages.mjs
+  the lab keys on no capability by name — measured on the build declaring []: check-seedling-wasm-pages 19/20 green, the one red being (h2) seen through a browser, so (h3) asserts nothing
+
+# the capability controls
+  scripts/procgen/check-seedling-ap-placement.mjs
+  CONTROL_PAGE_NAME → seedling_bot_ap_p4d [arm, apitem], lacking [tag] which the default seedling_bot_ap_p4h declares — the C4 `c4-p4d` arm: the TAGGED set on a build without `tag` fires no check, which is why the atlas arm gates on the data
+
+# the README's generated build table
+  4 build(s) rendered from builds.json, every `role` label true of this tree, and the README's `GENERATED:seedling-wasm-builds` region equals it
+  seedling_original        role=demo
+  seedling_bot_ap_p4h      role=default
+  seedling_bot_ap_p4d      role=control
+  seedling_bot_ap_p4g      role=control
+
+ALL PASS — 4 pinned builds, four views in agreement

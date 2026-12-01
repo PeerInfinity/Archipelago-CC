@@ -1,0 +1,49 @@
+
+ RUN  v4.0.15 /home/user/Archipelago-CC
+
+ ❯ frontend/modules/seedlingDemo/apLocationClass.test.js (4 tests | 2 failed) 124ms
+     ✓ the manifest: the default p4h declares `apchest`, the control p4g does not 2ms
+     × a chest location is an APChest on p4h and an APItem on p4g; every other location is an APItem on both 7ms
+     × over the REAL placement, every rewritten location expects what the delivered element builds, on both builds 113ms
+     ✓ the gate derives its expectation from apLocationClassFor and spells no AP class 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/modules/seedlingDemo/apLocationClass.test.js > apLocationClassFor (rules-chest-placement-gate) > a chest location is an APChest on p4h and an APItem on p4g; every other location is an APItem on both
+AssertionError: expected 'Pickups::APItem' to be 'Pickups::APChest' // Object.is equality
+
+Expected: "Pickups::APChest"
+Received: "Pickups::APItem"
+
+ ❯ frontend/modules/seedlingDemo/apLocationClass.test.js:61:50
+     59| 
+     60|     it('a chest location is an APChest on p4h and an APItem on p4g; ev…
+     61|         expect(apLocationClassFor('chest', P4H)).toBe('Pickups::APChes…
+       |                                                  ^
+     62|         expect(apLocationClassFor('chest', P4G)).toBe('Pickups::APItem…
+     63|         expect(apLocationClassFor('chest', [])).toBe('Pickups::APItem'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  frontend/modules/seedlingDemo/apLocationClass.test.js > apLocationClassFor (rules-chest-placement-gate) > over the REAL placement, every rewritten location expects what the delivered element builds, on both builds
+AssertionError: chest@L11: expected 'Pickups::APItem' to be 'Pickups::APChest' // Object.is equality
+
+Expected: "Pickups::APChest"
+Received: "Pickups::APItem"
+
+ ❯ frontend/modules/seedlingDemo/apLocationClass.test.js:82:85
+     80|             expect(el.attrs).toEqual(apItemAttrs(entry.tag, entry.look…
+     81|             for (const caps of [P4H, P4G]) {
+     82|                 expect(apLocationClassFor(entry.entity.type, caps), en…
+       |                                                                                     ^
+     83|             }
+     84|             tally[apLocationClassFor(entry.entity.type, P4H)] += 1;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  16:37:07
+   Duration  4.52s (transform 3.09s, setup 208ms, import 4.08s, tests 124ms, environment 0ms)
+

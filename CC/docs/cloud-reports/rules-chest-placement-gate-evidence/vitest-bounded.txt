@@ -1,0 +1,17 @@
+
+ RUN  v4.0.15 /home/user/Archipelago-CC
+
+ ✓ frontend/modules/flashPanel/flashBridgeAdapter.test.js (34 tests) 132ms
+ ✓ frontend/modules/flashPanel/seedlingRegionGlue.test.js (34 tests) 55ms
+ ✓ frontend/modules/flashPanel/seedlingCheckBinding.test.js (28 tests) 21ms
+ ✓ frontend/modules/seedlingDemo/apPlacementRewriter.test.js (29 tests) 2021ms
+ ✓ frontend/modules/seedlingDemo/p4hBeside.test.js (12 tests) 95ms
+ ✓ frontend/modules/seedlingDemo/fidelityL25ApItem.test.js (10 tests) 1020ms
+     ✓ the delivered room SOLVES: strategy `apitem`, taken on 48, the committed tape's 108 ticks  870ms
+ ✓ frontend/modules/seedlingDemo/apLocationClass.test.js (4 tests) 145ms
+
+ Test Files  7 passed (7)
+      Tests  151 passed (151)
+   Start at  16:38:02
+   Duration  10.11s (transform 8.50s, setup 1.15s, import 20.88s, tests 3.49s, environment 1ms)
+
