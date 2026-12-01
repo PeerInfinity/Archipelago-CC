@@ -211,6 +211,7 @@ npm test -- --mode=test-substrates --batch=seedling-js   # the Seedling JS runti
 npm test -- --mode=test-substrates --batch=seedling-js-solver  # the Seedling JS solver rows (split from seedling-js)
 npm test -- --mode=test-substrates --batch=seedling-wasm # the Seedling wasm (and Flash) runtime rows (WebGPU)
 npm test -- --mode=test-substrates --batch=playback-bot  # the Playback Bot rows (generated worlds played to the end, Loop mode too)
+npm test -- --mode=test-substrates --batch=incremental   # the omsi, JtA and mana-depletion-flag rows (split from fast; bundled on push too)
 npm test -- --mode=test-substrates --batch=apworld       # the apworld editor rows only (on push only when its pushPaths hit)
 npm test -- --mode=test-substrates --batch=bot-walks     # MANUAL: the real-time bot legs only
 npm test -- --mode=test-substrates --batch=noiz2sa       # MANUAL: the noiz2sa substrate rows
