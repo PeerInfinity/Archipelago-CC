@@ -6435,6 +6435,9 @@ registerTest({
 const SOLVER_ROUTES_MAP_KEY = 'moduleSettings.regionMap.showSolverRoutes';
 const SOLVER_ROUTES_GRAPH_KEY = 'moduleSettings.regionGraph.showSolverRoutes';
 const GRAPH_LOOK_KEYS = Object.freeze({ 'moduleSettings.regionGraph.subRegionView': 'merged', 'moduleSettings.regionGraph.nodeLook': 'map' });
+/** ⛓ Discovery OFF for the row: an undiscovered room draws as a fog placeholder (no art, no route). Measured in the
+ * bot-walks batch: the omsi rows before it leave discovery mode on, and every walked room was fog. */
+const DISCOVERY_MODE_KEY = 'moduleSettings.discovery.enableDiscoveryMode';
 /** seedling_playthrough rooms the row solves: arrive at `from`'s spawn, walk to `to`'s exit tile. */
 const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
     // L6 past the bobs to the stairs (224, 32): ENEMY_ROOM, arriving at the game's own return spawn of its door from L5
@@ -6458,7 +6461,7 @@ const cellKeysOnLevel = (model, level) => [...(model?.cells ?? [])]
 const levelOfCell = (model, key) => model?.cells?.get(key)?.region?.playable_payload?.level ?? null;
 
 const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => async (tc) => {
-    const keys = [RUNTIME_KEY, SOLVER_WALK_KEY, SOLVER_ROUTES_MAP_KEY, SOLVER_ROUTES_GRAPH_KEY, ...Object.keys(GRAPH_LOOK_KEYS)];
+    const keys = [RUNTIME_KEY, SOLVER_WALK_KEY, SOLVER_ROUTES_MAP_KEY, SOLVER_ROUTES_GRAPH_KEY, DISCOVERY_MODE_KEY, ...Object.keys(GRAPH_LOOK_KEYS)];
     const previous = {};
     for (const k of keys) { try { previous[k] = await settingsManager.getSetting(k); } catch { previous[k] = undefined; } }
     let rt = null;
@@ -6471,6 +6474,7 @@ const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => asy
         await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, true, { persist: false });
         await settingsManager.updateSetting(SOLVER_ROUTES_GRAPH_KEY, true, { persist: false });
         for (const [k, v] of Object.entries(GRAPH_LOOK_KEYS)) await settingsManager.updateSetting(k, v, { persist: false });
+        await settingsManager.updateSetting(DISCOVERY_MODE_KEY, false, { persist: false });
         const ready = await botOnLargeSeedlingPreset(tc, presetPath);
         if (!ready) return tc.getOverallResult();
         const { panel } = ready;
@@ -6583,6 +6587,24 @@ const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => asy
             return lp && lp.routes === want.length ? lp : null;
         }, `[${label}] the Region Map draws a route on each solved room's cell (${want.length})`, 15000, 100);
         const mapKeys = [...(map._lastPaint?.routeKeys ?? [])].sort();
+        if (!mapDrew) {
+            // ⛓ DIAGNOSIS: which store and painter the registry's Seedling entries hold, and what the painter sees
+            const diag = {};
+            for (const id of ['flash_seedling', 'flash_seedling_gen']) {
+                const cm = substrateRegistry.get(id)?.compositeMap ?? null;
+                diag[id] = { solverRoutes: !!cm?.solverRoutes, sameTap: cm?.solverRoutes?.tap === solveRoutes,
+                    tapLevels: cm?.solverRoutes?.tap?.store?.levels?.() ?? null, drawRoute: typeof cm?.drawRoute };
+            }
+            const k0 = want[0];
+            const f0 = k0 ? map.frames.get(k0) : null;
+            const c0 = k0 ? map.model.cells.get(k0) : null;
+            diag.cell = { key: k0, substrate: c0?.region?.substrate ?? null, hint: c0?.region?.render_hint ?? null,
+                level: c0?.region?.playable_payload?.level ?? null, frame: f0 ? { ext: f0.ext, tilePx: f0.tilePx } : null };
+            try { diag.painter = (await import('../../flashPanel/seedlingCompositeMap.js')).seedlingCompositeMapStats(); } catch (e) { diag.painter = String(e); }
+            diag.source = { player: map.source?.playerId ?? null, rules: !!map.source?.rules };
+            diag.paint = { art: map._lastPaint?.art, generic: map._lastPaint?.generic, cells: map._lastPaint?.cells, enabled: map.solverRoutes.enabled };
+            tc.log(`[${label}] DIAG ${JSON.stringify(diag)}`, 'error');
+        }
         tc.log(`[${label}] Region Map route cells: ${JSON.stringify(mapKeys)}`);
         tc.assertEqual(`[${label}] the Region Map draws routes on exactly the solved rooms' cells`, JSON.stringify(want), JSON.stringify(mapKeys));
         tc.assertEqual(`[${label}] every Region Map route cell's level is a solved level`, true,
@@ -6622,7 +6644,8 @@ const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => asy
         if (granted) { try { await tc.stateManager.removeItemFromInventory('Progressive Sword', 1); } catch { /* best effort */ } }
         try { await mapPanel?.close(); } catch { /* best effort */ }
         for (const k of keys) {
-            try { await settingsManager.updateSetting(k, previous[k] ?? (k === RUNTIME_KEY ? 'auto' : true), { persist: false }); } catch { /* best effort */ }
+            const fallback = k === RUNTIME_KEY ? 'auto' : k === DISCOVERY_MODE_KEY ? false : true;
+            try { await settingsManager.updateSetting(k, previous[k] ?? fallback, { persist: false }); } catch { /* best effort */ }
         }
     }
     return tc.getOverallResult();
@@ -6636,8 +6659,8 @@ registerTest({
         + 'the room\'s own level (= the payload level); the Region Map draws them on exactly those rooms\' cells; the '
         + 'hidden Region Graph draws them on show; each toggle OFF draws none, and with both off the tap is closed.',
     testFunction: solverRoutesOnTiles({ presetPath: PLAYTHROUGH_PATH, rooms: PLAYTHROUGH_ROUTE_ROOMS, label: 'playthrough', sword: true }),
-    // ⚖ Robert 2026-12-01T16:30:00.818Z ("Move long test"): ~36 s, so it runs on request and nightly (the bot-walks
-    // batch), not on push; the generated-world and wasm rows stay on push.
+    // ⚖ Robert 2026-12-01T16:30:00.818Z ("Move long test"): ~36 s, so it runs on request and nightly (the
+    // feature-checks batch), not on push; the generated-world and wasm rows stay on push.
     category: 'Seedling solver walks: on request',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

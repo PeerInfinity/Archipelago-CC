@@ -135,12 +135,9 @@ export const TEST_BATCHES = Object.freeze({
             + 'omsi-bot-multi-reset-walk alone is over half the full suite. They '
             + 'are the only real-time coverage of a bot walk, which is why they '
             + 'are quarantined rather than sped up: an Instant variant cannot '
-            + 'witness a real-time defect. Manual (test-substrates-manual.yml). '
-            + 'Also the Seedling solver-routes playthrough row (three real rooms '
-            + 'walked by the solver at play speed; moved off the seedling-js-solver '
-            + 'push, ⚖ Robert 2026-12-01T16:30:00.818Z).',
+            + 'witness a real-time defect. Manual (test-substrates-manual.yml).',
         manual: true,
-        categories: Object.freeze(['Omsi bot walks', 'Seedling solver walks: on request'])
+        categories: Object.freeze(['Omsi bot walks'])
     }),
     noiz2sa: Object.freeze({
         description:
@@ -235,9 +232,13 @@ export const TEST_BATCHES = Object.freeze({
             'The feature checks\' walk rows (feature-check-<id>): scripted walks '
             + 'in the Tutorial panel that test a feature, not tutorials (⚖ the '
             + 'user, 2026-10-15). A batch of their own, so they never eat a '
-            + 'tutorials batch\'s budget. Manual, like tutorials.',
+            + 'tutorials batch\'s budget. Manual, like tutorials. Also the '
+            + 'Seedling solver-routes playthrough row (a feature check of the '
+            + 'Region Map / Region Graph tiles over three real solves; moved off the '
+            + 'seedling-js-solver push, ⚖ Robert 2026-12-01T16:30:00.818Z; not '
+            + 'bot-walks: that batch read 73 % with it).',
         manual: true,
-        categories: Object.freeze(['Feature checks']),
+        categories: Object.freeze(['Feature checks', 'Seedling solver walks: on request']),
     }),
     'tutorials-tracker': Object.freeze({
         description:
