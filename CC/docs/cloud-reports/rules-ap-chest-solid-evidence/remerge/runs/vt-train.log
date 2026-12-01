@@ -1,0 +1,19 @@
+
+ RUN  v4.0.15 /home/user/Archipelago-CC
+
+ ✓ frontend/modules/mazeRoom/tileSpike/learnLattice.train.test.js (4 tests) 112491ms
+     ✓ L40 laid: the pass + the 5 entries (native, shared cache)  58127ms
+     ✓ a rope world and a block world (entries, native)  342ms
+     ✓ L40 laid: deriveLevelWorldLogic + the 5 entries, compact on ≡ off (memoised probes become witnesses)  47303ms
+     ✓ L12 as ONE level world: compact ≡ full at sampled points of every arrival (lazy plans byte-equal)  6717ms
+ ✓ frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.train.test.js (2 tests) 452438ms
+     ✓ native: byte-identical, and the prune removes at least half the searches (both counts derived)  118089ms
+     ✓ scripted, prune on: byte-identical to the native prune-off answer  334347ms
+ ✓ frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js (1 test) 787604ms
+     ✓ scripted tile definition on the sample — and it agrees with the native one  787602ms
+
+ Test Files  3 passed (3)
+      Tests  7 passed (7)
+   Start at  07:14:56
+   Duration  1401.06s (transform 3.45s, setup 325ms, import 47.66s, tests 1352.53s, environment 0ms)
+

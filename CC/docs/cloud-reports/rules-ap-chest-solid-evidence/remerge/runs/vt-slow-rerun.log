@@ -1,0 +1,12 @@
+
+ RUN  v4.0.15 /home/user/Archipelago-CC
+
+ ✓ frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js (2 tests) 204850ms
+     ✓ native engine, every region  203318ms
+     ✓ the closure comparison still catches an in-world row the world disagrees with, both ways  1530ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  07:38:30
+   Duration  222.90s (transform 3.29s, setup 199ms, import 17.71s, tests 204.85s, environment 0ms)
+

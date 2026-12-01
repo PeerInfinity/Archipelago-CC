@@ -171,7 +171,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             // are skipped by name: the press (and its [own event]) and the door into L39's pocket. 100 → 103.
             // ⛓ and the LATCH: L25's chest event is priced from r7c6's L28 landing (6,7); its own event's points are skipped
             // [own event], as L24's tree. L38's chest event joins r0c9's item axis (4/8 -> 8/16). 103 -> 104.
-            'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (landing 6,7) | 8/16 [own event]',
+            // ⛓ rules-remerge-chest (onto main e2403ea6b4): 8/16 -> 16/32, main's rules-l25-wand-arm puts the Wand on L25's item axis.
+            'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (landing 6,7) | 16/32 [own event]',
             'level_38__r0c9 @ L39 flag 8: wandlock@144,592 cleared (landing 9,1) | 8/16',
             'level_38__r0c9 @ L39 flag 8: wandlock@144,592 cleared (landing 9,1) | 8/16 [own event]',
             'level_38__r0c9 → level_39__r25c9 (landing 9,1) | 8/16',

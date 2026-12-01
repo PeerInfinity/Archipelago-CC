@@ -1,0 +1,439 @@
+
+ RUN  v4.0.15 /home/user/Archipelago-CC
+
+ ✓ frontend/modules/procgenPipeline/atlasMazeBot.slow.test.js (22 tests) 89ms
+ ❯ frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js (2 tests | 1 failed) 114124ms
+     × native engine, every region 113060ms
+     ✓ the closure comparison still catches an in-world row the world disagrees with, both ways  1062ms
+stderr | frontend/modules/procgenPipeline/sphereAtlas.slow.test.js
+[centralRegistry] CentralRegistry initialized
+
+stderr | frontend/modules/procgenPipeline/sphereAtlas.slow.test.js
+[stateManagerProxy] [stateManagerProxy] Failed to initialize worker: ReferenceError: Worker is not defined
+    at StateManagerProxy.initializeWorker (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:251:25)
+    at new StateManagerProxy (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:119:10)
+    at /home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxySingleton.js:64:36
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+    at VitestModuleRunner.cachedRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1053:73)
+    at /home/user/Archipelago-CC/frontend/modules/mazeRoom/mazeRoomUI.js:23:1
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+
+stderr | frontend/modules/procgenPipeline/sphereAtlas.slow.test.js
+[discoveryState] [DiscoveryState] Constructed
+
+ ✓ frontend/modules/procgenPipeline/sphereAtlas.slow.test.js (29 tests) 100ms
+stderr | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js
+[centralRegistry] CentralRegistry initialized
+
+stderr | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js
+[stateManagerProxy] [stateManagerProxy] Failed to initialize worker: ReferenceError: Worker is not defined
+    at StateManagerProxy.initializeWorker (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:251:25)
+    at new StateManagerProxy (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:119:10)
+    at /home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxySingleton.js:64:36
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+    at VitestModuleRunner.cachedRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1053:73)
+    at /home/user/Archipelago-CC/frontend/modules/mazeRoom/mazeRoomUI.js:23:1
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+
+stderr | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js
+[discoveryState] [DiscoveryState] Constructed
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:maze-sphere-demo generates twice, byte-identically, within the headless budget
+shipped:maze-sphere-demo · sphereGrowth · 8 regions · 66 ms / 38 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:text-adventure-sphere-demo generates twice, byte-identically, within the headless budget
+shipped:text-adventure-sphere-demo · sphereGrowth · 6 regions · 15 ms / 15 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:maze-ta-sphere-mix generates twice, byte-identically, within the headless budget
+shipped:maze-ta-sphere-mix · sphereGrowth · 8 regions · 28 ms / 23 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:concept-trial-demo generates twice, byte-identically, within the headless budget
+shipped:concept-trial-demo · sphereGrowth · 4 regions · 11 ms / 11 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:meta-trial-demo generates twice, byte-identically, within the headless budget
+shipped:meta-trial-demo · sphereGrowth · 4 regions · 12 ms / 11 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:maze-bounce-sphere-mix generates twice, byte-identically, within the headless budget
+shipped:maze-bounce-sphere-mix · sphereGrowth · 8 regions · 49 ms / 32 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:maze-hazards-loop-demo generates twice, byte-identically, within the headless budget
+shipped:maze-hazards-loop-demo · sphereGrowth · 5 regions · 21 ms / 16 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:bounce-sphere-demo generates twice, byte-identically, within the headless budget
+shipped:bounce-sphere-demo · sphereGrowth · 4 regions · 29 ms / 22 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:cloudberry-sphere-demo is not generated here: it names cloudberry, declared generationCost 'heavy'
+SKIPPED shipped:cloudberry-sphere-demo: its substrate cloudberry declares generationCost 'heavy' on the registry entry, so this preset is generated by hand and by the box browser gate, not in CI.
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-sphere-room-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-sphere-room-demo · sphereGrowth · 5 regions · 16 ms / 14 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-generated-leaf-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-generated-leaf-demo · sphereGrowth · 4 regions · 177 ms / 73 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-generated-host-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-generated-host-demo · sphereGrowth · 4 regions · 82 ms / 67 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-generated-swim-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-generated-swim-demo · sphereGrowth · 3 regions · 180 ms / 130 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-atlas-host-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-atlas-host-demo · sphereGrowth · 5 regions · 17 ms / 13 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-atlas-location-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-atlas-location-demo · sphereGrowth · 4 regions · 10 ms / 9 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:jta-zone-demo generates twice, byte-identically, within the headless budget
+shipped:jta-zone-demo · shuffledSpiral · 16 regions · 61 ms / 50 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:content-spiral-mix generates twice, byte-identically, within the headless budget
+shipped:content-spiral-mix · shuffledSpiral · 8 regions · 206 ms / 131 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:omsi-loop-demo generates twice, byte-identically, within the headless budget
+shipped:omsi-loop-demo · shuffledSpiral · 4 regions · 6 ms / 4 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:library-spiral-demo generates twice, byte-identically, within the headless budget
+shipped:library-spiral-demo · shuffledSpiral · 6 regions · 4 ms / 2 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:cloudberry-library-spiral-demo generates twice, byte-identically, within the headless budget
+shipped:cloudberry-library-spiral-demo · shuffledSpiral · 5 regions · 2 ms / 1 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-spiral-room-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-spiral-room-demo · shuffledSpiral · 5 regions · 10 ms / 12 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-generated-room-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-generated-room-demo · shuffledSpiral · 5 regions · 207 ms / 157 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:seedling-generated-chestdoor-demo generates twice, byte-identically, within the headless budget
+shipped:seedling-generated-chestdoor-demo · shuffledSpiral · 5 regions · 649 ms / 578 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:grid-growth-demo generates twice, byte-identically, within the headless budget
+shipped:grid-growth-demo · gridGrowth · 8 regions · 33 ms / 28 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:topdown-maze-ta-demo generates twice, byte-identically, within the headless budget
+shipped:topdown-maze-ta-demo · topDown · 10 regions · 24 ms / 18 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:tile-kinds-demo generates twice, byte-identically, within the headless budget
+shipped:tile-kinds-demo · topDown · 10 regions · 207 ms / 191 ms
+
+stdout | frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js > every shipped preset generates headless > shipped:topdown-zones-demo generates twice, byte-identically, within the headless budget
+shipped:topdown-zones-demo · topDown · 10 regions · 170 ms / 107 ms
+
+ ✓ frontend/modules/procgenPipeline/presetDefs.generate.slow.test.js (28 tests) 4131ms
+     ✓ shipped:seedling-generated-swim-demo generates twice, byte-identically, within the headless budget  312ms
+     ✓ shipped:content-spiral-mix generates twice, byte-identically, within the headless budget  342ms
+     ✓ shipped:seedling-generated-room-demo generates twice, byte-identically, within the headless budget  365ms
+     ✓ shipped:seedling-generated-chestdoor-demo generates twice, byte-identically, within the headless budget  1229ms
+     ✓ shipped:tile-kinds-demo generates twice, byte-identically, within the headless budget  404ms
+stderr | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js
+[centralRegistry] CentralRegistry initialized
+
+stderr | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js
+[stateManagerProxy] [stateManagerProxy] Failed to initialize worker: ReferenceError: Worker is not defined
+    at StateManagerProxy.initializeWorker (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:251:25)
+    at new StateManagerProxy (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:119:10)
+    at /home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxySingleton.js:64:36
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+    at VitestModuleRunner.cachedRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1053:73)
+    at /home/user/Archipelago-CC/frontend/modules/mazeRoom/mazeRoomUI.js:23:1
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+
+stderr | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js
+[discoveryState] [DiscoveryState] Constructed
+
+stdout | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js > the keygate request sweep > deep: every world builds exact with distinct colours, or is refused not-met BY NAME
+## KEYGATE-REQUEST-SWEEP | shape: deep | seeds: 1-20 | built: 20 | key-gate rooms: 40 | keygate-request-not-met: 0 | decided NONE: last-wave-of-plan 20, batch-boundary 0, no-host 0
+
+stdout | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js > the keygate request sweep > wide: every world builds exact with distinct colours, or is refused not-met BY NAME
+## KEYGATE-REQUEST-SWEEP | shape: wide | seeds: 1-20 | built: 20 | key-gate rooms: 40 | keygate-request-not-met: 0 | decided NONE: last-wave-of-plan 40, batch-boundary 0, no-host 0
+
+stdout | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js > the keygate request sweep > batched: every world builds exact with distinct colours, or is refused not-met BY NAME
+## KEYGATE-REQUEST-SWEEP | shape: batched | seeds: 1-20 | built: 20 | key-gate rooms: 60 | keygate-request-not-met: 0 | decided NONE: last-wave-of-plan 20, batch-boundary 20, no-host 0
+
+stdout | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js > the keygate request sweep
+## KEYGATE-REQUEST-SWEEP-TOTAL | worlds: 60 | built: 60 | key-gate rooms: 140 | keygate-request-not-met: 0 | keygate-configured rooms decided NONE: LAST WAVE OF PLAN 80, BATCH BOUNDARY 20, no host 0
+
+stdout | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js > the plan-less keygate sweep (introduced) > spiral: every world builds with distinct colours and an exact report, or is refused exhausted BY NAME
+## KEYGATE-INTRODUCED-SWEEP | mode: spiral | seeds: 1-20 | built: 20 (multi-keygate 15) | keygate-colours-exhausted: 0 | report: requested 80, placed 45, not-drawn 35
+
+stdout | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js > the plan-less keygate sweep (introduced) > grid: every world builds with distinct colours and an exact report, or is refused exhausted BY NAME
+## KEYGATE-INTRODUCED-SWEEP | mode: grid | seeds: 1-20 | built: 20 (multi-keygate 6) | keygate-colours-exhausted: 0 | report: requested 85, placed 24, not-drawn 61
+
+stdout | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js > the plan-less keygate sweep (introduced) > topDown: every world builds with distinct colours and an exact report, or is refused exhausted BY NAME
+## KEYGATE-INTRODUCED-SWEEP | mode: topDown | seeds: 1-20 | built: 17 (multi-keygate 14) | keygate-colours-exhausted: 3 | report: requested 64, placed 42, not-drawn 22
+
+stdout | frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js > the plan-less keygate sweep (introduced)
+## KEYGATE-INTRODUCED-SWEEP-TOTAL | worlds: 60 | built: 57 | keygate-colours-exhausted: 3 | report: requested 229, placed 111, not-drawn 118
+
+ ✓ frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js (6 tests) 280837ms
+     ✓ deep: every world builds exact with distinct colours, or is refused not-met BY NAME  46123ms
+     ✓ wide: every world builds exact with distinct colours, or is refused not-met BY NAME  48535ms
+     ✓ batched: every world builds exact with distinct colours, or is refused not-met BY NAME  76268ms
+     ✓ spiral: every world builds with distinct colours and an exact report, or is refused exhausted BY NAME  18001ms
+     ✓ grid: every world builds with distinct colours and an exact report, or is refused exhausted BY NAME  56687ms
+     ✓ topDown: every world builds with distinct colours and an exact report, or is refused exhausted BY NAME  35221ms
+ ✓ frontend/modules/seedlingDemo/strategySwitchGrade.slow.test.js (11 tests) 23265ms
+     ✓ blockpocket/shove, rockgate/break, shieldgate/touch, killgate/kill, holdgate/hold, weighgate/weigh: STRONG at the disabled gate, 18/18  10574ms
+     ✓ the flag OFF: refused with 0 hits — NOT-ESTABLISHED, never STRONG  617ms
+     ✓ the flag OFF, the strategy gadgets (r3): hold and weigh are NOT-ESTABLISHED, never STRONG  1280ms
+     ✓ burngate/burn on post-fire: STRONG at the disabled gate, 3/3  1697ms
+     ✓ burngate with the flag OFF: NOT-ESTABLISHED, never STRONG  898ms
+     ✓ keygate/keylock on pre-sword and post-sword: STRONG at the disabled gate, 6/6  2456ms
+     ✓ keygate with the flag OFF: NOT-ESTABLISHED, never STRONG  677ms
+     ✓ ropegate/rope on post-sword: STRONG at the disabled gate, 3/3  1392ms
+     ✓ ropegate with the flag OFF: NOT-ESTABLISHED, never STRONG  1059ms
+     ✓ baitgate/bait on pre-sword: STRONG at the disabled gate on seeds 1 and 2; seed 3 solves WITHOUT it  1948ms
+     ✓ baitgate with the flag OFF: NOT-ESTABLISHED, never STRONG  664ms
+ ✓ frontend/modules/seedlingDemo/strategySwitchTable.slow.test.js (4 tests) 16414ms
+     ✓ reproduces: three abilities REFUSED at the gate, the TIME rung INERT; the control carries no new field  6858ms
+     ✓ hammer-2's rows: the FALLBACK (L8 hold off SOLVES via the other strategies, hits > 0) is also the BOUND pin; a pulse is not a hold  4188ms
+     ✓ L38 with the DELIVERED apitem (`apChestItem` ON, L25APITEM): the chest is reached through buttonroom@144,128 — `hold` off REFUSES at the gate (hold hits > 0); the control solves  2435ms
+     ✓ the flag OFF refuses the same request by name, with 0 hits ("rule not established", never STRONG)  1973ms
+stderr | frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js
+[centralRegistry] CentralRegistry initialized
+
+stderr | frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js
+[stateManagerProxy] [stateManagerProxy] Failed to initialize worker: ReferenceError: Worker is not defined
+    at StateManagerProxy.initializeWorker (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:251:25)
+    at new StateManagerProxy (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:119:10)
+    at /home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxySingleton.js:64:36
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+    at VitestModuleRunner.cachedRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1053:73)
+    at /home/user/Archipelago-CC/frontend/modules/mazeRoom/mazeRoomUI.js:23:1
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+
+stderr | frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js
+[discoveryState] [DiscoveryState] Constructed
+
+stdout | frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js
+GOAL-CHEST SWEEP {"sphere-leaf":{"worlds":6,"refusedWorlds":{},"requested":6,"placed":6,"notPlaced":{}},"sphere-host":{"worlds":6,"refusedWorlds":{},"requested":6,"placed":6,"notPlaced":{}},"spiral":{"worlds":6,"refusedWorlds":{},"requested":24,"placed":6,"notPlaced":{"no-ap-location":18}},"grid":{"worlds":6,"refusedWorlds":{},"requested":28,"placed":8,"notPlaced":{"no-ap-location":20}},"sphere-host-branchy":{"worlds":6,"refusedWorlds":{},"requested":6,"placed":5,"notPlaced":{"the-goal-chest-has-no-stance-pocket":1}},"grid-branchy":{"worlds":6,"refusedWorlds":{},"requested":28,"placed":6,"notPlaced":{"no-ap-location":15,"the-goal-chest-has-no-stance-pocket":5,"the-goal-chest-pocket-is-not-legal":2}},"topDown":{"worlds":6,"refusedWorlds":{},"requested":26,"placed":26,"notPlaced":{}}}
+
+ ✓ frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js (42 tests) 55017ms
+     ✓ sphere-leaf s1  795ms
+     ✓ sphere-leaf s2  350ms
+     ✓ sphere-leaf s4  697ms
+     ✓ sphere-leaf s6  442ms
+     ✓ sphere-host s3  314ms
+     ✓ sphere-host s4  569ms
+     ✓ sphere-host s6  385ms
+     ✓ spiral s1  1287ms
+     ✓ spiral s2  630ms
+     ✓ spiral s3  1581ms
+     ✓ spiral s4  980ms
+     ✓ spiral s5  1465ms
+     ✓ spiral s6  907ms
+     ✓ grid s1  4517ms
+     ✓ grid s2  3278ms
+     ✓ grid s3  4862ms
+     ✓ grid s4  2736ms
+     ✓ grid s5  919ms
+     ✓ grid s6  2940ms
+     ✓ sphere-host-branchy s4  641ms
+     ✓ grid-branchy s1  3749ms
+     ✓ grid-branchy s2  3170ms
+     ✓ grid-branchy s3  3705ms
+     ✓ grid-branchy s4  2030ms
+     ✓ grid-branchy s5  1297ms
+     ✓ grid-branchy s6  2351ms
+     ✓ topDown s1  508ms
+     ✓ topDown s2  857ms
+     ✓ topDown s3  1015ms
+     ✓ topDown s4  2218ms
+     ✓ topDown s5  1298ms
+     ✓ topDown s6  763ms
+ ✓ frontend/modules/seedlingDemo/jsRuntimeSolverCalibration.slow.test.js (5 tests) 5368ms
+     ✓ swordless L14 (the slowest shipping dashless pass, DETOUR): ships its 173 t plan in ONE attempt, 624 units, nothing cut  1068ms
+     ✓ L40 with the sword at the default window: ⛓ WINDOW 85 holds the WHOLE full pass (28 + 57 = 85) — it UPGRADES (417 → 172 t)  2152ms
+     ✓ L40 with the sword at a window of 84 (one unit short of the whole full pass): the full pass is cut at the window — the dashless 417 t ships  1917ms
+ ✓ frontend/modules/seedlingDemo/seedlingGenNewBiomes.slow.test.js (32 tests) 18319ms
+     ✓ caldera  2195ms
+     ✓ frozen-forge  1767ms
+     ✓ flooded-ruins  2555ms
+     ✓ caldera seed 1 (`empty`, 8 obstacles): reachable on caldera's flood, not on post-sword's; certified  438ms
+     ✓ room post-fire 1  432ms
+     ✓ room post-fire 2  1700ms
+     ✓ room post-fire 3  1098ms
+     ✓ room post-spear 2  320ms
+     ✓ room post-spear 3  370ms
+     ✓ room post-dark-suit 2  338ms
+     ✓ room post-dark-suit 3  354ms
+     ✓ room endgame 1  410ms
+     ✓ room endgame 2  542ms
+     ✓ room post-swim+ice 1  407ms
+     ✓ room post-swim+ice 2  520ms
+     ✓ room post-swim+ice 3  681ms
+     ✓ room post-feather+stairs 1  381ms
+     ✓ room post-feather+stairs 2  373ms
+     ✓ room post-feather+stairs 3  386ms
+     ✓ room post-feather+ghoststep 1  387ms
+     ✓ room post-feather+ghoststep 2  353ms
+     ✓ room post-feather+ghoststep 3  388ms
+     ✓ room post-feather+ghoststep,stairs 2  340ms
+     ✓ room post-feather+ghoststep,stairs 3  351ms
+stderr | frontend/modules/seedlingDemo/seedlingGenGoalLootSweep.slow.test.js
+[centralRegistry] CentralRegistry initialized
+
+stderr | frontend/modules/seedlingDemo/seedlingGenGoalLootSweep.slow.test.js
+[stateManagerProxy] [stateManagerProxy] Failed to initialize worker: ReferenceError: Worker is not defined
+    at StateManagerProxy.initializeWorker (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:251:25)
+    at new StateManagerProxy (/home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxy.js:119:10)
+    at /home/user/Archipelago-CC/frontend/modules/stateManager/stateManagerProxySingleton.js:64:36
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+    at VitestModuleRunner.cachedRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1053:73)
+    at /home/user/Archipelago-CC/frontend/modules/mazeRoom/mazeRoomUI.js:23:1
+    at VitestModuleEvaluator._runInlinedModule (file:///home/user/Archipelago-CC/node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file:///home/user/Archipelago-CC/node_modules/vite/dist/node/module-runner.js:1146:59)
+
+stderr | frontend/modules/seedlingDemo/seedlingGenGoalLootSweep.slow.test.js
+[discoveryState] [DiscoveryState] Constructed
+
+stdout | frontend/modules/seedlingDemo/seedlingGenGoalLootSweep.slow.test.js
+GOAL-LOOT SWEEP {"sphere-leaf":{"worlds":6,"refusedWorlds":{},"rooms":6,"goalChests":6,"lootChests":6,"both":6,"bothCertified":6,"notPlaced":{}},"sphere-host":{"worlds":6,"refusedWorlds":{},"rooms":6,"goalChests":6,"lootChests":6,"both":6,"bothCertified":6,"notPlaced":{}},"spiral":{"worlds":6,"refusedWorlds":{},"rooms":24,"goalChests":6,"lootChests":24,"both":6,"bothCertified":6,"notPlaced":{"no-ap-location":18}},"grid":{"worlds":6,"refusedWorlds":{},"rooms":28,"goalChests":8,"lootChests":28,"both":8,"bothCertified":8,"notPlaced":{"no-ap-location":20}}}
+
+ ✓ frontend/modules/seedlingDemo/seedlingGenGoalLootSweep.slow.test.js (24 tests) 51916ms
+     ✓ sphere-leaf s1  1657ms
+     ✓ sphere-leaf s2  408ms
+     ✓ sphere-leaf s4  623ms
+     ✓ sphere-leaf s5  1164ms
+     ✓ sphere-host s1  577ms
+     ✓ sphere-host s2  920ms
+     ✓ sphere-host s3  1471ms
+     ✓ sphere-host s4  463ms
+     ✓ sphere-host s5  339ms
+     ✓ sphere-host s6  1027ms
+     ✓ spiral s1  957ms
+     ✓ spiral s2  888ms
+     ✓ spiral s3  1195ms
+     ✓ spiral s4  1092ms
+     ✓ spiral s5  1014ms
+     ✓ spiral s6  1198ms
+     ✓ grid s1  10829ms
+     ✓ grid s2  4605ms
+     ✓ grid s3  6919ms
+     ✓ grid s4  5719ms
+     ✓ grid s5  2217ms
+     ✓ grid s6  6257ms
+ ✓ frontend/modules/seedlingDemo/seedlingGenTerrains.slow.test.js (10 tests) 20861ms
+     ✓ post-swim: `terrains: ''` is the room with no knob, and `generation` gains no key  1444ms
+     ✓ post-swim terrains="ice"  3131ms
+     ✓ post-feather terrains="stairs"  2403ms
+     ✓ post-feather terrains="ghoststep"  2252ms
+     ✓ post-feather terrains="ghoststep,stairs"  1887ms
+     ✓ post-spear terrains=""  1918ms
+     ✓ post-dark-suit terrains=""  1840ms
+     ✓ endgame terrains=""  2509ms
+     ✓ post-dark-suit seed 10 (`empty`, 8 obstacles): the cut is lava, and `hasDarkSuit` is REQUIRED, STRONG  3469ms
+ ✓ frontend/modules/seedlingDemo/strikePreviewLean.slow.test.js (2 tests) 301919ms
+     ✓ exact on recorded inputs: every armed walk deriveStrike computes, lean against uncached  178504ms
+     ✓ the drive, ON against OFF: the same keys to the cap, and ON skipped spinner rows  123413ms
+ ✓ frontend/modules/seedlingDemo/strategySwitchEscape.slow.test.js (2 tests) 20459ms
+     ✓ VERIFY under `disable: [wand]`: 0 mismatches, the cache used, the walk unchanged  16572ms
+     ✓ THE MUTANT — the cache scope created without the set refuses STRATEGY_DISABLED_SCOPE_CHANGED  3885ms
+stdout | frontend/modules/seedlingDemo/jsRuntimeTape.slow.test.js > ⛓ PHASE B — every committed tape, JS frame vs JS model, per tick > loads, finishes and agrees with runTape at every tick
+[jsRuntimeTape.slow] 293 committed tape(s) played; 0 finding(s)
+
+stdout | frontend/modules/seedlingDemo/jsRuntimeTape.slow.test.js > ⛓ seedling-js-replay-continuation — the r9-campaign sequence on ONE JS run, JS frame vs JS model > 30 windows: continue, hold, agree per tick, and every held end is the model walk's run
+[jsRuntimeTape.slow] r9-campaign: 30 window(s); 0 finding(s)
+
+ ✓ frontend/modules/seedlingDemo/jsRuntimeTape.slow.test.js (2 tests) 42379ms
+     ✓ loads, finishes and agrees with runTape at every tick  38319ms
+     ✓ 30 windows: continue, hold, agree per tick, and every held end is the model walk's run  4059ms
+ ✓ frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.slow.test.js (3 tests) 53830ms
+     ✓ the prune holds L40 laid to ≤ 700 engine searches (measured 571 at R-A5; prune removed: 2,931)  17729ms
+     ✓ L40 with every latch unlaid: the prune is a no-op — 0 skipped, the same searches as prune off  31682ms
+     ✓ L40's three presses are live and priced [[]] in their sub-regions (engine.ownEvent 0: True_ covers every point)  4417ms
+ ✓ frontend/modules/seedlingDemo/fidelityLights.slow.test.js (5 tests) 100541ms
+     ✓ lights-solve-sword (lightsSortiePortfolio OFF): the solver's tape equals the recorded one, key for key  26226ms
+     ✓ lights-solve-spear-on (lightsSortiePortfolio OFF): the solver's tape equals the recorded one, key for key  28935ms
+     ✓ lights-solve-spear (spearGameTest OFF) (lightsSortiePortfolio OFF): the solver's tape equals the recorded one, key for key  17263ms
+     ✓ lights-solve-spear-portfolio: the solver's tape equals the recorded one, key for key  13877ms
+     ✓ lights-solve-sword: the solver's tape equals the recorded one, key for key  14237ms
+ ✓ frontend/modules/seedlingDemo/seedlingGenBiomes.slow.test.js (27 tests) 19559ms
+     ✓ room pre-sword 1  522ms
+     ✓ room post-sword 1  527ms
+     ✓ room post-sword 2  615ms
+     ✓ room post-shield 1  479ms
+     ✓ room post-shield 2  1737ms
+     ✓ room post-swim 1  361ms
+     ✓ room post-feather 1  351ms
+     ✓ room post-feather 2  919ms
+     ✓ post-fire seed 1  1006ms
+     ✓ post-fire seed 2  3266ms
+     ✓ post-fire seed 3  2435ms
+     ✓ post-spear seed 1  437ms
+     ✓ post-spear seed 2  679ms
+     ✓ post-spear seed 3  711ms
+     ✓ post-dark-suit seed 1  405ms
+     ✓ post-dark-suit seed 2  689ms
+     ✓ post-dark-suit seed 3  751ms
+     ✓ endgame seed 1  863ms
+     ✓ endgame seed 2  1085ms
+     ✓ endgame seed 3  716ms
+ ✓ frontend/modules/seedlingDemo/fidelityL32ArenaPrefix.slow.test.js (5 tests) 35094ms
+     ✓ leg 349, the 'dashless' pass: solves through the kill and the burn, and lands on L30  8600ms
+     ✓ leg 349, the 'full' pass: solves through the kill and the burn, and lands on L30  8626ms
+     ✓ leg 350, the 'dashless' pass: solves through the kill and the burn, and lands on L30  8433ms
+     ✓ leg 350, the 'full' pass: solves through the kill and the burn, and lands on L30  9431ms
+ ✓ frontend/modules/seedlingDemo/strategySwitchApproach.slow.test.js (1 test) 21856ms
+     ✓ TURRET_APPROACH ON + disable:[kill] refuses STRATEGY_DISABLED at weigh:approachKillForCorpse, approaching nothing  21854ms
+ ✓ frontend/modules/omsiSubstrateWrapper/omsiTestPresetProducers.slow.test.js (4 tests) 1100ms
+     ✓ generate-omsi-randomized-test-preset.mjs  318ms
+ ✓ frontend/modules/seedlingDemo/hammerEscapeGenerated.slow.test.js (1 test) 96624ms
+     ✓ ⛓⛓ empty post-sword seed 30 generates a certified level with the escape ON (it aborted on a preview's drown)  96623ms
+ ✓ frontend/modules/seedlingDemo/hammerDashShape.slow.test.js (1 test) 64946ms
+     ✓ ON, sweep request 392:0 solved whole ships the same ticks for less work  64944ms
+ ✓ frontend/modules/seedlingDemo/jsRuntimeSolverForkRun.slow.test.js (1 test) 3024ms
+     ✓ solveFromTape (dashless) plans L42's part through `bait`  3022ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js > seedling_playthrough_maze — every region certified against the atlas at every subset > native engine, every region
+AssertionError: expected [ …(104) ] to deeply equal [ …(104) ]
+
+- Expected
++ Received
+
+@@ -23,11 +23,11 @@
+    "level_24 @ L24 flag 0: burnabletree@32,128 cleared (landing 3,8) | 2/4",
+    "level_24 @ L24 flag 0: burnabletree@32,128 cleared (landing 3,8) | 1/4 [own event]",
+    "level_24 → level_12__r40c4 (landing 3,8) | 2/4",
+    "level_24 → level_23 (landing 3,8) | 2/4",
+    "level_24 @ L24 flag 0: burnabletree@32,128 cleared (landing 6,5) | 1/4 [own event]",
+-   "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (landing 6,7) | 8/16 [own event]",
++   "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (landing 6,7) | 16/32 [own event]",
+    "level_38__r0c9 @ L39 flag 8: wandlock@144,592 cleared (landing 9,1) | 8/16",
+    "level_38__r0c9 @ L39 flag 8: wandlock@144,592 cleared (landing 9,1) | 8/16 [own event]",
+    "level_38__r0c9 → level_39__r25c9 (landing 9,1) | 8/16",
+    "level_40__r0c53 @ L40 flag 7: wandlock@208,128 cleared (landing 53,1) | 192/512 [own event]",
+    "level_48__r7c0 → level_53__r2c2 (landing 1,7) | 6/16",
+
+ ❯ frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js:142:133
+    140|         // struck by Fire from their flame stances), doubling those ro…
+    141|         // L12's entry pricing reads L0's landing rocks (`arrivalBlock…
+    142|         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k…
+       |                                                                                                                                     ^
+    143|             'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 29/96',
+    144|             'level_0__r6c5 → level_1 (landing 5,7) | 45/96',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 23 passed (24)
+      Tests  1 failed | 268 passed (269)
+   Start at  06:51:30
+   Duration  1405.01s (transform 5.87s, setup 1.44s, import 49.12s, tests 1351.77s, environment 3ms)
+
