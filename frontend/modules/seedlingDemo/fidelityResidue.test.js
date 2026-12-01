@@ -53,6 +53,9 @@ import { join } from 'node:path';
 
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging } from './tapeRunner.js';
+// ⛓ P2: these rows read p4g GAME witnesses (and stagings measured on p4g), so the model is asked as p4g BY NAME
+// (the default is p4h since P2, whose `bossdraws` move the boss RNG). `P4G_CAPABILITIES` at every construction below.
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import { arrivalStaging } from './fidelityArrival.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
 import { solveSegment, SolverRefusal } from './solverBot.js';
@@ -72,9 +75,9 @@ const DOORS = Object.freeze({ L26: { x: 0, y: 96 }, L25: { x: 96, y: 0 } });
 function solve(arrival, goals) {
     const boot = ARRIVALS[arrival];
     const staging = arrivalStaging(boot, { items: ['hasFire'] });
-    const run = createRunForStaging(staging, SRC);
+    const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
     try {
-        const out = solveSegment({ run, goals, name: 'residue', boot, forkRun: () => createRunForStaging(staging, SRC) });
+        const out = solveSegment({ run, goals, name: 'residue', boot, forkRun: () => createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES }) });
         const rec = (k) => (out.records ?? []).find((r) => r.goal === k) ?? null;
         return { run, out, refusal: null, cut: rec('clear-tag'), exit: rec('reach-exit') };
     } catch (e) {
@@ -132,8 +135,8 @@ describe('fidelity RESIDUE D-A — Fire alone: the cut, then the way out (L28)',
         const run = (items) => {
             const boot = ARRIVALS.L26;
             const staging = arrivalStaging(boot, { items });
-            return solveSegment({ run: createRunForStaging(staging, SRC), goals: cutThenExit('L25'), name: 'residue',
-                boot, forkRun: () => createRunForStaging(staging, SRC) });
+            return solveSegment({ run: createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES }), goals: cutThenExit('L25'), name: 'residue',
+                boot, forkRun: () => createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES }) });
         };
         const off = OFF(() => run(['hasSword']));
         const on = ON(() => run(['hasSword']));
@@ -184,10 +187,10 @@ const doorStaging = (seed) => stagingFromTape(parseTape(JSON.stringify({ ...DOOR
 function solve57(seed, { hitless, drown, goals = [L57_FIGHT, L57_MOUTH] }) {
     return withContactFidelity({ tentacleHitlessFirst: hitless, whirlpoolDrown: drown }, () => {
         const staging = doorStaging(seed);
-        const run = createRunForStaging(staging, SRC);
+        const run = createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES });
         try {
             const out = solveSegment({ run, goals, name: `residue-s${seed}`, boot: staging.boot,
-                forkRun: () => createRunForStaging(staging, SRC) });
+                forkRun: () => createRunForStaging(staging, SRC, { capabilities: P4G_CAPABILITIES }) });
             return { run, out, error: null };
         } catch (e) {
             return { run, out: null, error: e };
@@ -266,7 +269,7 @@ describe('fidelity RESIDUE D-B — the game witness (p4g): a walk into a live wh
         let deaths = [];
         withContactFidelity({ whirlpoolDrown: drown }, () => {
             let run = null;
-            const st = createTapeStepper(parseTape(JSON.stringify(w.tape)), { levelSource: SRC,
+            const st = createTapeStepper(parseTape(JSON.stringify(w.tape)), { levelSource: SRC, capabilities: P4G_CAPABILITIES,
                 onTick: (t, s, h, rn) => { run = rn; } });
             try {
                 for (let r = st.next(); !r.done; r = st.next()) {

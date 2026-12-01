@@ -76,7 +76,7 @@ async function main() {
     const only = arg('only')?.split(',') ?? null;
     const RECORD = process.argv.includes('--record');
     takeBoxLockOrExit({ name: 'probe-seedling-skin-swing.mjs', kind: 'browser' });
-    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     const PAGE_URL = `http://localhost:${process.env.SEEDLING_PORT || '8000'}`
         + `/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
     let failures = 0;
