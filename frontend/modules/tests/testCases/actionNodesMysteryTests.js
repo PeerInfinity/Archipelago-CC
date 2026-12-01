@@ -37,7 +37,7 @@ import panelManager from '../../../app/core/panelManager.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getActionNodesRuntime } from '../../actionNodes/actionNodesRuntime.js';
-import { HISTORY_STORAGE_PREFIX } from '../../actionNodes/historyStore.js';
+import { HISTORY_STORAGE_PREFIXES } from '../../actionNodes/historyStore.js';
 import { BOT_SOLVE_PACE_SETTING, DEFAULT_PAGE_URL, PAGE_URL_SETTING } from '../../mysteryArchipelago/mysteryPage.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
@@ -78,7 +78,7 @@ const pageSolveStatus = () => centralRegistry.getPublicFunction?.('actionNodes',
 const clearHistory = (graphId) => {
     try {
         for (const key of Object.keys(localStorage)) {
-            if (key.startsWith(HISTORY_STORAGE_PREFIX) && key.includes(graphId)) localStorage.removeItem(key);
+            if (HISTORY_STORAGE_PREFIXES.some((p) => key.startsWith(p)) && key.includes(graphId)) localStorage.removeItem(key);
         }
     } catch { /* no storage */ }
 };

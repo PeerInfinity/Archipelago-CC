@@ -44,6 +44,10 @@
  * ⛓ COMPLETED BEFORE (AN-TIME-2, ⚖ Robert's Q6, minimal form). Each node performed at least once is kept with the loop
  *   it was FIRST performed in (`completedLoops`, node id → loop number; loop 1 is the load's). The card's marker and
  *   the panel show it for a node first performed in an EARLIER loop. Kept per world through `env.historyStore`.
+ * ⛓ WHAT LED TO IT (AN-TIME-3, ⚖ Robert 2026-11-25, "the next step up"). The runtime logs each loop's steps as they
+ *   HAPPEN (a performance, a wait; inside or outside Loop mode; never the queue's plan), and each node keeps where it
+ *   was FIRST and most RECENTLY completed (`loopRecord.js`: a reference into a loop's log; the prefix up to it is what
+ *   led to it). `loopRecordOf(nodeId)` reads it; it is saved with the set (v2 key; a v1 save still loads).
  *
  * The node data come from the compiled world: `action_nodes[p]` (the block) and each node's `playable_payload`.
  * The model has the shape `actionModel.buildActionModel` returns, so its pure rules (`whyNot`, `isReached`,
@@ -58,6 +62,7 @@ import { nodeStates, viewStateOf } from './nodeStates.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
 import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
+import { emptyLoopRecords, appendStep, recordCompletion, recordOf, prune, parseLoopRecords } from './loopRecord.js';
 import { WAIT_ACTION, waitUnitsOf } from '../shared/procgen/loopCustomActions.js';
 
 /** The pool's name when the world names none (design §4). */
@@ -232,6 +237,7 @@ export class ActionNodesRuntime {
         this.known = new Set();
         this.loopNumber = 1;
         this.completedLoops = new Map();
+        this.loopRecords = emptyLoopRecords();
         this.historyKey = null;
         if (hadWorld) {
             try { this.env.ledger?.()?.clear(); } catch { /* ignore */ }
@@ -336,8 +342,19 @@ export class ActionNodesRuntime {
         return n !== undefined && n < this.loopNumber ? n : null;
     }
 
+    /**
+     * What led to node `nodeId`'s completions (AN-TIME-3): `{first, latest, firstLoop, latestLoop}`, each prefix
+     * `{loop, steps, omitted}` (`loopRecord.prefixOf`); `latest` null when it is `first`'s loop; a prefix null when its
+     * steps were not recorded (a v1 save). Null when the node was never completed.
+     */
+    loopRecordOf(nodeId) {
+        if (!this.model) return null;
+        return recordOf(this.loopRecords, nodeId);
+    }
+
     _loadHistory() {
         this.completedLoops = new Map();
+        this.loopRecords = emptyLoopRecords();
         this.loopNumber = 1;
         if (!this.historyKey) return;
         let saved = null;
@@ -347,6 +364,8 @@ export class ActionNodesRuntime {
         for (const [id, n] of Object.entries(saved.completed ?? {})) {
             if (known.has(id) && Number.isInteger(n) && n > 0) this.completedLoops.set(id, n);
         }
+        // v2 (AN-TIME-3): what led to each completion. A v1 save has none: its set survives with no records.
+        this.loopRecords = parseLoopRecords(saved, known);
         // A reload starts a loop: after the saved one when something was done in it, else that same number.
         if (Number.isInteger(saved.loop) && saved.loop > 0) this.loopNumber = saved.loop + (saved.progressed ? 1 : 0);
     }
@@ -354,9 +373,11 @@ export class ActionNodesRuntime {
     _saveHistory() {
         if (!this.historyKey || !this.env.historyStore?.save) return;
         try {
+            prune(this.loopRecords, this.loopNumber);
             this.env.historyStore.save(this.historyKey, {
-                version: 1, loop: this.loopNumber, progressed: this._progressed(),
+                version: 2, loop: this.loopNumber, progressed: this._progressed(),
                 completed: Object.fromEntries(this.completedLoops),
+                records: this.loopRecords.records, logs: this.loopRecords.logs,
             });
         } catch (e) {
             this._log('warn', `[actionNodes] the history could not be saved: ${e?.message ?? e}`);
@@ -692,12 +713,21 @@ export class ActionNodesRuntime {
         // ⛓ The clock: the wait (outside Loop mode only: in Loop mode a `wait` entry ran first) plus the price paid.
         const firstThisLoop = !this._progressed();
         const wait = waitOf(this.model, this.liveState(), i);
-        this.clock += wait + this._livePrice(i);
+        // AN-TIME-3: the log — a wait paid here (outside Loop mode) is its own step, then the act.
+        if (wait > 0) appendStep(this.loopRecords, this.loopNumber, { wait, start: this.clock, end: this.clock + wait });
+        const start = this.clock + wait;
+        this.clock = start + this._livePrice(i);
         this.counts[i] += 1;
         const firstEver = !this.completedLoops.has(nodeId);
         if (firstEver) this.completedLoops.set(nodeId, this.loopNumber);
-        if (firstEver || firstThisLoop) this._saveHistory();
         const learned = this._learn(node);
+        const willSend = !!node.location && !this.sentChecks.has(node.location) && !this.checked.has(node.location);
+        const step = { node: nodeId, start, end: this.clock };
+        if (willSend) step.check = node.location;
+        if (learned.length) step.learned = learned;
+        const idx = appendStep(this.loopRecords, this.loopNumber, step);
+        const recordMoved = recordCompletion(this.loopRecords, nodeId, this.loopNumber, idx, step);
+        if (firstEver || firstThisLoop || recordMoved) this._saveHistory();
         if (node.addMana > 0) this.env.gainMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: node.addMana });
         const cleared = this.counts[i] >= node.limit;
         const forward = node.exits.filter((e) => !e.reverse);
@@ -745,7 +775,9 @@ export class ActionNodesRuntime {
     onWaitCompleted(units) {
         if (!this.model) return;
         const first = !this._progressed();
-        this.clock += Math.max(0, Number(units) || 0);
+        const n = Math.max(0, Number(units) || 0);
+        if (n > 0) appendStep(this.loopRecords, this.loopNumber, { wait: n, start: this.clock, end: this.clock + n });
+        this.clock += n;
         if (first) this._saveHistory();
         this._changed('wait');
     }
