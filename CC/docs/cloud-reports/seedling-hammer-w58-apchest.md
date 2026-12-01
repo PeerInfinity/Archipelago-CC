@@ -248,3 +248,105 @@ This slice changes only what the bot does after the open.
 - **W58's STOP (Cover/APChest same-frame order) is unchanged.** It is the model's. The executor reads whatever tick the
   model opens on.
 - **Follow-ups:** none received from `seedling-hammer-phase-planning-20` during this session.
+
+## Follow-up: the proximity hazard (planner follow-up 1, followed)
+
+I followed `seedling-hammer-phase-planning-20`'s follow-up 1 within the brief: the fourth AP-chest seam, END survey
+steps 18, 48, 214 and 230, which went SOLVED→REFUSED against chest A alone.
+
+- **Reproduction.** I used a minimal p4h staging: L36 `chest@64,48`, booted at (72,96), with goal `collect-placement`
+  at (64,48).
+  - At `dfdbced7` it refuses `stance: the re-planned corridor failed too — … stance waypoint 1 (72,66): the route
+    entered a proximity-hazard — chest at (64,48) in level 36 — at (71.82,67.18)`. This is the planner's step-18 text.
+  - My boots for L12, L63 and L98 hit unrelated geometry (stance re-entry, a planttorch, a chaser), so those three are
+    not reproduced here. Only the survey's own stagings reproduce them.
+- **Why the stance walk is not consented. The premise was partly wrong.** A vanilla chest goal is NOT consented
+  either.
+  - The vanilla chest under the same boot refuses with the identical text.
+  - The stance (`chestStanceBand`, y 66–67) sits inside the chest's `line-below` volume
+    ([x, x+16) × [y, y+18)). `senseContacts` exempts nothing for the goal chest.
+  - L11/L25 pass only because their straight approach arrives within the drive's tolerance on the tick the box
+    first overlaps the rect. Replayed at L11, the box is in the rect at t17 (y 67.05) and t18, and opens at t19,
+    with no refusal.
+  - L36's re-planned approach is still 1.18 px out at its first overlap, so the volume check fires.
+- **Fix (`solverBot.js`, data-guarded).**
+  - New `apChestOwnVolumeKey(chest)` returns `proximity-hazard:chest@x,y` for an `apChest: true` row, and null
+    otherwise.
+  - The `collect-placement` path adds that one key to the segment's `exemptions` immediately before the stance walk.
+    `exemptions` is the set the walk already merges; `contactsOverride` would also have dropped the segment's
+    exemptions and changed the `sameWalk` rule.
+  - Reason: the volume's priced effects (SealPiece freeze, seal-index RNG) do not exist for an APChest (`AP_CHEST`).
+    Its open is the AP take the goal asks for.
+  - A vanilla chest's volume stays a hazard, and was measured unchanged.
+- **`levelWorld.js`'s hazard table** would be the broader fix: no `line-below` volume at all for an AP chest. That is
+  world data, so I did not edit it.
+  - Hand-over to fidelity: consider pricing an AP chest row with no proximity hazard, since it has neither effect.
+  - Until then, the solver consents only the goal's own chest. A non-goal AP chest on another walk's corridor is
+    still avoided.
+- **Rows (+3 in `hammerW58ApChest.test.js`, 11 in all):**
+  - The key row.
+  - L36 p4h SOLVED: 235 ticks, open on the approach at t229, `apTake` `{36,0}`, no SealPiece, 0 hits. RED at
+    `dfdbced7`'s `solverBot.js`: 1 failed / 10 passed.
+  - The vanilla control: L36 on the atlas still refuses on the volume, unchanged.
+- **OFF identity, re-measured:** acceptance md5 `391322d681b7aa0229d94b3f6906d024` at `e2403ea6b4`, and again with
+  `fcb1f1da` + `af71fd8f` cherry-picked.
+- Census `--check` is GREEN (375 rows), and `generate-procgen-reference --check` matches.
+
+## Follow-up 2: the three hammer-side CI reds (planner follow-up 2 + clarification, followed)
+
+`hammerFrontierDoorRoute.test.js` and the `strategySwitchTable` L38 row pass no `capabilities`, so they run the
+manifest default, which has been **p4h** since P2. Under p4h the delivered L12 and L38 chests are `Pickups/APChest`
+rows.
+
+**(a) "L12 Chest from (432,368)…": the fourth seam, then a p4g pin.**
+- At the base, on p4h, it refused on the proximity volume (the planner's step 48).
+- At head, on p4h, both arms SOLVE hitless:
+  - OFF: 2276 ticks, earned [10,4,2,9]. ON: 1749 ticks, earned [5,2,9]. ON is 527 shorter.
+  - OFF opens the shield lock (tag 10). ON skips it, with flood counts asked 2, moved 2.
+  - Every substantive assertion holds. Only `end ≈ (328,824)` fails (9.33 px): p4h ends at the chest stance,
+    y 833.3 and 833.7, while (328,824) is the p4g APItem's centre.
+
+**(b) "control … (32,864)": not hand-over #1 alone.**
+- At the base, on p4h, both arms refuse on #1 (the SealPiece wait, 917 ticks), and `counts.asked` is **already 1**
+  there.
+- At head, on p4h, both arms SOLVE: 547 ticks, md5 `b4641047…` identical OFF/ON, 0 hits. But `asked` is still 1
+  (moved 0).
+- So fidelity's reading (#1) is right for the refusal. The `asked: 1` is the p4h corridor to the AP chest's stance,
+  not a defect. The flood is asked and moves nothing.
+
+**Ruling applied to (a) and (b): the rows intend p4g.** They were measured with the delivered chest as p4g's overlap
+APItem, and their end point is its centre. `solveChest` now passes `capabilities: P4G_CAPABILITIES` (commit after
+`af71fd8f`). This is a **pin restatement with 0 values moved**: the file has 3/3 green and no expectation changed.
+The p4h values above are reported for the record.
+
+**(c) `strategySwitchTable.slow` "L38 with the DELIVERED apitem": a correct consequence of the fix, NOT re-pinned (the
+user decides).**
+- The survey CLI (`survey-seedling-route.mjs`) has no capabilities door, so this row cannot name p4g without editing
+  the survey (the JS arc's).
+- Step 50, `SEEDLING_STRATEGY_SWITCH=1 SEEDLING_AP_CHEST_ITEM=1`, measured with `--only=50`:
+
+| | base `612f6794` | head |
+|---|---|---|
+| control | REFUSED (#1: `chest@144,112 opened at tick 1 but its SealPiece was never collected`) | SOLVED, 323 ticks, 0 hits |
+| `--disable=hold` | REFUSED (#1, same text) | **SOLVED, 323 ticks, `disabled.hits = {}`** |
+
+**Why the hold-off arm no longer needs `hold`** (the solved tape replayed on p4h, event ticks):
+- The walk crosses `buttonroom@144,128` (earned {38,0} at t48), which latches group 2: `cover@208,224` opens at t58.
+- It walks to `buttonroom@208,224` ({38,3} at t145), which latches the chest's own `cover@144,112` (t167).
+- It returns to the chest stance. The AP chest opens at **t240** (`{38,1}` by `apitem@144,112`), and the run exits to
+  L37 at t323 with 0 hits.
+
+Both covers open through LATCHING ButtonRooms, so nothing needs a held press. The chest arm's cover handling never
+selects `hold`. This is `coverOverChest` → `pulse`, as its docblock says: a hold on the cover's button would shut it
+again when the walker leaves for the probe line. p4g's APItem path selected `hold` on `buttonroom@144,128`, and it
+hit at the gate with `hold` off. So the pinned REFUSED/hits>0 is a p4g fact.
+
+The new values (both arms SOLVED, 323 ticks, `hits.hold` absent/0) are a hammer pin move, so **the user decides**:
+re-pin for p4h, or add a capabilities door to the survey and name p4g.
+
+**Bounded run on fidelity's stacked baseline** (`fidelity-scratch/w58-repin` @`f6d491109f` + my four commits,
+cherry-picked, no conflicts): 16 files and **528/528 green**. The files are the §5 list plus `fidelityBobIframe` and
+`hammerFrontierDoorRoute`. The 10 base reds of §5 are gone there (fidelity's p4g naming).
+`strategySwitchTable.slow` L38 stays RED at head, as reported above.
+
+The census row at `fcb1f1da` and `noHistoryInMain` are left to the planner, as instructed.
