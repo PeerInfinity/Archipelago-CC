@@ -72,7 +72,7 @@ async function capabilitiesAfterApLoad(wasm, opts) {
 describe('the running wasm build\'s manifest capabilities reach the playback', () => {
     afterEach(() => { state.staticData = null; });
 
-    it('p4h: the surface carries the build\'s declared capabilities (apchest included), and getCapabilities sees them', async () => {
+    it('p4h (the default since P2): the surface carries the build\'s declared capabilities (apchest included), and getCapabilities sees them', async () => {
         const r = await capabilitiesAfterApLoad('seedling_bot_ap_p4h/game.html');
         expect(declared('seedling_bot_ap_p4h')).toContain('apchest');
         expect(r.before).toEqual([]);
@@ -80,7 +80,7 @@ describe('the running wasm build\'s manifest capabilities reach the playback', (
         expect(r.controller).toEqual(declared('seedling_bot_ap_p4h'));
     });
 
-    it('p4g (the default): its own declared list, which has no apchest', async () => {
+    it('p4g (the control, the default until P2): its own declared list, which has no apchest', async () => {
         const r = await capabilitiesAfterApLoad('seedling_bot_ap_p4g/game.html');
         expect(r.surface).toEqual(declared('seedling_bot_ap_p4g'));
         expect(r.controller).toEqual(declared('seedling_bot_ap_p4g'));

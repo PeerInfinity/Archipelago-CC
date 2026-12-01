@@ -32,6 +32,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { blockKeyOf, resolveQueueBlocks } from '../loops/blockIdentity.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateLoopPlannerOf } from './substrateLoopPlanner.js';
+import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
 
 export class PlaybackBotPanel {
@@ -283,6 +284,8 @@ export class PlaybackBotPanel {
             isLoopModeActive: () => !!centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.(),
             loopRunnerDeps: this._loopRunnerDeps(),
             timer: this._timerDeps(),
+            // ⛓ DISCOVERY — the discovery target source's reads (playbackBotUI._discoveryView): no placements.
+            discovery: this._discoveryDeps(),
             // ⛓ CONNECTED CHECKS — a connected check lands on the server's echo, not at the flush.
             isConnected: () => !!centralRegistry.getPublicFunction?.('client', 'isConnected')?.(),
         });
@@ -373,10 +376,61 @@ export class PlaybackBotPanel {
             // the loaded world is one of its regions; null for every other world.
             substrateLoopPlanner: () => substrateLoopPlannerOf(this._cachedRulesJson, this._cachedPlayerId ?? '1', substrateRegistry),
             getSnapshot: () => stateManager?.getLatestStateSnapshot?.() ?? null,
+            // AN-MYST-3: a loop run that ENDED as failed (a substrate's terminal `failed` plan), by name, for the rows.
+            onFailed: (plan) => eventBus.publish(LOOP_RUN_FAILED_EVENT, {
+                reason: plan?.reason ?? null, substrate: plan?.substrate ?? null, loops: this._bot?.getLoopRunner?.()?.getLoopCount?.() ?? null,
+                ...(plan?.pageFailure ? { pageFailure: { ...plan.pageFailure } } : {}),
+            }, 'playbackBot'),
             subscribe: (eventName, handler) => {
                 eventBus.subscribe(eventName, handler, 'playbackBot');
                 return () => eventBus.unsubscribe?.(eventName, handler, 'playbackBot');
             },
+        };
+    }
+
+    /**
+     * ⛓ DISCOVERY (slice bot-discovery-mode) — what the bot's discovery source reads: is discovery mode on, the
+     * discovery state, an access rule evaluated on the latest snapshot (the bot's own inventory), and the two
+     * settings that make entering a region reveal its contents. Kept live from the discovery module's events.
+     */
+    _discoveryDeps() {
+        let active = false;
+        const content = { autoDiscoverLocations: null, autoDiscoverExits: null };
+        const read = (key, assign) => settingsManager.getSetting?.(`moduleSettings.discovery.${key}`, null)
+            ?.then?.((v) => { assign(v); this._bot?.refresh?.(); })?.catch?.(() => {});
+        read('enableDiscoveryMode', (v) => { active = v === true; });
+        read('autoDiscoverLocations', (v) => { content.autoDiscoverLocations = typeof v === 'boolean' ? v : null; });
+        read('autoDiscoverExits', (v) => { content.autoDiscoverExits = typeof v === 'boolean' ? v : null; });
+        const onMode = (data) => {
+            if (typeof data?.active === 'boolean') active = data.active;
+            this._bot?.refresh?.();
+        };
+        const onSettings = (data) => {
+            const st = data?.settings;
+            if (st) {
+                if (typeof st.enableDiscoveryMode === 'boolean') active = st.enableDiscoveryMode;
+                if (typeof st.autoDiscoverLocations === 'boolean') content.autoDiscoverLocations = st.autoDiscoverLocations;
+                if (typeof st.autoDiscoverExits === 'boolean') content.autoDiscoverExits = st.autoDiscoverExits;
+            }
+            this._bot?.refresh?.();
+        };
+        eventBus.subscribe('discovery:modeChanged', onMode, 'playbackBot');
+        eventBus.subscribe('discovery:settingsChanged', onSettings, 'playbackBot');
+        this._sphereDataSubscriptions.push(() => {
+            eventBus.unsubscribe?.('discovery:modeChanged', onMode, 'playbackBot');
+            eventBus.unsubscribe?.('discovery:settingsChanged', onSettings, 'playbackBot');
+        });
+        return {
+            isActive: () => active,
+            state: () => discoveryStateSingleton,
+            ruleHolds: (rule) => {
+                const staticData = stateManager?.getStaticData?.();
+                const snapshot = stateManager?.getLatestStateSnapshot?.();
+                if (!staticData || !snapshot) return false;
+                return evaluateRule(rule, createSnapshotInterface(snapshot, staticData)) === true;
+            },
+            contentSettings: () => (content.autoDiscoverLocations === null && content.autoDiscoverExits === null
+                ? null : { ...content }),
         };
     }
 

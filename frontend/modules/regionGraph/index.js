@@ -7,6 +7,7 @@ import { NODE_LOOK_SCHEMA } from './nodeLook.js';
 import { DIRECTION_STRENGTH_SCHEMA, DIRECTION_SPACING_SCHEMA, DIRECTION_EXITS_SCHEMA } from './directionLayout.js';
 import { FLOOR_GROUPING_SCHEMA, FLOOR_GROUP_STRENGTH_SCHEMA } from './floorGroups.js';
 import { FLOOR_GAP_SCHEMA } from './floors.js';
+import { USE_GRID_POSITIONS_SCHEMA } from './autoLayout.js';
 import { makeRegionGraphCentreAction } from './regionGraphCentreAction.js';
 import {
   registerClickAction, unregisterClickAction, REGION_CLICKED, LOCATION_CLICKED, PANEL_ACTION_IDS,
@@ -172,6 +173,8 @@ export function register(registrationApi) {
       floorGrouping: { ...FLOOR_GROUPING_SCHEMA, enum: [...FLOOR_GROUPING_SCHEMA.enum] },
       floorGroupStrength: { ...FLOOR_GROUP_STRENGTH_SCHEMA },
       floorGap: { ...FLOOR_GAP_SCHEMA },
+      // ⛓ region-graph-defaults-autolayout: whether the automatic layout uses a generated world's grid positions.
+      useGridPositions: { ...USE_GRID_POSITIONS_SCHEMA },
     },
   });
 }

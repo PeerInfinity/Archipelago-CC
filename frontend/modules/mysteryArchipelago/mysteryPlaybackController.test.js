@@ -122,6 +122,11 @@ describe('the mystery playback controller: a question', () => {
         failed.controller.walkTo(Q2);
         failed.fire(STATUS, { question: 'q.b', state: 'failed', failed: 'no way on' });
         expect(failed.failures()[0].reason).toBe(`${FAILURES.PAGE_FAILED}: no way on`);
+        // AN-MYST-3: the page's own shape, `failed: {move, why}` (docs/case-format.md): the why is kept, by name.
+        const shaped = setup();
+        shaped.controller.walkTo(Q2);
+        shaped.fire(STATUS, { question: 'q.b', state: 'failed', failed: { move: null, why: 'no question q.b in this case' } });
+        expect(shaped.failures()[0].reason).toBe(`${FAILURES.PAGE_FAILED}: no question q.b in this case`);
         const stopped = setup();
         stopped.controller.walkTo(Q2);
         stopped.fire(STATUS, { question: 'q.b', state: 'stopped', locked: true });
@@ -216,5 +221,61 @@ describe('the mystery playback controller: exits and refusals', () => {
     it('has the whole controller surface', () => {
         const { controller } = setup();
         for (const m of ['play', 'stop', 'step', 'instant', 'reset', 'setRate', 'setInstant']) expect(() => controller[m]()).not.toThrow();
+    });
+});
+
+// ⛓ AN-MYST-2: `solveQuestion` — the same request by name, for a world whose case is not a `mystery` region (an
+// ActionNodes world's Case region). One walk slot with walkTo, one contract.
+describe('the mystery playback controller: solveQuestion (AN-MYST-2)', () => {
+    const req = (question, extra = {}) => {
+        const ends = [];
+        return { ends, request: { story: 's', question, location: `L ${question}`, regionId: 'Case', onEnd: (o) => ends.push(o), ...extra } };
+    };
+    it('asks the page with no region check (the player is in no case region), and the caller hears `done`', () => {
+        const env = setup({ here: 'Somewhere else', regions: [] });
+        const a = req('q.who');
+        expect(env.controller.solveQuestion(a.request)).toBe(true);
+        expect(env.asks()).toEqual([{ story: 's', question: 'q.who' }]);
+        expect(env.controller.inFlight()).toBe(true);
+        expect(env.controller.walking()).toBe('Case');
+        env.fire(STATUS, { story: 's', question: 'q.who', state: 'running' });
+        env.fire(STATUS, { story: 's', question: 'q.who', state: 'done' });
+        expect(a.ends).toEqual([{ question: 'q.who', state: 'done' }]);
+        expect(env.controller.inFlight()).toBe(false);
+    });
+    it('instant rides the request; a request with no story or question is refused with lastRefusal', () => {
+        const env = setup({ regions: [] });
+        expect(env.controller.solveQuestion({ question: 'q.who' })).toBe(false);
+        expect(env.controller.lastRefusal).toBe(REFUSALS.NO_QUESTION);
+        env.controller.solveQuestion(req('q.who', { instant: true }).request);
+        expect(env.asks()).toEqual([{ story: 's', question: 'q.who', instant: true }]);
+    });
+    it('shares the ONE walk slot: a second request waits as `next`, the latest wins, and the one it replaced is told', () => {
+        const env = setup();
+        expect(env.controller.walkTo(Q2)).toBe(true);
+        const b = req('q.x');
+        const c = req('q.y');
+        env.controller.solveQuestion(b.request);
+        env.controller.solveQuestion(c.request);
+        expect(b.ends).toEqual([{ question: 'q.x', state: 'replaced' }]);
+        expect(env.asks()).toHaveLength(1);
+        env.fire(STATUS, { story: 's', question: 'q.b', state: 'done' });
+        expect(env.asks().at(-1)).toEqual({ story: 's', question: 'q.y' });
+        env.fire(STATUS, { story: 's', question: 'q.y', state: 'done' });
+        expect(c.ends).toEqual([{ question: 'q.y', state: 'done' }]);
+    });
+    it('a failure names its reason to the caller AND the bot; stop() tells the page and the caller', () => {
+        const env = setup({ regions: [] });
+        const a = req('q.who');
+        env.controller.solveQuestion(a.request);
+        env.tick(TIMINGS.answerMs);
+        env.tick(TIMINGS.pageMs);
+        expect(a.ends).toEqual([{ question: 'q.who', state: 'failed', reason: FAILURES.NO_ANSWER }]);
+        expect(env.failures().at(-1)).toMatchObject({ reason: FAILURES.NO_ANSWER, target: { kind: 'location', name: 'L q.who' } });
+        const b = req('q.who');
+        env.controller.solveQuestion(b.request);
+        env.controller.stop();
+        expect(b.ends).toEqual([{ question: 'q.who', state: 'stopped' }]);
+        expect(env.asks().at(-1)).toEqual({ story: 's', question: 'q.who', stop: true });
     });
 });

@@ -278,14 +278,14 @@ describe('⛓ nested: the readers', () => {
 });
 
 describe('⛓ the setting', () => {
-    it('is registered with the schema default `separate`, and the panel reads it with NO call-site default', async () => {
+    it('is registered with the schema default `merged` (⚖ 2026-11-30T02:26:21.441Z), and the panel reads it with NO call-site default', async () => {
         const index = await vi.importActual('./index.js');
         const api = { registerPublicFunction() {}, registerSettingsSchema: (s) => registeredSchemas.push(s),
             registerEventHandler() {}, registerDispatcherReceiver() {}, registerPanelComponent() {} };
         index.register(new Proxy(api, { get: (t, k) => t[k] ?? (() => {}) }));
         const schema = registeredSchemas.find((s) => s.properties?.subRegionView)?.properties.subRegionView;
         expect(schema).toBeTruthy();
-        expect(schema.default).toBe('separate');
+        expect(schema.default).toBe('merged');
         expect(schema.default).toBe(groupsMod.SUB_REGION_VIEW_SCHEMA.default);
         expect(schema.enum).toEqual(['separate', 'nested', 'merged', 'collapsible']);
 
@@ -299,6 +299,9 @@ describe('⛓ the setting', () => {
         settings.getSetting = real;
         const call = seen.find(([k]) => k === groupsMod.SUB_REGION_VIEW_KEY);
         expect(call).toEqual([groupsMod.SUB_REGION_VIEW_KEY]);
+        expect(fake.subRegionView).toBe('merged');
+        settingsStore.set(groupsMod.SUB_REGION_VIEW_KEY, 'separate');
+        await RegionGraphUI.prototype.loadDisplaySettings.call(fake);
         expect(fake.subRegionView).toBe('separate');
         settingsStore.set(groupsMod.SUB_REGION_VIEW_KEY, 'nested');
         await RegionGraphUI.prototype.loadDisplaySettings.call(fake);
@@ -311,6 +314,6 @@ describe('⛓ the setting', () => {
         expect(fake.subRegionView).toBe('collapsible');
         settingsStore.set(groupsMod.SUB_REGION_VIEW_KEY, 'no-such-view'); // a value this build does not draw
         await RegionGraphUI.prototype.loadDisplaySettings.call(fake);
-        expect(fake.subRegionView).toBe('separate');
+        expect(fake.subRegionView).toBe('merged');
     });
 });

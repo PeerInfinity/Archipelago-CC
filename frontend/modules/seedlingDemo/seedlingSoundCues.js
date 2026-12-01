@@ -82,7 +82,7 @@ export function posOfId(id) {
     return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
 }
 
-/** The responder tags whose `activate(true)` plays "Lock" (`Lock.as:59`, `RockLock.as:44`, `BossLock.as:53` and their subclasses). */
+/** The responder tags whose `activate(true)` plays "Lock" (`Lock.as:62`, `RockLock.as:47`, `BossLock.as:64` and their subclasses). */
 export const LOCK_TAGS = Object.freeze(['lock', 'shieldlock', 'rocklock', 'bosslock', 'wandlock', 'firewandlock', 'magicallock']);
 
 /**
@@ -108,10 +108,11 @@ export const SOUND_CALL_SITES = Object.freeze({
     'Player.as:1388': cued('Hurt', '`playerHits` (its own `t`)'),
     // ── doors, chests, the room's puzzlements ──────────────────────────
     'Teleporter.as:109': cued('Room', 'a new `transitions` row; the index from the door (`world.teleporters`) the player box overlapped the tick before, its kind from the level record: stairs 1/2, a shown teleporter 3, else 0'),
-    'Chest.as:74': cued('Chest', '`chestOpens` (its own `t`)'),
-    'Puzzlements/Lock.as:59': cued('Lock', '`activatorsNow` responder of a lock tag: `held` leaves 0 or `open` turns true (dist)'),
-    'Puzzlements/RockLock.as:44': cued('Lock', 'as Lock.as:59'),
-    'Puzzlements/BossLock.as:53': cued('Lock', 'as Lock.as:59'),
+    'Chest.as:77': cued('Chest', '`chestOpens` (its own `t`)'),
+    'Pickups/APChest.as:86': remaining('Chest', 'an AP location in a vanilla chest opening from below is p4h\'s `apchest` (since vendor 169247c4c4); the JS runtime models p4g by name (P2 pin), which has no APChest, so no read sees it — an INTERIM until the JS runtime moves to p4h'),
+    'Puzzlements/Lock.as:62': cued('Lock', '`activatorsNow` responder of a lock tag: `held` leaves 0 or `open` turns true (dist)'),
+    'Puzzlements/RockLock.as:47': cued('Lock', 'as Lock.as:62'),
+    'Puzzlements/BossLock.as:64': cued('Lock', 'as Lock.as:62'),
     'Puzzlements/MagicalLock.as:66': cued('Lock', '`magicalLocksOpened` (dist from its id)'),
     'Puzzlements/Button.as:44': cued('Switch', '`activatorsNow` presser `button`: `down` changes (dist)'),
     'Puzzlements/ButtonRoom.as:72': cued('Switch', '`activatorsNow` presser `buttonroom`: `down` turns true'),
@@ -142,8 +143,8 @@ export const SOUND_CALL_SITES = Object.freeze({
     'Enemies/Drill.as:108': cued('Drill', 'as Drill.as:102, the hop\'s y'),
     'Enemies/Grenade.as:135': cued('Explosion', '`owlGrenadeEvents` `exploded` (its x, y) and `placedGrenadeEvents` `blast` (the `placedGrenades` body; else its id): dist 120'),
     'Enemies/Tentacle.as:105': cued('Tentacle', 'a `tentacleBeastFight` tentacle\'s `anim` turns `hitting` (the "hit" animation\'s end plays it) (dist)'),
-    'Enemies/TentacleBeast.as:86': cued('Boss Die', '`tentacleBeastEvents` `wake`: index 3, vol 0.2'),
-    'Enemies/TentacleBeast.as:96': cued('Boss Die', '`tentacleBeastEvents` `dying`: index 4, vol 0.2'),
+    'Enemies/TentacleBeast.as:88': cued('Boss Die', '`tentacleBeastEvents` `wake`: index 3, vol 0.2'),
+    'Enemies/TentacleBeast.as:98': cued('Boss Die', '`tentacleBeastEvents` `dying`: index 4, vol 0.2'),
     'Enemies/LavaBoss.as:220': cued('Lava', '`lavaBossFight` boss `anim` turns `smashback` (the smash\'s `endAnim`): index 0'),
     'Enemies/LavaBoss.as:247': cued('Lava', '`lavaBossFight` boss `anim` turns `sweepback` (the sweep\'s `endAnim`): index 1'),
     'Enemies/Bulb.as:61': cued('Lava', '`bulbEvents` `drop`: index 2'),
@@ -403,7 +404,7 @@ export function stepSoundCues(prev, view, tick, { lengthFrames = () => 1 } = {})
     }
 
     // ── the room ──
-    for (let i = 0; i < fresh(view.chestOpens, p.lens.chestOpens).length; i += 1) cue('Chest.as:74', 'Chest');
+    for (let i = 0; i < fresh(view.chestOpens, p.lens.chestOpens).length; i += 1) cue('Chest.as:77', 'Chest');
     for (let i = 0; i < fresh(view.rocksBroken, p.lens.rocksBroken).length; i += 1) cue('Puzzlements/BreakableRock.as:62', 'Rock', 1);
     for (let i = 0; i < fresh(view.treeBurns, p.lens.treeBurns).length; i += 1) cue('Scenery/BurnableTree.as:33', 'Burn', 0);
     for (const v of fresh(view.arrowVolleys, p.lens.arrowVolleys)) {
@@ -454,7 +455,7 @@ export function stepSoundCues(prev, view, tick, { lengthFrames = () => 1 } = {})
         if (!was || !LOCK_TAGS.includes(r.tag) || r.tag === 'magicallock') continue;
         if ((was.held === 0 && r.held > 0 && !was.open) || (!was.open && r.open && was.held === 0)) {
             const pos = posOfId(r.id);
-            if (pos) dist('Puzzlements/Lock.as:59', 'Lock', -1, pos.x, pos.y);
+            if (pos) dist('Puzzlements/Lock.as:62', 'Lock', -1, pos.x, pos.y);
         }
     }
     for (const b of view.pressers) {
@@ -594,8 +595,8 @@ function stepBossCues(p, view, state, { cue, dist }) {
     const tentWas = byId(was.tentacles);
     const tentNow = byId(b.tentacles);
     for (const r of fresh('tentacleBeastEvents')) {
-        if (r.kind === 'wake') cue('Enemies/TentacleBeast.as:86', 'Boss Die', 3, 0.2);
-        else if (r.kind === 'dying') cue('Enemies/TentacleBeast.as:96', 'Boss Die', 4, 0.2);
+        if (r.kind === 'wake') cue('Enemies/TentacleBeast.as:88', 'Boss Die', 3, 0.2);
+        else if (r.kind === 'dying') cue('Enemies/TentacleBeast.as:98', 'Boss Die', 4, 0.2);
         else if (r.kind === 'tentacle-hit' && r.landed) {
             const t = tentNow.get(r.id) ?? tentWas.get(r.id);
             if (t) dist(r.killed ? 'Enemies/Enemy.as:160' : 'Enemies/Enemy.as:165', r.killed ? 'Enemy Die' : 'Enemy Hit', 0, t.x, t.y);

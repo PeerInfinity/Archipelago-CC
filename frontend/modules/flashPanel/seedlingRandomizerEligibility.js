@@ -174,7 +174,7 @@ export const SO_SAVE_CAPABILITY = 'sosave';
 
 /**
  * ⛓ THE p4h WORDS (built by rules-p4h-rc1 on Seedling `p4h-as3` @ 169247c4c4; declared by slice seedling-p4h-beside,
- * 2026-11-22, with the build pinned as a non-default `candidate`). One line each: what a build declaring it does.
+ * 2026-11-22, with the build pinned as a non-default `candidate`; the default since P2, 2026-11-29). One line each: what a build declaring it does.
  *
  * - `secondaries`: the build reads a tape_version 13 `secondaries: [{t, slot}]` (the secondary-item presses, by tick;
  *   `tapeFormat.js` holds the mirror). A build without it refuses tape_version 13.

@@ -44,8 +44,11 @@ relative to its root.
 
 ## Where session records live
 
-The Claude Code sessions' plans are in [`CC/docs/plans/`](CC/docs/plans/README.md), and the reports of cloud sessions
-are in `CC/docs/cloud-reports/`.
+The Claude Code sessions' plans are in [`CC/docs/plans/`](CC/docs/plans/README.md). The reports of cloud sessions
+are in the history repo, [`PeerInfinity/Archipelago-CC-history`](https://github.com/PeerInfinity/Archipelago-CC-history),
+at the same relative paths they had here (`CC/docs/cloud-reports/<slice>.md`); see
+[`CC/docs/cloud-reports/README.md`](CC/docs/cloud-reports/README.md) for how a report gets there. Keep a clone of it at
+`~/CC/Archipelago-CC-history` if you harvest cloud reports.
 
 ## Dependency notes
 

@@ -1,7 +1,6 @@
 // The mystery page's bridge for an ActionNodes world (AN-MYST-1), against the committed The Same Monday preset's own
-// slot_data: the papers held from the received items, `loop` from the world's loop runtime, and the goal ⚑ PENDING
-// (superseded by Robert's 2026-11-26 ruling: page questions are the locations, q.who the goal; the world-side goal
-// is AN-MYST-2) — until then a questionSolved checks nothing and is answered with nothing.
+// slot_data: the papers held from the received items, `loop` from the world's loop runtime, and (AN-MYST-2, ⚖ Robert
+// 2026-11-26 Q1 "Page questions only") the goal: the page's questionSolved checks the goal question's location.
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -79,19 +78,36 @@ describe('The Same Monday as a mystery world (its committed slot_data)', () => {
     expect(LOOP_NUMBER_EVENTS).toContain(ACTION_NODES_STATE_EVENT);
   });
 
-  it('⚑ PENDING goal: questionSolved → no dispatch, no state; the goal node checks the goal, and `solved` still lacks it', () => {
+  it('⛓ AN-MYST-2: the page\'s questionSolved checks the goal question\'s location (reportedByGame), and `solved` then lists it', () => {
     const env = setup();
     env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: block.story, version: block.version });
-    const before = env.published.length;
+    expect(block.locations).toEqual({ [goalLocation]: block.goal });
     env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, { story: block.story, questionId: block.goal });
-    expect(env.dispatched).toEqual([]);
-    expect(env.published.length).toBe(before); // zero mystery:state (nor anything else) in reply: no echo loop
-    expect(env.snapshot.checkedLocations).not.toContain(goalLocation);
-    // Performing the goal node checks its location (the runtime's own check); the page is told nothing about it.
+    expect(env.dispatched).toHaveLength(1);
+    expect(env.dispatched[0]).toMatchObject({ event: 'user:locationCheck', payload: { locationName: goalLocation, reportedByGame: true } });
+    // The check lands: the next state lists the question as solved, so the page stops re-sending it.
     env.snapshot = { ...env.snapshot, checkedLocations: [goalLocation] };
     env.fire('stateManager:snapshotUpdated');
-    expect(env.states().at(-1).solved).toEqual([]);
-    expect(env.states().at(-1).solved).not.toContain(block.goal);
+    expect(env.states().at(-1).solved).toEqual([block.goal]);
+  });
+
+  it('a question of another story checks nothing', () => {
+    const env = setup();
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: block.story, version: block.version });
+    env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, { story: 'another-story', questionId: block.goal });
+    expect(env.dispatched).toEqual([]);
+  });
+
+  it('the case is the slot\'s, so no state carries `lock` or `inOffice`: the page is never locked in an ActionNodes world', () => {
+    const env = setup();
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: block.story, version: block.version });
+    env.snapshot = { inventory: { [Object.keys(block.items)[0]]: 1 }, checkedLocations: [] };
+    env.fire('stateManager:snapshotUpdated');
+    expect(env.states().length).toBeGreaterThan(1);
+    for (const st of env.states()) {
+      expect(st).not.toHaveProperty('lock');
+      expect(st).not.toHaveProperty('inOffice');
+    }
   });
 });
 

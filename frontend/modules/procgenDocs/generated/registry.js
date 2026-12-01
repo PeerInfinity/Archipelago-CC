@@ -6040,9 +6040,10 @@ export const REGISTRY = frz({
                 {
                     "id": "action_nodes",
                     "present": true,
-                    "short": "{planLoop}",
+                    "short": "{onStop, planLoop}",
                     "type": "object",
                     "value": [
+                        "onStop",
                         "planLoop"
                     ]
                 },
@@ -10588,7 +10589,7 @@ export const REGISTRY = frz({
                 {
                     "id": "action_nodes",
                     "present": true,
-                    "short": "12 keys",
+                    "short": "14 keys",
                     "type": "object",
                     "value": [
                         "after",
@@ -10599,8 +10600,10 @@ export const REGISTRY = frz({
                         "name",
                         "node_id",
                         "position",
+                        "questions",
                         "requires",
                         "results",
+                        "story",
                         "time",
                         "window"
                     ]

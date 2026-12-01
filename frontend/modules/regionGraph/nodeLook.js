@@ -20,7 +20,7 @@ export const NODE_LOOK_KEY = 'moduleSettings.regionGraph.nodeLook';
 /** The setting's schema entry — its `default` is the ONLY default (`settingsManager.getSetting` falls back to it). */
 export const NODE_LOOK_SCHEMA = Object.freeze({
     type: 'string',
-    default: 'graph',
+    default: 'map',
     enum: Object.freeze(['graph', 'map']),
     label: 'Node look',
     description: 'How a region node draws: the graph\'s own node (graph), or its Region Map cell, with the level art and '
