@@ -2346,7 +2346,7 @@
             "id": "test_graph_data_loading",
             "enabled": true,
             "category": "Region Graph",
-            "_comment": "REGION GRAPH CHECKS (2026-11-18): a rules load while the panel is up (ALTTP) rebuilds the graph for the new world (an old node is removed(), the new nodes = staticData.regions); reloads the world loaded before. On push (fast batch)."
+            "_comment": "REGION GRAPH CHECKS (2026-11-18): a rules load while the panel is up (ALTTP) rebuilds the graph for the new world (an old node is removed(), the new nodes = staticData.regions); reloads the world loaded before. REGION GRAPH DOTS NO ART (2026-11-30, \u2696 the user 03:58:42.039Z): ALTTP has no Region Map art, so at the default map look it draws graph nodes: no map canvas, no cell, the model never built, the select still map, the no-art hint shown. On push (fast batch)."
         },
         {
             "id": "test_control_buttons",

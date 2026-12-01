@@ -115,6 +115,9 @@ export class RegionGraphUI {
     
     this.rootElement = document.createElement('div');
     this.rootElement.classList.add('region-graph-panel-container', 'panel-container');
+    // The in-app rows and the probes reach the panel through its root (region-graph-dots-no-art: a world with no Region
+    // Map art draws no map canvas, which used to be the only handle).
+    this.rootElement.regionGraphUI = this;
     this.rootElement.style.width = '100%';
     this.rootElement.style.height = '100%';
     this.rootElement.style.position = 'relative';

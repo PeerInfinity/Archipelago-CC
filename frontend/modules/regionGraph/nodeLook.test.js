@@ -176,16 +176,19 @@ describe('⛓ map + merged: each node draws as its Region Map cell', () => {
         expect(capture(ui)).toEqual(base);
     });
 
-    it('alttp (no painter): every region draws as a generic Region Map cell; nothing throws', () => {
+    it('alttp (no painter): no cell at all, the graph look; nothing throws (region-graph-dots-no-art)', () => {
+        // ⚖ 2026-11-30T03:58:42.039Z "Dots where no art": a world with no Region Map art draws the graph's own nodes
+        // (until region-graph-dots-no-art, every alttp region drew a generic cell). Detail: `dotsNoArt.test.js`.
         const { ui, layer } = build('alttp', { subRegionView: 'merged', nodeLook: 'map' });
         layers.push(layer);
         layer.canvas = fakeCanvas();
         ui.cy.nodes().forEach((n, i) => { n.position({ x: 100 + (i % 20) * 80, y: 100 + Math.floor(i / 20) * 80 }); });
         layer.paint();
-        expect(layer.stats.nodes).toBe(ui.cy.nodes('.region').length - (ui.cy.nodes('.region').filter((n) => n.scratch('_rgMapKey') == null).length));
+        expect(layer.on).toBe(false);
+        expect(layer.stats.nodes).toBe(0);
+        expect(ui.cy.nodes().filter((n) => n.scratch('_rgMapKey') != null).length).toBe(0);
         expect(layer.stats.art).toBe(0);
-        expect(layer.stats.generic).toBe(layer.stats.cells);
-        expect(layer.stats.cells).toBeGreaterThan(0);
+        expect(layer.stats.cells).toBe(0);
     });
 });
 
