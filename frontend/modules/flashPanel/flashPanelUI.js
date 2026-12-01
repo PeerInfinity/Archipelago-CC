@@ -496,6 +496,9 @@ export class FlashPanelUI {
    * componentState paths ignore preset switches.
    */
   _onRulesLoaded() {
+    // ⛓ SAVE SCOPE SETTLED — the loaded rules can name a wasm build: render now, so the save buttons' scope (and the
+    // `data-save-scope` flag) answer for THESE rules at once and the build manifest's read starts early
+    this._renderGameScope?.();
     const fp = stateManager.getStaticData?.()?.flash_panel ?? null;
     const key = JSON.stringify(fp);
     if (!this.isInitialized) {
@@ -1675,11 +1678,30 @@ export class FlashPanelUI {
   _loadWasmManifest() {
     if (this._wasmManifestLoad) return this._wasmManifestLoad;
     this._wasmManifest = null;
+    this._wasmManifestRead = false;
     this._wasmManifestLoad = this._loadConfig(`${WASM_DIR}builds.json`).then((m) => {
       this._wasmManifest = m ?? null;
+      this._wasmManifestRead = true;
       this._renderGameScope();
-    }, () => { /* no manifest: no wasm save offered */ });
+    }, () => { // no manifest: no wasm save offered — and that answer is final too
+      this._wasmManifestRead = true;
+      this._renderGameScope();
+    });
     return this._wasmManifestLoad;
+  }
+
+  /**
+   * ⛓ SAVE SCOPE SETTLED (slice `seedling-clear-save-settle`) — is the wasm side of the save buttons' `data-applies`
+   * FINAL? It is settled when no wasm save can apply here (`wasmCandidate` false: the wasm runtime is not selected,
+   * or the panel does not know the build), or once `builds.json` has been read (or failed) with no load pending.
+   * Until then a `sosave` build's Clear button is about to appear, so a step that presses "whichever clear applies"
+   * waits for `data-save-scope="settled"` instead of finding nothing and moving on.
+   */
+  _saveScopeSettled(wasmCandidate) {
+    if (!wasmCandidate) return true;
+    const fp = stateManager.getStaticData?.()?.flash_panel ?? null;
+    if (!buildNameFromWasmPath(this.componentState?.wasmPath || fp?.wasm || null)) return true;
+    return this._wasmManifestRead === true;
   }
 
   /**
@@ -1705,9 +1727,12 @@ export class FlashPanelUI {
     // ⛓ RE3 (i) — the wasm runtime SELECTED on Seedling (the setting says wasm, or auto picks it), or it runs Seedling
     const wasmSetting = runtimeSetting === 'wasm' || (runtimeSetting === 'auto' && (runtimes === null || runtimes.includes('wasm')));
     // ⛔ and only on a build that DECLARES `sosave` (the manifest, read before boot): on p4g the save cannot be kept
-    const wasmSelected = ((transport === 'wasm' && seedling) || (wasmSetting && (seedling || !this.configPath)))
-      && this._wasmSaveCapable();
+    const wasmCandidate = (transport === 'wasm' && seedling) || (wasmSetting && (seedling || !this.configPath));
+    const wasmSelected = wasmCandidate && this._wasmSaveCapable();
     const jsOrWasmSelected = jsSelected || wasmSelected;
+    // ⛓ SAVE SCOPE SETTLED — read AFTER `_wasmSaveCapable` (which starts the manifest read on the first render that
+    // knows the build), so a render that starts the read says pending
+    this.rootElement.dataset.saveScope = this._saveScopeSettled(wasmCandidate) ? 'settled' : 'pending';
     for (const c of this._settingsControls) {
       const applies = c.when === 'always' || (c.when === 'seedling' && seedling) || (c.when === 'js' && transport === 'js')
         || (c.when === 'jsSelected' && jsSelected) || (c.when === 'jsOrWasmSelected' && jsOrWasmSelected)

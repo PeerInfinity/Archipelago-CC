@@ -1,6 +1,7 @@
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import messageHandler from '../client/core/messageHandler.js';
 import { getDispatcher, getModuleEventBus } from './index.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 
 // Helper function for logging with fallback
@@ -242,6 +243,15 @@ export class InventoryUI {
   }
 
   updateDisplay() {
+    // This slot's rules are pending (sdc-waiting-screen-2 (f)): the loaded rules' items are another game's (at boot,
+    // the placeholder Adventure's), so neither list nor the controls that reveal them are shown; the notice is.
+    if (this.rootElement && getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, {
+        hide: [this.rootElement.querySelector('.inventory-controls'), this.groupedContainer, this.flatContainer],
+      });
+      return;
+    }
+    if (this.rootElement) clearRulesPendingNotice(this.rootElement);
     if (!this.rootElement || !this.itemData) {
       log('warn', 
         '[InventoryUI updateDisplay] Called before initialization or itemData is missing.'
@@ -466,6 +476,8 @@ export class InventoryUI {
     subscribe('stateManager:snapshotUpdated', this._handleSnapshotUpdated);
     subscribe('stateManager:inventoryChanged', this._handleInventoryChanged);
     subscribe('stateManager:rulesLoaded', this._handleRulesLoaded);
+    // The waiting state (sdc-waiting-screen-2 (f)): re-render when this slot's rules start or stop pending.
+    for (const eventName of RULES_PENDING_EVENTS) subscribe(eventName, () => this.updateDisplay());
 
     // Subscribe to settings changes
     subscribe('settings:changed', async ({ key, value }) => {

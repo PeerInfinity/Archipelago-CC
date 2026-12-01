@@ -69,6 +69,8 @@ export function nodeCardView({ runtime, loopState = () => null, loopMode = () =>
         checked: (loc) => runtime.checked.has(loc) || runtime.sentChecks.has(loc),
         // AN-TIME-2: the earlier loop a node was first performed in (the card's "completed before" tag), or null.
         completedBefore: (nodeId) => runtime.completedBeforeLoopOf?.(nodeId) ?? null,
+        // AN-TIME-3: what led to its completions (the tag's record box).
+        loopRecord: (nodeId) => runtime.loopRecordOf?.(nodeId) ?? null,
     };
 }
 
