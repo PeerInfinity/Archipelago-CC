@@ -35,6 +35,9 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateLoopPlannerOf } from './substrateLoopPlanner.js';
 import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
+import {
+    getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 
 export class PlaybackBotPanel {
     static moduleApis = null;
@@ -115,7 +118,8 @@ export class PlaybackBotPanel {
         // preset (and vice-versa on dataCleared), and the bot's
         // internal status line picks up the current sphere count.
         const onChange = () => this._render();
-        for (const ev of ['sphereState:dataLoaded', 'sphereState:dataCleared']) {
+        // + the waiting state set / cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3)
+        for (const ev of ['sphereState:dataLoaded', 'sphereState:dataCleared', ...RULES_PENDING_EVENTS]) {
             eventBus.subscribe(ev, onChange, 'playbackBot');
             this._sphereDataSubscriptions.push(() => {
                 eventBus.unsubscribe?.(ev, onChange, 'playbackBot');
@@ -439,6 +443,13 @@ export class PlaybackBotPanel {
 
     _render() {
         if (!this.rootElement) return;
+        // While this slot's rules are pending (sdc-waiting-screen-3) the bot's targets, regions and Play/Step act on
+        // the LOADED rules, not this slot's: everything in the panel is hidden under the notice.
+        if (getSlotRulesPending()) {
+            showRulesPendingNotice(this.rootElement, { hide: [...this.rootElement.children] });
+            return;
+        }
+        clearRulesPendingNotice(this.rootElement);
         // Bot's internal status line caches "No sphere log loaded."
         // text from when it was constructed against empty sphere data;
         // poke it to refresh against current sphereState.
