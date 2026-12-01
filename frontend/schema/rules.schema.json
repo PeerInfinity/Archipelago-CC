@@ -690,7 +690,7 @@
             },
             "mana_per_item_default": { "type": "integer", "minimum": 0, "description": "The per-item mana boost an item with no `boosts` row gets (DEFAULT_MANA_PER_ITEM)." },
             "start": { "type": "string", "description": "The start node's id (its region)." },
-            "goal": { "type": "string", "description": "The goal node's id (its region)." },
+            "goal": { "type": "string", "description": "The region of the goal: the goal node's id, or (AN-MYST-2, a graph whose goal is a mystery question) the `Case` region, whose `case` payload names the goal question." },
             "action": { "type": "string", "description": "The Loops queue verb that performs a node: `act`." },
             "settings": {
               "type": "object",

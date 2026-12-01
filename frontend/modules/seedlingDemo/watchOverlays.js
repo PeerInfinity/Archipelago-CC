@@ -932,6 +932,8 @@ export function sampleMovers(run) {
  */
 export function collectRun(tape, levelSource, {
     scratchPersistence = false, run: resumeRun = null,
+    // ⛓ P2 BUILD THREAD — the build the staged run models (`createTapeStepper`'s `capabilities`); null = the default's.
+    capabilities = null,
 } = {}) {
     const parsed = parseTape(tape);
     const samples = [];
@@ -939,6 +941,7 @@ export function collectRun(tape, levelSource, {
     const stepper = createTapeStepper(tape, {
         levelSource,
         scratchPersistence,
+        capabilities,
         /**
          * ⛓⛓⛓ R9 SLICE 2 — forwarded, and nothing else. See
          * `createTapeStepper`'s own docblock for what a resume run is and why

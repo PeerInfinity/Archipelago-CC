@@ -1,6 +1,6 @@
 # SWF Recompiler
 
-The SWF Recompiler panel recompiles a Flash movie (a `.swf` file) into a WebAssembly program, in your browser, and runs it. It is [SWFRecomp](https://github.com/PeerInfinity/SWFRecomp-CC)'s in-browser recompiler: the page the panel drives is the [swfrecomp-browser](https://github.com/PeerInfinity/swfrecomp-browser) release, built from the same SWFRecomp commit as the prebuilt Seedling builds the app plays. The tutorial *Seedling: recompile the original game in your browser* walks through it.
+The SWF Recompiler panel recompiles a Flash movie (a `.swf` file) into a WebAssembly program, in your browser, and runs it. It is [SWFRecomp](https://github.com/PeerInfinity/SWFRecomp-CC)'s in-browser recompiler: the page the panel drives is the [swfrecomp-browser](https://github.com/PeerInfinity/swfrecomp-browser) release, whose `release.json` names the SWFRecomp commit it was built from (it need not be the commit the prebuilt Seedling builds were built with; each of those names its own). The tutorial *Seedling: recompile the original game in your browser* walks through it.
 
 ## Using it
 

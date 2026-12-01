@@ -359,7 +359,9 @@ export const rolesForStaging = (staging) => (staging.noclip ? RELAXED_ROLES : RO
  * `false`, which is what makes committed-room replay and the battery outside
  * this flag by construction rather than by convention.
  */
-export function createRunForStaging(staging, levelSource, { scratchPersistence = false } = {}) {
+export function createRunForStaging(staging, levelSource, { scratchPersistence = false, capabilities = null } = {}) {
+    // ⛓ seedling-fidelity-p4hport: `capabilities` is the BUILD the run models (`modelBuild.js`) — an argument like
+    // `scratchPersistence`, for the same reason: no tape field can switch it. Omitted, it is the default build's (p4h's since P2).
     // The v2 engine's level tracking, world swapping and transition log all
     // live in `createLevelRun`, because `botDriverV2` advances the same
     // physics through the same transitions while choosing its keys instead
@@ -448,6 +450,7 @@ export function createRunForStaging(staging, levelSource, { scratchPersistence =
         // ⛓ PROCGEN PoC slice 4b: the one field that comes from the CALLER
         // rather than from the staging block. See the docblock.
         scratchPersistence,
+        capabilities,
     });
 }
 
@@ -522,6 +525,11 @@ export function createTapeStepper(tape, opts = {}) {
          * refuses by name when the declared block is not the live world's.
          */
         run: resumeRun = null,
+        /**
+         * ⛓ P2 BUILD THREAD — the build the staged run models (`createRunForStaging`'s `capabilities`; null = the
+         * default build's). An `opts` field like `run`: no tape field can switch it. A resume `run` keeps its own.
+         */
+        capabilities = null,
     } = opts;
 
     if (!t.noclip && !levelSource && !resumeRun) {
@@ -539,7 +547,7 @@ export function createTapeStepper(tape, opts = {}) {
     // slice 1) so the solver's own callers reach the same one. A parsed tape
     // IS a staging block plus inputs, so it is passed straight through.
     const run = resumeRun
-        ?? (levelSource ? createRunForStaging(t, levelSource, { scratchPersistence }) : null);
+        ?? (levelSource ? createRunForStaging(t, levelSource, { scratchPersistence, capabilities }) : null);
     if (cameraWitness) {
         if (!run) throw new Error('runTape: a cameraWitness needs a run (pass a levelSource)');
         run.witnessCamera(cameraWitness);

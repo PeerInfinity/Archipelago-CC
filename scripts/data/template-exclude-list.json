@@ -31,7 +31,7 @@
       "reason": "Not a game. Universal Tracker pickle-mode meta-template, not a playable world (its worldgen variant fails with AttributeError in ut_pickle_worldgen._place_original_items)."
     }
   ],
-  "generation_exclude_list_comment": "Excluded from PRESET GENERATION only (scripts/utils/list-template-files.py via generate_all_templates.sh, applied to both the base and worldgen template lists). Games here still run in any tests where they pass; their presets are simply not generated -- either the exporter cannot faithfully represent their rules, or the preset is too large/slow to load in the frontend.",
+  "generation_exclude_list_comment": "Excluded from PRESET GENERATION only (scripts/utils/list-template-files.py via generate_all_templates.sh, applied to both the base and worldgen template lists). Games here still run in any tests where they pass; their presets are simply not generated -- either the exporter cannot faithfully represent their rules, or the preset is too large/slow to load in the frontend. Games whose support was dropped (js-helpers-removal, 2026-11-29) are on this list and on main_test_exclude_list / worldgen_test_exclude_list too, so neither preset generation nor the template tests bring them back.",
   "generation_exclude_list": [
     {
       "name": "Ocarina of Time.yaml",
@@ -47,7 +47,7 @@
     },
     {
       "name": "Pokemon Emerald.yaml",
-      "reason": "Preset too slow to load in the frontend (~1.3 MB _rules.json)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Celeste (Open World).yaml",
@@ -59,7 +59,47 @@
     },
     {
       "name": "SMZ3.yaml",
-      "reason": "Logic is TotalSMZ3's Progression object model, which this system cannot evaluate (no Progression port, user ruling 2026-10-21; already on main_test_exclude_list). Preset removed (user ruling 2026-11-01)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Bomb Rush Cyberfunk.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Jak and Daxter The Precursor Legacy.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Lingo.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Pokemon Red and Blue.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Secret of Evermore.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Starcraft 2.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Stardew Valley.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Super Metroid.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Yacht Dice.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Yu-Gi-Oh! 2006.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     }
   ],
   "ut_fuzz_exclude_list_comment": "Excluded from UT fuzz tests (bundled worlds) -- typically hangs or timeouts.",
@@ -101,31 +141,51 @@
     },
     {
       "name": "Jak and Daxter The Precursor Legacy.yaml",
-      "reason": "Spoiler test passes (134.7 s with generation, seed 1); multiclient reaches 224/239 because Reachable Orbs is not computed live, and no game-specific module will be added (user ruling 2026-10-23)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Pokemon Emerald.yaml",
-      "reason": "Temporarily excluded. It takes too long to process. 120 seconds for the spoiler test."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Pokemon Red and Blue.yaml",
-      "reason": "Temporarily excluded. It takes too long to process. 408 seconds for the multiclient test."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Stardew Valley.yaml",
-      "reason": "Temporarily excluded. This was working before, but a recent update introduced some issues."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "SMZ3.yaml",
-      "reason": "Logic is TotalSMZ3's Progression object model (lambda items: …), which this system cannot evaluate: the JS reaches 107/316 locations with no items AND with all items (spoiler test fails at sphere 0: +70 locations), and world_generator needs --lossy (313 True_() placeholders). No Progression port (user ruling 2026-10-21)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Yacht Dice.yaml",
-      "reason": "Temporarily excluded. It currently times out the multiworld test."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Yu-Gi-Oh! 2006.yaml",
-      "reason": "Temporarily excluded. It takes too long to process. 161 seconds for the spoiler test."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Bomb Rush Cyberfunk.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Lingo.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Secret of Evermore.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Starcraft 2.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Super Metroid.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     }
   ],
   "worldgen_test_exclude_list_comment": "Excluded from world-generator tests and worldgen preset generation.",
@@ -140,7 +200,7 @@
     },
     {
       "name": "Bomb Rush Cyberfunk.yaml",
-      "reason": "Temporarily excluded. Supporting this game through WorldGen might not be possible. Also: strict world_generator refuses it (rule-node F1, 2026-10-23): 1 helper name(s) with no definition in the rules file's helpers block (graffiti_spots ×78; the bodies live only in the JS gameLogic module), so it generates only with --lossy."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Celeste (Open World).yaml",
@@ -160,7 +220,7 @@
     },
     {
       "name": "Lingo.yaml",
-      "reason": "Temporarily excluded. Supporting this game through WorldGen might not be possible. Also: strict world_generator refuses it (rule-node F1, 2026-10-23): 3 helper name(s) with no definition in the rules file's helpers block (lingo_can_use_entrance ×287, _lingo_can_satisfy_requirements ×155, lingo_can_use_level_2_location ×1; the bodies live only in the JS gameLogic module), so it generates only with --lossy."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Raft.yaml",
@@ -168,19 +228,19 @@
     },
     {
       "name": "Secret of Evermore.yaml",
-      "reason": "Temporarily excluded. Supporting this game through WorldGen might not be possible. Also: strict world_generator refuses it (rule-node F1, 2026-10-23): 1 helper name(s) with no definition in the rules file's helpers block (has ×376; the bodies live only in the JS gameLogic module), so it generates only with --lossy."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Starcraft 2.yaml",
-      "reason": "Temporarily excluded. Supporting this game through WorldGen might not be possible. Also: strict world_generator refuses it (rule-node F1, 2026-10-23): 14 helper name(s) with no definition in the rules file's helpers block (e.g. terran_competent_comp ×37, terran_gates_of_hell_requirement ×13; the bodies live only in the JS gameLogic module), so it generates only with --lossy."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Stardew Valley.yaml",
-      "reason": "Temporarily excluded. Supporting this game through WorldGen might not be possible."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Super Metroid.yaml",
-      "reason": "Temporarily excluded. Supporting this game through WorldGen might not be possible. Also: strict world_generator refuses it (rule-node F1, 2026-10-23): 45 helper name(s) with no definition in the rules file's helpers block (e.g. SMBool ×114, wand ×60, wor ×32; the bodies live only in the JS gameLogic module), so it generates only with --lossy."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "The Witness.yaml",
@@ -192,7 +252,7 @@
     },
     {
       "name": "Yacht Dice.yaml",
-      "reason": "Temporarily excluded. Supporting this game through WorldGen might not be possible. Also: strict world_generator refuses it (rule-node F1, 2026-10-23): 1 helper name(s) with no definition in the rules file's helpers block (dice_simulation_state_change ×90; the bodies live only in the JS gameLogic module), so it generates only with --lossy."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "DOOM 1993.yaml",
@@ -232,11 +292,23 @@
     },
     {
       "name": "Pokemon Red and Blue.yaml",
-      "reason": "Strict world_generator refuses it (rule-node F1, 2026-10-23): 18 helper name(s) with no definition in the rules file's helpers block (e.g. can_surf ×50, evolve_level ×45, card_key ×32; the bodies live only in the JS gameLogic module), so it generates only with --lossy. It is on main_test_exclude_list too, for a different reason."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     },
     {
       "name": "Yu-Gi-Oh! 2006.yaml",
-      "reason": "Strict world_generator refuses it (rule-node F1, 2026-10-23): 9 helper name(s) with no definition in the rules file's helpers block (e.g. yugioh06_difficulty ×49; the bodies live only in the JS gameLogic module), so it generates only with --lossy. It is on main_test_exclude_list too, for a different reason."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Jak and Daxter The Precursor Legacy.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "Pokemon Emerald.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+    },
+    {
+      "name": "SMZ3.yaml",
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
     }
   ],
   "worldgen_generation_whitelist_comment": "WHITELIST (not an exclude list): the ONLY base templates for which scripts/utils/generate_all_templates.sh (run by generate-presets.yml) generates and commits a worlds/<x>_worldgen world and its frontend/presets/<x>_worldgen preset -- applied via list-template-files.py --include, AFTER the exclude lists. Everything else's worldgen variant is transient: test-world-generator.py builds and deletes it. bounce and the cloudberry worlds are hand-committed worldgen worlds, not produced by the script, and are preserved at release by scripts/release/preserved-dev-presets.txt.",
@@ -573,33 +645,6 @@
       "reason": "Temporarily excluded. Fixing this is currently not a priority."
     }
   ],
-  "requires_javascript_helpers_list_comment": "Used by prompt generation only (CC/scripts/prompt_lib): games whose logic requires JavaScript helpers, excluded from new-rule-types prompts.",
-  "requires_javascript_helpers_list": [
-    {
-      "name": "Bomb Rush Cyberfunk.yaml",
-      "reason": "Game logic requires JavaScript helpers that cannot be removed."
-    },
-    {
-      "name": "Lingo.yaml",
-      "reason": "Game logic requires JavaScript helpers that cannot be removed."
-    },
-    {
-      "name": "Secret of Evermore.yaml",
-      "reason": "Game logic requires JavaScript helpers that cannot be removed."
-    },
-    {
-      "name": "Starcraft 2.yaml",
-      "reason": "Game logic requires JavaScript helpers that cannot be removed."
-    },
-    {
-      "name": "Stardew Valley.yaml",
-      "reason": "Game logic requires JavaScript helpers that cannot be removed."
-    },
-    {
-      "name": "Super Metroid.yaml",
-      "reason": "Game logic requires JavaScript helpers that cannot be removed."
-    }
-  ],
   "exporter_fully_simplified_list_comment": "Used by prompt generation only (CC/scripts/prompt_lib): games whose exporters are fully simplified, excluded from helper-export and exporter-simplify prompts.",
   "exporter_fully_simplified_list": [
     {
@@ -612,10 +657,6 @@
     },
     {
       "name": "Aquaria.yaml",
-      "reason": "Simplifying this exporter is currently not a priority."
-    },
-    {
-      "name": "Bomb Rush Cyberfunk.yaml",
       "reason": "Simplifying this exporter is currently not a priority."
     },
     {
@@ -655,10 +696,6 @@
       "reason": "Simplifying this exporter is currently not a priority."
     },
     {
-      "name": "Lingo.yaml",
-      "reason": "Simplifying this exporter is currently not a priority."
-    },
-    {
       "name": "Links Awakening DX.yaml",
       "reason": "Simplifying this exporter is currently not a priority."
     },
@@ -683,18 +720,6 @@
       "reason": "Simplifying this exporter is currently not a priority."
     },
     {
-      "name": "Secret of Evermore.yaml",
-      "reason": "Simplifying this exporter is currently not a priority."
-    },
-    {
-      "name": "Starcraft 2.yaml",
-      "reason": "Simplifying this exporter is currently not a priority."
-    },
-    {
-      "name": "Stardew Valley.yaml",
-      "reason": "Simplifying this exporter is currently not a priority."
-    },
-    {
       "name": "Subnautica.yaml",
       "reason": "Simplifying this exporter is currently not a priority."
     },
@@ -704,10 +729,6 @@
     },
     {
       "name": "Super Mario Land 2.yaml",
-      "reason": "Simplifying this exporter is currently not a priority."
-    },
-    {
-      "name": "Super Metroid.yaml",
       "reason": "Simplifying this exporter is currently not a priority."
     },
     {

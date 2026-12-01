@@ -41,6 +41,7 @@ vi.mock('../shared/snapshotInterface.js', () => ({ createSnapshotInterface: () =
 import { RegionUI } from './regionUI.js';
 import { RegionRenderer } from './regionRenderer.js';
 import { REGIONS_LOADING_CLASS, REGIONS_LOADING_TEXT, clearRegionsLoading, showRegionsLoading } from './regionsLoadingState.js';
+import { setSlotRulesPending, RULES_PENDING_NOTICE_CLASS } from '../commonUI/rulesPendingNotice.js';
 
 /** A DOM element, enough for the loading state and the renderer: ids, classes, children, attributes. */
 class El {
@@ -93,7 +94,7 @@ const panel = (container) => ({
   rootElement: { querySelector: () => null },
 });
 
-beforeEach(() => { sm.snapshot = null; sm.staticData = null; });
+beforeEach(() => { sm.snapshot = null; sm.staticData = null; setSlotRulesPending(null); });
 
 describe('Regions panel: the loading state keeps the skeleton', () => {
   it('showRegionsLoading: message shown, sections hidden and emptied, none destroyed; clear puts them back', () => {
@@ -138,5 +139,52 @@ describe('Regions panel: the loading state keeps the skeleton', () => {
     expect(c.querySelector('#general-sorted-list-content').querySelector('#g-frag')).not.toBeNull();
     expect(c.querySelector('#accessibility-sorted-sections').style.display).toBe('block');
     expect(c.querySelector('#general-sorted-list-section').style.display).toBe('none');
+  });
+});
+
+/**
+ * sdc-waiting-screen item 1: while this slot's rules are pending, the REAL `renderAllRegions` shows the waiting notice
+ * instead of the loaded (boot) rules' regions, by the same skeleton-keeping means as the loading state.
+ * Mutant: delete the `getSlotRulesPending()` gate and the pending rows render the boot data (the notice is absent).
+ */
+describe("Regions panel while this slot's rules are pending (sdc-waiting-screen)", () => {
+  const BOOT = { snapshot: {}, staticData: { regions: new Map([['Adventure Boot Region', {}]]), items: new Map() } };
+  const notice = (c) => c.children.filter((k) => k.className === RULES_PENDING_NOTICE_CLASS);
+
+  it.each(['builder', 'overlay', 'wait'])('%s: the notice, the sections hidden and emptied, the skeleton kept', (kind) => {
+    const c = skeleton();
+    c.querySelector('#available-content').appendChild(el('div', 'boot-region-block'));
+    sm.snapshot = BOOT.snapshot; sm.staticData = BOOT.staticData; // the boot rules ARE loaded
+    setSlotRulesPending({ game: 'Baking Adventure', kind });
+    RegionUI.prototype.renderAllRegions.call(panel(c));
+    RegionUI.prototype.renderAllRegions.call(panel(c)); // idempotent
+    expect(missing(c)).toEqual([]);
+    expect(notice(c)).toHaveLength(1);
+    expect(notice(c)[0].textContent).toContain("This room's Baking Adventure rules are not loaded yet.");
+    expect(c.querySelector('#boot-region-block')).toBeNull();
+    expect(c.querySelector('#accessibility-sorted-sections').hidden).toBe(true);
+    expect(c.querySelector('#general-sorted-list-section').hidden).toBe(true);
+    expect(c.querySelector(`.${REGIONS_LOADING_CLASS}`)).toBeNull();
+  });
+
+  it("after the load: no notice, sections shown again, and the REAL renderer fills the same skeleton with the slot's regions", () => {
+    const c = skeleton();
+    const ui = panel(c);
+    sm.snapshot = BOOT.snapshot; sm.staticData = BOOT.staticData;
+    setSlotRulesPending({ game: 'Baking Adventure', kind: 'wait' });
+    RegionUI.prototype.renderAllRegions.call(ui);
+    setSlotRulesPending(null);
+    sm.staticData = { regions: new Map([['Kitchen', {}]]), items: new Map() };
+    RegionUI.prototype.renderAllRegions.call(ui);
+    expect(notice(c)).toHaveLength(0);
+    expect(c.querySelector('#accessibility-sorted-sections').hidden).toBe(false);
+    expect(c.querySelector('#general-sorted-list-section').hidden).toBe(false);
+    expect(missing(c)).toEqual([]);
+
+    const renderer = new RegionRenderer(null);
+    const frag = { available: el('div', 'kitchen-frag'), unavailable: el('div', 'u-frag'), general: el('div', 'g-frag') };
+    renderer.buildRegionFragments = () => frag;
+    renderer.renderRegions(c, [], {}, {}, {}, { sortMethod: 'accessibility' });
+    expect(c.querySelector('#available-content').querySelector('#kitchen-frag')).not.toBeNull();
   });
 });

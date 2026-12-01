@@ -7,8 +7,10 @@
  *
  * ⛓⛓ Every count is DERIVED from the documents, the layout or the registry at
  * run time. `alttp_worldgen` (239 regions, ≈2 s) is initialised ONCE and shared;
- * `pokemon_rb` (445 regions, ≈41 s of realise) is asked for its LAYOUT only —
- * its whole-slot timing is a measurement quoted in the plan (§20), not a row.
+ * `kdl3` (400 regions, the largest committed seed-1 document since `pokemon_rb`'s
+ * 445 left with its preset, js-helpers-removal 2026-11-29) is asked for its LAYOUT
+ * only — pokemon_rb's whole-slot timing (≈41 s of realise) is a measurement quoted
+ * in the plan (§20), not a row.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -72,7 +74,7 @@ const PROBED = [
     ['bakingadventure', 'text_adventure'],
     ['apcalc', DEFAULT_SUBSTRATE_ID],
 ];
-const DOCS = Object.fromEntries([...PROBED.map(([g]) => g), 'alttp_worldgen', 'pokemon_rb']
+const DOCS = Object.fromEntries([...PROBED.map(([g]) => g), 'alttp_worldgen', 'kdl3']
     .map((g) => [g, read(seed1(g))]));
 const FOUR = read('multiworld/AP_05594871498841892311/AP_05594871498841892311_rules.json');
 
@@ -261,8 +263,8 @@ describe('the regions the layout cannot place — NAMED, each with a derived why
      * row once named ONLY_FROM_MENU are placed. M2 owns the whys (and retired that one,
      * plan §27.0); this row holds what the layout now says.
      */
-    it('⛓ pokemon_rb (layout only): every region is placed — the Menu\'s exits are roots, nothing is ONLY FROM MENU', () => {
-        const doc = DOCS.pokemon_rb;
+    it('⛓ kdl3 (layout only): every region is placed — the Menu\'s exits are roots, nothing is ONLY FROM MENU', () => {
+        const doc = DOCS.kdl3;
         const plan = planInitialise(doc, P);
         const { menu } = initialiseFacts(doc, P);
         expect(menu).toBeTruthy();

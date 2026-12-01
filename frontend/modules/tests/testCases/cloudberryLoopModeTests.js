@@ -16,10 +16,11 @@
  * for a Record block that is "the player's hands" (the page cannot tell), for a Bot block it is the
  * solver loops engages itself.
  *
- * Same refusal as cloudberrySubstrateTests.js: no same-origin site copy → a failed condition by name.
+ * Same refusal as cloudberrySubstrateTests.js: no build handed to the run (--cloudberry-zip) → a failed condition by name.
  * Runs only in the test-substrates mode (enabled:false; the full module config), batch `cloudberry`.
  */
 import { registerTest } from '../testRegistry.js';
+import { ensureCloudberryTestBuild, gameIframe } from '../cloudberryTestBuild.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { generateLoopCosts } from '../../shared/procgen/loopCostGenerator.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
@@ -30,7 +31,6 @@ import { getActivePanel } from '../../playbackBot/index.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 
 const CATEGORY = 'cloudberrySubstrate';
-const SITE = './external/cloudberry/';
 const PANEL = 'cloudberryDemoPanel';
 const SEED = 'AP_14089154938208861744';
 const DIR = `./presets/cloudberry_sphere_worldgen/${SEED}/`;
@@ -46,20 +46,11 @@ const gs = () => getGameStateSingleton();
 const currentRegion = () => gs()?.getCurrentRegion?.() ?? null;
 const currentMana = () => gs()?.getCurrentMana?.() ?? 0;
 
+/** The run's build stored and playing (cloudberryTestBuild.js), or a REFUSAL by name. */
 async function siteOrRefuse(tc) {
-    let info = null;
-    try {
-        const res = await fetch(`${SITE}build-info.json`, { cache: 'no-store' });
-        if (res.ok) info = await res.json();
-    } catch { info = null; }
-    tc.reportCondition(info
-        ? `the same-origin Cloudberry site is present (build ${String(info.build).slice(0, 12)})`
-        : 'REFUSED: no same-origin Cloudberry site at frontend/external/cloudberry/ — run '
-          + '`node scripts/setup/fetch-cloudberry-site.mjs` (or `--link` a local build)', !!info);
-    return info;
+    return ensureCloudberryTestBuild(tc);
 }
 
-const gameIframe = () => document.querySelector('iframe[src*="/external/cloudberry/index.html"][src*="loadRegionEvent"]');
 const gameWin = () => gameIframe()?.contentWindow ?? null;
 const embed = () => gameWin()?.__cloudberryEmbed ?? null;
 const app = () => embed()?.app ?? null;

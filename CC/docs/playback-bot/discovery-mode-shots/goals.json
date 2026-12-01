@@ -1,0 +1,266 @@
+{
+ "status": "finished — nothing reachable left in the discovered area: 25 locations checked, 10 regions found",
+ "goals": [
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Blue Labyrinth 0"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Blue Labyrinth 1"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Catacombs"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Adjacent to Catacombs"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Southwest of Catacombs"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "White Castle Gate"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Black Castle Gate"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Yellow Castle Gate"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Northeast of Catacombs"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Southeast of Catacombs"
+  },
+  {
+   "kind": "exit",
+   "region": "Overworld",
+   "exit": "BlackCastlePort",
+   "toKnown": false
+  },
+  {
+   "kind": "location",
+   "region": "BlackCastle",
+   "location": "Dungeon0"
+  },
+  {
+   "kind": "location",
+   "region": "BlackCastle",
+   "location": "Dungeon1"
+  },
+  {
+   "kind": "location",
+   "region": "BlackCastle",
+   "location": "Black Castle Foyer"
+  },
+  {
+   "kind": "location",
+   "region": "BlackCastle",
+   "location": "Slay Rhindle"
+  },
+  {
+   "kind": "location",
+   "region": "Overworld",
+   "location": "Slay Yorgle"
+  },
+  {
+   "kind": "exit",
+   "region": "Overworld",
+   "exit": "CreditsWall",
+   "toKnown": false
+  },
+  {
+   "kind": "location",
+   "region": "CreditsRoom",
+   "location": "Credits Left Side"
+  },
+  {
+   "kind": "exit",
+   "region": "BlackCastle",
+   "exit": "BlackCastleVaultEntrance",
+   "toKnown": false
+  },
+  {
+   "kind": "location",
+   "region": "BlackCastleVault",
+   "location": "Dungeon Vault"
+  },
+  {
+   "kind": "exit",
+   "region": "Overworld",
+   "exit": "WhiteCastlePort",
+   "toKnown": false
+  },
+  {
+   "kind": "location",
+   "region": "WhiteCastle",
+   "location": "RedMaze0"
+  },
+  {
+   "kind": "location",
+   "region": "WhiteCastle",
+   "location": "RedMaze1"
+  },
+  {
+   "kind": "exit",
+   "region": "WhiteCastle",
+   "exit": "WhiteCastleSecretPassage",
+   "toKnown": false
+  },
+  {
+   "kind": "location",
+   "region": "WhiteCastleVault",
+   "location": "Red Maze Vault"
+  },
+  {
+   "kind": "location",
+   "region": "WhiteCastleVault",
+   "location": "Slay Grundle"
+  },
+  {
+   "kind": "exit",
+   "region": "WhiteCastle",
+   "exit": "WhiteCastlePeekPassage",
+   "toKnown": false
+  },
+  {
+   "kind": "location",
+   "region": "WhiteCastlePreVaultPeek",
+   "location": "Red Maze Vault Entrance"
+  },
+  {
+   "kind": "exit",
+   "region": "Overworld",
+   "exit": "YellowCastlePort",
+   "toKnown": false
+  },
+  {
+   "kind": "location",
+   "region": "YellowCastle",
+   "location": "Inside Yellow Castle"
+  },
+  {
+   "kind": "exit",
+   "region": "CreditsRoom",
+   "exit": "CreditsToFarSide",
+   "toKnown": false
+  },
+  {
+   "kind": "location",
+   "region": "CreditsRoomFarSide",
+   "location": "Credits Right Side"
+  },
+  {
+   "kind": "exit",
+   "region": "CreditsRoomFarSide",
+   "exit": "CreditsFromFarSide",
+   "toKnown": true
+  },
+  {
+   "kind": "stop",
+   "checked": 25,
+   "regionsFound": 10
+  }
+ ],
+ "taken": [
+  [
+   "Overworld",
+   "BlackCastlePort",
+   "BlackCastle"
+  ],
+  [
+   "BlackCastle",
+   "BlackCastleExit",
+   "Overworld"
+  ],
+  [
+   "Overworld",
+   "CreditsWall",
+   "CreditsRoom"
+  ],
+  [
+   "CreditsRoom",
+   "CreditsExit",
+   "Overworld"
+  ],
+  [
+   "BlackCastle",
+   "BlackCastleVaultEntrance",
+   "BlackCastleVault"
+  ],
+  [
+   "BlackCastleVault",
+   "BlackCastleReturnPassage",
+   "BlackCastle"
+  ],
+  [
+   "Overworld",
+   "WhiteCastlePort",
+   "WhiteCastle"
+  ],
+  [
+   "WhiteCastle",
+   "WhiteCastleSecretPassage",
+   "WhiteCastleVault"
+  ],
+  [
+   "WhiteCastleVault",
+   "WhiteCastleReturnPassage",
+   "WhiteCastle"
+  ],
+  [
+   "WhiteCastle",
+   "WhiteCastlePeekPassage",
+   "WhiteCastlePreVaultPeek"
+  ],
+  [
+   "WhiteCastlePreVaultPeek",
+   "WhiteCastleFromPeek",
+   "WhiteCastle"
+  ],
+  [
+   "WhiteCastle",
+   "WhiteCastleExit",
+   "Overworld"
+  ],
+  [
+   "Overworld",
+   "YellowCastlePort",
+   "YellowCastle"
+  ],
+  [
+   "YellowCastle",
+   "YellowCastleExit",
+   "Overworld"
+  ],
+  [
+   "CreditsRoom",
+   "CreditsToFarSide",
+   "CreditsRoomFarSide"
+  ],
+  [
+   "CreditsRoomFarSide",
+   "CreditsFromFarSide",
+   "CreditsRoom"
+  ]
+ ]
+}

@@ -390,8 +390,28 @@ export const INSTRUMENTS = frz({
             ],
             "inheritedFlags": [
                 {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "exists"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "fill-attempts"
+                },
+                {
                     "from": "argvHelp.js",
                     "name": "help"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "out"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "seed"
                 }
             ],
             "oneLiner": "ActionNodes headless bot: plays a compiled world to its goal with the planner (A13, \"as early as possible\"; design `action-nodes.md` § The bot).",
@@ -3886,9 +3906,12 @@ export const INSTRUMENTS = frz({
         {
             "argvHelpers": [
                 "arg",
+                "boxTset",
                 "check",
                 "edit",
+                "hangOf",
                 "json",
+                "refusesGroup0",
                 "settled",
                 "status"
             ],
@@ -6263,6 +6286,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "fetch-cloudberry-site.mjs",
                     "name": "out"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "zip"
                 }
             ],
             "oneLiner": "cloudberrySite — open the Cloudberry Kingdom game page headless, served from a local copy of the site (`scripts/setup/fetch-cloudberry-site.mjs`), for the instruments that need the game's own generator (the pack maker) without a dev server: Playwright answers every request to a private origin from the folder.",

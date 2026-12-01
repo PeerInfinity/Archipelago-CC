@@ -8,7 +8,8 @@
  *
  * ```
  * Do Chores        ✓ 0/2      ← name, a check mark once its location is checked (🏁 on the goal), used/limit
- * completed before · loop 1   ← AN-TIME-2: first performed in an EARLIER loop (⚖ Q6: a "loop N" tag, not grey)
+ * completed before · loop 1 ▸ ← AN-TIME-2: first performed in an EARLIER loop (⚖ Q6: a "loop N" tag, not grey);
+ *                               AN-TIME-3: a role=button tag opening what led to it (`.an-card__loop-record`, height capped)
  * available 12:00–13:00       ← AN-TIME-2, a windowed world only: the node's window ("any time" without one)
  * 5 mana                      ← the live price (region-XP discounted), in the world's pool name ("1 h")
  * click: waits 1 h (opens 12:00), then 1 h   ← AN-TIME-2: what a click queues when the node is early
@@ -37,9 +38,41 @@
 
 import { NODE_STATES } from './nodeStates.js';
 import { formatClock, poolAmountOf, poolNameOf, unitAmountOf } from './actionModel.js';
+import { prefixLines } from './loopRecord.js';
 
 /** The "completed before" marker's text (AN-TIME-2, ⚖ Robert's Q6: a tag naming the loop, not a grey card). */
 export const completedBeforeText = (loop) => `completed before · loop ${loop}`;
+
+/** The text of a record whose steps were not kept (a v1 save, AN-TIME-3). */
+export const NOT_RECORDED_TEXT = 'steps not recorded';
+/** The tallest the card's record box grows before it scrolls inside (rulings: never break the graph's layout). */
+export const RECORD_BOX_MAX_PX = 96;
+
+/**
+ * What led to a node's completions, as display data (AN-TIME-3), or null: `{sections: [{label, loop, lines}]}`, the
+ * first loop, then the latest when it is another loop. `lines` are `loopRecord.prefixLines`; an unrecorded prefix has
+ * one line `{kind: 'none', text: NOT_RECORDED_TEXT}`.
+ * @param {object} model - the runtime model (names, clock, pool)
+ * @param {object|null} record - `runtime.loopRecordOf(nodeId)`
+ * @param {number|null} [fallbackLoop] - the "completed before" loop, for a record a v1 save left without references
+ */
+export function loopRecordView(model, record, fallbackLoop = null) {
+    if (!model || (!record && fallbackLoop === null)) return null;
+    const names = new Map(model.nodes.map((n) => [n.id, n.name]));
+    const timed = !!(model.clock || model.windowed);
+    const fmt = {
+        nameOf: (id) => names.get(id) ?? id,
+        clock: timed ? (u) => formatClock(model, u) : null,
+        amount: (u) => poolAmountOf(model, u),
+    };
+    const section = (label, loop, prefix) => ({
+        label, loop,
+        lines: prefix ? prefixLines(prefix, fmt) : [{ kind: 'none', text: NOT_RECORDED_TEXT, time: '' }],
+    });
+    const sections = [section('first', record?.firstLoop ?? fallbackLoop, record?.first ?? null)];
+    if (record?.latest) sections.push(section('latest', record.latestLoop, record.latest));
+    return { sections };
+}
 
 /**
  * A node's window line (AN-TIME-2) on the world's clock: "available 12:00–13:00", "available until 10:00",
@@ -118,10 +151,12 @@ export function cardVisibility(model, nodeId, isDiscovered) {
  * @param {string|null} [input.message]  the last "perform all remaining" answer for this node
  * @param {object} [input.model]     the runtime model (AN-TIME-2: its clock, windows and pool name)
  * @param {number|null} [input.completedBefore]  the earlier loop this node was first performed in, or null
+ * @param {object|null} [input.loopRecord]  AN-TIME-3: `runtime.loopRecordOf(nodeId)`
+ * @param {boolean} [input.recordOpen]      AN-TIME-3: the record box is open
  * @returns {object|null} null: not drawn
  */
 export function nodeCardModel({ payload, state, visibility = 'shown', checked = false, message = null, model = null,
-    completedBefore = null }) {
+    completedBefore = null, loopRecord = null, recordOpen = false }) {
     if (!payload || !state || visibility === 'hidden') return null;
     const nodeId = payload.node_id;
     if (visibility === 'placeholder' || state.state === NODE_STATES.UNDISCOVERED) {
@@ -136,7 +171,11 @@ export function nodeCardModel({ payload, state, visibility = 'shown', checked = 
     if (windowed && wait > 0 && state.state === NODE_STATES.READY) {
         time.click = `click: waits ${unitAmountOf(model, wait)} (opens ${formatClock(model, payload.window.from)}), then ${poolAmountOf(model, state.price)}`;
     }
-    if (completedBefore !== null && completedBefore !== undefined && !isStart) time.completedBefore = completedBeforeText(completedBefore);
+    if (completedBefore !== null && completedBefore !== undefined && !isStart) {
+        time.completedBefore = completedBeforeText(completedBefore);
+        time.recordOpen = !!recordOpen;
+        if (recordOpen) time.record = loopRecordView(model, loopRecord, completedBefore);
+    }
     const unmetLine = unmetCode === 'mana' ? 'mana' : unmetCode === 'too-late' ? 'window'
         : (/below 0/.test(state.unmet?.text ?? '') ? 'gives' : 'needs');
     return {
@@ -173,8 +212,9 @@ function line(doc, cls, text, attrs = {}) {
  * Fill `el` (the card root) from a card model. `onPerformAll(nodeId)` (optional) is what the button calls; it is kept
  * on the element, so an in-place update re-binds nothing.
  */
-export function updateNodeCard(el, card, { onPerformAll = null } = {}) {
+export function updateNodeCard(el, card, { onPerformAll = null, onToggleRecord = null } = {}) {
     if (onPerformAll) el._anOnPerformAll = onPerformAll;
+    if (onToggleRecord) el._anOnToggleRecord = onToggleRecord;
     const doc = el.ownerDocument;
     el.replaceChildren();
     const st = STATE_STYLE[card?.state] ?? STATE_STYLE[NODE_STATES.NOT_REACHED];
@@ -201,9 +241,31 @@ export function updateNodeCard(el, card, { onPerformAll = null } = {}) {
     el.appendChild(head);
     if (card.goal) el.appendChild(line(doc, 'an-card__goal', 'goal'));
     if (card.completedBefore) {
-        const tag = line(doc, 'an-card__completed-before', card.completedBefore);
-        tag.style.cssText = 'color:#9ecbff;font-style:italic;';
+        // AN-TIME-3: the tag opens the record box. It is a `role="button"` div, not a BUTTON: the card's only BUTTON stays
+        // the "perform all remaining" one (an-node-card pins "no button on a limit-1 card"). Its own listeners stop the
+        // event, so the Region Graph's card-body handlers (on the card element) never see a click on the tag.
+        const tag = doc.createElement('div');
+        tag.setAttribute('role', 'button');
+        tag.tabIndex = 0;
+        tag.className = 'an-card__completed-before';
+        tag.dataset.nodeId = card.nodeId;
+        tag.setAttribute('aria-expanded', card.recordOpen ? 'true' : 'false');
+        tag.textContent = `${card.completedBefore} ${card.recordOpen ? '▾' : '▸'}`;
+        tag.style.cssText = 'color:#9ecbff;font-style:italic;cursor:pointer;';
+        tag.addEventListener('mousedown', (e) => e.stopPropagation());
+        tag.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            el._anOnToggleRecord?.(card.nodeId);
+        });
+        tag.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.stopPropagation();
+            e.preventDefault();
+            el._anOnToggleRecord?.(card.nodeId);
+        });
         el.appendChild(tag);
+        if (card.recordOpen && card.record) el.appendChild(renderLoopRecord(doc, card.record, 'an-card__loop-record', RECORD_BOX_MAX_PX));
     }
     const mark = (name, e) => {
         if (card.unmet?.line === name) {
@@ -243,6 +305,56 @@ export function updateNodeCard(el, card, { onPerformAll = null } = {}) {
     return el;
 }
 
+/**
+ * The record box (card and panel, AN-TIME-3): per section a title ("first · loop 1") and an ordered list; the
+ * completing step bold, a wait in blue, its times grey. `maxPx`: the box's height cap (it scrolls inside).
+ */
+export function renderLoopRecord(doc, view, cls, maxPx = null) {
+    const box = doc.createElement('div');
+    box.className = cls;
+    box.style.cssText = 'margin:2px 0;border:1px solid #3a5a7a;background:#18222c;border-radius:3px;padding:2px 4px;'
+        + 'pointer-events:auto;' + (maxPx ? `max-height:${maxPx}px;overflow-y:auto;` : '');
+    box.addEventListener('mousedown', (e) => e.stopPropagation());
+    box.addEventListener('click', (e) => e.stopPropagation());
+    box.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    for (const sec of view.sections) {
+        const t = line(doc, 'an-loop-record__title', `${sec.label} · loop ${sec.loop}`, { 'data-section': sec.label, 'data-loop': String(sec.loop) });
+        t.style.cssText = 'color:#9ecbff;font-weight:600;';
+        box.appendChild(t);
+        const ol = doc.createElement('ol');
+        ol.className = 'an-loop-record__steps';
+        ol.dataset.section = sec.label;
+        ol.style.cssText = 'margin:0 0 2px 0;padding-left:1.4em;';
+        for (const l of sec.lines) {
+            const li = doc.createElement('li');
+            li.className = 'an-loop-record__step';
+            li.dataset.kind = l.kind;
+            if (l.kind === 'none' || l.kind === 'omitted') li.style.listStyle = 'none';
+            const name = doc.createElement('span');
+            name.textContent = l.text;
+            if (l.kind === 'wait') name.style.color = '#8fb3d9';
+            if (l.me) { name.style.fontWeight = '700'; name.style.color = '#fff'; li.dataset.me = 'true'; }
+            li.appendChild(name);
+            if (l.time) {
+                const tm = doc.createElement('span');
+                tm.className = 'an-loop-record__time';
+                tm.textContent = ` ${l.time}`;
+                tm.style.color = '#8a8a8a';
+                li.appendChild(tm);
+            }
+            if (l.check) {
+                const c = doc.createElement('span');
+                c.textContent = ` ${CHECK_MARK}`;
+                c.title = 'sent its check';
+                li.appendChild(c);
+            }
+            ol.appendChild(li);
+        }
+        box.appendChild(ol);
+    }
+    return box;
+}
+
 /** A new card element for a card model. */
 export function renderNodeCard(card, doc = globalThis.document, opts = {}) {
     const el = doc.createElement('div');
@@ -265,6 +377,7 @@ export function createNodeCardProvider({ getView, getStamp = () => null, documen
     let memo = null;
     let stamp;
     const messages = new Map(); // nodeId → the last button answer's text (this world only)
+    const openRecords = new Set(); // AN-TIME-3: the nodes whose record box is open (this world only)
     let messagesStamp;
     const performAll = onPerformAll ? (nodeId) => {
         const r = onPerformAll(nodeId);
@@ -275,7 +388,7 @@ export function createNodeCardProvider({ getView, getStamp = () => null, documen
     } : null;
     const view = () => {
         const now = getStamp();
-        if (now !== messagesStamp) { messages.clear(); messagesStamp = now; }
+        if (now !== messagesStamp) { messages.clear(); openRecords.clear(); messagesStamp = now; }
         if (memo && now === stamp) return memo;
         memo = getView() ?? { loaded: false };
         stamp = now;
@@ -294,17 +407,28 @@ export function createNodeCardProvider({ getView, getStamp = () => null, documen
             message: messages.get(nodeId) ?? null,
             model: v.model,
             completedBefore: v.completedBefore?.(nodeId) ?? null,
+            loopRecord: openRecords.has(nodeId) ? (v.loopRecord?.(nodeId) ?? null) : null,
+            recordOpen: openRecords.has(nodeId),
         });
+    };
+    const toggleRecord = (nodeId) => {
+        view(); // a world switch clears the open set first
+        if (openRecords.has(nodeId)) openRecords.delete(nodeId); else openRecords.add(nodeId);
+        memo = null;
+        onAnswered();
+        return openRecords.has(nodeId);
     };
     return {
         create(nodeId) {
             const v = view();
             if (!v.loaded || !v.payloads?.[nodeId]) return null; // Menu, or another world's region: no card
-            return renderNodeCard(cardOf(nodeId), doc, { onPerformAll: performAll });
+            return renderNodeCard(cardOf(nodeId), doc, { onPerformAll: performAll, onToggleRecord: toggleRecord });
         },
         update(nodeId, _nodeData, el) {
-            updateNodeCard(el, cardOf(nodeId), { onPerformAll: performAll });
+            updateNodeCard(el, cardOf(nodeId), { onPerformAll: performAll, onToggleRecord: toggleRecord });
         },
+        /** AN-TIME-3: open or close a node's record box (what the tag's click does); returns whether it is open. */
+        toggleRecord,
         /** Tests: run the button's effect for a node as a click on it would. */
         performAll,
     };

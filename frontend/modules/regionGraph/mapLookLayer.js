@@ -20,6 +20,13 @@
  * bakes are its own, at the art's 16 px per tile, shared with the Region Map).
  *
  * Off (any other `nodeLook` / `subRegionView`): no canvas, no view, no bypass, no listener. `graph` is byte-identical.
+ *
+ * ⛓ CELLS ONLY WHERE THERE IS ART (region-graph-dots-no-art; ⚖ the user, session 84c8ab35, 2026-11-30T03:58:42.039Z,
+ * "Dots where no art"). A cell HAS ART when the Region Map would paint it with a substrate painter: its model cell has a
+ * `region` and `compositeMapPainterFor` names a painter (the same test `drawCellArt` counts as `stats.art`). Only those
+ * nodes get a bypass and a cell; every other node draws as the graph's own node, untouched. A world with no art at all
+ * leaves the layer OFF (no canvas, no view, no listener: byte-identical to `graph`), and is told apart CHEAPLY: when no
+ * sidecar of the player names a painter substrate, the Region Map model is never built for it (`artCoverage`).
  */
 import eventBus from '../../app/core/eventBus.js';
 import settingsManager from '../../app/core/settingsManager.js';
@@ -30,13 +37,14 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createRegionViewState } from '../regionView/regionViewState.js';
 import { regionOfCell } from '../regionView/regionViewModel.js';
 import { hookCtxFor } from '../procgenCore/atlasCache.js';
+import { compositeMapPainterFor } from '../procgenCore/compositeMapRenderer.js';
 import { buildRegionMapModel } from '../regionMap/regionMapModel.js';
 import { cellFrames } from '../regionMap/regionMapFrames.js';
 import { MIN_SQUARE_PX, squareAt } from '../regionMap/regionMapOverlay.js';
 import {
     cameraOntoBox, drawCellArt, drawCellLabel, drawCellSquares, drawPlaceholderCell,
 } from '../regionMap/regionMapCellDraw.js';
-import { nodeLookApplies } from './nodeLook.js';
+import { nodeLookApplies, syncNodeLookControl } from './nodeLook.js';
 import { isRegionGroupNode } from './subRegionGroups.js';
 
 /** A map node's long side (model px): the merged node's width, so the graph's spacing still fits it. */
@@ -46,6 +54,8 @@ export const MAP_NODE_MIN_PX = 16;
 /** The style bypass a map node carries (and loses when the layer turns off). */
 export const MAP_NODE_STYLE_KEYS = Object.freeze(['shape', 'width', 'height', 'background-opacity', 'text-opacity']);
 const SCRATCH_KEY = '_rgMapKey';
+/** The scratch key a map node carries (read by `botPlanLayer.js` to tell a map node, whose label the look hides). */
+export const MAP_SCRATCH_KEY = SCRATCH_KEY;
 const OWNER = 'regionGraph:mapLook';
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -68,6 +78,31 @@ export function cellKeyOfNode(node, keyOfRegion) {
     return keyOfRegion.get(node.data('regionName') ?? node.id()) ?? null;
 }
 
+/**
+ * Could any region of these sidecars (`preset_sidecars[player]`) draw art? True when one has a `playable_payload` and its
+ * substrate (`render_hint`, else `substrate`, as `compositeMapIdOf` reads it) registers a painter. False → the world has no
+ * art, and the model need not be built to know it. True only says "maybe": a payload can still be refused (drawn generic).
+ */
+export function sidecarsMayHaveArt(sidecars, registry = substrateRegistry) {
+    for (const sc of Object.values(sidecars ?? {})) {
+        if (sc?.playable_payload && compositeMapPainterFor({ render_hint: sc.render_hint, substrate: sc.substrate }, registry)) return true;
+    }
+    return false;
+}
+
+/** The keys of the model's cells that draw art (a `region` its substrate paints). */
+export function artKeysOfModel(model, registry = substrateRegistry) {
+    const keys = new Set();
+    for (const [key, cell] of model?.cells ?? []) if (cell.region && compositeMapPainterFor(cell.region, registry)) keys.add(key);
+    return keys;
+}
+
+/** `'none'` | `'mixed'` | `'all'` for a model's cells and its art keys. */
+export function coverageOf(cellCount, artCount) {
+    if (artCount === 0) return 'none';
+    return artCount < cellCount ? 'mixed' : 'all';
+}
+
 /** One frame per cell, each in the Region Map's `level` mode on its own (so its cell is exactly its level). */
 export function framesOfModel(model) {
     const frames = new Map();
@@ -88,6 +123,9 @@ export class MapLookLayer {
         this.frames = new Map();
         this.keyOfRegion = new Map();
         this._modelRules = null;
+        this.modelBuilds = 0;
+        /** `{ rules, playerId, coverage, keys }`: the loaded world's art, once per rules document (`artCoverage`). */
+        this._art = null;
         this.source = null;
         this.canvas = null;
         this.view = null;
@@ -115,12 +153,19 @@ export class MapLookLayer {
 
     /** Turn the layer on or off to match the settings, and (on) re-apply it to the nodes the graph holds now. */
     sync() {
+        const on = this._sync();
+        syncNodeLookControl(this.ui);
+        return on;
+    }
+
+    _sync() {
         if (!this.wanted) {
             if (this.on) this._off();
             return false;
         }
         const t0 = now();
-        if (!this._ensureModel()) {
+        // A world with no art draws the graph's own nodes: the layer stays off (and the model unbuilt when cheap to tell).
+        if (this.artCoverage() === 'none' || !this._ensureModel()) {
             if (this.on) this._off();
             return false;
         }
@@ -128,6 +173,26 @@ export class MapLookLayer {
         this._applyNodes();
         this.paint();
         return true;
+    }
+
+    /**
+     * The loaded world's Region Map art → `'none'` | `'mixed'` | `'all'`, or null (no rules loaded, or the model could not
+     * be built). Once per rules document and player. No sidecar naming a painter → `'none'` WITHOUT building the model.
+     */
+    artCoverage() {
+        const got = this._rules();
+        if (!got) return null;
+        if (this._art && this._art.rules === got.rules && this._art.playerId === got.playerId) return this._art.coverage;
+        const sidecars = got.rules?.preset_sidecars?.[got.playerId] ?? null;
+        let keys = new Set();
+        let coverage = 'none';
+        if (sidecarsMayHaveArt(sidecars, this.registry)) {
+            if (!this._ensureModel()) return null;
+            keys = artKeysOfModel(this.model, this.registry);
+            coverage = coverageOf(this.model.cells.size, keys.size);
+        }
+        this._art = { rules: got.rules, playerId: got.playerId, coverage, keys };
+        return coverage;
     }
 
     /** After the graph rebuilt its elements (the old nodes, and their bypasses, are gone). */
@@ -147,6 +212,7 @@ export class MapLookLayer {
         if (!got) return false;
         if (this.model && this._modelRules === got.rules && this.source?.playerId === got.playerId) return true;
         const t0 = now();
+        this.modelBuilds += 1;
         try {
             this.model = buildRegionMapModel({
                 rules: got.rules, player: got.playerId, registry: this.registry, hookCtx: hookCtxFor(got.rules, got.playerId),
@@ -163,6 +229,21 @@ export class MapLookLayer {
         for (const [key, cell] of this.model.cells) for (const m of cell.members) this.keyOfRegion.set(m, key);
         this.stats.modelMs = now() - t0;
         return true;
+    }
+
+    /** The loaded rules' `preset_sidecars[player]` (read without building the model), or null. */
+    loadedSidecars() {
+        const got = this._rules();
+        return got?.rules?.preset_sidecars?.[got.playerId] ?? null;
+    }
+
+    /**
+     * ⛓ region-graph-direction-layout: the Region Map model for the loaded rules, built (and cached) whether or not the
+     * look is on → `{ model, rules, playerId }`, or null (no rules, or the model could not be built).
+     */
+    regionMapModel() {
+        if (!this._ensureModel()) return null;
+        return { model: this.model, rules: this.source.rules, playerId: this.source.playerId, frames: this.frames };
     }
 
     _turnOn(t0) {
@@ -236,10 +317,12 @@ export class MapLookLayer {
         const t0 = now();
         const cy = this.ui.cy;
         this._nodes = [];
+        const artKeys = this._art?.keys ?? null;
         cy.batch(() => {
             cy.nodes().forEach((n) => {
                 const key = cellKeyOfNode(n, this.keyOfRegion);
-                const f = key != null ? this.frames.get(key) : null;
+                // ⛓ region-graph-dots-no-art: a cell without art leaves its node the graph's own.
+                const f = key != null && artKeys?.has(key) ? this.frames.get(key) : null;
                 if (!f) return;
                 const { w, h } = mapNodeSize(f);
                 n.style({ shape: 'rectangle', width: w, height: h, 'background-opacity': 0, 'text-opacity': 0 });
@@ -341,6 +424,9 @@ export class MapLookLayer {
         return {
             on: this.on,
             wanted: this.wanted,
+            artCoverage: this._art?.coverage ?? null,
+            artCells: this._art?.keys.size ?? null,
+            modelBuilds: this.modelBuilds,
             nodes: this._nodes.length,
             stats: { ...this.stats },
             squares: this._squares.map((q) => ({ location: q.location, key: q.key, color: q.color, sx: q.sx, sy: q.sy, side: q.side })),
