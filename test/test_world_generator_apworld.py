@@ -6,6 +6,7 @@ catches a generator change that would only fail in the browser.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -146,18 +147,43 @@ def test_builds_a_hand_written_rules_file_without_world_attributes(tmp_path):
     assert "_ShopWrapper" not in init_source
 
 
+#: A made-up one-slot document whose one helper call has no body (rule-node R2c's subject since the yachtdice preset
+#: was removed, js-helpers-removal 2026-11-29). The in-app row apworld-build-lossy-toggle opens the same file.
+LOSSY_FIXTURE = ROOT / "frontend" / "modules" / "apworldEditor" / "fixtures" / "lossy_helper_without_body_rules.json"
+
+
+def _bodiless_helpers(doc: dict) -> set:
+    """The helper names the document calls (``_original_ast_type: helper``) with no body in ``helpers``."""
+    called = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("_original_ast_type") == "helper":
+                called.add(node["rule"])
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+    walk(doc["regions"])
+    bodies = {name for per_player in (doc.get("helpers") or {}).values() for name in per_player}
+    return called - bodies
+
+
 def test_strict_is_the_default_and_lossy_returns_its_record():
     """rule-node R2c: the browser's lossy toggle is ``build_apworld(lossy=True)``, and the
     record it shows the user is the one ``build_apworld`` returns."""
     from world_generator._unknown_kind import UnknownHelperNameError
-    found = sorted((ROOT / "frontend" / "presets" / "yachtdice").glob("AP_*/AP_*_rules.json"))
-    if not found:
-        pytest.skip("no yachtdice preset (its helper bodies live only in JS) to build from")
-    with pytest.raises(UnknownHelperNameError, match="'dice_simulation_state_change'.*game 'Yacht Dice'"):
-        build_apworld(found[0])
-    built = build_apworld(found[0], lossy=True)
+    doc = json.loads(LOSSY_FIXTURE.read_text())
+    helpers = _bodiless_helpers(doc)
+    assert len(helpers) == 1, helpers  # the premise: exactly one helper with no body
+    (helper,) = helpers
+    with pytest.raises(UnknownHelperNameError,
+                       match=f"{re.escape(repr(helper))}.*game {re.escape(repr(doc['game_name']))}"):
+        build_apworld(LOSSY_FIXTURE)
+    built = build_apworld(LOSSY_FIXTURE, lossy=True)
     record = built["lossy_placeholders"]
-    assert set(record) == {"rule_builder helper:helper dice_simulation_state_change"}
+    assert set(record) == {f"rule_builder helper:helper {helper}"}
     assert all(isinstance(n, int) and n > 0 for n in record.values())
     assert "True_()" in _entries(built["data"])[f"{built['game_directory']}/Rules.py"].decode()
     assert build_apworld(_a_preset_rules_file())["lossy_placeholders"] == {}

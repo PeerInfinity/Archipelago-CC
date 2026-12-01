@@ -31,12 +31,67 @@ export class PlaybackProxy {
      *   bounceDemo's 'bounce:playbackControl', received by the shared
      *   flash bridge's playback receiver).
      */
-    constructor({ eventBus, controlEvent = CONTROL_EVENT }) {
+    constructor({ eventBus, controlEvent = CONTROL_EVENT, resendWalkOnAppReady = true, frameListens = adapterFrameListens }) {
         if (!eventBus || typeof eventBus.publish !== 'function') {
             throw new Error('PlaybackProxy: eventBus.publish is required');
         }
         this._eventBus = eventBus;
         this._controlEvent = controlEvent;
+        // ⛓ THE WALK IN PROGRESS, sent again when its frame (re)loads (⚖ Robert 2026-11-30: "when a game's frame
+        // connects or reconnects, the bot's pending walk is sent again, so it is never lost").
+        // A walkTo is fire-and-forget: published while the game's frame is not connected yet (a bundled boot starts
+        // the bot ~2 s after load, before the frames have) or while that frame reloads, it reaches nobody
+        // (iframeHandshake.js: such a publish is not queued) and the walk never runs. So the proxy keeps the walk in
+        // progress, with the pacing it was sent under (the latest instant(on), and play(rate) while playing), and when
+        // a frame that listens on THIS proxy's control event announces appReady it sends that frame the pacing and
+        // then the walk, in that order (the order the bot sends them).
+        // - NO DOUBLE SEND: appReady comes once per page load, after that page's subscriptions (every bridge
+        //   subscribes before notifyAppReady), and a freshly loaded page holds no walk, so a frame that got the walk
+        //   only gets it again after a reload lost it. Other frames' appReady are not this proxy's.
+        // - THE WALK ENDS (nothing is sent again) on: stop, reset, a newer walkTo (it replaces), its own completion
+        //   (an exit walk: a real region move, i.e. one with an old region, which the re-publish of the current
+        //   region has not; a location walk: the snapshot holds the location checked), or a playback:walkFailed for
+        //   its target. A target with no completion the host can see (a tile) is not held: it stays lost, as before.
+        // - ONE LIVE PROXY PER CONTROL EVENT: a module re-initialised in the page (disabled, then enabled) builds a
+        //   new proxy; the new one disposes the previous one on the same event, so a stale walk cannot go out.
+        this._walk = null;
+        this._instant = undefined;   // the latest instant(on) argument, or undefined when none was sent
+        this._playRate = undefined;  // the play rate while playing (play → setRate updates it; stop/reset end it)
+        this._frameListens = frameListens;
+        this._unsubscribers = [];
+        if (resendWalkOnAppReady && typeof eventBus.subscribe === 'function') {
+            const on = (event, cb) => {
+                const off = eventBus.subscribe(event, cb, PROXY_SUBSCRIBER);
+                this._unsubscribers.push(typeof off === 'function'
+                    ? off : () => eventBus.unsubscribe?.(event, cb, PROXY_SUBSCRIBER));
+            };
+            on('iframe:appReady', (data) => this._onFrameAppReady(data));
+            // A real move ends either kind: an exit walk crossed its exit; a location walk is inside one region.
+            on('gameState:regionChanged', (data) => {
+                if (data?.oldRegion && data.newRegion !== data.oldRegion) this._walk = null;
+            });
+            on('stateManager:snapshotUpdated', (data) => {
+                const target = this._walk?.[0];
+                if (target?.kind !== 'location') return;
+                const checked = data?.snapshot?.checkedLocations;
+                if (Array.isArray(checked) && checked.includes(target.name)) this._walk = null;
+            });
+            on('playback:walkFailed', (data) => {
+                const target = this._walk?.[0];
+                if (target && data?.target?.kind === target.kind && data.target.name === target.name) this._walk = null;
+            });
+            LIVE_PROXIES.get(controlEvent)?.dispose();
+            LIVE_PROXIES.set(controlEvent, this);
+        }
+    }
+
+    /** Stop listening: this proxy sends nothing again. Called on the previous proxy when a new one takes its event. */
+    dispose() {
+        for (const off of this._unsubscribers.splice(0)) {
+            try { off(); } catch { /* a bus that is gone keeps nothing */ }
+        }
+        this._walk = null;
+        if (LIVE_PROXIES.get(this._controlEvent) === this) LIVE_PROXIES.delete(this._controlEvent);
     }
 
     play(rateHz)    { this._send('play', [rateHz]); }
@@ -61,8 +116,62 @@ export class PlaybackProxy {
     // loopState's fine-grained replay path away from this substrate.
 
     _send(method, args) {
+        if (method === 'walkTo') {
+            const kind = Array.isArray(args) ? args[0]?.kind : undefined;
+            this._walk = kind === 'exit' || kind === 'location' ? [...args] : null;
+        } else if (method === 'stop' || method === 'reset') {
+            this._walk = null;
+            this._playRate = undefined;
+        } else if (method === 'instant') {
+            this._instant = args[0];
+        } else if (method === 'play') {
+            this._playRate = args[0];
+        } else if (method === 'setRate' && this._playRate !== undefined) {
+            this._playRate = args[0];
+        }
         this._eventBus.publish(this._controlEvent, { method, args });
     }
+
+    /**
+     * A frame announced appReady: send it the pacing and the walk in progress, if it listens on this proxy's control
+     * event. DEFERRED by a microtask, so it goes out after every other handler of the same appReady: procgenPlayer
+     * re-publishes the frame's region on it, and a bridge drops a walk that arrives before its region (measured on
+     * the bundled boot: "[jta-bridge] walkTo ignored — no active jta region", then "loaded region region_1_0", when the
+     * walk went first because this proxy subscribed before procgenPlayer). The deferral makes the order independent
+     * of who subscribed first. It rests on two things, both pinned in playbackProxy.test.js:
+     *  - the eventBus dispatches ALL handlers of one publish synchronously, inside that publish (app/core/eventBus.js
+     *    `publish`: a forEach over the subscribers), so a microtask queued by one handler runs after the others;
+     *  - procgenPlayer's region re-publish is synchronous within its handler (procgenPlayer/index.js
+     *    `publishLoadRegion` → `eventBus.publish`), so the region is on the wire before this microtask runs. The
+     *    adapter posts both in publish order, and the bridge's _handleLoadRegion sets its region synchronously.
+     */
+    _onFrameAppReady(data) {
+        if (!this._walk || !data?.iframeId) return;
+        let listens = false;
+        try { listens = this._frameListens(data.iframeId, this._controlEvent) === true; } catch { listens = false; }
+        if (!listens) return;
+        queueMicrotask(() => {
+            if (!this._walk) return;   // ended (or disposed) in the meantime
+            console.log(`[playbackProxy] ${data.iframeId} is up: sending the walk in progress again on ${this._controlEvent} (${JSON.stringify(this._walk[0])})`);
+            if (this._instant !== undefined) this._eventBus.publish(this._controlEvent, { method: 'instant', args: [this._instant] });
+            if (this._playRate !== undefined) this._eventBus.publish(this._controlEvent, { method: 'play', args: [this._playRate] });
+            this._eventBus.publish(this._controlEvent, { method: 'walkTo', args: [...this._walk] });
+        });
+    }
+}
+
+const PROXY_SUBSCRIBER = 'playbackProxy';
+// controlEvent → the proxy that re-sends on it (the latest constructed).
+const LIVE_PROXIES = new Map();
+
+/**
+ * Does the frame `iframeId` listen on `eventName`, by the iframe adapter's own record (the same subscriptions its
+ * forwarder reads)? False when there is no adapter.
+ */
+function adapterFrameListens(iframeId, eventName) {
+    const frames = globalThis.iframeAdapterCore?.getConnectedIframes?.() ?? [];
+    return frames.some((f) => f.iframeId === iframeId && f.connected
+        && Array.isArray(f.eventBusSubscriptions) && f.eventBusSubscriptions.includes(eventName));
 }
 
 /**

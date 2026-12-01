@@ -137,8 +137,12 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-lavatrap-neck: rule T gates L77's and L78's lavatrap discs.
         // ⛓ rules-remerge-lavatrap: rule T re-merged onto main (train 146); re-recorded from the producers (5ca88dfe -> ea1ef5ba).
         // ⛓ rules-k-pursuit-resume: rule K + (b) on the line-cut pull disc; re-recorded from the producers (ea1ef5ba -> b856f0fc).
+        // ⛓ rules-l25-wand-arm: L25 west->east's no-hit gate gains the witnessed Wand arm; one internal row's rule widens, no
+        //   exit or door moves; re-recorded from the producers (b856f0fc -> 4586de3a).
+        // ⛓ rules-k-exempt-fix (re-merged onto 07787a892c, after rules-l25-wand-arm): rule K charges the step off an exempt cell into a leash; re-recorded from the producers (4586de3a -> 176214bd).
+        // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc + the hybrid passes; re-recorded from the producers (176214bd -> 9a1b10db).
         // ⛓ rules-ap-chest-solid: an AP chest opens only from below (probe S); re-recorded from the producers (b856f0fc -> b156d8a1).
-        expect(c.atlasId).toBe('seedling-b156d8a1');
+        expect(c.atlasId).toBe('seedling-9a1b10db');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -157,22 +161,30 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   internal exits (rule T's gated discs split both rooms). Swim rows unmoved.
         // ⛓ rules-k-pursuit-resume: 57 -> 60 regions with a subgraph (L72, L74, L75), 216 -> 251 sub-regions, 355 -> 489
         //   internal exits (rule K + (b): the lavarunners' leash cuts; sub-regions/rows L72 +9/+36, L73 +3/+6, L74 +4/+6, L75 +9/+36, L78 +4/+36, L80 +3/+8, L99 +3/+6). Swim rows unmoved.
+        // ⛓ rules-k-exempt-fix: the step off an exempt cell into a leash splits the doorways off: 251 -> 259 sub-regions
+        // (L72 9->11, L73 5->8, L74 4->5, L75 9->10, L77 3->4), 489 -> 532 internal exits (L72 +19, L73 +8, L74 +4, L75 +9, L77 +3).
+        // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78
+        //   sub-regions): 259 -> 258 sub-regions, 532 -> 523 internal exits (L78's re-cut). Swim rows unmoved.
         // ⛓ rules-ap-chest-solid: 60 -> 62 regions with a subgraph (L11, L38), 251 -> 254 sub-regions (L11 +2, L38 +2, L25 +1,
         //   L63 -1, L80 -1: a chest cell is a one-sided crossing, never a sub-region), internal exits 489 unmoved, Swim rows 207 -> 208
         //   (L11's way round its chest from above costs the Swim).
         // ⛓ rules-ap-chest-solid, the LATCH: internal exits 489 -> 491 — the far side of L25's and L38's chests re-enters on the
         //   latch (RULES (A) `CanReachRegion` rows, r2c7 -> r7c6 and r0c9 -> r8c9; the compiler swaps each for the chest's event).
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 62, 254, 491, 208]);
         // ⛓ rules-ap-chest-solid: 23 -> 24, L11 (its way round the one-sided chest from L3's side is a swim row).
-        expect(c.swimLevels).toHaveLength(24);
-        // ⛓ rules-k-pursuit-resume: the second most common internal rule is now K's lava crossing, the Dark Suit AND the
-        //   kill-lock arm (75 rows: a leash cut over lava, mostly L72's and L75's), above Has(Swim, 2) (32, unmoved).
         // ⛓ rules-ap-chest-solid: Swim 166 -> 167 (L11's way round its chest); K's row 75 -> 73 (L80's two rows into the chest's
         //   one-tile sub-region r8c1, which is a one-sided crossing now; the chest's own price is unmoved, routeWalk).
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 60, 258, 523, 207]);
+        expect(c.swimLevels).toHaveLength(23);
+        // ⛓ rules-k-pursuit-resume: the second most common internal rule is now K's lava crossing, the Dark Suit AND the
+        //   kill-lock arm (75 rows: a leash cut over lava, mostly L72's and L75's), above Has(Swim, 2) (32, unmoved).
+        // ⛓ rules-k-exempt-fix: 75 -> 106 (the new doorway members' rows on L72-L75, L77: the step off an exempt cell into the leash).
         expect(c.byRule.slice(0, 2)).toEqual([
             // ⛓ rules-ap-chest-solid, the LATCH: 167 -> 166, L11's way round its chest is Or(Swim, the latch) now
             { rule: 'Has(Progressive Swim)', count: 166 },
-            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 73 },
+            // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): 106 -> 105. -4: L77 r2c0 -> r12c6 (the witnessed
+            //   (4,11) sliver reel prices it the suit alone), L78 r0c2 -> r1c10 and r1c10 -> r8c10 (r1c10 absorbed), L80 r8c4 ->
+            //   r6c5 (re-cut on the pixel disc); +2: L78 r5c6 <-> r6c9 (the new pull exits' pair).
+            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 105 },
         ]);
         expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(32);
     });

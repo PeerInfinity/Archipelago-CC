@@ -475,11 +475,19 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ rules-k-pursuit-resume: rule K + (b) on the line-cut pull disc (a lavarunner that outruns the player gates its
             //   leash cut at its kill-lock arm: L72/L74/L75 split, L71/L73/L78/L80 re-cut, the L98/L99 rename); re-recorded from
             //   the producers (391ef89a -> 5c3dd651; atlas id ea1ef5ba -> b856f0fc). The overlay fixture `--check`s byte-identical.
+            // ⛓ rules-l25-wand-arm: L25 west->east's no-hit gate gains the witnessed Wand arm (one internal row widens, no
+            //   region, exit or location moves); re-recorded from the producers (5c3dd651 -> d4bd2a66; atlas id b856f0fc ->
+            //   4586de3a). The overlay fixture `--check`s byte-identical.
+            // ⛓ rules-k-exempt-fix (re-merged onto 07787a892c, after rules-l25-wand-arm): rule K charges the step off an exempt cell into a leash (L72-L75, L77 split
+            //   their doorways off); re-recorded from the producers (d4bd2a66 -> e7cba2f8; atlas id 4586de3a -> 176214bd).
+            // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc + the hybrid passes (L78 r1c10
+            //   absorbed; L77/L78/L80 re-cut); re-recorded from the producers (e7cba2f8 -> 0008b73f; atlas id 176214bd -> 9a1b10db).
+            //   The overlay fixture `--check`s byte-identical.
             // ⛓ rules-ap-chest-solid: a playthrough AP chest is a one-sided Solid (probe S + pocketReentry): L11 and L38 split,
             //   L25 gains its chest pocket, L63's and L80's chests are bound through their Dark Suit stance; re-recorded from the
             //   producers (5c3dd651 -> 853cae84; atlas id b856f0fc -> b156d8a1).
             // ⛓ rules-ap-chest-solid, the LATCH (a far side with a landing re-enters on the chest's event): 853cae84 -> a0f53c3c.
-            .toBe('a0f53c3c0746031ee1113d389853890f');
+            .toBe('0008b73fb4d3f9b3b4f92a1630c72fe8');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

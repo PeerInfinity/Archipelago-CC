@@ -11,13 +11,19 @@ import { RegionGraphLayoutEditor } from './regionGraphLayoutEditor.js';
 import { GraphDataManager } from './graphDataManager.js';
 import { GraphInteractionManager } from './graphInteractionManager.js';
 import { NavigationManager } from './navigationManager.js';
-import { LayoutControlsManager } from './layoutControlsManager.js';
+import { LayoutControlsManager, isDirectionSettingKey } from './layoutControlsManager.js';
+import { USE_GRID_POSITIONS_KEY } from './autoLayout.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { defaultClickActions } from '../regionView/clickActions.js';
 import { mountClickActionsStrip } from '../regionView/clickActionsUI.js';
 import { CLICK_ACTIONS_KEY, loadRegionGraphClickActions, saveRegionGraphClickActions } from './clickActionsSettings.js';
 import { applyPendingCentre } from './regionGraphCentreAction.js';
+import { SUB_REGION_VIEW_KEY, normaliseSubRegionView, GROUP_STYLES } from './subRegionGroups.js';
+import { GroupBadgeLayer } from './groupBadgeLayer.js';
+import { FloorBoxLayer } from './floorBoxLayer.js';
+import { NODE_LOOK_KEY, normaliseNodeLook, syncNodeLookControl } from './nodeLook.js';
+import { MapLookLayer } from './mapLookLayer.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -38,8 +44,8 @@ export class RegionGraphUI {
     // the cose / hierarchical fallback — so the Region Graph's
     // spatial layout matches the maze panel's grid.
     this.gridLayout = null;
+    // ⛓ true from a layout run's start to its settle (layoutRun.js); `whenLayoutSettled(ui)` waits for it.
     this.isLayoutRunning = false;
-    this.layoutGeneration = 0;
     this.pathFinder = new PathFinder(stateManager);
     this.dataManager = new GraphDataManager(this);
     this.interactionManager = new GraphInteractionManager(this);
@@ -49,6 +55,12 @@ export class RegionGraphUI {
     this.regionPathCounts = new Map();
     this.layoutEditor = null;
     this.overlayManager = new NodeOverlayManager(this);
+    // ⛓ subRegionView = collapsible (region-graph-groups-c): the + / − badges over the group nodes (DOM, not cy).
+    this.groupBadges = new GroupBadgeLayer(this);
+    // ⛓ Direction-aware, Floor grouping = twoStepBoxes (region-graph-dungeon-groups): the boxes (DOM, not cy).
+    this.floorBoxes = new FloorBoxLayer(this);
+    // ⛓ nodeLook = map (region-graph-map-look): each node draws as its Region Map cell, under Cytoscape's canvas.
+    this.mapLook = new MapLookLayer(this);
 
     // Zoom-based visibility configuration
     this.zoomLevels = {
@@ -223,6 +235,23 @@ export class RegionGraphUI {
       logger.error('Failed to load display settings:', error);
       this.useSubstitutedNames = true;
     }
+    // ⛓ region-graph-groups-a: how sub-regions draw. No call-site default: the schema's is the only one.
+    try {
+      this.subRegionView = normaliseSubRegionView(await settingsManager.getSetting(SUB_REGION_VIEW_KEY));
+    } catch (error) {
+      logger.warn('Could not load subRegionView; using the schema default:', error);
+      this.subRegionView = normaliseSubRegionView(undefined);
+    }
+    const select = this.controlPanel?.querySelector?.('#subRegionView');
+    if (select) select.value = this.subRegionView;
+    // ⛓ region-graph-map-look: how a node draws. No call-site default: the schema's is the only one.
+    try {
+      this.nodeLook = normaliseNodeLook(await settingsManager.getSetting(NODE_LOOK_KEY));
+    } catch (error) {
+      logger.warn('Could not load nodeLook; using the schema default:', error);
+      this.nodeLook = normaliseNodeLook(undefined);
+    }
+    syncNodeLookControl(this);
   }
 
   getRegionDisplayText(regionData, regionName) {
@@ -772,7 +801,9 @@ export class RegionGraphUI {
             'visibility': 'hidden',
             'events': 'no'
           }
-        }
+        },
+        // ⛓ subRegionView = nested: the group boxes (compound parents; subRegionGroups.js)
+        ...GROUP_STYLES
       ],
       
       layout: {
@@ -857,7 +888,10 @@ export class RegionGraphUI {
             this.captureGridLayoutFromRules(rawPayload);
             // If the graph already built (rulesLoaded beat us here),
             // it was laid out without the grid — re-run now.
-            if (this.gridLayout && this.graphInitialized) {
+            // ⛓ region-graph-defaults-autolayout: only when the automatic choice now differs (Use grid positions off:
+            // the grid does not change it).
+            if (this.gridLayout && this.graphInitialized
+              && this.layoutControlsManager.automaticChoice().choice !== this.lastAutoLayout?.choice) {
               this.runLayout(true);
             }
           }
@@ -908,7 +942,8 @@ export class RegionGraphUI {
       (event) => {
         logger.info('Received stateManager:rulesLoaded, initializing graph data');
         if (this.cy) {
-          this.loadGraphData();
+          // ⛓ region-graph-defaults-autolayout: a hidden panel builds (and lays out) on its next show instead.
+          this.whenVisible('rebuild', () => this.loadGraphData());
         }
       });
 
@@ -948,12 +983,33 @@ export class RegionGraphUI {
         if (key === '*' || key === CLICK_ACTIONS_KEY) await this.loadClickActions();
         // The click configuration does not change what the graph draws: no rebuild for it.
         if (key === CLICK_ACTIONS_KEY) return;
+        // ⛓ region-graph-map-look: the node look changes how nodes DRAW, not the graph: no rebuild, no re-layout.
+        // ⛓ region-graph-direction-layout: a Direction-aware setting moves nodes (if that layout is the one drawn), never
+        // rebuilds the graph.
+        // ⛓ region-graph-defaults-autolayout: on a HIDDEN panel each of these only reads the setting now and does its
+        // work (a re-layout, the map look) on the next show (`whenVisible`).
+        if (isDirectionSettingKey(key)) {
+          if (this.isPanelVisible()) await this.layoutControlsManager.onDirectionSettingChanged();
+          else { await this.layoutControlsManager.loadDirectionSettings(); this.whenVisible('direction', () => this.layoutControlsManager.onDirectionSettingChanged()); }
+          return;
+        }
+        // ⛓ region-graph-defaults-autolayout: Use grid positions re-runs the automatic layout choice, never rebuilds.
+        if (key === USE_GRID_POSITIONS_KEY) {
+          if (this.isPanelVisible()) await this.layoutControlsManager.onUseGridPositionsChanged();
+          else { await this.layoutControlsManager.loadUseGridPositions(); this.whenVisible('useGrid', () => this.layoutControlsManager.onUseGridPositionsChanged()); }
+          return;
+        }
+        if (key === NODE_LOOK_KEY) {
+          await this.loadDisplaySettings();
+          this.whenVisible('look', () => this.mapLook?.sync());
+          return;
+        }
         if (key === '*' || key.startsWith('generalSettings.useSubstitutedNames') ||
             key.startsWith('moduleSettings.regionGraph')) {
           await this.loadDisplaySettings();
           if (this.controlPanel) await this.layoutControlsManager.loadLocationVisibilityMode();
           if (this.cy && this.graphInitialized) {
-            this.loadGraphData();
+            this.whenVisible('rebuild', () => this.loadGraphData());
           }
         }
       });
@@ -1027,6 +1083,11 @@ export class RegionGraphUI {
     return this.layoutControlsManager.runLayout(force);
   }
 
+  /** ⛓ layoutRun.js calls this once per settled layout run (after its last position change). */
+  onLayoutSettled(info) {
+    return this.interactionManager.onLayoutSettled(info);
+  }
+
   saveNodePositions() {
     return this.layoutControlsManager.saveNodePositions();
   }
@@ -1098,12 +1159,54 @@ export class RegionGraphUI {
     }
   }
 
+  /**
+   * ⛓ region-graph-defaults-autolayout: is the graph's container on screen (a size above zero)? Golden Layout hides a
+   * background tab, and the mobile layout an inactive panel, with `display: none` (a zero box).
+   */
+  isPanelVisible() {
+    const r = this.graphContainer?.getBoundingClientRect?.();
+    return !!r && r.width > 0 && r.height > 0;
+  }
+
+  /**
+   * ⛓ region-graph-defaults-autolayout (⚖ js-25 / archipelago-cc-23, 2026-11-30: the new defaults' heavy work must not
+   * run for a hidden panel): run `work` now when the panel is visible; else record it under `kind` and run it on the
+   * next show (`flushHiddenWork`). A `rebuild` covers the others: it rebuilds, re-applies the look and lays out afresh
+   * (the automatic choice: the pick, Use grid positions, `directionLayoutSupported`). `hiddenWork.deferred` counts the
+   * deferrals (the rows read it).
+   */
+  whenVisible(kind, work) {
+    if (this.isPanelVisible()) return work();
+    if (!this.hiddenWork) this.hiddenWork = { pending: new Map(), deferred: 0, flushed: 0 };
+    this.hiddenWork.pending.set(kind, work);
+    this.hiddenWork.deferred += 1;
+    return undefined;
+  }
+
+  /** Run what a hidden panel put off, once, in order: the rebuild (which supersedes the rest), else each other kind. */
+  flushHiddenWork() {
+    const hw = this.hiddenWork;
+    if (!hw || hw.pending.size === 0) return false;
+    const pending = new Map(hw.pending);
+    hw.pending.clear();
+    hw.flushed += 1;
+    if (pending.has('rebuild')) {
+      pending.get('rebuild')();
+      return true;
+    }
+    for (const kind of ['look', 'direction', 'useGrid']) pending.get(kind)?.();
+    return true;
+  }
+
   onPanelShow() {
     logger.debug('Panel shown', { hasCytoscape: !!this.cy });
     if (this.cy) {
       this.cy.resize();
+      // ⛓ region-graph-defaults-autolayout: the work a hidden panel put off (a world load, a setting) runs now; its
+      // layout fits the view itself.
+      const flushed = this.flushHiddenWork();
       // ⛓ G4: a "Centre the Region Graph on it" that landed while the tab was hidden is applied now, in place of the fit.
-      if (!applyPendingCentre(this)) this.cy.fit(30);
+      if (!applyPendingCentre(this) && !flushed) this.cy.fit(30);
     } else {
       logger.debug('Panel shown but no Cytoscape instance, checking if libraries are loaded...');
       logger.verbose('Library check', { cytoscape: !!window.cytoscape, coseBase: !!window.coseBase, cytoscapeFcose: !!window.cytoscapeFcose });
@@ -1298,6 +1401,9 @@ export class RegionGraphUI {
     if (this.unsubscribeSettingsChanged) {
       this.unsubscribeSettingsChanged();
     }
+    this.groupBadges?.destroy();
+    this.floorBoxes?.destroy();
+    this.mapLook?.dispose();
     if (this.cy) {
       this.cy.destroy();
     }

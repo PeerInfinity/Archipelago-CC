@@ -17,8 +17,9 @@
  * The allowlist reds BOTH ways: a new mention outside it fails, and an entry
  * that no longer mentions NewDocs fails too, so the list cannot go stale.
  * `git grep --untracked` (new files count before their commit; ignored ones
- * never do) without `-I`, so a file carrying stray NUL bytes (several tracked
- * sources do) is searched, not silently skipped as binary.
+ * never do) without `-I`, so a file carrying stray NUL bytes is searched, not
+ * silently skipped as binary (tracked text is NUL-free and held there by
+ * `noNulBytesInTrackedText.test.js`, but an untracked new file is not).
  */
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -38,7 +39,6 @@ const ALLOWED = {
     'frontend/modules/procgenDocs/glossary.test.js': 'the glossary guard\'s test',
     'scripts/procgen/reference/instruments.mjs': 'skips the directory when searching the tree',
     'scripts/test/noNewDocsReferences.test.js': 'this guard',
-    'CC/docs/cloud-reports/': 'historical run records (survey output paths at the time of the run)',
 };
 
 const allowedBy = (path) => Object.keys(ALLOWED)

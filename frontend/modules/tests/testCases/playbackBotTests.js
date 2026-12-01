@@ -11,6 +11,8 @@ import { getActivePanel } from '../../playbackBot/index.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { _testOnly_getWarehouse } from '../../procgenPlayer/index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import settingsManager from '../../../app/core/settingsManager.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
 import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
 import { getJtaEmitZoneLocations, setJtaEmitZoneLocations } from '../../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
@@ -250,6 +252,199 @@ registerTest({
     'Loads the Adventure preset (no procgen, no substrate) with loop mode off and drives the bot at instant speed: '
     + 'it checks locations and moves through exits itself, and every sphere-log location ends checked.',
   testFunction: playbackBotDirectPlayAdventureTest,
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
+ * ⛓ DISCOVERY SOURCE (slice bot-discovery-mode; ⚖ the user 2026-11-30T02:26:21Z): Adventure in direct play, loop
+ * mode off, discovery mode ON with the walk-to-reveal settings (entering a region reveals its locations and exits),
+ * set as SESSION overrides by the row itself and cleared after. The bot's target source is "discovery": it checks
+ * what it has found, then takes exits it has not taken yet, until nothing reachable is left. Done = the bot's stop
+ * status, every location of the world checked (Adventure seed 1: all 25 are reachable), every region found, and
+ * zero sphere-log reads from the bot (the sphere state's getSphereData is wrapped and counts calls from the bot).
+ */
+async function playbackBotDiscoveryAdventureTest(testController) {
+  const PREFIX = 'moduleSettings.discovery.';
+  const WALK_TO_REVEAL = {
+    enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: true, autoDiscoverExits: true,
+  };
+  const loopModeOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  if (loopModeOn()) {
+    testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off', 5000, 100);
+  }
+  testController.reportCondition('loop mode is off', !loopModeOn());
+
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  const panel = await testController.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
+  const bot = panel?.getBot?.();
+  testController.reportCondition('bot reachable', !!bot);
+  if (!bot) return testController.getOverallResult();
+  const previousSource = bot.getTargetSource();
+
+  const sphereState = getSphereStateSingleton();
+  const ownGetSphereData = Object.prototype.hasOwnProperty.call(sphereState, 'getSphereData');
+  const realGetSphereData = sphereState.getSphereData;
+  let botSphereReads = 0;
+  sphereState.getSphereData = function countedGetSphereData(...args) {
+    if (/playbackBotUI/.test(new Error().stack ?? '') && bot.getTargetSource() === 'discovery') botSphereReads += 1;
+    return realGetSphereData.apply(this, args);
+  };
+  try {
+    for (const [key, value] of Object.entries(WALK_TO_REVEAL)) {
+      await settingsManager.updateSetting(`${PREFIX}${key}`, value, { persist: false });
+    }
+    bot.setTargetSource('discovery');
+    bot.reset();
+    testController.reportCondition('target source is "discovery"', bot.getTargetSource() === 'discovery');
+
+    await testController.loadRulesFromFile(ADVENTURE_RULES);
+    await testController.pollForCondition(() => discoveryStateSingleton.isRegionDiscovered('Menu'),
+      'the start region is discovered', 5000, 100);
+    const staticData = testController.stateManager.getStaticData();
+    const allLocations = [...staticData.regions.values()].flatMap((r) => (r.locations ?? []).map((l) => l.name));
+    const allRegions = [...staticData.regions.keys()];
+    testController.reportCondition(`Adventure loaded (${allRegions.length} regions, ${allLocations.length} locations)`,
+      allLocations.length > 0);
+    await testController.pollForCondition(() => /^Discovery: Play/.test(
+      bot.getElement()?.querySelector?.('.playback-bot-status')?.textContent ?? ''), 'the idle line names the source', 5000, 100);
+    const hintEl = bot.getElement()?.querySelector?.('.playback-bot-discovery-hint');
+    testController.reportCondition('no settings hint (walk-to-reveal is on)', !!hintEl && !hintEl.textContent);
+
+    await bot.instant();
+    const done = await testController.pollForCondition(
+      () => /^(finished|error|blocked|stopped|discovery mode is off)/.test(bot.getStatus() || ''),
+      'bot reaches a terminal status', 60000, 250);
+    const status = bot.getStatus() || '';
+    testController.reportCondition(`bot stopped on its own (status: "${status}")`,
+      done && /^finished — nothing reachable left in the discovered area:/.test(status));
+    const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
+    const missing = allLocations.filter((n) => !checked.has(n));
+    testController.reportCondition(`every location checked (missing: ${missing.slice(0, 5).join(', ') || 'none'})`,
+      missing.length === 0);
+    const unfound = allRegions.filter((r) => !discoveryStateSingleton.isRegionDiscovered(r));
+    testController.reportCondition(`every region found (unfound: ${unfound.join(', ') || 'none'})`, unfound.length === 0);
+    const goals = bot.getDiscoveryGoals();
+    testController.log(`Discovery goals (${goals.length}): ${goals.map((g) => (g.kind === 'location' ? g.location
+      : g.kind === 'exit' ? `>${g.exit}` : 'stop')).join(' | ')}`);
+    testController.reportCondition(`the goal list ends in the stop (${goals.length} goals)`,
+      goals.length > 1 && goals[goals.length - 1].kind === 'stop');
+    testController.reportCondition(`the bot read the sphere log 0 times (read ${botSphereReads})`, botSphereReads === 0);
+    if (missing.length || unfound.length) {
+      testController.log(`Bot transition log (tail): ${JSON.stringify(bot.getLog?.().slice(-12) ?? [])}`);
+    }
+  } finally {
+    bot.stop();
+    if (ownGetSphereData) sphereState.getSphereData = realGetSphereData;
+    else delete sphereState.getSphereData;
+    bot.setTargetSource(previousSource === 'discovery' ? 'sphere' : previousSource);
+    for (const key of Object.keys(WALK_TO_REVEAL)) await settingsManager.clearOverride(`${PREFIX}${key}`);
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-discovery-adventure',
+  name: 'Playback Bot: discovery source (Adventure, only what it has found)',
+  description:
+    'Adventure with discovery mode on (walk-to-reveal) and the bot\'s target source "discovery": it checks what it has '
+    + 'found and takes exits it has not taken, never reading the sphere log, until nothing reachable is left; every '
+    + 'location ends checked and every region found.',
+  testFunction: playbackBotDiscoveryAdventureTest,
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
+ * ⛓ CONTENT SETS GEN-2 — THE "RANDOMLY PLACED TILES" DEMO, PLAYED TO THE END. The committed `tile_kinds_demo` preset
+ * (top-down over Adventure, every region a maze room, the `furniture` pack's rugs and pillars and (GEN-5) the `ledges`
+ * pack's one-way ledges placed in the `scattered` rooms of a scattered 2 : classic 1 mix), loop mode off: the bot
+ * drives the maze controller through every room at instant speed, around the pillars and the shut sides of the ledges,
+ * until every location of the preset's embedded sphere log is checked. The Maze Room panel, watched through the run,
+ * must load every one of the world's recorded "what exists" packs into its art stack (the placed kinds draw from their
+ * packs, not their bases).
+ */
+const TILE_KINDS_DEMO_RULES = './presets/tile_kinds_demo/AP_1/AP_1_rules.json';
+
+async function playbackBotTileKindsDemoTest(testController) {
+  const loopModeOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  if (loopModeOn()) {
+    testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off', 5000, 100);
+  }
+  testController.reportCondition('loop mode is off', !loopModeOn());
+  // The bot panel BEFORE the rules (it must hear procgenPlayer's synthetic initial user:regionMove).
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  const panel = await testController.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
+  const bot = panel?.getBot?.();
+  testController.reportCondition('bot reachable', !!bot);
+  if (!bot) return testController.getOverallResult();
+  bot.reset();
+
+  await testController.loadRulesFromFile(TILE_KINDS_DEMO_RULES);
+  const rulesDoc = await (await fetch(TILE_KINDS_DEMO_RULES)).json();
+  const sidecars = rulesDoc.preset_sidecars?.['1'] ?? {};
+  const furnished = Object.entries(sidecars).filter(([, s]) => (s.playable_payload?.tileKinds ?? []).length > 0);
+  const kinds = furnished.flatMap(([, s]) => s.playable_payload.tileKinds);
+  const passCount = (pass) => kinds.filter((k) => (k.pass ?? 'walkable') === pass).length;
+  testController.reportCondition(
+    `the preset places every pass (${furnished.length} furnished rooms; ${passCount('blocked')} blocked, `
+      + `${passCount('walkable')} walkable, ${passCount('one-way')} one-way)`,
+    ['blocked', 'walkable', 'one-way'].every((pass) => passCount(pass) > 0));
+  const existsPacks = rulesDoc.procgen_metadata?.['1']?.exists ?? [];
+  testController.reportCondition(`the preset records its exists packs (${JSON.stringify(existsPacks)})`, existsPacks.length > 0);
+  const sphereState = getSphereStateSingleton();
+  await sphereState.loadSphereLog(`embedded:${TILE_KINDS_DEMO_RULES}`,
+    (rulesDoc.sphere_log ?? []).map((e) => JSON.stringify(e)).join('\n'));
+  const sphereLocations = (sphereState.getSphereData() ?? []).flatMap((e) => e?.locations ?? []);
+  testController.reportCondition(`sphere log has locations (${sphereLocations.length})`, sphereLocations.length > 0);
+  const warehouse = _testOnly_getWarehouse();
+  testController.reportCondition('procgenPlayer built a warehouse', !!warehouse && warehouse.size() > 0);
+
+  // Watch the Maze Room panel: its art stack is the world's (the maze pack, then the recorded exists packs).
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+  const maze = await testController.pollForValue(() => getMazePanel(), 'maze panel instance', 5000, 100);
+  const artReady = await testController.pollForCondition(() => {
+    const st = maze?.getTileArtStatus?.();
+    return st?.status === 'ready' && existsPacks.every((id) => st.stack.includes(id));
+  }, 'maze panel art stack ready with the exists packs', 10000, 100);
+  testController.reportCondition(
+    `the maze panel's art stack takes the recorded exists packs (${JSON.stringify(maze?.getTileArtStatus?.() ?? null)})`, artReady);
+  bot.refresh();
+
+  const restoreSpeed = await startAppBotTestSpeed();
+  try {
+    await bot.instant();
+    const finished = await testController.pollForCondition(
+      () => (bot.getStatus() || '').startsWith('finished') || /^(error|blocked)/.test(bot.getStatus() || ''),
+      // MEASURED 2026-11-22 on the box: 25 legs (9 checks + 16 routing hops) in 71–72 s, ~2.9 s a leg, with the maze
+      // panel focused or not (its visualizer's instant() is instant: the time is per leg, not per step). 2.5× that.
+      'bot reaches a terminal status', 180000, 250);
+    testController.reportCondition(`bot finished (status: "${bot.getStatus()}")`,
+      finished && (bot.getStatus() || '').startsWith('finished'));
+    const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
+    const missing = sphereLocations.filter((n) => !checked.has(n));
+    testController.reportCondition(
+      `every sphere-log location checked (missing: ${missing.slice(0, 5).join(', ') || 'none'})`, missing.length === 0);
+    if (missing.length || !finished) testController.log(`Bot transition log: ${JSON.stringify(bot.getLog?.() ?? [])}`);
+  } finally {
+    bot.stop();
+    await restoreSpeed();
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-tile-kinds-demo',
+  name: 'Playback Bot: the "Randomly placed tiles" demo preset (tile_kinds_demo) to the end',
+  description:
+    'Loads the committed tile_kinds_demo preset (top-down over Adventure, rugs and pillars from the furniture pack and '
+    + 'one-way ledges from the ledges pack in the scattered rooms), loop mode off, and drives the bot at instant speed '
+    + 'through the maze rooms until every sphere-log location is checked; the Maze Room panel loads the world\'s exists '
+    + 'packs into its art stack.',
+  testFunction: playbackBotTileKindsDemoTest,
   category: 'Playback Bot',
   enabled: false,
 });
@@ -639,8 +834,14 @@ async function playbackBotLoopModeWorld(testController, {
     await restoreSpeed();
     try {
       const { getJtaIframe } = await import('../../jtaSubstrateWrapper/test-helpers.js');
+      // The restore's instant(false) reaches the game by postMessage, so this read is a round trip in the TEST, not a
+      // race a player meets: read once the game has had the message. An immediate read races the delivery (measured
+      // on the bundled boot: still instant right after the restore); the unbundled boot hid it behind the network
+      // fetch of test-helpers.js above.
+      const notInstant = () => getJtaIframe()?.contentWindow?.isInstantMode?.() !== true;
+      testController.log(`JtA instant mode right after the restore: ${!notInstant()}`);
       testController.reportCondition('the JtA game is not left in instant mode',
-        getJtaIframe()?.contentWindow?.isInstantMode?.() !== true);
+        await testController.pollForCondition(notInstant, 'the JtA game leaves instant mode', 3000, 50));
     } catch (e) { testController.log(`instant check failed: ${e}`); }
     loopState.setInstantMode(instantBefore);
     testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
