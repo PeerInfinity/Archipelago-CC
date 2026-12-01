@@ -48,6 +48,7 @@ import { caseLogicOf } from '../../actionNodes/mysteryCaseLogic.js';
 import { MYSTERY_CASE_REGION, mysterySolvedNameOf } from '../../actionNodes/actionGraph.js';
 import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../actionNodes/fixtures/mysteryQuestionCases.js';
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
+import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 
 
 const RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
@@ -105,8 +106,8 @@ function freshQueue() {
  * Point the page address, enable the module, load the preset; resolve to `{rules, block, mystery, panel}` or null
  * (a failed condition is already reported). `seen` collects the bus's mystery events.
  */
-async function openOnSameMonday(tc, pageUrl, { fixtureRules = null } = {}) {
-    const rules = fixtureRules ?? await (await fetch(RULES, { cache: 'no-store' })).json();
+async function openOnSameMonday(tc, pageUrl, { fixtureRules = null, rulesPath = RULES } = {}) {
+    const rules = fixtureRules ?? await (await fetch(rulesPath, { cache: 'no-store' })).json();
     const block = rules.action_nodes[P];
     clearHistory(block.graph_id);
     await settingsManager.updateSetting(PAGE_URL_SETTING, pageUrl, { persist: false });
@@ -121,7 +122,7 @@ async function openOnSameMonday(tc, pageUrl, { fixtureRules = null } = {}) {
         tc.eventBus.publish('files:jsonLoaded', { jsonData: fixtureRules, selectedPlayerId: P, sourceName: `an-mystery-fixture-${block.graph_id}` }, 'tests');
         await loadedEvt;
     } else {
-        await tc.loadRulesFromFile(RULES);
+        await tc.loadRulesFromFile(rulesPath);
     }
     await tc.stateManager.pingWorker('after-rules-load', TIMEOUT_MS);
     const loaded = await tc.pollForCondition(
@@ -326,8 +327,11 @@ async function compileFixture(make) {
 }
 
 /**
- * Frame the real page, load the fixture world, let the bot play it in Loop mode until its run ends; `check` reads the
- * record. Sets and puts back what goalByPage does.
+ * Frame the real page, load the fixture world (`make`, a fixture of mysteryQuestionCases.js) or a committed preset
+ * (`{preset: <rules path>}`, AN-MYST-4), let the bot play it in Loop mode until its run ends; `check` reads the record.
+ * Sets and puts back what goalByPage does. The snapshot watcher records, besides each question's check order:
+ * ⛔ a question checked with no questionSolved (`early`), and (AN-MYST-4) ⛔ a node gated on a solved question
+ * (`requires.solved`) checked while that question's `Solved:` event was not held (`gatedEarly`).
  */
 async function botPlaysFixture(tc, make, check) {
     const panelWasOpen = panelIsOpen();
@@ -336,7 +340,7 @@ async function botPlaysFixture(tc, make, check) {
     const pageBefore = await settingsManager.getSetting(PAGE_URL_SETTING);
     const paceBefore = await settingsManager.getSetting(BOT_SOLVE_PACE_SETTING, 'visible');
     const seen = subscribeMystery(tc);
-    const record = { asks: [], statuses: [], runFailed: [], checkedAt: new Map(), early: [], events: [] };
+    const record = { asks: [], statuses: [], runFailed: [], checkedAt: new Map(), early: [], events: [], gatedAt: new Map(), gatedEarly: [], rolls: [] };
     let n = 0;
     const onAsk = (d) => { record.asks.push({ ...d, at: n += 1 }); };
     const onStatus = (d) => { record.statuses.push(d); };
@@ -349,6 +353,7 @@ async function botPlaysFixture(tc, make, check) {
     let bot = null;
     let restoreSpeed = async () => {};
     let onSnap = null;
+    let unwrapRoll = () => {};
     try {
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         const botPanel = await tc.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
@@ -357,9 +362,10 @@ async function botPlaysFixture(tc, make, check) {
         if (!bot) return tc.getOverallResult();
         bot.reset();
         await settingsManager.updateSetting(BOT_SOLVE_PACE_SETTING, 'instant', { persist: false });
-        const { rules } = await compileFixture(make);
+        const preset = typeof make === 'object' && make?.preset ? make.preset : null;
+        const { rules } = preset ? { rules: await (await fetch(preset, { cache: 'no-store' })).json() } : await compileFixture(make);
         graphId = rules.action_nodes[P].graph_id;
-        const opened = await openOnSameMonday(tc, DEFAULT_PAGE_URL, { fixtureRules: rules });
+        const opened = await openOnSameMonday(tc, DEFAULT_PAGE_URL, preset ? { rulesPath: preset } : { fixtureRules: rules });
         if (!opened) return tc.getOverallResult();
         const { mystery } = opened;
         const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
@@ -368,8 +374,18 @@ async function botPlaysFixture(tc, make, check) {
         if (!asked) return tc.getOverallResult();
         // ⛔ A question's location may be checked ONLY after the page's questionSolved for it: watch every snapshot.
         const questionOf = new Map(Object.entries(mystery.locations));
+        // AN-MYST-4: each node location gated on a solved question → the `Solved:` event names it waits on (world data).
+        const gates = new Map(Object.values(rules.preset_sidecars[P]).map((sc) => sc.playable_payload)
+            .filter((pl) => pl?.location && pl.requires?.solved)
+            .map((pl) => [pl.location, Object.values(pl.requires.solved).map((q) => mysterySolvedNameOf(q.name))]));
         onSnap = () => {
+            const snap = stateManagerProxySingleton.getSnapshot();
             for (const loc of checkedNow()) {
+                if (gates.has(loc) && !record.gatedAt.has(loc)) {
+                    record.gatedAt.set(loc, n += 1);
+                    const missing = gates.get(loc).filter((ev) => !((snap?.inventory?.[ev] ?? 0) > 0));
+                    if (missing.length) record.gatedEarly.push(`${loc} (without ${missing.join(', ')})`);
+                }
                 if (!questionOf.has(loc) || record.checkedAt.has(loc)) continue;
                 record.checkedAt.set(loc, n += 1);
                 if (!seen.solved.some((x) => x.questionId === questionOf.get(loc))) record.early.push(loc);
@@ -379,6 +395,21 @@ async function botPlaysFixture(tc, make, check) {
         await getSphereStateSingleton().loadSphereLog(`embedded:${graphId}`, (rules.sphere_log ?? []).map((e) => JSON.stringify(e)).join('\n'));
         bot.refresh();
         restore = freshQueue();
+        // AN-MYST-5: every loop the runner ROLLS, read at the roll itself (it restarts the queue from the start; the
+        // plan it rolls is its last plan): the plan's kind, what it earns, and the page requests in flight when it was
+        // made (`pageAsking`, stamped by withPageGlue). Exact, not timed.
+        const ls = loopStateSingleton;
+        const restartFromStart = ls.restartFromStart;
+        ls.restartFromStart = function wrapped(...args) {
+            const runner = bot.getLoopRunner?.();
+            const plan = runner?.getLastPlan?.();
+            if (plan) {
+                record.rolls.push({ loop: runner.getLoopCount?.(), kind: plan.kind, earns: [...(plan.earns ?? [])],
+                    nothing: planHasNothingToEarn(plan), asking: [...(plan.pageAsking ?? [])] });
+            }
+            return restartFromStart.apply(this, args);
+        };
+        unwrapRoll = () => { if (ls.restartFromStart.name === 'wrapped') ls.restartFromStart = restartFromStart; };
         gs().setLoopModeActive(true);
         restoreSpeed = await startAppBotTestSpeed();
         await bot.play();
@@ -389,9 +420,12 @@ async function botPlaysFixture(tc, make, check) {
         await check({ tc, rules, mystery, seen, record, bot, inventory: stateManagerProxySingleton.getSnapshot()?.inventory ?? {} });
         tc.reportCondition(`⛔ no question was checked without the page's questionSolved${record.early.length ? `: ${record.early.join(', ')}` : ''}`,
             record.early.length === 0);
+        tc.reportCondition(`⛔ no node waiting on a solved question was visited before its "Solved:" event${record.gatedEarly.length ? `: ${record.gatedEarly.join('; ')}` : ''}`,
+            record.gatedEarly.length === 0);
         tc.assertEqual('nothing was refused', 0, seen.refusals.length);
     } finally {
         bot?.stop();
+        unwrapRoll();
         await restoreSpeed();
         restore();
         if (onSnap) tc.eventBus.unsubscribe?.('stateManager:snapshotUpdated', onSnap);
@@ -468,6 +502,63 @@ async function solveFailedEndsRun(tc) {
     });
 }
 
+// ─── 4. AN-MYST-4: a real case with a `requires` chain, played to Victory through the page ──────────────
+
+const POLL_RULES = './presets/action_nodes_before_the_poll/AP_1/AP_1_rules.json';
+
+/**
+ * The committed Before the Poll preset, played by the bot through the real page: every question is solved by the page
+ * in `requires` order (each asked only once the questions it requires are checked; each checked only after the
+ * questions it requires), each question other than the goal brings its pool item, and Victory comes only through the
+ * page. Every id and name comes from the loaded world (the Case payload's questions and their `requires`).
+ */
+async function pollByPage(tc) {
+    return botPlaysFixture(tc, { preset: POLL_RULES }, async ({ tc: t, rules, mystery, seen, record, bot, inventory }) => {
+        const caseQs = Object.values(rules.preset_sidecars[P]).map((sc) => sc.playable_payload)
+            .find((pl) => pl?.kind === 'case')?.questions ?? [];
+        const locOf = new Map(caseQs.map((q) => [q.question, q.location]));
+        const status = bot.getStatus() || '';
+        t.reportCondition(`the world has a question that requires another (${caseQs.map((q) => `${q.question}←[${q.ways.flatMap((w) => w.requires).join(',')}]`).join(' ')})`,
+            caseQs.some((q) => q.ways.some((w) => w.requires.length)));
+        t.reportCondition(`the bot finished (status: "${status}")`, status.startsWith('finished'));
+        for (const q of caseQs) {
+            const loc = q.location;
+            t.reportCondition(`the page sent questionSolved for ${q.question}`, seen.solved.some((x) => x.questionId === q.question && x.story === mystery.story));
+            t.assertEqual(`${q.question}'s location (${loc}) is checked`, true, checkedNow().has(loc));
+            for (const r of new Set(q.ways.flatMap((w) => w.requires))) {
+                // ⛔ never checked before what it requires, and never asked before what it requires was checked.
+                const mine = record.checkedAt.get(loc);
+                const theirs = record.checkedAt.get(locOf.get(r));
+                t.reportCondition(`⛔ ${q.question} was checked after ${r} (check #${theirs} < #${mine})`, theirs !== undefined && mine > theirs);
+                const firstAsk = record.asks.find((a) => a.question === q.question)?.at;
+                t.reportCondition(`⛔ ${q.question} was not asked before ${r}'s check (ask #${firstAsk ?? '—'}, check #${theirs})`,
+                    firstAsk === undefined || firstAsk > theirs);
+            }
+            if (q.goal) continue;
+            const poolItem = rules.regions[P][MYSTERY_CASE_REGION].locations.find((l) => l.name === loc)?.item?.name;
+            t.reportCondition(`${q.question}'s pool item ${poolItem} was received (held ${inventory[poolItem] ?? 0})`,
+                !!poolItem && poolItem !== 'Victory' && (inventory[poolItem] ?? 0) >= 1);
+        }
+        const goalLoc = locOf.get(mystery.goal);
+        t.reportCondition(`Victory is held (${inventory.Victory ?? 0}), its question ${mystery.goal} checked through the page`,
+            (inventory.Victory ?? 0) > 0 && checkedNow().has(goalLoc));
+        t.reportCondition(`every gated node was visited (${[...record.gatedAt.keys()].join(', ')})`, record.gatedAt.size > 0);
+        t.reportCondition(`nothing failed on the page (${JSON.stringify(pageSolveStatus().failed)})`, pageSolveStatus().failed.length === 0);
+        t.reportCondition(`the state lists every question as solved`, caseQs.every((q) => (last(seen.states)?.solved ?? []).includes(q.question)));
+        // ⛔ AN-MYST-5: no loop that earns nothing was rolled while a page request was in flight (the hold), and every
+        // roll was seen (one per loop run).
+        const loopsRun = bot.getLoopRunner?.()?.getLoopCount?.() ?? -1;
+        const rolledWhileAsking = record.rolls.filter((r) => r.nothing && r.asking.length);
+        t.reportCondition(`⛔ no loop with nothing to earn rolled while the page was asked${rolledWhileAsking.length
+            ? `: ${rolledWhileAsking.map((r) => `loop ${r.loop} (${r.kind}, asking ${r.asking.join(',')})`).join('; ')}` : ''}`,
+        rolledWhileAsking.length === 0);
+        t.reportCondition(`every loop roll was seen (${record.rolls.length} rolls, ${loopsRun} loops run)`, record.rolls.length === loopsRun);
+        t.log(`rolls: ${record.rolls.map((r) => `${r.loop}:${r.kind}${r.earns.length ? `+${r.earns.length}` : ''}${r.asking.length ? `[asking ${r.asking.join(',')}]` : ''}`).join(' ')}`);
+        t.log(`loops run: ${bot.getLoopRunner?.()?.getLoopCount?.() ?? '?'}; asks: ${record.asks.map((a) => `${a.question}#${a.at}`).join(' ')}; `
+            + `checks: ${[...record.checkedAt].map(([l, k]) => `${l}#${k}`).join(' ')}`);
+    });
+}
+
 registerTest({
     id: 'an-mystery-bridge-papers-loop',
     name: 'ActionNodes mystery bridge: The Same Monday\'s page gets the papers held and the loop',
@@ -512,6 +603,19 @@ registerTest({
         + 'does not have. The bot asks the real page for it at once, the page answers failed, the question is not asked again, '
         + 'and once the visits are done the run ENDS as failed (status "failed — …", playbackBot:loopRunFailed), not finished.',
     testFunction: solveFailedEndsRun,
+    category: 'Playback Bot',
+    enabled: false,
+});
+
+registerTest({
+    id: 'an-mystery-poll-by-page',
+    name: 'ActionNodes mystery chain: the Playback Bot plays Before the Poll to Victory, the page solving each question in requires order',
+    description: 'AN-MYST-4: the committed Before the Poll preset (three questions in a requires chain, a visit gated on the '
+        + 'first being solved). With the real Mystery Game page framed, the Playback Bot plays it in Loop mode '
+        + '(botSolvePace instant): the page solves each question, each asked and checked only after the questions it '
+        + 'requires, each non-goal question brings its pool item, the gated visit is never made before its "Solved:" event, '
+        + 'and Victory comes only through the page.',
+    testFunction: pollByPage,
     category: 'Playback Bot',
     enabled: false,
 });

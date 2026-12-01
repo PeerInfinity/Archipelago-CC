@@ -6286,6 +6286,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "fetch-cloudberry-site.mjs",
                     "name": "out"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "zip"
                 }
             ],
             "oneLiner": "cloudberrySite — open the Cloudberry Kingdom game page headless, served from a local copy of the site (`scripts/setup/fetch-cloudberry-site.mjs`), for the instruments that need the game's own generator (the pack maker) without a dev server: Playwright answers every request to a private origin from the folder.",

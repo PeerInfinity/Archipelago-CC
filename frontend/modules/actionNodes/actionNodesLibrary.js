@@ -91,10 +91,10 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
     }),
     requires: Object.freeze({
         type: 'object', required: true, derived: true,
-        description: 'Minimums checked before each performance: `{stats, resources}`, each `{<id>: {name, amount}}`, and (AN-TIME-1, only when the node has it) `knowledge`, the flags that must be known, `{<id>: {name}}`. Written by `compileActionGraph`.',
+        description: 'Minimums checked before each performance: `{stats, resources}`, each `{<id>: {name, amount}}`, and (AN-TIME-1, only when the node has it) `knowledge`, the flags that must be known, `{<id>: {name}}`, and (AN-MYST-4, only when the node has it) `solved`, the mystery questions that must be solved, `{<question id>: {name: <its location>}}`. Written by `compileActionGraph`.',
         schema: Object.freeze({
             required: Object.freeze(['stats', 'resources']),
-            properties: Object.freeze({ stats: NAMED_AMOUNTS, resources: NAMED_AMOUNTS, knowledge: NAMED_FLAGS }),
+            properties: Object.freeze({ stats: NAMED_AMOUNTS, resources: NAMED_AMOUNTS, knowledge: NAMED_FLAGS, solved: NAMED_FLAGS }),
         }),
     }),
     results: Object.freeze({
@@ -205,6 +205,15 @@ export function getMysteryPageGlue() { return mysteryPageGlue; }
  * 2026-11-28: "a real 'failed' state when the page's solve fails"). This is the ONLY producer of `failed`: a waiting
  * plan with no failure stays `unreachable`, which the runner retries (non-final), and a plan that still has work to do
  * plays it — the run ends only when waiting on the page is all that is left.
+ *
+ * ⛓ THE HOLD (AN-MYST-5; planner ruling 2026-12-01: "hold only a plan that has no check to earn"). While a page
+ * request is in flight (the glue's `asking`: sent, with no `done` + check, failure, stop or replacement yet), a plan
+ * that would earn nothing (`planHasNothingToEarn`: a spend-for-XP or idle roll) is returned as a NON-final
+ * `unreachable` wait (`key: 'page-asking'`, `heldFor` its kind), so the runner retries instead of rolling a loop that
+ * also sends the page a `loop` change while its reader works. A plan that earns a check or learns something plays as
+ * before. No deadlock: every request ends by name (the controller's no-answer and waiting timers, the page's own
+ * `failed`, the glue's `capMs`), and a failed request is no longer `asking`, so the hold lifts. A held plan is never
+ * turned into `failed` (the conversion above sees only the plan as made, before the hold).
  */
 export function withPageGlue(plan, model, context, glue = mysteryPageGlue) {
     if (!glue || !model?.questions?.length) return plan;
@@ -214,7 +223,23 @@ export function withPageGlue(plan, model, context, glue = mysteryPageGlue) {
         const reason = `the mystery page failed on "${failed.location}": ${failed.reason}`;
         return { ...plan, kind: 'failed', waitedAs: plan.planKind ?? plan.kind, reason, lines: [...(plan.lines ?? []), reason], pageFailure: failed };
     }
-    return status.asking.length ? { ...plan, pageAsking: status.asking } : plan;
+    if (!status.asking.length) return plan;
+    if (planHasNothingToEarn(plan)) {
+        const asked = status.asking.map((id) => model.questions.find((q) => q.id === id)?.location ?? id);
+        const reason = `waiting for the mystery page to answer "${asked.join('", "')}"`;
+        return { ...plan, kind: 'unreachable', heldFor: plan.kind, path: [], key: 'page-asking', reason,
+            lines: [...(plan.lines ?? []), reason], pageAsking: status.asking };
+    }
+    return { ...plan, pageAsking: status.asking };
+}
+
+/**
+ * AN-MYST-5: a playable plan that earns nothing — no check (`earns`) and nothing learned (`learns`): a spend-for-XP or
+ * an idle roll. Read from the plan's own data. A plan that is not playable (done, failed, a wait) is not this.
+ */
+export function planHasNothingToEarn(plan) {
+    if (!plan || plan.kind === 'done' || plan.kind === 'failed' || plan.kind === 'unreachable') return false;
+    return !(plan.earns?.length) && !(plan.learns?.length);
 }
 
 export const substrateRegistryEntry = Object.freeze({

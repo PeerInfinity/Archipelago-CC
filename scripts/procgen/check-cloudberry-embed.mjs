@@ -31,7 +31,7 @@
  * where the page's own `botWalkTo` parks the player at the door by a side the region has no
  * exit on (so the door does not leave by itself) and the KEYBOARD opens and answers the menu.
  *
- * Needs the same-origin Cloudberry site (`node scripts/setup/fetch-cloudberry-site.mjs`) and a
+ * Needs a Cloudberry build on disk (`node scripts/setup/fetch-cloudberry-site.mjs --zip <your build ZIP>`) and a
  * dev server serving this tree. Runs in a throwaway world/preset and cleans up (restores
  * preset_files.json). Screenshots: `--shots <dir>`.
  *
@@ -108,7 +108,7 @@ async function main() {
     const run = (cmd, args) => execFileSync(cmd, args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
     if (!fs.existsSync(path.join(SITE_DIR, 'index.html'))) {
-        console.error(`REFUSED: no Cloudberry site at ${path.relative(repoRoot, SITE_DIR)} — run: node scripts/setup/fetch-cloudberry-site.mjs`);
+        console.error(`REFUSED: no Cloudberry site at ${path.relative(repoRoot, SITE_DIR)} — run: node scripts/setup/fetch-cloudberry-site.mjs --zip <your build ZIP>`);
         process.exit(2);
     }
     const py = generatePythonOrExit('check-cloudberry-embed.mjs');
@@ -158,6 +158,8 @@ async function main() {
         const plogs = [];
         page.on('pageerror', (e) => plogs.push(`[pageerror] ${e.message}`));
         await page.goto(`${base}?rules=${encodeURIComponent(`./presets/${SPH.name}/${ap}/${ap}_rules.json`)}`);
+        // ⚖ 2026-12-01: no automatic local copy — choose the on-disk build through the panel's path option.
+        await (await import('./cloudberrySite.mjs')).usePathInFrontend(page);
         const frame = () => page.frames().find((f) => f.url().includes('/external/cloudberry/index.html') && f.url().includes('loadRegionEvent'));
         const appNow = () => frame()?.evaluate(() => {
             const a = window.__cloudberryEmbed?.app;
@@ -292,6 +294,8 @@ async function main() {
 
         const base = `http://localhost:${PORT}/frontend/`;
         await page.goto(`${base}?rules=${encodeURIComponent(exportRel)}${BUNDLED ? '&bundled=true' : ''}`);
+        // ⚖ 2026-12-01: no automatic local copy — choose the on-disk build through the panel's path option.
+        await (await import('./cloudberrySite.mjs')).usePathInFrontend(page);
         const frame = () => page.frames().find((f) => f.url().includes('/external/cloudberry/index.html'));
         const game = (fn, a) => frame().evaluate(fn, a);
         const app = () => game(() => {

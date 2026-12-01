@@ -8,7 +8,7 @@ import { getLastRawJsonData } from '../../stateManager/index.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { SUB_REGION_VIEW_KEY, SUB_REGION_VIEW_SCHEMA, multiMemberGroups, isRegionGroupNode, groupNodeId } from '../../regionGraph/subRegionGroups.js';
 import { regionOfCell } from '../../regionView/regionViewModel.js';
-import { NODE_LOOK_KEY, NODE_LOOK_SCHEMA } from '../../regionGraph/nodeLook.js';
+import { NODE_LOOK_KEY, NODE_LOOK_SCHEMA, NODE_LOOK_NO_ART_HINT } from '../../regionGraph/nodeLook.js';
 import { layoutRunOf, layoutSettledCount } from '../../regionGraph/layoutRun.js';
 import { FLOOR_GROUPING_KEY, FLOOR_GROUPING_SCHEMA } from '../../regionGraph/floorGroups.js';
 import { DIRECTION_EXITS_SCHEMA } from '../../regionGraph/directionLayout.js';
@@ -253,7 +253,7 @@ export async function testGraphDataLoading(testController) {
       'the graph rebuilt for the ALTTP rules', MAX_WAIT_TIME, 100);
     testController.reportCondition('a rules load rebuilds the graph for the new world', rebuilt);
     // ⛓ region-graph-defaults-autolayout: ALTTP (no door directions, no sub-regions) at the new defaults: merged + map
-    // look (every region its own cell), and today's layout (no automatic Direction-aware run).
+    // look, and today's layout (no automatic Direction-aware run).
     // (No wait for the layout to settle: the automatic choice is recorded, and the preset set, when the layout STARTS.)
     const rg = graphUi();
     testController.reportCondition(`ALTTP at the new defaults: view "${rg?.subRegionView}", look "${rg?.nodeLook}", `
@@ -261,6 +261,19 @@ export async function testGraphDataLoading(testController) {
       !!rg && rg.subRegionView === SUB_REGION_VIEW_SCHEMA.default && rg.nodeLook === NODE_LOOK_SCHEMA.default
       && rg.lastAutoLayout?.choice === 'auto' && rg.lastAutoLayout?.supported === false
       && ['cose', 'hierarchical-auto'].includes(rg.currentLayoutPreset));
+    // ⛓ region-graph-dots-no-art (⚖ 2026-11-30T03:58:42.039Z "Dots where no art"): ALTTP has no Region Map art, so the
+    // map look draws the graph's own nodes: no map canvas, no cell, the Region Map model never built; the setting still
+    // reads map and the hint says why.
+    const hintEl = () => rg?.controlPanel?.querySelector('#nodeLookHint');
+    const noArt = await testController.pollForCondition(() => rg?.mapLook?.artCoverage?.() === 'none'
+      && hintEl()?.style.display === 'block' && hintEl()?.textContent === NODE_LOOK_NO_ART_HINT,
+    'ALTTP: the no-art hint shows', MAX_WAIT_TIME, 50);
+    const dbg = rg?.mapLook?.getDebugState?.();
+    testController.reportCondition(`ALTTP (no Region Map art) draws graph nodes: art "${dbg?.artCoverage}", map look on ${dbg?.on}, `
+      + `${dbg?.nodes} cell(s), map canvas ${!!panelElement.querySelector('.rg-map-look-canvas')}, model builds ${dbg?.modelBuilds}, `
+      + `Node look select "${rg?.controlPanel?.querySelector('#nodeLook')?.value}", hint "${hintEl()?.textContent}"`,
+      noArt && dbg?.on === false && dbg?.nodes === 0 && !panelElement.querySelector('.rg-map-look-canvas')
+      && dbg?.modelBuilds === 0 && rg?.controlPanel?.querySelector('#nodeLook')?.value === 'map');
     const cy = graphCy();
     testController.log(`${cy ? regionNodes(cy).length : 0} region node(s), ${cy?.edges().length ?? 0} edge(s) for `
       + `${stateManagerProxySingleton.getStaticData?.()?.regions?.size ?? 0} region(s)`);
@@ -1080,8 +1093,8 @@ export async function testRegionGraphSubRegionMerged(testController) {
 
 /** The grid + door-directions world of the Use grid positions leg (a generated Seedling world, 5 regions). */
 const GRID_RULES = './presets/seedling_generated_room/AP_1/AP_1_rules.json';
-/** The panel's `ui`, through the map look's canvas (the default view, merged + map, always draws it). */
-const graphUi = () => document.querySelector('.region-graph-panel-container .rg-map-look-canvas')?.mapLook?.ui ?? null;
+/** The panel's `ui`, through its root (`rootElement.regionGraphUI`; a world with no Region Map art draws no map canvas). */
+const graphUi = () => document.querySelector('.region-graph-panel-container')?.regionGraphUI ?? null;
 
 /**
  * ⛓ region-graph-defaults-autolayout (⚖ 2026-11-30T02:26:21.441Z: the four defaults, and the Direction-aware layout
@@ -1612,7 +1625,7 @@ registerTest({
   category: 'Region Graph',
   testFunction: testGraphDataLoading,
   //enabled: true,
-  description: 'A rules load while the panel is up rebuilds the graph for the new world; reloads the world loaded before'
+  description: 'A rules load while the panel is up rebuilds the graph for the new world; (region-graph-dots-no-art) ALTTP, with no Region Map art, draws graph nodes at the map look and the hint says so; reloads the world loaded before'
 });
 
 registerTest({

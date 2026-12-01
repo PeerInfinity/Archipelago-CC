@@ -581,6 +581,8 @@ export class GraphInteractionManager {
 
     // Reapply path highlighting after any style updates that might have reset it
     this.highlightPathEdges();
+    // ⛓ bot-plan-path: the labels above may have been rewritten: a drawn plan's suffixes follow.
+    this.ui.botPlanLayer?.onLabelsRewritten?.();
   }
 
   updateRegionLabelsWithCounts() {
