@@ -293,13 +293,37 @@ on-push batch, so TT runs its ES boot. That refusal is not a test result.
 The first bundled fast span was over +20 s. The one re-sample (the same job re-run) came in under main's median, so
 the +23.5 s was runner noise.
 
+## Final merge onto origin/main `e2403ea6b4` (train 262: pull-disc)
+
+This is the one merge for train 263, `acca2cdc56`. It takes in trains 260 (P2), 261 (AN-MYST-4) and 262 (pull-disc)
+and has **no conflicts**. The 259 resolution of `playbackBot/index.js` above stands.
+
+Against `e2403ea6b4`, the diff is the same 28 files as at `d94400952a` against `19d09110af`, and every file's +/- lines
+hash identically. The report section above adds 46 lines (+3526 / −3).
+
+Main changed only one of these 28 files since 259: the substrates config, where AN-MYST-4's rows sit beside this
+slice's row. It auto-merged and parses.
+
+After `git submodule update`, every submodule matches main's pins. P2 moved the wasm, browser and vendor/seedling pins,
+and AN-MYST-4 moved mystery-clue-game. This slice changes none of them.
+
+| Gate at the merge | Result |
+|---|---|
+| Bounded vitest (playbackBot/, regionGraph/ + 5 importers, `--maxWorkers=3`) | 42 files, **687 / 687** |
+| `node --check` playbackBotTests.js | ok |
+| playback-bot, local, ES / bundled | **28 / 28** each (plan-path row 6.6 s / 6.7 s) |
+
+JSUT, unittests and TT run at the pushed tip, which includes this report commit. Their run ids and headSha are in the
+packet.
+
 ## Gates
 
-- Ancestry: origin/main `19d09110af` is an ancestor of the merge `9c44ca0272`. **0 gitlinks** in the diff (28 files).
+- Ancestry: origin/main `e2403ea6b4` = `git merge-base HEAD origin/main` at the merge `acca2cdc56`. **0 gitlinks** in
+  the diff (28 files).
 - Closure ∩ diff = **∅**. The closure comes from `node scripts/procgen/seedlingDerivedRuleTable.js
-  --print-engine-closure` at the merge: 42 files, engineMd5 `6c8cd75145bdf58d2eed7d7cc9e6b512`. engineMd5 at the
-  merge = origin/main's: the 17 outer files have the same blobs on both, and the 25 `shared/` files sit behind the same
-  gitlink `25e70347b5`, checked out clean.
+  --print-engine-closure` at the merge: 42 files, engineMd5 `8626ed2f79ca3dd501c2df8e0777e469`. It moved from 259's
+  `6c8cd751` through main's own changes, not this slice's. engineMd5 at the merge = origin/main's: the 17 outer files
+  have the same blobs on both, and the 25 `shared/` files sit behind the same gitlink `25e70347b5`, checked out clean.
 - Lab-owned `procgenCore/mapCamera.js`, `regionLayout.js`, `regionLayoutResolve.js`: not touched. `shared/` (submodule):
   not touched. `mapLookLayer.js` gains one read-only export (`MAP_SCRATCH_KEY`).
 - No tracked file cites the gitignored plans directory; nothing under `CC/docs/cloud-reports/`, root `cloud-report-*` or
