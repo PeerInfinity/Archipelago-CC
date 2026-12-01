@@ -1257,7 +1257,11 @@ class MainContentUI {
       // Logged in (the server has the slot), the slot's rules not loaded yet: not "Connecting...".
       const game = waiting.game ? `${waiting.game} ` : '';
       this.statusIndicator.textContent =
-        waiting.kind === 'wait' ? `Logged in; waiting for ${game}rules` : `Logged in; loading ${game}rules...`;
+        waiting.kind === 'wait'
+          ? `Logged in; waiting for ${game}rules`
+          : waiting.kind === 'lookup'
+            ? "Logged in; looking for this room's rules..."
+            : `Logged in; loading ${game}rules...`;
       this.statusIndicator.style.color = '#7fc8ff';
       this.statusIndicator.title = rulesPendingText(waiting);
       if (this.connectButton) this.connectButton.textContent = 'Disconnect';

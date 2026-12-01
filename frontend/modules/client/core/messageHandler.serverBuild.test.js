@@ -466,13 +466,18 @@ describe('MessageHandler: rules built from server data', () => {
       expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPendingCleared']);
     });
 
-    it('a socket reopen (connection:open, the reconnect) clears it; no build, no event', async () => {
+    // sdc-waiting-screen-3 (d): a socket reopen is followed at once by a RoomInfo, so it carries the state as
+    // 'lookup' (was: cleared it). With nothing pending it does nothing.
+    it('a socket reopen (connection:open, the reconnect) carries it as lookup; with nothing pending, no event', async () => {
       handler.processMessage({ cmd: 'RoomInfo', games: ['Metamath'], seed_name: SEED });
       await flush();
       bus.publish('connection:open');
+      expect(getSlotRulesPending()).toEqual({ game: null, kind: 'lookup' });
+      bus.publish('connection:close');
       expect(getSlotRulesPending()).toBe(null);
       bus.publish('connection:open');
-      expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPendingCleared']);
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPending', 'client:slotRulesPendingCleared']);
     });
   });
 });
