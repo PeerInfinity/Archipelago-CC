@@ -16,6 +16,10 @@
  *             whose item lets the player in (`swim`); whether the concept table knows it is the maze's question
  *   dirs      (terrain, ⛓ PASS-3) with `pass: "one-way"` only, and then REQUIRED: the MOVE directions that may enter
  *             the cell, a non-empty list of distinct `TERRAIN_DIRS`, not all four (that is `walkable`)
+ *   rotate    (terrain, ⛓ LEDGE-1) with `pass: "one-way"` only, optional: which turns of `dirs` the generator may
+ *             place, one of `TERRAIN_ROTATES` — `quarter` (turns 0–3, each a quarter turn clockwise: S→W→N→E) or `half`
+ *             (turns 0 and 2). The whole set turns together. Absent: `dirs` only (turn 0). A rotate that yields no
+ *             other set (`["N","S"]` with `half`) is refused. `dirs` stays REQUIRED: it is the base the turns start from
  *   owner,max (stat, C1) the task or place that owns it; `max: true` = a maximum exists
  *   modifies  (stat, resource, boon, C4) [{ entry: <task id> | "*", part, lasts: loop | always }];
  *             part ∈ time | limit | results.<id> | requires.<id>
@@ -57,8 +61,42 @@ export const STRUCTURE_FIELDS = Object.freeze({
     task: Object.freeze(['kind', 'src', 'place', 'time', 'requires', 'results', 'limit', 'after', 'tags']),
     // ⛓ PASS-1: a tile kind's declared passability; ⛓ PASS-2 `needs`; ⛓ PASS-3 `dirs`.
     // ⛓ GEN-1: `generate` — the generator may place this kind (⚖ Robert 2026-11-22, Q3: a pack opts each kind in).
-    terrain: Object.freeze(['kind', 'src', 'pass', 'needs', 'dirs', 'generate']),
+    // ⛓ LEDGE-1: `rotate` — which turns of `dirs` the generator may place (⚖ Robert 2026-12-01, Q1: a per-spot pick).
+    terrain: Object.freeze(['kind', 'src', 'pass', 'needs', 'dirs', 'rotate', 'generate']),
 });
+
+/**
+ * ⛓⛓ LEDGE-1 — **THE TURNS OF A ONE-WAY KIND'S `dirs`** (⚖ Robert 2026-12-01, Q1; ⚖ planner: `rotate` over the base
+ * `dirs`). `quarter` allows the quarter turns 0–3, `half` the turns 0 and 2; each is CLOCKWISE (S→W→N→E: a ledge entered
+ * moving S, turned once, is entered moving W), and the whole set turns together.
+ */
+export const TERRAIN_ROTATES = Object.freeze(['quarter', 'half']);
+const TURNS_OF = Object.freeze({ quarter: Object.freeze([0, 1, 2, 3]), half: Object.freeze([0, 2]) });
+const CLOCKWISE = Object.freeze({ N: 'E', E: 'S', S: 'W', W: 'N' });
+
+/** `dirs` turned `k` quarter turns clockwise, in the engine's order (`TERRAIN_DIRS`). */
+export function turnDirs(dirs, k) {
+    let out = [...dirs];
+    for (let i = 0; i < (((k % 4) + 4) % 4); i++) out = out.map((d) => CLOCKWISE[d]);
+    return TERRAIN_DIRS.filter((d) => out.includes(d));
+}
+
+/**
+ * The DISTINCT sets `rotate` allows from `dirs`, in turn order, each `{ dirs, turn }` (`turn` the quarter-turn count,
+ * 0–3: the ANGLE the art turns by, never the index in this list — `half` on `[S]` gives `[S]` turn 0, `[N]` turn 2).
+ * A set a smaller turn already gave is dropped (`[N,S]` turned twice is itself). Absent `rotate`: turn 0 alone.
+ */
+export function dirsTurnings(dirs, rotate) {
+    const seen = new Set();
+    const out = [];
+    for (const turn of TURNS_OF[rotate] ?? [0]) {
+        const d = turnDirs(dirs, turn);
+        if (seen.has(d.join())) continue;
+        seen.add(d.join());
+        out.push(Object.freeze({ dirs: d, turn }));
+    }
+    return out;
+}
 
 /** C3: when a result applies. `each` is the default. */
 export const RESULT_WHEN = Object.freeze(['each', 'last', 'every_nth']);
@@ -224,8 +262,20 @@ function checkTerrain(at, e) {
                 + `(got ${JSON.stringify(d)})`);
         }
         if (d.length === TERRAIN_DIRS.length) fail(`${at}: dirs ${JSON.stringify(d)} lets every move in: that is pass "walkable", not "one-way"`);
+        // ⛓ LEDGE-1 — `rotate`: a named value, and one that allows some set other than `dirs` itself.
+        if ('rotate' in e) {
+            if (!TERRAIN_ROTATES.includes(e.rotate)) {
+                fail(`${at}: rotate ${JSON.stringify(e.rotate)} is not one of ${TERRAIN_ROTATES.join(', ')} (the turns of dirs the generator may place)`);
+            }
+            if (dirsTurnings(d, e.rotate).length < 2) {
+                fail(`${at}: rotate "${e.rotate}" turns dirs ${JSON.stringify(TERRAIN_DIRS.filter((x) => d.includes(x)))} into itself: it allows nothing more; drop it`);
+            }
+        }
     } else if ('dirs' in e) {
         fail(`${at}: dirs ${JSON.stringify(e.dirs)} is only for pass "one-way" (this entry's pass is "${e.pass}")`);
+    }
+    if (e.pass !== ONE_WAY_PASS && 'rotate' in e) {
+        fail(`${at}: rotate ${JSON.stringify(e.rotate)} is only for pass "one-way" (this entry's pass is "${e.pass}")`);
     }
     // ⛓ GEN-1 — `generate: true` opts the kind in to the generator (`mazeRoom/mazeTileKindsGen.js`); absent or false,
     //   only the editor places it.
@@ -334,7 +384,10 @@ export function terrainOf(concept, structure) {
     if (!entry) fail(`pack "${concept.pack}" concept "${concept.key}" presents "${id}", which no structure in the stack holds`);
     if (entry.pass === NEEDS_PASS) return { pass: entry.pass, needs: entry.needs };
     // ⛓ PASS-3 — `dirs` in the engine's order, so two spellings of one declaration compare equal.
-    if (entry.pass === ONE_WAY_PASS) return { pass: entry.pass, dirs: TERRAIN_DIRS.filter((d) => entry.dirs.includes(d)) };
+    // ⛓ LEDGE-1 — and `rotate`, only when the entry writes it (absent: the kind's dirs are fixed, today's shape).
+    if (entry.pass === ONE_WAY_PASS) {
+        return { pass: entry.pass, dirs: TERRAIN_DIRS.filter((d) => entry.dirs.includes(d)), ...('rotate' in entry ? { rotate: entry.rotate } : {}) };
+    }
     return { pass: entry.pass };
 }
 

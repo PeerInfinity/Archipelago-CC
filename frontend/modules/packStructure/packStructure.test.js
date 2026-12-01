@@ -103,7 +103,8 @@ describe('structure: ⛔ refusal by name', () => {
         expect(() => parseStructureManifest(json, 'omsi')).toThrow(/unknown field "tasks"/);
     });
     it('every field each kind takes is one the fixtures use (no field goes unread)', async () => {
-        const s = createStructure(await load(['omsi', 'jta', 'ground']));
+        // ⛓ LEDGE-1 — `rotate` is the test-only `tilt` fixture's (no shipped pack writes it until LEDGE-2)
+        const s = createStructure(await load(['omsi', 'jta', 'ground', 'tilt']));
         const used = new Set(s.keys().flatMap((k) => Object.keys(s.get(k)).map((f) => `${s.get(k).kind}.${f}`)));
         const unused = Object.entries(STRUCTURE_FIELDS).flatMap(([kind, fs]) => fs.map((f) => `${kind}.${f}`))
             .filter((kf) => !used.has(kf) && !kf.endsWith('.src'));
@@ -125,7 +126,7 @@ describe('⛓ PASS-1 — terrain: a tile kind\'s declared passability', () => {
     it.each([
         ['a value outside the set', (e) => { e['ground:terrain/rug'].pass = 'sink'; }, /entry "ground:terrain\/rug": pass "sink" is not one of walkable, blocked, needs, one-way/],
         ['no pass at all', (e) => { delete e['ground:terrain/rug'].pass; }, /entry "ground:terrain\/rug": pass undefined is not one of/],
-        ['a field a terrain does not take', (e) => { e['ground:terrain/rug'].opens = 'x'; }, /field "opens" is not one a terrain takes \(kind, src, pass, needs, dirs, generate\)/],
+        ['a field a terrain does not take', (e) => { e['ground:terrain/rug'].opens = 'x'; }, /field "opens" is not one a terrain takes \(kind, src, pass, needs, dirs, rotate, generate\)/],
         // ⛓ GEN-1 — `generate` is a boolean
         ['generate that is not a boolean', (e) => { e['ground:terrain/rug'].generate = 'yes'; }, /entry "ground:terrain\/rug": generate must be true or false \(got "yes"\)/],
         // ⛓ PASS-3 — `dirs` exactly when the pass is `one-way`: distinct move directions, not all four
@@ -135,6 +136,12 @@ describe('⛓ PASS-1 — terrain: a tile kind\'s declared passability', () => {
         ['a direction twice', (e) => { e['ground:terrain/ledge'].dirs = ['S', 'S']; }, /pass "one-way" needs `dirs`.*\(got \["S","S"\]\)/],
         ['all four directions', (e) => { e['ground:terrain/ledge'].dirs = ['N', 'S', 'E', 'W']; }, /lets every move in: that is pass "walkable", not "one-way"/],
         ['dirs on another pass', (e) => { e['ground:terrain/pillar'].dirs = ['E']; }, /entry "ground:terrain\/pillar": dirs \["E"\] is only for pass "one-way" \(this entry's pass is "blocked"\)/],
+        // ⛓ LEDGE-1 — `rotate`: a named value, on a one-way kind, allowing some set other than `dirs` itself
+        ['a rotate that is not one', (e) => { e['ground:terrain/ledge'].rotate = 'spin'; }, /entry "ground:terrain\/ledge": rotate "spin" is not one of quarter, half \(the turns of dirs the generator may place\)/],
+        ['rotate true', (e) => { e['ground:terrain/ledge'].rotate = true; }, /rotate true is not one of quarter, half/],
+        ['rotate on another pass', (e) => { e['ground:terrain/pillar'].rotate = 'quarter'; }, /entry "ground:terrain\/pillar": rotate "quarter" is only for pass "one-way" \(this entry's pass is "blocked"\)/],
+        ['rotate on a walkable kind', (e) => { e['ground:terrain/rug'].rotate = 'half'; }, /entry "ground:terrain\/rug": rotate "half" is only for pass "one-way" \(this entry's pass is "walkable"\)/],
+        ['a half turn of a channel (turns into itself)', (e) => { Object.assign(e['ground:terrain/ledge'], { dirs: ['S', 'N'], rotate: 'half' }); }, /entry "ground:terrain\/ledge": rotate "half" turns dirs \["N","S"\] into itself: it allows nothing more; drop it/],
         ['pass on a kind that is not terrain', (e) => { e['ground:place/hall'] = { kind: 'place', pass: 'blocked' }; }, /field "pass" is not one a place takes/],
         // ⛓ PASS-2 — `needs` exactly when the pass is `needs`, and then a bare mechanic concept id
         ['needs without a concept', (e) => { delete e['ground:terrain/pool'].needs; }, /entry "ground:terrain\/pool": pass "needs" needs `needs`, the bare id of a mechanic concept \(got undefined/],
@@ -162,6 +169,10 @@ describe('⛓ PASS-1 — terrain: a tile kind\'s declared passability', () => {
         expect(terrainOf(words.get('ground:terrain/pillar'), structure)).toEqual({ pass: 'blocked' });
         expect(terrainOf(words.get('ground:object/lamp'), structure)).toEqual({ pass: DEFAULT_TERRAIN_PASS });
         expect(terrainOf(words.get('ground:terrain/ledge'), structure)).toEqual({ pass: 'one-way', dirs: ['S'] });
+        // ⛓ LEDGE-1 — `rotate` rides only when written (absent: the shape above, exactly)
+        const tilt = await load(['tilt']);
+        expect(terrainOf(createPackConcepts(tilt).get('tilt:terrain/ledge'), createStructure(tilt)))
+            .toEqual({ pass: 'one-way', dirs: ['S'], rotate: 'quarter' });
         // A terrain presented with no logic layer loaded is refused by name, never read as walkable.
         expect(() => terrainPassOf(words.get('ground:terrain/pillar'), null))
             .toThrow(/concept "ground:terrain\/pillar" presents "ground:terrain\/pillar", which no structure in the stack holds/);
