@@ -797,8 +797,8 @@
         {
             "id": "seedling-js-solver-routes-on-tiles-playthrough",
             "enabled": true,
-            "category": "Seedling JS solver",
-            "_comment": "region-tiles-solver-path (⚖ the user 2026-11-30T02:26:21.441Z: the solver path on the tiles of the Region Map and the Region Graph). Runtime js, solver mode on, seedling_playthrough: the solver walks three real rooms; the route store keeps one final route per room on the room's own (payload) level; the Region Map draws them on exactly those cells, the hidden Region Graph (merged, map look) on its show; each toggle OFF draws none; both off = the tap closed. seedling-js-solver batch."
+            "category": "Seedling solver walks: on request",
+            "_comment": "region-tiles-solver-path (⚖ the user 2026-11-30T02:26:21.441Z: the solver path on the tiles of the Region Map and the Region Graph). Runtime js, solver mode on, seedling_playthrough: the solver walks three real rooms; the route store keeps one final route per room on the room's own (payload) level; the Region Map draws them on exactly those cells, the hidden Region Graph (merged, map look) on its show; each toggle OFF draws none; both off = the tap closed. bot-walks batch (manual + nightly; ⚖ Robert 2026-12-01T16:30:00.818Z: ~36 s, moved off the seedling-js-solver push)."
         },
         {
             "id": "seedling-js-solver-routes-on-tiles-generated",

@@ -135,9 +135,12 @@ export const TEST_BATCHES = Object.freeze({
             + 'omsi-bot-multi-reset-walk alone is over half the full suite. They '
             + 'are the only real-time coverage of a bot walk, which is why they '
             + 'are quarantined rather than sped up: an Instant variant cannot '
-            + 'witness a real-time defect. Manual (test-substrates-manual.yml).',
+            + 'witness a real-time defect. Manual (test-substrates-manual.yml). '
+            + 'Also the Seedling solver-routes playthrough row (three real rooms '
+            + 'walked by the solver at play speed; moved off the seedling-js-solver '
+            + 'push, ⚖ Robert 2026-12-01T16:30:00.818Z).',
         manual: true,
-        categories: Object.freeze(['Omsi bot walks']),
+        categories: Object.freeze(['Omsi bot walks', 'Seedling solver walks: on request'])
     }),
     noiz2sa: Object.freeze({
         description:

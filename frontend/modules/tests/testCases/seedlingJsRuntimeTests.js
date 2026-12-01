@@ -6636,7 +6636,9 @@ registerTest({
         + 'the room\'s own level (= the payload level); the Region Map draws them on exactly those rooms\' cells; the '
         + 'hidden Region Graph draws them on show; each toggle OFF draws none, and with both off the tap is closed.',
     testFunction: solverRoutesOnTiles({ presetPath: PLAYTHROUGH_PATH, rooms: PLAYTHROUGH_ROUTE_ROOMS, label: 'playthrough', sword: true }),
-    category: 'Seedling JS solver',
+    // ⚖ Robert 2026-12-01T16:30:00.818Z ("Move long test"): ~36 s, so it runs on request and nightly (the bot-walks
+    // batch), not on push; the generated-world and wasm rows stay on push.
+    category: 'Seedling solver walks: on request',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
