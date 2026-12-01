@@ -76,6 +76,21 @@ describe('MainContentUI status line while the slot rules are pending (sdc-waitin
     expect(ui.statusIndicator.textContent).toBe(`Logged in; loading ${BAKING} rules...`);
   });
 
+  // sdc-waiting-screen-3 (d): the 'lookup' state carried across a reconnect has no game yet. Mutant: drop the
+  // lookup branch → "Logged in; loading rules..." (red).
+  it("logged in, the carried lookup (game null): \"Logged in; looking for this room's rules...\", no 'null'", () => {
+    setSlotRulesPending({ game: null, kind: 'lookup' });
+    const ui = panel(1);
+    ui.setConnectionState('connecting');
+    expect(ui.statusIndicator.textContent).toBe("Logged in; looking for this room's rules...");
+    expect(ui.statusIndicator.title).toBe(rulesPendingText({ game: null, kind: 'lookup' }));
+    expect(ui.statusIndicator.title).not.toMatch(/null|undefined|  /);
+    // Before login (the usual case: a socket reopen resets the slot) it is plain "Connecting...".
+    const before = panel(null);
+    before.setConnectionState('connecting');
+    expect(before.statusIndicator.textContent).toBe('Connecting...');
+  });
+
   it('pending but NOT logged in yet (between RoomInfo and Connected): still "Connecting..."', () => {
     setSlotRulesPending({ game: BAKING, kind: 'wait' });
     const ui = panel(null);

@@ -18,6 +18,7 @@
 import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './omsiSubstrateWrapperLibrary.js';
 
 // Unique iframeId so this wrapper doesn't collide with the other
@@ -39,9 +40,11 @@ export class OmsiSubstrateWrapperPanel {
         this._isLoopModeActive = false;
         this._unsubActiveSubstrate = null;
         this._unsubLoopMode = null;
+        this._unsubRulesPending = null;
         this._initializeUI();
         this._subscribeToActiveSubstrate();
         this._subscribeToLoopMode();
+        this._subscribeToRulesPending();
     }
 
     getRootElement() {
@@ -52,6 +55,8 @@ export class OmsiSubstrateWrapperPanel {
         if (container && typeof container.setTitle === 'function') {
             container.setTitle('Idle Loops Substrate');
         }
+        // A panel (re)mounted mid-wait is right at once.
+        this._applyRulesPending();
     }
 
     _initializeUI() {
@@ -106,6 +111,30 @@ export class OmsiSubstrateWrapperPanel {
         eventBus.subscribe('gameState:loopModeChanged', handler, 'omsiSubstrateWrapper');
         this._unsubLoopMode = () =>
             eventBus.unsubscribe?.('gameState:loopModeChanged', handler, 'omsiSubstrateWrapper');
+    }
+
+    /**
+     * sdc-waiting-screen-3: while this slot's rules are pending, the game is covered (visibility: the iframe keeps
+     * its box and keeps running; nothing is posted into it) under the rules-pending notice; cleared, it shows again.
+     * The inactive-substrate overlay (display) is a separate switch and is left alone.
+     */
+    _subscribeToRulesPending() {
+        if (!eventBus?.subscribe) return;
+        const handler = () => this._applyRulesPending();
+        for (const ev of RULES_PENDING_EVENTS) eventBus.subscribe(ev, handler, 'omsiSubstrateWrapper');
+        this._unsubRulesPending = () => {
+            for (const ev of RULES_PENDING_EVENTS) eventBus.unsubscribe?.(ev, handler, 'omsiSubstrateWrapper');
+        };
+        this._applyRulesPending();
+    }
+
+    _applyRulesPending() {
+        if (!this.rootElement) return;
+        if (getSlotRulesPending()) {
+            showRulesPendingNotice(this.rootElement, { cover: [this.iframe], overlay: true });
+        } else {
+            clearRulesPendingNotice(this.rootElement);
+        }
     }
 
     _activateCurrentSubstratePanel() {
@@ -164,6 +193,9 @@ export class OmsiSubstrateWrapperPanel {
     destroy() {
         if (this._unsubActiveSubstrate) { this._unsubActiveSubstrate(); this._unsubActiveSubstrate = null; }
         if (this._unsubLoopMode) { this._unsubLoopMode(); this._unsubLoopMode = null; }
+        if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
+        // A torn-down mount leaves nothing covered behind it.
+        clearRulesPendingNotice(this.rootElement);
         if (this.iframe) {
             this.iframe.src = 'about:blank';
             this.iframe = null;

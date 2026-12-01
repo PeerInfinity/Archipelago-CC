@@ -19,7 +19,11 @@
 
 export const RULES_PENDING_NOTICE_CLASS = 'rules-pending-notice';
 
-/** @type {{game: string|null, kind: 'builder'|'overlay'|'wait'}|null} */
+/**
+ * `kind` 'lookup' (sdc-waiting-screen-3 (d)): a pending state carried across a socket opening / RoomInfo while
+ * the client looks for the new room's rules; its game is not known yet (`game: null`).
+ * @type {{game: string|null, kind: 'builder'|'overlay'|'wait'|'lookup'}|null}
+ */
 let pending = null;
 
 /** The client's pending slot rules, or null. Read it at render entry. */
@@ -36,7 +40,9 @@ export function setSlotRulesPending(value) {
 export function rulesPendingText(p = pending) {
   const game = p?.game ? `${p.game} ` : '';
   const why =
-    p?.kind === 'wait'
+    p?.kind === 'lookup'
+      ? "The client is looking for this room's rules."
+      : p?.kind === 'wait'
       ? "The server did not send them: load this room's rules.json (the Files panel)."
       : p?.kind === 'overlay'
         ? "The client is applying the server's data to them."
@@ -66,7 +72,8 @@ export function showRulesPendingNotice(host, { empty = [], hide = [], cover = []
   }
   for (const el of empty) if (el) el.innerHTML = '';
   for (const el of hide) {
-    if (!el || el.hidden) continue;
+    // `hide` may be a host's every child (Loops): never the notice itself, on a second render.
+    if (!el || el.hidden || el === state.notice) continue;
     el.hidden = true;
     state.hidden.add(el);
   }
