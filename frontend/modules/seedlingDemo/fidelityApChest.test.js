@@ -7,7 +7,8 @@
  * the build's capabilities (`apChestRoster.declaresApChest`) and builds that element as the `chest` row; the open is
  * the AP location's take (`setPersistence(tag, false)` on the open frame, `APChest.as:90-92`).
  *
- * p4g (capabilities null ⇒ `P4G_CAPABILITIES`, no `apchest`) is untouched: the element is the overlap `APItem`.
+ * p4g (`P4G_CAPABILITIES` named, no `apchest`) is untouched: the element is the overlap `APItem`. Since P2 the
+ * manifest's default row is p4h, so a caller that names no build (capabilities null) gets the AP chest.
  * ⛔ Nothing here is a game witness: the p4h page plays `AP_CHEST_PLANS` (`probe-seedling-apchest.mjs`).
  */
 import { describe, expect, it } from 'vitest';
@@ -46,10 +47,10 @@ const play = (name, { src = DELIVERED, capabilities = P4H_CAPS } = {}) => {
 const eastFace = CHESTS[25].x + 16 + HITBOX.originX;
 
 describe('the gate is the build\'s capability and the element\'s kind', () => {
-    it('p4h declares `apchest`; p4g (the manifest\'s default row) does not', () => {
+    it('p4h (the manifest\'s default row since P2) declares `apchest`; p4g does not', () => {
         expect(declaresApChest(P4H_CAPS)).toBe(true);
         expect(declaresApChest(P4G_CAPABILITIES)).toBe(false);
-        expect(declaresApChest(MANIFEST.builds.find((b) => b.role === 'default').capabilities)).toBe(false);
+        expect(declaresApChest(MANIFEST.builds.find((b) => b.role === 'default').capabilities)).toBe(true);
     });
     it('only `<apitem kind="chest">` on an `apchest` build reads as the chest row; anything else is the same object', () => {
         const ap = { type: 'apitem', x: 96, y: 96, attrs: { tag: '0', look: 'chest', kind: 'chest' } };
@@ -75,26 +76,28 @@ describe('the gate is the build\'s capability and the element\'s kind', () => {
 
 describe('p4g: the delivered chest is still the overlap APItem, the world unchanged', () => {
     for (const n of [11, 25, 38]) {
-        it(`L${n}: an apitem, no chest, no chest solid; the same record whether the build is named or not`, () => {
+        it(`L${n}: an apitem, no chest, no chest solid, with p4g named; a build named by no one is the p4h default`, () => {
             const rec = DELIVERED(n);
-            const w = buildLevelWorld(rec);
+            const w = buildLevelWorld(apChestRecord(rec, P4G_CAPABILITIES));
             const c = CHESTS[n];
             expect(w.apItems.map((a) => [a.id, a.tag])).toEqual([[`apitem@${c.x},${c.y}`, c.tag]]);
             expect(w.chests).toEqual([]);
             expect(w.solids.filter((s) => s.chestId)).toEqual([]);
             expect(apChestRecord(rec, P4G_CAPABILITIES)).toBe(rec);
-            expect(apChestRecord(rec, null)).toBe(rec);
+            expect(apChestRecord(rec, null)).toEqual(apChestRecord(rec, P4H_CAPS));
         });
     }
-    it('every plan replays the same with p4g named as with no build named; the side walk passes through the cell', () => {
+    it('every plan replays with p4g named as with a p4g measurement default; no open; the side walk passes through the cell', () => {
         for (const p of AP_CHEST_PLANS) {
-            const a = play(p.name, { capabilities: null });
             const b = play(p.name, { capabilities: P4G_CAPABILITIES });
+            const restore = setModelBuildDefault(P4G_CAPABILITIES);
+            let a;
+            try { a = play(p.name, { capabilities: null }); } finally { restore(); }
             expect(b.rows).toEqual(a.rows);
-            expect(a.takes).toEqual([]);
-            expect(a.openTick).toBe(null);
+            expect(b.takes).toEqual([]);
+            expect(b.openTick).toBe(null);
         }
-        expect(play('l25-side', { capabilities: null }).rows.at(-1).x).toBeLessThan(CHESTS[25].x + 16);
+        expect(play('l25-side', { capabilities: P4G_CAPABILITIES }).rows.at(-1).x).toBeLessThan(CHESTS[25].x + 16);
     });
 });
 
@@ -201,11 +204,11 @@ describe('p4h: the fade, persistence and check()', () => {
         expect([again.chests, again.solids.filter((s) => s.chestId), again.apItems]).toEqual([[], [], []]);
     });
     it('a measurement default (`setModelBuildDefault`) reaches a run that names no build', () => {
-        const restore = setModelBuildDefault(P4H_CAPS);
+        const restore = setModelBuildDefault(P4G_CAPABILITIES);
         try {
-            expect(play('l25-below', { capabilities: null }).takes.map((t) => t.by)).toEqual(['apitem@96,96']);
+            expect(play('l25-below', { capabilities: null }).takes).toEqual([]);
         } finally { restore(); }
-        expect(play('l25-below', { capabilities: null }).takes).toEqual([]);
+        expect(play('l25-below', { capabilities: null }).takes.map((t) => t.by)).toEqual(['apitem@96,96']);
     });
 });
 
