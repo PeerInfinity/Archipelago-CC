@@ -129,7 +129,12 @@ function steps({ game, world, morning, chain, timeoutMs }) {
                     // Every question the bot asked for was solved by the page (one for The Same Monday; a chain otherwise).
                     const ok = !!asked && seen.asks.every((a) => seen.solved.some((x) => x.questionId === a.question))
                         && Number(ctx.snapshot()?.inventory?.Victory ?? 0) > 0 && botFinished(ctx);
-                    if (ok) { unsubscribe?.(); unsubscribe = null; }
+                    if (ok) {
+                        unsubscribe?.(); unsubscribe = null;
+                        // AN-MYST-6: the loop count, for a repeat run to read per run (the job log). Logged, not
+                        // asserted: at the visible pace it rests on live timing.
+                        console.log(`[mystery walk] ${game}: the Playback Bot says "${ctx.text(botStatus)}"`);
+                    }
                     return ok;
                 },
                 doneTimeoutMs: timeoutMs,

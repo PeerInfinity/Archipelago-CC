@@ -8,6 +8,7 @@ import { DIRECTION_STRENGTH_SCHEMA, DIRECTION_SPACING_SCHEMA, DIRECTION_EXITS_SC
 import { FLOOR_GROUPING_SCHEMA, FLOOR_GROUP_STRENGTH_SCHEMA } from './floorGroups.js';
 import { FLOOR_GAP_SCHEMA } from './floors.js';
 import { USE_GRID_POSITIONS_SCHEMA } from './autoLayout.js';
+import { SHOW_BOT_PLAN_SCHEMA } from './botPlanLayer.js';
 import { makeRegionGraphCentreAction } from './regionGraphCentreAction.js';
 import {
   registerClickAction, unregisterClickAction, REGION_CLICKED, LOCATION_CLICKED, PANEL_ACTION_IDS,
@@ -175,6 +176,8 @@ export function register(registrationApi) {
       floorGap: { ...FLOOR_GAP_SCHEMA },
       // ⛓ region-graph-defaults-autolayout: whether the automatic layout uses a generated world's grid positions.
       useGridPositions: { ...USE_GRID_POSITIONS_SCHEMA },
+      // ⛓ bot-plan-path: draw the Playback Bot's planned path (on by default).
+      showBotPlan: { ...SHOW_BOT_PLAN_SCHEMA },
     },
   });
 }

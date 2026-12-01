@@ -13,6 +13,10 @@
  * **Completed before**: every node first performed in an earlier loop, each tagged "loop N" (⚖ Robert's Q6, minimal
  * form). In Loop mode, "Queue act" on an early node queues its `wait` first.
  *
+ * AN-TIME-3: each Completed-before entry is a disclosure opening what led to it (`loopRecords[<node>]`, the card's
+ * `loopRecordView`): the first loop's steps up to the completion, and the latest loop's when it is another one (tagged
+ * "latest loop M" on the entry).
+ *
  * The content is a pure function (`actionNodesPanelModel`) of the runtime's snapshot and the node, so it is tested
  * without a DOM.
  */
@@ -26,7 +30,7 @@ import { getActionNodesRuntime, ACTION_NODES_STATE_EVENT, RUNTIME_REFUSALS } fro
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { formatClock, poolAmountOf } from './actionModel.js';
-import { windowText } from './nodeCard.js';
+import { windowText, loopRecordView, renderLoopRecord } from './nodeCard.js';
 import { waitParamsOf } from './nodeClickAction.js';
 
 export const ACTION_NODES_PANEL_COMPONENT_TYPE = 'actionNodesPanel';
@@ -87,6 +91,9 @@ export function actionNodesPanelModel({ payload, runtime, loopMode, price = null
         loopText: loopTextOf(runtime),
         window: runtime.model.windowed && node.kind !== 'start' ? windowText(runtime.model, payload.window) : null,
         completedBefore: runtime.completedBefore().map((c) => ({ ...c, text: `${c.name} · loop ${c.loop}` })),
+        // AN-TIME-3: what led to each of them (kept apart, so the list above stays the runtime's `completedBefore()`).
+        loopRecords: Object.fromEntries(runtime.completedBefore()
+            .map((c) => [c.nodeId, loopRecordView(runtime.model, runtime.loopRecordOf?.(c.nodeId) ?? null, c.loop)])),
     };
 }
 
@@ -109,6 +116,7 @@ export class ActionNodesPanel {
         this.container = container;
         this.payload = null;
         this.message = null;
+        this.openRecords = new Set(); // AN-TIME-3: the Completed-before entries left open (kept across renders)
         this.root = el('div', { class: 'action-nodes-panel', 'data-testid': 'action-nodes-panel' });
         this.root.style.cssText = 'padding:8px;font-size:13px;overflow:auto;height:100%;box-sizing:border-box;';
         this.container.element.appendChild(this.root);
@@ -204,7 +212,23 @@ export class ActionNodesPanel {
         box.appendChild(el('div', { class: 'an-completed-before-title' }, `Completed before (${m.completedBefore.length})`));
         if (!m.completedBefore.length) box.appendChild(el('div', { class: 'an-completed-before-none' }, 'nothing yet'));
         for (const c of m.completedBefore) {
-            box.appendChild(el('div', { class: 'an-completed-before-entry', 'data-node': c.nodeId, 'data-loop': String(c.loop) }, c.text));
+            const view = m.loopRecords?.[c.nodeId] ?? null;
+            const entry = el('details', { class: 'an-completed-before-entry', 'data-node': c.nodeId, 'data-loop': String(c.loop) });
+            if (this.openRecords.has(c.nodeId)) entry.open = true;
+            const summary = el('summary', { class: 'an-completed-before-summary' }, c.text);
+            summary.style.cssText = 'cursor:pointer;';
+            const latest = view?.sections?.find((x) => x.label === 'latest');
+            if (latest) {
+                const tag = el('span', { class: 'an-completed-before-latest' }, `latest loop ${latest.loop}`);
+                tag.style.cssText = 'margin-left:4px;border:1px solid #3a5a7a;color:#9ecbff;border-radius:3px;padding:0 4px;font-size:11px;';
+                summary.appendChild(tag);
+            }
+            entry.appendChild(summary);
+            if (view) entry.appendChild(renderLoopRecord(document, view, 'an-completed-before-record'));
+            entry.addEventListener('toggle', () => {
+                if (entry.open) this.openRecords.add(c.nodeId); else this.openRecords.delete(c.nodeId);
+            });
+            box.appendChild(entry);
         }
         this.root.appendChild(box);
     }

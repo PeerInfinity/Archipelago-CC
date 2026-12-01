@@ -16,13 +16,14 @@
  * `fuzz_output/` is the fuzzer's local output directory and is gitignored; a
  * tracked file there was always an accident (`git add -f`).
  *
- * ⛓ STAYS_FOR_READERS: 30 evidence files stay tracked at their old paths
+ * ⛓ STAYS_FOR_READERS: 31 evidence files stay tracked at their old paths
  * (byte-identical to the history repo's copies) because code READS them at
- * run time — 29 are read by vitest files, one is a probe's default input.
+ * run time — 30 are read by vitest files, one is a probe's default input.
  * Measured with an fs-hook preload over the reader tests (slice
  * `h-ap1-history-repo`); the 14 `seedling-fidelity-p4h-witness-evidence`
  * entries came with P2 (fidelityP4hWitness.test.js reads `tb-recordings/`
- * whole and the two `owl/` files). Each entry names its readers, so moving a reader's
+ * whole and the two `owl/` files); the `seedling-fidelity-buttonroomclear-evidence` entry
+ * came with W63 (fidelityPublishedButtonRoom.test.js reads its D3 witness). Each entry names its readers, so moving a reader's
  * input into its own fixtures retires the entry. The list reds BOTH ways: a
  * listed file that is not tracked fails, and so does any unlisted one.
  */
@@ -42,6 +43,7 @@ const R = 'CC/docs/cloud-reports/';
 /** ⛓ Evidence that stays because code reads it: path → its readers. */
 export const STAYS_FOR_READERS = Object.freeze({
     [`${R}seedling-fidelity-axe-evidence/axe-phase-oracle.json`]: [`${SD}fidelityAxe.test.js`],
+    [`${R}seedling-fidelity-buttonroomclear-evidence/d3/witness-p4g.json`]: [`${SD}fidelityPublishedButtonRoom.test.js`],
     [`${R}seedling-fidelity-chestcover-evidence/d3/witness-p4g.json`]: [`${SD}fidelityChestCover.test.js`],
     [`${R}seedling-fidelity-chestcover-evidence/w60/witness-vanilla.json`]: [`${SD}fidelityChestCover.test.js`],
     [`${R}seedling-fidelity-l32arena-evidence/legs-349-350-requests.jsonl.gz`]: [`${SD}fidelityL32ArenaPrefix.slow.test.js`],

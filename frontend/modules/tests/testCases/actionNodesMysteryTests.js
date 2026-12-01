@@ -37,7 +37,7 @@ import panelManager from '../../../app/core/panelManager.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getActionNodesRuntime } from '../../actionNodes/actionNodesRuntime.js';
-import { HISTORY_STORAGE_PREFIX } from '../../actionNodes/historyStore.js';
+import { HISTORY_STORAGE_PREFIXES } from '../../actionNodes/historyStore.js';
 import { BOT_SOLVE_PACE_SETTING, DEFAULT_PAGE_URL, PAGE_URL_SETTING } from '../../mysteryArchipelago/mysteryPage.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
@@ -48,6 +48,7 @@ import { caseLogicOf } from '../../actionNodes/mysteryCaseLogic.js';
 import { MYSTERY_CASE_REGION, mysterySolvedNameOf } from '../../actionNodes/actionGraph.js';
 import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../actionNodes/fixtures/mysteryQuestionCases.js';
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
+import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 
 
 const RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
@@ -77,7 +78,7 @@ const pageSolveStatus = () => centralRegistry.getPublicFunction?.('actionNodes',
 const clearHistory = (graphId) => {
     try {
         for (const key of Object.keys(localStorage)) {
-            if (key.startsWith(HISTORY_STORAGE_PREFIX) && key.includes(graphId)) localStorage.removeItem(key);
+            if (HISTORY_STORAGE_PREFIXES.some((p) => key.startsWith(p)) && key.includes(graphId)) localStorage.removeItem(key);
         }
     } catch { /* no storage */ }
 };
@@ -339,7 +340,7 @@ async function botPlaysFixture(tc, make, check) {
     const pageBefore = await settingsManager.getSetting(PAGE_URL_SETTING);
     const paceBefore = await settingsManager.getSetting(BOT_SOLVE_PACE_SETTING, 'visible');
     const seen = subscribeMystery(tc);
-    const record = { asks: [], statuses: [], runFailed: [], checkedAt: new Map(), early: [], events: [], gatedAt: new Map(), gatedEarly: [] };
+    const record = { asks: [], statuses: [], runFailed: [], checkedAt: new Map(), early: [], events: [], gatedAt: new Map(), gatedEarly: [], rolls: [] };
     let n = 0;
     const onAsk = (d) => { record.asks.push({ ...d, at: n += 1 }); };
     const onStatus = (d) => { record.statuses.push(d); };
@@ -352,6 +353,7 @@ async function botPlaysFixture(tc, make, check) {
     let bot = null;
     let restoreSpeed = async () => {};
     let onSnap = null;
+    let unwrapRoll = () => {};
     try {
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         const botPanel = await tc.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
@@ -393,6 +395,21 @@ async function botPlaysFixture(tc, make, check) {
         await getSphereStateSingleton().loadSphereLog(`embedded:${graphId}`, (rules.sphere_log ?? []).map((e) => JSON.stringify(e)).join('\n'));
         bot.refresh();
         restore = freshQueue();
+        // AN-MYST-5: every loop the runner ROLLS, read at the roll itself (it restarts the queue from the start; the
+        // plan it rolls is its last plan): the plan's kind, what it earns, and the page requests in flight when it was
+        // made (`pageAsking`, stamped by withPageGlue). Exact, not timed.
+        const ls = loopStateSingleton;
+        const restartFromStart = ls.restartFromStart;
+        ls.restartFromStart = function wrapped(...args) {
+            const runner = bot.getLoopRunner?.();
+            const plan = runner?.getLastPlan?.();
+            if (plan) {
+                record.rolls.push({ loop: runner.getLoopCount?.(), kind: plan.kind, earns: [...(plan.earns ?? [])],
+                    nothing: planHasNothingToEarn(plan), asking: [...(plan.pageAsking ?? [])] });
+            }
+            return restartFromStart.apply(this, args);
+        };
+        unwrapRoll = () => { if (ls.restartFromStart.name === 'wrapped') ls.restartFromStart = restartFromStart; };
         gs().setLoopModeActive(true);
         restoreSpeed = await startAppBotTestSpeed();
         await bot.play();
@@ -408,6 +425,7 @@ async function botPlaysFixture(tc, make, check) {
         tc.assertEqual('nothing was refused', 0, seen.refusals.length);
     } finally {
         bot?.stop();
+        unwrapRoll();
         await restoreSpeed();
         restore();
         if (onSnap) tc.eventBus.unsubscribe?.('stateManager:snapshotUpdated', onSnap);
@@ -527,6 +545,15 @@ async function pollByPage(tc) {
         t.reportCondition(`every gated node was visited (${[...record.gatedAt.keys()].join(', ')})`, record.gatedAt.size > 0);
         t.reportCondition(`nothing failed on the page (${JSON.stringify(pageSolveStatus().failed)})`, pageSolveStatus().failed.length === 0);
         t.reportCondition(`the state lists every question as solved`, caseQs.every((q) => (last(seen.states)?.solved ?? []).includes(q.question)));
+        // ⛔ AN-MYST-5: no loop that earns nothing was rolled while a page request was in flight (the hold), and every
+        // roll was seen (one per loop run).
+        const loopsRun = bot.getLoopRunner?.()?.getLoopCount?.() ?? -1;
+        const rolledWhileAsking = record.rolls.filter((r) => r.nothing && r.asking.length);
+        t.reportCondition(`⛔ no loop with nothing to earn rolled while the page was asked${rolledWhileAsking.length
+            ? `: ${rolledWhileAsking.map((r) => `loop ${r.loop} (${r.kind}, asking ${r.asking.join(',')})`).join('; ')}` : ''}`,
+        rolledWhileAsking.length === 0);
+        t.reportCondition(`every loop roll was seen (${record.rolls.length} rolls, ${loopsRun} loops run)`, record.rolls.length === loopsRun);
+        t.log(`rolls: ${record.rolls.map((r) => `${r.loop}:${r.kind}${r.earns.length ? `+${r.earns.length}` : ''}${r.asking.length ? `[asking ${r.asking.join(',')}]` : ''}`).join(' ')}`);
         t.log(`loops run: ${bot.getLoopRunner?.()?.getLoopCount?.() ?? '?'}; asks: ${record.asks.map((a) => `${a.question}#${a.at}`).join(' ')}; `
             + `checks: ${[...record.checkedAt].map(([l, k]) => `${l}#${k}`).join(' ')}`);
     });
