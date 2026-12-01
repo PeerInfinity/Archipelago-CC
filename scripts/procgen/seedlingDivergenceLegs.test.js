@@ -305,20 +305,23 @@ describe('the committed playthrough\'s leg list', () => {
         // ⛓ rules-ap-chest-solid, the LATCH: the SAME 65 goal-event legs by key, every id from 46 on shifted (+1 at 46, +3 by
         //   the end) — the three chest latch events are locations on their probe sides, so L11 r4c2's L10 arrival, L25 r7c6's L28
         //   arrival and L38 r8c9's L37 arrival each gain a door leg to their event. No leg gained or lost a goal event.
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): the chest's delta on main's list, measured — 66 -> 65
+        //   goal-event legs (flag:L39:8's one leg goes, as above), ids shifted by -2 at 45…, -7 at 606…, -7 at 815…; every other
+        //   key and event as on main.
         expect(by).toEqual({
-            'flag:L0:4': [45], 'flag:L0:1': [97, 108, 119, 130, 141, 152, 163], 'flag:L24:0': [180],
-            'flag:L16:0': [206, 208, 210, 212, 214, 216, 218], 'flag:L39:8': [348],
-            'flag:L62:0': [515, 520, 525, 530, 535, 566], 'flag:L63:1': [517, 522, 527, 532, 537, 541, 546, 551, 556],
-            'flag:L63:6': [569, 571], 'flag:L63:7': [572],
-            'flag:L71:2': [613, 615], 'flag:L12:7+flag:L12:12': [631], 'flag:L101:0': [739],
-            'flag:L112:1': [783, 784, 790, 791, 797, 798, 804, 805, 811, 812],
-            'flag:L114:0': [785, 786, 787, 792, 793, 794, 799, 800, 801, 806, 807, 813, 814],
-            'flag:L113:0': [822, 823, 824, 825],
+            'flag:L0:4': [45], 'flag:L0:1': [95, 106, 117, 128, 139, 150, 161], 'flag:L24:0': [178],
+            'flag:L16:0': [204, 206, 208, 210, 212, 214, 216],
+            'flag:L62:0': [508, 513, 518, 523, 528, 559], 'flag:L63:1': [510, 515, 520, 525, 530, 534, 539, 544, 549],
+            'flag:L63:6': [562, 564], 'flag:L63:7': [565],
+            'flag:L71:2': [606, 608], 'flag:L12:7+flag:L12:12': [624], 'flag:L101:0': [732],
+            'flag:L112:1': [776, 777, 783, 784, 790, 791, 797, 798, 804, 805],
+            'flag:L114:0': [778, 779, 780, 785, 786, 787, 792, 793, 794, 799, 800, 806, 807],
+            'flag:L113:0': [815, 816, 817, 818],
         });
         // staged through the arrival's own channel: every goal event is in stagedEvents, after the arrival's
         for (const l of goal) expect(l.stagedEvents.slice(-l.goalEvents.length).map((e) => e.eventId), l.key).toEqual(l.goalEvents);
         // the Watcher's talk (`flag:L114:0`) is in another level than the FinalDoor's L113: otherLevel
-        expect(legs[801].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
+        expect(legs[794].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
         // the Or: no Ghost Spear at sphere 5.x, so the lit pole stages; L63's pole for an L62 exit is otherLevel
         expect(legs[508].sphere.inventory).not.toContain('Ghost Spear');
         expect(legs[510].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);

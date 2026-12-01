@@ -209,7 +209,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             'level_73__r4c4', 'level_73__r5c7', 'level_73__r8c2', 'level_74__r1c7', 'level_74__r2c11', 'level_74__r2c2',
             'level_74__r8c18', 'level_75__r0c4', 'level_75__r10c4', 'level_75__r10c6', 'level_75__r11c3', 'level_75__r11c5',
             'level_75__r13c3', 'level_75__r3c3', 'level_75__r8c4', 'level_75__r8c6', 'level_80__r0c2', 'level_80__r6c5',
-            'level_80__r8c1',
+            // ⛓ rules-ap-chest-solid (re-merged by rules-remerge-chest): L80's r8c1 (the chest's one-tile sub-region) goes
             // ⛓ rules-k-exempt-fix: K charges the step off an exempt cell into a leash, so the doorways split off (none freed)
             'level_72__r16c0', 'level_72__r2c10', 'level_73__r1c6', 'level_73__r2c3', 'level_73__r2c5', 'level_74__r8c1', 'level_75__r2c5'];
         // ⛓ rules-lavatrap-neck: rule T splits L77 (level_77 -> r2c0 / r12c6 / r15c6) and L78 (+ r1c10, r3c1, r3c9, r4c4, r5c6,

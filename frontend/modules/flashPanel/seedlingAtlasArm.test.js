@@ -141,7 +141,8 @@ describe('the sixth fact — `atlas`, decided by (iii)\'s own count', () => {
         // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions): 314 -> 313.
         // ⛓ rules-ap-chest-solid: 306 -> 307 — the AP chest is a one-sided Solid: L11 and L38 split in two (+2), L25 gains its
         //   chest sub-region r7c6 (+1), L63's r5c14 and L80's r8c1 (the chests' own one-tile sub-regions) go (-2).
-        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(313);
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313 -> 314, the same chest delta (+1) on main's count.
+        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(314);
         expect(atlasRoomRegions(rulesOf('seedling'))).toHaveLength(0);
         expect(atlasRoomRegions(rulesOf('seedling_generated_room'))).toHaveLength(0);
     });

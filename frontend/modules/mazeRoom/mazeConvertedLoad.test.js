@@ -71,7 +71,8 @@ describe('maze converted load: which object is the level', () => {
         //   splits off: L72 r16c0/r2c10, L73 r1c6/r2c3/r2c5, L74 r8c1, L75 r2c5, L77 r18c6).
         // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions): 314/116/198 -> 313/116/197.
         // ⛓ rules-ap-chest-solid: the AP chest is a one-sided Solid — L11 and L38 split in two, L25 gains its chest sub-region, L63 loses its chest one-tile sub-region ([306, 116, 190] -> [307, 116, 191])
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([313, 116, 197]);
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313/116/197 -> 314/116/198, the same chest delta (+1) on main's counts.
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([314, 116, 198]);
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');

@@ -487,7 +487,9 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   L25 gains its chest pocket, L63's and L80's chests are bound through their Dark Suit stance; re-recorded from the
             //   producers (5c3dd651 -> 853cae84; atlas id b856f0fc -> b156d8a1).
             // ⛓ rules-ap-chest-solid, the LATCH (a far side with a landing re-enters on the chest's event): 853cae84 -> a0f53c3c.
-            .toBe('0008b73fb4d3f9b3b4f92a1630c72fe8');
+            // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): re-recorded from the producers (0008b73f ->
+            //   25b1ed2c; atlas id 9a1b10db -> 41ff82ac).
+            .toBe('25b1ed2ce4354dd854699c6493f624f0');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);
