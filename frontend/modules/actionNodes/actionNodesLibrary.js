@@ -91,10 +91,10 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
     }),
     requires: Object.freeze({
         type: 'object', required: true, derived: true,
-        description: 'Minimums checked before each performance: `{stats, resources}`, each `{<id>: {name, amount}}`, and (AN-TIME-1, only when the node has it) `knowledge`, the flags that must be known, `{<id>: {name}}`. Written by `compileActionGraph`.',
+        description: 'Minimums checked before each performance: `{stats, resources}`, each `{<id>: {name, amount}}`, and (AN-TIME-1, only when the node has it) `knowledge`, the flags that must be known, `{<id>: {name}}`, and (AN-MYST-4, only when the node has it) `solved`, the mystery questions that must be solved, `{<question id>: {name: <its location>}}`. Written by `compileActionGraph`.',
         schema: Object.freeze({
             required: Object.freeze(['stats', 'resources']),
-            properties: Object.freeze({ stats: NAMED_AMOUNTS, resources: NAMED_AMOUNTS, knowledge: NAMED_FLAGS }),
+            properties: Object.freeze({ stats: NAMED_AMOUNTS, resources: NAMED_AMOUNTS, knowledge: NAMED_FLAGS, solved: NAMED_FLAGS }),
         }),
     }),
     results: Object.freeze({
@@ -201,16 +201,18 @@ export function getMysteryPageGlue() { return mysteryPageGlue; }
 
 /**
  * A loop plan with the page glue's word on it: the page is asked for every open question, and a question it FAILED
- * turns a waiting plan's reason into the named failure (the runner shows it as its status; the bot then waits on it,
- * asking nothing more — see the report's follow-up on a terminal kind).
+ * turns a waiting plan into the runner's terminal `failed` kind, carrying the named failure (AN-MYST-3, ⚖ Robert
+ * 2026-11-28: "a real 'failed' state when the page's solve fails"). This is the ONLY producer of `failed`: a waiting
+ * plan with no failure stays `unreachable`, which the runner retries (non-final), and a plan that still has work to do
+ * plays it — the run ends only when waiting on the page is all that is left.
  */
-function withPageGlue(plan, model, context) {
-    if (!mysteryPageGlue || !model?.questions?.length) return plan;
-    const status = mysteryPageGlue.afterPlan(model, context);
+export function withPageGlue(plan, model, context, glue = mysteryPageGlue) {
+    if (!glue || !model?.questions?.length) return plan;
+    const status = glue.afterPlan(model, context);
     const failed = status.failed[0];
     if (failed && plan.kind === 'unreachable') {
-        const reason = `the mystery page failed on "${failed.location}": ${failed.reason} — the bot is waiting`;
-        return { ...plan, reason, lines: [...(plan.lines ?? []), reason], pageFailure: failed };
+        const reason = `the mystery page failed on "${failed.location}": ${failed.reason}`;
+        return { ...plan, kind: 'failed', waitedAs: plan.planKind ?? plan.kind, reason, lines: [...(plan.lines ?? []), reason], pageFailure: failed };
     }
     return status.asking.length ? { ...plan, pageAsking: status.asking } : plan;
 }

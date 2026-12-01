@@ -180,7 +180,7 @@ async function main() {
     const MARGIN = Number(arg('margin', '5'));
     const only = arg('only', '') ? new Set(arg('only', '').split(',').map(Number)) : null;
     const armNames = arg('arms', '') ? arg('arms', '').split(',') : Object.keys(ARMS);
-    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE))) { console.log(`SKIP: no wasm artifact ${PAGE}`); process.exit(0); }
     const PAGE_URL = `${HOST}/frontend/modules/flashPanel/wasm/${PAGE}/game.html`;
     const { PIN_NAMES, parseTape, ITEM_PROPERTIES } = await import(join(REPO, 'frontend/modules/seedlingDemo/tapeFormat.js'));

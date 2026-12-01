@@ -22,6 +22,7 @@
 import { PlaybackBotPanel } from './playbackBotPanel.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
+import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
 
 export const moduleInfo = {
     name: 'playbackBot',
@@ -74,6 +75,8 @@ export function register(registrationApi) {
     // panel's visualizer subscribes to (single-trigger remote-control
     // wiring from Phase 5 of the debugging-tools plan).
     registrationApi.registerEventBusPublisher('playback:command');
+    // AN-MYST-3: a loop run that ended as failed, by name (loopModeRunner.js LOOP_RUN_FAILED_EVENT).
+    registrationApi.registerEventBusPublisher(LOOP_RUN_FAILED_EVENT);
     // Seedling JS J2: a controller's late refusal (see onWalkFailed).
     registrationApi.registerEventBusSubscriberIntent?.(PLAYBACK_WALK_FAILED_EVENT);
     // ⛓ solver-walk S2: a live walk's note ("solving…") — see onWalkNote.

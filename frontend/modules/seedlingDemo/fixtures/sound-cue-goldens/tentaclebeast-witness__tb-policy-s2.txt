@@ -1,7 +1,7 @@
 1 L57 Player.as:685 "Splash" -1 1.000 0.000
 2 L57 Player.as:551 "Swim" -1 1.000 0.000
 49 L57 Player.as:551 "Swim" -1 1.000 0.000
-91 L57 Enemies/TentacleBeast.as:86 "Boss Die" 3 0.200 0.000
+91 L57 Enemies/TentacleBeast.as:88 "Boss Die" 3 0.200 0.000
 96 L57 Player.as:551 "Swim" -1 1.000 0.000
 143 L57 Player.as:551 "Swim" -1 1.000 0.000
 181 L57 Player.as:797 "Sword" -1 1.000 0.000
@@ -53,4 +53,4 @@
 687 L57 Enemies/Enemy.as:160 "Enemy Die" 0 0.792 -0.015
 707 L57 Player.as:551 "Swim" -1 1.000 0.000
 754 L57 Player.as:551 "Swim" -1 1.000 0.000
-787 L57 Enemies/TentacleBeast.as:96 "Boss Die" 4 0.200 0.000
+787 L57 Enemies/TentacleBeast.as:98 "Boss Die" 4 0.200 0.000

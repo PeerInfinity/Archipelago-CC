@@ -122,6 +122,11 @@ describe('the mystery playback controller: a question', () => {
         failed.controller.walkTo(Q2);
         failed.fire(STATUS, { question: 'q.b', state: 'failed', failed: 'no way on' });
         expect(failed.failures()[0].reason).toBe(`${FAILURES.PAGE_FAILED}: no way on`);
+        // AN-MYST-3: the page's own shape, `failed: {move, why}` (docs/case-format.md): the why is kept, by name.
+        const shaped = setup();
+        shaped.controller.walkTo(Q2);
+        shaped.fire(STATUS, { question: 'q.b', state: 'failed', failed: { move: null, why: 'no question q.b in this case' } });
+        expect(shaped.failures()[0].reason).toBe(`${FAILURES.PAGE_FAILED}: no question q.b in this case`);
         const stopped = setup();
         stopped.controller.walkTo(Q2);
         stopped.fire(STATUS, { question: 'q.b', state: 'stopped', locked: true });

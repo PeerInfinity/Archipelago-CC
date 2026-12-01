@@ -78,6 +78,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     setMysteryPageGlue(createMysteryPageGlue({
         getSolve: () => initializationApi.getModuleFunction?.('mysteryArchipelago', 'solveQuestion') ?? null,
         stopSolving: () => initializationApi.getModuleFunction?.('mysteryArchipelago', 'stopSolving')?.(),
+        isSolving: () => initializationApi.getModuleFunction?.('mysteryArchipelago', 'isSolving')?.() === true,
         log: (level, msg) => logger?.[level]?.(MODULE, msg),
     }));
     const gs = () => {

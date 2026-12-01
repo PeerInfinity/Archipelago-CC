@@ -5,7 +5,7 @@
  *
  * `Player.spear()` tests a 32x5 rect from the `int` origin with `Entity.collideRect`'s inclusive edges, with no reach
  * gate and no line test, on T+1, T+3 and T+5. Each witness (`fidelitySpearRect.SPEARRECT_WITNESSES`) is played on a
- * FRESH page of the default build (p4g, headless, the logic-only channel): the drained player stream and one
+ * FRESH page of the default build (p4g when recorded, p4h since P2; headless, the logic-only channel): the drained player stream and one
  * `botMobiles()` sample per game tick (every `Mobile`: class, x, y, anim, hits, hitsTimer, destroy). The model replays
  * the same tape with the key ON (it must reproduce the game) and OFF (it must not — the witness is why the key exists).
  *
@@ -78,7 +78,7 @@ async function main() {
     const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? null;
     const only = arg('only')?.split(',') ?? null;
     const RECORD = process.argv.includes('--record');
-    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     const PAGE_URL = `http://localhost:${process.env.SEEDLING_PORT || '8000'}`
         + `/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE_NAME, 'game.html'))) {

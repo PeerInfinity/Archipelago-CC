@@ -141,14 +141,18 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
     const model = plannerModelOf(runtimeModel);
     // AN-TIME-2: the knowledge the runtime has learned rides in the item vector after the boons (`itemVectorOf`).
     const knownSet = new Set(known);
-    const items = {
-        ...Object.fromEntries(model.boons.map((b) => [b.id, Math.max(0, inventory[b.name] ?? 0)])),
-        ...Object.fromEntries((model.knowledge ?? []).map((f) => [f.id, knownSet.has(f.id) ? 1 : 0])),
-    };
     const checkedSet = new Set(checkedLocations);
     const checked = model.nodes.filter((n) => n.location && checkedSet.has(n.location)).map((n) => n.id);
     // AN-MYST-2: a mystery question is solved when its location is checked (the page's questionSolved).
     const solved = (model.questions ?? []).filter((q) => checkedSet.has(q.location)).map((q) => q.id);
+    // AN-MYST-4: a `requires.solved` flag is re-read at EVERY plan: known to the runtime (its `Solved:` event held), or
+    // its question checked. Never cached, so a node waiting on a question opens at the next plan after the solve.
+    const solvedSet = new Set(solved);
+    const items = {
+        ...Object.fromEntries(model.boons.map((b) => [b.id, Math.max(0, inventory[b.name] ?? 0)])),
+        ...Object.fromEntries((model.knowledge ?? []).map((f) => [f.id,
+            knownSet.has(f.id) || (f.solves && solvedSet.has(f.solves)) || (f.solves && (inventory[f.item] ?? 0) > 0) ? 1 : 0])),
+    };
     const xp = Object.fromEntries(model.nodes.map((n) => [n.id, Number(regionXp(n.id)) || 0]));
     let start = loopStartState(model, items);
     if (Number.isFinite(maxMana)) start.mana = maxMana;
@@ -163,7 +167,9 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
     // AN-MYST-2: nothing to perform; the goal question is the mystery page's. A wait, not a dead end: the loop runner
     // retries it (`unreachable`), and the registry entry's glue (actionNodesLibrary.js) asks the page meanwhile.
     if (kind === PLAN_KINDS.PAGE) {
-        return { ...p, kind: 'unreachable', planKind: kind, path: [], reason: 'waiting for the mystery page to solve the goal question', key: 'page', lines: p.lines };
+        // AN-MYST-3: the question waited on may be one other than the goal (its check holds a pool item).
+        const which = p.question === model.questions?.[model.goalQuestion]?.id ? 'the goal question' : 'a mystery question';
+        return { ...p, kind: 'unreachable', planKind: kind, path: [], reason: `waiting for the mystery page to solve ${which}`, key: 'page', lines: p.lines };
     }
     const path = routeOfPlan(model, start, p.plan, p.attempt, {
         startRegion, from: continueFrom?.region ?? null, costs: livePrices(model, xp), unit,

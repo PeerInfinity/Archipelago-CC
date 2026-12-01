@@ -245,9 +245,11 @@ export function withMenuWrites(staging, run, { secondariesCapable = false } = {}
 export function createManualSession({
     levelSource, staging, name = 'manual', scratchPersistence = false, declared = false,
     secondariesCapable = () => false,
+    // ⛓ seedling-p4h-capability-plumbing — the build the session models (`modelBuild.js`); null = the default's (p4h since P2).
+    capabilities = null,
 }) {
     const honest = declared ? staging : solveStaging(staging);
-    const run = createRunForStaging(honest, levelSource, { scratchPersistence });
+    const run = createRunForStaging(honest, levelSource, { scratchPersistence, capabilities });
     const perTick = [];
     const observations = [];
     const samples = [];
@@ -296,6 +298,11 @@ export function createManualSession({
     return {
         run,
         staging: honest,
+        /**
+         * ⛓ P2 JS-RUNTIME PIN — the build this session models, as it was given (a copy; null = the default's). The
+         * JS runtime's solver stamps it on every request, so the worker's shadow and forks model the same build.
+         */
+        capabilities: Array.isArray(capabilities) ? [...capabilities] : null,
         /**
          * ⛓ seedling-js-item-live-delivery — a host delivery written into the LIVE run at this tick boundary
          * (`levelRun.deliver`), and RECORDED on the staging (`deliveries: [{t, change}]`) when it changed the run, so a
@@ -483,7 +490,8 @@ export function liveOverlaysFor(session) {
  */
 export function foldRoundTrip(session, levelSource) {
     const tape = session.fold();
-    const collected = collectRun(tape, levelSource);
+    // ⛓ P2 BUILD THREAD — the fold replays on the build the session models (the JS runtime's: p4g, by its pin).
+    const collected = collectRun(tape, levelSource, { capabilities: session.capabilities ?? null });
     const { frames } = collected;
     const mismatches = [];
 
