@@ -21,6 +21,7 @@ import { apChestAsChest, apChestRecord, buildLevelWorld } from './levelWorld.js'
 import { declaresApChest } from './apChestRoster.js';
 import { P4G_CAPABILITIES, setModelBuildDefault } from './modelBuild.js';
 import { atlasLevelSource } from './levelSource.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 import { HITBOX } from './playerPhysicsV1.js';
 import { heldKeysAt, parseTape } from './tapeFormat.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
@@ -156,11 +157,14 @@ describe('p4h: the AP chest is the vanilla chest\'s Solid, opened only from its 
         expect([out.openTick, out.takes]).toEqual([null, []]);
         expect(out.rows.at(-1).y - HITBOX.originY).toBeGreaterThanOrEqual(CHESTS[38].y + 16);
     });
-    it('L38 (model-only button): the cover opens, then the chest on the next tick — the vanilla order (named STOP)', () => {
+    it('L38 (model-only button): the cover opens, then the AP chest on the next tick; the vanilla chest one tick later with `chestCoverFencepost` ON (named STOP)', () => {
         const ap = play('l38-cover-button');
         const v = play('l38-cover-button', { src: VANILLA, capabilities: null });
         expect(ap.takes.map((t) => t.t)).toEqual([ap.p.predicted.openTick]);
-        expect(v.run.chestOpens.map((c) => c.t)).toEqual([ap.p.predicted.openTick]);
+        // ⛓ CHESTCOVER (ON since train 268): the vanilla Chest updates BEFORE the Cover, so it reads the responder
+        // one step older and opens a tick after the AP chest (which updates after it — levelRun's `!c.apChest`).
+        const lag = CONTACT_FIDELITY.chestCoverFencepost ? 1 : 0;
+        expect(v.run.chestOpens.map((c) => c.t)).toEqual([ap.p.predicted.openTick + lag]);
         expect(v.run.sealCollections).toHaveLength(1);
         expect(ap.run.sealCollections).toEqual([]);
     });
