@@ -11,7 +11,7 @@ import { planLiveLoop } from './actionLoopBot.js';
 import { createMysteryPlaybackController } from '../mysteryArchipelago/mysteryPlaybackController.js';
 import { compileActionGraph } from './actionGraphCompiler.js';
 import { caseLogicOf } from './mysteryCaseLogic.js';
-import { withPageGlue } from './actionNodesLibrary.js';
+import { planHasNothingToEarn, withPageGlue } from './actionNodesLibrary.js';
 import { threeQuestionCase } from './fixtures/mysteryQuestionCases.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -224,5 +224,71 @@ describe('⛓ withPageGlue: a failed page solve ENDS the run (kind failed) only 
         expect(withPageGlue(working, model, {}, failingGlue).kind).toBe('checks');
         const calm = { afterPlan: () => ({ failed: [], asking: [] }) };
         expect(withPageGlue(waiting, model, {}, calm).kind).toBe('unreachable');
+    });
+});
+
+// ⛓ AN-MYST-5 (planner ruling 2026-12-01: "hold only a plan that has no check to earn"). While a page request is in
+// flight, a plan that earns nothing (spend-for-XP, idle roll) is held as a NON-final wait; a plan that earns plays.
+describe('⛓ withPageGlue holds a plan with nothing to earn while a page request is in flight (AN-MYST-5)', () => {
+    const ctx = { inventory: allPapers, checkedLocations: [] };
+    const xpRoll = { kind: 'xp', earns: [], plan: ['n'], path: [{}], lines: ['spend for XP'] };
+    const idleRoll = { kind: 'wait', earns: [], plan: ['n'], path: [{}], lines: [] };
+    const checksPlan = { kind: 'checks', earns: ['A check'], plan: ['n'], path: [{}], lines: [] };
+    const learnPlan = { kind: 'learn', earns: [], learns: ['a fact'], plan: ['n'], path: [{}], lines: [] };
+
+    it('reads "nothing to earn" from the plan\'s own data; waits and endings are never it', () => {
+        expect(planHasNothingToEarn(xpRoll)).toBe(true);
+        expect(planHasNothingToEarn(idleRoll)).toBe(true);
+        expect(planHasNothingToEarn(checksPlan)).toBe(false);
+        expect(planHasNothingToEarn(learnPlan)).toBe(false);
+        for (const kind of ['done', 'failed', 'unreachable']) expect(planHasNothingToEarn({ kind, earns: [] })).toBe(false);
+    });
+
+    it('in flight: an XP / idle roll is held as unreachable page-asking (non-final, no path); a plan that earns plays', () => {
+        const { glue, asked } = rig();
+        const held = withPageGlue(xpRoll, model, ctx, glue);
+        expect(asked.filter((a) => a !== 'stop').map((a) => a.question)).toEqual([goal.id]);
+        expect(held).toMatchObject({ kind: 'unreachable', heldFor: 'xp', key: 'page-asking', path: [], pageAsking: [goal.id] });
+        expect(held.reason).toContain(goal.location);
+        expect(withPageGlue(idleRoll, model, ctx, glue)).toMatchObject({ kind: 'unreachable', heldFor: 'wait' });
+        const plays = withPageGlue(checksPlan, model, ctx, glue);
+        expect(plays).toMatchObject({ kind: 'checks', pageAsking: [goal.id] });
+        expect(plays.path).toEqual([{}]);
+        expect(withPageGlue(learnPlan, model, ctx, glue).kind).toBe('learn');
+        // Only one request: the held plans asked nothing more.
+        expect(asked.filter((a) => a !== 'stop')).toHaveLength(1);
+    });
+
+    it('no request in flight: the roll plays untouched', () => {
+        const calm = { afterPlan: () => ({ failed: [], asking: [] }) };
+        expect(withPageGlue(xpRoll, model, ctx, calm)).toBe(xpRoll);
+    });
+
+    it('no deadlock: the request\'s named failure lifts the hold, and a held plan never becomes `failed`', () => {
+        const { glue, asked } = rig();
+        expect(withPageGlue(xpRoll, model, ctx, glue).kind).toBe('unreachable');
+        asked[0].onEnd({ state: 'failed', reason: 'the reader failed' });
+        const after = withPageGlue(xpRoll, model, ctx, glue);
+        expect(after.kind).toBe('xp');
+        expect(after.pageAsking).toBeUndefined();
+    });
+
+    it('no deadlock: a page that never answers is failed by the glue\'s cap, and the hold lifts', () => {
+        const { glue, tick } = rig();
+        expect(withPageGlue(xpRoll, model, ctx, glue).kind).toBe('unreachable');
+        tick(500);
+        expect(withPageGlue(xpRoll, model, ctx, glue).kind).toBe('unreachable');
+        tick(600);
+        expect(withPageGlue(xpRoll, model, ctx, glue).kind).toBe('xp');
+        expect(glue.status().failed[0]).toMatchObject({ question: goal.id, reason: PAGE_GLUE_FAILURES.NEVER_ENDED });
+    });
+
+    it('the answer lifts the hold: done, then the check arrives', () => {
+        const { glue, asked } = rig();
+        withPageGlue(xpRoll, model, ctx, glue);
+        asked[0].onEnd({ state: 'done' });
+        // Answered, check not yet seen: still in flight.
+        expect(withPageGlue(xpRoll, model, ctx, glue).kind).toBe('unreachable');
+        expect(withPageGlue(xpRoll, model, { ...ctx, checkedLocations: [goal.location] }, glue).kind).toBe('xp');
     });
 });
