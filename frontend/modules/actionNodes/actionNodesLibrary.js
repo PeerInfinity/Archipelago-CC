@@ -91,10 +91,10 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
     }),
     requires: Object.freeze({
         type: 'object', required: true, derived: true,
-        description: 'Minimums checked before each performance: `{stats, resources}`, each `{<id>: {name, amount}}`, and (AN-TIME-1, only when the node has it) `knowledge`, the flags that must be known, `{<id>: {name}}`. Written by `compileActionGraph`.',
+        description: 'Minimums checked before each performance: `{stats, resources}`, each `{<id>: {name, amount}}`, and (AN-TIME-1, only when the node has it) `knowledge`, the flags that must be known, `{<id>: {name}}`, and (AN-MYST-4, only when the node has it) `solved`, the mystery questions that must be solved, `{<question id>: {name: <its location>}}`. Written by `compileActionGraph`.',
         schema: Object.freeze({
             required: Object.freeze(['stats', 'resources']),
-            properties: Object.freeze({ stats: NAMED_AMOUNTS, resources: NAMED_AMOUNTS, knowledge: NAMED_FLAGS }),
+            properties: Object.freeze({ stats: NAMED_AMOUNTS, resources: NAMED_AMOUNTS, knowledge: NAMED_FLAGS, solved: NAMED_FLAGS }),
         }),
     }),
     results: Object.freeze({

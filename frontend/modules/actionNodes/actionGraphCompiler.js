@@ -143,9 +143,12 @@ export function closeKnowledge(model, logic, held) {
     const B = model.boons.length;
     for (let grew = true; grew;) {
         grew = false;
+        // AN-MYST-4: a `requires.solved` flag is held once its question is solvable (its `Solved:` event is in logic).
+        const solvable = (model.knowledge ?? []).some((f) => f.solves) ? questionsSolvableUnder(model, held) : null;
         (model.knowledge ?? []).forEach((flag, k) => {
             if (held[B + k]) return;
-            if (flag.learners.some((l) => satisfies(logic.perform[l].map((w) => w.items), held))) { held[B + k] = 1; grew = true; }
+            if (flag.solves ? solvable.has(flag.solves)
+                : flag.learners.some((l) => satisfies(logic.perform[l].map((w) => w.items), held))) { held[B + k] = 1; grew = true; }
         });
     }
     return held;
@@ -327,6 +330,10 @@ function payloadOf(graph, model, id, { locationName, exits }) {
     if (n.window) payload.window = { ...n.window };
     if (n.requires?.knowledge) {
         payload.requires.knowledge = Object.fromEntries(n.requires.knowledge.map((k) => [k, { name: graph.knowledge[k].name }]));
+    }
+    // AN-MYST-4: the questions this node waits on, by id, each with its location's name (the runtime's flag).
+    if (n.requires?.solved) {
+        payload.requires.solved = Object.fromEntries(n.requires.solved.map((q) => [q, { name: graph.mystery.questions[q].name }]));
     }
     if (n.results?.learns) {
         payload.results.learns = Object.fromEntries(n.results.learns.map((k) => [k, { name: graph.knowledge[k].name }]));
@@ -552,9 +559,18 @@ function questionRuleOf(model, q) {
     ])));
 }
 
-/** The `Solved: <question>` event names of a model, in question order: one per question another one requires. */
+/**
+ * The questions that get a `Solved: <q>` event: every one another question requires (AN-MYST-3) or a node's
+ * `requires.solved` names (AN-MYST-4).
+ * @returns {Set<string>} question ids
+ */
+export function solvedEventQuestionsOf(model) {
+    return new Set([...solvedRequiredOf(model.questions), ...(model.knowledge ?? []).flatMap((f) => (f.solves ? [f.solves] : []))]);
+}
+
+/** The `Solved: <question>` event names of a model, in question order: one per question `solvedEventQuestionsOf` names. */
 function solvedEventNamesOf(model) {
-    const required = solvedRequiredOf(model.questions);
+    const required = solvedEventQuestionsOf(model);
     return (model.questions ?? []).filter((q) => required.has(q.id)).map((q) => mysterySolvedNameOf(q.location));
 }
 
@@ -567,7 +583,7 @@ function solvedEventNamesOf(model) {
  */
 function caseRegionOf(graph, model, { p, locationIds, placement, progression }) {
     const nameOf = new Map(model.boons.map((b) => [b.id, b.name]));
-    const required = solvedRequiredOf(model.questions);
+    const required = solvedEventQuestionsOf(model);
     const locations = model.questions.flatMap((q) => {
         const rule = questionRuleOf(model, q);
         const loc = makeLocation(q.location, locationIds.get(q.location), rule);
@@ -719,7 +735,7 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
     // a pool item (`placements`), and a required one names its event.
     const nameOf = new Map(model.boons.map((b) => [b.id, b.name]));
     const locationOf = new Map(model.questions.map((q) => [q.id, q.location]));
-    const required = solvedRequiredOf(model.questions);
+    const required = solvedEventQuestionsOf(model);
     for (const q of model.questions) {
         targets[q.location] = {
             question: q.id,
@@ -778,8 +794,8 @@ function proofReportOf(graph, model, logic, sphereLog, { p, placement, progressi
         // Only when a retry was needed: a world that filled first time keeps the bytes it had before retries existed.
         ...(fill.attempt > 1 ? { fill: { attempt: fill.attempt, seed: fill.seed } } : {}),
         progression_items: [...progression].map((i) => model.boons[i].name).sort(),
-        ...(model.knowledge.length ? {
-            knowledge: Object.fromEntries(model.knowledge.map((flag) => [knowledgeItemNameOf(flag.name), {
+        ...(model.knowledge.some((f) => !f.solves) ? {
+            knowledge: Object.fromEntries(model.knowledge.filter((f) => !f.solves).map((flag) => [knowledgeItemNameOf(flag.name), {
                 learners: flag.learners.map((l) => model.nodes[l].id),
                 rule: ruleText(minimalCombinations(flag.learners.flatMap((l) => logic.perform[l].map((w) => w.items))
                     .sort((a, b) => a.reduce((x, n) => x + n, 0) - b.reduce((x, n) => x + n, 0)))),

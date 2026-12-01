@@ -137,7 +137,7 @@ export function logicDimensionsOf(model) {
 
 /** The Archipelago item each logic dimension stands for: the boon names, then each flag's event item. */
 export function logicItemNamesOf(model) {
-    return [...model.boons.map((b) => b.name), ...(model.knowledge ?? []).map((k) => knowledgeItemNameOf(k.name))];
+    return [...model.boons.map((b) => b.name), ...(model.knowledge ?? []).map((k) => k.item ?? knowledgeItemNameOf(k.name))];
 }
 
 /** Every item combination, as vectors over the logic dimensions (boons, then knowledge), smallest total first. */

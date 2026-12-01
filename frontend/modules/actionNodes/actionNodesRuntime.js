@@ -52,8 +52,8 @@
  * No DOM. Every effect goes through the injected `env` (index.js wires the app's; the tests a fake).
  */
 
-import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf } from './actionModel.js';
-import { knowledgeItemNameOf, knowledgeLocationNameOf } from './actionGraph.js';
+import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf, solvedFlagOf } from './actionModel.js';
+import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
@@ -111,10 +111,18 @@ export function runtimeModelOf(block, payloads) {
     const resIx = new Map(resourceIds.map((id, i) => [id, i]));
     const nodeIx = new Map(nodeIds.map((id, i) => [id, i]));
     // AN-TIME-1/2: the knowledge flags (the block's table order, as the compiler's model) and each node's window.
-    const knowledgeIds = Object.keys(block.knowledge ?? {});
+    // AN-MYST-4: then one flag per question a node's `requires.solved` names (sorted, as the compiler's model), with
+    // the question's location name from the payload.
+    const solvedNames = new Map();
+    for (const id of nodeIds) {
+        const named = payloads[id]?.requires?.solved;
+        for (const [q, v] of Object.entries(named && typeof named === 'object' ? named : {})) solvedNames.set(q, v?.name ?? q);
+    }
+    const solvedQids = [...solvedNames.keys()].sort();
+    const knowledgeIds = [...Object.keys(block.knowledge ?? {}), ...solvedQids.map(solvedFlagIdOf)];
     const knowIx = new Map(knowledgeIds.map((id, i) => [id, i]));
-    const flagsOf = (named) => Object.keys(named && typeof named === 'object' ? named : {})
-        .map((k) => knowIx.get(k)).filter((k) => k !== undefined);
+    const flagsOf = (named, idOf = (k) => k) => Object.keys(named && typeof named === 'object' ? named : {})
+        .map((k) => knowIx.get(idOf(k))).filter((k) => k !== undefined);
     const nodes = nodeIds.map((id) => {
         const p = payloads[id];
         return Object.freeze({
@@ -132,7 +140,7 @@ export function runtimeModelOf(block, payloads) {
             location: typeof p.location === 'string' && p.location ? p.location : null,
             from: typeof p.window?.from === 'number' ? p.window.from : -Infinity,
             until: typeof p.window?.until === 'number' ? p.window.until : Infinity,
-            reqKnow: flagsOf(p.requires?.knowledge),
+            reqKnow: [...flagsOf(p.requires?.knowledge), ...flagsOf(p.requires?.solved, solvedFlagIdOf)],
             learns: flagsOf(p.results?.learns),
             exits: (p.exits ?? []).map((e) => ({
                 name: e.exitName ?? e.exit_id, target: e.targetRegion ?? e.exit_id, reverse: e.reverse === true,
@@ -147,12 +155,15 @@ export function runtimeModelOf(block, payloads) {
         resources: amountPairs(b.resources, resIx),
         gives: { stats: { ...(b.stats ?? {}) }, resources: { ...(b.resources ?? {}) }, mana: b.mana },
     }));
-    const knowledge = knowledgeIds.map((id, k) => Object.freeze({
-        id,
-        name: block.knowledge[id]?.name ?? id,
-        item: block.knowledge[id]?.item ?? knowledgeItemNameOf(block.knowledge[id]?.name ?? id),
-        learners: nodes.flatMap((n, i) => (n.learns.includes(k) ? [i] : [])),
-    }));
+    const knowledge = [
+        ...Object.keys(block.knowledge ?? {}).map((id, k) => Object.freeze({
+            id,
+            name: block.knowledge[id]?.name ?? id,
+            item: block.knowledge[id]?.item ?? knowledgeItemNameOf(block.knowledge[id]?.name ?? id),
+            learners: nodes.flatMap((n, i) => (n.learns.includes(k) ? [i] : [])),
+        })),
+        ...solvedQids.map((q) => solvedFlagOf(q, solvedNames.get(q))),
+    ];
     return Object.freeze({
         graph: { stats: block.stats ?? {}, resources: block.resources ?? {} },
         block,
@@ -419,8 +430,11 @@ export class ActionNodesRuntime {
         for (const loc of snapshot.checkedLocations ?? []) this.checked.add(loc);
         // A flag whose event item the app holds is known (a reload, a /sync reset: the state manager re-adds it).
         let learned = false;
+        // AN-MYST-4: a solved-question flag is known from its `Solved:` event item, or once the question is checked.
+        const questionLocation = (qid) => this.model.questions?.find((q) => q.id === qid)?.location;
         for (const f of this.model.knowledge) {
-            if (!this.known.has(f.id) && (snapshot.inventory?.[f.item] ?? 0) > 0) {
+            if (!this.known.has(f.id) && ((snapshot.inventory?.[f.item] ?? 0) > 0
+                || (f.solves && this.checked.has(questionLocation(f.solves))))) {
                 this.known.add(f.id);
                 learned = true;
             }
