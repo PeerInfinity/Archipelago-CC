@@ -36,6 +36,7 @@ import { REGION_MAP_WALK } from '../../tutorials/content/tracker/regionMap.js';
 import { REGION_MAP_CLICK_ACTIONS_KEY } from '../../regionMap/regionMapClickActions.js';
 import { panelInstances as regionMapPanels } from '../../regionMap/regionMapSettings.js';
 import { LOCATION_CLICKED, REGION_CLICKED, defaultClickActions, withInitialValues } from '../../regionView/clickActions.js';
+import { ensureCloudberryTestBuild } from '../cloudberryTestBuild.js';
 
 const CATEGORY = 'Tutorials';
 const WALK_CATEGORY = 'Tutorial walks';
@@ -62,11 +63,20 @@ const WALK_CATEGORY_BY_TUTORIAL = Object.freeze({
     // ⚖ The user, 2026-10-15: S4 plays to its 180 s bot-plays timeout every run, and
     // beside seedling-bot's 420 s first-checks worst case it overran tutorials-seedling's budget.
     'seedling-whole-game': 'Tutorial walks: seedling whole game',
-    // Cloudberry plays the same-origin site copy (fetch-cloudberry-site.mjs), which only the
-    // `cloudberry` batch's CI job fetches: its walk runs there, next to the substrate's rows.
+    // Cloudberry plays the build the run is given (--cloudberry-zip, ⚖ 2026-12-01), which only the
+    // manual, local cloudberry batches have: its walks run in `cloudberry-walks`.
     'procgen-cloudberry': 'Tutorial walks: cloudberry',
-    // P4a: the Cloudberry loop-mode walk runs there too (not in tutorials-procgen-loops, whose job does not fetch the site).
+    // P4a: the Cloudberry loop-mode walk runs there too (not in tutorials-procgen-loops, which has no build).
     'procgen-loop-mode-cloudberry': 'Tutorial walks: cloudberry',
+});
+/**
+ * A walk that needs something set up first, per tutorial (⚖ rows set their own state): the Cloudberry
+ * walks need the run's build stored and chosen — dropped on the panel (cloudberryTestBuild.js), or a
+ * refusal by name when the run has none.
+ */
+const WALK_SETUP_BY_TUTORIAL = Object.freeze({
+    'procgen-cloudberry': ensureCloudberryTestBuild,
+    'procgen-loop-mode-cloudberry': ensureCloudberryTestBuild,
 });
 const walkCategory = (tutorial) => WALK_CATEGORY_BY_TUTORIAL[tutorial.id] ?? WALK_CATEGORY_BY_TRACK[tutorial.track] ?? WALK_CATEGORY;
 const walkId = (id) => `tutorial-walk-${id}`;
@@ -864,7 +874,11 @@ for (const { tutorial, id, kind, category } of walkRows) {
                 : tutorial.status === 'terminal' ? `needs a terminal: it must stop at ${terminalStep(tutorial)?.step.id}`
                     : `in progress: firstFailingStep ${tutorial.firstFailingStep ?? 'null'}`}). Reloads the world loaded before.`,
         // Named per row: the registry tells test functions apart by name.
-        testFunction: { [fn]: (tc) => tutorialWalkRow(tc, tutorial, { runtime: MEASURE_RUNTIME }) }[fn],
+        testFunction: { [fn]: async (tc) => {
+            const setup = WALK_SETUP_BY_TUTORIAL[tutorial.id];
+            if (setup && !(await setup(tc))) return tc.getOverallResult();
+            return tutorialWalkRow(tc, tutorial, { runtime: MEASURE_RUNTIME });
+        } }[fn],
         category,
         enabled: false,
     });

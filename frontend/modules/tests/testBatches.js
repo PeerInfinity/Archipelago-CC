@@ -132,14 +132,27 @@ export const TEST_BATCHES = Object.freeze({
     }),
     cloudberry: Object.freeze({
         description:
-            'The Cloudberry substrate rows and its tutorial walk. They play the '
-            + 'same-origin copy of the Cloudberry site (frontend/external/cloudberry/, '
-            + 'fetched by scripts/setup/fetch-cloudberry-site.mjs), which no on-push '
-            + 'job has, so every row would refuse there: manual, and run by '
-            + 'cloudberry-e2e.yml right after its site fetch (on push to the '
-            + 'Cloudberry paths) and by test-substrates-manual.yml.',
+            'The Cloudberry substrate rows. They play YOUR Cloudberry build '
+            + '(⚖ Robert 2026-12-01: nothing of the game is in this repository and no hosted site is '
+            + 'assumed): `--cloudberry-zip=<your build ZIP>` (scripts/test/cloudberryTestZip.js), '
+            + 'which run-tests.js REFUSES the batch without. Manual and LOCAL only (⚖ Q3 "C"): no CI '
+            + 'job has a build, so it is not in test-substrates-manual.yml\'s `all` nor the nightly. '
+            + 'Its no-build row runs on push as the fast smoke row. Its tutorial walks moved to '
+            + 'cloudberry-walks on 2026-12-01, when the build rows took the batch to 80 % of its budget '
+            + '(478 s of 600 s).',
         manual: true,
-        categories: Object.freeze(['cloudberrySubstrate', 'Tutorial walks: cloudberry']),
+        categories: Object.freeze(['cloudberrySubstrate']),
+        // run-tests.js refuses this batch (or a --test row of it) with no --cloudberry-zip.
+        needsCloudberryZip: true,
+    }),
+    'cloudberry-walks': Object.freeze({
+        description:
+            'The Cloudberry tutorial walks (procgen-cloudberry, procgen-loop-mode-cloudberry), split from '
+            + 'cloudberry on 2026-12-01 (that batch at 80 % of its budget). Same build, same rules: '
+            + '--cloudberry-zip=<your build ZIP>, manual and LOCAL only.',
+        manual: true,
+        categories: Object.freeze(['Tutorial walks: cloudberry']),
+        needsCloudberryZip: true,
     }),
     tutorials: Object.freeze({
         description:
@@ -341,6 +354,11 @@ export function batchNeedsWebgpu(name) {
     return TEST_BATCHES[name]?.webgpu === true;
 }
 
+/** Does the batch play a Cloudberry build (run-tests.js then needs --cloudberry-zip=)? */
+export function batchNeedsCloudberryZip(name) {
+    return TEST_BATCHES[name]?.needsCloudberryZip === true;
+}
+
 /** Names of all defined batches, for error messages and tooling. */
 export function listBatchNames() {
     return Object.keys(TEST_BATCHES);
@@ -357,7 +375,17 @@ export function listPathFilteredBatches() {
     return listOnPushBatches().filter((name) => TEST_BATCHES[name].pushPaths);
 }
 
-/** The batches that run only on demand (test-substrates-manual.yml). */
+/** The batches that run only on demand (test-substrates-manual.yml), local-only ones included. */
 export function listManualBatches() {
     return listBatchNames().filter((name) => TEST_BATCHES[name].manual);
+}
+
+/**
+ * The manual batches CI can run: `all` in test-substrates-manual.yml and the nightly. A batch that
+ * plays the user's own Cloudberry build (`needsCloudberryZip`) is LOCAL-ONLY (⚖ Robert 2026-12-01,
+ * Q3 "C: e2e manual-only, run locally with your own ZIP"): no CI job has a build, and nothing of the
+ * game may enter the repository or CI, so it would only ever refuse there.
+ */
+export function listCiManualBatches() {
+    return listManualBatches().filter((name) => !batchNeedsCloudberryZip(name));
 }

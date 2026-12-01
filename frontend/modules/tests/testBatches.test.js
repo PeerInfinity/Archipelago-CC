@@ -262,7 +262,8 @@ describe('testBatches', () => {
         it('two smoke rows for one manual batch are refused', () => {
             expect(() => assertRowOverrides([
                 { id: 'a', category: 'cloudberrySubstrate', batch: 'fast' },
-                { id: 'b', category: 'Tutorial walks: cloudberry', batch: 'seedling-js' },
+                // (both cloudberrySubstrate: its tutorial walks are in cloudberry-walks since 2026-12-01)
+                { id: 'b', category: 'cloudberrySubstrate', batch: 'seedling-js' },
             ])).toThrow(/'cloudberry' has two smoke rows, 'a' and 'b'/);
         });
     });
