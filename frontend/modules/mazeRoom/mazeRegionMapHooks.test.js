@@ -298,18 +298,23 @@ describe('⛓ 4. seedling_playthrough_maze levels 0 / 12 / 16 / 20 (frozen)', ()
     it('the exits: a border door has a side; an interior door (a doorway, a staircase) has none', () => {
         let border = 0;
         let inner = 0;
+        let placed = 0; // a door with an offset at all (not on no tile, not at its level's exact centre)
         for (const [name, s] of Object.entries(sc)) {
             const extent = H.mazeRegionExtent(s);
             for (const e of s.playable_payload?.exits ?? []) {
                 const off = doorOffset(exitTileOf(e), extent);
                 expect(H.mazeExitSide(e, extent), `${name} ${e.exit_id}`).toBe(off?.border ? off.side : null);
                 if (off?.border) border += 1; else inner += 1;
+                if (off) placed += 1;
             }
         }
         expect(border).toBeGreaterThan(0);
         expect(inner).toBeGreaterThan(0);
-        const { counts } = exitDirections({ sidecars: sc, model, tileOf: exitTileOf });
+        // ⛓ region-graph-defaults-autolayout: the row SETS the filter it counts (border doors only); the Exits-used
+        // default is now `all`, under which every door with an offset counts.
+        const { counts } = exitDirections({ sidecars: sc, model, tileOf: exitTileOf, exits: 'border' });
         expect(counts.withDirection).toBe(border);
+        expect(exitDirections({ sidecars: sc, model, tileOf: exitTileOf }).counts.withDirection).toBe(placed);
     });
 });
 

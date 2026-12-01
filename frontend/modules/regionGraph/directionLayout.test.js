@@ -85,10 +85,18 @@ function build(preset, view, { nodeLook = 'graph', open = [] } = {}) {
     return { ui, lcm, dm, layouts: () => layouts };
 }
 
+/**
+ * ⛓ region-graph-defaults-autolayout: the settings these rows were built and pinned at, SET by each row rather than read
+ * off the schema (whose defaults are now exits `all`, floor grouping `soft`): Exits used = border doors only, no floor
+ * grouping. The new defaults have their own rows (`defaultsAutolayout.test.js`).
+ */
+const AS_BUILT = D.normaliseDirectionSettings({ exits: 'border' });
+const NO_GROUPING = Object.freeze({ grouping: 'none', groupStrength: 0.5 });
+
 /** Lay out the graph as drawn at `settings` → { positions, inputs, report }. */
-function layout(ui, lcm, settings = D.normaliseDirectionSettings()) {
+function layout(ui, lcm, settings = AS_BUILT) {
     const inputs = lcm.directionLayoutInputs(settings);
-    const { positions, report } = lcm.buildDirectionLayout(settings);
+    const { positions, report } = lcm.buildDirectionLayout(settings, NO_GROUPING);
     return { positions, inputs, report };
 }
 
@@ -153,7 +161,7 @@ describe('⛓ 2. the preference per drawn edge', () => {
         expect(border.counts).toMatchObject({ exits: 4, withDirection: 3, without: 1, border: 3 });
         expect(border.counts.twoOnOneSide).toEqual([{ region: 'A', side: 'E', targets: ['B', 'C'] }]);
         expect(border.counts.twoOnOneSideLevels).toEqual([{ level: 'A', side: 'E', targets: ['B', 'C'] }]);
-        expect(D.DIRECTION_EXITS_SCHEMA.default).toBe('border');
+        expect(D.DIRECTION_EXITS_SCHEMA.default).toBe('all'); // ⚖ 2026-11-30T02:26:21.441Z: "All doors" is the default
     });
     it('S→T adds, T→S adds negated; a merged node takes its members\' exits', () => {
         const { directions } = D.exitDirections({ sidecars, model, tileOf, exits: 'border' });
@@ -193,7 +201,7 @@ describe('⛓ 3. determinism', () => {
             // edges with their ends swapped (the preference flips with them)
             [nodes, withPrefs.map((e) => ({ ...e, source: e.target, target: e.source, pref: e.pref && { ...e.pref, dx: -e.pref.dx, dy: -e.pref.dy } }))],
         ];
-        const settings = D.normaliseDirectionSettings();
+        const settings = AS_BUILT;
         for (const [ns, es] of orders) expect(digest(D.directionLayout(ns, es, settings).positions)).toBe(digest(pa.positions));
     });
     it('the module reads no clock and no Math.random', () => {
@@ -251,7 +259,7 @@ describe('⛓ 6. two exits on one side (frozen seedling_playthrough, merged, def
         expect(report.counts.twoOnOneSideLevels).toBe(13);
         expect(report.counts.twoOnOneSide).toBe(4); // per rules region (sub-region), as `separate` draws them
         const got = ui.mapLook.regionMapModel();
-        const { counts } = D.exitDirections({ sidecars: got.rules.preset_sidecars['1'], model: got.model,
+        const { counts } = D.exitDirections({ sidecars: got.rules.preset_sidecars['1'], model: got.model, exits: 'border',
             tileOf: (e) => (Number.isFinite(e.x) ? [e.x, e.y] : e.exit_tiles?.[0] ?? null) });
         expect(counts.twoOnOneSideLevels.length).toBe(13);
         const idOf = (key) => (got.model.cells.get(key).members.length > 1 ? groupNodeId(key) : got.model.cells.get(key).members[0]);
@@ -285,9 +293,9 @@ describe('⛓ 6. two exits on one side (frozen seedling_playthrough, merged, def
 
 describe('⛓ 7. the settings', () => {
     it('schema defaults only; out-of-range and wrong-type values read clamped or as the default', () => {
-        expect(D.normaliseDirectionSettings()).toEqual({ strength: 0.7, spacing: 40, exits: 'border' });
-        expect(D.normaliseDirectionSettings({ strength: 7, spacing: -3, exits: 'nope' })).toEqual({ strength: 1, spacing: 0, exits: 'border' });
-        expect(D.normaliseDirectionSettings({ strength: 'x', spacing: null, exits: 'all' })).toEqual({ strength: 0.7, spacing: 40, exits: 'all' });
+        expect(D.normaliseDirectionSettings()).toEqual({ strength: 0.7, spacing: 40, exits: 'all' });
+        expect(D.normaliseDirectionSettings({ strength: 7, spacing: -3, exits: 'nope' })).toEqual({ strength: 1, spacing: 0, exits: 'all' });
+        expect(D.normaliseDirectionSettings({ strength: 'x', spacing: null, exits: 'border' })).toEqual({ strength: 0.7, spacing: 40, exits: 'border' });
         expect(D.DIRECTION_STRENGTH_KEY).toBe('moduleSettings.regionGraph.directionStrength');
         expect(D.DIRECTION_SPACING_KEY).toBe('moduleSettings.regionGraph.directionSpacing');
         expect(D.DIRECTION_EXITS_KEY).toBe('moduleSettings.regionGraph.directionExits');
@@ -300,8 +308,8 @@ describe('⛓ 7. the settings', () => {
     });
     it('the panel reads them with no call-site default (the mocked getSetting answers its default: undefined)', async () => {
         const { ui, lcm } = build('alttp', 'separate');
-        expect(await lcm.loadDirectionSettings()).toEqual({ strength: 0.7, spacing: 40, exits: 'border' });
-        expect(ui.directionSettings).toEqual({ strength: 0.7, spacing: 40, exits: 'border' });
+        expect(await lcm.loadDirectionSettings()).toEqual({ strength: 0.7, spacing: 40, exits: 'all' });
+        expect(ui.directionSettings).toEqual({ strength: 0.7, spacing: 40, exits: 'all' });
     });
 });
 

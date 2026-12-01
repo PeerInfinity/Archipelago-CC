@@ -710,7 +710,7 @@ export function buildInternalExits(crossings, options = {}) {
 
     const byPair = new Map();
     for (const c of crossings) {
-        const key = [c.from, c.to].sort().join(' ');
+        const key = [c.from, c.to].sort().join('\0');
         if (!byPair.has(key)) byPair.set(key, {});
         byPair.get(key)[`${c.from}>${c.to}`] = c;
     }
@@ -719,7 +719,7 @@ export function buildInternalExits(crossings, options = {}) {
     const needsAuthoring = [];
     const unresolvedConditions = [];
     for (const c of crossings) {
-        const key = [c.from, c.to].sort().join(' ');
+        const key = [c.from, c.to].sort().join('\0');
         const pair = byPair.get(key);
         const reverse = pair[`${c.to}>${c.from}`];
         const forward = ruleFor(c);

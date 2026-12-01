@@ -799,6 +799,110 @@ registerTest({
 });
 
 /**
+ * ⚖ seedling-js-hud-fixed (user, 2026-11-30): "In Seedling, in JS mode, when the camera is set to "room", I don't want
+ * the health meter to move along with the player. I want it to stay in the top right of the canvas."
+ *
+ * The JS page mounted STANDALONE in this row's own iframe (`jsRuntime.html?graphics=seedling&camera=room`) and driven
+ * through its own `__swfBridge` to `Game(12, 160, 256)` — L12, 640 × 960, wide and tall enough that the model's
+ * follow camera scrolls. The row holds ArrowRight until the model's camera has moved ≥ 40 px, reading the hearts of
+ * every paint on the way: each paint's hearts are the SAME canvas boxes, and heart 0's top right is the room
+ * picture's top right on the canvas (`drawHealth`, `Game.as:1544`: 12 px from the screen's right, y 0). Before this
+ * slice the hearts rode the camera's screen and the row fails on the first paint after the camera moves. No panel,
+ * preset or AP state is touched; the iframe is removed however the row ends.
+ */
+export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
+    const frame = document.createElement('iframe');
+    // Visible (a display:none frame gets no animation frames, and the page paints only in rAF), but out of the way.
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '160px', height: '160px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    const errors = [];
+    try {
+        frame.src = './modules/seedlingDemo/jsRuntime.html?graphics=seedling&camera=room';
+        document.body.appendChild(frame);
+        const win = await tc.pollForValue(() => {
+            const w = frame.contentWindow;
+            return w?.__runtimeReady && w.__seedlingJsRuntime?.vanilla && w.__seedlingJsGraphics?.status === 'ready' ? w : null;
+        }, 'the standalone JS page loaded the vanilla map and the seedling pack stack', 20000, 200);
+        tc.reportCondition('the standalone page is up with its pack', !!win);
+        if (!win) return tc.getOverallResult();
+        const origError = win.console.error.bind(win.console);
+        win.console.error = (...a) => { errors.push(a.map(String).join(' ')); origError(...a); };
+        win.addEventListener('error', (e) => errors.push(`uncaught: ${e.message}`));
+        const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
+        win.__swfBridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
+        win.__swfBridge.queueItems([{ class: 'game', property: 'menu', value: false },
+            { invocation: 'new_instance', className: 'Game', args: [12, 160, 256] }]);
+        const g = win.__seedlingJsGraphics;
+        const rt = win.__seedlingJsRuntime;
+        // The hearts of the last paint (`g.hud`), as canvas boxes (`paintOps`' own mapping: the view scaled to fit, centred).
+        const heartsOnCanvas = () => {
+            const hud = g.hud;
+            if (!hud?.hearts.length || rt.run?.level !== 12) return null;
+            const v = hud.view;
+            const scale = Math.min(hud.canvas.width / v.w, hud.canvas.height / v.h);
+            const offX = Math.round((hud.canvas.width - v.w * scale) / 2);
+            const offY = Math.round((hud.canvas.height - v.h * scale) / 2);
+            const X = (x) => offX + Math.round((x - v.x) * scale);
+            const Y = (y) => offY + Math.round((y - v.y) * scale);
+            const boxes = hud.hearts.map((o) => {
+                const x = o.dx + o.pivotX - o.pivotX * o.scaleX;
+                const y = o.dy + o.pivotY - o.pivotY * o.scaleY;
+                return [X(x), Y(y), X(x + o.sw * o.scaleX), Y(y + o.sh * o.scaleY)];
+            });
+            return { key: JSON.stringify(boxes), boxes, roomRight: X(v.x + v.w), roomTop: Y(v.y), view: v };
+        };
+        const first = await tc.pollForValue(() => (g.camera === 'room' && rt.run?.cameraNow?.cam ? heartsOnCanvas() : null),
+            'the page painted L12 in room mode with the hearts', 15000, 100);
+        tc.reportCondition('the room-mode paint drew the hearts', !!first);
+        if (!first) {
+            tc.log(`no hearts: camera ${g.camera}, level ${rt.run?.level}, cameraNow ${JSON.stringify(rt.run?.cameraNow ?? null)}, `
+                + `hud ${JSON.stringify(g.hud)}, effects.screen ${JSON.stringify((g.effects?.screen ?? []).map((o) => o.key).filter(Boolean))}`, 'error');
+            return tc.getOverallResult();
+        }
+        tc.log(`hearts (canvas px): ${first.key}; room on canvas: right ${first.roomRight}, top ${first.roomTop}; view ${JSON.stringify(first.view)}`);
+        tc.assertEqual('the view is the whole room (camera = room)', '0,0,640,960', [first.view.x, first.view.y, first.view.w, first.view.h].join(','));
+        tc.assertEqual('heart 0\'s top right is the room picture\'s top right on the canvas', `${first.roomRight},${first.roomTop}`,
+            `${first.boxes[0][2]},${first.boxes[0][1]}`);
+        const cam0 = { ...rt.run.cameraNow.cam };
+        const x0 = rt.run.state?.x ?? null;
+        const seen = new Set([first.key]);
+        let paints = 0;
+        let lastFrame = g.frames;
+        const moved = await holdKeyUntil(win, 'ArrowRight', () => {
+            if (g.frames !== lastFrame) {
+                lastFrame = g.frames;
+                const h = heartsOnCanvas();
+                if (h) { seen.add(h.key); paints += 1; }
+            }
+            return Math.abs((rt.run?.cameraNow?.cam?.x ?? cam0.x) - cam0.x) >= 40;
+        }, 10000);
+        const cam1 = rt.run.cameraNow?.cam ?? null;
+        tc.log(`model camera ${JSON.stringify(cam0)} → ${JSON.stringify(cam1)}; player x ${x0} → ${rt.run.state?.x}; ${paints} paints read; distinct heart layouts: ${[...seen].join(' | ')}`);
+        tc.assertEqual('the player walked far enough that the model\'s follow camera moved ≥ 40 px', true, moved);
+        tc.assertEqual('several paints were read while it moved', true, paints >= 5);
+        tc.assertEqual('⚖ the hearts stayed put on the canvas through every paint (one layout)', 1, seen.size);
+        tc.assertEqual('every sheet decoded (none fell back to rectangles)', '[]', JSON.stringify(g.failedSheets));
+        tc.assertEqual('no console error on the page', '[]', JSON.stringify(errors));
+        tc.assertEqual('the run is in level 12 and did not halt', '12/null', `${rt.run?.level}/${rt.halted ? rt.halted.message : null}`);
+    } finally {
+        frame.remove();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-hud-fixed-in-room-mode',
+    name: 'Seedling JS runtime: in room mode the health meter stays at the canvas\'s top right',
+    description: 'Mounts jsRuntime.html?graphics=seedling&camera=room standalone in its own iframe, drives it to level 12 '
+        + '(640 × 960) through its own __swfBridge and holds ArrowRight until the model\'s follow camera has moved 40 px: '
+        + 'every paint draws the hearts at the same canvas boxes, heart 0 hugging the room picture\'s top right (⚖ the user, '
+        + '2026-11-30). Touches no panel, preset or AP state; the iframe is removed however it ends.',
+    testFunction: seedlingJsRuntimeHudFixedInRoomMode,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
  * ⛓ GRAPHICS G3c — the puzzlements' sibling row, G3b's shape one module over: the JS page mounted STANDALONE in this
  * row's own iframe and driven through its own `__swfBridge` to `Game(61, 104, 144)` — level 61's two red spinning
  * axes, the player standing where neither blade reaches (measured: no hit, no death in 600 ticks). No panel, preset
@@ -1119,6 +1223,96 @@ registerTest({
         + 'into the dungeon — four atlas → atlas crossings (level changes, one a stairsdown), each witnessed by '
         + 'gameState\'s path; no error: status, no death, no halt.',
     testFunction: seedlingJsRuntimeBotWalksAtlasRooms,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── bot-discovery-mode: the Playback Bot's DISCOVERY source on real atlas rooms (first goals) ──
+
+/**
+ * ⛓ DISCOVERY SOURCE on Seedling (slice bot-discovery-mode; ⚖ the user 2026-11-30T02:39:23Z: "simple world, then
+ * Seedling"). seedling_atlas on the JS runtime, discovery mode on with walk-to-reveal (session overrides, cleared
+ * after), target source discovery, Play: the bot's first goals come from only what it has found. Records, per region
+ * the bot entered, what the crossing revealed (the region, and how many of its locations and exits). Done = 5 goals
+ * reached (the 6th chosen, or the stop) with no error: status.
+ */
+export async function seedlingJsRuntimeBotDiscoveryFirstGoals(tc) {
+    const PREFIX = 'moduleSettings.discovery.';
+    const WALK_TO_REVEAL = { enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: true, autoDiscoverExits: true };
+    const { default: discovery } = await import('../../discovery/singleton.js');
+    let previous = 'auto';
+    try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    let bot = null;
+    let previousSource = 'sphere';
+    try {
+        for (const [key, value] of Object.entries(WALK_TO_REVEAL)) {
+            await settingsManager.updateSetting(`${PREFIX}${key}`, value, { persist: false });
+        }
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        bot = ready.bot;
+        previousSource = bot.getTargetSource();
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        const start = await tc.pollForValue(() => (bot.getCurrentRegion?.() === 'overworld_start__r8c0' ? true : null),
+            'the bot is in the start region (overworld_start__r8c0)', 15000, 200);
+        tc.reportCondition('the bot starts in overworld_start__r8c0', !!start);
+        if (!start) return tc.getOverallResult();
+        bot.setTargetSource('discovery');
+        tc.reportCondition('target source is "discovery"', bot.getTargetSource() === 'discovery');
+
+        const staticData = tc.stateManager.getStaticData();
+        const revealed = (r) => {
+            const region = staticData.regions.get(r);
+            const locs = (region?.locations ?? []).map((l) => l.name);
+            const exits = (region?.exits ?? []).map((e) => e.name);
+            return `${r}: region ${discovery.isRegionDiscovered(r) ? 'yes' : 'no'}, `
+                + `locations ${locs.filter((n) => discovery.isLocationDiscovered(n)).length}/${locs.length}, `
+                + `exits ${exits.filter((e) => discovery.isExitDiscovered(r, e)).length}/${exits.length}`;
+        };
+        tc.log(`at start: ${revealed('overworld_start__r8c0')}`);
+        const before = walkedRegions().length;
+        await bot.play();
+        const enough = await tc.pollForCondition(() => {
+            const g = bot.getDiscoveryGoals();
+            return g.length >= 6 || g[g.length - 1]?.kind === 'stop' || errorStatuses(bot).length > 0
+                || /^(blocked|stopped|discovery mode is off)/.test(bot.getStatus() || '');
+        }, 'the bot reached 5 discovery goals (or stopped)', 180000, 500);
+        const goals = bot.getDiscoveryGoals();
+        tc.log(`Discovery goals (${goals.length}): ${goals.map((g, i) => `${i + 1}. ${g.kind === 'location' ? `check "${g.location}" (${g.region})`
+            : g.kind === 'exit' ? `exit "${g.exit}" (${g.region}) → ${g.toKnown ? 'known' : '???'}` : `stop ${g.checked}/${g.regionsFound}`}`).join(' | ')}`);
+        const entered = [...new Set(walkedRegions().slice(before))];
+        for (const r of entered) tc.log(`entered → ${revealed(r)}`);
+        tc.log(`bot status: "${bot.getStatus()}"; log tail: ${JSON.stringify(bot.getLog?.().slice(-8) ?? [])}`);
+        tc.reportCondition(`5 goals reached (${goals.length} chosen; status "${bot.getStatus()}")`,
+            !!enough && (goals.length >= 6 || goals[goals.length - 1]?.kind === 'stop'));
+        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(bot)));
+        tc.reportCondition(`every region the bot entered was discovered with its locations and exits (${entered.length} entered)`,
+            entered.length > 0 && entered.every((r) => {
+                const region = staticData.regions.get(r);
+                return discovery.isRegionDiscovered(r)
+                    && (region?.locations ?? []).every((l) => discovery.isLocationDiscovered(l.name))
+                    && (region?.exits ?? []).every((e) => discovery.isExitDiscovered(r, e.name));
+            }));
+    } finally {
+        try { bot?.stop?.(); } catch { /* best effort */ }
+        try { bot?.setTargetSource?.(previousSource === 'discovery' ? 'sphere' : previousSource); } catch { /* best effort */ }
+        for (const key of Object.keys(WALK_TO_REVEAL)) {
+            try { await settingsManager.clearOverride(`${PREFIX}${key}`); } catch { /* best effort */ }
+        }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-bot-discovery-first-goals',
+    name: 'Seedling JS runtime: the Playback Bot\'s discovery source takes its first goals on atlas rooms',
+    description: 'seedling_atlas on the JS runtime, discovery mode on (walk-to-reveal), the bot\'s target source '
+        + '"discovery": it plays its first five goals from only what it has found (no sphere log), each entered '
+        + 'region revealed with its locations and exits; no error: status.',
+    testFunction: seedlingJsRuntimeBotDiscoveryFirstGoals,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

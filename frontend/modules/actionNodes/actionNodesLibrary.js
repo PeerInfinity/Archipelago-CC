@@ -40,7 +40,7 @@ import { REGION_GEOMETRY } from '../procgenCore/regionGeometry.js';
 import { SIDE_AGNOSTIC_EXIT_SIDES } from '../procgenCore/exitSides.js';
 import { envelopeExitNames, REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
 import { ACTION_NODE_KINDS, knowledgeLocationNameOf } from './actionGraph.js';
-import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION } from './actionGraphCompiler.js';
+import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
 import { getActionNodesRuntime } from './actionNodesRuntime.js';
 import { planLiveLoop } from './actionLoopBot.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
@@ -78,8 +78,8 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
         description: 'The node\'s display name ("Do Chores"); the queue row and the node card show it. Written by `compileActionGraph`.',
     }),
     kind: Object.freeze({
-        type: 'string', required: true, derived: true, enum: ACTION_NODE_KINDS,
-        description: 'start | action | check | use | goal (design §1). Written by `compileActionGraph`.',
+        type: 'string', required: true, derived: true, enum: Object.freeze([...ACTION_NODE_KINDS, CASE_PAYLOAD_KIND]),
+        description: 'start | action | check | use | goal (design §1), or `case`: the region holding a linked mystery case\'s question locations (AN-MYST-2), which is not a node. Written by `compileActionGraph`.',
     }),
     time: Object.freeze({
         type: 'integer', required: true, derived: true,
@@ -131,6 +131,36 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
             properties: Object.freeze({ x: Object.freeze({ type: 'number' }), y: Object.freeze({ type: 'number' }) }),
         }),
     }),
+    story: Object.freeze({
+        type: 'string', derived: true,
+        description: 'AN-MYST-2, on the `case` payload only: the linked mystery case\'s story id (`mystery.story`), the one the page\'s solve is asked for. Written by `compileActionGraph`.',
+    }),
+    questions: Object.freeze({
+        type: 'array', derived: true,
+        description: 'AN-MYST-2, on the `case` payload only: each question of the linked mystery case, `{question, location, goal, ways: [{items, requires}]}` — its id, its AP location (checked only by the mystery page\'s solve), whether it is the goal, and its ways in ITEM names, from the case\'s own logic (its export). Written by `compileActionGraph`.',
+        schema: Object.freeze({
+            items: Object.freeze({
+                type: 'object',
+                required: Object.freeze(['question', 'location', 'goal', 'ways']),
+                properties: Object.freeze({
+                    question: Object.freeze({ type: 'string' }),
+                    location: Object.freeze({ type: 'string' }),
+                    goal: Object.freeze({ type: 'boolean' }),
+                    ways: Object.freeze({
+                        type: 'array',
+                        items: Object.freeze({
+                            type: 'object',
+                            required: Object.freeze(['items', 'requires']),
+                            properties: Object.freeze({
+                                items: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
+                                requires: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
+                            }),
+                        }),
+                    }),
+                }),
+            }),
+        }),
+    }),
     exits: REQUIRED_ENVELOPE_FIELD,
 });
 
@@ -141,6 +171,8 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
 export function actionNodesApLocationNames(payload) {
     if (!payload || typeof payload !== 'object') return null;
     const own = typeof payload.location === 'string' && payload.location ? [payload.location] : [];
+    // AN-MYST-2: the Case region's locations are its questions'.
+    if (payload.kind === CASE_PAYLOAD_KIND) return [...own, ...(payload.questions ?? []).map((q) => q.location)];
     const learns = payload.results?.learns && typeof payload.results.learns === 'object' ? Object.values(payload.results.learns) : [];
     return [...own, ...learns.map((f) => knowledgeLocationNameOf(payload.name, f.name))];
 }
@@ -160,6 +192,29 @@ export function deserializeActionNode(payload) {
 export function serializeActionNode(world) {
     const { exits, ...rest } = world;
     return { ...rest, exits: exits instanceof Map ? [...exits.values()].map((e) => ({ ...e })) : (exits ?? []) };
+}
+
+/** The mystery page glue (AN-MYST-2), installed by index.js with the live mystery module; null in node. */
+let mysteryPageGlue = null;
+export function setMysteryPageGlue(glue) { mysteryPageGlue = glue; }
+export function getMysteryPageGlue() { return mysteryPageGlue; }
+
+/**
+ * A loop plan with the page glue's word on it: the page is asked for every open question, and a question it FAILED
+ * turns a waiting plan into the runner's terminal `failed` kind, carrying the named failure (AN-MYST-3, ⚖ Robert
+ * 2026-11-28: "a real 'failed' state when the page's solve fails"). This is the ONLY producer of `failed`: a waiting
+ * plan with no failure stays `unreachable`, which the runner retries (non-final), and a plan that still has work to do
+ * plays it — the run ends only when waiting on the page is all that is left.
+ */
+export function withPageGlue(plan, model, context, glue = mysteryPageGlue) {
+    if (!glue || !model?.questions?.length) return plan;
+    const status = glue.afterPlan(model, context);
+    const failed = status.failed[0];
+    if (failed && plan.kind === 'unreachable') {
+        const reason = `the mystery page failed on "${failed.location}": ${failed.reason}`;
+        return { ...plan, kind: 'failed', waitedAs: plan.planKind ?? plan.kind, reason, lines: [...(plan.lines ?? []), reason], pageFailure: failed };
+    }
+    return status.asking.length ? { ...plan, pageAsking: status.asking } : plan;
 }
 
 export const substrateRegistryEntry = Object.freeze({
@@ -196,6 +251,8 @@ export const substrateRegistryEntry = Object.freeze({
         clockLine: (mana) => getActionNodesRuntime().clockLine(mana),
     }),
     // ⛓ The live bot (design §7, AN-3a). `context`: {startRegion, maxMana, inventory, checkedLocations, regionXp}.
+    // AN-MYST-2: after each plan, the mystery page glue (mysteryPageGlue.js, installed by index.js) asks the page to
+    // solve the questions now open; `onStop` ends a request in flight when the runner stops.
     loopBot: Object.freeze({
         planLoop: (context = {}) => {
             const rt = getActionNodesRuntime();
@@ -203,8 +260,10 @@ export const substrateRegistryEntry = Object.freeze({
             // AN-3b: a continuation (`context.continueFrom`) plans the rest of the running loop from the runtime's
             // live counts, stats and resources.
             const continueFrom = context.continueFrom ? { ...context.continueFrom, state: rt.liveState() } : null;
-            return planLiveLoop({ ...context, model: rt.model, continueFrom, known: rt.knownIds(), unit: rt.poolUnit() });
+            const plan = planLiveLoop({ ...context, model: rt.model, continueFrom, known: rt.knownIds(), unit: rt.poolUnit() });
+            return withPageGlue(plan, rt.model, context);
         },
+        onStop: () => { mysteryPageGlue?.stop(); },
     }),
     sharing: Object.freeze({
         mana: Object.freeze({}),

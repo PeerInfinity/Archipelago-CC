@@ -827,6 +827,8 @@ describe('documentLibrary — source pins', () => {
         expect(users.sort()).toEqual([
             // B5: the Flash panel's library-fill rows (over the memory backend)
             'modules/flashPanel/seedlingLibraryFill.test.js',
+            // B6: the Presets panel's "Lab sets" section rows (over the memory backend; the section itself reads through B5's front)
+            'modules/presets/labSetsSection.test.js',
             'modules/procgenCore/documentLibrary.test.js',
             'modules/procgenCore/documentLibraryIdb.js',
             'modules/procgenCore/documentLibraryMemory.js',

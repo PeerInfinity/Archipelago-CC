@@ -10,10 +10,24 @@
  * - `an-mystery-bridge-papers-loop` frames the REAL page (this app's copy of the game): it asks with the world's
  *   version (the pin holds in the running app), and each state carries `loop` (the runtime's loop number) and the
  *   papers held (a visit's item, by `items`).
- * - `an-mystery-goal-pending` (⚑ PENDING, superseded by Robert's 2026-11-26 ruling: page questions are the locations,
- *   q.who the goal; the world-side goal is AN-MYST-2) frames the stand-in page and sends the goal question solved:
- *   nothing is checked and no state is sent back; the Playback Bot then plays the world, the goal NODE checks the
- *   goal, and `solved` still lacks the question.
+ * - `an-mystery-goal-by-page` (AN-MYST-2; renamed from AN-MYST-1's `an-mystery-goal-pending`; ⚖ Robert 2026-11-26
+ *   Q1 "Page questions only", Q2 the bot uses the page's own solver) frames the REAL page and lets the Playback Bot
+ *   play the world in Loop mode: the bot's glue asks the page's careful reader for the goal question once its papers
+ *   are held (`botSolvePace` instant, set and restored by the row), the page solves it in its own save, its
+ *   `questionSolved` checks the goal question's location, and Victory is reached ONLY through it — the goal location is
+ *   never checked before the page's questionSolved.
+ * - `an-mystery-question-by-page` and `an-mystery-solve-failed-ends-run` (AN-MYST-3; ⚖ Robert 2026-11-28, the pool
+ *   decision "Real item + hidden marker" and "a real 'failed' state when the page's solve fails") load a FIXTURE world
+ *   compiled in the page (actionNodes/fixtures/mysteryQuestionCases.js; no committed visits case has a second
+ *   question): The Same Monday's graph, with the case's real question declared as a question OTHER than the goal, and
+ *   a fixture goal that requires it — a question the case does not have, so the real page answers it `failed`, the
+ *   host's one honest way to force a page failure (mystery-template-forms; mpa-2's form (a)). The first row's two
+ *   halves are named apart: the page solves the real question, which checks its location and brings the POOL item
+ *   the fill put there and its `Solved:` event; then the bot asks for the fixture goal (never before), the page fails it
+ *   by name, and the Loops run ENDS as failed (`failed — …`, `playbackBot:loopRunFailed`). The second row's fixture goal
+ *   needs nothing, so it is asked at once and the run ends failed once the visits are done.
+ * The page keeps a save of its own per game (`-world-ap-` keys, on this origin): a row starts with none and puts back
+ * what was there (as mysteryPlaybackBotTests.js does), so a rerun never starts on a solved timeline.
  */
 
 import { registerTest } from '../testRegistry.js';
@@ -24,33 +38,42 @@ import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getActionNodesRuntime } from '../../actionNodes/actionNodesRuntime.js';
 import { HISTORY_STORAGE_PREFIX } from '../../actionNodes/historyStore.js';
-import { DEFAULT_PAGE_URL, PAGE_URL_SETTING } from '../../mysteryArchipelago/mysteryPage.js';
+import { BOT_SOLVE_PACE_SETTING, DEFAULT_PAGE_URL, PAGE_URL_SETTING } from '../../mysteryArchipelago/mysteryPage.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { startAppBotTestSpeed } from '../botTestSpeed.js';
+import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { compileActionGraph } from '../../actionNodes/actionGraphCompiler.js';
+import { caseLogicOf } from '../../actionNodes/mysteryCaseLogic.js';
+import { MYSTERY_CASE_REGION, mysterySolvedNameOf } from '../../actionNodes/actionGraph.js';
+import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../actionNodes/fixtures/mysteryQuestionCases.js';
+import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
+
 
 const RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
-const STAND_IN_PAGE = './modules/mysteryArchipelago/testPage/index.html';
 const MODULE_ID = 'mysteryArchipelago';
 const PANEL_COMPONENT = 'mysteryPanel';
 const P = '1';
 const TIMEOUT_MS = 15000;
 const POLL_MS = 50;
-const QUIET_MS = 400;
 
 const gs = () => getGameStateSingleton();
 const runtime = () => getActionNodesRuntime();
 const last = (list) => list[list.length - 1];
 const panelIsOpen = () => !!document.querySelector('.mystery-panel-container');
 const checkedNow = () => new Set(stateManagerProxySingleton.getSnapshot()?.checkedLocations ?? []);
-const stubOf = () => {
-    for (const frame of document.querySelectorAll('.mystery-panel-container iframe')) {
-        try {
-            if (frame.contentWindow?.__mysteryStub) return frame.contentWindow.__mysteryStub;
-        } catch { /* another origin: not ours */ }
-    }
-    return null;
-};
+/** Remove the mystery page's per-game saves from localStorage, and return what they held (mysteryPlaybackBotTests.js). */
+function takePageSaves() {
+    const taken = [];
+    try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && k.includes('-world-ap-')) { taken.push([k, localStorage.getItem(k)]); localStorage.removeItem(k); }
+        }
+    } catch { /* no storage: nothing saved */ }
+    return taken;
+}
+const pageSolveStatus = () => centralRegistry.getPublicFunction?.('actionNodes', 'getPageSolveStatus')?.() ?? { failed: [], asking: [] };
 const clearHistory = (graphId) => {
     try {
         for (const key of Object.keys(localStorage)) {
@@ -82,8 +105,8 @@ function freshQueue() {
  * Point the page address, enable the module, load the preset; resolve to `{rules, block, mystery, panel}` or null
  * (a failed condition is already reported). `seen` collects the bus's mystery events.
  */
-async function openOnSameMonday(tc, pageUrl) {
-    const rules = await (await fetch(RULES, { cache: 'no-store' })).json();
+async function openOnSameMonday(tc, pageUrl, { fixtureRules = null } = {}) {
+    const rules = fixtureRules ?? await (await fetch(RULES, { cache: 'no-store' })).json();
     const block = rules.action_nodes[P];
     clearHistory(block.graph_id);
     await settingsManager.updateSetting(PAGE_URL_SETTING, pageUrl, { persist: false });
@@ -92,7 +115,14 @@ async function openOnSameMonday(tc, pageUrl) {
         'the Mystery Game panel', TIMEOUT_MS, POLL_MS);
     tc.reportCondition('enabling the module opens the Mystery Game panel', !!panel);
     if (!panel) return null;
-    await tc.loadRulesFromFile(RULES);
+    if (fixtureRules) {
+        // The in-memory load (actionNodesTests.js loadFixture): a fixture compiled in the page, not a preset.
+        const loadedEvt = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: fixtureRules, selectedPlayerId: P, sourceName: `an-mystery-fixture-${block.graph_id}` }, 'tests');
+        await loadedEvt;
+    } else {
+        await tc.loadRulesFromFile(RULES);
+    }
     await tc.stateManager.pingWorker('after-rules-load', TIMEOUT_MS);
     const loaded = await tc.pollForCondition(
         () => runtime().isLoaded() && runtime().model.block.graph_id === block.graph_id && gs()?.isLoopModeActive === true,
@@ -186,16 +216,28 @@ async function papersAndLoop(tc) {
     return tc.getOverallResult();
 }
 
-// ─── 2. ⚑ PENDING: questionSolved checks nothing; the goal node checks the goal ─────
+// ─── 2. The goal is the page's question: the bot plays to Victory through the page ─────
 
-async function goalPending(tc) {
+async function goalByPage(tc) {
+    // A page framed by a row before holds its timeline in memory: start with the panel closed.
     const panelWasOpen = panelIsOpen();
+    if (panelWasOpen) await panelManager.destroyPanelByComponentType(PANEL_COMPONENT);
+    const savesBefore = takePageSaves();
     const pageBefore = await settingsManager.getSetting(PAGE_URL_SETTING);
+    const paceBefore = await settingsManager.getSetting(BOT_SOLVE_PACE_SETTING, 'visible');
     const seen = subscribeMystery(tc);
+    const asks = [];
+    const statuses = [];
+    const onAsk = (d) => asks.push(d);
+    const onStatus = (d) => statuses.push(d);
+    tc.eventBus.subscribe('mystery:autoSolve', onAsk);
+    tc.eventBus.subscribe('mystery:autoSolveStatus', onStatus);
     let graphId = null;
     let restore = () => {};
     let bot = null;
     let restoreSpeed = async () => {};
+    let early = null;
+    let onSnap = null;
     try {
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         const botPanel = await tc.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
@@ -203,39 +245,28 @@ async function goalPending(tc) {
         tc.reportCondition('bot reachable', !!bot);
         if (!bot) return tc.getOverallResult();
         bot.reset();
-        const opened = await openOnSameMonday(tc, STAND_IN_PAGE);
+        // The CI pace: the page solves in one burst (the walk keeps the default, visible).
+        await settingsManager.updateSetting(BOT_SOLVE_PACE_SETTING, 'instant', { persist: false });
+        const opened = await openOnSameMonday(tc, DEFAULT_PAGE_URL);
         if (!opened) return tc.getOverallResult();
         const { rules, block, mystery } = opened;
         graphId = block.graph_id;
-        const goalLocation = rules.preset_sidecars[P][block.goal].playable_payload.location;
-        const stub = await tc.pollForValue(() => (stubOf()?.states.length > 0 ? stubOf() : null),
-            'the stand-in page received a mystery:state', TIMEOUT_MS, POLL_MS);
-        tc.reportCondition('the stand-in page asked and was answered', !!stub);
-        if (!stub) return tc.getOverallResult();
-        tc.assertEqual('the world names no question location (⚑ PENDING)', 0, Object.keys(mystery.locations).length);
+        const [goalLocation] = Object.entries(mystery.locations).find(([, q]) => q === mystery.goal) ?? [];
+        tc.reportCondition(`the world names the goal question's location (${goalLocation})`, !!goalLocation);
+        const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
+            'the game\'s page asked and a state went back', TIMEOUT_MS, POLL_MS);
+        tc.reportCondition('the game\'s page asked for the state and was answered', asked);
+        if (!asked || !goalLocation) return tc.getOverallResult();
+        tc.assertEqual(`the goal (${goalLocation}) is unchecked at the start`, false, checkedNow().has(goalLocation));
 
-        // The page sends the goal question solved: nothing is checked, and nothing comes back. First let the load's
-        // own states settle (none for QUIET_MS), so a state after the solve could only be the solve's.
-        const quiet = async () => {
-            for (let n = seen.states.length; ; n = seen.states.length) {
-                await new Promise((r) => setTimeout(r, QUIET_MS));
-                if (seen.states.length === n) return;
+        // ⛔ The goal may be checked ONLY after the page's questionSolved: watch every snapshot.
+        onSnap = () => {
+            if (!early && checkedNow().has(goalLocation) && !seen.solved.some((x) => x.questionId === mystery.goal)) {
+                early = `the goal was checked with no questionSolved from the page (${seen.solved.length} received)`;
             }
         };
-        await quiet();
-        const busStatesBefore = seen.states.length;
-        const checkedBefore = checkedNow().size;
-        stub.solve(mystery.goal);
-        const arrived = await tc.pollForCondition(() => seen.solved.length > 0, 'the host received the questionSolved',
-            TIMEOUT_MS, POLL_MS);
-        tc.reportCondition(`the host received questionSolved ${JSON.stringify(seen.solved[0] ?? null)}`, arrived);
-        await new Promise((r) => setTimeout(r, QUIET_MS));
-        tc.assertEqual('questionSolved brought ZERO mystery:state back (no echo with the page)', 0, seen.states.length - busStatesBefore);
-        tc.assertEqual('questionSolved checked nothing', checkedBefore, checkedNow().size);
-        tc.assertEqual(`the goal (${goalLocation}) is unchecked`, false, checkedNow().has(goalLocation));
-        tc.assertEqual('nothing was refused', 0, stub.refusals.length);
+        tc.eventBus.subscribe('stateManager:snapshotUpdated', onSnap);
 
-        // The goal NODE checks the goal: the Playback Bot plays the world in Loop mode.
         await getSphereStateSingleton().loadSphereLog('embedded:actionNodesSameMonday',
             (rules.sphere_log ?? []).map((e) => JSON.stringify(e)).join('\n'));
         bot.refresh();
@@ -243,23 +274,198 @@ async function goalPending(tc) {
         gs().setLoopModeActive(true);
         restoreSpeed = await startAppBotTestSpeed();
         await bot.play();
-        const finished = await tc.pollForCondition(() => (bot.getStatus() || '').startsWith('finished'),
-            'the bot finishes the world in Loop mode', 60000, 200);
-        tc.reportCondition(`the bot finished (status: "${bot.getStatus()}")`, !!finished);
-        tc.assertEqual(`the goal (${goalLocation}) is checked by its node`, true, checkedNow().has(goalLocation));
-        const solvedNow = await tc.pollForCondition(() => last(stub.states)?.papers?.length > 0,
-            'the page holds papers at the end', TIMEOUT_MS, POLL_MS);
-        tc.reportCondition('the page was sent the papers the visits found', solvedNow);
-        tc.assertEqual(`the state's solved still lacks ${mystery.goal} (⚑ PENDING)`, false,
-            (last(stub.states)?.solved ?? []).includes(mystery.goal));
+        // Bounded: finished, or a named failure of the page's solve, or the timeout.
+        const ended = await tc.pollForCondition(
+            () => (bot.getStatus() || '').startsWith('finished') || pageSolveStatus().failed.length > 0,
+            'the bot finishes the world, or the page\'s solve fails by name', 120000, 200);
+        const failed = pageSolveStatus().failed;
+        tc.reportCondition(`the page's solve did not fail (${JSON.stringify(failed)})`, failed.length === 0);
+        tc.reportCondition(`the bot finished (status: "${bot.getStatus()}")`, !!ended && (bot.getStatus() || '').startsWith('finished'));
+        tc.reportCondition(`the page sent questionSolved for ${mystery.goal}`, seen.solved.some((x) => x.questionId === mystery.goal && x.story === mystery.story));
+        tc.assertEqual(`the goal (${goalLocation}) is checked`, true, checkedNow().has(goalLocation));
+        tc.reportCondition(`⛔ the goal was reached only through the page${early ? `: ${early}` : ''}`, !early);
+        const inventory = stateManagerProxySingleton.getSnapshot()?.inventory ?? {};
+        tc.reportCondition(`Victory is held (${inventory.Victory ?? 0})`, (inventory.Victory ?? 0) > 0);
+        tc.reportCondition(`the bot asked the page for ${mystery.goal} by name, in one burst (${JSON.stringify(asks)})`,
+            asks.some((a) => a.question === mystery.goal && a.story === mystery.story && a.instant === true));
+        tc.reportCondition(`the page said running, then done (${statuses.map((x) => x.state).join(',')})`,
+            statuses.some((x) => x.state === 'running') && statuses.some((x) => x.state === 'done'));
+        const solved = await tc.pollForCondition(() => (last(seen.states)?.solved ?? []).includes(mystery.goal),
+            `the state lists ${mystery.goal} as solved`, TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`the state lists ${mystery.goal} as solved (so the page stops re-sending it)`, solved);
+        tc.assertEqual('nothing was refused', 0, seen.refusals.length);
+        tc.log(`loops run: ${bot.getLoopRunner?.()?.getLoopCount?.() ?? '?'}`);
     } finally {
         bot?.stop();
         await restoreSpeed();
         restore();
+        if (onSnap) tc.eventBus.unsubscribe?.('stateManager:snapshotUpdated', onSnap);
+        tc.eventBus.unsubscribe?.('mystery:autoSolve', onAsk);
+        tc.eventBus.unsubscribe?.('mystery:autoSolveStatus', onStatus);
         seen.stop();
-        await closeUp(panelWasOpen, pageBefore, graphId);
+        await settingsManager.updateSetting(BOT_SOLVE_PACE_SETTING, paceBefore, { persist: false });
+        await closeUp(false, pageBefore, graphId);
+        if (panelIsOpen()) await panelManager.destroyPanelByComponentType(PANEL_COMPONENT);
+        takePageSaves();
+        try { for (const [k, v] of savesBefore) localStorage.setItem(k, v); } catch { /* no storage */ }
+        if (panelWasOpen) await window.moduleManagerApi?.enableModule?.(MODULE_ID);
     }
     return tc.getOverallResult();
+}
+
+// ─── 3. AN-MYST-3: a question other than the goal, solved by the page; then a forced page failure ends the run ──
+
+const SAME_MONDAY_GRAPH = './modules/actionNodes/graphs/same-monday.json';
+
+/** Compile a fixture of fixtures/mysteryQuestionCases.js over The Same Monday and the case's pinned export. */
+async function compileFixture(make) {
+    const graph = await (await fetch(SAME_MONDAY_GRAPH, { cache: 'no-store' })).json();
+    const visits = await (await fetch(`./modules/mystery-clue-game/${graph.mystery.case}/visits.json`, { cache: 'no-store' })).json();
+    const fixture = make(graph, visits);
+    return { ...fixture, rules: compileActionGraph(fixture.graph, { seed: 1, caseLogic: caseLogicOf(fixture.visits) }).rules };
+}
+
+/**
+ * Frame the real page, load the fixture world, let the bot play it in Loop mode until its run ends; `check` reads the
+ * record. Sets and puts back what goalByPage does.
+ */
+async function botPlaysFixture(tc, make, check) {
+    const panelWasOpen = panelIsOpen();
+    if (panelWasOpen) await panelManager.destroyPanelByComponentType(PANEL_COMPONENT);
+    const savesBefore = takePageSaves();
+    const pageBefore = await settingsManager.getSetting(PAGE_URL_SETTING);
+    const paceBefore = await settingsManager.getSetting(BOT_SOLVE_PACE_SETTING, 'visible');
+    const seen = subscribeMystery(tc);
+    const record = { asks: [], statuses: [], runFailed: [], checkedAt: new Map(), early: [], events: [] };
+    let n = 0;
+    const onAsk = (d) => { record.asks.push({ ...d, at: n += 1 }); };
+    const onStatus = (d) => { record.statuses.push(d); };
+    const onRunFailed = (d) => { record.runFailed.push(d); };
+    tc.eventBus.subscribe('mystery:autoSolve', onAsk);
+    tc.eventBus.subscribe('mystery:autoSolveStatus', onStatus);
+    tc.eventBus.subscribe(LOOP_RUN_FAILED_EVENT, onRunFailed);
+    let graphId = null;
+    let restore = () => {};
+    let bot = null;
+    let restoreSpeed = async () => {};
+    let onSnap = null;
+    try {
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        const botPanel = await tc.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
+        bot = botPanel?.getBot?.() ?? null;
+        tc.reportCondition('bot reachable', !!bot);
+        if (!bot) return tc.getOverallResult();
+        bot.reset();
+        await settingsManager.updateSetting(BOT_SOLVE_PACE_SETTING, 'instant', { persist: false });
+        const { rules } = await compileFixture(make);
+        graphId = rules.action_nodes[P].graph_id;
+        const opened = await openOnSameMonday(tc, DEFAULT_PAGE_URL, { fixtureRules: rules });
+        if (!opened) return tc.getOverallResult();
+        const { mystery } = opened;
+        const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
+            'the game\'s page asked and a state went back', TIMEOUT_MS, POLL_MS);
+        tc.reportCondition('the game\'s page asked for the state and was answered', asked);
+        if (!asked) return tc.getOverallResult();
+        // ⛔ A question's location may be checked ONLY after the page's questionSolved for it: watch every snapshot.
+        const questionOf = new Map(Object.entries(mystery.locations));
+        onSnap = () => {
+            for (const loc of checkedNow()) {
+                if (!questionOf.has(loc) || record.checkedAt.has(loc)) continue;
+                record.checkedAt.set(loc, n += 1);
+                if (!seen.solved.some((x) => x.questionId === questionOf.get(loc))) record.early.push(loc);
+            }
+        };
+        tc.eventBus.subscribe('stateManager:snapshotUpdated', onSnap);
+        await getSphereStateSingleton().loadSphereLog(`embedded:${graphId}`, (rules.sphere_log ?? []).map((e) => JSON.stringify(e)).join('\n'));
+        bot.refresh();
+        restore = freshQueue();
+        gs().setLoopModeActive(true);
+        restoreSpeed = await startAppBotTestSpeed();
+        await bot.play();
+        const ended = await tc.pollForCondition(() => /^(finished|failed)/.test(bot.getStatus() || ''),
+            'the bot\'s run ends (finished or failed)', 120000, 200);
+        tc.reportCondition(`the bot's run ended (status: "${bot.getStatus()}")`, !!ended);
+        onSnap();
+        await check({ tc, rules, mystery, seen, record, bot, inventory: stateManagerProxySingleton.getSnapshot()?.inventory ?? {} });
+        tc.reportCondition(`⛔ no question was checked without the page's questionSolved${record.early.length ? `: ${record.early.join(', ')}` : ''}`,
+            record.early.length === 0);
+        tc.assertEqual('nothing was refused', 0, seen.refusals.length);
+    } finally {
+        bot?.stop();
+        await restoreSpeed();
+        restore();
+        if (onSnap) tc.eventBus.unsubscribe?.('stateManager:snapshotUpdated', onSnap);
+        tc.eventBus.unsubscribe?.('mystery:autoSolve', onAsk);
+        tc.eventBus.unsubscribe?.('mystery:autoSolveStatus', onStatus);
+        tc.eventBus.unsubscribe?.(LOOP_RUN_FAILED_EVENT, onRunFailed);
+        seen.stop();
+        await settingsManager.updateSetting(BOT_SOLVE_PACE_SETTING, paceBefore, { persist: false });
+        await closeUp(false, pageBefore, graphId);
+        if (panelIsOpen()) await panelManager.destroyPanelByComponentType(PANEL_COMPONENT);
+        takePageSaves();
+        try { for (const [k, v] of savesBefore) localStorage.setItem(k, v); } catch { /* no storage */ }
+        if (panelWasOpen) await window.moduleManagerApi?.enableModule?.(MODULE_ID);
+    }
+    return tc.getOverallResult();
+}
+
+/** The run ended as failed, by name, on the fixture goal: status, the run-failed event, nothing more asked. */
+function reportForcedFailure(tc, { rules, mystery, record, bot, inventory }, half) {
+    const goalLocation = Object.entries(mystery.locations).find(([, q]) => q === FIXTURE_GOAL_ID)?.[0];
+    const status = bot.getStatus() || '';
+    const pageWhy = `no question ${FIXTURE_GOAL_ID} in this case`;
+    tc.reportCondition(`${half}: the bot asked the page for the fixture goal by name (${JSON.stringify(record.asks.map((a) => a.question))})`,
+        record.asks.some((a) => a.question === FIXTURE_GOAL_ID && a.story === mystery.story));
+    tc.reportCondition(`${half}: the page answered it failed ("${pageWhy}")`,
+        record.statuses.some((x) => x.question === FIXTURE_GOAL_ID && x.state === 'failed' && x.failed?.why === pageWhy));
+    tc.reportCondition(`${half}: the run ENDED as failed, naming the question and the page's why (status: "${status}")`,
+        status.startsWith('failed — ') && status.includes(goalLocation) && status.includes(pageWhy));
+    tc.reportCondition(`${half}: not read as finished, and the bot is no longer running`, !status.startsWith('finished') && !bot.getLoopRunner?.()?.isActive?.());
+    tc.reportCondition(`${half}: ${LOOP_RUN_FAILED_EVENT} reported it once, by name (${JSON.stringify(record.runFailed)})`,
+        record.runFailed.length === 1 && String(record.runFailed[0].reason).includes(pageWhy)
+        && record.runFailed[0].pageFailure?.question === FIXTURE_GOAL_ID);
+    tc.reportCondition(`${half}: the failed question was asked once, never again`, record.asks.filter((a) => a.question === FIXTURE_GOAL_ID).length === 1);
+    tc.assertEqual(`${half}: the fixture goal (${goalLocation}) is unchecked`, false, checkedNow().has(goalLocation));
+    tc.reportCondition(`${half}: Victory is not held`, !(inventory.Victory > 0));
+    tc.log(`loops run: ${bot.getLoopRunner?.()?.getLoopCount?.() ?? '?'}; status: ${status}; rules goal ${rules.action_nodes[P].goal}`);
+}
+
+async function questionByPage(tc) {
+    return botPlaysFixture(tc, pageQuestionCase, async ({ tc: t, rules, mystery, seen, record, bot, inventory }) => {
+        const realQ = Object.values(mystery.locations).find((q) => q !== FIXTURE_GOAL_ID);
+        const realLoc = Object.entries(mystery.locations).find(([, q]) => q === realQ)?.[0];
+        const goalLocation = Object.entries(mystery.locations).find(([, q]) => q === FIXTURE_GOAL_ID)?.[0];
+        const caseLocs = rules.regions[P][MYSTERY_CASE_REGION].locations;
+        const poolItem = caseLocs.find((l) => l.name === realLoc)?.item?.name;
+        // Half 1: the page solves a question OTHER than the goal, and it is a real check.
+        const H1 = 'non-goal half';
+        t.reportCondition(`${H1}: the world's real question (${realQ}) is not the goal, and its location holds a pool item (${poolItem})`,
+            !!realQ && mystery.goal === FIXTURE_GOAL_ID && !!poolItem && poolItem !== 'Victory');
+        t.reportCondition(`${H1}: the bot asked the page for ${realQ} by name, in one burst`,
+            record.asks.some((a) => a.question === realQ && a.story === mystery.story && a.instant === true));
+        t.reportCondition(`${H1}: the page sent questionSolved for ${realQ}`, seen.solved.some((x) => x.questionId === realQ && x.story === mystery.story));
+        t.assertEqual(`${H1}: its location (${realLoc}) is checked`, true, checkedNow().has(realLoc));
+        const holding = Object.values(rules.regions[P]).flatMap((r) => r.locations)
+            .filter((l) => l.item?.name === poolItem && checkedNow().has(l.name)).length;
+        t.reportCondition(`${H1}: its pool item ${poolItem} was received (held ${inventory[poolItem] ?? 0}, ${holding} checked location(s) hold it)`,
+            (inventory[poolItem] ?? 0) >= holding && holding >= 1);
+        const solvedName = mysterySolvedNameOf(realLoc);
+        t.reportCondition(`${H1}: its "${solvedName}" event was collected`, (inventory[solvedName] ?? 0) === 1);
+        // ⛔ The negative: the question that requires it was never asked before its check arrived.
+        const firstGoalAsk = record.asks.find((a) => a.question === FIXTURE_GOAL_ID)?.at ?? Infinity;
+        t.reportCondition(`${H1}: ⛔ the goal (which requires ${realQ}) was not asked before ${realQ}'s check (ask #${firstGoalAsk}, check #${record.checkedAt.get(realLoc)})`,
+            record.checkedAt.has(realLoc) && firstGoalAsk > record.checkedAt.get(realLoc));
+        t.reportCondition(`${H1}: the state lists ${realQ} as solved`, (last(seen.states)?.solved ?? []).includes(realQ));
+        // Half 2: the fixture goal is a question the case does not have — the page fails it, and the run ends failed.
+        reportForcedFailure(t, { rules, mystery, record, bot, inventory }, 'forced-failure half');
+        t.log(`goal location ${goalLocation}`);
+    });
+}
+
+async function solveFailedEndsRun(tc) {
+    return botPlaysFixture(tc, (graph) => failingGoalCase(graph), async (ctx) => {
+        reportForcedFailure(ctx.tc, ctx, 'failed end');
+    });
 }
 
 registerTest({
@@ -274,12 +480,38 @@ registerTest({
 });
 
 registerTest({
-    id: 'an-mystery-goal-pending',
-    name: 'ActionNodes mystery bridge: ⚑ PENDING goal — questionSolved checks nothing; the goal node checks the goal',
-    description: 'AN-MYST-1 (pending; superseded by Robert\'s 2026-11-26 ruling, the world-side goal is AN-MYST-2): on The Same '
-        + 'Monday with the stand-in page, the goal question sent solved checks nothing and brings no state back; the Playback '
-        + 'Bot then plays the world, the goal node checks the goal, and the state\'s solved still lacks the question.',
-    testFunction: goalPending,
+    id: 'an-mystery-goal-by-page',
+    name: 'ActionNodes mystery goal: the Playback Bot plays The Same Monday to Victory through the page\'s own solver',
+    description: 'AN-MYST-2 (renamed from an-mystery-goal-pending): with the real Mystery Game page framed, the Playback Bot '
+        + 'plays The Same Monday in Loop mode; once the goal question\'s papers are held it asks the page\'s careful reader '
+        + 'for it by name (botSolvePace instant), the page\'s questionSolved checks the goal question\'s location, and '
+        + 'Victory is reached only through the page.',
+    testFunction: goalByPage,
+    category: 'Playback Bot',
+    enabled: false,
+});
+
+registerTest({
+    id: 'an-mystery-question-by-page',
+    name: 'ActionNodes mystery questions: the page solves a question other than the goal (a real pool item), then a forced page failure ends the run',
+    description: 'AN-MYST-3: a fixture world compiled in the page (The Same Monday, its real question declared as a question '
+        + 'OTHER than the goal, and a fixture goal that requires it). With the real page framed, the Playback Bot plays it in '
+        + 'Loop mode: half 1, the page solves the real question, its location is checked and brings the pool item the fill put '
+        + 'there plus its "Solved:" event, and the goal is never asked before that check; half 2, the fixture goal is a '
+        + 'question the case does not have, so the page fails it ("no question … in this case") and the run ENDS as failed '
+        + 'by name (status and playbackBot:loopRunFailed), never read as finished.',
+    testFunction: questionByPage,
+    category: 'Playback Bot',
+    enabled: false,
+});
+
+registerTest({
+    id: 'an-mystery-solve-failed-ends-run',
+    name: 'ActionNodes mystery: a failed page solve ends the Playback Bot\'s Loops run as failed, by name',
+    description: 'AN-MYST-3: a fixture world whose only question is a fixture goal that needs nothing, a question the case '
+        + 'does not have. The bot asks the real page for it at once, the page answers failed, the question is not asked again, '
+        + 'and once the visits are done the run ENDS as failed (status "failed — …", playbackBot:loopRunFailed), not finished.',
+    testFunction: solveFailedEndsRun,
     category: 'Playback Bot',
     enabled: false,
 });

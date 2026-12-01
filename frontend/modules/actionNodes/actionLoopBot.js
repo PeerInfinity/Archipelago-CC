@@ -147,6 +147,8 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
     };
     const checkedSet = new Set(checkedLocations);
     const checked = model.nodes.filter((n) => n.location && checkedSet.has(n.location)).map((n) => n.id);
+    // AN-MYST-2: a mystery question is solved when its location is checked (the page's questionSolved).
+    const solved = (model.questions ?? []).filter((q) => checkedSet.has(q.location)).map((q) => q.id);
     const xp = Object.fromEntries(model.nodes.map((n) => [n.id, Number(regionXp(n.id)) || 0]));
     let start = loopStartState(model, items);
     if (Number.isFinite(maxMana)) start.mana = maxMana;
@@ -155,9 +157,16 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
         start = { counts: st.counts.slice(), stats: st.stats.slice(), resources: st.resources.slice(),
             mana: Number(continueFrom.mana) || 0, spent: 0, clock: st.clock ?? 0, known: (st.known ?? start.known ?? []).slice() };
     }
-    const p = planLoop(model, { items, checked, xp, start });
+    const p = planLoop(model, { items, checked, xp, start, solved });
     const kind = p.kind;
     if (kind === PLAN_KINDS.DONE) return { ...p, kind, path: [], reason: 'the goal is done', key: 'done', lines: p.lines };
+    // AN-MYST-2: nothing to perform; the goal question is the mystery page's. A wait, not a dead end: the loop runner
+    // retries it (`unreachable`), and the registry entry's glue (actionNodesLibrary.js) asks the page meanwhile.
+    if (kind === PLAN_KINDS.PAGE) {
+        // AN-MYST-3: the question waited on may be one other than the goal (its check holds a pool item).
+        const which = p.question === model.questions?.[model.goalQuestion]?.id ? 'the goal question' : 'a mystery question';
+        return { ...p, kind: 'unreachable', planKind: kind, path: [], reason: `waiting for the mystery page to solve ${which}`, key: 'page', lines: p.lines };
+    }
     const path = routeOfPlan(model, start, p.plan, p.attempt, {
         startRegion, from: continueFrom?.region ?? null, costs: livePrices(model, xp), unit,
     });
