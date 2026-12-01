@@ -14,7 +14,7 @@
  * `CONTACT_FIDELITY.chaserSpinnerWalls` (L40CONTACT D1, OFF by default): with it ON the model is the game at 0 px for
  * the whole tape — player, every Bob (position, `hits`, `hits_timer`) and every Spinner.
  *
- * Each witness tape in `fixtures/bobiframe-witness/<name>.tape.json` is played on the game (p4g, the default build,
+ * Each witness tape in `fixtures/bobiframe-witness/<name>.tape.json` is played on the game (the default build — p4g when recorded, p4h since P2 —
  * headless logic-only) on the DELIVERED AP record set (`fidelityL25ApItem.l25Sets`, the set the playthrough page
  * mounts: L40's chest is an `apitem`, which a spinner crosses and a vanilla Chest does not), sampled with
  * `botMobiles()` + `botStatus()` at the Bot's own observation point (the last poll before the tick advanced), and
@@ -53,7 +53,7 @@ async function main() {
     const HOST = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '');
     const ONLY = arg('only', null)?.split(',') ?? null;
     const RECORD = process.argv.includes('--record');
-    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${PAGE}`);
         process.exit(0);
