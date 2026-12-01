@@ -1,0 +1,4 @@
+seedling_er: seed 1, 50 placements, 46 exit(s) moved, draws 1 (0 shuffle-refused, 0 unbeatable, 0 check-rejected), 93 sphere states; source atlas seedling-41ff82ac
+/tmp/claude-0/er-main.json sphere_log entries 0 last index null schema_version,archipelago_version,generation_seed,player_names,helpers,exporter
+frontend/presets/seedling_er/AP_1/AP_1_rules.json sphere_log entries 0 last index null schema_version,archipelago_version,generation_seed,player_names,helpers,exporter
+1281	1234	frontend/presets/seedling_er/AP_1/AP_1_rules.json

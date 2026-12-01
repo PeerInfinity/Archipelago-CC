@@ -1,0 +1,3 @@
+counts vs scripts/procgen/seedling-derived-rules-expected.json summary.table: rows 94=94, regions 45=45, excluded 4=4 OK
+staleness: OK (payloadMd5, engineMd5 and witnessMd5 match the tree)
+OK: the committed derived-rule table is fresh and on count

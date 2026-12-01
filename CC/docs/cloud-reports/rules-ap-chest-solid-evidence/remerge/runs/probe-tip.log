@@ -1,0 +1,37 @@
+CHANNEL: headless logic-only (no wasm: a node measurement of the maze-derived rules)
+BUILT: 115 levels, 315 regions, 2838157 B in 19120 ms
+ECHOES: planted {"loc":48,"ex":640,"ix":504,"evt":33,"gate":26,"ixr":21,"ixg":4,"rope":2,"ropegate":2,"hand":19}; copied {"loc":10,"ex":9,"ix":1,"evt":0,"gate":0,"ixr":0,"ixg":0,"rope":0,"ropegate":0}; in shared worlds {"loc":7,"ex":5,"ix":0,"evt":0,"gate":0,"ixr":0,"ixg":0,"rope":0,"ropegate":0}; 21 AP elements; 7850 ms
+CERT: 1 problems / 13 accepted / 0 threw; 866 rows; wall 59373 ms, shard ms 59263/39790, heap MB 450/429
+  PROBLEM level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false
+WITNESSED BINDINGS: 3 (L63 flag 1: lightpole@64,88 cleared; L63 flag 6: lightpole@48,272 cleared; L71 flag 2: shieldlock@288,256 cleared)
+SUMMARY: {"certifier":{"problems":1,"accepted":13,"threw":0},"echoes":{"copied":{"loc":10,"ex":9,"ix":1,"evt":0,"gate":0,"ixr":0,"ixg":0,"rope":0,"ropegate":0},"elements":21},"labels":{"pair":{"path-vs-edge":194,"derived":233},"exit":{"derived":290,"echoed":13,"arrival-dependent":54,"path-vs-edge":18},"location":{"derived":64,"echoed":13,"path-vs-edge":13,"arrival-dependent":29}},"w0":{"exit":{"equal":278,"arrival-dependent":28,"stricter":6,"looser":5},"location":{"equal":65,"stricter":12,"arrival-dependent":15}},"elements":409,"echoedElements":21,"unpriced":621,"sharedBinding":168,"bindingWitnessed":14,"arrivals":{"regionsPriced":212,"arrivalNodes":249,"regionsPerArrivalCount":{"1":177,"2":33,"3":2},"regionsArrivalDependent":25},"routeA":{"classes":{"walk-in from another member":113,"overridable":54,"several arrivals":16,"internal-only":29},"overridableElements":121,"overridableEchoed":9,"overridableEchoFree":112,"regionsWithAnEchoFreeOverride":52,"overridablePartial":12,"overridableExact":98,"regionsWithAnExactOverride":46},"table":{"rows":94,"regions":45,"excluded":4}}
+WROTE: /home/user/Archipelago-CC/test-results/seedling-probe/derived-rules.json (921 element rows)
+TABLE: 94 rows in 45 regions; 4 exact elements excluded
+PASS: the derived-rule table matches frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json
+PASS: explained problem level_63__r6c9 → level_63__r0c1 → path-vs-edge
+  DRIFT certifier.accepted: expected 16, measured 13
+  DRIFT labels.pair.path-vs-edge: expected 196, measured 194
+  DRIFT labels.pair.derived: expected 228, measured 233
+  DRIFT labels.location.derived: expected 59, measured 64
+  DRIFT labels.location.path-vs-edge: expected 15, measured 13
+  DRIFT w0.location.equal: expected 61, measured 65
+  DRIFT w0.location.stricter: expected 13, measured 12
+  DRIFT elements: expected 406, measured 409
+  DRIFT arrivals.regionsPriced: expected 209, measured 212
+  DRIFT arrivals.arrivalNodes: expected 246, measured 249
+  DRIFT arrivals.regionsPerArrivalCount.1: expected 174, measured 177
+  DRIFT routeA.classes.walk-in from another member: expected 108, measured 113
+  DRIFT routeA.classes.overridable: expected 56, measured 54
+  DRIFT routeA.overridableElements: expected 128, measured 121
+  DRIFT routeA.overridableEchoFree: expected 119, measured 112
+  DRIFT routeA.regionsWithAnEchoFreeOverride: expected 54, measured 52
+  DRIFT routeA.overridableExact: expected 105, measured 98
+  DRIFT routeA.regionsWithAnExactOverride: expected 48, measured 46
+  DRIFT unpriced: expected 627, measured 621
+  DRIFT sharedBinding: expected 162, measured 168
+  DRIFT table.rows: expected 99, measured 94
+  DRIFT table.regions: expected 47, measured 45
+  DRIFT table.excluded: expected 6, measured 4
+FAIL: 23 count(s) drifted from scripts/procgen/seedling-derived-rules-expected.json
+1 CHECK(S) FAILED
+rc=1

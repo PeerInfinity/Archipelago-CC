@@ -1,0 +1,16 @@
+seedling_playthrough_maze preset_sidecars L77: 4->4 keys, identical (atlas_ref aside): True
+seedling_playthrough_maze preset_sidecars L78: 11->11 keys, identical (atlas_ref aside): True
+seedling_playthrough_maze preset_sidecars L80: 9->8 keys, identical (atlas_ref aside): False
+seedling_playthrough_maze regions L77: 4->4 keys, identical (atlas_ref aside): True
+seedling_playthrough_maze regions L78: 11->11 keys, identical (atlas_ref aside): True
+seedling_playthrough_maze regions L80: 9->8 keys, identical (atlas_ref aside): False
+seedling_playthrough regions L77: 4->4 keys, identical (atlas_ref aside): True
+seedling_playthrough regions L78: 11->11 keys, identical (atlas_ref aside): True
+seedling_playthrough regions L80: 9->8 keys, identical (atlas_ref aside): False
+seedling_playthrough preset_sidecars L77: 4->4 keys, identical (atlas_ref aside): True
+seedling_playthrough preset_sidecars L78: 11->11 keys, identical (atlas_ref aside): True
+seedling_playthrough preset_sidecars L80: 9->8 keys, identical (atlas_ref aside): False
+derived table L77: 0 rows main, 0 tip, identical: True
+derived table L78: 0 rows main, 0 tip, identical: True
+derived table L80: 2 rows main, 2 tip, identical: True
+L77 r2c0->r12c6 tip row: []

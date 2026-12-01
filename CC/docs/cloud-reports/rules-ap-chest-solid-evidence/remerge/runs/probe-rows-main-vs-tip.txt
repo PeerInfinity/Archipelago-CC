@@ -1,0 +1,75 @@
+element rows: main 915, tip 921
+  L3 ADD 1
+  L3 DEL 1
+  L10 ADD 1
+  L10 DEL 1
+  L11 ADD 6
+  L11 DEL 3
+  L25 ADD 7
+  L25 CHG-other 4
+  L25 DEL 2
+  L28 ADD 1
+  L28 DEL 1
+  L37 ADD 1
+  L37 DEL 1
+  L38 ADD 7
+  L38 DEL 4
+  L39 ADD 1
+  L39 DEL 1
+  L63 ADD 1
+  L63 DEL 4
+  L80 ADD 1
+  L80 DEL 3
+
+DEL       level_10|level_10 -> level_11 | verdict agrees -> None | derived {"rule": "True_"} -> null
+ADD       level_10|level_10 -> level_11__r4c2 | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_11__r0c2|>level_11__r4c2 | verdict None -> agrees | derived null -> {"rule": "Or", "children": [{"rule": "Has", "args": {"item_name": "L11 flag 0: chest@32,48 cleared"}}, {"rule": "Has", "args": {"item_name": "Progressive Swim"}
+ADD       level_11__r0c2|level_11__r0c2 -> level_3__r8c6 | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_11__r4c2|>level_11__r0c2 | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_11__r4c2|@L11 flag 0: chest@32,48 cleared | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_11__r4c2|@Level 011 - Chest | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_11__r4c2|level_11__r4c2 -> level_10 | verdict None -> agrees | derived null -> {"rule": "True_"}
+DEL       level_11|@Level 011 - Chest | verdict agrees -> None | derived {"rule": "True_"} -> null
+DEL       level_11|level_11 -> level_10 | verdict agrees -> None | derived {"rule": "True_"} -> null
+DEL       level_11|level_11 -> level_3__r8c6 | verdict agrees -> None | derived {"rule": "True_"} -> null
+CHG-other level_25__r2c7|>level_25__r3c2 | verdict agrees -> agrees | derived {"rule": "True_"} -> {"rule": "True_"}
+ADD       level_25__r2c7|>level_25__r7c6 | verdict None -> agrees | derived null -> {"rule": "Has", "args": {"item_name": "L25 flag 0: chest@96,96 cleared"}}
+DEL       level_25__r2c7|@Level 025 - Chest | verdict agrees -> None | derived {"rule": "True_"} -> null
+CHG-other level_25__r2c7|level_25__r2c7 -> level_22__r8c0 | verdict agrees -> agrees | derived {"rule": "True_"} -> {"rule": "True_"}
+DEL       level_25__r2c7|level_25__r2c7 -> level_28__r0c6 | verdict agrees -> None | derived {"rule": "True_"} -> null
+CHG-other level_25__r3c2|>level_25__r2c7 | verdict agrees -> agrees | derived {"rule": "Or", "children": [{"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Shield"}}, {"rule": "Has", -> {"rule": "Or", "children": [{"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Shield"}}, {"rule": "Has",
+ADD       level_25__r3c2|>level_25__r7c6 | verdict None -> agrees | derived null -> {"rule": "Or", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "L25 flag 
+CHG-other level_25__r3c2|level_25__r3c2 -> level_26__r2c4 | verdict agrees -> agrees | derived {"rule": "True_"} -> {"rule": "True_"}
+ADD       level_25__r7c6|>level_25__r2c7 | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_25__r7c6|>level_25__r3c2 | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_25__r7c6|@L25 flag 0: chest@96,96 cleared | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_25__r7c6|@Level 025 - Chest | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_25__r7c6|level_25__r7c6 -> level_28__r0c6 | verdict None -> agrees | derived null -> {"rule": "True_"}
+DEL       level_28__r0c6|level_28__r0c6 -> level_25__r2c7 | verdict agrees -> None | derived {"rule": "True_"} -> null
+ADD       level_28__r0c6|level_28__r0c6 -> level_25__r7c6 | verdict None -> agrees | derived null -> {"rule": "True_"}
+DEL       level_37__r0c18|level_37__r0c18 -> level_38 | verdict agrees -> None | derived {"rule": "True_"} -> null
+ADD       level_37__r0c18|level_37__r0c18 -> level_38__r8c9 | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_38__r0c9|>level_38__r8c9 | verdict None -> agrees | derived null -> {"rule": "Has", "args": {"item_name": "L38 flag 1: chest@144,112 cleared"}}
+ADD       level_38__r0c9|@L39 flag 8: wandlock@144,592 cleared | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_38__r0c9|level_38__r0c9 -> level_39__r25c9 | verdict None -> agrees | derived null -> {"rule": "Has", "args": {"item_name": "L39 flag 8: wandlock@144,592 cleared"}}
+ADD       level_38__r8c9|>level_38__r0c9 | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_38__r8c9|@L38 flag 1: chest@144,112 cleared | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_38__r8c9|@Level 038 - Chest | verdict None -> agrees | derived null -> {"rule": "True_"}
+ADD       level_38__r8c9|level_38__r8c9 -> level_37__r0c18 | verdict None -> agrees | derived null -> {"rule": "True_"}
+DEL       level_38|@L39 flag 8: wandlock@144,592 cleared | verdict agrees -> None | derived {"rule": "True_"} -> null
+DEL       level_38|@Level 038 - Chest | verdict agrees -> None | derived {"rule": "True_"} -> null
+DEL       level_38|level_38 -> level_37__r0c18 | verdict agrees -> None | derived {"rule": "True_"} -> null
+DEL       level_38|level_38 -> level_39__r25c9 | verdict agrees -> None | derived {"rule": "Has", "args": {"item_name": "L39 flag 8: wandlock@144,592 cleared"}} -> null
+DEL       level_39__r25c9|level_39__r25c9 -> level_38 | verdict agrees -> None | derived {"rule": "Has", "args": {"item_name": "L39 flag 8: wandlock@144,592 cleared"}} -> null
+ADD       level_39__r25c9|level_39__r25c9 -> level_38__r0c9 | verdict None -> agrees | derived null -> {"rule": "Has", "args": {"item_name": "L39 flag 8: wandlock@144,592 cleared"}}
+DEL       level_3__r8c6|level_3__r8c6 -> level_11 | verdict agrees -> None | derived {"rule": "True_"} -> null
+ADD       level_3__r8c6|level_3__r8c6 -> level_11__r0c2 | verdict None -> agrees | derived null -> {"rule": "True_"}
+DEL       level_63__r0c1|>level_63__r5c14 | verdict agrees -> None | derived {"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear"}}]} -> null
+DEL       level_63__r10c2|>level_63__r5c14 | verdict agrees -> None | derived {"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear"}}]} -> null
+DEL       level_63__r5c14|@Level 063 - Chest | verdict accepted -> None | derived {"rule": "Or", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "L63 flag 7: -> null
+ADD       level_63__r6c15|@Level 063 - Chest | verdict None -> accepted | derived null -> {"rule": "Or", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "L63 flag 7:
+DEL       level_63__r6c9|>level_63__r5c14 | verdict accepted -> None | derived {"rule": "Or", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "L63 flag 7: -> null
+DEL       level_80__r0c2|>level_80__r8c1 | verdict agrees -> None | derived {"rule": "Or", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear -> null
+DEL       level_80__r16c1|>level_80__r8c1 | verdict agrees -> None | derived {"rule": "Or", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear -> null
+ADD       level_80__r6c5|@Level 080 - Chest | verdict None -> agrees | derived null -> {"rule": "Or", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear
+DEL       level_80__r8c1|@Level 080 - Chest | verdict agrees -> None | derived {"rule": "Or", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Dark Suit"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear -> null
