@@ -18,6 +18,9 @@ import eventBus from '../../app/core/eventBus.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { getResourceLedger } from './resourceChannelsLibrary.js';
+import {
+    getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 import { LEDGER_CHANGED_EVENT } from './resourceLedger.js';
 import { DEFAULT_POOL, clockLineOfWorld, loadedWorldSubstrates, poolAmount, poolOfWorld } from './poolName.js';
 
@@ -91,7 +94,7 @@ export class ResourcesPanel {
         const rerender = () => this.render();
         // `actionNodes:stateChanged`: a substrate's clock moved (a wait, an act) — the Time line reads it (AN-TIME-2).
         for (const ev of [LEDGER_CHANGED_EVENT, 'gameState:manaChanged', 'stateManager:rulesLoaded', 'procgen:activeSubstrateChanged',
-            'actionNodes:stateChanged']) {
+            'actionNodes:stateChanged', ...RULES_PENDING_EVENTS]) { // + the waiting state (sdc-waiting-screen-3)
             try {
                 const off = eventBus.subscribe(ev, rerender, MODULE);
                 if (typeof off === 'function') this._unsubs.push(off);
@@ -111,6 +114,14 @@ export class ResourcesPanel {
     }
 
     render() {
+        // While this slot's rules are pending (sdc-waiting-screen-3) the mana and the loaded world's substrate
+        // resources are not this slot's: the notice only.
+        if (getSlotRulesPending()) {
+            this.root.replaceChildren();
+            showRulesPendingNotice(this.root);
+            return;
+        }
+        clearRulesPendingNotice(this.root);
         let gs = null;
         try { gs = getGameStateSingleton(); } catch { gs = null; }
         const model = resourcesPanelModel({
