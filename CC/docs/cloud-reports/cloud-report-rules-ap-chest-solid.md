@@ -483,3 +483,169 @@ it is not in `scripts/procgen/`.
 
 The bootstrap reached READY. No submodule pointer moved. Nothing under `worlds/seedling/`, `vendor/seedling` (objects only), or
 `.github/` changed.
+
+## Re-merge onto main (e2403ea6b4)
+
+Slice `rules-remerge-chest`, the brief's 10 steps, run on CLOUD. It is a MECHANICAL re-merge: conflict resolution, regeneration by
+recipe and pin re-records only. No rule, producer, solver or level-data change beyond what this branch already carried.
+
+- SOURCE `git rev-parse HEAD` before the merge = `3b7334f72f9fdb7c02068bdf5910b270437ae4f3`; `git rev-parse origin/main` =
+  `e2403ea6b4967b9fa58b48cd5df21e757271a062` (main ≥ e2403ea6b4: yes).
+- Branch `claude/ap-chest-remerge-main-352376`. Commits: `e12e1777` merge, `253c619f` regen pass 1, `f4dff125` table install (probe
+  fixed point), `c920c1f0` pins + indexes, `85064758` test-pin re-records, the evidence commit, `3726e94a` the slow-tier pin, then this report (last).
+- Evidence: `CC/docs/cloud-reports/rules-ap-chest-solid-evidence/remerge/` (`routes/`, `keywalk/`, `runs/`).
+
+### Answer table
+
+| question | answer | where |
+|---|---|---|
+| Route movers = the brief's list, every one EQUAL OR STRICTER than main | **YES. 15 route rows per preset, the SAME 15 as the branch's own walk vs f9010498** (AP_1, seed-1 preset and maze byte-identical walk files). The only text difference from the branch's walk: main's L26→L25 base now carries the Wand arm (rules-l25-wand-arm), and the tip is that base AND the L25 event. No LOOSER row | `routes/*-vs-main.txt` |
+| Any other row moving | **NO.** Rule-bearing keys move on L3/L10/L11/L25/L28/L37/L38/L39 (the movers and their doors) and the L63/L80 re-keys only (AP_1 + seed 1). Maze payload also moves on L12/L15/L17/L36/L71/L90 (the latched cells' always-open gate: payload only, no route), the same level set as the branch's maze walk vs f9010498 | `keywalk/movers-by-level.txt` |
+| Seed 1: an integer sphere moves | **NO. 0 integer moves**, 89 → 92 locations. Events at **0.1 / 3.4 / 5.3** exactly; sub-step +0.1 shifts inside spheres 0, 3, 5 only | `runs/seed1-sphere-moves.txt` |
+| engineMd5 | **`8626ed2f79ca3dd501c2df8e0777e469`** (42 files) at the tip = main's, recomputed with the submodules at main's pointers | `runs/engine-closure-tip.txt` |
+| (A) closure ∩ `git diff --name-only origin/main HEAD` | **∅ (0 files)**. `git diff origin/main HEAD -- '*mazeRoomEngine.js' '*tileStep.js' '*mazeConcepts.js'` = **0 lines** (pull-disc's three files are main's, untouched) | `runs/closure-and-pointers.txt` |
+| (B) pull-disc's L77×1 + L78×3 pair rows byte-identical to main | **YES.** The probe's element rows were measured at BOTH main (a scratch worktree at e2403ea6b4) and the tip: L77's 8 rows and L78's 22 rows are byte-identical. **L77 `r2c0 → r12c6` = `Or(Has(Dark Suit), Has(Ghost Spear))`**, verdict `agrees`, at both. Table rows outside L11/L25/L38, the 3 events and the L63/L80 re-keys: **none move** (the table has 0 L77/L78 rows and 2 L80 rows on both sides, identical) | `runs/probe-rows-main-vs-tip.txt`, `runs/derived-table-diff-vs-main.txt` |
+| (C) L78's 528 refused armed moves / 176 refused WAIT states | **No tool prints them.** Evidence that L78 is untouched: its 11 maze sidecars and its 11 AP_1/maze regions are byte-identical to main (atlas_ref aside), its 22 probe rows are byte-identical, and `mazeRoomEngine.js`/`tileStep.js`/`mazeConcepts.js` are main's. The refusals are a function of exactly those inputs | `runs/l77-l78-l80-identity.txt` |
+| (D) L80 rows whose verdict moves | **NONE.** The chest's L80 re-key is: the chest's one-tile sub-region `level_80__r8c1` goes (3 probe rows DEL, all `agrees`: `r0c2 >r8c1`, `r16c1 >r8c1`, `r8c1 @Level 080 - Chest`), and `Level 080 - Chest` re-keys onto `r6c5` (1 ADD, `agrees`). No route moves. The (4,8) centre divergence (`r8c4` in (5,6)'s disc) is untouched: no `r8c4` row moves, and `seedlingLavaTrapArmedStart.test.js` passes (2/2) | `runs/probe-rows-main-vs-tip.txt` |
+| ER re-draw | **BEATABLE**: `seed 1, 50 placements, 46 exit(s) moved, draws 1 (0 shuffle-refused, 0 unbeatable, 0 check-rejected), 93 sphere states`. Diff vs main: 1281 + / 1234 − lines; 436 route rows (the accepted re-draw) | `runs/er-draw.txt`, `routes/seedling_er-vs-main.txt` |
+| Derived table main → tip | rows **99 → 94**, regions **47 → 45**, excluded **6 → 4**. Certifier **1/16/0 → 1/13/0**. payloadMd5 `b7a43b307b846b451ebe3248a106bead` → `e6cc7ffdf948e26ea953029b137f9e68`. engineMd5 `8626ed2f…` both. Every moved row is `True_`; no row loosens | `runs/table-main-vs-tip.txt` |
+| Certifier vanilla / `--source=er --arms=new` | `ARM new: 1 problems … / 13 accepted / 0 threw; 104 row(s) skip …; clean 114/115 levels; 866 lines`, ALL CHECKS PASSED / `ARM new: 1 problems … / 13 accepted / 0 threw; 105 row(s) skip …; 867 lines`, `PASS: the ER arm matches … (1 / 13 / 0)`, ALL CHECKS PASSED. The problem is OPEN_L63's row only | `runs/cert-tip-*.txt` |
+| Pin (B) / mutant (C) | **GREEN** at the merged tip: `seedlingChestPullLines.test.js` 4/4, on main's `pullLineClear` (no chest tile on any line); `sphereOrderLevels.test.js` 35/35 incl. "a mutant world without the door gates walks the pocket round trip" | below |
+| `regen-seedling.mjs --check` | **10/10 OK** | `runs/regen-check.txt` |
+| Bounded vitest | default **884 files / 18,629 tests, all pass**; slow **24 files / 269 tests** pass after one re-pin (L25 r7c6 8/16 → 16/32, from main's Wand arm); train **3 / 7** pass | `runs/vitest-*` |
+
+### What happened, in order (including one mistake, corrected before any push)
+
+1. Checkout: `git checkout -B claude/ap-chest-remerge-main-352376 origin/claude/ap-chests-solid-below-gjlzor` (HEAD 3b7334f72f).
+   The bootstrap's local `requirements.txt` edit (skip-worktree) blocked the merge; I restored it for the merge and re-applied it
+   after (never committed).
+2. `merge --no-ff origin/main`: **32 conflicted files** (below).
+3. ⚠ **A mistake, corrected locally**: my first resolution staged `frontend/modules` with `git add -A`. That recorded the STALE
+   submodule checkouts (the branch's pointers) for `shared`, `bulletml-dodge`, `cavernous-ii` and `flashPanel/wasm`, which reverted
+   main's pointer moves. I caught it before any push (the first regen had also run against the stale `vendor/seedling`
+   ccdf189 and `shared`). I rewrote the unpushed merge commit with main's four gitlinks (`git update-index --cacheinfo`), checked
+   every submodule out at main's pointer, and re-ran the whole regeneration from scratch. The pushed history carries only the
+   corrected merge: **`git diff --raw origin/main HEAD | grep 160000` is empty**, so no pointer moves.
+4. Regeneration, with every submodule at main's pointer. Main's derived table names `level_10 -> level_11`, a key the chest
+   re-keys, so `rules` refused to apply it (`derived-rule table: level_10|level_10 -> level_11 names no element`). I SEEDED the chain
+   with this branch's own table (3b7334f7's), as the chest's last fixed point, then ran the REGEN_RECIPE: `regen --write` (pass 1,
+   `253c619f`) → `GITHUB_SHA=253c619f probe --shards=2` (table 94/45/4, differs from the seed) → install → `regen --write` (only the
+   table moved) → commit `f4dff125` → `GITHUB_SHA=f4dff125 probe --shards=2`: **`PASS: the derived-rule table matches`**, a fixed
+   point. Its only failure was the 23 expected counts, re-recorded from that probe's SUMMARY (below).
+5. Chain tail: atlas_files.json (9a1b10db → 41ff82ac); the campaign frontier's AP_1 md5 by hand; `generate-procgen-reference`
+   (docs index words only); `census-seedling-constants --write` (the census moved: 7261 → 7272 literals, the chest's own code over
+   main's; `--check` PASS, 0 drift after). `regen --check` 10/10, `refresh-seedling-derived-rules --check` OK,
+   `check-worldgen-package-freshness.py seedling_playthrough` PASS.
+
+### Conflicts and how each was resolved (32)
+
+GENERATED: main's side in the merge commit, then regenerated by recipe (no hand-merged JSON):
+`frontend/modules/flashPanel/atlases/{atlas_files,seedling-playthrough,seedling-playthrough-derived-rules,seedling-subregion-partition}.json`;
+`frontend/presets/seedling_er/AP_1/AP_1_rules.json`; `frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json`; the seed-1
+`.archipelago` and `_rules.json`; `frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json`;
+`worlds/seedling_playthrough/{Regions.py,_worldgen_region_atlas.json,_worldgen_rules.json,_worldgen_sidecars.json}`;
+`frontend/modules/procgenDocs/generated/docsIndex.js`; `docs/json/developer/procgen/README.md` (generated index block);
+`docs/json/developer/procgen/seedling-constants.md` (census block); `scripts/procgen/seedling-constants-census.csv`;
+`scripts/procgen/seedling-derived-rules-expected.json` (re-recorded from the probe); `frontend/modules/seedlingDemo/fixtures/campaign-frontier.json`
+(AP_1 md5 patched by hand); `frontend/modules/seedlingDemo/watchSetIdentity.js` (a comment naming the served atlas id → 41ff82ac).
+
+HAND-WRITTEN: both sides' intent kept:
+- `docs/json/developer/procgen/maze.md` § Pulls: main's pixel-pull-disc paragraph, plus this branch's "**An AP chest never cuts**"
+  sentences, now naming `pullLineClear` "as tile-pixel-pull-disc left it" (pin B runs on it).
+- 11 test files: main's code and comment chain, then the chest's comment(s), then a `rules-remerge-chest` line naming the
+  re-recorded value: `seedlingAtlasArm`, `seedlingMountKeyLevelSet`, `mazeConvertedLink`, `mazeConvertedLoad`, `mazeSeedlingLink`,
+  `deriveLevelWorldLogic.test.js` (main's list without `level_80__r8c1`, the chest's dissolved sub-region), `levelSetExporter`,
+  `vanillaOverlay`, `mazeInputOutputSplit`, `seedlingAtlasDoorCensus`, `seedlingDivergenceLegs`.
+
+### Pins re-recorded (old → new), each measured from the producers
+
+| pin | old (main) → new |
+|---|---|
+| playthrough atlas id (`levelSetExporter`, `seedlingAtlasDoorCensus`, `atlas_files.json`) | `seedling-9a1b10db` → `seedling-41ff82ac` |
+| atlas md5 (`vanillaOverlay` E5) | `0008b73f…` → `25b1ed2ce4354dd854699c6493f624f0` |
+| internal exits (`levelSetExporter`) | 523 → 525 |
+| door census `[regions, withSubgraph, subRegions, internalExits, swim]` / swim levels / K row | `[115,60,258,523,207]` / 23 / 105 → `[115,62,261,525,208]` / 24 / 103 (each = main + the branch's own delta) |
+| room regions (`seedlingAtlasArm`) | 313 → 314 |
+| `mazeConvertedLoad` / `mazeConvertedLink` / `mazeSeedlingLink` | `[313,116,197]` / viaHolder 197 / roomless 197 → `[314,116,198]` / 198 / 198 |
+| `plain_level_world` (`mazeInputOutputSplit`) | 18 → 19 |
+| mount / JS-save keys (`seedlingMountKeyLevelSet`, er, AP_1, seed 1) | `4353dcaf…/6ff2c3b3…`, `d4702559…/123d278a…`, `9ca15048…/08649840…` → `810c2643…/7f751053…`, `4efd5e99…/d9917ab0…`, `ed657cd1…/ee6d1f32…` |
+| divergence goal-event legs (`seedlingDivergenceLegs`) | 66 → 65 (flag:L39:8's leg goes, as the branch had it); ids re-measured; `legs[801]` → `legs[794]` |
+| derived-rule expected counts (23 leaves) | `certifier.accepted` 16→13; `labels.pair` path-vs-edge 196→194, derived 228→233; `labels.location` derived 59→64, path-vs-edge 15→13; `w0.location` equal 61→65, stricter 13→12; elements 406→409; arrivals regionsPriced 209→212, arrivalNodes 246→249, perCount.1 174→177; routeA walk-in 108→113, overridable 56→54, overridableElements 128→121, echoFree 119→112, regionsWithAnEchoFreeOverride 54→52, overridableExact 105→98, regionsWithAnExactOverride 48→46; unpriced 627→621; sharedBinding 162→168; table rows 99→94, regions 47→45, excluded 6→4 |
+| campaign frontier `sources` AP_1 md5 (by hand; `--check-frontier` 15 pass, 0 fail) | `6c0f57b68eada43a29928329b71aa476` → `241dd87518ace17870b70ce0f7444549` |
+
+**Delivered-set fixtures**: NOT re-recorded. Every test that reads the delivered set (`l25Sets`, `rewriteRecordSet`,
+`seedling-ap-record`, `bobiframe`, `f2Preset`) is in the default list, green, so the id did not move again.
+
+### Derived table, main → tip (`runs/derived-table-diff-vs-main.txt`)
+
+```
+ROW DEL level_10|level_10 -> level_11 {"rule": "True_"}
+ROW ADD level_10|level_10 -> level_11__r4c2 {"rule": "True_"}
+ROW DEL level_11|@Level 011 - Chest {"rule": "True_"}
+ROW DEL level_11|level_11 -> level_10 {"rule": "True_"}
+ROW DEL level_11|level_11 -> level_3__r8c6 {"rule": "True_"}
+ROW DEL level_28__r0c6|level_28__r0c6 -> level_25__r2c7 {"rule": "True_"}
+ROW ADD level_28__r0c6|level_28__r0c6 -> level_25__r7c6 {"rule": "True_"}
+ROW DEL level_38|@Level 038 - Chest {"rule": "True_"}
+ROW DEL level_38|level_38 -> level_37__r0c18 {"rule": "True_"}
+EXCL DEL level_38|@L39 flag 8: wandlock@144,592 cleared (sharedBinding)
+EXCL DEL level_38|level_38 -> level_39__r25c9 (sharedBinding)
+```
+Every row is `True_`. L11 and L38 split, and L38 r8c9 / L25 r7c6 hold a minted latch event, so their elements are
+sharedBinding. No row loosens. These are VERDICT moves for the tile-primitives designer's review (REGEN_RECIPE (4)).
+
+### Route rows (`routes/seedling_playthrough-vs-main.txt`; seed 1 and maze byte-identical; `MOVED ROUTES: 15` each)
+
+| arrival → goal | main | tip |
+|---|---|---|
+| L3 → L11 `exit -> L10`, `Level 011 - Chest` | FREE | Swim or L11 event |
+| L22 → L25 `exit -> L28`, `Level 025 - Chest` | FREE | L25 event |
+| L26 → L25 `exit -> L28`, `Level 025 - Chest` | Spear / Shield / Sword / Wand | (each) AND L25 event |
+| L39 → L38 `exit -> L37`, `Level 038 - Chest` | FREE | L38 event |
+| L10 → L11, L28 → L25, L37 → L38 → the event | (new) | FREE |
+| L3 → L11, L22/L26 → L25, L39 → L38 → the event | (new) | the row's own price |
+
+### Key walk per path (`keywalk/`, rule-bearing keys; `atlas_ref`/`atlas_id` restamps counted apart)
+
+- AP_1 (320 restamps): L3/L10/L28/L37/L39 CHG 2 each (door exits re-key); L3,L11 / L10,L11 / L25,L28 / L37,L38 ADD 6 DEL 6;
+  L11 ADD 115 DEL 69; L25 ADD 77 CHG 13 DEL 35; L38 ADD 112 DEL 69; L38,L39 ADD 31 DEL 31; L63 ADD 8 DEL 30; L80 ADD 19 DEL 74;
+  provenance overlay row `chest`: `open` → `directional`, cite → `Pickups/APChest.as:57-58,75,89 …`.
+- Seed 1 (319 restamps): the same levels and shape (L11 115/70, L25 79/13/36, L38 114/70, L63 9/31, L80 15/55).
+- Maze (1 restamp): sidecars move on L3, L10, L11, L12, L15, L17, L25, L28, L36, L37, L38, L39, L63, L71, L80, L86, L90 (the same
+  level set as the branch's walk vs f9010498). Every other level's moves are its embedded sphere log's sub-step indices.
+- ER: the accepted re-draw (many levels).
+
+### Seed 1
+
+Sphere log (`runs/seed1-…sphere_log.jsonl.diff`, 72 lines; per location, `runs/seed1-sphere-moves.txt`):
+```
+locations: main 89, tip 92
+NEW          L11 flag 0: chest@32,48 cleared: None -> 0.1
+sub-step     Level 010 - Sword: 0.1 -> 0.2
+sub-step     Level 011 - Chest: 0.2 -> 0.3
+sub-step     Level 086 - Chest: 0.3 -> 0.4
+NEW          L25 flag 0: chest@96,96 cleared: None -> 3.4
+sub-step     L26 flag 0: rocklock@112,208 cleared: 3.4 -> 3.5
+sub-step     L28 flag 0: rope@160,64 cleared: 3.5 -> 3.6
+sub-step     Level 020 - Shield: 3.6 -> 3.7
+sub-step     Level 025 - Chest: 3.7 -> 3.8
+sub-step     Level 029 - Boss Key 1: 3.8 -> 3.9
+NEW          L38 flag 1: chest@144,112 cleared: None -> 5.3
+sub-step     L39 flag 8: wandlock@144,592 cleared: 5.3 -> 5.4
+sub-step     Level 012 - Chest: 5.4 -> 5.5
+sub-step     Level 038 - Chest: 5.5 -> 5.6
+sub-step     Level 049 - Conch: 5.6 -> 5.7
+INTEGER MOVES: 0
+```
+Spoiler (`runs/seed1-…Spoiler.txt.diff`): +3 event lines in the location list and +3 in the Playthrough (spheres 1, 1, 6 there);
+two location-list lines reorder (`Level 038 - Chest` after `L39 flag 8`, `Level 063 - Chest` after `L63 flag 7`).
+No item moves.
+
+### Bounded vitest (explicit lists in `runs/`; `noHistoryInMain.test.js` left out, as briefed)
+
+- Default: `runs/vitest-list-default.txt`, **884 files, 18,629 tests, all pass**. The list is the branch's own 242-file list
+  and its widened-events list, plus every test file the merge or this branch touched, plus every tracked test naming seedling,
+  divergence, survey, lavatrap, chest, the delivered set, bobiframe, f2Preset, darkTrap, campaign, mazeConverted/mazeSeedling,
+  atlasIndex or regen.
+- Slow (`vitest.slow.config.js`): `runs/vitest-list-slow.txt`, **24 files, 269 tests**: first run 268 pass / 1 fail, `deriveLevelWorldLogic.slow.test.js`, whose skip row `level_25__r7c6 @ L25 flag 0 … (landing 6,7)` went **8/16 → 16/32** (main's rules-l25-wand-arm puts the Wand on L25's item axis, so the lattice doubles; the other 103 rows are equal). Re-recorded in `3726e94a`, re-run 2/2 pass.
+- Train (`vitest.train.config.js`): `deriveLevelWorldLogic.train`, `deriveLevelWorldLogic.latchSandwich.train`, `learnLattice.train`: **3 files, 7 tests, all pass**.
