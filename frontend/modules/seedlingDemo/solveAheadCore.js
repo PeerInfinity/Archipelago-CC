@@ -158,6 +158,28 @@ function adoptedHandle(src, clock, entry) {
 }
 
 /**
+ * The bot's plan (`playbackBot/botPlan.js`: `{path: [regionMove | locationCheck]}`) as goals in rooms, read through the
+ * controller's own resolver (`resolve(target, region)` → `{goal}` | `{link}` | `{refused}` — the very mapping a
+ * `walkTo` of that hop gets). A logical link is no room (skipped); a refusal ends the route there. `[]` = none of
+ * it is this resolver's.
+ */
+export function aheadGoalsOf(plan, resolve) {
+    const out = [];
+    for (const step of plan?.path ?? []) {
+        let target;
+        if (step?.type === 'regionMove') target = { kind: 'exit', name: step.exitUsed };
+        else if (step?.type === 'locationCheck') target = { kind: 'location', name: step.locationName };
+        else break;
+        let r;
+        try { r = resolve(target, step.sourceRegion ?? null); } catch { r = null; }
+        if (r?.link) continue;
+        if (!r?.goal) break;
+        out.push(r.goal);
+    }
+    return out;
+}
+
+/**
  * An adopted IN-FLIGHT answer: a live view of the ahead handle (settled when it settles). Cancelling it cancels the
  * ahead solve (the room's goal was dropped).
  */

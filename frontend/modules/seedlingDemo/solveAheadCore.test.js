@@ -1,0 +1,345 @@
+/**
+ * ⛓ SOLVE AHEAD (slice `seedling-solve-ahead`) — the ahead chain, its exact adopt, and the gameplay-draw census.
+ *
+ * Fakes for the two services (a handle settles when the test says) and for the timers (`flush` runs the pending poll),
+ * so every row is synchronous and exact.
+ *
+ * ── THE MUTATION LIST (each run during development, the file restored after; the reds quoted in the as-built) ──
+ *   m1 `pump` predicts every hop from the LIVE head (not the chain's tail)  → 'chain order …' red
+ *   m2 `setGoals` keeps the chain for ANY route (no restart)               → 'a changed route cancels …' red
+ *   m3 `requestDiff` skips `staging`                                       → 'one-field mismatch …' red
+ *   m4 a refused ahead solve does not stop the chain                        → 'a refusal stops …' red
+ *   m5 `GAMEPLAY_DRAW_ENTITY_TYPES` drops 'finalboss'                       → 'census …' and 'gameplayDrawRoom …' red
+ *   m6 the route store files an ahead note's final under `finalFor`         → 'finalFor / liveFor are byte-unchanged …' red
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+    aheadGoalsOf, createSolveAhead, gameplayDrawRoom, GAMEPLAY_DRAW_ENTITY_TYPES, isRouteSuffix, requestDiff, snapshotRequest,
+} from './solveAheadCore.js';
+import { planLevels, wasmIgnoreFor } from './solveAheadPredict.js';
+import { createSolveRouteStore } from '../flashPanel/seedlingSolveRoutes.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+/** A solve service whose handles settle when the test calls `answer(i, result)`. */
+function fakeService(name) {
+    const handles = [];
+    return {
+        name, handles,
+        start(request, opts) {
+            const h = { id: handles.length, request, opts, settled: false, started: true, result: null, answered: 0, passes: [], provisional: null,
+                cancelled: false, cancel() { if (!h.settled) { h.cancelled = true; h.settled = true; h.result = { ok: false, kind: 'budget', message: 'cancelled' }; } } };
+            handles.push(h);
+            return h;
+        },
+        answer(i, result) { const h = handles[i]; h.settled = true; h.result = result; },
+        subscribeProgress() { return () => {}; },
+        dispose() {},
+    };
+}
+
+function fakeTimers() {
+    let q = [];
+    return {
+        setTimeout: (fn) => { const h = { fn }; q.push(h); return h; },
+        clearTimeout: (h) => { q = q.filter((x) => x !== h); },
+        flush(n = 20) { for (let i = 0; i < n && q.length; i += 1) { const cur = q; q = []; for (const h of cur) h.fn(); } },
+    };
+}
+
+/** A request for room `level`: the shape every runtime sends (live row's level = the room). */
+const req = (level, extra = {}) => ({
+    staging: { boot: { level, x: 8, y: 8 }, rng: { seed: 7, split: true, cosmetic: 0 }, seam: { time: 100 } },
+    perTick: [], live: { digest: `d${level}`, row: { level, x: 8, y: 8, deaths: 0 } }, solverGoal: { kind: 'reach-exit', level },
+    name: `r-${level}`, budgetWork: 640, ...extra,
+});
+const plan = (tag) => ({ solution: [new Set(['RIGHT'])], expected: [{ level: 0 }], tag });
+const goal = (level, name = `g${level}`) => ({ kind: 'exit', level, name });
+
+/** The chain over [g0 … gN]: predict(prev, plan, goal) records its inputs and answers `req(goal.level)`. */
+function rig({ predict } = {}) {
+    const live = fakeService('live');
+    const ahead = fakeService('ahead');
+    const timers = fakeTimers();
+    const calls = [];
+    const events = [];
+    const sa = createSolveAhead({
+        live, ahead, timers, clock: () => 0,
+        predict: predict ?? ((prev, p, g) => { calls.push({ from: prev.name, plan: p.tag, to: g.level }); return { request: req(g.level) }; }),
+        onEvent: (e) => events.push(e),
+    });
+    return { live, ahead, timers, calls, events, sa };
+}
+
+describe('⛓ SOLVE AHEAD — the chain', () => {
+    it('chain order and staging hand-off: hop k+1 is predicted from hop k\'s request AND plan, in route order, to the end', () => {
+        const { live, ahead, timers, calls, sa } = rig();
+        sa.api.setGoals([goal(0), goal(2), goal(3), goal(4)]);
+        sa.service.start(req(0), { attempt: { retry: 0, budgets: [640] } });
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        expect(ahead.handles.map((h) => h.request.name)).toEqual(['r-2']);
+        ahead.answer(0, { ok: true, plan: plan('p2') });
+        timers.flush();
+        ahead.answer(1, { ok: true, plan: plan('p3') });
+        timers.flush();
+        expect(calls).toEqual([{ from: 'r-0', plan: 'p0', to: 2 }, { from: 'r-2', plan: 'p2', to: 3 }, { from: 'r-3', plan: 'p3', to: 4 }]);
+        expect(ahead.handles.map((h) => h.request.name)).toEqual(['r-2', 'r-3', 'r-4']);
+        ahead.answer(2, { ok: true, plan: plan('p4') });
+        timers.flush();
+        expect(sa.api.state).toBe('done');
+        // the live service was asked once: the ahead solves never touch it
+        expect(live.handles.length).toBe(1);
+    });
+
+    it('the head is the request as SENT: a perTick the session keeps growing is snapshotted at start', () => {
+        const { live, timers, calls, sa } = rig({ predict: (prev, p, g) => { calls.push(prev.perTick.length); return { request: req(g.level) }; } });
+        const perTick = [new Set(['A'])];
+        sa.api.setGoals([goal(0), goal(2)]);
+        sa.service.start(req(0, { perTick }), {});
+        perTick.push(new Set(['B']), new Set(['C']));
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        expect(calls).toEqual([1]);
+        expect(snapshotRequest({ perTick }).perTick).not.toBe(perTick);
+    });
+
+    it('a changed route cancels the chain (its ahead solve TERMINATED) and starts again; a shrinking suffix keeps it', () => {
+        const { live, ahead, timers, events, sa } = rig();
+        sa.api.setGoals([goal(0), goal(2), goal(3)]);
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        expect(ahead.handles.length).toBe(1);
+        // the bot's plan shrank (hop 0 landed): kept, nothing cancelled
+        expect(sa.api.setGoals([goal(2), goal(3)])).toBe('kept');
+        expect(ahead.handles[0].cancelled).toBe(false);
+        // a different route: cancelled, restarted
+        expect(sa.api.setGoals([goal(2), goal(5)])).toBe('started');
+        expect(ahead.handles[0].cancelled).toBe(true);
+        expect(events.map((e) => e.type)).toContain('cancelled');
+        expect(sa.api.entries).toEqual([]);
+        expect(isRouteSuffix([goal(0), goal(2)], [goal(2)])).toBe(true);
+        expect(isRouteSuffix([goal(0), goal(2)], [goal(3)])).toBe(false);
+        // cancel (stop / reset / a new world)
+        sa.api.setGoals([goal(2), goal(5), goal(6)]);
+        expect(sa.api.cancel('stop')).toBe(true);
+        expect(sa.api.goals).toEqual([]);
+    });
+
+    it('a refusal stops the chain at that hop: nothing after it is predicted, and that room solves live', () => {
+        const { live, ahead, timers, calls, events, sa } = rig();
+        sa.api.setGoals([goal(0), goal(2), goal(3), goal(4)]);
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        ahead.answer(0, { ok: false, kind: 'refusal', message: 'no verb' });
+        timers.flush(50);
+        expect(sa.api.state).toBe('stopped');
+        expect(calls.map((c) => c.to)).toEqual([2]);
+        expect(ahead.handles.length).toBe(1);
+        expect(events.find((e) => e.type === 'chain-stopped').why).toMatch(/level 2 .*refused: no verb/);
+        // the room arrives: it is the live service's
+        const h = sa.service.start(req(2), {});
+        expect(h.adopted).toBeUndefined();
+        expect(live.handles.length).toBe(2);
+    });
+});
+
+describe('⛓ SOLVE AHEAD — adopt only on an EXACT match', () => {
+    /** The chain with hop 1 (level 2) READY. */
+    function ready() {
+        const r = rig();
+        r.sa.api.setGoals([goal(0), goal(2), goal(3)]);
+        r.sa.service.start(req(0), {});
+        r.live.answer(0, { ok: true, plan: plan('p0') });
+        r.timers.flush();
+        r.ahead.answer(0, { ok: true, plan: plan('p2') });
+        r.timers.flush();
+        return r;
+    }
+
+    it('the very request: adopted, settled at once with the ahead answer, the live worker untouched, `adopted` published', () => {
+        const { live, events, sa } = ready();
+        const h = sa.service.start(req(2), { attempt: { retry: 0, budgets: [640] } });
+        expect(h.adopted).toBe(true);
+        expect(h.settled).toBe(true);
+        expect(h.result.plan.tag).toBe('p2');
+        expect(live.handles.length).toBe(1);
+        expect(events.filter((e) => e.type === 'adopted')).toEqual([expect.objectContaining({ level: 2, inFlight: false })]);
+        expect(sa.api.stats).toMatchObject({ adopted: 1, mismatched: 0 });
+    });
+
+    it.each([
+        ['staging.boot.x', (r) => { r.staging.boot.x = 9; }],
+        ['staging.seam.time', (r) => { r.staging.seam.time = 101; }],
+        ['staging.rng.seed', (r) => { r.staging.rng.seed = 8; }],
+        ['live.digest', (r) => { r.live.digest = 'other'; }],
+        ['perTick.length', (r) => { r.perTick = [new Set()]; }],
+        ['budgetWork', (r) => { r.budgetWork = 2560; }],
+    ])('one-field mismatch (%s): DISCARDED, solved live, the field named', (field, mutate) => {
+        const { live, events, sa } = ready();
+        const r = req(2);
+        mutate(r);
+        const h = sa.service.start(r, {});
+        expect(h.adopted).toBeUndefined();
+        expect(live.handles.length).toBe(2);
+        expect(events.find((e) => e.type === 'mismatch')).toMatchObject({ level: 2, fields: [field] });
+        expect(sa.api.stats.mismatchFields).toEqual({ [field]: 1 });
+    });
+
+    it('a held retry is never adopted; `ignoreFor` skips exactly the paths it names', () => {
+        const a = ready();
+        a.sa.service.start(req(2), { attempt: { retry: 1, budgets: [640, 2560] } });
+        expect(a.live.handles.length).toBe(2);
+        const live = fakeService('live');
+        const ahead = fakeService('ahead');
+        const timers = fakeTimers();
+        const sa = createSolveAhead({ live, ahead, timers, predict: (p, pl, g) => ({ request: req(g.level) }),
+            ignoreFor: () => ['staging.rng.seed'] });
+        sa.api.setGoals([goal(0), goal(2)]);
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        ahead.answer(0, { ok: true, plan: plan('p2') });
+        timers.flush();
+        const seedOff = req(2);
+        seedOff.staging.rng.seed = 999;
+        expect(sa.service.start(seedOff, {}).adopted).toBe(true);
+        expect(sa.api.stats.ignoredSeed).toBe(1);
+    });
+
+    it('an exact request whose ahead solve is still in flight follows it (no second solve); cancelling it cancels the ahead one', () => {
+        const { live, ahead, timers, sa } = rig();
+        sa.api.setGoals([goal(0), goal(2)]);
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        const h = sa.service.start(req(2), {});
+        expect(h.adopted).toBe(true);
+        expect(h.settled).toBe(false);
+        ahead.answer(0, { ok: true, plan: plan('p2') });
+        expect(h.settled).toBe(true);
+        expect(h.result.plan.tag).toBe('p2');
+        expect(live.handles.length).toBe(1);
+    });
+
+    it('requestDiff: Sets and Maps compare by content, `source.records` by identity', () => {
+        const records = new Map();
+        const a = { perTick: [new Set(['A', 'B'])], equips: new Map([[3, 1]]), source: { records } };
+        expect(requestDiff(a, { perTick: [new Set(['B', 'A'])], equips: new Map([[3, 1]]), source: { records } })).toEqual([]);
+        expect(requestDiff(a, { perTick: [new Set(['B'])], equips: new Map([[3, 1]]), source: { records } })).toEqual(['perTick[0].length']);
+        expect(requestDiff(a, { ...a, source: { records: new Map() } })).toEqual(['source.records']);
+        expect(requestDiff(a, { ...a, equips: new Map([[3, 0]]) })).toEqual(['equips.$map[0][1]']);
+    });
+});
+
+describe('⛓ SOLVE AHEAD — the bot\'s route → goals', () => {
+    it('a regionMove is its exit, a locationCheck its location; a link is skipped; a refusal ends the route', () => {
+        const plan0 = { path: [
+            { type: 'regionMove', sourceRegion: 'A', exitUsed: 'a->b', destinationRegion: 'B' },
+            { type: 'regionMove', sourceRegion: 'B', exitUsed: 'link', destinationRegion: 'B2' },
+            { type: 'regionMove', sourceRegion: 'B2', exitUsed: 'b->c', destinationRegion: 'C' },
+            { type: 'locationCheck', sourceRegion: 'C', locationName: 'Chest' },
+        ] };
+        const seen = [];
+        const resolve = (t, region) => {
+            seen.push([t.kind, t.name, region]);
+            if (t.name === 'link') return { link: { name: 'link' } };
+            return { goal: { kind: t.kind, level: { A: 0, B2: 2, C: 3 }[region], name: t.name } };
+        };
+        expect(aheadGoalsOf(plan0, resolve).map((g) => [g.kind, g.level])).toEqual([['exit', 0], ['exit', 2], ['location', 3]]);
+        expect(seen[0]).toEqual(['exit', 'a->b', 'A']);
+        expect(aheadGoalsOf(plan0, (t) => (t.name === 'b->c' ? { refused: 'no' } : resolve(t, 'A'))).length).toBe(1);
+        expect(aheadGoalsOf(null, resolve)).toEqual([]);
+    });
+});
+
+describe('⛓ SOLVE AHEAD — option 2: rng.seed is skipped only where no room draws (fid-30 (a), (b))', () => {
+    const room = (...types) => ({ entities: types.map((type) => ({ type, x: 0, y: 0 })) });
+
+    it('gameplayDrawRoom is STRUCTURAL (the record\'s entity types, no switch); an unknown room counts as drawing', () => {
+        expect(gameplayDrawRoom(room('chest', 'teleporter'))).toEqual({ draws: false, types: [] });
+        expect(gameplayDrawRoom(room('tentaclebeast')).draws).toBe(true);
+        expect(gameplayDrawRoom(room('finalboss', 'pod')).draws).toBe(true);
+        expect(gameplayDrawRoom(null).draws).toBe(true);
+    });
+
+    it('wasmIgnoreFor: the seed is skipped when neither the room nor any level the plan visits draws', () => {
+        const records = new Map([[5, room('chest')], [6, room('teleporter')], [57, room('tentaclebeast')], [112, room('finalboss')]]);
+        const r = (level) => ({ staging: { boot: { level } } });
+        const p = (...levels) => ({ expected: levels.map((level) => ({ level })) });
+        expect(wasmIgnoreFor(r(5), p(5, 6), records)).toEqual(['staging.rng.seed']);
+        expect(wasmIgnoreFor(r(5), p(5, 57), records)).toEqual([]);   // the plan crosses into the beast's room
+        expect(wasmIgnoreFor(r(112), p(112), records)).toEqual([]);
+        expect(wasmIgnoreFor(r(5), p(5, 99), records)).toEqual([]);   // a room the records do not hold
+        expect(planLevels(p(5, 5, 6))).toEqual([5, 6]);
+    });
+
+    it('census: every gameplay-draw read in the model is classified (a new reader goes RED until it is)', () => {
+        // fid-30 (b): every `rng.seed` / `new SeedlingRng(` / `OwlDrawStream(` / `OwlPatternStream(` site under seedlingDemo/,
+        // tests, probes and this slice's own files aside. Each must sit in a file the predicate's entity types own.
+        const OWNERS = {
+            'levelRun.js': ['tentaclebeast', 'finalboss'],   // tentacleFightFor / tentacleStreamRefusal, owlStreamFor
+            'tentacleBeast.js': ['tentaclebeast'],
+            'finalBossRng.js': ['finalboss'],
+            'jsRuntimeCore.js': [],          // the JS page's own boot stream (staged as rng.seed; exact on the JS page)
+            'rng.js': [],                    // the generator itself, and its probe helper
+            'procgenRng.js': [],             // the procgen generator's (no staging rng.seed reaches it)
+            'tentacleHitlessGrid.js': ['tentaclebeast'],
+            // PLUMBING: they carry, validate or witness the DECLARED seed (a tape's field, a latch row) and draw nothing
+            'tapeFormat.js': [], 'r7Acceptance.js': [], 'wasmArrival.js': [], 'wasmPlayback.js': [], 'watchWasm.js': [],
+        };
+        const SKIP = /\.test\.js$|^solveAhead|^probe|^zz_/;
+        const SITE = /rng\??\.seed|new SeedlingRng\(|OwlDrawStream\(|OwlPatternStream\(/;
+        const found = new Map();
+        for (const f of readdirSync(HERE)) {
+            if (!f.endsWith('.js') || SKIP.test(f)) continue;
+            const lines = readFileSync(join(HERE, f), 'latin1').split('\n');
+            const n = lines.filter((l) => SITE.test(l) && !/^\s*(\*|\/\/)/.test(l)).length;
+            if (n) found.set(f, n);
+        }
+        const unclassified = [...found.keys()].filter((f) => !(f in OWNERS));
+        expect(unclassified).toEqual([]);
+        for (const types of Object.values(OWNERS)) for (const t of types) expect(GAMEPLAY_DRAW_ENTITY_TYPES).toContain(t);
+        expect(GAMEPLAY_DRAW_ENTITY_TYPES).toEqual(expect.arrayContaining(['tentaclebeast', 'finalboss']));
+    });
+});
+
+describe('⛓ SOLVE AHEAD — the route store\'s additive `ahead`', () => {
+    const snap = (level, cells, final) => ({ best: { route: { level, cells } }, tiles: { level }, final });
+    const note = (service, solveId, level, cells, final, ahead = false) => ({ service, solveId, snapshot: snap(level, cells, final), final,
+        ...(ahead ? { ahead: true } : {}) });
+    // a route the store accepts: `routeOfSnapshot` reads `mapRoutesOf`, which needs cells on its level
+    const LIVE = [note(1, 1, 4, [[1, 1], [2, 1]], false), note(1, 1, 4, [[1, 1], [2, 1], [3, 1]], true), note(1, 2, 5, [[0, 0], [0, 1]], true)];
+    const AHEAD = [note(2, 1, 5, [[5, 5], [6, 5]], true, true), note(2, 2, 6, [[1, 2], [2, 2]], true, true)];
+
+    it('finalFor / liveFor / levels / live are byte-unchanged with ahead notes interleaved; aheadFor keeps them apart', () => {
+        const plain = createSolveRouteStore();
+        const mixed = createSolveRouteStore();
+        const read = (s) => JSON.stringify({ f4: s.finalFor(4), f5: s.finalFor(5), f6: s.finalFor(6), l4: s.liveFor(4), levels: s.levels(), live: s.live });
+        const trail = [];
+        const mixedTrail = [];
+        for (const n of LIVE) { plain.apply(n); trail.push(read(plain)); }
+        mixed.apply(AHEAD[0]);
+        for (const n of LIVE) { mixed.apply(n); mixed.apply(AHEAD[1]); mixedTrail.push(read(mixed)); }
+        expect(mixedTrail).toEqual(trail);
+        expect(mixed.aheadFor(6)).toMatchObject({ level: 6, ahead: true });
+        // a live final route on level 5 superseded the ahead one there
+        expect(mixed.aheadFor(5)).toBe(null);
+        expect(mixed.aheadLevels()).toEqual([6]);
+        expect(mixed.clear()).toBe(true);
+        expect(mixed.aheadLevels()).toEqual([]);
+    });
+
+    it('an ahead change says so; a running ahead note changes nothing', () => {
+        const s = createSolveRouteStore();
+        expect(s.apply(note(2, 1, 6, [[1, 2], [2, 2]], false, true))).toBe(null);
+        expect(s.apply(note(2, 2, 6, [[1, 2], [2, 2]], true, true))).toEqual({ level: 6, final: true, ahead: true });
+    });
+});
