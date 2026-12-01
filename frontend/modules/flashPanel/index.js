@@ -40,6 +40,9 @@ import {
 } from './seedlingPlaybackController.js';
 import { playerOfRawPayload, rulesOfRawPayload } from './mapDocumentPath.js';
 import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
+// ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — the bot's route (read only) and the chain's own event.
+import { PLAN_UPDATED_EVENT } from '../playbackBot/botPlan.js';
+import { SOLVE_AHEAD_EVENT } from '../seedlingDemo/solveAheadCore.js';
 import { AP_ITEM_FOUND_EVENT, CONNECTED_STATE_APPLIED_EVENT, DOOR_LOCKED_EVENT, LOOP_RESET_EVENT, RULES_RELOADED_IN_PLACE_EVENT,
   SeedlingRegionGlue, stopBotWalksOf } from './seedlingRegionGlue.js';
 import { createDoorGate, createSnapshotInterfaceLoader } from './seedlingDoorGate.js';
@@ -391,6 +394,10 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher(PLAY_CLOCK_EVENT);
   // ⛓ SOLVER ROUTES (slice region-tiles-solver-path) — a room's solver route changed (`seedlingSolveRoutes.js`).
   registrationApi.registerEventBusPublisher(ROUTES_UPDATED_EVENT);
+  // ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — the ahead chain's events (`adopted`, `mismatch` with its fields, …),
+  // and the bot's route it reads (display-only for the bot: nothing it chooses is read back).
+  registrationApi.registerEventBusPublisher(SOLVE_AHEAD_EVENT);
+  registrationApi.registerEventBusSubscriberIntent(PLAN_UPDATED_EVENT);
 
   log('info', '[FlashPanel Module] Registration complete.');
 }
@@ -443,6 +450,8 @@ export function getSeedlingPlayClock() {
  * service is the panel's to read, off its page). The progress view re-reads this every second.
  */
 let seedlingPlaybackControllers = [];
+/** ⛓ SOLVE AHEAD — the Playback Bot's last published route (`playbackBot:planUpdated`), or null. */
+let lastBotPlan = null;
 /**
  * ⛓ SOLVER ROUTES — every solve service the page can reach now: the active panel's JS runtime page's, then each
  * wasm engine's. The same list the panel's own Solver section listens to (`FlashPanelUI._solveServices`), read
@@ -455,6 +464,14 @@ export function getSeedlingSolveServices() {
     if (svc) out.push(svc);
   } catch { /* the page is not up */ }
   try { out.push(...getSeedlingWasmSolveServices()); } catch { /* not initialized */ }
+  // ⛓ SOLVE AHEAD — and each runtime's AHEAD service (marked `isAhead`: the route store keeps its routes apart)
+  try {
+    const page = activePanelInstance?.seedlingPlaybackSurface?.()?.jsRuntime?.solveAhead?.aheadService ?? null;
+    if (page) out.push(page);
+  } catch { /* the page is not up */ }
+  for (const c of seedlingPlaybackControllers) {
+    try { const a = c?.wasmAheadService?.() ?? null; if (a) out.push(a); } catch { /* not built */ }
+  }
   return out;
 }
 
@@ -603,6 +620,10 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     onWalkFailed: (e) => getModuleEventBus()?.publish?.(PLAYBACK_WALK_FAILED_EVENT, e),
     // ⛓ S2 — "solving…" (and a decline / a retry) reaches the bot's status line.
     onWalkNote: (e) => getModuleEventBus()?.publish?.(PLAYBACK_WALK_NOTE_EVENT, e),
+    // ⛓ SOLVE AHEAD — the chain's events, on the bus (rows and the panel read them).
+    onAheadEvent: (e) => getModuleEventBus()?.publish?.(SOLVE_AHEAD_EVENT, e),
+    // ⛓ SOLVE AHEAD — the bot's last route, for a runtime that comes up after it was published.
+    getLastPlan: () => lastBotPlan,
   };
   // ⛓ WG — generated rooms walk on wasm too: the engine stages the MOUNTED set the generated arm delivered.
   const genController = new SeedlingPlaybackController({
@@ -640,6 +661,18 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     getServices: getSeedlingSolveServices,
     publish: (event, data) => activationBus.publish(event, data),
   });
+  // ⛓ SOLVE AHEAD — the bot's route → each controller's runtime (a route that is not the controller's is left alone).
+  // A new world cancels every chain (its rooms are gone).
+  const onBotPlan = (plan) => {
+    lastBotPlan = plan ?? null;
+    for (const c of playbackControllers) { try { c.setAheadRoute(plan); } catch { /* a controller's bug */ } }
+  };
+  const offBotPlan = activationBus.subscribe(PLAN_UPDATED_EVENT, onBotPlan);
+  const onRulesLoadedCancelAhead = () => {
+    lastBotPlan = null;
+    for (const c of playbackControllers) { try { c.cancelAhead('a new world'); } catch { /* gone */ } }
+  };
+  const offAheadClear = activationBus.subscribe('stateManager:rulesLoaded', onRulesLoadedCancelAhead);
   const onRulesLoadedClearRoutes = () => solveRoutes.clear();
   const offRoutesClear = activationBus.subscribe('stateManager:rulesLoaded', onRulesLoadedClearRoutes);
 
@@ -648,6 +681,12 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
   return () => {
     if (typeof offActivate === 'function') offActivate();
     else activationBus.unsubscribe?.(FLASH_SEEDLING_LOAD_REGION_EVENT, onLoadRegionActivate);
+    if (typeof offBotPlan === 'function') offBotPlan();
+    else activationBus.unsubscribe?.(PLAN_UPDATED_EVENT, onBotPlan);
+    if (typeof offAheadClear === 'function') offAheadClear();
+    else activationBus.unsubscribe?.('stateManager:rulesLoaded', onRulesLoadedCancelAhead);
+    for (const c of playbackControllers) { try { c.cancelAhead('the module stopped'); } catch { /* gone */ } }
+    lastBotPlan = null;
     if (typeof offRoutesClear === 'function') offRoutesClear();
     else activationBus.unsubscribe?.('stateManager:rulesLoaded', onRulesLoadedClearRoutes);
     solveRoutes.clear();

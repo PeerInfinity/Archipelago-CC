@@ -2031,6 +2031,13 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         get session() { return session; },
         get run() { return session?.run ?? null; },
         get mounted() { return mounted; },
+        /**
+         * ⛓ seedling-solve-ahead — the room source the solver's requests are made from (`roomSource()`), read-only: the
+         * ahead chain (`solveAheadPredict.predictJsRequest`) replays a plan on the same level source and maps a goal on
+         * the same room records the page's own solver does. null = nothing mounted and no vanilla map.
+         */
+        get levelSource() { return roomSource()?.source ?? null; },
+        roomRecord(level) { return roomRecord(level); },
         get arrival() { return arrival ? { ...arrival } : null; },
         get flags() { return { ...flags }; },
         get collected() { return new Set(collected); },
