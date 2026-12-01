@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 32,
         "headings": 1374,
         "indexHeadings": 2,
-        "lines": 37512,
+        "lines": 37518,
         "pages": 4,
-        "words": 587144
+        "words": 587521
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -357,7 +357,7 @@ export const DOCS_INDEX = frz({
             "file": "action-nodes.md",
             "h1": "ActionNodes Substrate",
             "headings": 17,
-            "lines": 231,
+            "lines": 237,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -367,7 +367,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/action-nodes.md",
-            "words": 8980
+            "words": 9357
         },
         {
             "description": "How the repo drives the real recompiled Seedling with a scripted input tape and checks a JavaScript transcription of its physics against what the game actually did, tick by tick. The chronological build history (the R1–R9 rungs and the `watch.html` arcs) is in [seedling-bot-log.md](./seedling-bot-log.md).",
