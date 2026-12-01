@@ -9389,6 +9389,21 @@ export function assertGoal(goal, i) {
  * selector is for.
  */
 /**
+ * ⛓ W58 AP-CHEST (planner follow-up) — **THE GOAL AP CHEST'S OWN VOLUME IS THE STANCE'S, NOT A HAZARD.**
+ *
+ * `levelWorld`'s `chest` row prices a `line-below` proximity volume ([x, x+16) x [y, y+18)) for `Chest.open()`'s
+ * effects: a special SealPiece (150 frozen frames) and an unbounded `Math.random()` loop. A `Pickups/APChest` has
+ * neither (`chest.js` `AP_CHEST`: no SealPiece, no draws on open); its open is the AP take, which is what a
+ * `collect-placement` at it ASKS for. The stance (`chestStanceBand`) touches the probe line, so it is inside that
+ * volume, and a walk that does not come to rest within the arrival tolerance before the box overlaps it was refused
+ * (*"the route entered a proximity-hazard — chest at (64,48) …"*, END survey steps 18/48/214/230). The key, for the
+ * collect goal's OWN AP chest only, or null (a vanilla chest: its volume is a real hazard and unchanged).
+ */
+export function apChestOwnVolumeKey(chest) {
+    return chest?.apChest === true ? `proximity-hazard:${chest.tag}@${chest.x},${chest.y}` : null;
+}
+
+/**
  * ⛓ W58 AP-CHEST — `resolveCollectStrategy`'s `collect` rejection for a `Pickups/APChest` row: the same Solid with
  * the same probe line, but its open SPAWNS NOTHING — `APChest.open()`'s `setPersistence(tag, false)` is the AP take.
  */
@@ -38030,6 +38045,9 @@ function solveSegmentUnder({
          * never in at the stance.
          */
         const before = resolved.strategy === 'chest' ? { chests: run.entities('openChests') } : null;
+        // ⛓ W58 AP-CHEST (follow-up): the stance walk consents the goal AP chest's own line-below volume.
+        const apOwn = resolved.strategy === 'chest' ? apChestOwnVolumeKey(resolved.target) : null;
+        if (apOwn !== null) exemptions.add(apOwn);
         /**
          * ⛓ PROCGEN PoC SLICE 3 — THE SAME WALK, EITHER WAY. `deriveStance`
          * now hands back a stance it could not plan a corridor to (flagged

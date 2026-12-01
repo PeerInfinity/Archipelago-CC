@@ -20,7 +20,7 @@ import { CONTACT_FIDELITY } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
-import { chestSealRemovedFor, resolveCollectStrategy, solveSegment } from './solverBot.js';
+import { apChestOwnVolumeKey, chestSealRemovedFor, resolveCollectStrategy, solveSegment } from './solverBot.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import { AP_CHEST_PLANS, apChestPlanTape } from './fidelityApChest.js';
 
@@ -133,5 +133,43 @@ describe('W58 hand-over 3 — `resolveCollectStrategy`\'s rejection text', () =>
         expect(resolveCollectStrategy(run, chest).rejected[0].why).toBe(`placement (${chest.x},${chest.y}) resolves to `
             + `chest@${chest.x},${chest.y} in \`world.chests\` — a chest is a Solid with a probe line, not a pickup `
             + 'volume, and `Chest.open()` is what spawns the thing to collect');
+    });
+});
+
+/**
+ * ⛓ The planner's follow-up (`seedling-hammer-phase-planning-20`): END survey steps 18/48/214/230 refused the stance
+ * walk into the goal AP chest's own `line-below` proximity volume. Minimal witness: L36's chest@64,48, booted at
+ * (72,96) — straight below, the approach re-planned through waypoint (72,66). The vanilla chest under the same boot
+ * refuses the same way (the volume is a real hazard there, and unchanged); the AP chest's volume has no effect but the
+ * take, so its own goal consents it.
+ */
+describe('W58 follow-up — the goal AP chest\'s own proximity volume is consented by its stance walk', () => {
+    const l36 = (src, capabilities) => {
+        const tape = apChestPlanTape(ROOT, { name: 'l36-w58', boot: { level: 36, x: 72, y: 96 }, key: 'up', ticks: 1 });
+        const staging = solveStaging(stagingFromTape(tape));
+        const run = createRunForStaging(staging, src, { capabilities, scratchPersistence: true });
+        return { run, boot: staging.boot, goals: [{ kind: 'collect-placement', placement: { x: 64, y: 48 } }] };
+    };
+    it('the key: an AP chest row names its own volume; a vanilla row (or none) names nothing', () => {
+        expect(apChestOwnVolumeKey({ tag: 'chest', x: 64, y: 48, apChest: true })).toBe('proximity-hazard:chest@64,48');
+        expect(apChestOwnVolumeKey({ tag: 'chest', x: 64, y: 48 })).toBe(null);
+        expect(apChestOwnVolumeKey(null)).toBe(null);
+    });
+    it('L36 chest@64,48 from (72,96), p4h: SOLVED — the open on the approach is the AP take, no hit', () => {
+        const { run, boot, goals } = l36(DELIVERED, P4H_CAPS);
+        expect(run.world.chests[0]).toMatchObject({ id: 'chest@64,48', apChest: true });
+        const out = solveSegment({ run, goals, name: 'w58-l36', boot });
+        const r = out.records.at(-1);
+        expect(r).toMatchObject({ strategy: 'chest', chest: { id: 'chest@64,48' }, apTake: { by: 'apitem@64,48', level: 36, tag: 0 } });
+        expect(r.openedAt).toBe(r.apTake.t);
+        expect(run.chestOpens).toEqual([]);
+        expect(run.sealCollections).toEqual([]);
+        expect(run.playerHits ?? []).toEqual([]);
+    });
+    it('the vanilla control: the same boot on the atlas still refuses on the chest\'s proximity volume (unchanged)', () => {
+        const { run, boot, goals } = l36(VANILLA, null);
+        expect(run.world.chests[0].apChest).toBeUndefined();
+        expect(() => solveSegment({ run, goals, name: 'w58-l36-vanilla', boot }))
+            .toThrow(/the route entered a proximity-hazard — chest at \(64,48\) in level 36/);
     });
 });
