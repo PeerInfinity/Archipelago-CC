@@ -91,6 +91,8 @@ export const TEST_CASE_FILES = [
   './testCases/labLibraryPlayTests.js',
   // ⛓ document library B6: the Lab sets list row, after B5's, LAST for the same reason (it starts a game and closes it, J4).
   './testCases/labSetsListTests.js',
+  // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
+  './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',
 ];
 

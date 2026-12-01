@@ -210,6 +210,7 @@ import './modules/tests/testCases/documentLibraryTests.js';
 import './modules/tests/testCases/labApworldDoorTests.js';
 import './modules/tests/testCases/labLibraryPlayTests.js';
 import './modules/tests/testCases/labSetsListTests.js';
+import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported
 window.__BUNDLED_TEST_CASES__ = true;

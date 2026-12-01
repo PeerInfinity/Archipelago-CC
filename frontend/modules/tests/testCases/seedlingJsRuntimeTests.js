@@ -2579,7 +2579,7 @@ registerTest({
  * Neither level is a region of `seedling_atlas`: the page handle teleports
  * there, as the S1–S3 rows do (⚖ Q2).
  */
-const PLAYTHROUGH_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
+export const PLAYTHROUGH_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
 const PIT_ROOM = Object.freeze({ region: 'level_30__r2c10', exitId: 'out_pit_3_34', to: 31 });
 const CHEST_ROOM = Object.freeze({ region: 'level_17', level: 17, tag: 0 });
 
@@ -6439,7 +6439,7 @@ const GRAPH_LOOK_KEYS = Object.freeze({ 'moduleSettings.regionGraph.subRegionVie
  * bot-walks batch: the omsi rows before it leave discovery mode on, and every walked room was fog. */
 const DISCOVERY_MODE_KEY = 'moduleSettings.discovery.enableDiscoveryMode';
 /** seedling_playthrough rooms the row solves: arrive at `from`'s spawn, walk to `to`'s exit tile. */
-const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
+export const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
     // ⛓ L6 (the heaviest) in the MIDDLE: as the first room after the page boots it stalled once (bundled, local), and
     // as the LAST it left the page in level 6, where the next feature-checks row (seedling-solve-progress-line, which
     // stages its demo into L6) then read "the page did not reach level 6" (CI 46710973246 at 25d8f5b406).
@@ -6463,7 +6463,7 @@ const cellKeysOnLevel = (model, level) => [...(model?.cells ?? [])]
     .filter(([, c]) => c.region?.playable_payload?.level === level).map(([k]) => k);
 const levelOfCell = (model, key) => model?.cells?.get(key)?.region?.playable_payload?.level ?? null;
 
-const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => async (tc) => {
+export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => async (tc) => {
     const keys = [RUNTIME_KEY, SOLVER_WALK_KEY, SOLVER_ROUTES_MAP_KEY, SOLVER_ROUTES_GRAPH_KEY, DISCOVERY_MODE_KEY, ...Object.keys(GRAPH_LOOK_KEYS)];
     const previous = {};
     for (const k of keys) { try { previous[k] = await settingsManager.getSetting(k); } catch { previous[k] = undefined; } }
@@ -6680,19 +6680,7 @@ const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => asy
     return tc.getOverallResult();
 };
 
-registerTest({
-    id: 'seedling-js-solver-routes-on-tiles-playthrough',
-    name: 'Seedling JS solver: the solver\'s routes on the Region Map and Region Graph tiles (seedling_playthrough)',
-    description: 'Runtime js, solver mode on, seedling_playthrough: the Region Graph (merged, map look) mounted and hidden, '
-        + 'the Region Map shown; the solver walks three real rooms. The route store keeps one FINAL route per room on '
-        + 'the room\'s own level (= the payload level); the Region Map draws them on exactly those rooms\' cells; the '
-        + 'hidden Region Graph draws them on show; each toggle OFF draws none, and with both off the tap is closed.',
-    testFunction: solverRoutesOnTiles({ presetPath: PLAYTHROUGH_PATH, rooms: PLAYTHROUGH_ROUTE_ROOMS, label: 'playthrough', sword: true }),
-    // ⚖ Robert 2026-12-01T16:30:00.818Z ("Move long test"): ~36 s, so it runs on request and nightly (the
-    // feature-checks batch), not on push; the generated-world and wasm rows stay on push.
-    category: 'Seedling solver walks: on request',
-    enabled: false, // off by default — runs only in the test-substrates mode
-});
+// ⛓ The playthrough row is REGISTERED in testCases/solverRouteTilesTests.js (last in discovery): see there.
 
 registerTest({
     id: 'seedling-js-solver-routes-on-tiles-generated',
