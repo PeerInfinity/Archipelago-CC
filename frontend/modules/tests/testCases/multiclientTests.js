@@ -14,6 +14,24 @@ function log(level, message, ...data) {
 }
 
 /**
+ * The locations a client has not seen checked, each as `"name" (id N | event[, kind K]; region R: status)`,
+ * so a stalled receive names what is missing instead of a bare count.
+ */
+export function describeMissingLocations(locations, checkedNames, snapshot) {
+  const regions = snapshot?.regionReachability || {};
+  const statuses = snapshot?.locationReachability || {};
+  return locations
+    .filter((loc) => !checkedNames.has(loc.name))
+    .map((loc) => {
+      const kind = loc.id === null || loc.id === undefined || loc.id === 0
+        ? `event${loc.event_kind ? `, kind ${loc.event_kind}` : ''}`
+        : `id ${loc.id}`;
+      const status = statuses[loc.name] ?? 'unknown';
+      return `"${loc.name}" (${kind}; region ${loc.region}: ${regions[loc.region] ?? 'unknown'}; location: ${status})`;
+    });
+}
+
+/**
  * Timer Send Test - Client 1
  *
  * This test connects to an Archipelago server and initiates the timer
@@ -619,9 +637,11 @@ export async function timerReceiveTest(testController) {
             continue; // Keep waiting
           }
 
+          const missing = describeMissingLocations(locationsArray, checkedLocations, stateManager.getSnapshot());
+          testController.log(`Missing ${missing.length} location(s): ${missing.join('; ')}`, 'error');
           throw new Error(
             `Test appears to be stalled - no progress for ${Math.floor(timeSinceProgress / 1000)} seconds ` +
-            `(${receivedChecks} location checks received)`
+            `(${receivedChecks}/${totalCheckable} location checks received; missing: ${missing.join('; ')})`
           );
         }
       }
