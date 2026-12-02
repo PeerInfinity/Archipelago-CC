@@ -2021,6 +2021,8 @@ export class FlashPanelUI {
       log: (msg, cls) => this._panelLog(msg, cls),
       // ⛓ GAME SPEED — the item push keeps its latency in game ticks at every speed (`seedlingGameSpeedSettings.js`).
       pushIntervalMs: this._jsPushIntervalMs(),
+      // ⛓ FIXED RESTART DELAY — the JS page boots each arrival on the tick after the crossing (`pushArrival`).
+      pushArrivalNow: this.transport === 'js',
     });
     this.adapter = adapter;
     this._attachRegionGlue(adapter);

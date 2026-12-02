@@ -27,6 +27,12 @@
  *
  * ⛓ CLEARED on a new world (rules loaded) and on a runtime swap (a service the tap listened to is gone).
  *
+ * ⛓ SOLVE AHEAD (slice `seedling-solve-ahead`) — a note from an ahead chain's service (`ahead: true`, the feed's tag
+ * for a service marked `isAhead`) is an AHEAD route: a room the bot has not reached yet, solved from a predicted
+ * arrival. Its final route is kept per level APART (`aheadFor(level)`, `aheadLevels()`), and the change it publishes
+ * says so (`{level, final, ahead: true}`). `finalFor` / `liveFor` / `levels` / `live` never see an ahead note (an
+ * ADDITIVE field: their behaviour is byte-unchanged). A live final route for a level supersedes its ahead route.
+ *
  * ⛔ DATA-SAFE: nothing here touches a DOM or a timer at load (the Seedling libraries import the painter, which imports
  * this, in node's generated matrix).
  */
@@ -67,6 +73,8 @@ export function createSolveRouteStore() {
     /** level -> final route */
     let finals = new Map();
     let live = null;
+    /** ⛓ SOLVE AHEAD — level -> the ahead chain's final route there */
+    let aheadFinals = new Map();
     let version = 0;
     const bump = (level, final) => { version += 1; return { level, final }; };
 
@@ -79,6 +87,10 @@ export function createSolveRouteStore() {
         liveFor(level) { return live && live.level === level ? live : null; },
         /** The levels with a final route, ascending. */
         levels() { return [...finals.keys()].sort((a, b) => a - b); },
+        /** ⛓ SOLVE AHEAD — the ahead chain's final route on `level` (a room the bot has not reached), or null. */
+        aheadFor(level) { return aheadFinals.get(level) ?? null; },
+        /** ⛓ SOLVE AHEAD — the levels with an ahead route, ascending. */
+        aheadLevels() { return [...aheadFinals.keys()].sort((a, b) => a - b); },
         apply(note, now = 0) {
             const key = note?.service ?? null;
             const prev = progress.get(key) ?? emptyProgress();
@@ -86,11 +98,19 @@ export function createSolveRouteStore() {
             if (next === prev) return null; // dropped (stale / out of order within its service) or not a note
             progress.set(key, next);
             const route = routeOfSnapshot(next.snapshot);
+            if (note?.ahead === true) {
+                // ⛓ SOLVE AHEAD — kept apart; only a FINAL route is kept (a running ahead solve draws nothing yet)
+                if (!next.final || !route) return null;
+                aheadFinals.set(route.level, { ...route, solveId: next.solveId, ahead: true });
+                version += 1;
+                return { level: route.level, final: true, ahead: true };
+            }
             if (next.final) {
                 const was = live;
                 live = null;
                 if (route) {
                     finals.set(route.level, { ...route, solveId: next.solveId });
+                    aheadFinals.delete(route.level);
                     return bump(route.level, true);
                 }
                 return was ? bump(was.level, true) : null;
@@ -106,9 +126,10 @@ export function createSolveRouteStore() {
         },
         /** Forget everything (a new world, a runtime swap). True when there was something to forget. */
         clear() {
-            const had = finals.size > 0 || live !== null;
+            const had = finals.size > 0 || live !== null || aheadFinals.size > 0;
             progress = new Map();
             finals = new Map();
+            aheadFinals = new Map();
             live = null;
             if (had) version += 1;
             return had;

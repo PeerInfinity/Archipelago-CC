@@ -53,6 +53,9 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
     this._pushTimer = null;
     // ⛓ GAME SPEED — the JS runtime at 2×/4× pushes as often in game ticks as at 1× (`setPushIntervalMs`).
     this._pushIntervalMs = opts?.pushIntervalMs > 0 ? opts.pushIntervalMs : PUSH_INTERVAL_MS;
+    // ⛓ FIXED RESTART DELAY (slice seedling-solve-ahead, ⚖ Robert 2026-12-02 "Fix the restart delay") — the JS
+    // page only: the glue's arrival teleport is pushed in the very turn it is queued (`pushArrival`).
+    this._pushArrivalNow = opts?.pushArrivalNow === true;
     // Stable hook identity so installStateHook can detect (and survive)
     // an iframe reload, which replaces the whole __swfBridge object.
     // Mirrors the attached-gate of the real-Flash global shim.
@@ -204,6 +207,18 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
    */
   pushNow() {
     try { return this._pushTick(); } catch { return false; }
+  }
+
+  /**
+   * ⛓ FIXED RESTART DELAY — the region glue's arrival (or bounce) teleport, pushed NOW on the transport that asked
+   * for it (`pushArrivalNow`: the JS page). The glue queues it from inside the page's crossing tick (the report
+   * hook), so the page's NEXT tick drains it and boots before stepping: the arrival boot lands k = 0 ticks after
+   * the crossing on every run, never at the 100 ms timer's wall-clock share (k ∈ {0,1,2}, measured). Its
+   * `seam.time` is then the crossing's clock, exactly predictable. Any other transport: a no-op (false).
+   */
+  pushArrival() {
+    if (!this._pushArrivalNow) return false;
+    return this.pushNow();
   }
 
   /**

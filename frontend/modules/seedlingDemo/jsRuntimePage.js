@@ -169,6 +169,8 @@
 
 import { createJsRuntime, IN_PLACE_REBOOT_WHY } from './jsRuntimeCore.js';
 import { createWorkerSolveService } from './jsRuntimeSolveService.js';
+import { createSolveAhead } from './solveAheadCore.js';
+import { predictJsArrivalRequest, predictJsRequest } from './solveAheadPredict.js';
 import { solveWorkerUrl } from './solverEnvChannel.js';
 import { applyKillLockBodies, parseKillLockBodies } from './killLockBodies.js';
 import { applyContactFidelity, parseContactFidelity } from './contactFidelity.js';
@@ -261,13 +263,34 @@ export function mountJsRuntimePage(win = window) {
     };
     // ⛓ S2 — the solver mode's solves run in a module Worker.
     let solveService = null;
+    /** ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — the ahead chain beside the live service; null without a Worker. */
+    let solveAhead = null;
+    /** Set once the runtime exists: the chain's prediction reads its room source (never before a goal is handed over). */
+    let aheadRuntime = null;
     if (typeof win.Worker === 'function') {
-        solveService = createWorkerSolveService({
+        const workerService = (name) => createWorkerSolveService({
             // ⛓ CPWIT — `?seedlingSolverEnv=` on THIS page reaches the worker's URL (`solverEnvChannel.js`); absent = today's
             createWorker: () => new win.Worker(solveWorkerUrl(new URL('./jsRuntimeSolveWorker.js', import.meta.url), win.location?.search),
-                { type: 'module', name: 'seedling-js-solver' }),
+                { type: 'module', name }),
             clock: () => win.performance.now(),
         });
+        // ⛓ SOLVE AHEAD — the live service is handed to the runtime WRAPPED: a request that equals a pre-solved ahead one
+        // is answered with it (no solve wait); any other is the live worker's, exactly as before. The ahead service is a
+        // SECOND worker, so an ahead solve never cancels or delays the live one.
+        solveAhead = createSolveAhead({
+            live: workerService('seedling-js-solver'),
+            ahead: workerService('seedling-js-solver-ahead'),
+            // a host that re-boots every arrival (the region glue: goals marked `arrivalBoot`) → the boot's request;
+            // otherwise the crossing continues the session → the continuation's
+            predict: (prev, plan, goal) => (goal?.arrivalBoot === true ? predictJsArrivalRequest : predictJsRequest)(prev, plan, goal, {
+                levelSource: aheadRuntime?.levelSource ?? null, roomRecord: (level) => aheadRuntime?.roomRecord(level) ?? null,
+                pageSnapshot: () => aheadRuntime?.bootSnapshot?.() ?? null }),
+            onEvent: (e) => { if (e.type === 'adopted' || e.type === 'mismatch' || e.type === 'chain-stopped') {
+                win.console?.log?.(`[js runtime] solve ahead: ${e.type}${e.level !== undefined ? ` (level ${e.level})` : ''}`
+                    + `${e.fields ? ` — differs at ${e.fields.join(', ')}` : ''}${e.why ? ` — ${e.why}` : ''}`); } },
+            clock: () => win.performance.now(),
+        });
+        solveService = solveAhead.service;
     } else {
         win.console?.warn?.('[js runtime] no Worker in this browser — the solver mode solves on the page thread (S1)');
     }
@@ -377,6 +400,9 @@ export function mountJsRuntimePage(win = window) {
         ...(Number.isFinite(windowParam) && windowParam > 0 ? { solverUpgradeWindowWork: windowParam } : {}),
         ...(Number.isFinite(backstopParam) && backstopParam >= 0 ? { solverBackstopMs: backstopParam } : {}),
     });
+    aheadRuntime = runtime;
+    // ⛓ SOLVE AHEAD — the host controller reaches the chain here (`jsRuntime.solveAhead`), as it reaches `playback`.
+    runtime.solveAhead = solveAhead?.api ?? null;
     // ⛓ SOUND EFFECTS — the page's sound (`jsRuntimeSound.js`): it reads the run after each tick and never feeds it.
     const sound = createPageSound({ win, params, listen: (target, type, handler) => life.on(target, type, handler) });
     // ⛓ ▶ START — `?start=click` (the panel's, for a person: `seedlingSoundSettings.startMode`): the page waits for its
