@@ -145,6 +145,9 @@ const flush = async (n = 5) => {
 };
 const sent = (cmd) =>
   connectionMock.send.mock.calls.flatMap(([packets]) => packets).filter((packet) => packet?.cmd === cmd);
+// The item-groups Get (the build's): the client-status watch's Get at every Connected
+// (messageHandler.serverGoalStatus.test.js) is not one.
+const groupGets = () => sent('Get').filter((f) => !f.keys.every((k) => k.startsWith('_read_client_status_')));
 const consoleLines = (bus) =>
   bus.published.filter((p) => p.event === 'ui:printToConsole').map((p) => p.data.message);
 
@@ -301,7 +304,7 @@ describe('MessageHandler: rules built from server data', () => {
     expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData', 'applyRuntimeStateData']);
     expect(sent('LocationScouts')).toHaveLength(1);
     // The rules loaded before Connect: no groups are asked for (static data is never patched after load).
-    expect(sent('Get')).toEqual([]);
+    expect(groupGets()).toEqual([]);
     // LocationInfo is only recorded: no build, no second scout, no load
     handler.processMessage(LOCATION_INFO);
     await flush(10);
@@ -333,7 +336,7 @@ describe('MessageHandler: rules built from server data', () => {
       key === GROUPS_KEY ? { Everything: statements, Statements: statements, Odd: odd } : null
     );
     await connectAndLogIn();
-    expect(sent('Get')).toEqual([{ cmd: 'Get', keys: [GROUPS_KEY] }]);
+    expect(groupGets()).toEqual([{ cmd: 'Get', keys: [GROUPS_KEY] }]);
     handler.processMessage(LOCATION_INFO);
     await flush(10);
 
@@ -642,7 +645,7 @@ describe('MessageHandler: DepGraph rules built from server data', () => {
     expect(buildSelectedPlayerInfo(load)).toEqual({ playerId: '2', playerName: 'DG' });
     expect(Object.keys(load.jsonData.regions)).toEqual(['2']);
     // The groups asked for are the SLOT's game's, and land under the slot (never player 1).
-    expect(sent('Get')).toEqual([{ cmd: 'Get', keys: ['_read_item_name_groups_DepGraph'] }]);
+    expect(groupGets()).toEqual([{ cmd: 'Get', keys: ['_read_item_name_groups_DepGraph'] }]);
     expect(Object.keys(load.jsonData.item_groups)).toEqual(['2']);
     expect(load.jsonData.item_groups['2']).toEqual(Object.keys(SERVER_DG).sort());
     expect(load.jsonData.items['2']['Node 1'].groups).toContain('Slot2Only');

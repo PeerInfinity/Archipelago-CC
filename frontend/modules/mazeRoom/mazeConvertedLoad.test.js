@@ -70,7 +70,9 @@ describe('maze converted load: which object is the level', () => {
         // ⛓ rules-k-exempt-fix: +8 room-less regions of a shared level world (the doorway members K's step off an exempt cell
         //   splits off: L72 r16c0/r2c10, L73 r1c6/r2c3/r2c5, L74 r8c1, L75 r2c5, L77 r18c6).
         // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions): 314/116/198 -> 313/116/197.
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([313, 116, 197]);
+        // ⛓ rules-ap-chest-solid: the AP chest is a one-sided Solid — L11 and L38 split in two, L25 gains its chest sub-region, L63 loses its chest one-tile sub-region ([306, 116, 190] -> [307, 116, 191])
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313/116/197 -> 314/116/198, the same chest delta (+1) on main's counts.
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([314, 116, 198]);
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');
@@ -192,7 +194,8 @@ describe('maze converted load: a payload without engine fields takes no new path
         const count = (f) => ROOMS.filter(([, s]) => s.playable_payload[f] !== undefined).length;
         // entry_gates 39 at fe98f37f22 → 41: train 102's no-hit (rules-7) gave L22/L25 their new entry gates.
         expect(Object.fromEntries(ENGINE_ENTITY_FIELDS.map((f) => [f, count(f)])))
-            .toEqual({ block_lib: 3, traps: 5, entry_gates: 41, block_sinks: 8, pulls: 4, pulsers: 0 });
+            // ⛓ rules-ap-chest-solid: + 7 rooms whose AP chest is a one-sided entry gate (41 -> 48)
+            .toEqual({ block_lib: 3, traps: 5, entry_gates: 48, block_sinks: 8, pulls: 4, pulsers: 0 });
     });
 });
 

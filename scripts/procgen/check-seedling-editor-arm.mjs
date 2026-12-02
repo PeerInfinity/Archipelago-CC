@@ -231,6 +231,21 @@ const check = (ok, what, detail) => {
     if (!ok) failed++;
 };
 const json = (v) => JSON.stringify(v);
+const { stableStringify } = await import(
+    join(REPO, 'frontend/modules/procgenCore/contentIdentity.js'));
+/** ⛓ SC — a `region_atlas[p]` slot for a DETAIL string: its carried set named (id, hash, rooms), never printed. */
+const slotSummary = (slot) => {
+    if (!slot || typeof slot !== 'object') return slot;
+    const out = { ...slot };
+    if (slot.level_set_document) {
+        const doc = slot.level_set_document;
+        let hash = null;
+        try { hash = levelSetContentHash(doc); } catch { hash = 'unhashable'; }
+        out.level_set_document = `<${doc?.set_id} @ ${hash}, ${doc?.rooms?.length ?? 0} rooms>`;
+    }
+    if (slot.atlas_document) out.atlas_document = `<${slot.atlas_document?.atlas_id}, ${slot.atlas_document?.regions?.length ?? 0} regions>`;
+    return out;
+};
 
 /* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ NODE'S OWN ANSWERS FIRST (trap 269) — every value claim below is
@@ -2729,7 +2744,8 @@ try {
         '⛓⛓⛓ **THE BUNDLED RULES ARE SEEDLING\'S AND WIRED TO PLAY (S4)** — every room `flash_seedling`, '
         + '`region_atlas[1].game` the shared `SEEDLING_ATLAS_GAME`, and the compiler\'s own Seedling '
         + '`flash_panel` block (re-recorded by S4: was "no `flash_panel` block")',
-        `${labRows.length} room(s) · ${json(labRef)} · flash_panel ${json(rulesMember?.doc?.flash_panel ?? null)}`);
+        // ⛓ SC — the slot carries the whole set now (`level_set_document`, ~0.5 MB): the detail names it, never prints it
+        `${labRows.length} room(s) · ${json(slotSummary(labRef))} · flash_panel ${json(rulesMember?.doc?.flash_panel ?? null)}`);
     check(new RegExp(`^${LAB_SET_ATLAS_BASE}-[0-9a-f]{8}$`).test(labRef?.atlas_id ?? '')
         && !SERVED_ATLAS_IDS.has(labRef.atlas_id)
         && atlasMember?.doc?.atlas_id === labRef.atlas_id
@@ -2744,13 +2760,20 @@ try {
      * `region_atlas[1].level_set` is `{set_id, content_hash}` of the bundle's own `level-set`
      * member: its id, and the content hash recomputed in node from the member's bytes.
      * ⛔ MUTANT: `seedlingSetAdapter.rulesJsonOf` stops handing `levelSet` → `level_set` is absent and this reds.
+     * ⛓ SC (the self-contained lab set; js-25 approved this re-record) — the slot ALSO carries the set itself,
+     * `level_set_document`: the bundle's `level-set` member, byte-equal in canonical form, whose recomputed hash is the
+     * reference's. ⛔ MUTANT: the compile writes the reference only → this reds.
      */
     check(labRef?.level_set?.set_id === setMember?.doc?.set_id
         && labRef?.level_set?.content_hash === levelSetContentHash(setMember.doc)
-        && json(Object.keys(labRef ?? {}).sort()) === json(['atlas_id', 'game', 'level_set', 'map_document']),
+        && json(Object.keys(labRef ?? {}).sort()) === json(['atlas_document', 'atlas_id', 'game', 'level_set', 'level_set_document', 'map_document'])
+        && stableStringify(labRef?.atlas_document ?? null) === stableStringify(atlasMember?.doc ?? null)
+        && !!labRef?.level_set_document && levelSetContentHash(labRef.level_set_document) === labRef.level_set.content_hash
+        && stableStringify(labRef.level_set_document) === stableStringify(setMember.doc),
         '⛓⛓⛓ **S3 — THE RULES NAME THE SET THE BUNDLE CARRIES** — `region_atlas[1].level_set` is the '
         + '`level-set` member\'s own `set_id` and its content hash (recomputed in node), and it is the only '
-        + 'key S3 added beside the stamp',
+        + 'key S3 added beside the stamp; SC adds `level_set_document`, the member itself, which passes that hash, '
+        + 'and `atlas_document`, the `region-atlas` member itself',
         `${json(labRef?.level_set)} · member ${setMember?.doc?.set_id}`);
     check(!/apmapping/i.test(json(kindsOf)) && /NOT a member/.test(bundled.note),
         '⛔ …and the `apMapping` companion is NOT a member — the note SAYS SO rather than '

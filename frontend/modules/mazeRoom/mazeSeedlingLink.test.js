@@ -115,7 +115,9 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ rules-k-exempt-fix: +8 room-less regions of a shared level world (the doorway members K's step off an exempt cell
         //   splits off: L72 r16c0/r2c10, L73 r1c6/r2c3/r2c5, L74 r8c1, L75 r2c5, L77 r18c6).
         // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions): roomless 198 -> 197.
-        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 197 });
+        // ⛓ rules-ap-chest-solid: the AP chest is a one-sided Solid — L11 and L38 split in two, L25 gains its chest sub-region, L63 loses its chest one-tile sub-region (190 -> 191)
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): roomless 197 -> 198, the same chest delta (+1) on main's count.
+        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 198 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {

@@ -260,6 +260,17 @@ convention, bulk harvests and exploratory sweeps are dispatched 20:00–21:30 Pa
 Exempt: anything a landing train dispatches; gate runs at a slice tip (`train_only`,
 `full_matrix`, TT); a re-measure that a queued packet is waiting on.
 
+**Multiclient (⚖ Robert 2026-12-02, "On push + nightly").** The multiclient spec
+(`test_json/e2e/multiclient.spec.js`: a real MultiServer, two pages on one slot; client 2
+must receive every check client 1 sends) runs in two places. (1) **Gate:** `test-templates.yml`
+job `multiclient-adventure`, Adventure seed 1 off the committed preset, on that workflow's
+triggers (so a TT dispatch at a slice tip runs it). (2) **Signal:** `test-multiclient-nightly.yml`
+(cron `23 11 * * *`), the full `test-all-templates.py --multiclient --test-only` sweep at `main` (the
+committed presets) in 4 shards, with a per-game job summary and a `multiclient-nightly-summary` artifact. It pushes
+nothing and is never landing evidence. ⛔ `test-all-sequential.yml`'s multiclient leg
+tests `origin/main` (it force-syncs `test-results-original`), never the dispatched branch.
+Detail: `.github/workflows/README.md` § *Multiclient*.
+
 **Budget headroom.** After each CI batch, `node scripts/test/check-batch-headroom.js
 --mode=test-substrates --batch=<b>` grades the newest results file of that batch:
 it FAILS on NEVER STARTED / CUT OFF rows or a span over the budget, and WARNS when

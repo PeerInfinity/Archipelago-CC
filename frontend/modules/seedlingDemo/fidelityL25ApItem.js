@@ -75,10 +75,11 @@ export function cutTape(tape, n, { hold = false } = {}) {
 
 /**
  * The model's replay of `tape` on `levelSource`: `rows[i]` = the row before tape tick `i` (`tick_count + 1` rows),
- * `takenAt` = the tick the apitem's contact fires (null if never), `apItems` = the boot room's list.
+ * `takenAt` = the tick the apitem's contact fires (null if never), `apItems` = the boot room's list. `capabilities` is
+ * the build the run models (`createRunForStaging`; null = `modelBuild`'s default, p4h since P2).
  */
-export function l25Replay(tape, levelSource) {
-    const run = createRunForStaging(stagingFromTape(tape), levelSource, { scratchPersistence: true });
+export function l25Replay(tape, levelSource, { capabilities = null } = {}) {
+    const run = createRunForStaging(stagingFromTape(tape), levelSource, { scratchPersistence: true, capabilities });
     const apItems = run.world.apItems ?? [];
     const rows = [{ level: run.level, x: run.state.x, y: run.state.y }];
     let taken = null;

@@ -508,7 +508,7 @@ export class SeedlingRegionGlue {
      * flag go true, then queues an UNDO that writes it back to false so AP's
      * own item can arrive clean (`flashBridgeAdapter.js:466-476`). With AP
      * placement in the room that path is not merely redundant, it is WRONG:
-     * an `APItem` grants nothing, so the only writer of those flags is the
+     * an `APItem` (or p4h `APChest`) grants nothing, so the only writer of those flags is the
      * bridge itself, and an echo the suppression happens to miss would be read
      * as a player pickup — dispatching the location a second time and taking
      * the granted item straight back. The gate that catches it is *"the flag

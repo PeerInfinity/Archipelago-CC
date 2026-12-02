@@ -26,6 +26,7 @@ import { loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
 import { createAtlasCache, putAtlases } from '../procgenCore/atlasCache.js';
 import { createLevelSetCache } from '../procgenCore/levelSetCache.js';
 import { heldLevelSetOf, levelSetContentHash, levelSetReferenceOf, putLevelSets } from '../procgenCore/levelSetReference.js';
+import { referenceOnlyRules } from '../procgenCore/levelSetReference.testkit.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity } from '../procgenPipeline/regionAtlasValidator.js';
 import { TILE_SIZE } from '../seedlingDemo/levelWorld.js';
@@ -170,6 +171,9 @@ describe('S4 — the VANILLA arm\'s held path (p5\'s own rules: the ledger resol
 });
 
 describe('S4 — G STAYS for every set that is not held (its sentence unchanged, nothing delivered)', () => {
+    // ⛓ SC — a lab rules.json now carries its set (`level_set_document`), so "no set reaches the host" is an OLD file:
+    // the reference only (`referenceOnlyRules`, the legacy pin). The rules that carry it play: `levelSetCarried.test.js`.
+    const OLD_FILE = { ...TREE_WORLD, rules: referenceOnlyRules(TREE_WORLD.rules) };
     const expectG = (r) => {
         expect(r.eligibility).toMatchObject({ eligible: false, verdict: 'ineligible', arm: null, failed: 'atlas' });
         expect(r.why).toBe(`atlas: ${unservedAtlasWhy(TREE_WORLD.rules.region_atlas['1'].atlas_id)}`);
@@ -179,16 +183,16 @@ describe('S4 — G STAYS for every set that is not held (its sentence unchanged,
     };
     for (const transport of ['js', 'wasm']) {
         it(`${transport}: the rules ALONE (rules.json / the APWorld door — flash_panel + level_set, no body) → G`, async () => {
-            expect(TREE_WORLD.rules.flash_panel?.['1']).toBeTruthy();
-            expectG(await load(TREE_WORLD, transport, { levelSets: createLevelSetCache(), atlases: createAtlasCache() }));
+            expect(OLD_FILE.rules.flash_panel?.['1']).toBeTruthy();
+            expectG(await load(OLD_FILE, transport, { levelSets: createLevelSetCache(), atlases: createAtlasCache() }));
         });
         it(`${transport}: a set held under that id with ANOTHER content hash → G (never served)`, async () => {
             const levelSets = createLevelSetCache();
             const other = structuredClone(TREE_WORLD.levelSet);
             other.rooms[10].source.record.entities.pop();
             levelSets.put(other.set_id, other, { contentHash: levelSetContentHash(other) });
-            expect(heldLevelSetOf(TREE_WORLD.rules, '1', levelSets).status).toBe('mismatch');
-            expectG(await load(TREE_WORLD, transport, { levelSets, atlases: createAtlasCache() }));
+            expect(heldLevelSetOf(OLD_FILE.rules, '1', levelSets).status).toBe('mismatch');
+            expectG(await load(OLD_FILE, transport, { levelSets, atlases: createAtlasCache() }));
         });
     }
     it('the sentence a person reads is still G\'s (CUSTOM_SET_NOT_PLAYABLE unchanged)', () => {

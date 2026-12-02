@@ -11,9 +11,10 @@
  * ⛓ THE GATE IS THE CAPABILITY, AND THE ANSWER IS A UNION. On a build declaring `apchest` the AP-location roster is
  * `botMobiles` ∪ the APChest rows of `botActivators().chests`; on any other build it is `botMobiles` alone and
  * `botActivators` is never asked (p4g has no such export). A union rather than a switch, because WHICH element a
- * location became is the delivered set's choice (`kind="chest"`), not the build's: the host rewriter writes
- * `{tag, look}` today (`apPlacementRewriter.js`), so every location is still an APItem on p4h too, and a reader that
- * switched rosters on the capability alone would lose all of them.
+ * location became is the delivered set's choice (`kind="chest"`), not the build's: the host rewriter writes `kind`
+ * only for a location that replaced a vanilla chest (`apPlacementRewriter.apItemAttrs`; the expected class per location
+ * is `apLocationClassFor`), so every other location is still an APItem on p4h, and a reader that switched rosters on
+ * the capability alone would lose them.
  */
 
 import { AP_CHEST_CAPABILITY } from '../flashPanel/seedlingRandomizerEligibility.js';
