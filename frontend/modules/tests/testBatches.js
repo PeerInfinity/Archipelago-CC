@@ -103,7 +103,9 @@ export const TEST_BATCHES = Object.freeze({
         // push, rather than in fast (js-19 e2: fast at 62 % of its budget at the base) or seedling-js (66 %, which
         // they would take past HEADROOM_WARN_FRACTION); this batch was at 8 %. The category 'Region Map' (its
         // classic-world smoke row, and step 4's generated-world clicks row) stays in fast.
-        categories: Object.freeze(['Playback Bot', 'Region Map: Seedling']),
+        // ⛓ DOCUMENT LIBRARY B4 (2026-12-02): 'Lab sets: maze' — the maze lab's writer row (the hosted maze lab, the
+        // Lab sets list, the maze player and the Region Map; no WebGPU), on push here (js-29).
+        categories: Object.freeze(['Playback Bot', 'Region Map: Seedling', 'Lab sets: maze']),
     }),
     incremental: Object.freeze({
         description:
