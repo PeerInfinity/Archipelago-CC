@@ -14,8 +14,7 @@ name: Multiclient — nightly full sweep
 # measures the client and the server against what main ships, not Generate.py
 # (generation drift is the spoiler tests' to catch). A game whose preset has
 # no committed .archipelago cannot be served; the summary lists it as SKIP,
-# not red (6 such on 2026-12-02: bomb rush cyberfunk, celeste open world,
-# lingo, secret of evermore, starcraft 2, super metroid).
+# not red (one in the roster on 2026-12-02: celeste_open_world).
 # `--exclude-pattern WorldGen`: the *_worldgen templates are generated copies of
 # original worlds that drive the same client path, and they are their own
 # roster in test-all-sequential.yml (template_type=worldgen); this is the
@@ -33,10 +32,9 @@ name: Multiclient — nightly full sweep
 # `contents: read`, and every result stays in the runner and its artifacts.
 #
 # Sharded like test-all-sequential.yml's leg (--every-nth / --skip-first), 4
-# ways: the last full CI sweep (2026-06-27, 76 games) spent ~31 min in the
-# multiclient test itself (the slowest, Starcraft 2 ~6 min, has no committed
-# .archipelago and is skipped here), so each shard has ~8 min of test under
-# a 60 min cap. The measured per-shard wall-clock is in the README.
+# ways. Measured 2026-12-02 (run 46806699787, 76 games): each shard job took
+# 6.7–7.6 min wall-clock (327–363 s of it in the multiclient tests; slowest
+# game 71 s), so the 60 min cap leaves ~8× headroom.
 
 on:
   schedule:
