@@ -39,6 +39,10 @@ name: Multiclient — nightly full sweep
 # a 60 min cap. The measured per-shard wall-clock is in the README.
 
 on:
+  # THROWAWAY (sdc-multiclient-guard-nightly-probe): a new workflow cannot be
+  # dispatched until it is on main, so this branch runs it on push.
+  push:
+    branches: [sdc-multiclient-guard-nightly-probe]
   schedule:
     # 11:23 UTC = 03:23 PST (winter, UTC−8); 04:23 PDT in summer. Deep in the
     # night like test-substrates-nightly.yml (after the 20:00–21:30 Pacific B1
