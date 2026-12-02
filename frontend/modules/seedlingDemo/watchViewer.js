@@ -9930,6 +9930,14 @@ async function runEditor(params, lifetime) {
             getRecord: libraryRecord,
             statusEl: $('editLibraryStatus'),
             session: librarySession,
+            // the app's storage banner on a full disk: named HERE, so the shared writer imports nothing of the app
+            profile: {
+                ...m.SEEDLING_LIBRARY_PROFILE,
+                banner: () => Promise.all([
+                    import('../../app/core/storageQuota.js'),
+                    import('../storagePanel/quotaNotice.js'),
+                ]),
+            },
         });
         return libraryWriter;
     }));
