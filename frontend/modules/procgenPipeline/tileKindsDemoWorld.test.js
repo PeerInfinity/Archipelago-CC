@@ -35,7 +35,7 @@ import { MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY, normalizeMazeBiome
 import { deserializeMazeWorld, extractPathsAndObstacles, getTile, step, TILE_FLOOR, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { computeLongestShortestPath } from '../mazeRoom/mazeGeometry.js';
 import { tileKindWalk } from '../mazeRoom/mazeTileKindsGen.js';
-import { deserializeMazeWorldWithKinds } from '../mazeRoom/mazeTileKinds.js';
+import { deserializeMazeWorldWithKinds, kindRotations } from '../mazeRoom/mazeTileKinds.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { mazeCompositeStackOf } from '../mazeRoom/mazeCompositeMap.js';
 import { substrateRegistryEntry } from '../mazeRoom/mazeRoomLibrary.js';
@@ -128,8 +128,9 @@ describe('GEN-2 — the demo world beside its all-classic control', () => {
             for (const k of kinds) {
                 expect(k.pass ?? 'walkable', `${region} ${k.kind}`).toBe(passOf(k.kind));
                 if (passOf(k.kind) === 'one-way') {
-                    // ⛓ GEN-5 — the pack's dirs, baked; every other way in is an owned `gate: null` entry, and no more.
-                    expect(k.dirs, `${region} ${k.kind} dirs`).toEqual(terrainOf(k.kind).dirs);
+                    // ⛓ GEN-5, LEDGE-2 — one of the kind's turnings (the pack's `dirs` turned as its `rotate` allows), baked;
+                    // every other way in is an owned `gate: null` entry, and no more.
+                    expect(kindRotations(terrainOf(k.kind)).map((r) => r.dirs), `${region} ${k.kind} dirs`).toContainEqual(k.dirs);
                     const owned = (s.playable_payload.entry_gates ?? []).filter((g) => g.x === k.x && g.y === k.y);
                     expect(owned.map((g) => [g.dir, g.gate ?? null]).sort(), `${region} ${k.kind} owned gates`)
                         .toEqual(ALL_DIRS.filter((d) => !k.dirs.includes(d)).sort().map((d) => [d, null]));
@@ -159,6 +160,17 @@ describe('GEN-2 — the demo world beside its all-classic control', () => {
         // kinds and at least one ledge (⚖ planner, GEN-5)
         expect(Object.keys(placed).sort()).toEqual(Object.keys(PACK_CONCEPTS).sort());
         expect(Object.keys(placed).filter((k) => passOf(k) === 'one-way').length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('LEDGE-2 — the ledges are placed in at least two different turns (the pack\'s rotate reaches the preset)', () => {
+        const turns = new Set();
+        for (const [, s] of mazeRooms(world.rulesJson)) {
+            for (const k of (s.playable_payload.tileKinds ?? []).filter((t) => passOf(t.kind) === 'one-way')) {
+                turns.add(k.dirs.join());
+            }
+        }
+        expect(kindRotations(terrainOf('ledges:terrain/ledge')).length, 'the pack declares more than one turning').toBeGreaterThan(1);
+        expect(turns.size, `distinct ledge dirs: ${[...turns].join(' | ')}`).toBeGreaterThanOrEqual(2);
     });
 
     it('GEN-5 — PLAY: each ledge is entered by a move in its dirs from a floor neighbour, and by no other move', () => {

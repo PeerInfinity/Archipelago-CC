@@ -13,6 +13,6 @@
     "default": "gen5"
   },
   "concepts": {
-    "ledges:terrain/ledge": { "kind": "terrain", "name": "Ledge", "description": "A low ledge. You can jump down onto it from the north, but not climb onto it from any other side.", "base": "marker", "art": "ledges:terrain/ledge", "presents": "ledges:terrain/ledge" }
+    "ledges:terrain/ledge": { "kind": "terrain", "name": "Ledge", "description": "A low ledge. You can jump down onto it from one side (the way its chevron points), but not climb onto it from any other side.", "base": "marker", "art": "ledges:terrain/ledge", "presents": "ledges:terrain/ledge" }
   }
 }
