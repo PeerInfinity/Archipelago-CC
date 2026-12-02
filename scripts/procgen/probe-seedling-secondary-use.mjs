@@ -7,7 +7,7 @@
  * primary first. The model refuses that tick by name (`levelRun`'s C4 arm under `CONTACT_FIDELITY.secondaryUse`), so
  * only the game can say what it does. This plays a set of ARMS — one base tape (a committed `fixtures/chaser-witness/`
  * witness's embedded tape) with each arm's `inputs` (and optional `seam` overrides, e.g. `secondary`) — on the GAME
- * (`seedling_bot_ap_p4g` unless `SEEDLING_PAGE`, headless logic-only) and records the player and the run's `hits` /
+ * (`seedling_bot_ap_p4h` unless `SEEDLING_PAGE`, headless logic-only) and records the player and the run's `hits` /
  * `hits_timer` at each tick (the LAST poll before the tick advanced, the `Bot`'s own observation point; the final
  * tick keeps its first poll). It reads no model: the model-side comparison is the test's
  * (`fidelitySecondaryUse.test.js`), which is what lets it record an input the model refuses.
@@ -60,7 +60,7 @@ async function main() {
     takeBoxLockOrExit({ name: 'probe-seedling-secondary-use.mjs', kind: 'browser' });
 
     const { gameVisibleTape, parseTape } = await import(join(MODULE, 'tapeFormat.js'));
-    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     const PAGE_URL = `http://localhost:${process.env.SEEDLING_PORT || '8000'}`
         + `/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
     const browser = await chromium.launch({ args: HEADLESS_LOGIC_ONLY_ARGS });

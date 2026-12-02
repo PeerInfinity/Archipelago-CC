@@ -9,6 +9,8 @@
  * The counting is a pure function of a snapshot and the static data, so it is unit-tested apart
  * from the DOM. A location with no `id` is an EVENT location: counted under Events only.
  */
+import { getSlotRulesPending, rulesPendingText, RULES_PENDING_EVENTS } from './rulesPendingNotice.js';
+
 export const CHECKS_LINE_CLASS = 'checks-line';
 const UNKNOWN_TEXT = 'Checked: ?/?, Reachable: ?, Unreachable: ?, Events: ?/?';
 
@@ -42,6 +44,15 @@ export function formatLocationProgress(counts) {
         + `Unreachable: ${counts.unreachable}, Events: ${counts.eventsChecked}/${counts.eventsTotal}`;
 }
 
+/**
+ * The line while this slot's rules are pending (sdc-waiting-screen-3): the loaded rules are not this slot's, so their
+ * counts ("Checked: 0/24, Reachable: 10 …" of the boot game) are not shown.
+ */
+export function formatRulesPendingProgress(pending) {
+    const game = pending?.game ? `${pending.game} ` : '';
+    return `Checked: — (this room's ${game}rules are not loaded yet)`;
+}
+
 /** The line's tooltip. */
 export function describeLocationProgress(counts) {
     if (!counts) return 'Location or snapshot data not yet available.';
@@ -57,6 +68,12 @@ export function describeLocationProgress(counts) {
 export function mountChecksLine(element, { bus, stateManager, moduleName = 'commonUI' }) {
     element.classList.add(CHECKS_LINE_CLASS);
     const update = (snapshot = null) => {
+        const pending = getSlotRulesPending();
+        if (pending) {
+            element.textContent = formatRulesPendingProgress(pending);
+            element.title = rulesPendingText(pending);
+            return;
+        }
         const counts = computeLocationProgress(
             snapshot || stateManager.getLatestStateSnapshot?.(), stateManager.getStaticData?.());
         element.textContent = formatLocationProgress(counts);
@@ -65,6 +82,8 @@ export function mountChecksLine(element, { bus, stateManager, moduleName = 'comm
     const onSnapshot = (data) => update(data?.snapshot);
     const offs = ['stateManager:snapshotUpdated', 'stateManager:rulesLoaded']
         .map((event) => bus.subscribe(event, onSnapshot, moduleName));
+    // The waiting state (commonUI/rulesPendingNotice.js) set or cleared: redraw from the current state.
+    for (const event of RULES_PENDING_EVENTS) offs.push(bus.subscribe(event, () => update(), moduleName));
     update();
     return {
         element,

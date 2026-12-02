@@ -3,15 +3,23 @@
  * loaded player's `world` (sdc-player1-tidy-3).
  *
  * The defect: `_createSelfSnapshotInterface` built a staticData for the helper with
- * no `world`, so a helper that reads options (SoE's P_ALLOW_OOB = 25 /
- * P_ALLOW_SEQUENCE_BREAKS = 26 read `world[p].options`) saw none and answered false.
- * Latent in SoE's preset (both options 0); the doc here has them ON (2 = "logic").
+ * no `world`, so a helper that reads options from `world[p].options` saw none and
+ * answered false. It was found on SoE's `has` (P_ALLOW_OOB / P_ALLOW_SEQUENCE_BREAKS
+ * read out_of_bounds / sequence_breaks, 2 = "logic"). SoE's JS module was removed
+ * 2026-11-29 (js-helpers-removal), so `optionHas` below stands in for it with the
+ * same option read.
  *
  * Mutant: drop `world` from `helperStaticData` and the ON rows go red.
  */
 import { describe, it, expect } from 'vitest';
 import { _createSelfSnapshotInterface } from './statePersistence.js';
-import * as soeLogic from '../../shared/gameLogic/soe/soeLogic.js';
+
+// Answers true for an option name whose value on the loaded player is 2 ("logic"),
+// reading world[playerId].options the way SoE's removed `has` did.
+const optionHas = {
+  has: (snapshot, staticData, name) =>
+    staticData.world?.[staticData.playerId]?.options?.[name] === 2,
+};
 
 function slot2(helperFunctions, p2Options) {
   return {
@@ -35,19 +43,19 @@ function slot2(helperFunctions, p2Options) {
 }
 
 describe('self-snapshot helper staticData carries world', () => {
-  it("hasItem: SoE's has sees player 2's out_of_bounds / sequence_breaks ON", () => {
-    const sm = slot2(soeLogic, { out_of_bounds: 2, sequence_breaks: 2 });
+  it("hasItem: an option-reading has sees player 2's out_of_bounds / sequence_breaks ON", () => {
+    const sm = slot2(optionHas, { out_of_bounds: 2, sequence_breaks: 2 });
     const snap = _createSelfSnapshotInterface(sm);
-    expect(snap.hasItem(25)).toBe(true);
-    expect(snap.hasItem(26)).toBe(true);
+    expect(snap.hasItem('out_of_bounds')).toBe(true);
+    expect(snap.hasItem('sequence_breaks')).toBe(true);
   });
 
   it('hasItem: the same flags OFF on player 2 stay false (player 1 is not read)', () => {
-    const sm = slot2(soeLogic, { out_of_bounds: 0, sequence_breaks: 0 });
+    const sm = slot2(optionHas, { out_of_bounds: 0, sequence_breaks: 0 });
     sm.rules.world[1].options = { out_of_bounds: 2, sequence_breaks: 2 };
     const snap = _createSelfSnapshotInterface(sm);
-    expect(snap.hasItem(25)).toBe(false);
-    expect(snap.hasItem(26)).toBe(false);
+    expect(snap.hasItem('out_of_bounds')).toBe(false);
+    expect(snap.hasItem('sequence_breaks')).toBe(false);
   });
 
   it("countItem: a count helper sees the loaded player's option ON", () => {

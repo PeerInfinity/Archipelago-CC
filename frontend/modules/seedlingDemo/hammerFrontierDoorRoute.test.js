@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { createRunForStaging } from './tapeRunner.js';
 import { l25Sets } from './fidelityL25ApItem.js';
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import {
     FRONTIER_DOOR_ROUTE, FRONTIER_DOOR_ROUTE_DEFAULT, solveSegment, withFrontierDoorRoute,
 } from './solverBot.js';
@@ -44,7 +45,9 @@ function staging(boot, persistence) {
 
 /** The chest solved on a fresh run under `on`: outcome, ticks, hits, keys' md5, the flags earned, the counts. */
 function solveChest(boot, persistence, on) {
-    const run = createRunForStaging(staging(boot, persistence), SOURCE, { scratchPersistence: true });
+    // ⛓ W58 follow-up: the rows were measured on p4g (the delivered chest an overlap APItem, taken at its centre
+    // (328,824)); P2 made p4h the default, whose APChest is a Solid opened from its stance. Named, not defaulted.
+    const run = createRunForStaging(staging(boot, persistence), SOURCE, { scratchPersistence: true, capabilities: P4G_CAPABILITIES });
     const keys = [];
     const advance = run.advance.bind(run);
     run.advance = (...a) => { keys.push([...a[0]].sort().join('+')); return advance(...a); };

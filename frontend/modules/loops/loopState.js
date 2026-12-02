@@ -3475,7 +3475,15 @@ export class LoopState {
       progressIncrement = 100 - currentProgress;
     } else {
       // Slow down the action for better visibility — 20 instead of 100.
-      progressIncrement = (deltaTime / 1000) * (20 / actionCost);
+      // Capped at what is left of the action (AN-MYST-6): the frame that
+      // completes it charges only the rest of its start price, as Instant does
+      // (LOOPS-I1/I2). Uncapped, that frame charged its whole length: at the
+      // Playback Bot's gameSpeed 100 a frame is ~1.67 s of game time, so an
+      // action could be charged up to 0.33 mana over its price.
+      progressIncrement = Math.min(
+        (deltaTime / 1000) * (20 / actionCost),
+        100 - currentProgress
+      );
     }
 
     // ⚖ LOOPS-I1 (2026-11-21): a frame spends AT MOST what the pool holds.

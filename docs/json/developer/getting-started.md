@@ -30,9 +30,9 @@ You can set up your development environment either automatically using the provi
 For a quick and automated setup, use the provided setup script:
 
 ```bash
-# First, clone the repository
-git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git archipelago-json
-cd archipelago-json
+# First, clone the repository and its submodules
+git clone --recurse-submodules https://github.com/PeerInfinity/Archipelago-CC.git
+cd Archipelago-CC
 
 # Run the automated setup script
 python scripts/setup/setup_dev_environment.py
@@ -55,12 +55,14 @@ If you prefer to set up your environment manually or need to understand each ste
 
 #### 1. Clone the Repository
 
-First, clone the project repository from GitHub to your local machine.
+First, clone the project repository from GitHub to your local machine. `--recurse-submodules` also fetches the submodules that the frontend loads (several games and shared modules live in their own repositories).
 
 ```bash
-git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git archipelago-json
-cd archipelago-json
+git clone --recurse-submodules https://github.com/PeerInfinity/Archipelago-CC.git
+cd Archipelago-CC
 ```
+
+How the repositories relate: `ArchipelagoMW/Archipelago` (upstream) → `PeerInfinity/Archipelago-CC` (this repository, where development happens) → `PeerInfinity/Archipelago`, branch `JSONExport` (the stable snapshot: older, copied from this repository from time to time, no git history). Development happens here, so clone this one. The stable snapshot is an older option (`git clone -b JSONExport https://github.com/PeerInfinity/Archipelago.git`).
 
 #### 2. Set Up the Python Environment
 
@@ -358,17 +360,16 @@ Some Seedling tests and extractors under `scripts/procgen/` read the game's AS3 
 git submodule update --init vendor/seedling
 ```
 
-### 6. (Optional) Fetch the Cloudberry Kingdom Site
+### 6. (Optional) A Cloudberry Kingdom Build
 
-The `cloudberry` substrate's panel iframes the Cloudberry Kingdom game page, which must come from the same origin as the frontend. On GitHub Pages that is the deployed site; locally, download it once into the gitignored `frontend/external/cloudberry/` (about 26 MB), and again after the Cloudberry site is redeployed:
+The `cloudberry` substrate plays a Cloudberry Kingdom build that you make yourself; nothing of the game is in this repository, and no hosted site is assumed. Build the ZIP with `scripts/build_wasm_zip.sh <your Cloudberry-Kingdom clone> cloudberry-build.zip` in [cloudberry-kingdom-fna-revival](https://github.com/PeerInfinity/cloudberry-kingdom-fna-revival) (branch `browser`; about 4 minutes, .NET 9 + wasm-tools), then drop it on the **Cloudberry Kingdom** panel: it is stored in your browser and served by the frontend itself. Its tests run locally only:
 
 ```bash
-# From the repository root.
-node scripts/setup/fetch-cloudberry-site.mjs           # the live site
-node scripts/setup/fetch-cloudberry-site.mjs --check   # is the copy there and current?
+npm test -- --mode=test-substrates --batch=cloudberry --cloudberry-zip=<your build ZIP>
+node scripts/setup/fetch-cloudberry-site.mjs --zip <your build ZIP>   # optional: an on-disk copy for the node instruments and the panel's path option
 ```
 
-`--link <site dir>` uses a local Cloudberry build instead. See [Cloudberry Substrate](./procgen/cloudberry.md).
+See [Cloudberry Substrate](./procgen/cloudberry.md).
 
 ### Working in a git worktree
 

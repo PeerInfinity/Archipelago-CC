@@ -5319,6 +5319,8 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
         }
     }
     // ── the wait: the open, then the collection, then the fade ────────
+    // ⛓ W58 AP-CHEST: a `world.chests` row with `apChest: true` (`Pickups/APChest`) — the wait ends at the OPEN.
+    const apChest = target.apChest === true;
     const from = perTick.length;
     let openedAt = null;
     let collectedAt = null;
@@ -5335,8 +5337,10 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
         // waypoint crosses it. The ledger carries the tick it really
         // happened on, which is the only honest number here.
         if (openedAt === null && run.entities('openChests').has(target.id)) {
-            openedAt = run.ledger('chestOpens').find((c) => c.id === target.id)?.t ?? i;
+            openedAt = (apChest ? apChestTakeRow(run, target)
+                : run.ledger('chestOpens').find((c) => c.id === target.id))?.t ?? i;
         }
+        if (apChest && openedAt !== null) break;
         if (openedAt !== null && collectedAt === null
             && run.ledger('sealCollections').length > 0
             && run.ledger('sealCollections')[run.ledger('sealCollections').length - 1].from === target.id) {
@@ -5357,6 +5361,7 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
             + 'the cover above it is still shut. The stance is not the prerequisite; '
             + 'the cover is.');
     }
+    if (apChest) return apChestOpened(run, perTick, target, chestsBefore, { from, openedAt, band, what });
     if (collectedAt === null) {
         fail(`${what}: ${target.id} opened at tick ${openedAt} but its SealPiece was `
             + `never collected in ${maxTicks} ticks. \`Chest.open()\` spawns one `
@@ -5400,6 +5405,62 @@ function runChest(run, perTick, chest, maxTicks, what, before = null) {
         deadFrames: run.ledger('sealCollections')[run.ledger('sealCollections').length - 1].deadFrames,
         band: [...band],
         /** ⛓ CHEST_LEG_DELTA ON only, and only when non-empty: the chests the exact set excluded. */
+        ...(openBefore.length > 0 ? { openBefore } : {}),
+    };
+}
+
+/** ⛓ W58 AP-CHEST — the `earnedClears` row an AP chest's open banked (`by` = its `apItemId`), or undefined. */
+function apChestTakeRow(run, target) {
+    return run.ledger('earnedClears').find((c) => c.by === target.apItemId && c.level === run.level
+        && c.tag === target.persistTag);
+}
+
+/**
+ * ⛓ W58 AP-CHEST — **THE `chest` VERB'S FINISH FOR A `Pickups/APChest`.**
+ *
+ * `APChest.open()` (`APChest.as:82-94`) is `Chest.open()`'s latch, `type = ""` and `setPersistence(tag, false)` —
+ * the AP check report — and NOTHING ELSE: no SealPiece, no seal slot. So the leg's collect IS the open, and the
+ * vanilla wait for a `sealCollections` row would wait for a piece the game never spawns (W58's refusal: *"opened
+ * at tick 1 but its SealPiece was never collected in 400 ticks"*). The 60-tick fade that follows is alpha only:
+ * measured in the model, the cell is passable and `openChests` holds the id from the open tick through the fade and
+ * after it, with the same static volumes, so there is nothing to stand through (the vanilla stand exists for the
+ * SealPiece in flight).
+ *
+ * ⛓ THE EFFECT, AS AN EXACT SET — the vanilla verb's three, with the AP take in place of the `chestOpens` row:
+ * the leg opened exactly this chest, `earnedClears` holds its take (`by` its `apItemId`, its tag), `chestOpens`
+ * holds NO row for it (that ledger is the seal slots), and the cell under it is clear.
+ */
+function apChestOpened(run, perTick, target, chestsBefore, { from, openedAt, band, what }) {
+    const { opened, openBefore, exact } = chestLegOpened(run.entities('openChests'), chestsBefore, target.id);
+    if (!exact) {
+        fail(`${what}: the leg opened [${opened.join(' ')}] and named only ${target.id}. `
+            + 'A chest the leg did not name is a wall somewhere else that the plan '
+            + 'still believes is standing.');
+    }
+    const take = apChestTakeRow(run, target);
+    if (!take) {
+        fail(`${what}: ${target.id} (an AP chest, ${target.apItemId}) opened but \`earnedClears\` holds no take `
+            + `by it for {${run.level},${target.persistTag}} — \`APChest.open()\`'s \`setPersistence(tag, false)\` `
+            + 'IS the AP check, so the two halves disagree about whether the open reported it.');
+    }
+    if (run.ledger('chestOpens').some((c) => c.id === target.id)) {
+        fail(`${what}: ${target.id} is an AP chest and the run's chestOpens ledger names it — that ledger is the `
+            + 'seal slots, and `APChest.open()` grants none.');
+    }
+    const joinAfter = plannerObstacleAt(run.world, target.x + 8, target.y + 8, null, liveGeometryOpts(run));
+    if (joinAfter !== null) {
+        fail(`${what}: ${target.id} reports open and its cell is STILL BLOCKED by ${joinAfter.kind}. `
+            + '`type = ""` is the passage, so something else shares the cell.');
+    }
+    return {
+        chest: { id: target.id, x: target.x, y: target.y, persistTag: target.persistTag },
+        at: { x: run.state.x, y: run.state.y },
+        /** The run tick `open()` fired on — often DURING the approach. */
+        openedAt,
+        /** The AP take the open is: no SealPiece, so no `collectedAt` and no `deadFrames`. */
+        apTake: { by: take.by, level: take.level, tag: take.tag, t: take.t },
+        ticks: perTick.length - from,
+        band: [...band],
         ...(openBefore.length > 0 ? { openBefore } : {}),
     };
 }

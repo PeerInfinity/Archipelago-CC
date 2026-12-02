@@ -33,13 +33,13 @@ import panelManager from '../../../app/core/panelManager.js';
 import { getPanelInstances as getRegionMapPanels } from '../../regionMap/index.js';
 import { REGION_MAP_CLICK_ACTIONS_KEY, regionOfCell } from '../../regionMap/regionMapClickActions.js';
 import { ACT_CLICK_ID, PLAN_SOURCE_PREFIX, lastPerformResult } from '../../actionNodes/nodeClickAction.js';
-import { PERFORM_ALL_LABEL, completedBeforeText } from '../../actionNodes/nodeCard.js';
+import { PERFORM_ALL_LABEL, completedBeforeText, loopRecordView, NOT_RECORDED_TEXT, RECORD_BOX_MAX_PX } from '../../actionNodes/nodeCard.js';
 import { compileActionGraph } from '../../actionNodes/actionGraphCompiler.js';
 import { knowledgeItemNameOf } from '../../actionNodes/actionGraph.js';
 import { formatClock } from '../../actionNodes/actionModel.js';
 import { queueEndState } from '../../actionNodes/nodeStates.js';
 import { actionNodesPanelModel } from '../../actionNodes/actionNodesPanel.js';
-import { HISTORY_STORAGE_PREFIX } from '../../actionNodes/historyStore.js';
+import { HISTORY_STORAGE_PREFIX, HISTORY_STORAGE_PREFIXES, LEGACY_HISTORY_STORAGE_PREFIX } from '../../actionNodes/historyStore.js';
 import { resourcesPanelModel } from '../../resourceChannels/resourcesPanel.js';
 import { loadedWorldSubstrates } from '../../resourceChannels/poolName.js';
 
@@ -1100,11 +1100,23 @@ async function loadFixture(tc, file, extra = {}) {
     return ok ? { graph, rules, payloads } : null;
 }
 
-/** Remove every saved history of `graphId` (any seed, any slot). */
+/** Remove every saved history of `graphId` (any seed, any slot; v2 and the legacy v1 family). */
 function clearHistoryOf(graphId) {
     try {
-        for (const k of Object.keys(localStorage)) if (k.startsWith(`${HISTORY_STORAGE_PREFIX}${graphId}:`)) localStorage.removeItem(k);
+        for (const k of Object.keys(localStorage)) {
+            if (HISTORY_STORAGE_PREFIXES.some((prefix) => k.startsWith(`${prefix}${graphId}:`))) localStorage.removeItem(k);
+        }
     } catch { /* storage unavailable: nothing saved either */ }
+}
+
+/** Load `rules` again as a rules file (a reload of the same world: its saved history is kept). */
+async function reloadRules(tc, rules, graphId) {
+    const loadedEvt = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+    tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: P, sourceName: `an-time-fixture-${graphId}` }, 'tests');
+    await loadedEvt;
+    await tc.stateManager.pingWorker('after-rules-load', 3000);
+    return !!await tc.pollForCondition(() => runtime().isLoaded() && runtime().model.block.graph_id === graphId,
+        `the runtime holds ${graphId} again`, 8000, 100);
 }
 
 const appInventory = (tc) => tc.stateManager.getLatestStateSnapshot()?.inventory ?? {};
@@ -1281,6 +1293,126 @@ async function completedBeforeRow(tc) {
     return tc.getOverallResult();
 }
 
+// ─── AN-TIME-3: what led to each completion (the first and the latest loop) ───────────────────────────────
+
+/** A record box's text, as the view's lines: `first · loop 1: A 09:00–10:00 | …` per section. */
+const recordBoxText = (box) => [...(box?.querySelectorAll('.an-loop-record__title') ?? [])].map((t) => {
+    const ol = t.nextElementSibling;
+    return `${textOf(t)}: ${[...(ol?.querySelectorAll('.an-loop-record__step') ?? [])].map(textOf).join(' | ')}`;
+});
+const recordViewText = (view) => (view?.sections ?? []).map((sec) => `${sec.label} · loop ${sec.loop}: `
+    + sec.lines.map((l) => `${l.text}${l.time ? ` ${l.time}` : ''}${l.check ? ` ${CHECK_MARK}` : ''}`).join(' | '));
+
+async function loopRecordRow(tc) {
+    const loaded = await loadFixture(tc, 'harbour-morning.json', { pool: { ...TIME_POOL } });
+    if (!loaded) return tc.getOverallResult();
+    const { graph, rules, payloads } = loaded;
+    const m = runtime().model;
+    const at = (u) => formatClock(m, u);
+    const A = 'walk';
+    const B = 'quay';
+    const nameA = graph.nodes[A].name;
+    const nameB = graph.nodes[B].name;
+    const opens = graph.nodes[B].window.from;
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    const restore = freshQueue();
+    try {
+        if (!await graphWithCards(tc, payloads)) return tc.getOverallResult();
+        await ctx.setSetting(GRAPH_CLICK_ACTIONS, ACT_ONLY);
+        await tc.pollForCondition(() => graphStrip().includes('perform once'), 'the strip shows "perform once"', 5000, 50);
+
+        // Loop 1: A, then B (its click queues the wait to its window).
+        clickCard(A);
+        clickCard(B);
+        const pure1 = queueEndState(m, runtime().liveViewState(), loopStateSingleton.getActionQueue(), { costs: runtime().liveCosts() });
+        tc.assertEqual('loop 1 ran to its end', true, await runQueue(tc, 'queue finished'));
+        tc.assertEqual('no start-gate refusal', null, loopStateSingleton.lastActionRefusal);
+        const tA = graph.nodes[A].time;
+        const first = runtime().loopRecordOf(B)?.first ?? null;
+        tc.assertEqual(`${nameB}'s first record: loop 1's steps up to it (A, the wait, B), with their clocks`,
+            JSON.stringify([[A, 0, tA], ['wait', tA, opens], [B, opens, opens + graph.nodes[B].time]]),
+            JSON.stringify((first?.steps ?? []).map((st) => [st.node ?? 'wait', st.start, st.end])));
+        tc.assertEqual('pure == live: the record\'s last clock is the planned queue\'s end clock', pure1.state.clock, first?.steps?.at(-1)?.end ?? null);
+        tc.assertEqual(`${nameA}'s first record is its own first step`, 1, runtime().loopRecordOf(A)?.first?.steps?.length ?? null);
+
+        // Loop 2: B again (the wait from 09:00).
+        loopStateSingleton.clearQueue();
+        loopStateSingleton._resetLoop();
+        await tc.pollForCondition(() => runtime().clock === 0 && runtime().loopNumber === 2, 'loop 2 at its start', 3000, 50);
+        clickCard(B);
+        tc.assertEqual('loop 2 ran to its end', true, await runQueue(tc, 'queue finished'));
+        const rec = runtime().loopRecordOf(B);
+        tc.assertEqual(`${nameB}'s first record stays loop 1's`, 1, rec?.firstLoop ?? null);
+        tc.assertEqual(`${nameB}'s latest record: loop 2's steps up to it (the wait, B)`,
+            JSON.stringify([['wait', 0, opens], [B, opens, opens + graph.nodes[B].time]]),
+            JSON.stringify((rec?.latest?.steps ?? []).map((st) => [st.node ?? 'wait', st.start, st.end])));
+        tc.assertEqual(`${nameB}'s latest names loop 2`, 2, rec?.latestLoop ?? null);
+        tc.assertEqual(`${nameA} has no latest record (completed in loop 1 only)`, true, runtime().loopRecordOf(A)?.latest === null);
+
+        // The card: the tag opens the box; its text is the view's (pure == live); its height is capped.
+        const want = loopRecordView(m, runtime().loopRecordOf(B), runtime().completedBeforeLoopOf(B));
+        const tagShown = await tc.pollForCondition(() => !!cardOf(B)?.querySelector('.an-card__completed-before'), 'the tag on B\'s card', 5000, 50);
+        const tag = cardOf(B)?.querySelector('.an-card__completed-before');
+        tc.reportCondition(`${nameB}'s card carries "${completedBeforeText(1)}" (${textOf(tag)})`, !!tagShown && textOf(tag).includes(completedBeforeText(1)));
+        tc.assertEqual('closed: no record box', null, cardOf(B)?.querySelector('.an-card__loop-record') ?? null);
+        const pathBefore = pathNow().length;
+        cardOf(B)?.querySelector('.an-card__completed-before')?.click();
+        tc.assertEqual('a click on the tag queues nothing (the card-body click never sees it)', pathBefore, pathNow().length);
+        tc.assertEqual('the tag is not a BUTTON (the card\'s only button is "perform all remaining")', 0,
+            [...(cardOf(B)?.querySelectorAll('button') ?? [])].filter((x) => !x.classList.contains('an-card__perform-all')).length);
+        const opened = await tc.pollForCondition(() => !!cardOf(B)?.querySelector('.an-card__loop-record'), 'the record box opens', 5000, 50);
+        tc.reportCondition('a click on the tag opens the record box', !!opened);
+        const box = cardOf(B)?.querySelector('.an-card__loop-record');
+        tc.log(`card box: ${JSON.stringify(recordBoxText(box))}`);
+        tc.assertEqual('pure == live: the card box lists the view\'s lines (first, then latest)',
+            JSON.stringify(recordViewText(want)), JSON.stringify(recordBoxText(cardOf(B)?.querySelector('.an-card__loop-record'))));
+        tc.assertEqual('the box\'s times read the clock (the wait included)', true,
+            recordBoxText(cardOf(B)?.querySelector('.an-card__loop-record'))[0]?.includes(`wait ${at(tA)}–${at(opens)}`));
+        const h = cardOf(B)?.querySelector('.an-card__loop-record')?.getBoundingClientRect?.().height ?? 0;
+        tc.assertEqual(`the box's height is capped (${Math.round(h)} px ≤ ${RECORD_BOX_MAX_PX} px; it scrolls inside)`, true, h > 0 && h <= RECORD_BOX_MAX_PX + 1);
+        tc.assertEqual('no other card opened a box', 0, cards().filter((c) => c.dataset.nodeId !== B && c.querySelector('.an-card__loop-record')).length);
+        // The panel: the same view, and the entry tagged with the latest loop.
+        const panel = actionNodesPanelModel({ payload: payloads[B], runtime: runtime(), loopMode: true });
+        tc.assertEqual('pure == live: the panel\'s record of B is the card\'s', JSON.stringify(want), JSON.stringify(panel.loopRecords?.[B] ?? null));
+        const before = JSON.stringify(runtime().loopRecordOf(B));
+
+        // Loop 3: A again, so the last save is made with loop 3 current — loop 2's log is kept only because B's latest
+        // names it. Then a reload: the record survives (the v2 key), and the reload is not a loop of its own.
+        loopStateSingleton.clearQueue();
+        loopStateSingleton._resetLoop();
+        await tc.pollForCondition(() => runtime().clock === 0 && runtime().loopNumber === 3, 'loop 3 at its start', 3000, 50);
+        clickCard(A);
+        tc.assertEqual('loop 3 ran to its end', true, await runQueue(tc, 'queue finished'));
+        tc.assertEqual(`${nameA}'s latest names loop 3`, 3, runtime().loopRecordOf(A)?.latestLoop ?? null);
+        loopStateSingleton.clearQueue();
+        tc.assertEqual('saved under the v2 prefix only', JSON.stringify([`${HISTORY_STORAGE_PREFIX}${runtime().historyKey}`]),
+            JSON.stringify(Object.keys(localStorage).filter((k) => HISTORY_STORAGE_PREFIXES.some((pre) => k.startsWith(`${pre}${graph.graph_id}:`)))));
+        const key = runtime().historyKey;
+        if (!await reloadRules(tc, rules, graph.graph_id)) return tc.getOverallResult();
+        tc.assertEqual('after the reload: loop 4 (loop 3 had progress)', 4, runtime().loopNumber);
+        tc.assertEqual('after the reload: B\'s record (first and latest) is the same', before, JSON.stringify(runtime().loopRecordOf(B)));
+
+        // A v1 save (AN-TIME-2's) loads: its set and numbering survive, with no records; it is left as it was.
+        clearHistoryOf(graph.graph_id);
+        const v1 = JSON.stringify({ version: 1, loop: 2, progressed: true, completed: { [A]: 1, [B]: 1 } });
+        localStorage.setItem(`${LEGACY_HISTORY_STORAGE_PREFIX}${key}`, v1);
+        if (!await reloadRules(tc, rules, graph.graph_id)) return tc.getOverallResult();
+        tc.assertEqual('a v1 save: the set survives', JSON.stringify([[A, 1], [B, 1]]),
+            JSON.stringify(runtime().completedBefore().map((c) => [c.nodeId, c.loop])));
+        tc.assertEqual('a v1 save: the numbering survives (loop 3, after its loop 2 with progress)', 3, runtime().loopNumber);
+        tc.assertEqual('a v1 save: no records', null, runtime().loopRecordOf(B));
+        const v1View = loopRecordView(m, null, 1);
+        tc.assertEqual(`a v1 save: the view says "${NOT_RECORDED_TEXT}"`, NOT_RECORDED_TEXT, v1View?.sections?.[0]?.lines?.[0]?.text ?? null);
+        tc.assertEqual('the v1 key is untouched', v1, localStorage.getItem(`${LEGACY_HISTORY_STORAGE_PREFIX}${key}`));
+    } finally {
+        await ctx.restoreSettings();
+        ctx.dispose();
+        restore();
+        clearHistoryOf(graph.graph_id);
+    }
+    return tc.getOverallResult();
+}
+
 // ─── 15. The omsi town: it loads, its cards show the preset's numbers, one performance works (AN-OMSI-3) ──
 
 /** The text a card shows for a requirement, from the payload (`<name> <amount>`). */
@@ -1355,6 +1487,62 @@ async function omsiTownRow(tc) {
     return tc.getOverallResult();
 }
 
+/**
+ * AN-TIME-4: the first timed PRESET (The Same Monday). Every number and name is read from the committed preset: the
+ * day is `loop.mana` (not gameState's default 100: AN-TIME-2 § 6), the clock and the pool name from the block, the item
+ * gate's stat name from the block's stats.
+ */
+const SAME_MONDAY_RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
+
+async function sameMondayClock(tc) {
+    const rules = await (await fetch(SAME_MONDAY_RULES, { cache: 'no-store' })).json();
+    const block = rules.action_nodes[P];
+    const payloads = Object.fromEntries(Object.entries(rules.preset_sidecars[P]).map(([k, v]) => [k, v.playable_payload]));
+    clearHistoryOf(block.graph_id);
+    await tc.loadRulesFromFile(SAME_MONDAY_RULES);
+    await tc.stateManager.pingWorker('after-rules-load', 3000);
+    const ok = await tc.pollForCondition(
+        () => runtime().isLoaded() && runtime().model.block.graph_id === block.graph_id && gs()?.isLoopModeActive === true,
+        `the runtime holds ${block.graph_id} and loop mode is on`, 8000, 100);
+    tc.reportCondition(`the runtime holds ${block.graph_id} and loop mode is on`, !!ok);
+    if (!ok) return tc.getOverallResult();
+    const restore = freshQueue();
+    try {
+        const m = runtime().model;
+        const at = (u) => formatClock(m, u);
+        const { name: pool, unit } = block.pool;
+        const day = block.loop.mana;
+        const line = (spent) => `${pool}: ${at(spent)} · ${day - spent} ${unit} left · the day ends ${at(day)}`;
+        tc.assertEqual('the pool is the graph\'s loop.mana (the day), not the default', day, gs().getMaxMana());
+        tc.assertEqual('the pool is full at the loop\'s start', day, gs().getCurrentMana());
+        tc.assertEqual('the Time line at the loop\'s start', line(0), timeLine());
+        // The item gate: a visit whose paper is not held is refused by the start gate, naming the paper's stat. One hop
+        // from the start, so no same-day `after` refuses it first.
+        const [gatedId, gatedPayload] = Object.entries(payloads).find(([id, p]) => p.kind === 'check'
+            && Object.keys(p.requires?.stats ?? {}).length && hopsBetween(payloads, block.start, id).length === 1);
+        const statName = block.stats[Object.keys(gatedPayload.requires.stats)[0]].name;
+        const g = runtime().gate({ type: 'customAction', actionName: 'act', sourceRegion: gatedId, params: { nodeId: gatedId } });
+        tc.log(`gate ${gatedId}: ${JSON.stringify(g)}`);
+        tc.assertEqual(`the gate refuses ${gatedPayload.name}, naming "${statName}"`, true,
+            g.ok === false && (g.reason ?? '').includes(statName));
+        // One visit from the start: the clock moves by its time and the pool pays it (no region-XP discount).
+        const [visitId, visit] = Object.entries(payloads).find(([id, p]) => p.kind === 'check'
+            && !Object.keys(p.requires?.stats ?? {}).length && hopsBetween(payloads, block.start, id).length === 1);
+        gs().updatePath(visitId, `${block.start} -> ${visitId}`, block.start);
+        gs().addCustomAction('act', { nodeId: visitId, label: visit.name, regionName: visitId });
+        tc.assertEqual('the queue ran to its end', true, await runQueue(tc, 'queue finished'));
+        tc.assertEqual('no start-gate refusal', null, loopStateSingleton.lastActionRefusal);
+        tc.assertEqual(`${visit.name} performed once`, 1, countOf(visitId));
+        tc.assertEqual('the clock advanced by the visit\'s time', visit.time, runtime().clock);
+        tc.assertEqual('the pool paid exactly the visit\'s time', day - visit.time, gs().getCurrentMana());
+        tc.assertEqual('the Time line after the visit', line(visit.time), timeLine());
+    } finally {
+        restore();
+        clearHistoryOf(block.graph_id);
+    }
+    return tc.getOverallResult();
+}
+
 async function omsiTownBotPlaysToGoal(tc) {
     return botPlaysPresetToGoal(tc, {
         path: OMSI_TOWN_RULES, logName: 'embedded:actionNodesOmsiTown', loops: OMSI_TOWN_BOT_LOOPS, finishMs: 180000,
@@ -1396,6 +1584,10 @@ const ROWS = [
         'AN-TIME-2 over the visits fixture: before Visit A is performed the app does NOT hold its Knows: flag and the gate refuses Visit D ("needs to know Paper A"); a click on A then D queues both; after they run the app holds both flags; the next loop the gate passes from its start.', knowledgeGate],
     ['an-time-completed-before', 'ActionNodes time: "completed before" in loop 2, tagged loop 1',
         'AN-TIME-2 (Robert\'s Q6, minimal form): a node performed in loop 1 shows no mark in loop 1 and "completed before · loop 1" in loop 2; no other card is marked; the panel lists the set tagged by loop; it is saved per world under the declared prefix.', completedBeforeRow],
+    ['an-time-loop-record', 'ActionNodes time: what led to a completion, in its first and its latest loop',
+        'AN-TIME-3 over the harbour fixture: loop 1 performs A then B (after a wait), loop 2 B again; B\'s first record is loop 1\'s [A, wait, B] and its latest loop 2\'s [wait, B] (pure == live against the planned queue); the card\'s tag opens a height-capped box listing both, the same as the panel\'s; a reload keeps the record; a v1 save loads (its set, no records) and is left untouched.', loopRecordRow],
+    ['an-same-monday-clock', 'ActionNodes time: The Same Monday preset loads with its day as the pool and the clock line',
+        'AN-TIME-4: loads the committed timed preset: the pool is the graph\'s loop.mana (3 h, not 100), the Resources Time line reads the clock at the start, the start gate refuses a visit whose paper is not held (naming it), and one visit moves the clock and the pool by its time.', sameMondayClock],
 ];
 
 for (const [id, name, description, testFunction] of ROWS) {

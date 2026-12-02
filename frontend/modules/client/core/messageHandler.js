@@ -26,6 +26,7 @@ import {
 } from '../utils/debugSphereLogger.js';
 import { APCALC_GAME } from '../../apcalc/apcalcRulesBuilder.js';
 import { sharedClientState } from './sharedState.js';
+import { getSlotRulesPending, setSlotRulesPending } from '../../commonUI/rulesPendingNotice.js';
 import { getLastRawJsonData, stateManagerProxySingleton } from '../../stateManager/index.js';
 import {
   checkLocalWorld,
@@ -75,8 +76,16 @@ export function rulesNeededMessage(game, seedName, presetsAtOtherSeeds = null, {
   const addon =
     addonCould && game !== APCALC_GAME ? ` (a host can send them by installing the ${UPSTREAM_RULES_ADDON_NAME})` : '';
   if (presetsAtOtherSeeds?.length > 0) {
+    // A seedless server (seed_name "") has no seed to name, and no preset can be its (sdc-waiting-screen-2 (e)).
+    if (!hasSeed(seedName)) {
+      return (
+        `This ${game} room's server has no seed, so none of the ${game} presets here can be this room's, and the ` +
+        `server did not send its rules${addon}. Load this room's rules.json (the Files panel)` +
+        tail
+      );
+    }
     return (
-      `This ${game} room needs its own preset file (seed ${seedName ?? 'unknown'}), and the server did not send ` +
+      `This ${game} room needs its own preset file (seed ${seedName}), and the server did not send ` +
       `its rules${addon}. The ${game} presets here are for other seeds. Load this room's rules.json (the Files panel)` +
       tail
     );
@@ -129,6 +138,53 @@ export function dataPackageRequestFor(roomInfo) {
 /** Both seeds given and equal (a missing seed is seedless: never the same). */
 function isSameSeed(a, b) {
   return a !== undefined && a !== null && a !== '' && b !== undefined && b !== null && b !== '' && String(a) === String(b);
+}
+
+/** The server's read-only data storage key for a slot's client status (MultiServer `on_client_status_change`). */
+export function clientStatusKey(team, slot) {
+  return `_read_client_status_${team}_${slot}`;
+}
+
+const hasSeed = (seed) => seed !== undefined && seed !== null && seed !== '';
+
+/** "seed X" for a seeded room; a seedless server's (seed_name "" or missing) says so instead of "seed ". */
+export function roomSeedPhrase(seed, label = 'seed') {
+  return hasSeed(seed) ? `${label} ${seed}` : 'the server has no seed';
+}
+
+/**
+ * Is a RoomInfo still the room a held game check was made in? A seeded room is
+ * its seed. A seedless server has no seed to tell rooms apart, so the room is
+ * the server address (and the held check's game is one the room lists); the
+ * slot and game are checked again at the replay (heldCheckFitsSlot). A seeded
+ * and a seedless room are never the same. A regenerated seedless room behind the
+ * same address, slot and game cannot be told apart from the old one.
+ */
+export function isHeldCheckRoom(held, roomInfo, serverAddress) {
+  const roomSeed = roomInfo?.seed_name;
+  if (hasSeed(held.seedName) || hasSeed(roomSeed)) return isSameSeed(held.seedName, roomSeed);
+  if (!held.serverAddress || !serverAddress || String(held.serverAddress) !== String(serverAddress)) return false;
+  const games = roomGamesOf(roomInfo);
+  return !held.game || games.length === 0 || games.includes(held.game);
+}
+
+/**
+ * At the replay: a held check goes only to the slot and game that made it, seeded or seedless
+ * (the room was already matched at RoomInfo: isHeldCheckRoom). The slot is its NAME: the only
+ * identity a check held before Connected has (the name the Connect carries), and what the server
+ * logs in by (upstream `connect_names`: name -> (team, slot)), so within one seed a name is one slot.
+ * A held check with no recorded name still fits.
+ */
+export function heldCheckFitsSlot(held, slotName, game) {
+  if (held.slotName && slotName && held.slotName !== slotName) return false;
+  return !held.game || !game || held.game === game;
+}
+
+/** Why a held check that does not fit the connected slot is not sent (_replayHeldGameChecks). */
+export function heldCheckSlotDropReason(held, slotName, game) {
+  const now = `the slot is ${slotName} (${game}) now`;
+  if (!hasSeed(held.seedName)) return `this server has no seed, and ${now}`;
+  return held.slotName && held.slotName !== slotName ? `${now}, not ${held.slotName}` : `${now}, not ${held.game}`;
 }
 
 // Helper function for logging with fallback
@@ -203,6 +259,12 @@ export class MessageHandler {
     // loaded one, for that room seed and slot (_upstreamGoalFor): a same-seed reconnect
     // keeps the loaded rules, and so keeps it; any other load replaces the document.
     this._upstreamGoal = null;
+    // The server's own goal state for THIS connection's slot (sdc-multiclient-stall): data storage
+    // `_read_client_status_<team>_<slot>`, asked (Get) and watched (SetNotify) at every Connected.
+    // { key, team, slot, seq, seedName } while asked; `goaled` once it reads CLIENT_GOAL. A derived goal
+    // location (upstreamGoal.js) is ID-less, so no RoomUpdate ever carries it: another client of the slot
+    // that checked it, or this page before a reload, leaves it unchecked here. The server's answer marks it.
+    this._serverGoalStatus = null;
     // Offline progress (offlineProgress.js; sdc-offline-progress-op1). Records captured at RoomInfo, by
     // document identity (recordKey), for this page session only; names the GAME reported while offline
     // (kept exempt from the gate when pushed); the open offer; names pushed on this connection; the
@@ -266,8 +328,11 @@ export class MessageHandler {
       this.players = [];
       this.clientSlot = null;
       this.clientTeam = null;
+      this._serverGoalStatus = null;
       this._resetScouts();
-      this._cancelServerBuild();
+      // A RoomInfo follows at once on this socket, and the lookup it starts is async: a pending state is
+      // carried across it instead of cleared, so the panels don't flash the loaded rules (sdc-waiting-screen-3 (d)).
+      this._cancelServerBuild({ carry: true });
       this._cancelRulesWait();
     });
     this.eventBus.subscribe('connection:close', (data) => {
@@ -279,6 +344,7 @@ export class MessageHandler {
       this.clientSlot = null;
       this.clientTeam = null;
       this.players = [];
+      this._serverGoalStatus = null;
       this._resetScouts();
       this._cancelServerBuild();
       this._cancelRulesWait();
@@ -341,6 +407,13 @@ export class MessageHandler {
 
       case 'Retrieved':
         this._handleRetrieved(command);
+        this.eventBus?.publish(`game:raw:${command.cmd}`, command);
+        break;
+
+      case 'SetReply':
+        if (this._serverGoalStatus && command.key === this._serverGoalStatus.key) {
+          this._onServerClientStatus(this._serverGoalStatus, command.value);
+        }
         this.eventBus?.publish(`game:raw:${command.cmd}`, command);
         break;
 
@@ -407,6 +480,18 @@ export class MessageHandler {
     return name || 'Player1';
   }
 
+  /**
+   * ⛓ sdc-player1-leftovers item 2 — the LOADED slot's id as a string, for the sphere log: the snapshot's
+   * `player.id` / `playerId`, else the loaded rules' `staticData.playerId`, else the slot this client connected
+   * as. `'1'` only when nothing names a slot (it used to be `snapshot.player.id || '1'`).
+   */
+  _loadedSlotId(snapshot) {
+    const named = (v) => (v === undefined || v === null || v === '' ? null : String(v));
+    let staticId = null;
+    try { staticId = named(stateManagerProxySingleton?.getStaticData?.()?.playerId); } catch { staticId = null; }
+    return named(snapshot?.player?.id) ?? named(snapshot?.playerId) ?? staticId ?? named(this.clientSlot) ?? '1';
+  }
+
   // Private message handlers
   _handleRoomInfo(data) {
     log('info', '[MessageHandler] Received RoomInfo:', data);
@@ -441,15 +526,31 @@ export class MessageHandler {
     // Before the connect flow touches the rules: its reload and the Connected reset both lose offline checks.
     this._captureOfflineProgress();
     this.roomInfo = data;
-    this._dropHeldGameChecks('the server is another room now', (held) => !isSameSeed(held.seedName, data.seed_name));
-    this._cancelServerBuild();
+    this._serverGoalStatus = null;
+    this._dropHeldGameChecks(
+      'the server is another room now',
+      (held) => !isHeldCheckRoom(held, data, connection.serverAddress)
+    );
+    this._cancelServerBuild({ carry: true });
     this._cancelRulesWait();
     const roomInfoSeq = ++this._roomInfoSeq;
     const roomGames = roomGamesOf(data);
     if (roomGames.length > 0) {
       log('info', `[MessageHandler] RoomInfo.games:`, roomGames);
     }
-    return this._connectForRoom(data, roomGames, roomInfoSeq);
+    return this._settleLookupOnFailure(this._connectForRoom(data, roomGames, roomInfoSeq), roomInfoSeq);
+  }
+
+  /**
+   * A carried 'lookup' state must never outlive its lookup: when the chain started for RoomInfo `seq`
+   * throws (and no newer RoomInfo owns the state), clear it, then rethrow (sdc-waiting-screen-3 (d)).
+   */
+  _settleLookupOnFailure(result, seq) {
+    if (!result || typeof result.then !== 'function') return result;
+    return result.catch((error) => {
+      if (seq === this._roomInfoSeq && !this._serverBuild) this._publishSlotRulesPending();
+      throw error;
+    });
   }
 
   /** Decide which rules this room's slot uses, and connect (see _handleRoomInfo). */
@@ -592,7 +693,7 @@ export class MessageHandler {
 
     const game = chosen || (roomGames.length === 1 ? roomGames[0] : null) || fallbackGame;
     if (game && hasServerDataBuilder(game)) {
-      this._serverBuild = { game, connected: null, held: [], timer: null };
+      this._setServerBuild({ game, connected: null, held: [], timer: null });
       this._printToConsole(
         `No preset matches this room; building ${game} rules from the server's data after login…`,
         'info'
@@ -635,6 +736,8 @@ export class MessageHandler {
 
     // Wait for the player's pick (chooseGame); the socket stays open.
     this._awaitingGameChoice = true;
+    // Nothing loads until the player picks: a carried 'lookup' state ends here (sdc-waiting-screen-3 (d)).
+    if (!this._serverBuild) this._publishSlotRulesPending();
     this.eventBus?.publish('client:gameChoiceNeeded', { games: roomGames });
     this._printToConsole(
       roomGames.length > 0
@@ -760,9 +863,9 @@ export class MessageHandler {
    * local document before the ONE load (_completeServerBuild).
    */
   _connectWithOverlay(game, local, { fromLoadedRules = false, presetsAtOtherSeeds = null } = {}) {
-    this._serverBuild = {
+    this._setServerBuild({
       game, mode: 'overlay', local, presetsAtOtherSeeds, connected: null, held: [], timer: null,
-    };
+    });
     if (local) {
       this._printToConsole(
         `Using the local ${game} rules (${local.source}) unless the server sends its own; ` +
@@ -770,9 +873,9 @@ export class MessageHandler {
         'info'
       );
     } else if (presetsAtOtherSeeds) {
-      const seed = this.roomInfo?.seed_name ?? 'unknown';
       this._printToConsole(
-        `This ${game} room (seed ${seed}) has no preset here: the ${game} presets on hand are for other seeds ` +
+        `This ${game} room (${roomSeedPhrase(this.roomInfo?.seed_name)}) has no preset here: ` +
+          `the ${game} presets on hand are for other seeds ` +
           `(${describePresetFolders(presetsAtOtherSeeds)}), and their placements are not this room's. ` +
           'Connecting to see whether the server sends its rules…',
         'warning'
@@ -819,6 +922,8 @@ export class MessageHandler {
       'warning'
     );
     this.eventBus?.publish('client:rulesNeeded', { game });
+    build.waiting = true;
+    this._publishSlotRulesPending();
     const unsubscribe = this.eventBus?.subscribe('stateManager:rulesLoaded', () => {
       if (this._serverBuild !== build) {
         this._cancelRulesWait();
@@ -872,6 +977,7 @@ export class MessageHandler {
     const loaded = await this._loadRulesDocument(jsonData, preset.playerId, preset.path);
     if (loaded && goal) {
       this._upstreamGoal = { goal, doc: jsonData, slot: String(preset.playerId), seedName: String(roomSeedName) };
+      await this._applyServerGoal();
     }
     return loaded;
   }
@@ -928,6 +1034,9 @@ export class MessageHandler {
 
   _sendConnect(gameName, { fromLoadedRules = false } = {}) {
     this._awaitingGameChoice = false;
+    // Every connect without a build passes here, its rules already decided (and loaded): a carried 'lookup'
+    // state ends (sdc-waiting-screen-3 (d)). A build set before this keeps its own pending state.
+    if (!this._serverBuild) this._publishSlotRulesPending();
     // The player picking this very game makes a refusal their answer to see.
     this._connectGameFromLoadedRules = fromLoadedRules && gameName !== this.chosenGame;
     // Store the game name for this client
@@ -1084,6 +1193,7 @@ export class MessageHandler {
     // commands in order). `game:connected` above comes BEFORE the reset, so a module that must re-apply something
     // the reset wiped (the Seedling glue's game-state events) listens here instead.
     this.eventBus?.publish('client:connectedStateApplied', { slot: this.clientSlot, team: this.clientTeam });
+    this._watchServerGoalStatus(data);
 
     if (scout) {
       this._scoutAllLocations();
@@ -1102,6 +1212,18 @@ export class MessageHandler {
    */
   async _replayHeldGameChecks() {
     if (this._heldGameChecks.length === 0 || this._serverBuild) return;
+    const slotName = this._connectedSlotName();
+    const game = this.clientGameName;
+    const misfits = this._heldGameChecks.filter((held) => !heldCheckFitsSlot(held, slotName, game));
+    // One warning per reason (a seedless and a seeded check, or checks of two other slots, say so apart).
+    const reasons = new Map();
+    for (const held of misfits) {
+      const why = heldCheckSlotDropReason(held, slotName, game);
+      if (!reasons.has(why)) reasons.set(why, new Set());
+      reasons.get(why).add(held);
+    }
+    for (const [why, set] of reasons) this._dropHeldGameChecks(why, (held) => set.has(held));
+    if (this._heldGameChecks.length === 0) return;
     const held = this._heldGameChecks;
     this._heldGameChecks = [];
     this._printToConsole(
@@ -1112,6 +1234,11 @@ export class MessageHandler {
     for (const { eventData, eventName } of held) {
       await handleUserLocationCheckForClient(eventData, eventName);
     }
+  }
+
+  /** The logged-in slot's name: the server's (slot_info) when known, else the name the Connect carried. */
+  _connectedSlotName() {
+    return this.slotInfo?.[String(this.clientSlot)]?.name ?? this.clientSlotName;
   }
 
   /** Drop held game checks (those `which` selects), saying so: they were made but are never sent. */
@@ -1401,6 +1528,8 @@ export class MessageHandler {
     this.slotInfo = data.slot_info || {};
     this.missingLocationIds = data.missing_locations || [];
     this.checkedLocationIds = data.checked_locations || [];
+    // Logged in, but game:connected waits for the rules: the Console's status line says so (sdc-waiting-screen-2 (b)).
+    this.eventBus?.publish('client:slotLoggedIn', { slot: this.clientSlot, team: this.clientTeam, game: build.game ?? null });
     let message;
     if (build.mode !== 'overlay') {
       message = `Logged in; building ${build.game} rules from the server's data…`;
@@ -1465,6 +1594,7 @@ export class MessageHandler {
           this._upstreamGoal = {
             goal: addonGoal, doc: rules, slot: String(data.slot), seedName: this.roomInfo?.seed_name ?? null,
           };
+          await this._applyServerGoal();
         }
         if (build.mode === 'overlay') {
           this._printToConsole(
@@ -1473,7 +1603,7 @@ export class MessageHandler {
                 ? `(from the host's ${UPSTREAM_RULES_ADDON_NAME}) `
                 : '') +
               "with the server's placements " +
-              `(${this.getScoutedLocations().length} locations, room seed ${this.roomInfo?.seed_name ?? 'unknown'}).`,
+              `(${this.getScoutedLocations().length} locations, ${roomSeedPhrase(this.roomInfo?.seed_name, 'room seed')}).`,
             'success'
           );
         } else {
@@ -1511,7 +1641,7 @@ export class MessageHandler {
         'error'
       );
     }
-    this._serverBuild = null;
+    this._setServerBuild(null);
     if (this.dataPackage) initializeMappingsFromDataPackage(this.dataPackage, build.game);
     await this._handleConnected(data, { scout: false });
     for (const command of build.held) this.processMessage(command);
@@ -1624,6 +1754,10 @@ export class MessageHandler {
 
   /** A Retrieved packet: the answer to _requestServerItemGroups, when it names our key. */
   _handleRetrieved(data) {
+    const status = this._serverGoalStatus;
+    if (status && Object.prototype.hasOwnProperty.call(data?.keys || {}, status.key)) {
+      this._onServerClientStatus(status, data.keys[status.key]);
+    }
     const groups = this._serverBuild?.groups;
     if (!groups?.pending || !Object.prototype.hasOwnProperty.call(data?.keys || {}, groups.key)) return;
     const raw = data.keys[groups.key];
@@ -1671,11 +1805,48 @@ export class MessageHandler {
     this._printToConsole(message, 'warning');
   }
 
-  _cancelServerBuild() {
-    if (!this._serverBuild) return;
-    clearTimeout(this._serverBuild.timer);
-    clearTimeout(this._serverBuild.groups?.timer);
-    this._serverBuild = null;
+  /**
+   * End the build in progress. `carry`: a lookup for this slot's rules follows at once (a socket opening, a
+   * RoomInfo, the InvalidGame retry), so a pending state is not cleared but becomes 'lookup' ("the client is
+   * looking for them") until the lookup ends: a new build replaces it, and _sendConnect, the game choice,
+   * a disconnect or a failed lookup clear it (sdc-waiting-screen-3 (d)). Without `carry` (a disconnect) the
+   * state is cleared, a carried one included.
+   */
+  _cancelServerBuild({ carry = false } = {}) {
+    const build = this._serverBuild;
+    if (build) {
+      clearTimeout(build.timer);
+      clearTimeout(build.groups?.timer);
+      this._serverBuild = null;
+    }
+    if (carry && getSlotRulesPending()) {
+      setSlotRulesPending({ game: null, kind: 'lookup' });
+      this.eventBus?.publish('client:slotRulesPending', { ...getSlotRulesPending() });
+    } else {
+      this._publishSlotRulesPending();
+    }
+  }
+
+  /**
+   * Every change of `_serverBuild` goes through here, so the panels' waiting state follows it
+   * (commonUI/rulesPendingNotice.js, sdc-waiting-screen): set while this slot's rules are pending, cleared with it.
+   */
+  _setServerBuild(build) {
+    this._serverBuild = build;
+    this._publishSlotRulesPending();
+  }
+
+  /** Publish the pending state (builder / overlay / wait), or its clear when it was set. */
+  _publishSlotRulesPending() {
+    const build = this._serverBuild;
+    if (build) {
+      const kind = build.waiting ? 'wait' : build.mode === 'overlay' ? 'overlay' : 'builder';
+      setSlotRulesPending({ game: build.game ?? null, kind });
+      this.eventBus?.publish('client:slotRulesPending', { ...getSlotRulesPending() });
+    } else if (getSlotRulesPending()) {
+      setSlotRulesPending(null);
+      this.eventBus?.publish('client:slotRulesPendingCleared', {});
+    }
   }
 
   _resetScouts() {
@@ -1778,12 +1949,15 @@ export class MessageHandler {
     if (!connection.isConnected?.()) return false;
     this._invalidGameRetried = true;
     this._connectGameFromLoadedRules = false;
-    this._cancelServerBuild();
+    this._cancelServerBuild({ carry: true });
     this._printToConsole(
       `The server says ${this.clientSlotName} does not play ${this.clientGameName}, so the loaded rules are another slot's; looking for this slot's rules…`,
       'info'
     );
-    this._connectWithoutRules(this.roomInfo || {}, roomGamesOf(this.roomInfo), ++this._roomInfoSeq);
+    const seq = ++this._roomInfoSeq;
+    this._settleLookupOnFailure(
+      this._connectWithoutRules(this.roomInfo || {}, roomGamesOf(this.roomInfo), seq), seq
+    )?.catch?.((e) => log('error', "[MessageHandler] Looking for this slot's rules failed:", e));
     return true;
   }
 
@@ -1949,6 +2123,65 @@ export class MessageHandler {
     if (String(this.clientSlot) !== record.slot) return null;
     if (!record.seedName || !isSameSeed(record.seedName, this.roomInfo?.seed_name)) return null;
     return record;
+  }
+
+  /**
+   * Ask the server for this connection's own slot's client status, and watch it (sdc-multiclient-stall). The
+   * answer is the server's: only CLIENT_GOAL for this team and slot, on this connection, marks a derived goal.
+   */
+  _watchServerGoalStatus(connected) {
+    const team = connected?.team;
+    const slot = connected?.slot;
+    if (!Number.isInteger(team) || !Number.isInteger(slot)) return;
+    const key = clientStatusKey(team, slot);
+    this._serverGoalStatus = {
+      key, team, slot, seq: this._connectionSeq, seedName: this.roomInfo?.seed_name ?? null, goaled: false,
+    };
+    try {
+      connection.send([{ cmd: 'Get', keys: [key] }, { cmd: 'SetNotify', keys: [key] }]);
+    } catch (e) {
+      log('warn', `[MessageHandler] Could not ask for ${key}: ${e.message}`);
+    }
+  }
+
+  /** A Retrieved / SetReply value for the watched status key. */
+  async _onServerClientStatus(status, value) {
+    if (this._serverGoalStatus !== status || status.seq !== this._connectionSeq) return;
+    if (value !== Config.CLIENT_STATUS.CLIENT_GOAL || status.goaled) return;
+    status.goaled = true;
+    // The server already holds the goal: nothing re-reports it, and what it releases next is not a logic bug.
+    this._goalReported = true;
+    this._slotReleased = true;
+    await this._applyServerGoal();
+  }
+
+  /**
+   * When the server says THIS connection's slot has goaled and this connection holds a derived goal for it,
+   * mark the goal location checked LOCALLY, with its item (the server never delivers an ID-less item), the way
+   * a server-confirmed check is applied (stateManager.checkLocation, forced). Nothing is sent.
+   * @returns {Promise<boolean>} whether it was marked now
+   */
+  async _applyServerGoal() {
+    const status = this._serverGoalStatus;
+    if (!status?.goaled || status.seq !== this._connectionSeq) return false;
+    if (String(this.clientSlot) !== String(status.slot) || String(this.clientTeam) !== String(status.team)) return false;
+    if (!isSameSeed(status.seedName, this.roomInfo?.seed_name)) return false;
+    const record = this._upstreamGoal;
+    if (!record || this._upstreamGoalFor(record.goal.location) !== record) return false;
+    if (record.slot !== String(status.slot)) return false;
+    const name = record.goal.location;
+    if (this._goalStatus(name) === 'checked') return false;
+    const stateManager = await this._getStateManager();
+    if (!stateManager?.checkLocation) return false;
+    try {
+      await stateManager.checkLocation(name, true, true);
+    } catch (e) {
+      log('warn', `[MessageHandler] Could not mark the goal the server reports: ${e.message}`);
+      return false;
+    }
+    log('info', `[MessageHandler] The server says this slot has goaled: "${name}" marked checked locally.`);
+    this._printToConsole(`The server reports this slot's goal as done: "${name}" is checked.`, 'info');
+    return true;
   }
 
   _goalStatus(name) {
@@ -2190,7 +2423,7 @@ export class MessageHandler {
           if (name && name !== `Location ${id}`) {
             // Verify the name exists in the stateManager's static data
             // The DataPackage may use different names than the rules JSON
-            // (e.g., "Introductions" vs "Quest: Introductions" in Stardew Valley)
+            // (a world may prefix or rename a location in one of the two)
             const sd = stateManager.getStaticData ? stateManager.getStaticData() : null;
             if (sd && sd.locations && sd.locations instanceof Map && !sd.locations.has(name)) {
               // Name from DataPackage doesn't match rules JSON - try to find by ID
@@ -2259,7 +2492,7 @@ export class MessageHandler {
               };
 
               // Generate sphere logs for debugging
-              const playerId = snapshotBefore?.player?.id || '1';
+              const playerId = this._loadedSlotId(snapshotBefore);
               const sphereLogOptions = {
                 locationName: name,
                 playerId,
@@ -2684,7 +2917,17 @@ Location was force-checked to maintain server sync.`;
 
   /** A game's check while this slot's rules are pending: held for _replayHeldGameChecks. */
   _holdGameCheck(eventData, eventName) {
-    this._heldGameChecks.push({ eventData, eventName, seedName: this.roomInfo?.seed_name ?? null });
+    this._heldGameChecks.push({
+      eventData,
+      eventName,
+      seedName: this.roomInfo?.seed_name ?? null,
+      // A seedless server's room is these (isHeldCheckRoom); the slot and game are checked at the replay
+      // for every room (heldCheckFitsSlot). The server's name for the slot once logged in, else the typed one.
+      serverAddress: connection.serverAddress ?? null,
+      slotName: (this.clientSlot !== null && this.clientSlot !== undefined ? this._connectedSlotName() : this.clientSlotName) ??
+        null,
+      game: this._serverBuild?.game ?? this.clientGameName ?? null,
+    });
     log('info', `[MessageHandler] Holding the game's check "${eventData.locationName}" until the rules load.`);
     this._printToConsole(
       `Holding "${eventData.locationName}" (made by the game) until this room's ${this._serverBuild?.game ?? ''} ` +

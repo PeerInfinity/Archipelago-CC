@@ -190,10 +190,12 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         // ⛓ tile-rules-automation-r-a5: + L40's r4c4 and r26c13 (its wand locks split L40; every L40 region stays weapon-gated here).
         const SPHERE53_WEAPON_GATED = ['level_39__r0c9', 'level_39__r2c11', 'level_40__r0c53', 'level_40__r23c29', 'level_40__r26c13',
             'level_40__r32c36', 'level_40__r36c35', 'level_40__r48c54', 'level_40__r4c4', 'level_43__r13c7', 'level_43__r3c8', 'level_43__r8c7'];
+        // ⛓ rules-ap-chest-solid: - level_63__r5c14 and (below) level_80__r8c1, the AP chests' own one-tile sub-regions (each chest cell
+        //   is a one-sided crossing now, its location bound beside the open side); nothing else moves.
         const SPHERE56_WEAPON_GATED = ['level_50', 'level_51__r14c6', 'level_51__r2c6', 'level_51__r3c10', 'level_51__r3c4', 'level_52__r0c7',
             'level_52__r2c2', 'level_52__r5c10', 'level_53__r14c9', 'level_53__r2c2', 'level_53__r9c10', 'level_54__r10c5', 'level_54__r13c9',
             'level_54__r16c8', 'level_54__r18c15', 'level_54__r18c19', 'level_54__r19c13', 'level_54__r1c8', 'level_54__r27c8', 'level_54__r8c11',
-            'level_55', 'level_56', 'level_61__r13c12', 'level_63__r10c2', 'level_63__r5c14', 'level_63__r6c15', 'level_63__r6c9',
+            'level_55', 'level_56', 'level_61__r13c12', 'level_63__r10c2', 'level_63__r6c15', 'level_63__r6c9',
             'level_93__r10c7', 'level_93__r5c7'];
         const SPHERE8_WEAPON_GATED = ['level_41__r4c15', 'level_41__r4c3', 'level_41__r7c15', 'level_42', 'level_57', 'level_58__r1c2',
             'level_58__r1c4', 'level_58__r2c1', 'level_58__r2c5', 'level_58__r3c3', 'level_58__r4c1', 'level_58__r6c5', 'level_65__r0c2',
@@ -207,16 +209,21 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             'level_73__r4c4', 'level_73__r5c7', 'level_73__r8c2', 'level_74__r1c7', 'level_74__r2c11', 'level_74__r2c2',
             'level_74__r8c18', 'level_75__r0c4', 'level_75__r10c4', 'level_75__r10c6', 'level_75__r11c3', 'level_75__r11c5',
             'level_75__r13c3', 'level_75__r3c3', 'level_75__r8c4', 'level_75__r8c6', 'level_80__r0c2', 'level_80__r6c5',
-            'level_80__r8c1'];
+            // ⛓ rules-ap-chest-solid (re-merged by rules-remerge-chest): L80's r8c1 (the chest's one-tile sub-region) goes
+            // ⛓ rules-k-exempt-fix: K charges the step off an exempt cell into a leash, so the doorways split off (none freed)
+            'level_72__r16c0', 'level_72__r2c10', 'level_73__r1c6', 'level_73__r2c3', 'level_73__r2c5', 'level_74__r8c1', 'level_75__r2c5'];
         // ⛓ rules-lavatrap-neck: rule T splits L77 (level_77 -> r2c0 / r12c6 / r15c6) and L78 (+ r1c10, r3c1, r3c9, r4c4, r5c6,
         //   r6c9) at their lava traps' sealing discs; every new sub-region stays behind the same weapon gate (+8, none freed).
         // ⛓ rules-k-pursuit-resume: rule K re-cuts L78 (- r3c1, r4c4; + r3c12, r4c2, r5c12, r6c11, r8c8, r8c10) and L80's L79
         //   half (- r12c3; + r9c5, r12c4, r13c3 and the trap (2,14)'s own tile r14c2); none freed.
         const SPHERE910_WEAPON_GATED = ['level_76', 'level_77__r12c6', 'level_77__r15c6', 'level_77__r2c0', 'level_78__r0c16',
-            'level_78__r0c2', 'level_78__r1c10', 'level_78__r3c12', 'level_78__r3c9', 'level_78__r4c2', 'level_78__r5c12',
+            'level_78__r0c2', 'level_78__r3c12', // ⛓ tile-pixel-pull-disc: the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions)
+            'level_78__r3c9', 'level_78__r4c2', 'level_78__r5c12',
             'level_78__r5c6', 'level_78__r6c11', 'level_78__r6c9', 'level_78__r8c10', 'level_78__r8c8', 'level_79__r0c4',
             'level_79__r8c4', 'level_80__r12c4', 'level_80__r13c3', 'level_80__r14c2', 'level_80__r16c1', 'level_80__r8c4',
-            'level_80__r9c5'];
+            'level_80__r9c5',
+            // ⛓ rules-k-exempt-fix: L77's L78 doorway (r18c6) splits off r15c6 (none freed)
+            'level_77__r18c6'];
         // ⛓ rules-k-pursuit-resume: rule K cuts L99's lower floor at its lavarunners' leashes (+ r6c12, r7c5 the L98 stairs, r8c10).
         const SPHERE102_WEAPON_GATED = ['level_100__r2c3', 'level_100__r4c10', 'level_101__r0c6', 'level_101__r4c2',
             'level_101__r4c9', 'level_102__r5c3', 'level_102__r5c9', 'level_103', 'level_104', 'level_105', 'level_106', 'level_82',

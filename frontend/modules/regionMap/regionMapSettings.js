@@ -10,6 +10,7 @@
  * (no repaint, no rebuild).
  */
 import { REGION_MAP_CLICK_ACTIONS_KEY, regionMapClickActionsSchemaEntry } from './regionMapClickActions.js';
+import { SHOW_SOLVER_ROUTES_SCHEMA } from './solverRouteConsumer.js';
 
 export const REGION_MAP_SETTINGS_SCHEMA = Object.freeze({
     type: 'object',
@@ -32,6 +33,8 @@ export const REGION_MAP_SETTINGS_SCHEMA = Object.freeze({
             label: 'Discovery mode: show undiscovered regions next to discovered ones as fog (off = hide them)',
         },
         minSquarePx: { type: 'number', default: 6, label: 'Smallest on-screen location square (px)' },
+        // ⛓ SOLVER ROUTES (slice region-tiles-solver-path): the solver's route on each room's tile (solverRouteConsumer.js).
+        showSolverRoutes: { ...SHOW_SOLVER_ROUTES_SCHEMA },
         // ⛓ What a click runs (CA-S3): the "On click" strip's settings; the first run copies the Region Graph's.
         clickActions: regionMapClickActionsSchemaEntry(),
     },

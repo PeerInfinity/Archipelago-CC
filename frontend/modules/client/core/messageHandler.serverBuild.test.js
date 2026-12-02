@@ -10,6 +10,7 @@
  * packets against the rules already loaded.
  */
 
+import { getSlotRulesPending, setSlotRulesPending } from '../../commonUI/rulesPendingNotice.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { answerGets } from './fixtures/answerGets.js';
 import { readFileSync } from 'node:fs';
@@ -144,6 +145,9 @@ const flush = async (n = 5) => {
 };
 const sent = (cmd) =>
   connectionMock.send.mock.calls.flatMap(([packets]) => packets).filter((packet) => packet?.cmd === cmd);
+// The item-groups Get (the build's): the client-status watch's Get at every Connected
+// (messageHandler.serverGoalStatus.test.js) is not one.
+const groupGets = () => sent('Get').filter((f) => !f.keys.every((k) => k.startsWith('_read_client_status_')));
 const consoleLines = (bus) =>
   bus.published.filter((p) => p.event === 'ui:printToConsole').map((p) => p.data.message);
 
@@ -300,7 +304,7 @@ describe('MessageHandler: rules built from server data', () => {
     expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData', 'applyRuntimeStateData']);
     expect(sent('LocationScouts')).toHaveLength(1);
     // The rules loaded before Connect: no groups are asked for (static data is never patched after load).
-    expect(sent('Get')).toEqual([]);
+    expect(groupGets()).toEqual([]);
     // LocationInfo is only recorded: no build, no second scout, no load
     handler.processMessage(LOCATION_INFO);
     await flush(10);
@@ -332,7 +336,7 @@ describe('MessageHandler: rules built from server data', () => {
       key === GROUPS_KEY ? { Everything: statements, Statements: statements, Odd: odd } : null
     );
     await connectAndLogIn();
-    expect(sent('Get')).toEqual([{ cmd: 'Get', keys: [GROUPS_KEY] }]);
+    expect(groupGets()).toEqual([{ cmd: 'Get', keys: [GROUPS_KEY] }]);
     handler.processMessage(LOCATION_INFO);
     await flush(10);
 
@@ -420,6 +424,64 @@ describe('MessageHandler: rules built from server data', () => {
     handler.processMessage(connected());
     bus.publish('connection:close');
     expect(handler._serverBuild).toBe(null);
+  });
+
+  // sdc-waiting-screen item 1: the panels' waiting flag follows the build (commonUI/rulesPendingNotice.js).
+  describe("the panels' waiting flag (sdc-waiting-screen)", () => {
+    const events = () => bus.published.map((p) => p.event).filter((e) => e.startsWith('client:slotRulesPending'));
+    afterEach(() => setSlotRulesPending(null));
+
+    it('a builder build: set (kind builder) at RoomInfo; cleared only AFTER the built rules loaded', async () => {
+      handler.processMessage({ cmd: 'RoomInfo', games: ['Archipelago', 'Metamath'], seed_name: SEED, version: { major: 0, minor: 6, build: 8 } });
+      await flush();
+      expect(getSlotRulesPending()).toEqual({ game: 'Metamath', kind: 'builder' });
+      expect(bus.published.find((p) => p.event === 'client:slotRulesPending').data).toEqual({ game: 'Metamath', kind: 'builder' });
+      handler.processMessage({ cmd: 'DataPackage', data: DATA_PACKAGE });
+      await flush();
+      handler.processMessage(connected());
+      handler.processMessage(RECEIVED_ITEMS);
+      await flush();
+      expect(getSlotRulesPending()).not.toBe(null);
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPendingCleared']);
+      const order = bus.published.map((p) => p.event);
+      expect(order.indexOf('client:slotRulesPendingCleared')).toBeGreaterThan(order.indexOf('stateManager:rulesLoaded'));
+    });
+
+    it('a failed build clears it (the client stays connected with the rules loaded)', async () => {
+      await connectAndLogIn({ theorem: '2p2e4' }); // no proof_structure
+      expect(getSlotRulesPending()).not.toBe(null);
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events().at(-1)).toBe('client:slotRulesPendingCleared');
+    });
+
+    it('a disconnect (the cancel) clears it', async () => {
+      handler.processMessage({ cmd: 'RoomInfo', games: ['Metamath'], seed_name: SEED });
+      await flush();
+      handler.processMessage(connected());
+      expect(getSlotRulesPending()).not.toBe(null);
+      bus.publish('connection:close');
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPendingCleared']);
+    });
+
+    // sdc-waiting-screen-3 (d): a socket reopen is followed at once by a RoomInfo, so it carries the state as
+    // 'lookup' (was: cleared it). With nothing pending it does nothing.
+    it('a socket reopen (connection:open, the reconnect) carries it as lookup; with nothing pending, no event', async () => {
+      handler.processMessage({ cmd: 'RoomInfo', games: ['Metamath'], seed_name: SEED });
+      await flush();
+      bus.publish('connection:open');
+      expect(getSlotRulesPending()).toEqual({ game: null, kind: 'lookup' });
+      bus.publish('connection:close');
+      expect(getSlotRulesPending()).toBe(null);
+      bus.publish('connection:open');
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPending', 'client:slotRulesPendingCleared']);
+    });
   });
 });
 
@@ -583,7 +645,7 @@ describe('MessageHandler: DepGraph rules built from server data', () => {
     expect(buildSelectedPlayerInfo(load)).toEqual({ playerId: '2', playerName: 'DG' });
     expect(Object.keys(load.jsonData.regions)).toEqual(['2']);
     // The groups asked for are the SLOT's game's, and land under the slot (never player 1).
-    expect(sent('Get')).toEqual([{ cmd: 'Get', keys: ['_read_item_name_groups_DepGraph'] }]);
+    expect(groupGets()).toEqual([{ cmd: 'Get', keys: ['_read_item_name_groups_DepGraph'] }]);
     expect(Object.keys(load.jsonData.item_groups)).toEqual(['2']);
     expect(load.jsonData.item_groups['2']).toEqual(Object.keys(SERVER_DG).sort());
     expect(load.jsonData.items['2']['Node 1'].groups).toContain('Slot2Only');

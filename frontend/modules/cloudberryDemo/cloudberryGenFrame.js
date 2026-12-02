@@ -4,8 +4,9 @@
  * `generate` (`cloudberryGeneration.js` generator shape).
  *
  * The page is created on the first generation only (the game is ~26 MB; most worlds
- * have no Cloudberry region), from the site the panel uses (`siteUrl()`: the module
- * setting, the local copy, or /cloudberry-kingdom-wasm/), with `?embed=1` — no
+ * have no Cloudberry region), from the build the panel plays (`siteUrl()`: buildController.requireSite —
+ * the stored build, or a URL/path the user chose; with none it throws "No Cloudberry build loaded…" in
+ * words, which the generation reports as the zone's failure), with `?embed=1` — no
  * attract mode, no menus, and `window.cloudberry.generateText` +
  * `__cloudberryEmbed.canonicalDocText` (the document hash the page checks at
  * configure). Nothing is injected into it: it is not the panel's game page.
@@ -25,11 +26,13 @@ function hex(buffer) {
 
 /**
  * @param {object} opts
- * @param {() => Promise<string>} opts.siteUrl  the site base (absolute, ending in '/')
+ * @param {() => Promise<string>} opts.siteUrl  the site base (absolute, ending in '/'); throws when no build is loaded
+ * @param {() => Promise<string>} [opts.buildId] the build id (a stored build's play/ folder is served only to
+ *                                               its own pages, so the app page cannot fetch its build-info.json)
  * @param {string} [opts.packsUrl]               the art library base the page reads
  * @param {(msg: string) => void} [opts.log]
  */
-export function createFrameGenerator({ siteUrl, packsUrl = '', log = () => {} }) {
+export function createFrameGenerator({ siteUrl, buildId = null, packsUrl = '', log = () => {} }) {
     let frame = null;
     let ready = null;
     let idleTimer = null;
@@ -51,8 +54,8 @@ export function createFrameGenerator({ siteUrl, packsUrl = '', log = () => {} })
     async function open() {
         const base = await siteUrl();
         try {
-            const info = await fetch(`${base}build-info.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null));
-            build = info?.build ?? '';
+            build = buildId ? await buildId()
+                : ((await fetch(`${base}build-info.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)))?.build ?? '');
         } catch { build = ''; }
         const q = new URLSearchParams({ embed: '1', ...(packsUrl ? { packs: packsUrl } : {}) });
         frame = document.createElement('iframe');

@@ -72,7 +72,7 @@ import SEEDLING_STARTER_ATLAS_DOC from './atlases/seedling.json' with { type: 'j
 import SEEDLING_PLAYTHROUGH_ATLAS_DOC from './atlases/seedling-playthrough.json' with { type: 'json' };
 import { atlasIndexPath, atlasPathInIndex } from './mapDocumentPath.js';
 import {
-    drawSeedlingCompositeRegion, seedlingDisplayRegionOf, seedlingLayoutGraph, seedlingLocationTiles,
+    drawSeedlingCompositeRegion, drawSeedlingSolverRoute, SEEDLING_SOLVER_ROUTES, seedlingDisplayRegionOf, seedlingLayoutGraph, seedlingLocationTiles,
     seedlingRegionExtent, seedlingRemoteLocationTiles,
 } from './seedlingCompositeMap.js';
 
@@ -866,6 +866,9 @@ export const substrateRegistryEntry = Object.freeze({
      */
     compositeMap: Object.freeze({
         drawRegion: drawSeedlingCompositeRegion,
+        // ⛓ SOLVER ROUTES (slice region-tiles-solver-path) — the solver's route over the art, same transform (seedlingSolveRoutes.js)
+        drawRoute: drawSeedlingSolverRoute,
+        solverRoutes: SEEDLING_SOLVER_ROUTES,
         artwork: true,
         locationTiles: (region, ctx = {}) => seedlingLocationTiles(region, { ...ctx, atlases: { ...KNOWN_ATLASES, ...(ctx.atlases ?? {}) } }),
         displayRegionOf: seedlingDisplayRegionOf,

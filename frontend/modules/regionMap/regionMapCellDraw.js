@@ -24,7 +24,7 @@
  *             them, and the array each drawn square is pushed onto (its hit-test record, `squareAt`)
  */
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { COLORS, compositeMapPainterFor, drawGenericRegion } from '../procgenCore/compositeMapRenderer.js';
+import { COLORS, compositeMapIdOf, compositeMapPainterFor, drawGenericRegion } from '../procgenCore/compositeMapRenderer.js';
 import { worldToScreen } from '../procgenCore/mapCamera.js';
 import { LABEL_MIN_CELL_PX, SQUARE_COLORS, frameSquares, labelFontPx, squareColorKey } from './regionMapOverlay.js';
 
@@ -79,6 +79,52 @@ export function drawCellArt(ctx, { frame: f, cell, camera: cam, vp, dpr, source,
     ctx.strokeStyle = COLORS.cellBorder;
     ctx.lineWidth = 1;
     ctx.strokeRect(c.x + 0.5, c.y + 0.5, f.cell.w * cam.zoom - 1, f.cell.h * cam.zoom - 1);
+}
+
+/**
+ * ⛓ SOLVER ROUTES (slice `region-tiles-solver-path`) — the substrate's solver route over a cell's art
+ * (`compositeMap.drawRoute(ctx, region, geom)`; Seedling: `seedlingCompositeMap.js`), through EXACTLY the transform
+ * `drawCellArt` paints the art with, so a route tile lands on its art tile. A painter without `drawRoute` draws nothing.
+ * Returns what the painter said it drew (`'final' | 'live'`), or null.
+ */
+export function drawCellRoute(ctx, { frame: f, cell, camera: cam, vp, dpr, source, registry = substrateRegistry, warnTag = 'regionMap' }) {
+    if (!cell?.region) return null;
+    const draw = compositeMapEntryOf(cell.region, registry)?.drawRoute;
+    if (typeof draw !== 'function') return null;
+    const s = worldToScreen(cam, vp, f.x, f.y);
+    const k = (f.tilePx * cam.zoom) / BAKE_TILE_PX;
+    ctx.save();
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * s.x, dpr * s.y);
+    let drew = null;
+    try {
+        drew = draw(ctx, cell.region, {
+            offX: 0, offY: 0, regionSize: { width: f.ext.w, height: f.ext.h }, tilePx: BAKE_TILE_PX, colors: COLORS,
+            source, screenPx: k,
+        }) ?? null;
+    } catch (e) {
+        console.warn(`${warnTag}: a route painter threw`, f.key, e);
+    }
+    ctx.restore();
+    return drew;
+}
+
+/** The substrate entry's `compositeMap` for a region (the id `compositeMapPainterFor` resolves by), or null. */
+function compositeMapEntryOf(region, registry) {
+    const id = compositeMapIdOf(region);
+    return id ? registry?.get?.(id)?.compositeMap ?? null : null;
+}
+
+/**
+ * ⛓ SOLVER ROUTES — every distinct `compositeMap.solverRoutes` the registry declares (`{want(owner), event}`): what a
+ * map panel wants while its "Show solver routes on tiles" toggle is on, and the events it redraws on.
+ */
+export function solverRouteSources(registry = substrateRegistry) {
+    const out = [];
+    for (const entry of registry?.getAll?.() ?? []) {
+        const r = entry?.compositeMap?.solverRoutes;
+        if (r && typeof r.want === 'function' && !out.includes(r)) out.push(r);
+    }
+    return out;
 }
 
 /** An undiscovered region shown as a placeholder: a fog box with a '?' once it is wide enough. */

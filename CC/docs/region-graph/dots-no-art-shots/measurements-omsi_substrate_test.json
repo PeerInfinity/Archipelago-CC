@@ -1,0 +1,42 @@
+{
+  "shots": {
+    "omsi_substrate_test-before": {
+      "nodes": 4,
+      "merged": 0,
+      "view": "merged",
+      "look": "map",
+      "select": "map",
+      "mapCanvas": true,
+      "cellsPainted": 3,
+      "mapNodes": 3,
+      "artCoverage": null,
+      "artCells": null,
+      "modelBuilds": null,
+      "hint": null,
+      "layoutPreset": "procgen-grid",
+      "drawnBoxOverlaps": 0,
+      "positionsDigest": "ad8b39fbf051f66b"
+    },
+    "omsi_substrate_test-after": {
+      "nodes": 4,
+      "merged": 0,
+      "view": "merged",
+      "look": "map",
+      "select": "map",
+      "mapCanvas": true,
+      "cellsPainted": 2,
+      "mapNodes": 2,
+      "artCoverage": "mixed",
+      "artCells": 2,
+      "modelBuilds": 1,
+      "hint": "Regions without Region Map art draw as graph nodes",
+      "layoutPreset": "procgen-grid",
+      "drawnBoxOverlaps": 0,
+      "positionsDigest": "ad8b39fbf051f66b"
+    }
+  },
+  "errors": {
+    "omsi_substrate_test-before": [],
+    "omsi_substrate_test-after": []
+  }
+}

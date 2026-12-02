@@ -96,7 +96,7 @@ describe('fidelity SPEARRECT D1 — the game witnesses', async () => {
         'spearrect-l63-block-far-edge': { t: 15, cls: 'PushableBlockSpear', game: ['112.5,96'], model: ['112,96'] },
         'spearrect-l63-block-truncated-y': { t: 16, cls: 'PushableBlockSpear', game: ['112,96'], model: ['113,96'] },
     };
-    it('every witness is recorded on p4g, the default build', () => {
+    it('every witness is recorded on p4g (the default build when recorded)', () => {
         expect(SPEARRECT_WITNESSES.map((w) => w.name)).toEqual(Object.keys(OFF_FIRST));
         for (const w of SPEARRECT_WITNESSES) expect(load(w).game.build).toBe('seedling_bot_ap_p4g');
     });

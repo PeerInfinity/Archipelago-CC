@@ -34,7 +34,8 @@
  * document has none, so a re-serialize (the APWorld editor, the round trip) places nothing.
  *
  * ⛔ NO RNG DRAW. Every choice is `hash32` (FNV-1a): the kind for slot i by `<rng state>:<region id>:kind:<i>`, the
- * cells for slot i ranked by `<rng state>:<region id>:<i>:<x>,<y>`.
+ * cells for slot i ranked by `<rng state>:<region id>:<i>:<x>,<y>`; ⛓ LEDGE-1 a `rotate` kind's first turn on a cell by
+ * `<rng state>:<region id>:<i>:<x>,<y>:turn` (its high bits, `firstTurnIndex`).
  *
  * ⛔ OUTSIDE THE ENGINE CLOSURE: it only CALLS the engine (`extractPathsAndObstacles`).
  */
@@ -42,7 +43,8 @@ import { extractPathsAndObstacles, getTile, isFloor, TILE_FLOOR } from './mazeRo
 import { computeLongestShortestPath } from './mazeGeometry.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import {
-    BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, liftTileKind, lowerTileKind, needsRealisationRefusal, occupiedWorldCells, tileKindRefusal,
+    BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, kindRotations, liftTileKind, lowerTileKind, needsRealisationRefusal,
+    occupiedWorldCells, tileKindRefusal,
 } from './mazeTileKinds.js';
 import { terrainGenerates, terrainOf } from '../packStructure/packStructure.js';
 import { engineBiomeOf, isRegionBiome, nonDefaultTileKinds, placesTileKinds, resolvedTileKinds, TILE_KINDS_KEY } from './mazeRegionBiomes.js';
@@ -308,6 +310,25 @@ export function tileKindSlotCount(free, { percent, cap, min }) {
 }
 
 /**
+ * ⛓ LEDGE-1 — the kind `d` as each set it may be placed with: `d` itself when it allows one (every kind without
+ * `rotate`, and every pass but one-way), else `{ ...d, dirs }` per allowed turning (`mazeTileKinds.kindRotations`).
+ */
+export function placedTurnings(d) {
+    const r = kindRotations(d);
+    return r.length > 1 ? r.map(({ dirs }) => ({ ...d, dirs })) : [d];
+}
+
+/**
+ * ⛓ LEDGE-1 — **THE CELL'S FIRST TURN**, an index into its `n` turnings: the HIGH bits of
+ * `hash32("<seed>:<i>:<x>,<y>:turn")`, `floor(h × n / 2³²)`. ⚠ Not `h % n`: FNV-1a's low bits are structured (along
+ * one row, `% 4` reads 2301230123103210, so neighbouring cells take correlated turns). The kind pick's `% n` has the
+ * same weakness and is left alone: changing it would re-deal every placed preset.
+ */
+export function firstTurnIndex(seed, i, x, y, n) {
+    return Math.floor((hash32(`${seed}:${i}:${x},${y}:turn`) * n) / 2 ** 32);
+}
+
+/**
  * ⛓ **PLACE THE PLAN'S KINDS ON `world`** (mutated: lowered cells, `world.tileKinds`). Returns
  * `{ slots, placed, skipped, tries }`.
  */
@@ -339,18 +360,26 @@ export function placeTileKinds(world, plan, regionId) {
         let kept = false;
         for (let j = 0; j < plan.kinds.length && !kept; j++) {
             const d = plan.kinds[(first + j) % plan.kinds.length];
+            // ⛓ LEDGE-1 — the sets this kind may be placed with (one, the kind itself, unless it says `rotate`).
+            const turnings = placedTurnings(d);
             for (const [, x, y] of ranked) {
-                stats.tries++;
-                if (!TILE_KIND_PASS_LAWS[d.pass]?.lowers) {
-                    // A walkable kind writes no tile: the law holds by construction.
-                    kept = true;
-                } else {
-                    // Each check is against the world as it now stands (a kept pillar is a wall the next baseline
-                    // sees); the law holds for each placement in turn, so it holds for all of them.
-                    base ??= tileKindLawBase(world, regionId, passes);
-                    kept = !tileKindLawRefusal(world, x, y, d, regionId, base);
-                    if (kept) base = null;
-                    else liftTileKind(world, x, y);
+                // ⛓ LEDGE-1 — each allowed turn in cyclic order from the cell's own hashed turn; the first that holds the
+                //   law is kept. A kind with one set computes no hash: its path is GEN-4's, byte for byte.
+                const t0 = turnings.length > 1 ? firstTurnIndex(seed, i, x, y, turnings.length) : 0;
+                for (let r = 0; r < turnings.length && !kept; r++) {
+                    const dd = turnings[(t0 + r) % turnings.length];
+                    stats.tries++;
+                    if (!TILE_KIND_PASS_LAWS[d.pass]?.lowers) {
+                        // A walkable kind writes no tile: the law holds by construction.
+                        kept = true;
+                    } else {
+                        // Each check is against the world as it now stands (a kept pillar is a wall the next baseline
+                        // sees); the law holds for each placement in turn, so it holds for all of them.
+                        base ??= tileKindLawBase(world, regionId, passes);
+                        kept = !tileKindLawRefusal(world, x, y, dd, regionId, base);
+                        if (kept) base = null;
+                        else liftTileKind(world, x, y);
+                    }
                 }
                 if (kept) {
                     world.tileKinds.set(`${x},${y}`, d.kind);
