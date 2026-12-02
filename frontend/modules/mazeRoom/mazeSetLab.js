@@ -78,7 +78,7 @@ import {
     exitRuleKey as seedlingExitRuleKey, locationRuleKey as seedlingLocationRuleKey,
 } from '../seedlingDemo/seedlingSetOverlay.js';
 import { roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.js';
-import { SEEDLING_ATLAS_GAME } from '../seedlingDemo/seedlingAtlasDerivation.js';
+import { SEEDLING_ATLAS_GAME, labAtlasDoor } from '../seedlingDemo/seedlingAtlasDerivation.js';
 /**
  * ⛓⛓ **THE SEEDLING LINK-SCAN BOUND IS IMPORTED, NOT RE-DERIVED.** `LINK_SCAN`
  * and `linkScanCost` are facts about the SEEDLING substrate — measured over the
@@ -1046,7 +1046,7 @@ export function drawRoomCard(canvas, cell, index) {
  * graph does not close), and this function is what says which documents the
  * press produces regardless of it.
  */
-export function worldDownloadMembers(session, parts) {
+export function worldDownloadMembers(session, parts, { validate = true } = {}) {
     const record = session.record();
     const members = [];
     const notes = [];
@@ -1055,7 +1055,8 @@ export function worldDownloadMembers(session, parts) {
     const warnings = [];
     for (const part of parts) {
         const at = { record: partRecordOf(record, part), offset: 0 };
-        const out = part.download({ record: () => at.record, ops: () => session.ops() });
+        // ⛓ B4: `validate: false` is the library DRAFT's (stamped, not validated); every press passes nothing.
+        const out = part.download({ record: () => at.record, ops: () => session.ops() }, { validate });
         const doc = out.set ?? out.library;
         overlays[part.id] = out.overlay;
         members.push({
@@ -1506,4 +1507,48 @@ export function worldPartReportRows(record, parts, deps, {
         });
     }
     return rows;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ DOCUMENT LIBRARY B4 — THE MAZE LAB'S ATLAS DOOR (its own fingerprint)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** ⛓ The id base of every atlas that leaves the maze lab's SET arm through a door: `maze-lab-<8 hex>`. */
+export const MAZE_LAB_ATLAS_BASE = 'maze-lab';
+/** ⛓ The prefix of the rooms' fingerprint in `tile_space.map_source`. */
+export const MAZE_LAB_ROOMS_SOURCE = 'maze-lab-rooms';
+
+/**
+ * ⛓ WHAT THE FINGERPRINT COVERS: the documents the rooms are in. A LIBRARY's entries (every payload: tiles,
+ * entrance, exits, items), or a WORLD's part documents (`worldRecord`'s `parts`, keyed by part id).
+ * ⛔ MEASURED (B4 Phase 0): the derived atlas does not see a maze room's tiles — the demo-maze-pack with one wall tile
+ * opened derives a BYTE-IDENTICAL atlas (`Demo Maze Pack` both times) — so an id made from the atlas alone would give
+ * two versions one fingerprint.
+ */
+export function mazeRoomsOf(record) {
+    if (record?.world) return record.parts ?? {};
+    if (Array.isArray(record?.library?.entries)) return record.library.entries;
+    throw new Error('mazeSetLab: the maze lab\'s atlas is stamped over its ROOMS, and this record holds neither a '
+        + 'region library nor a world');
+}
+
+/**
+ * ⛓⛓ **THE MAZE LAB'S DOOR**: `labAtlasDoor` (the Seedling lab's, one copy) with the maze's arguments. The mount
+ * takes its `compileRegionAtlas` (so `region_atlas[p].atlas_id` is `maze-lab-<8 hex>` at every door: rules.json, the
+ * bundle, the APWorld Editor, the library's version) and its `atlasAtDoor` (the stamped atlas the rules name: the
+ * bundle's `region-atlas` member, the door's `atlases`, the library's `atlas` member). The REPORT's own atlas stays
+ * unstamped, as on the watch page. The maze adds no slot field to the rules (B4 licence: nothing new embedded).
+ * ⛔ `stampAtlasIdentity` is INJECTED (`procgenPipeline/regionAtlasValidator.js`), never re-implemented.
+ * @param {{compileRegionAtlas: Function, stampAtlasIdentity: Function, recordOf: Function}} o
+ *   `recordOf()` → the set session's record NOW (the compile is over the current set)
+ */
+export function mazeLabAtlasDoor({ compileRegionAtlas, stampAtlasIdentity, recordOf }) {
+    if (typeof recordOf !== 'function') throw new Error('mazeSetLab: mazeLabAtlasDoor needs `recordOf`');
+    return labAtlasDoor({
+        compileRegionAtlas,
+        stampAtlasIdentity,
+        base: MAZE_LAB_ATLAS_BASE,
+        roomsSource: MAZE_LAB_ROOMS_SOURCE,
+        roomsOf: () => mazeRoomsOf(recordOf()),
+    });
 }

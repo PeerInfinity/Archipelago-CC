@@ -810,7 +810,7 @@ describe('documentLibrary — source pins', () => {
         ]);
     });
 
-    it('nothing outside the library\'s own tests, its in-app row, the Storage panel, the Seedling lab writer and the app\'s level-set door imports the library', () => {
+    it('nothing outside the library\'s own tests, its in-app row, the Storage panel, the lab writers (Seedling, maze) and the app\'s level-set door imports the library', () => {
         const users = [];
         const walk = (dir) => {
             for (const name of readdirSync(dir)) {
@@ -827,6 +827,8 @@ describe('documentLibrary — source pins', () => {
         expect(users.sort()).toEqual([
             // B5: the Flash panel's library-fill rows (over the memory backend)
             'modules/flashPanel/seedlingLibraryFill.test.js',
+            // B4: the maze lab's writer rows (over the memory backend; the writer is B3's, with the maze profile)
+            'modules/mazeRoom/mazeLibraryMembers.test.js',
             // B6: the Presets panel's "Lab sets" section rows (over the memory backend; the section itself reads through B5's front)
             'modules/presets/labSetsSection.test.js',
             'modules/procgenCore/documentLibrary.test.js',
@@ -835,11 +837,12 @@ describe('documentLibrary — source pins', () => {
             // B5: the app's door (the Flash panel's front fill + game holds), by a document-relative dynamic import
             'modules/procgenCore/levelSetLibrary.js',
             'modules/procgenCore/levelSetLibrary.test.js',
-            // B3: the Seedling lab's writer (the page imports it dynamically at the first save; the engine runs in its worker)
+            // B3/B4 (moved out of `watchLibraryEngine.js`, which now imports none of it): the lab-neutral engine (the save queue + the library) both labs' workers run
+            'modules/seedlingDemo/labLibraryEngine.js',
+            // B3: the Seedling lab's writer page
             'modules/seedlingDemo/watchLibrary.js',
             'modules/seedlingDemo/watchLibraryCore.js',
             'modules/seedlingDemo/watchLibraryCore.test.js',
-            'modules/seedlingDemo/watchLibraryEngine.js',
             // B2: the Storage panel reads it by a document-relative dynamic import (it stays out of the bundle)
             'modules/storagePanel/storagePanelUI.js',
             'modules/tests/testCases/documentLibraryTests.js',

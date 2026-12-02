@@ -32,6 +32,21 @@ import {
     openPlanOf, readRefusalOf, recentRowsOf, statusLineOf,
 } from './watchLibraryCore.js';
 
+/**
+ * ⛓ B4 — WHICH LAB THIS PAGE IS (`profile`). The writer is lab-neutral; a lab names its page, its substrate word,
+ * the banner's owner, its worker and its in-process engine. The Seedling lab's are the defaults, so `watch.html`
+ * passes nothing and writes exactly what it wrote before. One profile per page load (one lab per page), fixed by
+ * the first `createLabLibrary`.
+ */
+export const SEEDLING_LIBRARY_PROFILE = Object.freeze({
+    page: LIBRARY_PAGE,
+    owner: 'Seedling lab',
+    workerUrl: () => new URL('./watchLibraryWorker.js', import.meta.url),
+    workerName: 'seedling-lab-library',
+    engine: () => import('./watchLibraryEngine.js'),
+});
+let profile = SEEDLING_LIBRARY_PROFILE;
+
 /** Per page load (study §4): every save of this page carries it. */
 const TAB_ID = newTabId();
 let dbName = null;
@@ -44,7 +59,7 @@ export function libraryDbName() {
     });
     return dbName;
 }
-const source = () => ({ page: LIBRARY_PAGE, tab_id: TAB_ID });
+const source = () => ({ page: profile.page, tab_id: TAB_ID });
 
 /** The readout a driver reads (`window.__labLibrary`). */
 const readout = () => {
@@ -89,8 +104,7 @@ function makeTransport(schemas) {
     if (transport) return transport;
     if (typeof globalThis.Worker === 'function') {
         try {
-            const w = new globalThis.Worker(new URL('./watchLibraryWorker.js', import.meta.url),
-                { type: 'module', name: 'seedling-lab-library' });
+            const w = new globalThis.Worker(profile.workerUrl(), { type: 'module', name: profile.workerName });
             let next = 1;
             let dead = null;
             const waiting = new Map();
@@ -129,7 +143,7 @@ function makeTransport(schemas) {
             return transport;
         } catch { /* no module worker here: in-process below */ }
     }
-    const engine = import('./watchLibraryEngine.js')
+    const engine = profile.engine()
         .then((m) => m.createLibraryEngine({ dbName: libraryDbName(), schemas, source: source() }));
     transport = {
         kind: 'in-process',
@@ -171,7 +185,7 @@ async function raiseBanner(answer) {
     });
     const q = await quotaModules;
     return q.reportLibraryWriteFailure({
-        why: answer.why, owner: 'Seedling lab', database: libraryDbName(),
+        why: answer.why, owner: profile.owner, database: libraryDbName(),
     }) !== null;
 }
 
@@ -184,8 +198,10 @@ async function raiseBanner(answer) {
  * @param {Function} o.getRecord  `() => record|null` — the set session's record NOW
  * @param {object} o.statusEl   where the status sentence goes (`#editLibraryStatus`)
  * @param {object} [o.session]  `{lineageId, parent}` of the session already open
+ * @param {object} [o.profile]  B4: the lab (`SEEDLING_LIBRARY_PROFILE` by default); fixed by the first call per page
  */
-export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, session = {} }) {
+export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, session = {}, profile: lab = null }) {
+    if (lab && transport === null) profile = lab;
     const out = readout();
     const send = (msg) => makeTransport(schemas).send(msg);
     out.transport = makeTransport(schemas).kind;
@@ -377,12 +393,32 @@ async function openEntry(entry, lineageId, say, onOpen) {
             }
             overlay = o.doc;
         }
-        const ok = onOpen({ set: set.doc, overlay, lineageId: plan.lineageId, parent: plan.parent, draft: plan.draft }) !== false;
+        /**
+         * ⛓ B4 — any OTHER document member (a maze WORLD's part documents, named by their bundle kind) is read the
+         * same way, by fingerprint, and handed over beside the set. A Seedling version has none (its members are
+         * set / overlay / rules / atlas), so its Open reads exactly what it read before.
+         */
+        const others = [];
+        for (const m of entry.members ?? []) {
+            if (['set', 'overlay', 'rules', 'atlas'].includes(m.role)) continue;
+            const ref = { idKey: m.id_key ?? null, docId: m.doc_id ?? null, contentHash: m.content_hash };
+            const got = await lib.get(ref);
+            if (got.status !== 'held') {
+                out.opened = { entry_id: entry.entry_id, refused: readRefusalOf(m.role, ref, got) };
+                say(out.opened.refused, true);
+                return false;
+            }
+            others.push({ role: m.role, doc: got.doc });
+        }
+        const ok = onOpen({
+            set: set.doc, overlay, lineageId: plan.lineageId, parent: plan.parent, draft: plan.draft,
+            ...(others.length ? { others } : {}),
+        }) !== false;
         out.opened = ok
             ? { entry_id: entry.entry_id, lineage_id: plan.lineageId, parent: plan.parent, draft: plan.draft,
-                set_id: set.doc.set_id, content_hash: plan.set.contentHash }
+                set_id: plan.set.docId, content_hash: plan.set.contentHash }
             : { entry_id: entry.entry_id, refused: 'the LOAD door refused it (see the status line)' };
-        if (ok) say(`OPENED ${plan.draft ? 'DRAFT' : 'version'} ${entry.seq ?? ''} of this set from the library (${set.doc.set_id})`.replace('  ', ' '));
+        if (ok) say(`OPENED ${plan.draft ? 'DRAFT' : 'version'} ${entry.seq ?? ''} of this set from the library (${plan.set.docId})`.replace('  ', ' '));
         return ok;
     } finally {
         await backend.close();

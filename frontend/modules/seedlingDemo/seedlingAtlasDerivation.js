@@ -58,6 +58,7 @@
 import { AtlasSession, createEmptyAtlas } from '../regionMarkingTool/atlasSession.js';
 import { substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
 import { NAMED_ROOMS } from './levelSetValidator.js';
+import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
 
 /**
  * ⛓ THE THREE LINK TAGS, and why every link is ONE-WAY.
@@ -729,3 +730,88 @@ export function deriveAtlas(rooms, overlay = {}, deps = {}) {
  * and the compiler treating it as free"* — is every substrate's.
  */
 export { applyOverlayRules } from '../procgenCore/setOverlay.js';
+
+/** ⛓ How many compiled atlases the door remembers, newest kept (a report compiles one). */
+const DOOR_MEMORY = 8;
+
+/**
+ * ⛓⛓ **THE LAB ATLAS DOOR, GAME-NEUTRAL: ONE COPY FOR BOTH LABS** (document library B4, lab-maze-library-writer).
+ * ⛓ HERE, not in `watchSetIdentity.js`, because this module is already in BOTH labs' static import graphs (the maze
+ * lab's through `mazeSetLab.js`), so neither standalone boot fetches a new module for it (js-29 B4 #7).
+ * `watchSetIdentity.labSetIdentity` is this door with the Seedling lab's arguments; the maze lab (`mazeRoom/mazeSetLab.js`
+ * `mazeLabAtlasDoor`) passes its own. The rules are `watchSetIdentity.js`'s docblock (§2), for both labs:
+ *   · `stamp(atlas, options)`: a COPY with `tile_space.map_source = '<roomsSource>-<8 hex FNV-1a of roomsOf(options)>'`,
+ *     then the INJECTED `stampAtlasIdentity(copy, base)`. ⛔ The rooms are required: a derived atlas does not see a
+ *     room's tiles (measured on both labs), so an id made without them would give two sets one fingerprint.
+ *   · `compileRegionAtlas(atlas, options)`: compiles the stamped copy (so `region_atlas[p].atlas_id` and every
+ *     `atlas_ref` carry the stamped id by construction), remembers it under its id, then `afterCompile(out, stamped,
+ *     options)` may add slot fields (Seedling's `level_set`; the maze adds none).
+ *   · `atlasAtDoor(atlas, rules)`: the stamped atlas the rules were compiled from, refused by name otherwise.
+ *
+ * @param {object} o
+ * @param {Function} o.compileRegionAtlas  `procgenPipeline/regionAtlasCompiler.js`'s (injected)
+ * @param {Function} o.stampAtlasIdentity  `procgenPipeline/regionAtlasValidator.js`'s (injected)
+ * @param {string} o.base         the id base (`<base>-<8 hex>`)
+ * @param {string} o.roomsSource  the `map_source` prefix
+ * @param {Function} o.roomsOf    `(options) => rooms` — what the fingerprint covers; it throws by name when absent
+ * @param {object} [o.compileOptions]  options the door adds to every compile
+ * @param {Function} [o.compileArgs]   `(options) => options` handed to the compile (default: as given)
+ * @param {Function} [o.afterCompile]  `(out, stamped, options) => void`
+ */
+export function labAtlasDoor({
+    compileRegionAtlas, stampAtlasIdentity, base, roomsSource, roomsOf,
+    compileOptions = {}, compileArgs = (options) => options, afterCompile = null,
+} = {}) {
+    if (typeof compileRegionAtlas !== 'function' || typeof stampAtlasIdentity !== 'function') {
+        throw new Error('watchSetIdentity: labSetIdentity needs `compileRegionAtlas` and '
+            + '`stampAtlasIdentity` injected. Both live in `procgenPipeline/`, and this module '
+            + 'names no pipeline dependency of its own');
+    }
+    if (typeof base !== 'string' || !base || typeof roomsSource !== 'string' || !roomsSource
+        || typeof roomsOf !== 'function') {
+        throw new Error('watchSetIdentity: labAtlasDoor needs a `base`, a `roomsSource` and a `roomsOf`');
+    }
+    const stamp = (atlas, options) => {
+        const rooms = roomsOf(options);
+        const copy = structuredClone(atlas);
+        copy.tile_space = {
+            ...(copy.tile_space ?? {}),
+            map_source: `${roomsSource}-${fnv1a32(stableStringify(rooms))}`,
+        };
+        return stampAtlasIdentity(copy, base);
+    };
+    const made = new Map();
+    const remember = (stamped) => {
+        made.delete(stamped.atlas_id);
+        made.set(stamped.atlas_id, stamped);
+        while (made.size > DOOR_MEMORY) made.delete(made.keys().next().value);
+    };
+    const sameRegions = (a, b) => stableStringify(a?.regions ?? null) === stableStringify(b?.regions ?? null);
+    return Object.freeze({
+        stamp,
+        compileRegionAtlas: (atlas, options = {}) => {
+            const stamped = stamp(atlas, options);
+            const out = compileRegionAtlas(stamped, { ...compileArgs(options), ...compileOptions });
+            remember(stamped);
+            afterCompile?.(out, stamped, options);
+            return out;
+        },
+        atlasAtDoor: (atlas, rules) => {
+            const refs = Object.values(rules?.region_atlas ?? {});
+            if (refs.length !== 1 || typeof refs[0]?.atlas_id !== 'string') {
+                throw new Error(`the rules name ${refs.length} region atlas(es), not one, so the `
+                    + 'bundle cannot say which atlas they were compiled from');
+            }
+            const hit = made.get(refs[0].atlas_id);
+            if (!hit) {
+                throw new Error(`no compile on this page made the atlas the rules name `
+                    + `(\`${refs[0].atlas_id}\`); press REPORT and bundle again`);
+            }
+            if (!sameRegions(hit, atlas)) {
+                throw new Error(`the atlas \`${refs[0].atlas_id}\` the rules were compiled from `
+                    + 'does not match the report\'s atlas; press REPORT and bundle again');
+            }
+            return structuredClone(hit);
+        },
+    });
+}
