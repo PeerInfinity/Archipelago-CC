@@ -36,7 +36,8 @@ import {
  * ⛓ B4 — WHICH LAB THIS PAGE IS (`profile`). The writer is lab-neutral; a lab names its page, its substrate word,
  * the banner's owner, its worker and its in-process engine. The Seedling lab's are the defaults, so `watch.html`
  * passes nothing and writes exactly what it wrote before. One profile per page load (one lab per page), fixed by
- * the first `createLabLibrary`.
+ * the first `createLabLibrary`. `banner` (optional): `() => Promise<[storageQuota module, quotaNotice module]>`,
+ * the app's storage banner, which the PAGE names (`watchViewer.js` passes it; the maze lab has none).
  */
 export const SEEDLING_LIBRARY_PROFILE = Object.freeze({
     page: LIBRARY_PAGE,
@@ -171,10 +172,11 @@ async function reportFailure(answer) {
     }
 }
 async function raiseBanner(answer) {
-    quotaModules ??= Promise.all([
-        import('../../app/core/storageQuota.js'),
-        import('../storagePanel/quotaNotice.js'),
-    ]).then(([q, n]) => {
+    // ⛔ B4: the banner's modules are the PAGE's to name (`profile.banner`), never this writer's: a literal import of
+    // `frontend/app/` here would sit in the import graph of every lab that loads the writer, and the maze lab's gate
+    // holds that graph to ZERO app modules (`check-maze-lab.mjs`). No banner → the status line alone says it.
+    if (typeof profile.banner !== 'function') throw new Error('this lab shows no storage banner');
+    quotaModules ??= profile.banner().then(([q, n]) => {
         q.onStorageWriteFailure((notice) => n.showQuotaNotice(notice, {
             onOpen: () => {
                 const el = globalThis.document?.getElementById('editLibraryStatus');
