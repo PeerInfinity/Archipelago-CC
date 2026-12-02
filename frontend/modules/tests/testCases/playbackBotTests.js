@@ -528,7 +528,8 @@ registerTest({
  * (top-down over Adventure, every region a maze room, the `furniture` pack's rugs and pillars and (GEN-5) the `ledges`
  * pack's one-way ledges placed in the `scattered` rooms of a scattered 2 : classic 1 mix), loop mode off: the bot
  * drives the maze controller through every room at instant speed, around the pillars and the shut sides of the ledges,
- * until every location of the preset's embedded sphere log is checked. The Maze Room panel, watched through the run,
+ * until every location of the preset's embedded sphere log is checked, and (⛓ CROSS-1) steps onto at least one ledge on
+ * the way, since the generator places them on the rooms' routes. The Maze Room panel, watched through the run,
  * must load every one of the world's recorded "what exists" packs into its art stack (the placed kinds draw from their
  * packs, not their bases).
  */
@@ -580,6 +581,26 @@ async function playbackBotTileKindsDemoTest(testController) {
     `the maze panel's art stack takes the recorded exists packs (${JSON.stringify(maze?.getTileArtStatus?.() ?? null)})`, artReady);
   bot.refresh();
 
+  // ⛓ CROSS-1 — THE BOT STEPS ONTO LEDGES. The visualizer publishes `playback:snapshotUpdated` once per step, before
+  // the panel mirrors that step's position; so at each publish the panel's `state.player_pos` is where the bot stood
+  // BEFORE the step. A one-way cell (one with a `gate: null` entry) seen there is one the bot entered: a leg never
+  // starts or ends on one (its ends are the entrance, exits and items), and entering is the only way onto it.
+  // ⚠ It UNDER-counts by design: a ledge entered on the step just before an exit is never seen, because that exit's
+  // crossing swaps the panel's world before the next publish. Measured at CROSS-1: 5 seen of the 7 the bot makes (the
+  // Vault's (15,5) and FarSide's (4,1) sit one step before their exits). Enough for "at least one".
+  // A stand is counted once: two publishes that see the same cell (a wait on it) are one entry.
+  let ledgeEntries = 0;
+  let lastSeen = null;
+  const onSnapshot = () => {
+    const pos = maze?.state?.player_pos;
+    const gates = maze?.world?.entryGates;
+    const key = pos ? `${pos.x},${pos.y}` : null;
+    if (key === lastSeen) return;
+    lastSeen = key;
+    if (!pos || !gates?.size) return;
+    if (['N', 'E', 'S', 'W'].some((d) => gates.has(`${key},${d}`) && gates.get(`${key},${d}`) === null)) ledgeEntries++;
+  };
+  testController.eventBus.subscribe('playback:snapshotUpdated', onSnapshot, 'tests');
   const restoreSpeed = await startAppBotTestSpeed();
   try {
     await bot.instant();
@@ -590,12 +611,15 @@ async function playbackBotTileKindsDemoTest(testController) {
       'bot reaches a terminal status', 180000, 250);
     testController.reportCondition(`bot finished (status: "${bot.getStatus()}")`,
       finished && (bot.getStatus() || '').startsWith('finished'));
+    // ⚖ Robert 2026-12-02 "Ledges on the bot's routes": measured at CROSS-1, 7 entries on 4 of the 24 legs (5 seen here).
+    testController.reportCondition(`the bot stepped onto a one-way ledge (${ledgeEntries} entries)`, ledgeEntries >= 1);
     const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
     const missing = sphereLocations.filter((n) => !checked.has(n));
     testController.reportCondition(
       `every sphere-log location checked (missing: ${missing.slice(0, 5).join(', ') || 'none'})`, missing.length === 0);
     if (missing.length || !finished) testController.log(`Bot transition log: ${JSON.stringify(bot.getLog?.() ?? [])}`);
   } finally {
+    testController.eventBus.unsubscribe('playback:snapshotUpdated', onSnapshot, 'tests');
     bot.stop();
     await restoreSpeed();
     testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
@@ -609,8 +633,8 @@ registerTest({
   description:
     'Loads the committed tile_kinds_demo preset (top-down over Adventure, rugs and pillars from the furniture pack and '
     + 'one-way ledges from the ledges pack in the scattered rooms), loop mode off, and drives the bot at instant speed '
-    + 'through the maze rooms until every sphere-log location is checked; the Maze Room panel loads the world\'s exists '
-    + 'packs into its art stack.',
+    + 'through the maze rooms until every sphere-log location is checked, stepping onto at least one ledge on the way; '
+    + 'the Maze Room panel loads the world\'s exists packs into its art stack.',
   testFunction: playbackBotTileKindsDemoTest,
   category: 'Playback Bot',
   enabled: false,
