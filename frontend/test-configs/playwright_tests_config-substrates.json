@@ -833,14 +833,14 @@
         {
             "id": "seedling-wasm-solve-ahead-adopt",
             "enabled": true,
-            "category": "Seedling wasm runtime",
-            "_comment": "SOLVE AHEAD on wasm (option 2: rng.seed skipped only in rooms with no gameplay draw). The js adopt row on the wasm engine: an exact arrival ADOPTS. seedling-wasm batch (WebGPU)."
+            "category": "Seedling wasm solve ahead",
+            "_comment": "SOLVE AHEAD on wasm (option 2: rng.seed skipped only in rooms with no gameplay draw). The js adopt row on the wasm engine: an exact arrival ADOPTS. Manual batch seedling-wasm-solve-ahead (WebGPU; the nightly runs it), moved off the seedling-wasm push 2026-12-02 (Robert: nightly)."
         },
         {
             "id": "seedling-wasm-solve-ahead-mismatch",
             "enabled": true,
-            "category": "Seedling wasm runtime",
-            "_comment": "SOLVE AHEAD on wasm: the forced-mismatch row (a mid-route sword delivery) — mismatch, live solve, the chest still checked. seedling-wasm batch (WebGPU)."
+            "category": "Seedling wasm solve ahead",
+            "_comment": "SOLVE AHEAD on wasm: the forced-mismatch row (a mid-route sword delivery) — mismatch, live solve, the chest still checked. Manual batch seedling-wasm-solve-ahead (WebGPU; the nightly runs it)."
         },
         {
             "id": "seedling-panel-layout-sections",

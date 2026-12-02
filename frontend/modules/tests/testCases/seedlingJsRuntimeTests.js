@@ -3776,7 +3776,7 @@ registerTest({
     name: solveAheadName('wasm', false),
     description: solveAheadDescription('wasm', false),
     testFunction: seedlingSolveAheadRow('wasm', { forceMismatch: false }),
-    category: 'Seedling wasm runtime',
+    category: 'Seedling wasm solve ahead', // manual batch seedling-wasm-solve-ahead (⚖ Robert 2026-12-02: nightly)
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 registerTest({
@@ -3784,7 +3784,7 @@ registerTest({
     name: solveAheadName('wasm', true),
     description: solveAheadDescription('wasm', true),
     testFunction: seedlingSolveAheadRow('wasm', { forceMismatch: true }),
-    category: 'Seedling wasm runtime',
+    category: 'Seedling wasm solve ahead', // manual batch seedling-wasm-solve-ahead (⚖ Robert 2026-12-02: nightly)
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 

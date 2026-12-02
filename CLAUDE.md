@@ -224,6 +224,7 @@ npm test -- --mode=test-substrates --batch=tutorials-tracker  # MANUAL: the trac
 npm test -- --mode=test-substrates --batch=tutorials-seedling  # MANUAL: the Seedling tutorials' walk rows (WebGPU)
 npm test -- --mode=test-substrates --batch=tutorials-seedling-whole-game  # MANUAL: the Seedling whole-game tutorial's walk row alone (WebGPU)
 npm test -- --mode=test-substrates --batch=feature-checks  # MANUAL: the feature checks' walk rows (Tutorial panel walks that test a feature, not tutorials)
+npm test -- --mode=test-substrates --batch=seedling-wasm-solve-ahead  # MANUAL: the two wasm solve-ahead rows (WebGPU; the nightly runs them)
 ```
 ⛔ **No roster counts or durations are quoted here on purpose** — they go stale
 silently and then get trusted. To derive today's numbers, read
