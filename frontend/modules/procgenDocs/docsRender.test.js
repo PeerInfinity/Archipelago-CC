@@ -340,7 +340,7 @@ describe('⛓ the links the render emits', () => {
         //   456 → 459: AN-MYST-1 mystery link (2026-11-27): action-nodes.md's `mystery` field row → § The mystery link (`same-doc` 47 → 48), that section → mystery.md#at-play, and mystery.md's `loop` bullet → action-nodes.md#the-mystery-link (`doc` 343 → 345).
         //   459 → 462: document library B5 — editing-core.md § The app reads the library (1 doc in, 2 same-doc).
         //   459 → 461: AN-MYST-2 (2026-11-28): action-nodes.md § The mystery link → mystery.md#the-playback-bot, and mystery.md's solveQuestion bullet → action-nodes.md#the-mystery-link (`doc` 345 → 347).
-        expect(checked).toBe(464);
+        expect(checked).toBe(465);
     });
 
     it('tags each link with the kind that produced it', () => {
