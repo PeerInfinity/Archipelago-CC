@@ -741,6 +741,17 @@
       <textarea id="labSetText" class="box" rows="6" spellcheck="false"
         placeholder="paste a region library, an overlay, or press a served pack above"></textarea>
       <div id="labSetLoadNote" class="note"></div>
+      <!--
+        ⛓⛓ DOCUMENT LIBRARY B4 — "RECENT SETS". The SET arm saves its library or world into the browser's
+        document library by itself (a room CLOSE, a REPORT, a download and the hand-over to the app are numbered
+        versions; an edit is the tab's rolling DRAFT). Nothing is read until this is pressed, and a fresh page
+        restores nothing. Open reads a version BY ITS FINGERPRINT and loads it through the same doors as a bundle.
+      -->
+      <div class="line">
+        <button id="labSetRecent" type="button">Recent sets…</button>
+        <span id="labSetRecentNote" class="note"></span>
+      </div>
+      <div id="labSetRecentList"></div>
 
       <!--
         ⛓⛓⛓ EDITOR v3 E2c — **THE OPEN ROOM'S OWN PALETTE.** ⛔ It is NOT
@@ -938,6 +949,8 @@
         <span id="editSetReportNote" class="note"></span>
       </div>
       <div class="line"><span id="editSetNote" class="note"></span></div>
+      <!-- ⛓ DOCUMENT LIBRARY B4: what the last library save said ("Saved: version N of …", "Draft saved", "NOT saved — …"). -->
+      <div class="line"><span id="editLibraryStatus" class="note"></span></div>
       <div id="editSetReportOut"></div>
     </div>
 

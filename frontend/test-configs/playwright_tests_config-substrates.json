@@ -1149,6 +1149,12 @@
             "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). ⚖ Q2 + js-23 M3: the hosted Seedling lab on the row's own database: a clean tab has no beforeunload handler; a pending draft arms it; the committed draft disarms it; a frame navigation with it armed completes (the harness does not hang). Logs persist()'s answer at the first save (⚖ Q3)."
         },
         {
+            "id": "maze-lab-sets-two-versions",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "document library B4 (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7'). The hosted maze lab, reloaded on the row's own database (asserted absent), saves v1 (the demo pack ringed, REPORT) and v2 (one wall of room 0 opened, room CLOSE) in one lineage; the Lab sets list shows both; Load v2 then Load v1: the rules and the maze player's room 0 are v1's, both stamped atlases are cached (different ids, same regions), and the Region Map names v1's atlas with v2's cells and extents. Frame put back; Region Map closed if opened; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
             "enabled": true,
             "category": "Seedling JS runtime",
