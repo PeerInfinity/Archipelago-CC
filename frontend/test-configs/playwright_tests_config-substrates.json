@@ -2332,6 +2332,12 @@
             "_comment": "lab-apworld-door-map (⚖ Robert 2026-11-21, 'Map via APWorld door'): the watch page's compile of the vanilla rooms + overlay handed over door A (procgenLab:openInApworldEditor to the Seedling lab panel) and applied in the APWorld Editor. Control first (no atlas: the hook layout, no cell sized), then WITH the atlas: the lab panel files it in atlasCache before forwarding, and the Region Map shows real extents in every cell and N/N squares on their tiles. Batch playback-bot (on push). Counts derived at run time. Reloads the world loaded before."
         },
         {
+            "id": "region-map-lab-rules-alone-seedling-set",
+            "enabled": true,
+            "category": "Region Map: Seedling",
+            "_comment": "SC2, the self-contained lab map (⚖ Robert 2026-11-29, 'Play first, map next'). EMPTY atlasCache and levelSetCache, the Region Map open; ONE lab rules.json through the Presets file door (no bundle): every cell sized from the rules' own atlas_document (atlasCache.hookCtxFor's fallback on a cache miss, atlasFallbackWhy = embedded), and the atlas cache still empty after the map drew. Control: the same world as a bundle reads the cache and draws the same map. Batch playback-bot (on push); no Flash panel. Counts derived at run time. Reloads the world loaded before."
+        },
+        {
             "id": "region-map-discovery",
             "enabled": true,
             "category": "Region Map: Seedling",

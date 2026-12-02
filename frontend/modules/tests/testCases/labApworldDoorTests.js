@@ -183,8 +183,13 @@ export async function testRegionMapLabApworldDoorSeedlingSet(tc) {
     tc.reportCondition(`the page's door atlas is the one its rules name (${id})`, built.atlas.atlas_id === id);
     const want = Object.values(built.rules.regions['1']).reduce((n, r) => n + (r.locations?.length ?? 0), 0);
 
+    // ⛓ SC2: since SC1 the lab's rules carry the atlas themselves (`atlas_document`), and since SC2 the Region Map
+    // reads that copy on a cache miss. This row's claim is about what the DOOR files, so both legs hand over the
+    // REFERENCE-ONLY rules (an old file; `referenceOnlyRules`): the atlas reaches the map only through the door.
+    const refRules = referenceOnlyRules(built.rules);
+
     // ── the control: no atlas over the door (today's payload) ──
-    if (!await handOverAndApply(tc, built.rules, [])) return tc.getOverallResult();
+    if (!await handOverAndApply(tc, refRules, [])) return tc.getOverallResult();
     tc.reportCondition('with no atlas handed over, the host cache holds none', !atlasCache.has(id));
     const off = await regionMapStats(tc);
     opened = off.opened;
@@ -194,7 +199,7 @@ export async function testRegionMapLabApworldDoorSeedlingSet(tc) {
       off.stats.sized === 0);
 
     // ── the slice: the atlas over the door ──
-    if (!await handOverAndApply(tc, built.rules, [built.atlas])) return tc.getOverallResult();
+    if (!await handOverAndApply(tc, refRules, [built.atlas])) return tc.getOverallResult();
     tc.reportCondition(`the lab panel filed the door's atlas in the host cache under ${id}`, atlasCache.get(id) === built.atlas);
     const on = await regionMapStats(tc);
     const s = on.stats;
@@ -561,7 +566,8 @@ const doorASetPlays = (runtime) => async (tc) => {
 registerTest({
   id: 'region-map-lab-apworld-door-seedling-set',
   name: 'Region Map: a lab set handed over "Open in APWorld Editor" draws its real map',
-  description: 'lab-apworld-door-map: the watch page\'s compile of the vanilla rooms + overlay handed over door A '
+  description: 'lab-apworld-door-map: the watch page\'s compile of the vanilla rooms + overlay (reference-only rules, '
+    + 'so the atlas comes only through the door) handed over door A '
     + '(procgenLab:openInApworldEditor to the Seedling lab panel) and applied in the APWorld Editor; without its atlas '
     + '(the control) no cell is sized, with it the Region Map uses the hook layout, every cell sized, N/N squares on tiles.',
   testFunction: testRegionMapLabApworldDoorSeedlingSet,
