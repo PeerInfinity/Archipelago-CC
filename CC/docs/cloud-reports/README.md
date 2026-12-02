@@ -14,10 +14,10 @@ and pushes it there, and `git rm`s it from the slice before the slice lands on m
 a clone of the history repo. `scripts/test/noHistoryInMain.test.js` fails if any file other than this README and the
 files listed below is tracked here, or if a `cloud-report-*.md` is tracked at the root.
 
-## The 42 files that stay
+## The 43 files that stay
 
 Code reads these at run time, so they stay tracked at their old paths, byte-identical to the history repo's copies
-(which stay there too). 41 are inputs of vitest files and one is a probe's default capture. Each one's readers are
+(which stay there too). 42 are inputs of vitest files and one is a probe's default capture. Each one's readers are
 named in `STAYS_FOR_READERS` in `scripts/test/noHistoryInMain.test.js`. When a reader moves its input into its own
 fixtures, retire the entry and remove the file here.
 
@@ -65,5 +65,6 @@ fixtures, retire the entry and remove the file here.
 | `seedling-hammer-d1-evidence/l3-plain-walk.jsonl` | `solveProgressTap.test.js`, `flashPanel/seedlingSolveProgress.test.js` |
 | `seedling-hammer-d1-evidence/l40-climb-kill-chaser.jsonl` | `solveProgressTap.test.js`, `flashPanel/seedlingSolveProgress.test.js` |
 | `seedling-js-l107-evidence/d2/cap785.jsonl.gz` | `scripts/procgen/probe-seedling-l107-lane.mjs` (its default `--capture`) |
+| `seedling-whole-game-wasm-remeasure-10-evidence/S1.stop-requests-32-33-37.jsonl.gz` | `fidelityWandTrapBodies.test.js`, `fidelityWandTrapBodies.slow.test.js` |
 
 The test files are under `frontend/modules/seedlingDemo/` unless the row says otherwise.
