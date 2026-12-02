@@ -20,7 +20,10 @@ import { Worker as NodeWorker } from 'node:worker_threads';
 import { createJsRuntime } from './jsRuntimeCore.js';
 import { createWorkerSolveService } from './jsRuntimeSolveService.js';
 import { createSolveAhead } from './solveAheadCore.js';
-import { predictJsArrivalRequest, predictJsRequest } from './solveAheadPredict.js';
+import { arrivalSeamTime, predictJsArrivalRequest, predictJsRequest } from './solveAheadPredict.js';
+import { replayTape } from './jsRuntimeSolver.js';
+import { LOAD_FADE_FRAMES } from './gameClock.js';
+import { BOOT_PRESWAP_FRAMES } from './r7Acceptance.js';
 
 const MAP = JSON.parse(readFileSync(new URL('../flashPanel/atlases/seedling-map.json', import.meta.url), 'utf8'));
 const ENTRY = new URL('./jsRuntimeSolveWorker.js', import.meta.url).href;
@@ -145,6 +148,24 @@ describe('⛓ SOLVE AHEAD — the JS page, end to end (real runtime, real worker
         const out = await walk({ ahead: true, hostReboot: true });
         const seeds = out.rt.events.filter((e) => e.type === 'boot').length;
         expect(seeds).toBeGreaterThanOrEqual(4);
+    }, 120000);
+
+    it('FIELD 4 on a NON-DOOR hop (fid-30): each TELEPORTER crossing of the walk, replayed to its tick — arrivalSeamTime is the identity or null, never another number', async () => {
+        const out = await walk({ ahead: false });
+        const sess = out.rt.session;
+        const hops = out.rt.events.filter((e) => e.type === 'transition');
+        const seen = [];
+        for (const h of hops) {
+            const R = replayTape({ staging: sess.staging, perTick: sess.perTick.slice(0, h.t), levelSource: out.rt.levelSource,
+                scratchPersistence: true, capabilities: sess.capabilities });
+            if (R.level !== h.to) continue; // not a crossing this replay reaches at that tick
+            const got = arrivalSeamTime(R);
+            seen.push({ to: h.to, t: h.t, got, span: R.deadFrameSpans?.at(-1) ?? null });
+            expect(got === null || got === R.gameTime - LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES).toBe(true);
+        }
+        // the walk crosses 0→2 (stairs), 2→3 and 3→4 (teleporters): at least the two teleporter hops are replayed
+        expect(seen.filter((s) => s.to === 3 || s.to === 4).length).toBe(2);
+        console.info(`[field 4, non-door] ${JSON.stringify(seen)}`);
     }, 120000);
 });
 
