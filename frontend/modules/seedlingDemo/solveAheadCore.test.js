@@ -21,7 +21,9 @@ import { describe, expect, it } from 'vitest';
 import {
     aheadGoalsOf, createSolveAhead, gameplayDrawRoom, GAMEPLAY_DRAW_ENTITY_TYPES, isRouteSuffix, requestDiff, snapshotRequest,
 } from './solveAheadCore.js';
-import { planLevels, wasmIgnoreFor } from './solveAheadPredict.js';
+import { arrivalSeamTime, planLevels, wasmIgnoreFor } from './solveAheadPredict.js';
+import { mismatchValues } from './solveAheadCore.js';
+import { LOAD_FADE_FRAMES } from './gameClock.js';
 import { createSolveRouteStore } from '../flashPanel/seedlingSolveRoutes.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -381,5 +383,29 @@ describe('⛓ SOLVE AHEAD — the route store\'s additive `ahead`', () => {
         const s = createSolveRouteStore();
         expect(s.apply(note(2, 1, 6, [[1, 2], [2, 2]], false, true))).toBe(null);
         expect(s.apply(note(2, 2, 6, [[1, 2], [2, 2]], true, true))).toEqual({ level: 6, final: true, ahead: true });
+    });
+});
+
+describe('⛓ SOLVE AHEAD — field 4 (`seam.time`) on wasm, measured', () => {
+    // The run as replayTape leaves it at a crossing: its last transition at its last tick, the arriving world's load
+    // fade the last dead span.
+    const run = (gameTime, t, spans = [{ kind: 'load', frames: LOAD_FADE_FRAMES }, { kind: 'load', frames: LOAD_FADE_FRAMES }]) => ({
+        gameTime, ticksCompleted: t, transitions: [{ t, from_level: 3, to_level: 2 }], deadFrameSpans: spans });
+    it.each([
+        // [R.gameTime, the game's arrivalClock.begin] — the in-app wasm row, seedling_atlas, two runs
+        [5157, 5138], [5226, 5207], [5407, 5388], [5155, 5136], [5224, 5205], [5405, 5386],
+    ])('R.gameTime %i → the game\'s arrival seam.time %i', (gameTime, game) => {
+        expect(arrivalSeamTime(run(gameTime, 7))).toBe(game);
+    });
+    it('refuses (null) what the identity was not measured on: no clock, a run past its crossing, a last span not the load', () => {
+        expect(arrivalSeamTime(run(null, 7))).toBe(null);
+        expect(arrivalSeamTime({ ...run(5157, 7), ticksCompleted: 9 })).toBe(null);
+        expect(arrivalSeamTime(run(5157, 7, [{ kind: 'load', frames: LOAD_FADE_FRAMES }, { kind: 'pickup', frames: 1 }]))).toBe(null);
+    });
+    it('a mismatch carries its scalar values (predicted, real); objects are omitted', () => {
+        const a = { staging: { seam: { time: 5134, items: { hasSword: false } }, inventory_slots: [] } };
+        const b = { staging: { seam: { time: 5136, items: { hasSword: true } }, inventory_slots: [3] } };
+        expect(mismatchValues(a, b, ['staging.seam.time', 'staging.seam.items.hasSword', 'staging.inventory_slots.length', 'staging.seam']))
+            .toEqual({ 'staging.seam.time': [5134, 5136], 'staging.seam.items.hasSword': [false, true], 'staging.inventory_slots.length': [0, 1] });
     });
 });

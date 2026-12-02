@@ -157,6 +157,28 @@ function adoptedHandle(src, clock, entry) {
     return h;
 }
 
+/** A field path's value (`a.b.c`; a trailing `.length` reads the array's length). */
+function valueAt(obj, path) {
+    let v = obj;
+    for (const k of path.split('.')) {
+        if (v === null || v === undefined) return undefined;
+        v = k === 'length' && (Array.isArray(v) || v instanceof Set || v instanceof Map) ? (v.size ?? v.length) : v[k];
+    }
+    return v;
+}
+
+/** `{path: [predicted, real]}` for the SCALAR fields of a mismatch (what the log and the report quote); objects omitted. */
+export function mismatchValues(predicted, real, fields) {
+    const out = {};
+    for (const f of fields ?? []) {
+        const a = valueAt(predicted, f);
+        const b = valueAt(real, f);
+        const scalar = (v) => v === null || ['number', 'string', 'boolean', 'undefined'].includes(typeof v);
+        if (scalar(a) && scalar(b)) out[f] = [a ?? null, b ?? null];
+    }
+    return out;
+}
+
 /**
  * The bot's plan (`playbackBot/botPlan.js`: `{path: [regionMove | locationCheck]}`) as goals in rooms, read through the
  * controller's own resolver (`resolve(target, region)` → `{goal}` | `{link}` | `{refused}` — the very mapping a
@@ -380,7 +402,8 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
             if (fields.length) {
                 stats.mismatched += 1;
                 for (const f of fields) stats.mismatchFields[f] = (stats.mismatchFields[f] ?? 0) + 1;
-                emit({ type: 'mismatch', index: entry.index, level: entry.goal.level, fields });
+                emit({ type: 'mismatch', index: entry.index, level: entry.goal.level, fields,
+                    values: mismatchValues(entry.request, request, fields) });
             } else {
                 stats.notReady += 1;
                 emit({ type: 'not-ready', index: entry.index, level: entry.goal.level, status: entry.status });

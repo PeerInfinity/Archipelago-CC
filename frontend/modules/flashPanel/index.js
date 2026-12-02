@@ -479,6 +479,14 @@ export function getSeedlingWasmSolveServices() {
   return seedlingPlaybackControllers.map((c) => c?.wasmSolveService?.() ?? null).filter(Boolean);
 }
 
+/** ⛓ SOLVE AHEAD — the wasm engines' ahead chains with their engines' stats (rows and diagnostics; read-only). */
+export function getSeedlingWasmAheadChains() {
+  return seedlingPlaybackControllers.map((c) => {
+    const api = c?.aheadApi?.({ transport: 'wasm' }) ?? null;
+    return api ? { api, engineStats: c._wasmEngine?.stats ?? null } : null;
+  }).filter(Boolean);
+}
+
 // Test/diagnostic handle (used by scripts/procgen/check-seedling-wasm-
 // bridge.mjs to reach the live adapter).
 export function getActivePanelInstance() {

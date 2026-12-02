@@ -19,7 +19,7 @@
  *       persistence  the room before's ∪ the clears R banked (`jsRuntimeCore.bankableClears`'s ledgers);
  *       save         keys ∪ R.keys, totem parts ∪ R's; seal parts unchanged (a chest's seal identity is the game's
  *                    sampler's — such a room mismatches by design);
- *       seam         items ∪ R.inventory's, `primary`/`secondary` R's, `time` R.gameTime (`savedClock`'s convention);
+ *       seam         items ∪ R.inventory's, `primary`/`secondary` R's, `time` the game's own seam oracle (`arrivalSeamTime`);
  *       inventory_slots R's; rng, pins and the rest carried.
  *     ⚖ option 2 — `rng.seed` is NOT predictable on wasm (measured: the game's stream moves 0–1296 draws per room), so
  *     `wasmIgnoreFor` lets the adopt check skip `staging.rng.seed` ONLY when no level the room's plan visits places a
@@ -32,6 +32,8 @@
 import { liveOf, replayTape } from './jsRuntimeSolver.js';
 import { arrivalSolveRequest, arrivalSolverGoal } from './wasmArrival.js';
 import { gameplayDrawRoom } from './solveAheadCore.js';
+import { LOAD_FADE_FRAMES } from './gameClock.js';
+import { BOOT_PRESWAP_FRAMES } from './r7Acceptance.js';
 
 /** The plan's equips (`plan.equipsAt`: plan tick → slot) at their prefix index, merged over `base`; null = none. */
 export function equipsAfter(base, plan, prefixLength) {
@@ -76,6 +78,27 @@ export function bankableClearsOf(run) {
 const union = (a, b) => [...new Set([...(a ?? []), ...(b ?? [])])].filter(Number.isInteger).sort((x, y) => x - y);
 
 /**
+ * ⛓ FIELD 4 (`seam.time`), MEASURED (in-app, seedling_atlas on wasm; the engine's `arrivalClock.begin`, which IS the
+ * arrival staging's `seam.time`, shift 0 throughout): the replayed run's `R.gameTime` at its crossing tick has
+ * ALREADY counted the arriving world's room-load fade (its `deadFrameSpans` end on a `load` of LOAD_FADE_FRAMES at the
+ * crossing), which the game's `Game.begin()` record has not, and the begin entry is one pre-swap frame on:
+ *     arrival seam.time = R.gameTime − LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES
+ * Five arrivals, two runs, every one exact: 5157→5138 (L3→L2), 5226→5207 (L2→L0), 5407→5388 (L0→L86), and the same
+ * three a run earlier (5155→5136, 5224→5205, 5405→5386). The constants are imported, never restated. Anything else
+ * (no clock, the run not ending on its crossing, the last dead span not that load) → null: the staging keeps the room
+ * before's time, and the adopt check names the field (a mismatch, never a guess).
+ */
+export function arrivalSeamTime(R) {
+    const t = R?.gameTime;
+    if (!Number.isFinite(t) || t <= 0) return null;
+    const last = (R.transitions ?? []).at(-1);
+    if (!Number.isInteger(last?.t) || last.t !== R.ticksCompleted) return null;
+    const span = (R.deadFrameSpans ?? []).at(-1);
+    if (span?.kind !== 'load' || span.frames !== LOAD_FADE_FRAMES) return null;
+    return t - LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES;
+}
+
+/**
  * The wasm arrival staging the game should build after `R` crossed into its level (see the header's field list).
  * `prev` = the room before's ARRIVAL staging.
  */
@@ -97,8 +120,8 @@ export function predictedArrivalStaging(prev, R) {
     staging.seam = { ...staging.seam, items };
     if (Number.isInteger(R.primary)) staging.seam.primary = R.primary;
     if (Number.isInteger(R.secondary)) staging.seam.secondary = R.secondary;
-    const t = R.gameTime;
-    if (Number.isFinite(t) && t > 0) staging.seam.time = t;
+    const t = arrivalSeamTime(R);
+    if (t !== null) staging.seam.time = t;
     if (Array.isArray(R.inventorySlots)) staging.inventory_slots = [...R.inventorySlots];
     return staging;
 }

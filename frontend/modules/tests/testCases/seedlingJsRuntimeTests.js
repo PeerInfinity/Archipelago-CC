@@ -28,7 +28,7 @@ import { isolatesJsSaves } from '../jsSaveIsolation.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
 import settingsManager from '../../../app/core/settingsManager.js';
-import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices } from '../../flashPanel/index.js';
+import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
 import { SOLVE_AHEAD_EVENT } from '../../seedlingDemo/solveAheadCore.js';
 import { getPanelInstances as regionMapPanelInstances } from '../../regionMap/index.js';
@@ -6836,8 +6836,14 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 if (!sphere) return;
                 tc.eventBus.subscribe(SOLVE_AHEAD_EVENT, onAhead, 'tests');
                 tc.eventBus.subscribe('playbackBot:planUpdated', onPlan, 'tests');
-                const chainApi = () => (runtime === 'js' ? up.rt?.solveAhead : getActivePanelInstance()?.seedlingPlaybackSurface?.()?.wasm?.engine?.solveAhead) ?? null;
-                const chainDiag = () => { const a = chainApi(); return a ? `chain ${a.state} goals ${a.goals.length} stop ${a.stopReason ?? '-'} stats ${JSON.stringify(a.stats)}` : 'no chain api'; };
+                const wasmChain = () => getSeedlingWasmAheadChains().find((c) => c.api.stats.routes > 0) ?? null;
+                const chainApi = () => (runtime === 'js' ? up.rt?.solveAhead : wasmChain()?.api) ?? null;
+                const chainDiag = () => {
+                    const a = chainApi();
+                    const es = runtime === 'wasm' ? wasmChain()?.engineStats : null;
+                    return (a ? `chain ${a.state} goals ${a.goals.length} stop ${a.stopReason ?? '-'} stats ${JSON.stringify(a.stats)}` : 'no chain api')
+                        + (es ? `; engine arrivalClock ${JSON.stringify(es.arrivalClock)}; latchWaits ${JSON.stringify(es.latchWaits)}; adoptClock ${JSON.stringify(es.adoptClock)}` : '');
+                };
                 // ── into the dungeon: two doors, walked as manual exits (no plan: nothing is solved ahead yet) ──
                 for (const [exit, to] of [[`${OVERWORLD} -> ${OWLS_NEST}`, OWLS_NEST], [`${OWLS_NEST} -> ${DUNGEON}`, DUNGEON]]) {
                     bot._publishWalkTo({ kind: 'exit', name: exit });
@@ -6876,7 +6882,7 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 for (const m of mismatched) for (const f of m.fields ?? []) fields[f] = (fields[f] ?? 0) + 1;
                 tc.log(`${tag} ADOPT RATE ${adopted.length}/${adopted.length + mismatched.length} arrivals with an ahead plan `
                     + `(${solved} ahead solve(s)); adopted levels ${JSON.stringify(adopted.map((e) => `${e.level}${e.inFlight ? '(in flight)' : ''}${e.seedIgnored ? '(seed skipped)' : ''}`))}; `
-                    + `mismatch fields ${JSON.stringify(fields)}; events ${JSON.stringify(events.map((e) => (e.why ? `${e.type}(${e.why})` : e.fields ? `${e.type}@${e.level}[${e.fields.join(',')}]` : e.level !== undefined ? `${e.type}@${e.level}` : e.type)))}; ${chainDiag()}`);
+                    + `mismatch fields ${JSON.stringify(fields)}; events ${JSON.stringify(events.map((e) => (e.why ? `${e.type}(${e.why})` : e.fields ? `${e.type}@${e.level}[${e.fields.join(',')}]${e.values ? JSON.stringify(e.values) : ''}` : e.level !== undefined ? `${e.type}@${e.level}` : e.type)))}; ${chainDiag()}`);
                 if (forceMismatch) {
                     tc.assertEqual(`${tag} the delivery made an arrival MISMATCH its prediction (seedlingSolve:ahead mismatch, fields named)`,
                         true, mismatched.length > 0 && mismatched.every((m) => Array.isArray(m.fields) && m.fields.length > 0));
