@@ -30,6 +30,7 @@ const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSave
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices } from '../../flashPanel/index.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
+import { SOLVE_AHEAD_EVENT } from '../../seedlingDemo/solveAheadCore.js';
 import { getPanelInstances as regionMapPanelInstances } from '../../regionMap/index.js';
 import panelManager from '../../../app/core/panelManager.js';
 import { PLAY_CLOCK_EVENT } from '../../flashPanel/seedlingPlayClock.js';
@@ -3741,6 +3742,52 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — registered HERE, beside the wasm routes row and for its reason: each ends on
+// seedling_atlas's panel, and registered last a row like it ran just before the lab-apworld door-set rows (both red).
+const solveAheadName = (runtime, forceMismatch) => `Seedling (${runtime} runtime): the solver solves ahead along the bot's route — `
+    + (forceMismatch ? 'a forced mismatch solves live' : 'an exact arrival adopts');
+const solveAheadDescription = (runtime, forceMismatch) => `Runtime ${runtime}, seedling_atlas: the player is walked into the dungeon `
+    + '(dungeon1_room1__r0c4), then the Playback Bot plays its sphere queue (the house chest): its plan is the dungeon stairs → '
+    + 'the owl\'s-nest stairs → the house door → the chest, and the runtime\'s ahead chain solves the rooms after the first from '
+    + (forceMismatch
+        ? 'predicted arrivals. A Progressive Sword delivered mid-route (an AP delivery the prediction cannot know) makes the next '
+            + 'room\'s request differ: seedlingSolve:ahead says `mismatch` with the fields, that room solves live, and the bot still '
+            + 'checks the chest.'
+        : 'predicted arrivals; an arrival that equals its prediction ADOPTS the pre-solved plan (seedlingSolve:ahead `adopted`, no '
+            + 'live solve of that room), and the bot checks the chest. The adopt rate and every mismatch field are logged.');
+registerTest({
+    id: 'seedling-js-solve-ahead-adopt',
+    name: solveAheadName('js', false),
+    description: solveAheadDescription('js', false),
+    testFunction: seedlingSolveAheadRow('js', { forceMismatch: false }),
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+registerTest({
+    id: 'seedling-js-solve-ahead-mismatch',
+    name: solveAheadName('js', true),
+    description: solveAheadDescription('js', true),
+    testFunction: seedlingSolveAheadRow('js', { forceMismatch: true }),
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+registerTest({
+    id: 'seedling-wasm-solve-ahead-adopt',
+    name: solveAheadName('wasm', false),
+    description: solveAheadDescription('wasm', false),
+    testFunction: seedlingSolveAheadRow('wasm', { forceMismatch: false }),
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+registerTest({
+    id: 'seedling-wasm-solve-ahead-mismatch',
+    name: solveAheadName('wasm', true),
+    description: solveAheadDescription('wasm', true),
+    testFunction: seedlingSolveAheadRow('wasm', { forceMismatch: true }),
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 /**
  * ⛓ seedling-p4h-capability-plumbing — the p4h model-build row (its body is beside the p4h smoke row, below) is
  * REGISTERED HERE, right after the cross-atlas row, on purpose: like that row it ends on `atlasPresetOn(ATLAS_PATH)`'s
@@ -6749,3 +6796,109 @@ async function seedlingWasmSolverRoutesOnTiles(tc) {
     return tc.getOverallResult();
 }
 
+
+
+// ── ⛓ SOLVE AHEAD (slice seedling-solve-ahead) ────────────────────────────────────────────────────────────────────────
+//
+// ⚖ the user 2026-11-30T02:26:21.441Z (item 5); picks 2026-12-01 ("A: chain, use if exact", "Whole path", "JS and wasm
+// together"; option 2 for the wasm seed). The rows read the chain only through what it PUBLISHES (`seedlingSolve:ahead`
+// on the bus: an unregistered publish would be dropped, so the row is also the registration's witness) and the
+// runtime's own counters, and they report the ADOPT RATE (adopted / hops the chain solved) with every mismatch field.
+
+/**
+ * @param {'js'|'wasm'} runtime
+ * @param {{forceMismatch: boolean}} o  true: a Progressive Sword is delivered once the chain holds an ahead plan
+ */
+function seedlingSolveAheadRow(runtime, { forceMismatch }) {
+    return async (tc) => {
+        const tag = `[${runtime}${forceMismatch ? ' mismatch' : ''}]`;
+        const events = [];
+        const onAhead = (e) => events.push(e);
+        const plans = [];
+        const onPlan = (plan) => plans.push(plan);
+        let previousSolver = true;
+        let granted = false;
+        try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
+        try {
+            await withRuntimeRestored(tc, async () => {
+                await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+                tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+                const botPanel = await tc.pollForValue(() => getBotPanel(), `${tag} playback bot panel instance`, 5000, 100);
+                const bot = botPanel?.getBot?.() ?? null;
+                tc.reportCondition(`${tag} the playback bot is mounted`, !!bot);
+                if (!bot) return;
+                bot.reset?.();
+                const up = await atlasPresetOn(tc, runtime, ATLAS_PATH, OVERWORLD);
+                if (!up) return;
+                const sphere = await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0,
+                    `${tag} the preset's embedded sphere log (the chest) is loaded`, 10000, 200);
+                tc.reportCondition(`${tag} the sphere log is loaded`, !!sphere);
+                if (!sphere) return;
+                tc.eventBus.subscribe(SOLVE_AHEAD_EVENT, onAhead, 'tests');
+                tc.eventBus.subscribe('playbackBot:planUpdated', onPlan, 'tests');
+                const chainApi = () => (runtime === 'js' ? up.rt?.solveAhead : getActivePanelInstance()?.seedlingPlaybackSurface?.()?.wasm?.engine?.solveAhead) ?? null;
+                const chainDiag = () => { const a = chainApi(); return a ? `chain ${a.state} goals ${a.goals.length} stop ${a.stopReason ?? '-'} stats ${JSON.stringify(a.stats)}` : 'no chain api'; };
+                // ── into the dungeon: two doors, walked as manual exits (no plan: nothing is solved ahead yet) ──
+                for (const [exit, to] of [[`${OVERWORLD} -> ${OWLS_NEST}`, OWLS_NEST], [`${OWLS_NEST} -> ${DUNGEON}`, DUNGEON]]) {
+                    bot._publishWalkTo({ kind: 'exit', name: exit });
+                    const there = await tc.pollForCondition(() => readCurrentRegion() === to, `${tag} walked into ${to}`, 60000, 200);
+                    tc.reportCondition(`${tag} walked into ${to}`, !!there);
+                    if (!there) return;
+                }
+                const routesBefore = events.filter((e) => e.type === 'route').length;
+                // ── the sphere queue: the chest, three doors away ──
+                bot.refresh?.();
+                await bot.play();
+                const routed = await tc.pollForValue(() => events.slice().reverse().find((e) => e.type === 'route' && e.hops >= 2) ?? null,
+                    `${tag} the ahead chain took the bot's route`, 20000, 100);
+                tc.log(`${tag} the bot's plan: ${JSON.stringify(bot.getPlan?.()?.path?.map((p) => p.exitUsed ?? p.locationName) ?? null)}; `
+                    + `chain route ${JSON.stringify(routed)} (routes before ${routesBefore}); plans seen ${plans.length}: `
+                    + `${JSON.stringify(plans.map((p) => (p?.path ?? []).map((h) => h.exitUsed ?? h.locationName ?? h.type)))}; ${chainDiag()}`);
+                tc.reportCondition(`${tag} the ahead chain took the bot's whole route (≥ 2 rooms ahead)`, !!routed);
+                if (forceMismatch) {
+                    // an AP delivery the prediction cannot know, the moment the chain starts its first ahead solve (the
+                    // player is still in the room before it)
+                    const ready = await tc.pollForCondition(() => events.some((e) => e.type === 'solving'),
+                        `${tag} the chain is solving ahead`, 60000, 20);
+                    tc.reportCondition(`${tag} the chain is solving ahead before the delivery`, !!ready);
+                    await tc.stateManager.addItemToInventory('Progressive Sword', 1);
+                    granted = true;
+                    await tc.stateManager.pingWorker('after-item-grant', 5000);
+                }
+                const chest = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(CHEST_LOCATION) || errorStatuses(bot).length > 0,
+                    `${tag} the bot walked to the house and checked "${CHEST_LOCATION}"`, 120000, 250);
+                tc.assertEqual(`${tag} the chest was checked`, true, !!chest && snapshotFacts(tc).checked.has(CHEST_LOCATION));
+                tc.assertEqual(`${tag} no error: status`, '[]', JSON.stringify(errorStatuses(bot)));
+                const adopted = events.filter((e) => e.type === 'adopted');
+                const mismatched = events.filter((e) => e.type === 'mismatch');
+                const solved = events.filter((e) => e.type === 'solving').length;
+                const fields = {};
+                for (const m of mismatched) for (const f of m.fields ?? []) fields[f] = (fields[f] ?? 0) + 1;
+                tc.log(`${tag} ADOPT RATE ${adopted.length}/${adopted.length + mismatched.length} arrivals with an ahead plan `
+                    + `(${solved} ahead solve(s)); adopted levels ${JSON.stringify(adopted.map((e) => `${e.level}${e.inFlight ? '(in flight)' : ''}${e.seedIgnored ? '(seed skipped)' : ''}`))}; `
+                    + `mismatch fields ${JSON.stringify(fields)}; events ${JSON.stringify(events.map((e) => (e.why ? `${e.type}(${e.why})` : e.fields ? `${e.type}@${e.level}[${e.fields.join(',')}]` : e.level !== undefined ? `${e.type}@${e.level}` : e.type)))}; ${chainDiag()}`);
+                if (forceMismatch) {
+                    tc.assertEqual(`${tag} the delivery made an arrival MISMATCH its prediction (seedlingSolve:ahead mismatch, fields named)`,
+                        true, mismatched.length > 0 && mismatched.every((m) => Array.isArray(m.fields) && m.fields.length > 0));
+                } else {
+                    tc.assertEqual(`${tag} an arrival ADOPTED its pre-solved plan (seedlingSolve:ahead adopted)`, true, adopted.length > 0);
+                }
+                if (runtime === 'js') {
+                    // the page's own boots and crossings (a crossing the HOST re-boots is an arrival, not a continuation)
+                    tc.log(`${tag} the page's boots and crossings: ${JSON.stringify((up.rt.events ?? [])
+                        .filter((e) => e.type === 'boot' || e.type === 'transition')
+                        .map((e) => (e.type === 'boot' ? `t${e.t} boot L${e.level} — ${e.why}` : `t${e.t} cross ${e.from}→${e.to}`)))}; `
+                        + `solver ${JSON.stringify(up.rt.playback.solverStats ?? null)?.slice(0, 600)}; solver events `
+                        + `${JSON.stringify((up.rt.events ?? []).filter((e) => e.type === 'solver').map((e) => `t${e.t} ${e.solver}`))}`);
+                    assertNoDeathNoHalt(tc, runtime, up.rt);
+                }
+            });
+        } finally {
+            try { tc.eventBus.unsubscribe(SOLVE_AHEAD_EVENT, onAhead, 'tests'); } catch { /* best effort */ }
+            try { tc.eventBus.unsubscribe('playbackBot:planUpdated', onPlan, 'tests'); } catch { /* best effort */ }
+            if (granted) { try { await tc.stateManager.removeItemFromInventory('Progressive Sword', 1); } catch { /* best effort */ } }
+            try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
+        }
+        return tc.getOverallResult();
+    };
+}

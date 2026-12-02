@@ -566,6 +566,9 @@ export function notJsRuntimeRefusal(transport, setting, substrate = SEEDLING_PLA
         + `Runtime to 'js'${wasm ? " or 'wasm'" : ''} to let the Playback Bot walk ${ROOMS_OF[substrate] ?? 'these rooms'}`;
 }
 
+/** ⛓ SOLVE AHEAD — which controller relays a chain's events (one per chain; see `_listenAhead`). */
+const AHEAD_RELAYS = new WeakMap();
+
 export class SeedlingPlaybackController {
     /**
      * @param {object} deps
@@ -732,12 +735,12 @@ export class SeedlingPlaybackController {
         const s = this._getSurface?.() ?? null;
         const api = this.aheadApi(s);
         if (!api) return 'no-runtime';
-        this._listenAhead(api);
         if (!plan || !Array.isArray(plan.path) || plan.path.length === 0) return api.setGoals([]);
         const map = this._mapOf(s);
         if (!map) return 'no-map';
         const goals = aheadGoalsOf(plan, (target, region) => this._resolve(target, map, { liveLevel: null, region }));
         if (goals.length === 0) return 'not-mine';
+        this._listenAhead(api);
         return api.setGoals(goals);
     }
 
@@ -763,12 +766,17 @@ export class SeedlingPlaybackController {
     /** ⛓ SOLVE AHEAD — relay the chain's events (`deps.onAheadEvent`), once per api (a new page or engine re-listens). */
     _listenAhead(api) {
         if (this._aheadListened === api) return;
+        // ONE relay per chain: the JS page's chain is shared by every controller on that page (the generated rooms' and the
+        // atlas's); the one whose route it is relays it, and a second relay would publish each event twice.
+        const relay = AHEAD_RELAYS.get(api);
+        if (relay && relay !== this) { try { relay._aheadOff?.(); } catch { /* gone */ } relay._aheadOff = null; relay._aheadListened = null; }
         try { this._aheadOff?.(); } catch { /* gone */ }
-        this._aheadListened = api;
         const runtime = this._getSurface?.()?.transport ?? null;
         this._aheadOff = api.listen?.((e) => {
             try { this._onAheadEvent({ substrate: this.substrate, runtime, ...e }); } catch { /* a listener's bug */ }
         }) ?? null;
+        this._aheadListened = api; // only once listening: a throw above leaves the next call to try again
+        AHEAD_RELAYS.set(api, this);
     }
 
     /** The page's walk state, for readouts and rows: `{state, reason, goal}` or null. */

@@ -151,6 +151,25 @@ describe('⛓ SOLVE AHEAD — the chain', () => {
     });
 });
 
+describe('⛓ SOLVE AHEAD — `api.listen` (the relay the panel publishes `seedlingSolve:ahead` from)', () => {
+    it('a listener hears every event onEvent hears, in order; its unsubscribe stops it; a throwing listener breaks nothing', () => {
+        const { live, timers, events, sa } = rig();
+        const heard = [];
+        sa.api.listen(() => { throw new Error('a listener bug'); });
+        const off = sa.api.listen((e) => heard.push(e.type));
+        expect(sa.api.setGoals([goal(0), goal(2)])).toBe('started');
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        expect(heard.length).toBeGreaterThan(0);
+        expect(heard).toEqual(events.map((e) => e.type));
+        off();
+        sa.api.cancel('stop');
+        expect(events.at(-1).type).toBe('cancelled');
+        expect(heard).not.toContain('cancelled');
+    });
+});
+
 describe('⛓ SOLVE AHEAD — adopt only on an EXACT match', () => {
     /** The chain with hop 1 (level 2) READY. */
     function ready() {
@@ -214,7 +233,7 @@ describe('⛓ SOLVE AHEAD — adopt only on an EXACT match', () => {
         expect(sa.api.stats.ignoredSeed).toBe(1);
     });
 
-    it('an exact request whose ahead solve is still in flight follows it (no second solve); cancelling it cancels the ahead one', () => {
+    it('an exact request whose ahead solve is still in flight follows it (no second solve); cancelling the VIEW leaves the ahead solve running, and an exact re-ask takes it again', () => {
         const { live, ahead, timers, sa } = rig();
         sa.api.setGoals([goal(0), goal(2)]);
         sa.service.start(req(0), {});
@@ -223,10 +242,31 @@ describe('⛓ SOLVE AHEAD — adopt only on an EXACT match', () => {
         const h = sa.service.start(req(2), {});
         expect(h.adopted).toBe(true);
         expect(h.settled).toBe(false);
+        // the walker drops the view (the same goal handed over again): the ahead solve is the chain's, it runs on
+        h.cancel();
+        expect(ahead.handles[0].cancelled).toBe(false);
+        const again = sa.service.start(req(2), {});
+        expect(again.adopted).toBe(true);
+        expect(sa.api.stats).toMatchObject({ adopted: 1, reasked: 1, liveSolves: 1 });
         ahead.answer(0, { ok: true, plan: plan('p2') });
-        expect(h.settled).toBe(true);
-        expect(h.result.plan.tag).toBe('p2');
+        expect(again.settled).toBe(true);
+        expect(again.result.plan.tag).toBe('p2');
+        // a settled adopt asked again: the same answer, still no second solve
+        expect(sa.service.start(req(2), {}).result.plan.tag).toBe('p2');
         expect(live.handles.length).toBe(1);
+        expect(ahead.handles.length).toBe(1);
+        // a re-ask that is NOT exact is no re-ask: the live service solves it
+        sa.service.start(req(2, { name: 'other' }), {});
+        expect(live.handles.length).toBe(2);
+        // only the chain cancels an ahead solve: a changed route
+        const { ahead: ahead2, live: live2, timers: t2, sa: sa2 } = rig();
+        sa2.api.setGoals([goal(0), goal(2)]);
+        sa2.service.start(req(0), {});
+        live2.answer(0, { ok: true, plan: plan('p0') });
+        t2.flush();
+        sa2.service.start(req(2), {}).cancel();
+        sa2.api.setGoals([goal(5), goal(6)]);
+        expect(ahead2.handles[0].cancelled).toBe(true);
     });
 
     it('requestDiff: Sets and Maps compare by content, `source.records` by identity', () => {

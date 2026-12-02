@@ -180,8 +180,11 @@ export function aheadGoalsOf(plan, resolve) {
 }
 
 /**
- * An adopted IN-FLIGHT answer: a live view of the ahead handle (settled when it settles). Cancelling it cancels the
- * ahead solve (the room's goal was dropped).
+ * An adopted IN-FLIGHT answer: a live view of the ahead handle (settled when it settles). Cancelling the VIEW only
+ * detaches it: the ahead solve is the chain's (the rooms after it are predicted from its plan), so it runs on, and the
+ * same request asked again re-adopts it (`start`'s re-ask). Measured on the JS page: the walker drops its solve when
+ * the same goal is handed over again just after an arrival (`clear()`), and the ahead solve it cancelled stopped the
+ * whole chain. Only the chain cancels an ahead solve (a changed route, stop, reset, a new world).
  */
 function followHandle(src, entry) {
     return {
@@ -194,7 +197,7 @@ function followHandle(src, entry) {
         get provisional() { return src.provisional ?? null; },
         get passes() { return src.passes ?? []; },
         adopted: true, inFlight: true, aheadIndex: entry.index,
-        cancel() { try { src.cancel(); } catch { /* gone */ } },
+        cancel() { /* detach: see above */ },
         stop(why) { return typeof src.stop === 'function' ? src.stop(why) : false; },
     };
 }
@@ -227,9 +230,13 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
     let chainState = null;
     let stopReason = null;
     const stats = { routes: 0, restarts: 0, kept: 0, aheadSolves: 0, adopted: 0, mismatched: 0, notReady: 0, liveSolves: 0,
-        refusals: 0, cancels: 0, mismatchFields: {}, ignoredSeed: 0, adoptedInFlight: 0 };
+        refusals: 0, cancels: 0, mismatchFields: {}, ignoredSeed: 0, adoptedInFlight: 0, reasked: 0 };
 
-    const emit = (e) => { try { onEvent(e); } catch { /* a listener's bug is not the solve's */ } };
+    const listeners = new Set();
+    const emit = (e) => {
+        try { onEvent(e); } catch { /* a listener's bug is not the solve's */ }
+        for (const fn of [...listeners]) { try { fn(e); } catch { /* a listener's bug is not the solve's */ } }
+    };
 
     function stopTimer() { if (timer !== null) { timers.clearTimeout(timer); timer = null; } }
     function schedule() { if (timer === null) timer = timers.setTimeout(() => { timer = null; pump(); }, pollMs); }
@@ -308,6 +315,18 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         schedule();
     }
 
+    /** An ADOPTED entry this request asks again, exactly (its answer ok or still coming); the latest such, or null. */
+    function reaskFor(request) {
+        const level = requestLevel(request);
+        if (level === null) return null;
+        for (const e of [...entries].reverse()) {
+            if (e.live || e.status !== 'consumed' || requestLevel(e.request) !== level) continue;
+            if (e.handle.settled && !e.handle.result?.ok) continue;
+            if (requestDiff(e.request, request, { ignore: ignoreFor(request, e) ?? [] }).length === 0) return { entry: e };
+        }
+        return null;
+    }
+
     /** The entry an incoming live request is FOR (same room), ready or not; null = the chain has none. */
     function entryFor(request) {
         const level = requestLevel(request);
@@ -327,6 +346,18 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
     /** The live service's `start`, adopting an EXACT ahead answer first. */
     function start(request, opts = {}) {
         const retry = opts?.attempt?.retry ?? 0;
+        // RE-ASK: the room's request asked again after its adopt (the walker dropped the adopted view and asked anew):
+        // the same EXACT check against the entry it took, never a second solve of a request already answered/in flight
+        const again = retry === 0 ? reaskFor(request) : null;
+        if (again) {
+            stats.reasked += 1;
+            const inFlight = !again.entry.handle.settled;
+            const h = inFlight ? followHandle(again.entry.handle, again.entry) : adoptedHandle(again.entry.handle, clock, again.entry);
+            emit({ type: 'reasked', index: again.entry.index, level: again.entry.goal.level, inFlight });
+            lastLive = { request: snapshotRequest(request), handle: h, level: requestLevel(request) };
+            if (chainState !== 'stopped' && chainState !== 'done') schedule();
+            return h;
+        }
         const entry = retry === 0 ? entryFor(request) : null;
         if (entry) {
             const ignore = ignoreFor(request, entry) ?? [];

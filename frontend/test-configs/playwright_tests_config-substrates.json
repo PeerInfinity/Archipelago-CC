@@ -819,6 +819,30 @@
             "_comment": "region-tiles-solver-path (js-28's condition c): the wasm engine's solve service is the same worker service, so its progress feeds the route store. Runtime wasm, seedling_atlas_location, the Region Map open: the bot walks in the house (the chest; the door if the first solve went unheard — the engine builds its service lazily); a final route on the house's level, drawn on the house cell only. seedling-wasm batch (WebGPU)."
         },
         {
+            "id": "seedling-js-solve-ahead-adopt",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "SOLVE AHEAD (slice seedling-solve-ahead). Runtime js, solver mode on, seedling_atlas: walked into the dungeon, the bot plays its sphere queue (the house chest, three doors away); the ahead chain solves the rooms after the first from predicted arrivals; an exact arrival ADOPTS (seedlingSolve:ahead adopted). Logs the adopt rate and mismatch fields. seedling-js-solver batch."
+        },
+        {
+            "id": "seedling-js-solve-ahead-mismatch",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "SOLVE AHEAD: the js adopt row with a Progressive Sword delivered once an ahead plan is in hand: an arrival MISMATCHES (fields named), solves live, and the bot still checks the chest. seedling-js-solver batch."
+        },
+        {
+            "id": "seedling-wasm-solve-ahead-adopt",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "SOLVE AHEAD on wasm (option 2: rng.seed skipped only in rooms with no gameplay draw). The js adopt row on the wasm engine: an exact arrival ADOPTS. seedling-wasm batch (WebGPU)."
+        },
+        {
+            "id": "seedling-wasm-solve-ahead-mismatch",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "SOLVE AHEAD on wasm: the forced-mismatch row (a mid-route sword delivery) — mismatch, live solve, the chest still checked. seedling-wasm batch (WebGPU)."
+        },
+        {
             "id": "seedling-panel-layout-sections",
             "enabled": true,
             "category": "Seedling JS runtime",
