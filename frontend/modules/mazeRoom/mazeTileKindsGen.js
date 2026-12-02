@@ -35,7 +35,11 @@
  *
  * ⛔ NO RNG DRAW. Every choice is `hash32` (FNV-1a): the kind for slot i by `<rng state>:<region id>:kind:<i>`, the
  * cells for slot i ranked by `<rng state>:<region id>:<i>:<x>,<y>`; ⛓ LEDGE-1 a `rotate` kind's first turn on a cell by
- * `<rng state>:<region id>:<i>:<x>,<y>:turn` (its high bits, `firstTurnIndex`).
+ * `<rng state>:<region id>:<i>:<x>,<y>:turn` (`firstTurnIndex`). ⛓ KPICK-1 — the kind and the turn are an index into
+ * n choices, and both come from `mazeThings.hashIndex` (the high bits of the FINALISED hash). FNV-1a does not avalanche
+ * a key's last characters, and the kind key ENDS in the varying `<i>`: `% n` cycled with i (measured P(slot i+1 takes
+ * slot i's kind) 0.000 at n=2 and 4, two rooms of tile_kinds_demo dealt the same sequence), and the plain high bits
+ * barely moved (0.94/0.92/0.90 at n=2/3/4). The cell ranking sorts by the whole `hash32`, so it never reduced mod n.
  *
  * ⛓ CROSS-1 (⚖ Robert 2026-12-02, "Ledges on the bot's routes"): a pass whose row says `onRoutes` (one-way) tries the
  * room's ROUTE CELLS first — the cells on the autopath between two of its ends (entrance, exits, items; `routeCells`) —
@@ -55,7 +59,7 @@ import {
 } from './mazeTileKinds.js';
 import { terrainGenerates, terrainOf } from '../packStructure/packStructure.js';
 import { engineBiomeOf, isRegionBiome, nonDefaultTileKinds, placesTileKinds, resolvedTileKinds, TILE_KINDS_KEY } from './mazeRegionBiomes.js';
-import { hash32 } from './mazeThings.js';
+import { hash32, hashIndex } from './mazeThings.js';
 import { findPath } from './mazeAutopather.js';
 
 /** How a kept kind's compiled rules must compare with the room's before it (law b, and law d's arrivals). */
@@ -330,13 +334,13 @@ export function placedTurnings(d) {
 }
 
 /**
- * ⛓ LEDGE-1 — **THE CELL'S FIRST TURN**, an index into its `n` turnings: the HIGH bits of
- * `hash32("<seed>:<i>:<x>,<y>:turn")`, `floor(h × n / 2³²)`. ⚠ Not `h % n`: FNV-1a's low bits are structured (along
- * one row, `% 4` reads 2301230123103210, so neighbouring cells take correlated turns). The kind pick's `% n` has the
- * same weakness and is left alone: changing it would re-deal every placed preset.
+ * ⛓ LEDGE-1 — **THE CELL'S FIRST TURN**, an index into its `n` turnings: `hashIndex("<seed>:<i>:<x>,<y>:turn", n)`.
+ * ⚠ Not `h % n`: FNV-1a's low bits are structured (along one row, `% 4` reads 2301230123103210, so neighbouring cells
+ * take correlated turns). ⛓ KPICK-1 — the plain high bits served this key (the varying chars are followed by `:turn`,
+ * measured P(same turn as the left neighbour) 0.26 against 0.25), but not the kind key, so both share one helper.
  */
 export function firstTurnIndex(seed, i, x, y, n) {
-    return Math.floor((hash32(`${seed}:${i}:${x},${y}:turn`) * n) / 2 ** 32);
+    return hashIndex(`${seed}:${i}:${x},${y}:turn`, n);
 }
 
 /** The four moves by the direction they ENTER the next cell, keyed by (dx, dy). */
@@ -429,7 +433,7 @@ export function placeTileKinds(world, plan, regionId) {
         let routes = null;
         // The slot's kind is the hash's; when that kind finds no legal cell (a pillar in a corridor room), the next
         // kinds in the plan's order are tried in turn, so a room that can hold a rug gets one.
-        const first = hash32(`${seed}:kind:${i}`) % plan.kinds.length;
+        const first = hashIndex(`${seed}:kind:${i}`, plan.kinds.length);
         let kept = false;
         for (let j = 0; j < plan.kinds.length && !kept; j++) {
             const d = plan.kinds[(first + j) % plan.kinds.length];

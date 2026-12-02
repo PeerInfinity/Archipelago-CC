@@ -42,7 +42,7 @@ import {
     TILE_KIND_LAW, TILE_KIND_PLAN_FIELD, firstTurnIndex, generatedTileKinds, placeTileKinds, placedTurnings,
     tileKindLawBase, tileKindLawRefusal, tileKindsSerializer,
 } from './mazeTileKindsGen.js';
-import { hash32 } from './mazeThings.js';
+import { hash32, hashIndex } from './mazeThings.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const FIXTURES = new URL('../packStructure/fixtures/packs/', import.meta.url).href;
@@ -159,11 +159,11 @@ describe('2. the pick', () => {
         expect(out.entry_gates.filter((g) => g.x === 1 && g.y === 0).map((g) => g.dir).sort()).toEqual(['E', 'S', 'W']);
     });
 
-    it('⛓ the first turn is the hash\'s HIGH bits, never `% n` (MUTANT: `% n` → red)', () => {
+    it('⛓ the first turn is `hashIndex` (⛓ KPICK-1: the finalised hash\'s high bits), never `% n` (MUTANT: `% n` → red)', () => {
         const keys = [];
         for (let x = 0; x < 16; x++) keys.push(['7:hall', 0, x, 3]);
         const hi = keys.map(([s, i, x, y]) => firstTurnIndex(s, i, x, y, 4));
-        expect(hi).toEqual(keys.map(([s, i, x, y]) => Math.floor((hash32(`${s}:${i}:${x},${y}:turn`) * 4) / 2 ** 32)));
+        expect(hi).toEqual(keys.map(([s, i, x, y]) => hashIndex(`${s}:${i}:${x},${y}:turn`, 4)));
         // the low bits are structured along a row; the high bits are not the same sequence
         expect(hi).not.toEqual(keys.map(([s, i, x, y]) => hash32(`${s}:${i}:${x},${y}:turn`) % 4));
         // and spread evenly: over 4,096 keys every bucket is within 10% of a quarter
