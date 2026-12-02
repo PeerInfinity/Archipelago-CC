@@ -10,6 +10,7 @@ import { putAtlases } from '../procgenCore/atlasCache.js';
 import { putLevelSets } from '../procgenCore/levelSetReference.js';
 import { createLibraryFront } from '../procgenCore/levelSetLibrary.js';
 import { INITIALISE_DRIVER } from '../apworldEditor/initialiseDriver.js';
+import { FOLDED_JSON_CLASS, foldedJsonViewHtml, wireFoldedJsonView } from './foldedJsonView.js';
 
 const DEV_INDEX_PATH = './presets/preset_files.json';
 const LIVE_INDEX_PATH = './presets/preset_files.live.json';
@@ -1652,12 +1653,13 @@ export class PresetUI {
         <p>This file was loaded manually from your computer.</p>
         ${apworldEditorButtonHtml()}
         <div id="preset-status"></div>
-        <pre style="max-height: 300px; overflow: auto; background: #111; padding: 10px; border-radius: 4px;">${this.escapeHtml(
-          JSON.stringify(jsonData, null, 2)
-        )}</pre>
+        ${foldedJsonViewHtml()}
       </div>
     `;
     container.innerHTML = html;
+    // ⛓ The file's JSON is built only when its toggle is opened (foldedJsonView.js, ⚖ Robert 2026-11-30): the
+    // whole file, indented, in the DOM on every load made every later layout pay for it.
+    wireFoldedJsonView(container.querySelector(`details.${FOLDED_JSON_CLASS}`), jsonData);
 
     const backButton = container.querySelector('#back-to-presets');
     if (backButton) {

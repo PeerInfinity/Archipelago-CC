@@ -49,6 +49,11 @@ class EditorDataService {
     this.changeCallbacks = [];
     this.isInitialized = false;
     this.registeredPanelIds = [];
+    // LAZY TEXT: sourceKey -> a function that makes that source's text. A source whose text is costly to make (the
+    // loaded rules.json, indented: megabytes for a world that carries its own level set) is made only when someone
+    // READS it (getContent / a change callback's `content.text`), at most once per value. A newer text (setContent,
+    // updateCurrentContent) or a newer value replaces the pending one.
+    this._lazyText = {};
 
     log('info', 'EditorDataService instance created');
   }
@@ -124,16 +129,8 @@ class EditorDataService {
 
     // Populate Active Rules JSON view
     if (window.G_combinedModeData.rulesConfig) {
-      try {
-        this.contentSources.rules.text = stringifyRulesJson(
-          window.G_combinedModeData.rulesConfig,
-        );
-        this.contentSources.rules.loaded = true;
-        log('info', 'Populated rules from window.G_combinedModeData.rulesConfig.');
-      } catch (e) {
-        log('error', 'Error stringifying G_combinedModeData.rulesConfig for rules view:', e);
-        this.contentSources.rules.text = 'Error: Could not display rules JSON.';
-      }
+      this._setRulesValue(window.G_combinedModeData.rulesConfig);
+      log('info', 'Populated rules from window.G_combinedModeData.rulesConfig (text made when read).');
     } else {
       log('warn', 'window.G_combinedModeData.rulesConfig not found during init.');
     }
@@ -151,13 +148,7 @@ class EditorDataService {
         this.contentSources.rules.loaded = true;
       } else {
         log('info', `Received raw rules data from: ${eventData.source || 'unknown'}`);
-        try {
-          this.contentSources.rules.text = stringifyRulesJson(eventData.rawJsonData);
-        } catch (e) {
-          log('error', 'Error stringifying rules JSON:', e);
-          this.contentSources.rules.text = 'Error: Could not display rules JSON.';
-        }
-        this.contentSources.rules.loaded = true;
+        this._setRulesValue(eventData.rawJsonData);
       }
       if (this.currentSourceKey === 'rules') {
         this._notifyContentChanged();
@@ -302,6 +293,48 @@ class EditorDataService {
   }
 
   /**
+   * The rules source holds `rules` as a VALUE; its text (stringifyRulesJson, the same text as before) is made when
+   * read. ⛔ The value is a SNAPSHOT taken now (structuredClone — what stringifyRulesJson itself starts with), so the
+   * text is the rules AS LOADED, exactly as the eager stringify made it at event time: the same object reaches every
+   * rawJsonDataLoaded subscriber, and none of them is held to leave it alone. A value that cannot be cloned could not
+   * be stringified either (stringifyRulesJson clones first): it gets the same error text, at once.
+   */
+  _setRulesValue(rules) {
+    let snapshot;
+    try {
+      snapshot = structuredClone(rules);
+    } catch (e) {
+      log('error', 'Error stringifying rules JSON:', e);
+      delete this._lazyText.rules;
+      this.contentSources.rules.text = 'Error: Could not display rules JSON.';
+      this.contentSources.rules.loaded = true;
+      return;
+    }
+    this._lazyText.rules = () => {
+      try {
+        return stringifyRulesJson(snapshot);
+      } catch (e) {
+        log('error', 'Error stringifying rules JSON:', e);
+        return 'Error: Could not display rules JSON.';
+      }
+    };
+    this.contentSources.rules.loaded = true;
+  }
+
+  /** Make a lazy source's text now, if it is pending (once; the function is dropped). */
+  _materialise(key) {
+    const make = this._lazyText[key];
+    if (!make) return;
+    delete this._lazyText[key];
+    this.contentSources[key].text = make();
+  }
+
+  /** True while `key`'s text is pending (not made yet). For the panels and tests; reading it makes nothing. */
+  isTextPending(key) {
+    return typeof this._lazyText[key] === 'function';
+  }
+
+  /**
    * Helper to subscribe to a single event
    */
   _subscribeToEvent(key, eventName, handler) {
@@ -346,7 +379,15 @@ class EditorDataService {
    * Notify all registered callbacks of content change
    */
   _notifyContentChanged() {
-    const content = this.getContent();
+    // `text` is a getter: a callback that does not read it (a panel that is not shown) makes no text
+    const key = this.currentSourceKey;
+    const content = this.contentSources[key]
+      ? { source: key, loaded: this.contentSources[key].loaded }
+      : { source: 'unavailable', loaded: false };
+    Object.defineProperty(content, 'text', {
+      enumerable: true,
+      get: () => this.getContent(key).text,
+    });
     for (const callback of this.changeCallbacks) {
       try {
         callback(content, this.currentSourceKey);
@@ -405,6 +446,7 @@ class EditorDataService {
   getContent(sourceKey = null) {
     const key = sourceKey || this.currentSourceKey;
     if (this.contentSources[key]) {
+      this._materialise(key);
       return {
         text: this.contentSources[key].text,
         source: key,
@@ -419,6 +461,7 @@ class EditorDataService {
    */
   setContent(sourceKey, text) {
     if (this.contentSources[sourceKey]) {
+      delete this._lazyText[sourceKey];
       this.contentSources[sourceKey].text = text;
       if (sourceKey === this.currentSourceKey) {
         this._notifyContentChanged();
@@ -433,6 +476,7 @@ class EditorDataService {
    */
   updateCurrentContent(text) {
     if (this.contentSources[this.currentSourceKey]) {
+      delete this._lazyText[this.currentSourceKey];
       this.contentSources[this.currentSourceKey].text = text;
     }
   }
