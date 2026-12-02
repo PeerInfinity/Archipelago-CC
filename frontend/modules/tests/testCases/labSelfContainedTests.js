@@ -11,8 +11,8 @@
  *    own room, not the original game's);
  *  · the library database was never made (nothing read from it, nothing written), and the atlas cache is still
  *    EMPTY (the player read the rules' atlas on a miss and filed nothing);
- *  · the Region Map draws what Phase 0 measured for rules ALONE: every room a cell, NONE sized (the map does not read
- *    the rules' atlas yet — that is SC2's).
+ *  · the Region Map draws the set's room shapes from the rules ALONE: every room a cell, EVERY one sized (SC2: the
+ *    map's `hookCtxFor` reads the rules' own atlas on a cache miss), and the atlas cache is still EMPTY after it drew.
  * The CONTROL leg loads the same world as a BUNDLE (rules + region-atlas + level-set members) on fresh caches: the same
  * delivered set id and the same room-10 record, and the Region Map now sizes every cell.
  * ⛔ MUTANT: the reader ignores `level_set_document` → G's refusal instead of a game (this row reds on "it plays").
@@ -22,7 +22,10 @@ import { buildContext } from '../../tutorials/tutorialContext.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
 import { writeBundle } from '../../presets/documentBundle.js';
-import { atlasCache } from '../../procgenCore/atlasCache.js';
+import { atlasCache, atlasFallbackWhy } from '../../procgenCore/atlasCache.js';
+import panelManager from '../../../app/core/panelManager.js';
+import { getPanelInstances } from '../../regionMap/index.js';
+import { getLastRawJsonData } from '../../stateManager/index.js';
 import { levelSetCache } from '../../procgenCore/levelSetCache.js';
 import { LEVEL_SET_DOCUMENT_KEY, levelSetContentHash } from '../../procgenCore/levelSetReference.js';
 import { stringifyRulesJson } from '../../shared/rulesJsonBuilder.js';
@@ -110,9 +113,10 @@ const rulesAlonePlays = (runtime) => async (tc) => {
     opened = opened || mapAlone.opened;
     const rooms = Object.keys(built.rules.preset_sidecars?.['1'] ?? {}).length;
     tc.log(`[${runtime}] Region Map, rules alone: ${JSON.stringify(mapAlone.stats)}`);
-    tc.reportCondition(`[${runtime}] the Region Map, rules ALONE: every room a cell, none sized (the map does not read `
-      + `the rules' atlas yet; SC2) — ${mapAlone.stats?.cells} cells, ${mapAlone.stats?.sized} sized`,
-      mapAlone.stats?.cells > 0 && mapAlone.stats.cells >= rooms - 1 && mapAlone.stats.sized === 0);
+    tc.reportCondition(`[${runtime}] the Region Map, rules ALONE: every room a cell, EVERY one sized from the rules' `
+      + `own atlas (SC2) — ${mapAlone.stats?.cells} cells, ${mapAlone.stats?.sized} sized`,
+      mapAlone.stats?.cells > 0 && mapAlone.stats.cells >= rooms - 1 && mapAlone.stats.sized === mapAlone.stats.cells);
+    tc.assertEqual(`[${runtime}] …and the atlas cache is still EMPTY after the map drew (nothing filed)`, 0, atlasCache.size);
     if (!await stopAndMeasure(tc, runtime, null, null)) return tc.getOverallResult();
 
     // ── the CONTROL: the same world as a BUNDLE ──
@@ -152,10 +156,125 @@ for (const [rt, label] of [['js', 'JS'], ['wasm', 'wasm']]) {
     description: 'SC (the self-contained lab set): an EMPTY levelSetCache, atlasCache and library (the row\'s own '
       + 'database, asserted absent); ONE lab rules.json through the Presets file door (no bundle, no library): the '
       + 'rules\' own copies fill the set and the atlas, the game plays the lab set (room 10\'s tree), the library is never '
-      + 'made, the atlas cache stays empty, and the Region Map draws every room unsized (the map\'s reader is SC2\'s). Control: the same world as a bundle delivers '
+      + 'made, the atlas cache stays empty, and the Region Map sizes every room from the rules\' own atlas (SC2). Control: the same world as a bundle delivers '
       + 'the same set and room 10, and the map sizes every cell. Flash panel closed (J4), Region Map closed if opened.',
     testFunction: isolatesJsSaves(rulesAlonePlays(rt)),
     category: rt === 'js' ? 'Seedling JS runtime' : 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
 }
+
+/**
+ * ⛓⛓ SC2 (lab-seedling-map-self-contained) — **ONE LAB rules.json, ALONE, DRAWS ITS ROOM SHAPES on the Region Map.**
+ * No Flash panel: the map half only, in the Region Map's own batch (so it runs on BOTH boots: `npm test` and
+ * `npm test -- --bundled`). Own state, asserted at the start: an EMPTY `atlasCache` and `levelSetCache` (no library is
+ * read by this path). The Region Map is opened (or raised) BEFORE the load, and the wait is on its own state: its
+ * `source.rules` is the app's current raw rules and its `counters.modelBuilds` rose.
+ *  · rules ALONE: every room a cell, extents = cells, squares on the substrate's tiles; `atlasFallbackWhy` = `embedded`;
+ *    the atlas cache is STILL EMPTY after the map drew (the reader never files);
+ *  · CONTROL: the same world as a BUNDLE (rules + region-atlas member) on fresh caches: the same cells, every one sized,
+ *    `atlasFallbackWhy` = `cache` — the rules-alone map equals the bundle's.
+ * ⛔ MUTANT: `hookCtxFor` never reads the rules' atlas → the rules-alone leg draws 0 sized and reds.
+ */
+const RULES_ALONE_MAP_ID = 'region-map-lab-rules-alone-seedling-set';
+const regionMapPanel = () => getPanelInstances()[0] ?? null;
+
+async function openRegionMap(tc) {
+  const opened = getPanelInstances().length === 0;
+  if (opened) await panelManager.createPanelForComponent('regionMapPanel', 'Region Map', 2);
+  tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+  const ok = await tc.pollForCondition(() => !!regionMapPanel(), 'the Region Map is mounted', 15000, 50);
+  tc.reportCondition('the Region Map is mounted (opened if none was)', !!ok);
+  return opened;
+}
+
+/** Load `file` on empty caches with the map open; → the map's stats after it rebuilt on THESE rules, or null. */
+async function mapLeg(tc, leg, file) {
+  clearCaches();
+  tc.assertEqual(`[${leg}] the row's own state: an EMPTY levelSetCache and atlasCache`, '0/0',
+    `${levelSetCache.size}/${atlasCache.size}`);
+  const buildsBefore = regionMapPanel()?.counters?.modelBuilds ?? 0;
+  if (!await loadFile(tc, file)) return null;
+  // the file door raised the Presets panel: raise the map again, so it paints
+  tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+  const raw = () => getLastRawJsonData()?.rawJsonData ?? null;
+  const drawn = await tc.pollForCondition(() => {
+    const p = regionMapPanel();
+    return !!p?.model && p.source?.rules === raw() && p.counters.modelBuilds > buildsBefore && p.model.cells.size > 0
+      && p.getDebugState()?.lastPaint?.cells > 0;
+  }, `[${leg}] the Region Map rebuilt on THESE rules (its own source) and painted`, 20000, 100);
+  tc.reportCondition(`[${leg}] the Region Map rebuilt on these rules (source.rules is the app's) and painted`, !!drawn);
+  if (!drawn) {
+    const p = regionMapPanel();
+    tc.log(`[${leg}] map state: model ${!!p?.model}, own source ${p?.source?.rules === raw()}, builds `
+      + `${p?.counters?.modelBuilds} (before ${buildsBefore}), cells ${p?.model?.cells?.size}, `
+      + `lastPaint ${JSON.stringify(p?.getDebugState?.()?.lastPaint ?? null)}`, 'error');
+    return null;
+  }
+  const p = regionMapPanel();
+  const cells = [...p.model.cells.values()];
+  const stats = {
+    cells: cells.length,
+    sized: cells.filter((c) => c.extent).length,
+    onTiles: cells.filter((c) => c.tileSource === 'substrate').length,
+    unplaced: p.model.unplaced.length,
+    why: atlasFallbackWhy(raw(), p.source.playerId),
+    rebuilds: p.counters.modelBuilds - buildsBefore,
+    modelMs: Math.round(p.counters.modelMs),
+  };
+  tc.log(`[${leg}] Region Map: ${JSON.stringify(stats)}`);
+  return stats;
+}
+
+async function testRegionMapLabRulesAlone(tc) {
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  let opened = false;
+  try {
+    const built = await buildWatchSet();
+    const slot = built.rules.region_atlas['1'];
+    tc.reportCondition(`the lab's rules carry the atlas itself (${slot.atlas_document?.atlas_id}), under the slot's id`,
+      !!slot.atlas_document && slot.atlas_document.atlas_id === slot.atlas_id);
+    opened = await openRegionMap(tc);
+
+    // ── ONE file: the rules.json the lab writes ──
+    const text = stringifyRulesJson(built.rules, { indent: 2 });
+    const alone = await mapLeg(tc, 'rules.json alone', new File([text], 'rules.json', { type: 'application/json' }));
+    if (!alone) return tc.getOverallResult();
+    tc.reportCondition(`rules ALONE: every room a cell, EVERY one sized from the rules' own atlas (${alone.sized}/${alone.cells})`,
+      alone.cells > 0 && alone.sized === alone.cells);
+    tc.reportCondition(`rules ALONE: squares on the substrate's own tiles in every cell (${alone.onTiles}/${alone.cells})`,
+      alone.onTiles === alone.cells);
+    tc.assertEqual('rules ALONE: the map read the rules\' own copy (atlasFallbackWhy)', 'embedded', alone.why);
+    tc.assertEqual('rules ALONE: the atlas cache is STILL EMPTY after the map drew (the reader files nothing)', 0, atlasCache.size);
+
+    // ── the CONTROL: the same world as a BUNDLE ──
+    const bytes = await writeBundle([{ kind: 'rules', doc: built.rules }, { kind: 'region-atlas', doc: built.atlas }],
+      { jszip: await document.getElementById('presets-panel')?.__panel?.loadJSZip() });
+    const bundled = await mapLeg(tc, 'bundle (control)', new File([bytes], 'lab-set.zip', { type: 'application/zip' }));
+    if (!bundled) return tc.getOverallResult();
+    tc.assertEqual('CONTROL (bundle): the map read the cache (the atlas member, filed at intake)', 'cache', bundled.why);
+    tc.assertEqual('the rules-alone map equals the bundle\'s (cells / sized / on tiles / not on map)',
+      `${bundled.cells}/${bundled.sized}/${bundled.onTiles}/${bundled.unplaced}`,
+      `${alone.cells}/${alone.sized}/${alone.onTiles}/${alone.unplaced}`);
+  } catch (e) {
+    tc.reportCondition(`the rules-alone Region Map row ran without throwing: ${e.message}`, false);
+  } finally {
+    clearCaches();
+    await closeRegionMap(tc, opened);
+    await restoreWorld(tc, ctx, before);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: RULES_ALONE_MAP_ID,
+  name: 'Region Map: one lab rules.json, alone, draws its rooms\' shapes',
+  description: 'SC2 (the self-contained lab map): EMPTY atlasCache and levelSetCache; the Region Map open; ONE lab '
+    + 'rules.json through the Presets file door (no bundle): every room a cell, every cell sized from the rules\' own '
+    + 'atlas (atlasFallbackWhy embedded), and the atlas cache still empty after the map drew. Control: the same world as '
+    + 'a bundle reads the cache and draws the same map. Region Map closed if opened; reloads the world loaded before.',
+  testFunction: testRegionMapLabRulesAlone,
+  category: 'Region Map: Seedling',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
