@@ -318,7 +318,9 @@ export class MessageHandler {
       this.clientSlot = null;
       this.clientTeam = null;
       this._resetScouts();
-      this._cancelServerBuild();
+      // A RoomInfo follows at once on this socket, and the lookup it starts is async: a pending state is
+      // carried across it instead of cleared, so the panels don't flash the loaded rules (sdc-waiting-screen-3 (d)).
+      this._cancelServerBuild({ carry: true });
       this._cancelRulesWait();
     });
     this.eventBus.subscribe('connection:close', (data) => {
@@ -508,14 +510,26 @@ export class MessageHandler {
       'the server is another room now',
       (held) => !isHeldCheckRoom(held, data, connection.serverAddress)
     );
-    this._cancelServerBuild();
+    this._cancelServerBuild({ carry: true });
     this._cancelRulesWait();
     const roomInfoSeq = ++this._roomInfoSeq;
     const roomGames = roomGamesOf(data);
     if (roomGames.length > 0) {
       log('info', `[MessageHandler] RoomInfo.games:`, roomGames);
     }
-    return this._connectForRoom(data, roomGames, roomInfoSeq);
+    return this._settleLookupOnFailure(this._connectForRoom(data, roomGames, roomInfoSeq), roomInfoSeq);
+  }
+
+  /**
+   * A carried 'lookup' state must never outlive its lookup: when the chain started for RoomInfo `seq`
+   * throws (and no newer RoomInfo owns the state), clear it, then rethrow (sdc-waiting-screen-3 (d)).
+   */
+  _settleLookupOnFailure(result, seq) {
+    if (!result || typeof result.then !== 'function') return result;
+    return result.catch((error) => {
+      if (seq === this._roomInfoSeq && !this._serverBuild) this._publishSlotRulesPending();
+      throw error;
+    });
   }
 
   /** Decide which rules this room's slot uses, and connect (see _handleRoomInfo). */
@@ -701,6 +715,8 @@ export class MessageHandler {
 
     // Wait for the player's pick (chooseGame); the socket stays open.
     this._awaitingGameChoice = true;
+    // Nothing loads until the player picks: a carried 'lookup' state ends here (sdc-waiting-screen-3 (d)).
+    if (!this._serverBuild) this._publishSlotRulesPending();
     this.eventBus?.publish('client:gameChoiceNeeded', { games: roomGames });
     this._printToConsole(
       roomGames.length > 0
@@ -996,6 +1012,9 @@ export class MessageHandler {
 
   _sendConnect(gameName, { fromLoadedRules = false } = {}) {
     this._awaitingGameChoice = false;
+    // Every connect without a build passes here, its rules already decided (and loaded): a carried 'lookup'
+    // state ends (sdc-waiting-screen-3 (d)). A build set before this keeps its own pending state.
+    if (!this._serverBuild) this._publishSlotRulesPending();
     // The player picking this very game makes a refusal their answer to see.
     this._connectGameFromLoadedRules = fromLoadedRules && gameName !== this.chosenGame;
     // Store the game name for this client
@@ -1758,11 +1777,26 @@ export class MessageHandler {
     this._printToConsole(message, 'warning');
   }
 
-  _cancelServerBuild() {
-    if (!this._serverBuild) return;
-    clearTimeout(this._serverBuild.timer);
-    clearTimeout(this._serverBuild.groups?.timer);
-    this._setServerBuild(null);
+  /**
+   * End the build in progress. `carry`: a lookup for this slot's rules follows at once (a socket opening, a
+   * RoomInfo, the InvalidGame retry), so a pending state is not cleared but becomes 'lookup' ("the client is
+   * looking for them") until the lookup ends: a new build replaces it, and _sendConnect, the game choice,
+   * a disconnect or a failed lookup clear it (sdc-waiting-screen-3 (d)). Without `carry` (a disconnect) the
+   * state is cleared, a carried one included.
+   */
+  _cancelServerBuild({ carry = false } = {}) {
+    const build = this._serverBuild;
+    if (build) {
+      clearTimeout(build.timer);
+      clearTimeout(build.groups?.timer);
+      this._serverBuild = null;
+    }
+    if (carry && getSlotRulesPending()) {
+      setSlotRulesPending({ game: null, kind: 'lookup' });
+      this.eventBus?.publish('client:slotRulesPending', { ...getSlotRulesPending() });
+    } else {
+      this._publishSlotRulesPending();
+    }
   }
 
   /**
@@ -1887,12 +1921,15 @@ export class MessageHandler {
     if (!connection.isConnected?.()) return false;
     this._invalidGameRetried = true;
     this._connectGameFromLoadedRules = false;
-    this._cancelServerBuild();
+    this._cancelServerBuild({ carry: true });
     this._printToConsole(
       `The server says ${this.clientSlotName} does not play ${this.clientGameName}, so the loaded rules are another slot's; looking for this slot's rules…`,
       'info'
     );
-    this._connectWithoutRules(this.roomInfo || {}, roomGamesOf(this.roomInfo), ++this._roomInfoSeq);
+    const seq = ++this._roomInfoSeq;
+    this._settleLookupOnFailure(
+      this._connectWithoutRules(this.roomInfo || {}, roomGamesOf(this.roomInfo), seq), seq
+    )?.catch?.((e) => log('error', "[MessageHandler] Looking for this slot's rules failed:", e));
     return true;
   }
 

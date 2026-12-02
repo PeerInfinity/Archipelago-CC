@@ -23,7 +23,8 @@ import { SUB_REGION_VIEW_KEY, normaliseSubRegionView, GROUP_STYLES } from './sub
 import { GroupBadgeLayer } from './groupBadgeLayer.js';
 import { FloorBoxLayer } from './floorBoxLayer.js';
 import { NODE_LOOK_KEY, normaliseNodeLook, syncNodeLookControl } from './nodeLook.js';
-import { MapLookLayer } from './mapLookLayer.js';
+import { MapLookLayer, SHOW_SOLVER_ROUTES_KEY } from './mapLookLayer.js';
+import { normaliseShowSolverRoutes } from '../regionMap/solverRouteConsumer.js';
 import { BotPlanLayer, botPlanStyles, SHOW_BOT_PLAN_KEY, normaliseShowBotPlan } from './botPlanLayer.js';
 import { PLAN_UPDATED_EVENT } from '../playbackBot/botPlan.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
@@ -248,6 +249,21 @@ export class RegionGraphUI {
     const box = this.controlPanel?.querySelector?.('#showBotPlan');
     if (box) box.checked = on;
     this.botPlanLayer.setEnabled(on);
+    return on;
+  }
+
+  /** ⛓ region-tiles-solver-path: read "Show solver routes on tiles" (the schema default is the only default). */
+  async loadSolverRoutesSetting() {
+    let raw;
+    try {
+      raw = await settingsManager.getSetting(SHOW_SOLVER_ROUTES_KEY);
+    } catch (error) {
+      logger.warn(`Could not load ${SHOW_SOLVER_ROUTES_KEY}; using the schema default:`, error);
+    }
+    const on = normaliseShowSolverRoutes(raw);
+    const box = this.controlPanel?.querySelector?.('#showSolverRoutes');
+    if (box) box.checked = on;
+    this.mapLook?.setSolverRoutes(on);
     return on;
   }
 
@@ -969,6 +985,7 @@ export class RegionGraphUI {
     this.unsubscribeBotPlan = this.eventBus.subscribe(PLAN_UPDATED_EVENT,
       (data) => this.botPlanLayer.onPlanUpdated(data));
     this.loadBotPlanSetting();
+    this.loadSolverRoutesSetting();
     try {
       const current = centralRegistry.getPublicFunction?.('playbackBot', 'getPlan')?.() ?? null;
       if (current) this.botPlanLayer.onPlanUpdated(current);
@@ -1030,6 +1047,11 @@ export class RegionGraphUI {
         // ⛓ bot-plan-path: the toggle only draws or clears the plan (on the next show when hidden), never rebuilds.
         if (key === SHOW_BOT_PLAN_KEY) {
           await this.loadBotPlanSetting();
+          return;
+        }
+        // ⛓ region-tiles-solver-path: the routes toggle wants or releases the routes and repaints; never a rebuild.
+        if (key === SHOW_SOLVER_ROUTES_KEY) {
+          await this.loadSolverRoutesSetting();
           return;
         }
         // ⛓ region-graph-map-look: the node look changes how nodes DRAW, not the graph: no rebuild, no re-layout.
@@ -1278,6 +1300,8 @@ export class RegionGraphUI {
       if (!applyPendingCentre(this) && !flushed) this.cy.fit(30);
       // ⛓ bot-plan-path: a plan that arrived while hidden is drawn now, once.
       this.botPlanLayer.onShow();
+      // ⛓ region-tiles-solver-path: routes that changed while hidden are drawn now, once.
+      this.mapLook?.solverRoutes.onShow();
     } else {
       logger.debug('Panel shown but no Cytoscape instance, checking if libraries are loaded...');
       logger.verbose('Library check', { cytoscape: !!window.cytoscape, coseBase: !!window.coseBase, cytoscapeFcose: !!window.cytoscapeFcose });

@@ -42,8 +42,9 @@ import { buildRegionMapModel } from '../regionMap/regionMapModel.js';
 import { cellFrames } from '../regionMap/regionMapFrames.js';
 import { MIN_SQUARE_PX, squareAt } from '../regionMap/regionMapOverlay.js';
 import {
-    cameraOntoBox, drawCellArt, drawCellLabel, drawCellSquares, drawPlaceholderCell,
+    cameraOntoBox, drawCellArt, drawCellLabel, drawCellRoute, drawCellSquares, drawPlaceholderCell,
 } from '../regionMap/regionMapCellDraw.js';
+import { SHOW_SOLVER_ROUTES_SCHEMA, SolverRouteConsumer } from '../regionMap/solverRouteConsumer.js';
 import { nodeLookApplies, syncNodeLookControl } from './nodeLook.js';
 import { isRegionGroupNode } from './subRegionGroups.js';
 
@@ -57,6 +58,8 @@ const SCRATCH_KEY = '_rgMapKey';
 /** The scratch key a map node carries (read by `botPlanLayer.js` to tell a map node, whose label the look hides). */
 export const MAP_SCRATCH_KEY = SCRATCH_KEY;
 const OWNER = 'regionGraph:mapLook';
+/** ⛓ region-tiles-solver-path: the Region Graph's "Show solver routes on tiles" (its schema: `SHOW_SOLVER_ROUTES_SCHEMA`). */
+export const SHOW_SOLVER_ROUTES_KEY = 'moduleSettings.regionGraph.showSolverRoutes';
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -137,6 +140,23 @@ export class MapLookLayer {
         this._onRender = () => this.paint();
         this._onArt = () => { if (this.on) this.requestPaint(); };
         this.stats = this._freshStats();
+        // ⛓ SOLVER ROUTES (slice region-tiles-solver-path): wanted while the look is ON and the toggle is on (a node
+        // draws a tile only then); an update repaints a SHOWN panel (≤ 1 per frame), a hidden one paints once on show.
+        this.solverRoutesToggle = SHOW_SOLVER_ROUTES_SCHEMA.default;
+        this.solverRoutes = new SolverRouteConsumer({
+            owner: OWNER, eventBus, registry: this.registry,
+            isShown: () => this.ui.isPanelVisible?.() === true, requestPaint: () => this.requestPaint(),
+        });
+    }
+
+    /** The toggle (`regionGraphUI.loadSolverRoutesSetting`). */
+    setSolverRoutes(on) {
+        this.solverRoutesToggle = on === true;
+        this._syncSolverRoutes();
+    }
+
+    _syncSolverRoutes() {
+        this.solverRoutes.setEnabled(this.on && this.solverRoutesToggle);
     }
 
     _freshStats() {
@@ -285,10 +305,12 @@ export class MapLookLayer {
         });
         this._unsubView = this.view.subscribe(() => this.paint());
         this.ui.cy.on('render', this._onRender);
+        this._syncSolverRoutes();
     }
 
     _off() {
         this.on = false;
+        this._syncSolverRoutes();
         const cy = this.ui.cy;
         cy?.off?.('render', this._onRender);
         cy?.batch?.(() => {
@@ -393,6 +415,18 @@ export class MapLookLayer {
         for (const s of shown) {
             drawCellSquares(ctx, { frame: s.f, cell: s.cell, camera: s.camera, vp, minSquarePx: MIN_SQUARE_PX, view, out: this._squares });
         }
+        // ⛓ SOLVER ROUTES: over the art and the squares, under the labels; nothing at all when off.
+        stats.routes = 0;
+        stats.liveRoutes = 0;
+        stats.routeKeys = [];
+        if (this.solverRoutes.enabled) {
+            for (const s of shown) {
+                const drew = drawCellRoute(ctx, { frame: s.f, cell: s.cell, camera: s.camera, vp, dpr, source: this.source,
+                    registry: this.registry, warnTag: 'regionGraph' });
+                if (drew) { stats.routes += 1; stats.routeKeys.push(s.f.key); }
+                if (drew === 'live') stats.liveRoutes += 1;
+            }
+        }
         for (const s of shown) drawCellLabel(ctx, { frame: s.f, cell: s.cell, camera: s.camera, vp });
         const ms = now() - t0;
         Object.assign(this.stats, stats, { squares: this._squares.length, paints: this.stats.paints + 1, lastPaintMs: ms,
@@ -432,11 +466,13 @@ export class MapLookLayer {
             squares: this._squares.map((q) => ({ location: q.location, key: q.key, color: q.color, sx: q.sx, sy: q.sy, side: q.side })),
             nodeKeys: this._nodes.map((n) => [n.id(), n.scratch(SCRATCH_KEY)]),
             canvas: !!this.canvas?.isConnected,
+            solverRoutes: { enabled: this.solverRoutes.enabled, toggle: this.solverRoutesToggle, ...this.solverRoutes.stats },
         };
     }
 
     dispose() {
         if (this.on) this._off();
+        this.solverRoutes.dispose();
     }
 }
 

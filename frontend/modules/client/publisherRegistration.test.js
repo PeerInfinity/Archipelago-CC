@@ -15,15 +15,16 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(join(HERE, rel), 'utf8');
 
-// Known residue, listed rather than fixed (sdc-waiting-screen-2 is scoped to its four items): game:playerJoined is
-// published but not registered, so its one subscriber (tests/testCases/multiclientTests.js) never hears it.
-const KNOWN_UNREGISTERED = new Set(['game:playerJoined']);
+// No exceptions: game:playerJoined, the one listed residue of sdc-waiting-screen-2, is registered since
+// sdc-waiting-screen-3 (mutant: delete its registerEventBusPublisher line → red).
+const KNOWN_UNREGISTERED = new Set();
 
 describe('client publishers are registered (the app bus drops unregistered publishes)', () => {
   it('every eventBus.publish in messageHandler.js names an event registered in client/index.js', () => {
     const published = new Set([...read('core/messageHandler.js').matchAll(/eventBus\??\.publish\(\s*'([^']+)'/g)].map((m) => m[1]));
     const registered = new Set([...read('index.js').matchAll(/registerEventBusPublisher\(\s*'([^']+)'/g)].map((m) => m[1]));
     expect(published.has('client:slotLoggedIn')).toBe(true);
+    expect(published.has('game:playerJoined')).toBe(true);
     const missing = [...published].filter((e) => !registered.has(e) && !KNOWN_UNREGISTERED.has(e));
     expect(missing).toEqual([]);
   });

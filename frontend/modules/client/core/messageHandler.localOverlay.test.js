@@ -481,7 +481,9 @@ describe('MessageHandler: local generated-world rules + server placements', () =
       expect(getSlotRulesPending()).toBe(null);
     });
 
-    it('the wait: a new RoomInfo (the reconnect) clears it, then the new room sets its own', async () => {
+    // sdc-waiting-screen-3 (d): the RoomInfo no longer clears it; it is carried as 'lookup' until the new room's
+    // own state replaces it, with no clear in between (was: cleared at the RoomInfo, so the panels flashed).
+    it('the wait: a new RoomInfo (the reconnect) carries it as lookup, then the new room sets its own', async () => {
       stubFetch({ './presets/preset_files.json': { apquest: PRESET_FILES.apquest } });
       handler.chosenGame = GAME;
       await roomInfoThenLogIn();
@@ -489,10 +491,11 @@ describe('MessageHandler: local generated-world rules + server placements', () =
       await flush(10);
       expect(getSlotRulesPending()?.kind).toBe('wait');
       handler.processMessage({ cmd: 'RoomInfo', games: ['Archipelago', 'APQuest', GAME], seed_name: SEED });
-      expect(getSlotRulesPending()).toBe(null); // the cancel, synchronously at RoomInfo
-      expect(events().at(-1).event).toBe('client:slotRulesPendingCleared');
+      expect(getSlotRulesPending()).toEqual({ game: null, kind: 'lookup' }); // the cancel, synchronously at RoomInfo
+      expect(events().at(-1).event).toBe('client:slotRulesPending');
       await flush(10);
       expect(getSlotRulesPending()).toEqual({ game: GAME, kind: 'overlay' });
+      expect(events().map((e) => e.event)).not.toContain('client:slotRulesPendingCleared');
     });
 
     it('the wait: a disconnect clears it', async () => {

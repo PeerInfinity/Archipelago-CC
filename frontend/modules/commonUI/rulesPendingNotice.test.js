@@ -29,7 +29,11 @@ describe('the slot-rules-pending flag', () => {
     expect(wait).toMatch(/^This room's Baking Adventure rules are not loaded yet\. The server did not send them: load this room's rules\.json \(the Files panel\)\./);
     expect(rulesPendingText({ game: 'APCalc', kind: 'builder' })).toContain("building them from the server's data");
     expect(rulesPendingText({ game: 'X', kind: 'overlay' })).toContain("applying the server's data");
-    for (const kind of ['wait', 'builder', 'overlay']) {
+    // sdc-waiting-screen-3 (d): the carried lookup has no game. Mutant: drop its branch → "building them" (red).
+    const lookup = rulesPendingText({ game: null, kind: 'lookup' });
+    expect(lookup).toMatch(/^This room's rules are not loaded yet\. The client is looking for this room's rules\. /);
+    expect(lookup).not.toMatch(/null|undefined|  /);
+    for (const kind of ['wait', 'builder', 'overlay', 'lookup']) {
       expect(rulesPendingText({ game: 'X', kind })).toContain("The rules loaded before are not this slot's, so they are not listed here.");
     }
   });

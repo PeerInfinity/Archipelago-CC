@@ -22,6 +22,8 @@ import {
 } from './floors.js';
 import { solveFloors, floorLabels } from './floorSolver.js';
 import { SHOW_BOT_PLAN_KEY, SHOW_BOT_PLAN_SCHEMA } from './botPlanLayer.js';
+import { SHOW_SOLVER_ROUTES_SCHEMA } from '../regionMap/solverRouteConsumer.js';
+import { SHOW_SOLVER_ROUTES_KEY } from './mapLookLayer.js';
 import {
   USE_GRID_POSITIONS_KEY, USE_GRID_POSITIONS_SCHEMA, USE_GRID_POSITIONS_HINT, normaliseUseGridPositions, AUTO_CHOICE,
   automaticLayoutChoice, markLayoutPicked, layoutPicked,
@@ -78,6 +80,10 @@ export class LayoutControlsManager {
         <label style="display: block; margin: 6px 0 4px 0; cursor: pointer;" title="${SHOW_BOT_PLAN_SCHEMA.description}">
           <input type="checkbox" id="showBotPlan" ${SHOW_BOT_PLAN_SCHEMA.default ? 'checked' : ''} style="margin-right: 5px;">
           ${SHOW_BOT_PLAN_SCHEMA.label}
+        </label>
+        <label style="display: block; margin: 0 0 4px 0; cursor: pointer;" title="${SHOW_SOLVER_ROUTES_SCHEMA.description}">
+          <input type="checkbox" id="showSolverRoutes" ${SHOW_SOLVER_ROUTES_SCHEMA.default ? 'checked' : ''} style="margin-right: 5px;">
+          ${SHOW_SOLVER_ROUTES_SCHEMA.label} <span style="font-size: 11px; color: #aaa;">(map node look)</span>
         </label>
         <details class="rg-direction-layout" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #555;">
           <summary style="font-weight: bold; margin-bottom: 5px; cursor: pointer; user-select: none;">Direction-aware layout:</summary>
@@ -536,6 +542,8 @@ export class LayoutControlsManager {
     panel.querySelector('#useGridPositions')?.addEventListener('change', (e) => save(USE_GRID_POSITIONS_KEY, !!e.target.checked));
     // ⛓ bot-plan-path: the setting (its settings:changed draws or clears the plan; never a rebuild).
     panel.querySelector('#showBotPlan')?.addEventListener('change', (e) => save(SHOW_BOT_PLAN_KEY, !!e.target.checked));
+    // ⛓ region-tiles-solver-path: the setting (its settings:changed turns the routes on or off; never a rebuild).
+    panel.querySelector('#showSolverRoutes')?.addEventListener('change', (e) => save(SHOW_SOLVER_ROUTES_KEY, !!e.target.checked));
   }
 
   /** A Direction-aware setting changed: reload it, and re-run the layout if it is the one the graph shows. */
