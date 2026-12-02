@@ -105,10 +105,10 @@ Details are in `docs/json/developer/procgen/concepts.md` § Provenance.
   owes `make-seedling-spiral-room-preset.mjs --state=tile-kinds-demo` (the placed kinds are baked into the world),
   an edit to its art none.
 - `ledges/` (content sets GEN-5) is the first committed "what exists" pack with a **`one-way`** kind the generator
-  places: a ledge (`ledges:terrain/ledge`), `pass: one-way` with fixed `dirs: ["S"]` (you can jump down onto it moving
-  south, and climb onto it from no other side), `generate: true`, presented by a concept with base `marker` (the cell
-  stays floor) and an `art` shape recipe whose rock lip sits on the north edge and whose chevron points south, so the
-  way in reads at a glance. A new pack rather than a ledge added to `furniture`, so furniture's pins do not move. The
+  places: a ledge (`ledges:terrain/ledge`), `pass: one-way` with base `dirs: ["S"]` (you can jump down onto it moving
+  south, and climb onto it from no other side) and (LEDGE-2) `rotate: "quarter"`, so each placement faces S, W, N or E, `generate: true`, presented by a concept with base `marker` (the cell
+  stays floor) and an `art` shape recipe whose rock lip sits on the north edge and whose chevron points south (turned with the
+  placement), so the way in reads at a glance. A new pack rather than a ledge added to `furniture`, so furniture's pins do not move. The
   demo world `tile-kinds-demo` names it after `furniture`. HAND-MADE for this repository, MIT (see `pack.json`).
   `mazeRoom/mazeLedgesPack.test.js` pins the pack (the art's chevron tip is checked against `dirs`); an edit to its
   `structure` or `concepts` layer owes `make-seedling-spiral-room-preset.mjs --state=tile-kinds-demo`, an edit to its

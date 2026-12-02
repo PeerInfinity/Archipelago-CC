@@ -31,6 +31,7 @@ import { seedlingMountKey } from '../../flashPanel/seedlingMountKey.js';
 import { writeBundle } from '../../presets/documentBundle.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
 import { levelSetCache } from '../../procgenCore/levelSetCache.js';
+import { referenceOnlyRules } from '../../procgenCore/levelSetReference.testkit.js';
 import { LAB_EVENTS } from '../../procgenCore/labProtocol.js';
 import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
 
@@ -60,7 +61,7 @@ const clearCaches = () => { atlasCache.clear(); levelSetCache.clear(); };
  * otherwise the vanilla 116 + the vanilla overlay (the Region Map row — the bundle door's `region-map-watch-set-bundle`).
  * ⛔ Pipeline modules are imported dynamically: a static import here would put them in the bundle's boot.
  */
-async function buildWatchSet({ withTree = false } = {}) {
+export async function buildWatchSet({ withTree = false } = {}) {
   const [{ tileTypeForPlacement, SEEDLING_TILE_SIZE }, { compileRegionAtlas }, { stampAtlasIdentity, validateRegionAtlas },
     { parseOelLevel }, SA, { editorVanillaSet, reportOf }, ID, { emptyOverlay }] = await Promise.all([
     import(appUrl('./modules/flashPanel/seedlingSemantics.js')),
@@ -182,8 +183,13 @@ export async function testRegionMapLabApworldDoorSeedlingSet(tc) {
     tc.reportCondition(`the page's door atlas is the one its rules name (${id})`, built.atlas.atlas_id === id);
     const want = Object.values(built.rules.regions['1']).reduce((n, r) => n + (r.locations?.length ?? 0), 0);
 
+    // ⛓ SC2: since SC1 the lab's rules carry the atlas themselves (`atlas_document`), and since SC2 the Region Map
+    // reads that copy on a cache miss. This row's claim is about what the DOOR files, so both legs hand over the
+    // REFERENCE-ONLY rules (an old file; `referenceOnlyRules`): the atlas reaches the map only through the door.
+    const refRules = referenceOnlyRules(built.rules);
+
     // ── the control: no atlas over the door (today's payload) ──
-    if (!await handOverAndApply(tc, built.rules, [])) return tc.getOverallResult();
+    if (!await handOverAndApply(tc, refRules, [])) return tc.getOverallResult();
     tc.reportCondition('with no atlas handed over, the host cache holds none', !atlasCache.has(id));
     const off = await regionMapStats(tc);
     opened = off.opened;
@@ -193,7 +199,7 @@ export async function testRegionMapLabApworldDoorSeedlingSet(tc) {
       off.stats.sized === 0);
 
     // ── the slice: the atlas over the door ──
-    if (!await handOverAndApply(tc, built.rules, [built.atlas])) return tc.getOverallResult();
+    if (!await handOverAndApply(tc, refRules, [built.atlas])) return tc.getOverallResult();
     tc.reportCondition(`the lab panel filed the door's atlas in the host cache under ${id}`, atlasCache.get(id) === built.atlas);
     const on = await regionMapStats(tc);
     const s = on.stats;
@@ -301,18 +307,24 @@ const doorASetStartsNoGame = (runtime) => async (tc) => {
   let previous = 'auto';
   try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
   try {
+    // ⛓ SC — the app's CURRENT rules may be an earlier row's lab rules, which now carry their own set: a panel that
+    // reads them late would fill the front this row asserts empty. So the row starts from a world without one.
+    await loadOtherWorld(tc, ctx, before);
     clearCaches();
     await settingsManager.updateSetting(RUNTIME_KEY, runtime, { persist: false });
     const built = await buildWatchSet({ withTree: true });
+    // ⛓ SC — both legs are about rules that carry NO usable set, so door A hands over an OLD rules file (the reference
+    // only): a lab rules.json carries its own set since SC1 and plays (`labSelfContainedTests.js`).
+    const oldFile = referenceOnlyRules(built.rules);
     const id = built.rules.region_atlas['1'].atlas_id;
     const ref = built.rules.region_atlas['1'].level_set;
     tc.reportCondition(`[${runtime}] the handed rules carry the Seedling flash_panel and name a level set`,
-      !!built.rules.flash_panel && !!ref);
+      !!oldFile.flash_panel && !!ref);
     tc.assertEqual(`[${runtime}] the host holds NO level set (the row's own state)`, 0, levelSetCache.size);
 
     // ── (i) no set carried ──
     let stale = staleFlash();
-    let lab = await handOverAndApply(tc, built.rules, [built.atlas]);
+    let lab = await handOverAndApply(tc, oldFile, [built.atlas]);
     if (!lab) return tc.getOverallResult();
     tc.reportCondition(`[${runtime}] [no set] …the door's atlas IS in the host cache (${id})`, atlasCache.has(id));
     tc.assertEqual(`[${runtime}] [no set] the host holds no set, and names the player uncarried`,
@@ -327,7 +339,7 @@ const doorASetStartsNoGame = (runtime) => async (tc) => {
     const tree = tampered.rooms[10].source.record.entities.find((e) => e.type === HELD_TREE.type && e.x === HELD_TREE.x);
     tree.x += 16;
     stale = staleFlash();
-    lab = await handOverAndApply(tc, built.rules, [built.atlas], [tampered]);
+    lab = await handOverAndApply(tc, oldFile, [built.atlas], [tampered]);
     if (!lab) return tc.getOverallResult();
     const handed = lab.lastLevelSetHandover ?? {};
     tc.reportCondition(`[${runtime}] [tampered] the host REFUSED the set by name (${handed.refused?.[0]?.why ?? 'no refusal'})`,
@@ -554,7 +566,8 @@ const doorASetPlays = (runtime) => async (tc) => {
 registerTest({
   id: 'region-map-lab-apworld-door-seedling-set',
   name: 'Region Map: a lab set handed over "Open in APWorld Editor" draws its real map',
-  description: 'lab-apworld-door-map: the watch page\'s compile of the vanilla rooms + overlay handed over door A '
+  description: 'lab-apworld-door-map: the watch page\'s compile of the vanilla rooms + overlay (reference-only rules, '
+    + 'so the atlas comes only through the door) handed over door A '
     + '(procgenLab:openInApworldEditor to the Seedling lab panel) and applied in the APWorld Editor; without its atlas '
     + '(the control) no cell is sized, with it the Region Map uses the hook layout, every cell sized, N/N squares on tiles.',
   testFunction: testRegionMapLabApworldDoorSeedlingSet,

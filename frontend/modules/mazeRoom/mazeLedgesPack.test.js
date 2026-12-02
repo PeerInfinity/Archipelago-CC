@@ -22,7 +22,7 @@ import { parseArtManifest } from '../artLibrary/artLibrary.js';
 import { parsePack, parseRegistry } from '../contentPacks/contentPacks.js';
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { PACK_TILE_BASES } from '../packConcepts/packConcepts.js';
-import { parseStructureManifest } from '../packStructure/packStructure.js';
+import { dirsTurnings, parseStructureManifest } from '../packStructure/packStructure.js';
 import { effectiveContentStack, loadContentSet } from '../procgenPipeline/worldContent.js';
 import { recordingContext } from './drawOpRecorder.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -65,7 +65,7 @@ describe('GEN-5 — the ledges pack: registered, no image file, never a theme', 
 });
 
 describe('GEN-5 — its structure layer: one-way terrain the generator places', () => {
-    it('parses; every entry is a one-way terrain with fixed dirs and generate: true', () => {
+    it('parses; every entry is a one-way terrain with base dirs and generate: true', () => {
         expect(() => parseStructureManifest(STRUCTURE, PACK_ID)).not.toThrow();
         expect(TERRAIN.length).toBe(Object.keys(STRUCTURE.entries).length);
         expect(TERRAIN.length).toBeGreaterThan(0);
@@ -80,6 +80,14 @@ describe('GEN-5 — its structure layer: one-way terrain the generator places', 
 });
 
 describe('GEN-5 — its concepts: one per terrain, a floor-side base, an art key the pack draws', () => {
+    it('LEDGE-2 — the ledge turns a quarter at a time: four placements, one per way in, the base (S) first', () => {
+        const ledge = STRUCTURE.entries['ledges:terrain/ledge'];
+        expect(ledge.rotate).toBe('quarter');
+        const turnings = dirsTurnings(ledge.dirs, ledge.rotate);
+        expect(turnings[0]).toEqual({ dirs: ledge.dirs, turn: 0 });
+        expect(turnings.map((t) => t.dirs.join()).sort()).toEqual(Object.keys(DIR_VECTOR).sort());
+    });
+
     it('each terrain entry has exactly one presenting concept, with a non-wall maze base and an art key in the art layer', () => {
         for (const [id] of TERRAIN) {
             const rows = presenterOf(id);
@@ -149,9 +157,9 @@ describe('GEN-5 — the generator: named under exists, the pack offers its kinds
     const setOf = async ({ exists = [], content = [] }) => loadContentSet(
         effectiveContentStack({ substrateIds: [substrateRegistryEntry.id], exists, content }), { ...io, exists });
 
-    it('exists: [ledges] → exactly its terrain entries, each one-way with its dirs', async () => {
+    it('exists: [ledges] → exactly its terrain entries, each one-way with its dirs (and its rotate, LEDGE-2)', async () => {
         const set = await setOf({ exists: [PACK_ID] });
-        const expected = TERRAIN.map(([id, e]) => ({ kind: presenterOf(id)[0][0], pass: e.pass, dirs: e.dirs }));
+        const expected = TERRAIN.map(([id, e]) => ({ kind: presenterOf(id)[0][0], pass: e.pass, dirs: e.dirs, ...(e.rotate ? { rotate: e.rotate } : {}) }));
         expect(generatedTileKinds(set)).toEqual(expected);
     });
 

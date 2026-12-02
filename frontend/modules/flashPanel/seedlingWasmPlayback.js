@@ -117,6 +117,8 @@ import {
     backstopKnob, backstopPassed, budgetKnob, budgetLimited, budgetText, ownBudgetClause, SOLVE_STOPPED_BY_PLAYER,
 } from '../seedlingDemo/jsRuntimeSolver.js';
 import { createWorkerSolveService } from '../seedlingDemo/jsRuntimeSolveService.js';
+import { createSolveAhead } from '../seedlingDemo/solveAheadCore.js';
+import { predictWasmRequest, wasmIgnoreFor } from '../seedlingDemo/solveAheadPredict.js';
 import { continuationHoldSeam, holdSeamRestage, holdsMap } from '../seedlingDemo/wasmHoldSeam.js';
 import { applyAxeDodgeAsk, parseAxeDodgeAsk } from '../seedlingDemo/axeDodgeAskHook.js';
 import { axeDodgeOverride } from './seedlingAxeDodgeSettings.js';
@@ -296,7 +298,31 @@ export function createWasmPlayback({
     };
     const levelSource = levelSourceFromAtlas(records);
     let service = solveService;
-    const svc = () => { service ??= createWorkerSolveService(); return service; };
+    /**
+     * ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — the engine's own service is the live worker WRAPPED by the ahead chain
+     * (`solveAheadCore.createSolveAhead`): a request equal to a pre-solved one (⚖ option 2: `staging.rng.seed` skipped
+     * only where no room the plan visits draws, `wasmIgnoreFor`) is answered with it; every other request is the live
+     * worker's, as before. ⛔ fid-30 (c): only the PLAN is adopted — the tape ships from this engine's own arrival
+     * staging (`play.staging`, the game's real rng). An injected service (tests) has no chain.
+     */
+    let ahead = null;
+    const svc = () => {
+        if (!service) {
+            ahead = createSolveAhead({
+                live: createWorkerSolveService(),
+                ahead: createWorkerSolveService(),
+                predict: (prev, plan, g) => predictWasmRequest(prev, plan, g, { levelSource, records, capabilities: modelCaps() }),
+                ignoreFor: (req, entry) => (entry.handle.settled ? wasmIgnoreFor(req, entry.handle.result?.plan, records) : []),
+                onEvent: (e) => { if (e.type === 'adopted' || e.type === 'mismatch' || e.type === 'chain-stopped') {
+                    log(`[wasm playback] solve ahead: ${e.type}${e.level !== undefined ? ` (level ${e.level})` : ''}`
+                        + `${e.seedIgnored ? ' — rng.seed not compared (no gameplay-draw room)' : ''}`
+                        + `${e.fields ? ` — differs at ${e.fields.join(', ')}` : ''}${e.why ? ` — ${e.why}` : ''}`); } },
+                clock: now,
+            });
+            service = ahead.service;
+        }
+        return service;
+    };
     /** ⛓ the walker INSTRUMENT (`producer: 'walker'`) keeps W2's flow; every SOLVER engine holds (⛓ §5.36 — generated rooms too). */
     if (producer !== null && producer !== WALK_TAPE_PRODUCER) throw new Error(`no tape producer ${JSON.stringify(producer)} (only the '${WALK_TAPE_PRODUCER}' instrument)`);
     const walkerInstrument = producer === WALK_TAPE_PRODUCER;
@@ -2476,7 +2502,9 @@ export function createWasmPlayback({
         get room() {
             return room ? structuredClone({ level: room.level, staging: room.staging, shipped: room.shipped, equips: room.equips ?? [], holds: room.holds ?? [], spawn: room.spawn }) : null;
         },
-        dispose() { this.stop(); try { service?.dispose?.(); } catch { /* gone */ } },
+        dispose() { this.stop(); try { ahead?.api.dispose(); } catch { /* gone */ } try { service?.dispose?.(); } catch { /* gone */ } },
+        /** ⛓ SOLVE AHEAD — this engine's ahead chain (`createSolveAhead`'s api); null with an injected service. */
+        get solveAhead() { svc(); return ahead?.api ?? null; },
     };
 }
 

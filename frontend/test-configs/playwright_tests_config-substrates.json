@@ -819,6 +819,30 @@
             "_comment": "region-tiles-solver-path (js-28's condition c): the wasm engine's solve service is the same worker service, so its progress feeds the route store. Runtime wasm, seedling_atlas_location, the Region Map open: the bot walks in the house (the chest; the door if the first solve went unheard — the engine builds its service lazily); a final route on the house's level, drawn on the house cell only. seedling-wasm batch (WebGPU)."
         },
         {
+            "id": "seedling-js-solve-ahead-adopt",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "SOLVE AHEAD (slice seedling-solve-ahead). Runtime js, solver mode on, seedling_atlas: walked into the dungeon, the bot plays its sphere queue (the house chest, three doors away); the ahead chain solves the rooms after the first from predicted arrivals; an exact arrival ADOPTS (seedlingSolve:ahead adopted). Logs the adopt rate and mismatch fields. seedling-js-solver batch."
+        },
+        {
+            "id": "seedling-js-solve-ahead-mismatch",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "SOLVE AHEAD: the js adopt row with a Progressive Sword delivered once an ahead plan is in hand: an arrival MISMATCHES (fields named), solves live, and the bot still checks the chest. seedling-js-solver batch."
+        },
+        {
+            "id": "seedling-wasm-solve-ahead-adopt",
+            "enabled": true,
+            "category": "Seedling wasm solve ahead",
+            "_comment": "SOLVE AHEAD on wasm (option 2: rng.seed skipped only in rooms with no gameplay draw). The js adopt row on the wasm engine: an exact arrival ADOPTS. Manual batch seedling-wasm-solve-ahead (WebGPU; the nightly runs it), moved off the seedling-wasm push 2026-12-02 (Robert: nightly)."
+        },
+        {
+            "id": "seedling-wasm-solve-ahead-mismatch",
+            "enabled": true,
+            "category": "Seedling wasm solve ahead",
+            "_comment": "SOLVE AHEAD on wasm: the forced-mismatch row (a mid-route sword delivery) — mismatch, live solve, the chest still checked. Manual batch seedling-wasm-solve-ahead (WebGPU; the nightly runs it)."
+        },
+        {
             "id": "seedling-panel-layout-sections",
             "enabled": true,
             "category": "Seedling JS runtime",
@@ -1005,6 +1029,12 @@
             "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). The wasm twin of seedling-js-runtime-lab-sets-list-loads-version (WebGPU; ▶ Start). Own database (asserted absent = an EMPTY library); Region Map closed if opened; Flash panel closed (J4)."
         },
         {
+            "id": "seedling-wasm-runtime-lab-rules-alone-plays",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "SC, the self-contained lab set (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The wasm twin of seedling-js-runtime-lab-rules-alone-plays (WebGPU; ▶ Start): EMPTY caches + library (own database, asserted absent); ONE lab rules.json through the Presets file door plays the lab set from the rules' own set and atlas; the library is never made and the atlas cache stays empty; the Region Map draws every room unsized (its reader is SC2's); control: the same world as a bundle delivers the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
             "id": "seedling-wasm-runtime-solver-stop-button",
             "enabled": true,
             "category": "Seedling wasm runtime",
@@ -1101,10 +1131,28 @@
             "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). Study §7's gate: from an EMPTY library (the row's own database, asserted absent) the lab's writer saves v1, v2 and a won't-play draft; the Presets panel's Lab sets section lists them newest first, the draft marked and its Load disabled with the reason; Load v1 plays v1 (set id, room 10's trees) and the Region Map draws v1's atlas (by atlas_id, which v2's lacks); Load v2, pressed while v1 plays, then plays v2 and the map draws v2's. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
+            "id": "seedling-js-runtime-lab-rules-alone-plays",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "SC, the self-contained lab set (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The headline: EMPTY levelSetCache, atlasCache and library (own database, asserted absent); ONE lab rules.json (region_atlas[1].level_set_document + atlas_document) through the Presets file door, no bundle, no library: the Flash panel's log says the rules' own copy filled the set, the JS game plays the lab set (its id, room 10's tree), the library database is never made, the atlas cache stays empty, and the Region Map draws every room unsized (its reader of atlas_document is SC2's). Control: the same world as a bundle — the panel never says the rules' copy filled it, the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
+        },
+        {
+            "id": "seedling-js-runtime-lab-editor-folds-documents",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "lab-editor-fold-documents (⚖ Robert 2026-11-30, 'Yes, fold them by default'). ONE lab rules.json through the Presets file door, the Editor (CodeMirror) panel shown on its rules: the folds are exactly region_atlas[1].level_set_document and atlas_document (brace to brace), the visible height far below the line count; a click on a placeholder opens it; the document stays byte-equal to the loaded text and the Editor service; CONTROL: a preset the row loads itself (the starting world if a preset, else the lab door rows' default) shows no fold. No game is started."
+        },
+        {
             "id": "seedling-lab-library-leave-warning-navigation",
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). ⚖ Q2 + js-23 M3: the hosted Seedling lab on the row's own database: a clean tab has no beforeunload handler; a pending draft arms it; the committed draft disarms it; a frame navigation with it armed completes (the harness does not hang). Logs persist()'s answer at the first save (⚖ Q3)."
+        },
+        {
+            "id": "maze-lab-sets-two-versions",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "document library B4 (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7'). The hosted maze lab, reloaded on the row's own database (asserted absent), saves v1 (the demo pack ringed, REPORT) and v2 (one wall of room 0 opened, room CLOSE) in one lineage; the Lab sets list shows both; Load v2 then Load v1: the rules and the maze player's room 0 are v1's, both stamped atlases are cached (different ids, same regions), and the Region Map names v1's atlas with v2's cells and extents. Frame put back; Region Map closed if opened; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
@@ -2318,6 +2366,12 @@
             "enabled": true,
             "category": "Region Map: Seedling",
             "_comment": "lab-apworld-door-map (⚖ Robert 2026-11-21, 'Map via APWorld door'): the watch page's compile of the vanilla rooms + overlay handed over door A (procgenLab:openInApworldEditor to the Seedling lab panel) and applied in the APWorld Editor. Control first (no atlas: the hook layout, no cell sized), then WITH the atlas: the lab panel files it in atlasCache before forwarding, and the Region Map shows real extents in every cell and N/N squares on their tiles. Batch playback-bot (on push). Counts derived at run time. Reloads the world loaded before."
+        },
+        {
+            "id": "region-map-lab-rules-alone-seedling-set",
+            "enabled": true,
+            "category": "Region Map: Seedling",
+            "_comment": "SC2, the self-contained lab map (⚖ Robert 2026-11-29, 'Play first, map next'). EMPTY atlasCache and levelSetCache, the Region Map open; ONE lab rules.json through the Presets file door (no bundle): every cell sized from the rules' own atlas_document (atlasCache.hookCtxFor's fallback on a cache miss, atlasFallbackWhy = embedded), and the atlas cache still empty after the map drew. Control: the same world as a bundle reads the cache and draws the same map. Batch playback-bot (on push); no Flash panel. Counts derived at run time. Reloads the world loaded before."
         },
         {
             "id": "region-map-discovery",

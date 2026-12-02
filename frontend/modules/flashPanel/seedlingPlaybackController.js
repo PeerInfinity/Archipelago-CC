@@ -102,6 +102,8 @@ import { RANDOMIZER_ARMS } from './seedlingRandomizerEligibility.js';
 import { ATLAS_CHECK_PLAYER, atlasRoomRegions, roomPlayerOf } from '../seedlingDemo/seedlingAtlasCheckTable.js';
 // ⛓ WAVE-6 CONSUMER — import-free too (an arrival-inside-solid's way out, translated to AP exits).
 import { arrivalEscape } from './seedlingArrivalEscape.js';
+// ⛓ SOLVE AHEAD — model-free: the route → goals helper (the chain itself lives beside each runtime's solve service).
+import { aheadGoalsOf } from '../seedlingDemo/solveAheadCore.js';
 // ⛓ OBSTACLE EVENTS — import-free (the rules' game-state events, read off the raw rules).
 import { GAME_STATE_EVENT_KIND } from '../procgenCore/eventRoute.js';
 // ⛓ ENCOUNTERS — data, not a model: the playthrough atlas is where an encounter location's tile is written (the
@@ -564,6 +566,9 @@ export function notJsRuntimeRefusal(transport, setting, substrate = SEEDLING_PLA
         + `Runtime to 'js'${wasm ? " or 'wasm'" : ''} to let the Playback Bot walk ${ROOMS_OF[substrate] ?? 'these rooms'}`;
 }
 
+/** ⛓ SOLVE AHEAD — which controller relays a chain's events (one per chain; see `_listenAhead`). */
+const AHEAD_RELAYS = new WeakMap();
+
 export class SeedlingPlaybackController {
     /**
      * @param {object} deps
@@ -588,7 +593,7 @@ export class SeedlingPlaybackController {
      *   (`seedlingWasmPlayback.loadWasmPlaybackEngine`'s shape); tests inject a fake
      */
     constructor({
-        getSurface, log = () => {}, onWalkFailed = () => {}, onWalkNote = () => {}, now = () => Date.now(),
+        getSurface, log = () => {}, onWalkFailed = () => {}, onWalkNote = () => {}, onAheadEvent = () => {}, getLastPlan = () => null, hostArrivals = () => false, now = () => Date.now(),
         timers = { setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: (h) => clearInterval(h) },
         substrate = SEEDLING_PLAYBACK_SUBSTRATE, resolve = resolveSeedlingGoal, mapOf = (surface) => surface?.report ?? null,
         wasm = false, loadWasmEngine = defaultLoadWasmEngine, wasmLevelSetOf = null, wasmDeliveredSetOf = null,
@@ -614,6 +619,12 @@ export class SeedlingPlaybackController {
         this._log = log;
         this._onWalkFailed = onWalkFailed;
         this._onWalkNote = onWalkNote;
+        /** ⛓ SOLVE AHEAD — the chain's events reach the host bus through this (`flashPanel/index.js`). */
+        this._onAheadEvent = onAheadEvent;
+        this._getLastPlan = getLastPlan;
+        this._hostArrivals = hostArrivals;
+        this._aheadListened = null;
+        this._aheadOff = null;
         /** ⛓ S2 — the last note relayed (null = none). */
         this.lastNote = null;
         this._now = now;
@@ -653,14 +664,14 @@ export class SeedlingPlaybackController {
     }
 
     play() { this._playing = true; this._instant = false; this._page()?.play(); }
-    stop() { this._playing = false; this._instant = false; this._clearPending(); this._page()?.stop(); this._wasmEngine?.stop(); }
+    stop() { this._playing = false; this._instant = false; this._clearPending(); this.cancelAhead('stop'); this._page()?.stop(); this._wasmEngine?.stop(); }
     step() { this._page()?.step(); }
     instant() {
         this._playing = true;
         this._instant = true;
         this._go(this._page());
     }
-    reset() { this._playing = false; this._instant = false; this._clearPending(); this._page()?.reset(); this._wasmEngine?.stop(); }
+    reset() { this._playing = false; this._instant = false; this._clearPending(); this.cancelAhead('reset'); this._page()?.reset(); this._wasmEngine?.stop(); }
     setRate() { /* the game's own 30 tick/s clock is the only clock */ }
 
     /**
@@ -700,6 +711,79 @@ export class SeedlingPlaybackController {
     /** ⛓ SOLVE PROGRESS — the wasm engine's solve service, or null (no engine built: nothing has solved here). */
     wasmSolveService() {
         try { return this._wasmEngine?.solveService ?? null; } catch { return null; }
+    }
+
+    /**
+     * ⛓ SOLVE AHEAD (slice `seedling-solve-ahead`) — the runtime's ahead chain (`solveAheadCore.createSolveAhead`'s
+     * `api`): the JS page's (`jsRuntime.solveAhead`), or this instance's wasm engine's; null = none (no page, no engine
+     * built yet, a runtime that does not solve).
+     */
+    aheadApi(s = this._getSurface?.() ?? null) {
+        try {
+            if (s?.transport === 'js') return s.jsRuntime?.solveAhead ?? null;
+            if (s?.transport === 'wasm' && this.wasm) return this._wasmEngine?.solveAhead ?? null;
+        } catch { /* gone */ }
+        return null;
+    }
+
+    /**
+     * ⛓ SOLVE AHEAD — the Playback Bot's route (`playbackBot:planUpdated`'s payload; DISPLAY-ONLY for the bot's choices,
+     * read here and nothing chosen from it) handed to the runtime's ahead chain as goals in rooms, read through THIS
+     * instance's resolver (the mapping its `walkTo` uses). A route none of whose hops this instance resolves is not its
+     * own: nothing is touched ('not-mine'). An empty plan cancels the chain. Returns the chain's answer or a reason.
+     */
+    setAheadRoute(plan) {
+        const s = this._getSurface?.() ?? null;
+        const api = this.aheadApi(s);
+        if (!api) return 'no-runtime';
+        if (!plan || !Array.isArray(plan.path) || plan.path.length === 0) return api.setGoals([]);
+        const map = this._mapOf(s);
+        if (!map) return 'no-map';
+        let goals = aheadGoalsOf(plan, (target, region) => this._resolve(target, map, { liveLevel: null, region }));
+        if (goals.length === 0) return 'not-mine';
+        // ⛓ the JS page under a host that re-boots every arrival (the region glue's arrival teleport): each room after
+        // the first is asked from that BOOT (`solveAheadPredict.predictJsArrivalRequest`), not as a continuation.
+        // The head (goals[0], the room the player is in) is solved live either way; the flag rides on the goals.
+        let hostReboots = false;
+        try { hostReboots = s?.transport === 'js' && this._hostArrivals() === true; } catch { hostReboots = false; }
+        if (hostReboots) goals = goals.map((g) => ({ ...g, arrivalBoot: true }));
+        this._listenAhead(api);
+        return api.setGoals(goals);
+    }
+
+    /** ⛓ SOLVE AHEAD — the wasm engine's ahead service (the route store's tap listens to it too), or null. */
+    wasmAheadService() {
+        try { return this._wasmEngine?.solveAhead?.aheadService ?? null; } catch { return null; }
+    }
+
+    /** ⛓ SOLVE AHEAD — a goal was handed over: a runtime that holds no route yet takes the bot's last one. */
+    _aheadCatchUp(s) {
+        try {
+            const api = this.aheadApi(s);
+            if (api && api.goals.length === 0) { const plan = this._getLastPlan?.() ?? null; if (plan) this.setAheadRoute(plan); }
+        } catch { /* the chain is an addition: never the walk's failure */ }
+    }
+
+    /** ⛓ SOLVE AHEAD — stop / reset / a source change: the chain is cancelled (named). */
+    cancelAhead(why) {
+        const api = this.aheadApi();
+        return api ? api.cancel(why) : false;
+    }
+
+    /** ⛓ SOLVE AHEAD — relay the chain's events (`deps.onAheadEvent`), once per api (a new page or engine re-listens). */
+    _listenAhead(api) {
+        if (this._aheadListened === api) return;
+        // ONE relay per chain: the JS page's chain is shared by every controller on that page (the generated rooms' and the
+        // atlas's); the one whose route it is relays it, and a second relay would publish each event twice.
+        const relay = AHEAD_RELAYS.get(api);
+        if (relay && relay !== this) { try { relay._aheadOff?.(); } catch { /* gone */ } relay._aheadOff = null; relay._aheadListened = null; }
+        try { this._aheadOff?.(); } catch { /* gone */ }
+        const runtime = this._getSurface?.()?.transport ?? null;
+        this._aheadOff = api.listen?.((e) => {
+            try { this._onAheadEvent({ substrate: this.substrate, runtime, ...e }); } catch { /* a listener's bug */ }
+        }) ?? null;
+        this._aheadListened = api; // only once listening: a throw above leaves the next call to try again
+        AHEAD_RELAYS.set(api, this);
     }
 
     /** The page's walk state, for readouts and rows: `{state, reason, goal}` or null. */
@@ -828,6 +912,7 @@ export class SeedlingPlaybackController {
         const answer = engine.walkTo(r.goal);
         if (!answer?.ok) return this._refuse(`the wasm runtime refused ${JSON.stringify(r.goal)}: ${answer?.reason ?? 'no answer'}`);
         this.lastGoal = r.goal;
+        this._aheadCatchUp(s);
         return true;
     }
 
@@ -910,6 +995,7 @@ export class SeedlingPlaybackController {
         if (!answer?.ok) return this._refuse(`the JS runtime refused ${JSON.stringify(r.goal)}: ${answer?.reason ?? 'no answer'}`);
         this.lastGoal = r.goal;
         this._lastTarget = target;
+        this._aheadCatchUp(s);
         this._watch(page);
         if (this._playing) this._go(page);
         return true;

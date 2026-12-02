@@ -1475,7 +1475,7 @@
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
+                "W"
               ]
             },
             {
@@ -1495,7 +1495,7 @@
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
+                "N"
               ]
             },
             {
@@ -1520,13 +1520,13 @@
             {
               "x": 11,
               "y": 7,
-              "dir": "E",
+              "dir": "S",
               "gate": null
             },
             {
               "x": 11,
               "y": 7,
-              "dir": "W",
+              "dir": "E",
               "gate": null
             },
             {
@@ -1550,7 +1550,7 @@
             {
               "x": 14,
               "y": 9,
-              "dir": "N",
+              "dir": "S",
               "gate": null
             },
             {
@@ -2202,7 +2202,7 @@
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
+                "W"
               ]
             },
             {
@@ -2217,16 +2217,16 @@
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
+                "N"
               ]
             },
             {
               "x": 4,
-              "y": 10,
+              "y": 11,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
+                "W"
               ]
             }
           ],
@@ -2240,37 +2240,37 @@
             {
               "x": 0,
               "y": 8,
-              "dir": "E",
+              "dir": "S",
               "gate": null
             },
             {
               "x": 0,
               "y": 8,
-              "dir": "W",
-              "gate": null
-            },
-            {
-              "x": 4,
-              "y": 10,
-              "dir": "N",
-              "gate": null
-            },
-            {
-              "x": 4,
-              "y": 10,
               "dir": "E",
               "gate": null
             },
             {
               "x": 4,
-              "y": 10,
-              "dir": "W",
+              "y": 11,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 4,
+              "y": 11,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 4,
+              "y": 11,
+              "dir": "E",
               "gate": null
             },
             {
               "x": 14,
               "y": 9,
-              "dir": "N",
+              "dir": "S",
               "gate": null
             },
             {
@@ -2623,6 +2623,15 @@
               "pass": "blocked"
             },
             {
+              "x": 12,
+              "y": 7,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "E"
+              ]
+            },
+            {
               "x": 15,
               "y": 7,
               "kind": "furniture:terrain/pillar",
@@ -2634,16 +2643,7 @@
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
-              ]
-            },
-            {
-              "x": 1,
-              "y": 9,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "S"
+                "N"
               ]
             },
             {
@@ -2652,19 +2652,19 @@
               "kind": "furniture:terrain/rug"
             },
             {
+              "x": 11,
+              "y": 10,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "E"
+              ]
+            },
+            {
               "x": 9,
               "y": 11,
               "kind": "furniture:terrain/pillar",
               "pass": "blocked"
-            },
-            {
-              "x": 11,
-              "y": 11,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "S"
-              ]
             },
             {
               "x": 13,
@@ -2676,7 +2676,7 @@
             {
               "x": 5,
               "y": 8,
-              "dir": "N",
+              "dir": "S",
               "gate": null
             },
             {
@@ -2692,38 +2692,38 @@
               "gate": null
             },
             {
-              "x": 1,
-              "y": 9,
+              "x": 12,
+              "y": 7,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 1,
-              "y": 9,
-              "dir": "E",
+              "x": 12,
+              "y": 7,
+              "dir": "S",
               "gate": null
             },
             {
-              "x": 1,
-              "y": 9,
+              "x": 12,
+              "y": 7,
               "dir": "W",
               "gate": null
             },
             {
               "x": 11,
-              "y": 11,
+              "y": 10,
               "dir": "N",
               "gate": null
             },
             {
               "x": 11,
-              "y": 11,
-              "dir": "E",
+              "y": 10,
+              "dir": "S",
               "gate": null
             },
             {
               "x": 11,
-              "y": 11,
+              "y": 10,
               "dir": "W",
               "gate": null
             }
@@ -3302,27 +3302,27 @@
               "pass": "blocked"
             },
             {
-              "x": 0,
+              "x": 10,
+              "y": 4,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "W"
+              ]
+            },
+            {
+              "x": 15,
               "y": 5,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
+                "N"
               ]
             },
             {
               "x": 4,
               "y": 6,
               "kind": "furniture:terrain/rug"
-            },
-            {
-              "x": 0,
-              "y": 7,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "S"
-              ]
             },
             {
               "x": 8,
@@ -3371,37 +3371,37 @@
               "gate": null
             },
             {
-              "x": 0,
-              "y": 7,
+              "x": 10,
+              "y": 4,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 0,
-              "y": 7,
+              "x": 10,
+              "y": 4,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 10,
+              "y": 4,
               "dir": "E",
               "gate": null
             },
             {
-              "x": 0,
-              "y": 7,
-              "dir": "W",
-              "gate": null
-            },
-            {
-              "x": 0,
+              "x": 15,
               "y": 5,
-              "dir": "N",
+              "dir": "S",
               "gate": null
             },
             {
-              "x": 0,
+              "x": 15,
               "y": 5,
               "dir": "E",
               "gate": null
             },
             {
-              "x": 0,
+              "x": 15,
               "y": 5,
               "dir": "W",
               "gate": null
@@ -3664,15 +3664,6 @@
               "kind": "furniture:terrain/rug"
             },
             {
-              "x": 1,
-              "y": 4,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "S"
-              ]
-            },
-            {
               "x": 3,
               "y": 7,
               "kind": "furniture:terrain/pillar",
@@ -3690,21 +3681,21 @@
               "pass": "blocked"
             },
             {
-              "x": 7,
+              "x": 10,
               "y": 10,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
+                "N"
               ]
             },
             {
-              "x": 14,
+              "x": 13,
               "y": 10,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "S"
+                "E"
               ]
             },
             {
@@ -3712,60 +3703,69 @@
               "y": 11,
               "kind": "furniture:terrain/pillar",
               "pass": "blocked"
+            },
+            {
+              "x": 11,
+              "y": 11,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "W"
+              ]
             }
           ],
           "entry_gates": [
             {
-              "x": 14,
-              "y": 10,
+              "x": 11,
+              "y": 11,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 14,
+              "x": 11,
+              "y": 11,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 11,
+              "y": 11,
+              "dir": "E",
+              "gate": null
+            },
+            {
+              "x": 10,
+              "y": 10,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 10,
               "y": 10,
               "dir": "E",
               "gate": null
             },
             {
-              "x": 14,
+              "x": 10,
               "y": 10,
               "dir": "W",
               "gate": null
             },
             {
-              "x": 7,
+              "x": 13,
               "y": 10,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 7,
+              "x": 13,
               "y": 10,
-              "dir": "E",
+              "dir": "S",
               "gate": null
             },
             {
-              "x": 7,
+              "x": 13,
               "y": 10,
-              "dir": "W",
-              "gate": null
-            },
-            {
-              "x": 1,
-              "y": 4,
-              "dir": "N",
-              "gate": null
-            },
-            {
-              "x": 1,
-              "y": 4,
-              "dir": "E",
-              "gate": null
-            },
-            {
-              "x": 1,
-              "y": 4,
               "dir": "W",
               "gate": null
             }
@@ -4272,32 +4272,23 @@
           "longestShortestPath": 1,
           "tileKinds": [
             {
+              "x": 4,
+              "y": 1,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "N"
+              ]
+            },
+            {
               "x": 13,
               "y": 1,
               "kind": "furniture:terrain/rug"
             },
             {
               "x": 15,
-              "y": 4,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "S"
-              ]
-            },
-            {
-              "x": 15,
               "y": 6,
               "kind": "furniture:terrain/rug"
-            },
-            {
-              "x": 1,
-              "y": 7,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "S"
-              ]
             },
             {
               "x": 3,
@@ -4317,6 +4308,15 @@
               "kind": "furniture:terrain/rug"
             },
             {
+              "x": 4,
+              "y": 9,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "W"
+              ]
+            },
+            {
               "x": 8,
               "y": 10,
               "kind": "furniture:terrain/pillar",
@@ -4325,39 +4325,39 @@
           ],
           "entry_gates": [
             {
-              "x": 15,
-              "y": 4,
-              "dir": "N",
+              "x": 4,
+              "y": 1,
+              "dir": "S",
               "gate": null
             },
             {
-              "x": 15,
-              "y": 4,
+              "x": 4,
+              "y": 1,
               "dir": "E",
               "gate": null
             },
             {
-              "x": 15,
-              "y": 4,
+              "x": 4,
+              "y": 1,
               "dir": "W",
               "gate": null
             },
             {
-              "x": 1,
-              "y": 7,
+              "x": 4,
+              "y": 9,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 1,
-              "y": 7,
-              "dir": "E",
+              "x": 4,
+              "y": 9,
+              "dir": "S",
               "gate": null
             },
             {
-              "x": 1,
-              "y": 7,
-              "dir": "W",
+              "x": 4,
+              "y": 9,
+              "dir": "E",
               "gate": null
             }
           ],

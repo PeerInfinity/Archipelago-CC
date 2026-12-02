@@ -414,8 +414,10 @@ describe('GEN-4 — which one-way kinds qualify, and the row', () => {
         expect(generatedTileKinds(await groundSet())).toEqual([RUG, PILLAR]);
     });
 
-    it('the row is data: lowers, byte-equal rules (it adds no requirement), law (d) from every arrival', () => {
-        expect(TILE_KIND_PASS_LAWS['one-way']).toEqual({ lowers: true, rules: RULES_COMPARE.bytes, fromArrivals: true });
+    it('the row is data: lowers, byte-equal rules (it adds no requirement), law (d) from every arrival; ⛓ CROSS-1 on routes', () => {
+        expect(TILE_KIND_PASS_LAWS['one-way']).toEqual({ lowers: true, rules: RULES_COMPARE.bytes, fromArrivals: true, onRoutes: true });
+        // ⛓ CROSS-1 — the route preference is the one-way row's alone: every other pass ranks its cells as before.
+        for (const [pass, law] of Object.entries(TILE_KIND_PASS_LAWS)) if (pass !== 'one-way') expect(law.onRoutes, pass).toBeUndefined();
     });
 });
 

@@ -373,6 +373,8 @@ export const ROUTE_STYLE = Object.freeze({
     route: '#ffffff', other: 'rgba(255,255,255,0.4)', dash: '#f5c518', goal: '#ffffff', edge: '#0a0a0a',
     /** a final route under a live one on the same room: faint */
     under: 'rgba(255,255,255,0.45)',
+    /** ⛓ SOLVE AHEAD — a room the bot has not reached yet, solved ahead from a predicted arrival: dotted, cyan */
+    ahead: '#7fdbff',
 });
 
 /** A tile's centre in the frame (`levelFrameOf`). */
@@ -385,7 +387,7 @@ export function routeTileCentre(frame, [c, r]) {
  * (white DASHES); a final one a solid white line; with both, the final drawn faint under the live. Then a gold ◆ at each
  * dash press and the goal ✕ (of the route on top). `screenPx` = screen px per frame px (widths keep ≥ 1 screen px).
  */
-export function drawRouteOnLevel(ctx, frame, { live = null, final = null }, screenPx = 1) {
+export function drawRouteOnLevel(ctx, frame, { live = null, final = null, ahead = null }, screenPx = 1) {
     const tile = Math.min(frame.tileW, frame.tileH);
     const unit = 1 / Math.max(screenPx, 1e-6); // one screen px, in frame px
     const inside = (t) => Array.isArray(t) && t[0] >= 0 && t[1] >= 0 && t[0] < frame.cols && t[1] < frame.rows;
@@ -404,13 +406,16 @@ export function drawRouteOnLevel(ctx, frame, { live = null, final = null }, scre
         ctx.setLineDash?.([]);
     };
     const width = Math.max(1.5 * unit, tile / 4);
-    const top = live ?? final;
+    // ⛓ SOLVE AHEAD — an ahead route is drawn only where the room has no live or final route of its own
+    const aheadOnly = !live && !final && ahead !== null;
+    const top = live ?? final ?? ahead;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const o of top.others ?? []) line(o.cells, ROUTE_STYLE.other, Math.max(unit, tile / 8), [2 * unit, 2 * unit]);
     if (live && final) line(final.cells, ROUTE_STYLE.under, Math.max(unit, tile / 6), []);
-    line(top.cells, ROUTE_STYLE.route, width, live ? [Math.max(4 * unit, tile), Math.max(3 * unit, tile * 0.75)] : []);
+    line(top.cells, aheadOnly ? ROUTE_STYLE.ahead : ROUTE_STYLE.route, width,
+        live ? [Math.max(4 * unit, tile), Math.max(3 * unit, tile * 0.75)] : aheadOnly ? [Math.max(unit, tile / 4), Math.max(2 * unit, tile / 2)] : []);
     const h = Math.max(2 * unit, tile * 0.4);
     ctx.fillStyle = ROUTE_STYLE.dash;
     ctx.strokeStyle = ROUTE_STYLE.edge;
@@ -597,7 +602,7 @@ export function createSeedlingCompositePainter({
     /**
      * ⛓ SOLVER ROUTES — `compositeMap.drawRoute(ctx, region, geom)`: the solver's route for `region`'s level
      * (`seedlingSolveRoutes.js`), over the art `drawRegion` drew, in the same coordinates. Returns what it drew
-     * (`'final' | 'live' | null`). `geom.routes` is the store (default: the page's), `geom.screenPx` the screen px per
+     * (`'final' | 'live' | 'ahead' | null`). `geom.routes` is the store (default: the page's), `geom.screenPx` the screen px per
      * geom px (line widths keep a visible minimum).
      */
     function drawRoute(ctx, region, geom) {
@@ -606,9 +611,11 @@ export function createSeedlingCompositePainter({
         if (!frame || !store) return null;
         const live = store.liveFor(frame.level);
         const final = store.finalFor(frame.level);
-        if (!live && !final) return null;
-        drawRouteOnLevel(ctx, frame, { live, final }, geom?.screenPx ?? 1);
-        return live ? 'live' : 'final';
+        // ⛓ SOLVE AHEAD — the ahead chain's route for a room the bot has not reached (the store's additive field)
+        const ahead = !live && !final ? (store.aheadFor?.(frame.level) ?? null) : null;
+        if (!live && !final && !ahead) return null;
+        drawRouteOnLevel(ctx, frame, { live, final, ahead }, geom?.screenPx ?? 1);
+        return live ? 'live' : final ? 'final' : 'ahead';
     }
 
     /** What the cache did: counts, the failures by reason, and the first-request → last-bake/redraw times (ms). */

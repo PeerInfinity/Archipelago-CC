@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { ATLAS_CACHE_LIMIT, atlasCache, createAtlasCache, hookCtxFor, putAtlases } from './atlasCache.js';
+import { stampAtlasIdentity } from '../procgenPipeline/regionAtlasValidator.js';
+import { ATLAS_CACHE_LIMIT, atlasCache, atlasFallbackWhy, createAtlasCache, hookCtxFor, putAtlases } from './atlasCache.js';
+import { ATLAS_DOCUMENT_KEY } from './carriedAtlas.js';
 
 const A = (id, n = 1) => ({ atlas_id: id, regions: Array.from({ length: n }, (_, i) => ({ region_id: `r${i}` })) });
 
@@ -98,9 +100,111 @@ describe('atlasCache — ⛔ game-neutral and pure (grep pins over its own sourc
     it('names no game or substrate', () => {
         expect(src).not.toMatch(/seedling|maze|bounce|cloudberry|alttp|flash|noiz2sa|omsi|cavernous|tmt|adventure/i);
     });
-    it('imports nothing at the top of the module (no eventBus, no DOM) — measured on the CODE, comments stripped', () => {
+    it('imports only the pure ./carriedAtlas.js (no eventBus, no DOM) — measured on the CODE, comments stripped', () => {
         const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-        expect(code).not.toMatch(/^\s*import\s/m);
+        expect(code.match(/^\s*import\s.*$/gm).map((l) => l.trim()))
+            .toEqual(["import { carriedAtlasOf } from './carriedAtlas.js';"]);
         expect(code).not.toMatch(/eventBus|document\.|window\./);
+    });
+});
+
+/**
+ * ⛓⛓ SC2 (lab-seedling-map-self-contained) — on a cache MISS, `hookCtxFor` serves the atlas the rules carry
+ * (`region_atlas[p].atlas_document`), through SC1's `carriedAtlasOf` (id + recomputed stamp). Mutants this block kills:
+ * the fallback writes into the cache; the embedded atlas wins over the cache; the stamp check is skipped (id only);
+ * player 1's slot is read for player 2; the fallback is memoized (a later put, or an in-place edit, is missed).
+ */
+describe('SC2 — hookCtxFor falls back to the rules\' own atlas on a cache miss', () => {
+    const stamped = (base = 'lab-test', n = 1) => stampAtlasIdentity({
+        schema_version: 1, game: 'g', regions: Array.from({ length: n }, (_, i) => ({ id: `r${i}`, bounds: [0, 0, 4, 4] })),
+    }, base);
+    const slotOf = (atlas, extra = {}) => ({ atlas_id: atlas.atlas_id, game: 'g', [ATLAS_DOCUMENT_KEY]: atlas, ...extra });
+    const rulesWith = (slots) => ({ region_atlas: slots });
+
+    it('a miss serves the embedded atlas, and NEVER writes it into the cache', () => {
+        const c = createAtlasCache();
+        const a = stamped();
+        const rules = rulesWith({ 1: slotOf(a) });
+        expect(hookCtxFor(rules, '1', c)).toEqual({ atlases: { [a.atlas_id]: a } });
+        expect(hookCtxFor(rules, '1', c).atlases[a.atlas_id]).toBe(a);
+        expect(atlasFallbackWhy(rules, '1', c)).toBe('embedded');
+        expect(c.size).toBe(0);
+        expect(c.ids()).toEqual([]);
+    });
+    it('id mismatch → {} (reason id-mismatch): the document\'s own atlas_id is not the slot\'s', () => {
+        const c = createAtlasCache();
+        const a = stamped('lab-a');
+        const b = stamped('lab-b');
+        const rules = rulesWith({ 1: { ...slotOf(a), [ATLAS_DOCUMENT_KEY]: b } });
+        expect(hookCtxFor(rules, '1', c)).toEqual({});
+        expect(atlasFallbackWhy(rules, '1', c)).toBe('id-mismatch');
+    });
+    it('stamp mismatch → {} (reason stamp-mismatch): the id is the slot\'s, but the body was edited after its stamp', () => {
+        const c = createAtlasCache();
+        const a = stamped('lab-test', 2);
+        const edited = { ...structuredClone(a), regions: a.regions.slice(0, 1) };
+        expect(edited.atlas_id).toBe(a.atlas_id);
+        const rules = rulesWith({ 1: slotOf(a, { [ATLAS_DOCUMENT_KEY]: edited }) });
+        expect(hookCtxFor(rules, '1', c)).toEqual({});
+        expect(atlasFallbackWhy(rules, '1', c)).toBe('stamp-mismatch');
+    });
+    it('missing id → {} (reason no-id); no document → {} (no-document); no slot → {} (no-slot); null rules → {}', () => {
+        const c = createAtlasCache();
+        const a = stamped();
+        const noId = rulesWith({ 1: { game: 'g', [ATLAS_DOCUMENT_KEY]: a } });
+        expect(hookCtxFor(noId, '1', c)).toEqual({});
+        expect(atlasFallbackWhy(noId, '1', c)).toBe('no-id');
+        const noDoc = rulesWith({ 1: { atlas_id: a.atlas_id, game: 'g' } });
+        expect(hookCtxFor(noDoc, '1', c)).toEqual({});
+        expect(atlasFallbackWhy(noDoc, '1', c)).toBe('no-document');
+        expect(hookCtxFor({}, '1', c)).toEqual({});
+        expect(atlasFallbackWhy({}, '1', c)).toBe('no-slot');
+        expect(hookCtxFor(null, '1', c)).toEqual({});
+        expect(hookCtxFor(undefined, '1', c)).toEqual({});
+        expect(atlasFallbackWhy(null, '1', c)).toBe('no-slot');
+    });
+    it('another player\'s slot is never read: player 1 carries an atlas, player 2 only a reference to the same id', () => {
+        const c = createAtlasCache();
+        const a = stamped();
+        const rules = rulesWith({ 1: slotOf(a), 2: { atlas_id: a.atlas_id, game: 'g' } });
+        expect(hookCtxFor(rules, '1', c)).toEqual({ atlases: { [a.atlas_id]: a } });
+        expect(hookCtxFor(rules, '2', c)).toEqual({});
+        expect(atlasFallbackWhy(rules, 2, c)).toBe('no-document');
+        expect(hookCtxFor(rules, '3', c)).toEqual({});
+    });
+    it('⛓ CACHE FIRST: a cached atlas under the same id wins, even a DIFFERENT body (reason cache)', () => {
+        const c = createAtlasCache();
+        const a = stamped('lab-test', 2);
+        const other = { ...structuredClone(a), regions: [] }; // same id, another body
+        c.put(a.atlas_id, other);
+        const rules = rulesWith({ 1: slotOf(a) });
+        expect(hookCtxFor(rules, '1', c).atlases[a.atlas_id]).toBe(other);
+        expect(atlasFallbackWhy(rules, '1', c)).toBe('cache');
+    });
+    it('⛓ NO MEMO of the lookup: miss → embedded, then a put of a different body under the id → the cached body', () => {
+        const c = createAtlasCache();
+        const a = stamped('lab-test', 2);
+        const rules = rulesWith({ 1: slotOf(a) });
+        expect(hookCtxFor(rules, '1', c).atlases[a.atlas_id]).toBe(a);
+        const other = { ...structuredClone(a), regions: [] };
+        c.put(a.atlas_id, other);
+        expect(hookCtxFor(rules, '1', c).atlases[a.atlas_id]).toBe(other);
+        c.clear();
+        expect(hookCtxFor(rules, '1', c).atlases[a.atlas_id]).toBe(a);
+    });
+    it('⛓ an atlas_document edited IN PLACE is re-verified on the next call, never served from an earlier answer', () => {
+        const c = createAtlasCache();
+        const a = stamped('lab-test', 2);
+        const rules = rulesWith({ 1: slotOf(a) });
+        expect(hookCtxFor(rules, '1', c).atlases[a.atlas_id]).toBe(a);
+        a.regions.pop(); // the Sidecars tab edits the slot in place
+        expect(hookCtxFor(rules, '1', c)).toEqual({});
+        expect(atlasFallbackWhy(rules, '1', c)).toBe('stamp-mismatch');
+    });
+    it('the shared instance is the default: a miss there is answered from the rules too, and leaves it empty', () => {
+        atlasCache.clear();
+        const a = stamped();
+        expect(hookCtxFor(rulesWith({ 1: slotOf(a) }), '1')).toEqual({ atlases: { [a.atlas_id]: a } });
+        expect(atlasCache.size).toBe(0);
     });
 });

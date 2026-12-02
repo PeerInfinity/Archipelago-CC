@@ -2021,6 +2021,8 @@ export class FlashPanelUI {
       log: (msg, cls) => this._panelLog(msg, cls),
       // ⛓ GAME SPEED — the item push keeps its latency in game ticks at every speed (`seedlingGameSpeedSettings.js`).
       pushIntervalMs: this._jsPushIntervalMs(),
+      // ⛓ FIXED RESTART DELAY — the JS page boots each arrival on the tick after the crossing (`pushArrival`).
+      pushArrivalNow: this.transport === 'js',
     });
     this.adapter = adapter;
     this._attachRegionGlue(adapter);
@@ -2854,8 +2856,8 @@ export class FlashPanelUI {
     const named = levelSetRefOf(rawRules, player);
     if (named) {
       const filled = await ensureHeld(levelSetCache, named, { library: () => this._levelSetLibrary() });
-      if (filled.source === 'library') {
-        this._panelLog(`the document library ${filled.status === 'held' ? 'filled' : `answered ${filled.status} for`} `
+      if (filled.source !== 'front') {
+        this._panelLog(`${filled.source === 'rules' ? 'the rules\' own copy' : 'the document library'} ${filled.status === 'held' ? 'filled' : `answered ${filled.status} for`} `
           + `level set ${named.set_id}${filled.why ? ` — ${filled.why}` : ''}`, filled.status === 'held' ? undefined : 'warn');
       }
     }

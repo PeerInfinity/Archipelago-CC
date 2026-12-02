@@ -1,0 +1,363 @@
+{
+ "_comment": "Recorded from jsRuntimeCore.js BEFORE the solve-ahead boot extract (base 21f8bf7bf1) by jsRuntimeBootExtract.scenario.js; the test deep-equals the current code against it.",
+ "boots": [
+  {
+   "label": "start teleport",
+   "boots": 2,
+   "staging": {
+    "boot": {
+     "level": 0,
+     "x": 80,
+     "y": 128
+    },
+    "noclip": false,
+    "noDamage": false,
+    "noHazards": [],
+    "grants": [],
+    "persistence": [],
+    "despawn": [],
+    "equips": [],
+    "pins": [
+     "dead_frames",
+     "sound"
+    ],
+    "save": {
+     "totem_parts": [],
+     "keys": [],
+     "seal_parts": []
+    },
+    "rng": {
+     "seed": 743483584,
+     "split": true,
+     "cosmetic": 0
+    },
+    "seam": {
+     "items": {
+      "hasSword": false,
+      "hasDarkSword": false,
+      "hasGhostSword": false,
+      "hasShield": false,
+      "hasDarkShield": false,
+      "hasFire": false,
+      "hasWand": false,
+      "hasFireWand": false,
+      "canSwim": false,
+      "hasFeather": false,
+      "hasSpear": false,
+      "hasDarkSuit": false,
+      "hasTorch": false,
+      "hitsMax": 3
+     },
+     "time": 4800,
+     "primary": 0
+    },
+    "inventory_slots": []
+   }
+  },
+  {
+   "label": "teleport L2",
+   "boots": 3,
+   "staging": {
+    "boot": {
+     "level": 2,
+     "x": 48,
+     "y": 96
+    },
+    "noclip": false,
+    "noDamage": false,
+    "noHazards": [],
+    "grants": [],
+    "persistence": [],
+    "despawn": [],
+    "equips": [],
+    "pins": [
+     "dead_frames",
+     "sound"
+    ],
+    "save": {
+     "totem_parts": [
+      2
+     ],
+     "keys": [
+      0,
+      3
+     ],
+     "seal_parts": [
+      5
+     ]
+    },
+    "rng": {
+     "seed": 371741792,
+     "split": true,
+     "cosmetic": 0
+    },
+    "seam": {
+     "items": {
+      "hasSword": true,
+      "hasDarkSword": false,
+      "hasGhostSword": false,
+      "hasShield": false,
+      "hasDarkShield": false,
+      "hasFire": false,
+      "hasWand": false,
+      "hasFireWand": false,
+      "canSwim": false,
+      "hasFeather": false,
+      "hasSpear": false,
+      "hasDarkSuit": false,
+      "hasTorch": false,
+      "hitsMax": 6
+     },
+     "time": 4869,
+     "hits_max": 6,
+     "primary": 0
+    },
+    "inventory_slots": [
+     0
+    ]
+   }
+  },
+  {
+   "label": "teleport L86",
+   "boots": 4,
+   "staging": {
+    "boot": {
+     "level": 86,
+     "x": 56,
+     "y": 48
+    },
+    "noclip": false,
+    "noDamage": false,
+    "noHazards": [],
+    "grants": [],
+    "persistence": [],
+    "despawn": [],
+    "equips": [],
+    "pins": [
+     "dead_frames",
+     "sound"
+    ],
+    "save": {
+     "totem_parts": [
+      2
+     ],
+     "keys": [
+      0,
+      3
+     ],
+     "seal_parts": [
+      5
+     ]
+    },
+    "rng": {
+     "seed": 185870896,
+     "split": true,
+     "cosmetic": 0
+    },
+    "seam": {
+     "items": {
+      "hasSword": true,
+      "hasDarkSword": false,
+      "hasGhostSword": false,
+      "hasShield": false,
+      "hasDarkShield": false,
+      "hasFire": true,
+      "hasWand": false,
+      "hasFireWand": false,
+      "canSwim": false,
+      "hasFeather": false,
+      "hasSpear": false,
+      "hasDarkSuit": false,
+      "hasTorch": false,
+      "hitsMax": 6
+     },
+     "time": 4923,
+     "hits_max": 6,
+     "primary": 0
+    },
+    "inventory_slots": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "label": "teleport L0 again",
+   "boots": 5,
+   "staging": {
+    "boot": {
+     "level": 0,
+     "x": 160,
+     "y": 272
+    },
+    "noclip": false,
+    "noDamage": false,
+    "noHazards": [],
+    "grants": [],
+    "persistence": [
+     {
+      "level": 86,
+      "tag": 0
+     }
+    ],
+    "despawn": [],
+    "equips": [],
+    "pins": [
+     "dead_frames",
+     "sound"
+    ],
+    "save": {
+     "totem_parts": [
+      2
+     ],
+     "keys": [
+      0,
+      3
+     ],
+     "seal_parts": [
+      5,
+      0
+     ]
+    },
+    "rng": {
+     "seed": 92935448,
+     "split": true,
+     "cosmetic": 0
+    },
+    "seam": {
+     "items": {
+      "hasSword": true,
+      "hasDarkSword": false,
+      "hasGhostSword": false,
+      "hasShield": false,
+      "hasDarkShield": false,
+      "hasFire": true,
+      "hasWand": false,
+      "hasFireWand": false,
+      "canSwim": false,
+      "hasFeather": false,
+      "hasSpear": false,
+      "hasDarkSuit": false,
+      "hasTorch": false,
+      "hitsMax": 6
+     },
+     "time": 5330,
+     "hits_max": 6,
+     "primary": 0
+    },
+    "inventory_slots": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "label": "teleport L3",
+   "boots": 6,
+   "staging": {
+    "boot": {
+     "level": 3,
+     "x": 128,
+     "y": 48
+    },
+    "noclip": false,
+    "noDamage": false,
+    "noHazards": [],
+    "grants": [],
+    "persistence": [
+     {
+      "level": 86,
+      "tag": 0
+     }
+    ],
+    "despawn": [],
+    "equips": [],
+    "pins": [
+     "dead_frames",
+     "sound"
+    ],
+    "save": {
+     "totem_parts": [
+      2
+     ],
+     "keys": [
+      0,
+      3
+     ],
+     "seal_parts": [
+      5,
+      0
+     ]
+    },
+    "rng": {
+     "seed": 46467724,
+     "split": true,
+     "cosmetic": 0
+    },
+    "seam": {
+     "items": {
+      "hasSword": true,
+      "hasDarkSword": false,
+      "hasGhostSword": false,
+      "hasShield": false,
+      "hasDarkShield": false,
+      "hasFire": true,
+      "hasWand": false,
+      "hasFireWand": false,
+      "canSwim": false,
+      "hasFeather": false,
+      "hasSpear": false,
+      "hasDarkSuit": false,
+      "hasTorch": false,
+      "hitsMax": 6
+     },
+     "time": 5371,
+     "hits_max": 6,
+     "primary": 0
+    },
+    "inventory_slots": [
+     0,
+     1
+    ]
+   }
+  }
+ ],
+ "events": [
+  {
+   "level": 0,
+   "x": 80,
+   "y": 128,
+   "why": "the game's own first frame (Main.as:51)"
+  },
+  {
+   "level": 0,
+   "x": 80,
+   "y": 128,
+   "why": "teleport (new Game)"
+  },
+  {
+   "level": 2,
+   "x": 48,
+   "y": 96,
+   "why": "teleport (new Game)"
+  },
+  {
+   "level": 86,
+   "x": 56,
+   "y": 48,
+   "why": "teleport (new Game)"
+  },
+  {
+   "level": 0,
+   "x": 160,
+   "y": 272,
+   "why": "teleport (new Game)"
+  },
+  {
+   "level": 3,
+   "x": 128,
+   "y": 48,
+   "why": "teleport (new Game)"
+  }
+ ]
+}

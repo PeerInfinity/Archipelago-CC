@@ -80,6 +80,19 @@ export const TEST_BATCHES = Object.freeze({
         // as tutorials-procgen.
         webgpu: true,
     }),
+    'seedling-wasm-solve-ahead': Object.freeze({
+        description:
+            'The Seedling wasm solve-ahead rows (the ahead chain on the wasm '
+            + 'engine: an exact arrival adopts; a forced mismatch solves live). '
+            + 'Moved off the seedling-wasm push on 2026-12-02 (⚖ Robert, "3: wasm '
+            + 'rows to nightly"): with them that batch read 457 s, over the '
+            + '420 s train line. Their JS twins stay on push in '
+            + 'seedling-js-solver. Manual; the nightly runs it (`all`).',
+        manual: true,
+        categories: Object.freeze(['Seedling wasm solve ahead']),
+        // The wasm game needs a WebGPU adapter, like seedling-wasm.
+        webgpu: true,
+    }),
     'playback-bot': Object.freeze({
         description:
             'The Playback Bot rows: generated worlds played through to the end, '
@@ -90,7 +103,9 @@ export const TEST_BATCHES = Object.freeze({
         // push, rather than in fast (js-19 e2: fast at 62 % of its budget at the base) or seedling-js (66 %, which
         // they would take past HEADROOM_WARN_FRACTION); this batch was at 8 %. The category 'Region Map' (its
         // classic-world smoke row, and step 4's generated-world clicks row) stays in fast.
-        categories: Object.freeze(['Playback Bot', 'Region Map: Seedling']),
+        // ⛓ DOCUMENT LIBRARY B4 (2026-12-02): 'Lab sets: maze' — the maze lab's writer row (the hosted maze lab, the
+        // Lab sets list, the maze player and the Region Map; no WebGPU), on push here (js-29).
+        categories: Object.freeze(['Playback Bot', 'Region Map: Seedling', 'Lab sets: maze']),
     }),
     incremental: Object.freeze({
         description:
