@@ -1,0 +1,2 @@
+both-swords staging slots ["ghostsword(4)","firewand(5)"] primary 0
+producer staging slots ["sword(0)","firewand(5)","spear(3)"]

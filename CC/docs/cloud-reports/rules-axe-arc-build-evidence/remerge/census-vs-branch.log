@@ -1,0 +1,38 @@
+L48: gate steps 0 -> 0; reported [] -> []
+  spinningaxe@208,224 [14, 12]<->[15, 15] A->B: passable -> passable
+  spinningaxe@208,224 [14, 12]<->[15, 15] B->A: passable -> passable
+L54: gate steps 0 -> 0; reported ['6,27<->8,29'] -> ['6,27<->8,29']
+  spinningaxe@128,432 [6, 27]<->[8, 29] A->B: blocked-open -> blocked-open
+  spinningaxe@128,432 [6, 27]<->[8, 29] B->A: blocked -> blocked
+L61: gate steps 4 -> 4; reported [] -> []
+  spinningaxe@64,144 [2, 8]<->[6, 8] A->B: passable -> passable
+  spinningaxe@64,144 [2, 8]<->[6, 8] B->A: passable -> passable
+  spinningaxe@64,144 [2, 8]<->[2, 10] A->B: passable -> passable
+  spinningaxe@64,144 [2, 8]<->[2, 10] B->A: passable -> passable
+  spinningaxe@64,144 [6, 10]<->[2, 10] A->B: passable -> passable
+  spinningaxe@64,144 [6, 10]<->[2, 10] B->A: passable -> passable
+  spinningaxe@160,80 [8, 6]<->[12, 6] A->B: passable -> passable
+  spinningaxe@160,80 [8, 6]<->[12, 6] B->A: blocked -> blocked
+L63: gate steps 0 -> 0; reported ['6,6<->7,7'] -> ['6,6<->7,7']
+  spinningaxe@128,80 [6, 6]<->[7, 7] A->B: blocked -> blocked
+  spinningaxe@128,80 [6, 6]<->[7, 7] B->A: blocked -> blocked
+  spinningaxe@128,80 [10, 6]<->[9, 7] A->B: passable -> passable
+  spinningaxe@128,80 [10, 6]<->[9, 7] B->A: passable -> passable
+L71: gate steps 18 -> 18; reported [] -> []
+  spinningaxe@256,144 [17, 11]<->[18, 8] A->B: passable -> passable
+  spinningaxe@256,144 [17, 11]<->[18, 8] B->A: blocked -> blocked
+L75: gate steps 15 -> 15; reported [] -> []
+  spinningaxe@80,144 [3, 8]<->[5, 11] A->B: passable -> passable
+  spinningaxe@80,144 [3, 8]<->[5, 11] B->A: blocked -> blocked
+L98: gate steps 0 -> 0; reported [] -> []
+L101: gate steps 0 -> 0; reported [] -> []
+  spinningaxe@80,224 [6, 12]<->[4, 12] A->B: passable -> passable
+  spinningaxe@80,224 [6, 12]<->[4, 12] B->A: passable -> passable
+  spinningaxe@80,224 [6, 12]<->[7, 15] A->B: passable -> passable
+  spinningaxe@80,224 [6, 12]<->[7, 15] B->A: passable -> passable
+  spinningaxe@80,224 [4, 12]<->[7, 15] A->B: passable -> passable
+  spinningaxe@80,224 [4, 12]<->[7, 15] B->A: passable -> passable
+L103: gate steps 0 -> 0; reported [] -> []
+  spinningaxe@112,144 [8, 7]<->[6, 11] A->B: passable -> passable
+  spinningaxe@112,144 [8, 7]<->[6, 11] B->A: passable -> passable
+VERDICT MOVES: 0

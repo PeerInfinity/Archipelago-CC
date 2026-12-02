@@ -1,0 +1,6 @@
+/tmp/claude-0/-home-user-Archipelago-CC/065617c6-97ee-5e9f-95be-a4a9e2aef153/scratchpad/main_seedling_er_AP_1.json: 92/92 locations, 13 spheres, victory False, regions reached 313/315
+frontend/presets/seedling_er/AP_1/AP_1_rules.json: 92/92 locations, 13 spheres, victory False, regions reached 312/314
+/tmp/claude-0/-home-user-Archipelago-CC/065617c6-97ee-5e9f-95be-a4a9e2aef153/scratchpad/main_seedling_playthrough_AP_1.json: 92/92 locations, 16 spheres, victory False, regions reached 313/315
+frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json: 92/92 locations, 16 spheres, victory False, regions reached 312/314
+/tmp/claude-0/-home-user-Archipelago-CC/065617c6-97ee-5e9f-95be-a4a9e2aef153/scratchpad/main_seedling_playthrough_maze_AP_1.json: 92/92 locations, 16 spheres, victory False, regions reached 313/315
+frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json: 92/92 locations, 16 spheres, victory False, regions reached 312/314

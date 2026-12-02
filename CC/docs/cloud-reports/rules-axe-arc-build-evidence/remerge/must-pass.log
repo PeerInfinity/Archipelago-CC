@@ -1,0 +1,53 @@
+L61 spinningaxe@160,80 (rate 7) 8,6<->12,6 B->A gate=SWORD_DASH -> PASS
+  gated corridor 12,6 (len 5, lead 1): walk producer 0/51 | both 0/51
+    dash e8: producer 13/51 | both 0/51   [both first hits: s0+t33@153.6,104 spinningaxe; s1+t32@155.1,104 spinningaxe; s2+t31@156,104 spinningaxe; s3+t30@157.1,104 spinningaxe; s4+t30@157.1,104 spinningaxe; s5+t29@158.5,104 spinningaxe]
+    dash e12: producer 9/51 | both 9/51   [both first hits: s0+t32@151.9,104 spinningaxe; s1+t32@151.9,104 spinningaxe; s2+t31@154.4,104 spinningaxe; s3+t30@157.1,104 spinningaxe; s4+t30@157.1,104 spinningaxe; s5+t29@160.1,104 spinningaxe]
+    dash e20: producer 1/51 | both 1/51   [both first hits: s0+t34@159.2,104 spinningaxe; s1+t33@160,104 spinningaxe; s2+t32@161,104 spinningaxe; s3+t32@161,104 spinningaxe; s4+t31@162.3,104 spinningaxe; s5+t31@162.3,104 spinningaxe]
+    walk first hits (both): s0+t40@170.8,104 spinningaxe; s1+t39@171.7,104 spinningaxe; s2+t38@172.9,104 spinningaxe; s3+t38@172.9,104 spinningaxe; s4+t37@174.3,104 spinningaxe; s5+t36@175.1,104 spinningaxe
+  reverse A->B corridor 8,6: walk producer 21/51 | both 21/51
+L71 spinningaxe@256,144 (rate 7) 17,11<->18,8 B->A gate=SWORD_DASH -> PASS
+  gated corridor 17,7 (len 5, lead 1): walk producer 0/51 | both 0/51
+    dash e8: producer 10/51 | both 0/51   [both first hits: s0+t43@279.2,179.9 spinningaxe; s1+t42@279.2,177.3 spinningaxe; s2+t41@279.2,174.4 spinningaxe; s3+t40@279.3,173.3 spinningaxe; s4+t40@279.3,173.3 spinningaxe; s5+t39@279.3,171.9 spinningaxe]
+    dash e12: producer 0/51 | both 0/51   [both first hits: s0+t44@279.9,171.1 spinningaxe; s1+t42@278.9,172.2 spinningaxe; s2+t42@278.9,172.2 spinningaxe; s3+t41@279.2,171.3 spinningaxe; s4+t40@279.5,169.4 spinningaxe; s5+t40@279.5,169.4 spinningaxe]
+    dash e20: producer 0/51 | both 0/51   [both first hits: s0+t44@280.1,174.8 spinningaxe; s1+t43@280.2,171.6 spinningaxe; s2+t42@280.4,170.1 spinningaxe; s3+t41@280.6,169.1 spinningaxe; s4+t41@280.6,169.1 spinningaxe; s5+t40@280.9,167.9 spinningaxe]
+    walk first hits (both): s0+t47@280.7,159.1 spinningaxe; s1+t47@280.7,159.1 spinningaxe; s2+t46@280.7,157.7 spinningaxe; s3+t45@280.7,156.8 spinningaxe; s4+t44@280.7,155.7 spinningaxe; s5+t44@280.7,155.7 spinningaxe
+  gated corridor 18,8 (len 5, lead 1): walk producer 0/51 | both 0/51
+    dash e8: producer 0/51 | both 8/51   [both first hits: s3+t40@278.7,179.6 spinningaxe; s4+t39@279.2,177.8 spinningaxe; s5+t38@279.7,175.7 spinningaxe; s6+t38@279.7,175.7 spinningaxe; s7+t37@280.3,173.4 spinningaxe; s8+t36@281,170.9 spinningaxe]
+    dash e12: producer 0/51 | both 0/51   [both first hits: s0+t43@279.2,174.1 spinningaxe; s1+t43@279.2,174.1 spinningaxe; s2+t42@279.6,172.3 spinningaxe; s3+t41@280.1,170.4 spinningaxe; s4+t41@280.1,170.4 spinningaxe; s5+t40@280.6,168.1 spinningaxe]
+    dash e20: producer 0/51 | both 0/51   [both first hits: s0+t45@280.7,164.1 spinningaxe; s1+t45@280.7,164.1 spinningaxe; s2+t44@280.6,161.5 spinningaxe; s3+t44@280.6,161.5 spinningaxe; s4+t43@280.5,158.7 spinningaxe; s5+t43@280.5,158.7 spinningaxe]
+    walk first hits (both): s0+t47@280.6,160 spinningaxe; s1+t46@281.1,159 spinningaxe; s2+t46@281.1,159 spinningaxe; s3+t45@280.7,157.6 spinningaxe; s4+t44@280.3,156.1 spinningaxe; s5+t44@280.3,156.1 spinningaxe
+  gated corridor 17,7 (len 6, lead 1): walk producer 0/51 | both 0/51
+    dash e8: producer 0/51 | both 0/51   [both first hits: s0+t42@272.6,167 spinningaxe; s1+t41@274.6,170.2 spinningaxe; s2+t40@275.7,171.1 spinningaxe; s3+t40@275.7,171.1 spinningaxe; s4+t39@277,171.2 spinningaxe; s5+t39@277,171.2 spinningaxe]
+    dash e12: producer 0/51 | both 0/51   [both first hits: s0+t44@279.9,171.1 spinningaxe; s1+t42@278.9,172.2 spinningaxe; s2+t42@278.9,172.2 spinningaxe; s3+t41@279.2,171.3 spinningaxe; s4+t40@279.5,169.4 spinningaxe; s5+t40@279.5,169.4 spinningaxe]
+    dash e20: producer 0/51 | both 0/51   [both first hits: s0+t44@274.4,169 spinningaxe; s1+t43@277.6,168.9 spinningaxe; s2+t42@279,168.6 spinningaxe; s3+t41@279.8,168.3 spinningaxe; s4+t41@279.8,168.3 spinningaxe; s5+t40@280.9,167.9 spinningaxe]
+    walk first hits (both): s0+t47@280.7,159.1 spinningaxe; s1+t47@280.7,159.1 spinningaxe; s2+t46@280.7,157.7 spinningaxe; s3+t45@280.7,156.8 spinningaxe; s4+t44@280.7,155.7 spinningaxe; s5+t44@280.7,155.7 spinningaxe
+  gated corridor 18,8 (len 6, lead 1): walk producer 0/51 | both 0/51
+    dash e8: producer 0/51 | both 0/51   [both first hits: s0+t42@271.6,167.9 spinningaxe; s1+t41@274.3,170.7 spinningaxe; s2+t40@275.7,172.2 spinningaxe; s3+t39@276.5,173.2 spinningaxe; s4+t39@276.5,173.2 spinningaxe; s5+t38@277.5,173.4 spinningaxe]
+    dash e12: producer 0/51 | both 0/51   [both first hits: s0+t43@277.1,171.8 spinningaxe; s1+t42@278.1,171.6 spinningaxe; s2+t42@278.1,171.6 spinningaxe; s3+t41@279.3,170.4 spinningaxe; s4+t41@279.3,170.4 spinningaxe; s5+t40@280.6,168.1 spinningaxe]
+    dash e20: producer 0/51 | both 0/51   [both first hits: s0+t45@280.7,164.1 spinningaxe; s1+t45@280.7,164.1 spinningaxe; s2+t44@280.6,161.5 spinningaxe; s3+t44@280.6,161.5 spinningaxe; s4+t43@280.5,158.7 spinningaxe; s5+t43@280.5,158.7 spinningaxe]
+    walk first hits (both): s0+t47@280.6,160 spinningaxe; s1+t46@281.1,159 spinningaxe; s2+t46@281.1,159 spinningaxe; s3+t45@280.7,157.6 spinningaxe; s4+t44@280.3,156.1 spinningaxe; s5+t44@280.3,156.1 spinningaxe
+  reverse A->B corridor 17,11: walk producer 17/51 | both 17/51
+L75 spinningaxe@80,144 (rate -6) 3,8<->5,11 B->A gate=null -> info: both-swords dash no hitless member; reverse passes
+  gated corridor 5,11 (len 8, lead 2): walk producer 0/60 | both 0/60
+    dash e8: producer 0/60 | both 0/60   [both first hits: s0+t15@86.8,184 spinningaxe; s1+t53@100.1,142.6 spinningaxe; s2+t14@84.5,184 spinningaxe; s3+t52@102.1,145 spinningaxe; s4+t13@81.9,184 spinningaxe; s5+t52@102.1,145 spinningaxe]
+    dash e12: producer 0/60 | both 0/60   [both first hits: s0+t57@104.6,148.5 spinningaxe; s1+t15@84.4,184 spinningaxe; s2+t56@104.5,149 spinningaxe; s3+t14@81.3,184 spinningaxe; s4+t55@104.2,150.6 spinningaxe; s5+t55@104.2,150.6 spinningaxe]
+    dash e20: producer 0/60 | both 0/60   [both first hits: s0+t17@82.8,184 spinningaxe; s1+t16@81.3,184 spinningaxe; s2+t15@80.4,184 spinningaxe; s3+t14@79.3,184 spinningaxe; s4+t51@102.8,144.4 spinningaxe; s5+t51@102.8,144.4 spinningaxe]
+    walk first hits (both): s0+t63@103.5,158.8 spinningaxe; s1+t63@103.5,158.8 spinningaxe; s2+t62@103.8,160.1 spinningaxe; s3+t61@104,161.5 spinningaxe; s4+t61@104,161.5 spinningaxe; s5+t60@104.4,162.5 spinningaxe
+  gated corridor 4,11 (len 9, lead 1): walk producer 0/60 | both 0/60
+    dash e8: producer 0/60 | both 0/60   [both first hits: s0+t20@76.7,167.1 spinningaxe; s1+t20@76.7,167.1 spinningaxe; s2+t54@107.4,144.9 spinningaxe; s3+t19@73.8,165 spinningaxe; s4+t18@72.3,164.9 spinningaxe; s5+t17@71.4,165.7 spinningaxe]
+    dash e12: producer 0/60 | both 0/60   [both first hits: s0+t22@73,167.2 spinningaxe; s1+t21@72.5,166.3 spinningaxe; s2+t20@71.8,165.2 spinningaxe; s3+t20@71.8,165.2 spinningaxe; s4+t19@71,164.8 spinningaxe; s5+t18@69.9,165.3 spinningaxe]
+    dash e20: producer 0/60 | both 0/60   [both first hits: s0+t21@73.9,168.7 spinningaxe; s1+t20@72.9,169.6 spinningaxe; s2+t19@71.9,170.7 spinningaxe; s3+t18@70.6,172 spinningaxe; s4+t17@70,173.5 spinningaxe; s5+t14@73.2,176.9 spinningaxe]
+    walk first hits (both): s0+t20@71.4,177 spinningaxe; s1+t18@73.6,179.4 spinningaxe; s2+t17@74.1,180.4 spinningaxe; s3+t16@73.8,181.7 spinningaxe; s4+t60@104.8,159.2 spinningaxe; s5+t59@104.8,160.3 spinningaxe
+  reverse A->B corridor 3,8: walk producer 9/60 | both 9/60
+
+SLASH GEOMETRY (one hitless dash witness per staging / direction / chain period; first press shown)
+  L61 B->A c12,6 e8 producer: flags {"hasSword":true,"hasGhostSword":false} slots null; 24 presses, weapons {sword}; first t38 dir 3 rect x199.2 y104.0 w32 h16 (along 16, across 32; ghost rect = 24 along x 48 across; plain = 16 x 32 at scale) OK
+  L61 B->A c12,6 e12 producer: flags {"hasSword":true,"hasGhostSword":false} slots null; 18 presses, weapons {sword}; first t10 dir 3 rect x199.2 y104.0 w32 h16 (along 16, across 32; ghost rect = 24 along x 48 across; plain = 16 x 32 at scale) OK
+  L61 B->A c12,6 e20 producer: flags {"hasSword":true,"hasGhostSword":false} slots null; 17 presses, weapons {sword}; first t36 dir 3 rect x199.2 y104.0 w32 h16 (along 16, across 32; ghost rect = 24 along x 48 across; plain = 16 x 32 at scale) OK
+  L61 B->A c12,6 e12 both: flags {"hasSword":true,"hasGhostSword":true} slots null; 24 presses, weapons {ghostsword}; first t10 dir 3 rect x191.2 y104.0 w48 h24 (along 24, across 48; ghost rect = 24 along x 48 across; plain = 16 x 32 at scale) OK
+  L61 B->A c12,6 e20 both: flags {"hasSword":true,"hasGhostSword":true} slots null; 21 presses, weapons {ghostsword}; first t36 dir 3 rect x191.2 y104.0 w48 h24 (along 24, across 48; ghost rect = 24 along x 48 across; plain = 16 x 32 at scale) OK
+  L71 B->A c17,7 e8 producer: flags {"hasSword":true,"hasGhostSword":false} slots null; 20 presses, weapons {sword}; first t0 dir 3 rect x279.2 y120.0 w32 h16 (along 16, across 32; ghost rect = 24 along x 48 across; plain = 16 x 32 at scale) OK
+  L71 B->A c18,8 e8 both: flags {"hasSword":true,"hasGhostSword":true} slots null; 32 presses, weapons {ghostsword}; first t0 dir 3 rect x272.0 y120.8 w48 h24 (along 24, across 48; ghost rect = 24 along x 48 across; plain = 16 x 32 at scale) OK
+geometry check: OK (both: every press is weapon 'ghostsword' with ghostSlashRect's 24 x 48; producer: 'sword' with slashRect)
+
+MUST-PASS: PASS

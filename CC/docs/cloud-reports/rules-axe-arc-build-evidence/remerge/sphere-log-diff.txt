@@ -1,0 +1,5 @@
+lines 94 -> 94
+sphere 5.7 (line 38) new_accessible_regions: removed [] added ['level_61__r5c10', 'level_61__r6c12']
+sphere 10.1 (line 71) new_accessible_regions: removed ['level_75__r10c4', 'level_75__r10c6', 'level_75__r8c4', 'level_75__r8c6'] added ['level_71__r6c16']
+locations 92 92 moved {}
+sphere states 93 integer spheres [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]

@@ -1,0 +1,12 @@
+regen-seedling --check: 10 step(s); python = /home/user/Archipelago-CC/.venv/bin/python; logs in .cache/regen-seedling/
+rules          OK [24.9s]
+partition      OK [16.1s]
+world          OK [0.7s]
+template       OK: Players/Templates/Seedling Playthrough.yaml matches a fresh build [3.6s]
+host-settings  OK [0.1s]
+seed1          OK: 4 files + the seedling_playthrough row match a fresh build [3.4s]
+maze           OK [31.3s]
+er             OK [33.9s]
+sphere-order   OK [0.0s]
+census         OK: 2 SKIP row(s) in its output [1.8s]
+total 115.7s — every step OK

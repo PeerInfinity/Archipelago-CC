@@ -1,0 +1,10 @@
+ ✓ frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js (2 tests) 174684ms
+ ✓ frontend/modules/seedlingDemo/strategySwitchTable.slow.test.js (4 tests) 16800ms
+ ✓ frontend/modules/seedlingDemo/jsRuntimeSolverCalibration.slow.test.js (5 tests) 5611ms
+ ✓ frontend/modules/seedlingDemo/jsRuntimeTape.slow.test.js (2 tests) 41949ms
+ ✓ frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.slow.test.js (3 tests) 50472ms
+ ✓ frontend/modules/seedlingDemo/fidelityL32ArenaPrefix.slow.test.js (5 tests) 33654ms
+ ✓ frontend/modules/seedlingDemo/hammerDashShape.slow.test.js (1 test) 72999ms
+ ✓ frontend/modules/seedlingDemo/jsRuntimeSolverForkRun.slow.test.js (1 test) 2582ms
+ Test Files  8 passed (8)
+      Tests  23 passed (23)

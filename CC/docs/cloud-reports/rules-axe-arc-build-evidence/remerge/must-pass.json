@@ -1,0 +1,6981 @@
+[
+ {
+  "level": 61,
+  "axe": "spinningaxe@160,80",
+  "rate": 7,
+  "transit": "8,6<->12,6",
+  "dir": "B->A",
+  "cost": "SWORD_DASH",
+  "gated": [
+   {
+    "corridor": [
+     12,
+     6
+    ],
+    "len": 5,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 40,
+        "stall": 0,
+        "walkTick": 40,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         170.8,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 40,
+        "stall": 1,
+        "walkTick": 39,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         171.7,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 40,
+        "stall": 2,
+        "walkTick": 38,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         172.9,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 41,
+        "stall": 3,
+        "walkTick": 38,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         172.9,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 41,
+        "stall": 4,
+        "walkTick": 37,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         174.3,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 41,
+        "stall": 5,
+        "walkTick": 36,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         175.1,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 13,
+       "clean": 13,
+       "cleanStalls": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+       ],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 30,
+         "stall": 0,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          143.9,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 31,
+         "stall": 1,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          143.9,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 31,
+         "stall": 2,
+         "walkTick": 29,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          146.5,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 31,
+         "stall": 3,
+         "walkTick": 28,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          149.4,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 32,
+         "stall": 4,
+         "walkTick": 28,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          149.4,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 32,
+         "stall": 5,
+         "walkTick": 27,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          152.5,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        }
+       ],
+       "witnessStall": 38
+      },
+      "12": {
+       "members": 51,
+       "crossed": 9,
+       "clean": 9,
+       "cleanStalls": [
+        10,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43
+       ],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 32,
+         "stall": 0,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          151.9,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 1,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          151.9,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 2,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          154.4,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 3,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          157.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 4,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          157.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 5,
+         "walkTick": 29,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          160.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        }
+       ],
+       "witnessStall": 10
+      },
+      "20": {
+       "members": 51,
+       "crossed": 1,
+       "clean": 1,
+       "cleanStalls": [
+        36
+       ],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 34,
+         "stall": 0,
+         "walkTick": 34,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          159.2,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 1,
+         "walkTick": 33,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          160,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 2,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          161,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 35,
+         "stall": 3,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          161,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 35,
+         "stall": 4,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          162.3,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 36,
+         "stall": 5,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          162.3,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        }
+       ],
+       "witnessStall": 36
+      }
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 40,
+        "stall": 0,
+        "walkTick": 40,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         170.8,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 40,
+        "stall": 1,
+        "walkTick": 39,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         171.7,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 40,
+        "stall": 2,
+        "walkTick": 38,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         172.9,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 41,
+        "stall": 3,
+        "walkTick": 38,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         172.9,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 41,
+        "stall": 4,
+        "walkTick": 37,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         174.3,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 41,
+        "stall": 5,
+        "walkTick": 36,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         175.1,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 33,
+         "stall": 0,
+         "walkTick": 33,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          153.6,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 1,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          155.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 2,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          156,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 3,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          157.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 4,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          157.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 5,
+         "walkTick": 29,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          158.5,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 51,
+       "crossed": 9,
+       "clean": 9,
+       "cleanStalls": [
+        10,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43
+       ],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 32,
+         "stall": 0,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          151.9,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 1,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          151.9,
+          104
+         ],
+         "waypoint": 5,
+         "cell": [
+          8,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 2,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          154.4,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 33,
+         "stall": 3,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          157.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 4,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          157.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 5,
+         "walkTick": 29,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          160.1,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        }
+       ],
+       "witnessStall": 10
+      },
+      "20": {
+       "members": 51,
+       "crossed": 1,
+       "clean": 1,
+       "cleanStalls": [
+        36
+       ],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 34,
+         "stall": 0,
+         "walkTick": 34,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          159.2,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 1,
+         "walkTick": 33,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          160,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 34,
+         "stall": 2,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          161,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 35,
+         "stall": 3,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          161,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 35,
+         "stall": 4,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          162.3,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        },
+        {
+         "tick": 36,
+         "stall": 5,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@160,80",
+         "at": [
+          162.3,
+          104
+         ],
+         "waypoint": 4,
+         "cell": [
+          9,
+          6
+         ]
+        }
+       ],
+       "witnessStall": 36
+      }
+     }
+    }
+   }
+  ],
+  "reverse": [
+   {
+    "corridor": [
+     8,
+     6
+    ],
+    "len": 5,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 51,
+      "crossed": 21,
+      "clean": 21,
+      "cleanStalls": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33
+      ],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 33,
+        "stall": 0,
+        "walkTick": 33,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         157.6,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 33,
+        "stall": 1,
+        "walkTick": 32,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         156.6,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 32,
+        "stall": 2,
+        "walkTick": 30,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         153.7,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 32,
+        "stall": 3,
+        "walkTick": 29,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         152.7,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 31,
+        "stall": 4,
+        "walkTick": 27,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         150,
+         104
+        ],
+        "waypoint": 2,
+        "cell": [
+         9,
+         6
+        ]
+       },
+       {
+        "tick": 31,
+        "stall": 5,
+        "walkTick": 26,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         149,
+         104
+        ],
+        "waypoint": 2,
+        "cell": [
+         9,
+         6
+        ]
+       }
+      ],
+      "witnessStall": 13
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 51,
+      "crossed": 21,
+      "clean": 21,
+      "cleanStalls": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33
+      ],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 33,
+        "stall": 0,
+        "walkTick": 33,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         157.6,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 33,
+        "stall": 1,
+        "walkTick": 32,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         156.6,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 32,
+        "stall": 2,
+        "walkTick": 30,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         153.7,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 32,
+        "stall": 3,
+        "walkTick": 29,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         152.7,
+         104
+        ],
+        "waypoint": 3,
+        "cell": [
+         10,
+         6
+        ]
+       },
+       {
+        "tick": 31,
+        "stall": 4,
+        "walkTick": 27,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         150,
+         104
+        ],
+        "waypoint": 2,
+        "cell": [
+         9,
+         6
+        ]
+       },
+       {
+        "tick": 31,
+        "stall": 5,
+        "walkTick": 26,
+        "source": "spinningaxe",
+        "id": "spinningaxe@160,80",
+        "at": [
+         149,
+         104
+        ],
+        "waypoint": 2,
+        "cell": [
+         9,
+         6
+        ]
+       }
+      ],
+      "witnessStall": 13
+     }
+    }
+   }
+  ],
+  "verdict": "PASS"
+ },
+ {
+  "level": 71,
+  "axe": "spinningaxe@256,144",
+  "rate": 7,
+  "transit": "17,11<->18,8",
+  "dir": "B->A",
+  "cost": "SWORD_DASH",
+  "gated": [
+   {
+    "corridor": [
+     17,
+     7
+    ],
+    "len": 5,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 47,
+        "stall": 0,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         159.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 1,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         159.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 2,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         157.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 3,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         156.8
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 4,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         155.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 49,
+        "stall": 5,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         155.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 10,
+       "clean": 10,
+       "cleanStalls": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 43,
+         "stall": 10,
+         "walkTick": 33,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          179.5
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 11,
+         "walkTick": 32,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          177.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 12,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          174.5
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 13,
+         "walkTick": 31,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          174.5
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 14,
+         "walkTick": 30,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          171.7
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 15,
+         "walkTick": 29,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          168.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        }
+       ],
+       "witnessStall": 0
+      },
+      "12": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 44,
+         "stall": 0,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.9,
+          171.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 1,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.9,
+          172.2
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.9,
+          172.2
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          171.3
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 4,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.5,
+          169.4
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.5,
+          169.4
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 44,
+         "stall": 0,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.1,
+          174.8
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 1,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.2,
+          171.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.4,
+          170.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          169.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 4,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          169.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.9,
+          167.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 47,
+        "stall": 0,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         159.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 1,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         159.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 2,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         157.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 3,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         156.8
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 4,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         155.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 49,
+        "stall": 5,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         155.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 43,
+         "stall": 0,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          179.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 1,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          177.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 2,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          174.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 3,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.3,
+          173.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 4,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.3,
+          173.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 5,
+         "walkTick": 39,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.3,
+          171.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 44,
+         "stall": 0,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.9,
+          171.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 1,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.9,
+          172.2
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.9,
+          172.2
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          171.3
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 4,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.5,
+          169.4
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.5,
+          169.4
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 44,
+         "stall": 0,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.1,
+          174.8
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 1,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.2,
+          171.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.4,
+          170.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          169.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 4,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          169.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.9,
+          167.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    }
+   },
+   {
+    "corridor": [
+     18,
+     8
+    ],
+    "len": 5,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 47,
+        "stall": 0,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.6,
+         160
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 47,
+        "stall": 1,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.1,
+         159
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 2,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.1,
+         159
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 3,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         157.6
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 4,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.3,
+         156.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 49,
+        "stall": 5,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.3,
+         156.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 50,
+         "stall": 0,
+         "walkTick": 50,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.3,
+          152.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 50,
+         "stall": 1,
+         "walkTick": 49,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          281,
+          152.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 50,
+         "stall": 2,
+         "walkTick": 48,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          281.8,
+          153.1
+         ],
+         "waypoint": 3,
+         "cell": [
+          17,
+          9
+         ]
+        },
+        {
+         "tick": 50,
+         "stall": 3,
+         "walkTick": 47,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          282.9,
+          153.4
+         ],
+         "waypoint": 3,
+         "cell": [
+          17,
+          9
+         ]
+        },
+        {
+         "tick": 50,
+         "stall": 4,
+         "walkTick": 46,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          284.2,
+          152.8
+         ],
+         "waypoint": 3,
+         "cell": [
+          17,
+          9
+         ]
+        },
+        {
+         "tick": 51,
+         "stall": 5,
+         "walkTick": 46,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          284.2,
+          152.8
+         ],
+         "waypoint": 3,
+         "cell": [
+          17,
+          9
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 43,
+         "stall": 0,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          174.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 1,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          174.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.6,
+          172.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.1,
+          170.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 4,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.1,
+          170.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          168.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 45,
+         "stall": 0,
+         "walkTick": 45,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.7,
+          164.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 46,
+         "stall": 1,
+         "walkTick": 45,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.7,
+          164.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 46,
+         "stall": 2,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          161.5
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 47,
+         "stall": 3,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          161.5
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 47,
+         "stall": 4,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.5,
+          158.7
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 48,
+         "stall": 5,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.5,
+          158.7
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 47,
+        "stall": 0,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.6,
+         160
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 47,
+        "stall": 1,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.1,
+         159
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 2,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.1,
+         159
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 3,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         157.6
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 4,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.3,
+         156.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 49,
+        "stall": 5,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.3,
+         156.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 8,
+       "clean": 8,
+       "cleanStalls": [
+        0,
+        1,
+        2,
+        46,
+        47,
+        48,
+        49,
+        50
+       ],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 43,
+         "stall": 3,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.7,
+          179.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 4,
+         "walkTick": 39,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          177.8
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 5,
+         "walkTick": 38,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.7,
+          175.7
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 6,
+         "walkTick": 38,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.7,
+          175.7
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 7,
+         "walkTick": 37,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.3,
+          173.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 8,
+         "walkTick": 36,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          281,
+          170.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        }
+       ],
+       "witnessStall": 0
+      },
+      "12": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 43,
+         "stall": 0,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          174.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 1,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          174.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.6,
+          172.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.1,
+          170.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 4,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.1,
+          170.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          168.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          17,
+          11
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 45,
+         "stall": 0,
+         "walkTick": 45,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.7,
+          164.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 46,
+         "stall": 1,
+         "walkTick": 45,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.7,
+          164.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 46,
+         "stall": 2,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          161.5
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 47,
+         "stall": 3,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          161.5
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 47,
+         "stall": 4,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.5,
+          158.7
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 48,
+         "stall": 5,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.5,
+          158.7
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    }
+   },
+   {
+    "corridor": [
+     17,
+     7
+    ],
+    "len": 6,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 47,
+        "stall": 0,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         159.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 1,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         159.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 2,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         157.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 3,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         156.8
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 4,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         155.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 49,
+        "stall": 5,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         155.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 38,
+         "stall": 0,
+         "walkTick": 38,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          263.6,
+          166.7
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 39,
+         "stall": 1,
+         "walkTick": 38,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          263.6,
+          166.7
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 39,
+         "stall": 2,
+         "walkTick": 37,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          265.3,
+          168
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 40,
+         "stall": 3,
+         "walkTick": 37,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          265.3,
+          168
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 40,
+         "stall": 4,
+         "walkTick": 36,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          267.3,
+          169.5
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 40,
+         "stall": 5,
+         "walkTick": 35,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          269.4,
+          171.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 44,
+         "stall": 0,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.9,
+          171.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 1,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.9,
+          172.2
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.9,
+          172.2
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          171.3
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 4,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.5,
+          169.4
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.5,
+          169.4
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 44,
+         "stall": 0,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          274.4,
+          169
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 1,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          277.6,
+          168.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279,
+          168.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.8,
+          168.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 4,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.8,
+          168.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.9,
+          167.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 47,
+        "stall": 0,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         159.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 1,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         159.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 2,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         157.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 3,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         156.8
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 4,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         155.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 49,
+        "stall": 5,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         155.7
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 42,
+         "stall": 0,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          272.6,
+          167
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 42,
+         "stall": 1,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          274.6,
+          170.2
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 42,
+         "stall": 2,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          275.7,
+          171.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 3,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          275.7,
+          171.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 4,
+         "walkTick": 39,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          277,
+          171.2
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 5,
+         "walkTick": 39,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          277,
+          171.2
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 44,
+         "stall": 0,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.9,
+          171.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 1,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.9,
+          172.2
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.9,
+          172.2
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.2,
+          171.3
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 4,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.5,
+          169.4
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.5,
+          169.4
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 44,
+         "stall": 0,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          274.4,
+          169
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 1,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          277.6,
+          168.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279,
+          168.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.8,
+          168.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 4,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.8,
+          168.3
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.9,
+          167.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    }
+   },
+   {
+    "corridor": [
+     18,
+     8
+    ],
+    "len": 6,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 47,
+        "stall": 0,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.6,
+         160
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 47,
+        "stall": 1,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.1,
+         159
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 2,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.1,
+         159
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 3,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         157.6
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 4,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.3,
+         156.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 49,
+        "stall": 5,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.3,
+         156.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 50,
+         "stall": 0,
+         "walkTick": 50,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.3,
+          152.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 50,
+         "stall": 1,
+         "walkTick": 49,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          281,
+          152.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 50,
+         "stall": 2,
+         "walkTick": 48,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          281.8,
+          153.1
+         ],
+         "waypoint": 3,
+         "cell": [
+          17,
+          9
+         ]
+        },
+        {
+         "tick": 50,
+         "stall": 3,
+         "walkTick": 47,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          282.9,
+          153.4
+         ],
+         "waypoint": 3,
+         "cell": [
+          17,
+          9
+         ]
+        },
+        {
+         "tick": 50,
+         "stall": 4,
+         "walkTick": 46,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          284.2,
+          152.8
+         ],
+         "waypoint": 3,
+         "cell": [
+          17,
+          9
+         ]
+        },
+        {
+         "tick": 51,
+         "stall": 5,
+         "walkTick": 46,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          284.2,
+          152.8
+         ],
+         "waypoint": 3,
+         "cell": [
+          17,
+          9
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 43,
+         "stall": 0,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          277.1,
+          171.8
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 1,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.1,
+          171.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.1,
+          171.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.3,
+          170.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 4,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.3,
+          170.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          168.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 45,
+         "stall": 0,
+         "walkTick": 45,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.7,
+          164.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 46,
+         "stall": 1,
+         "walkTick": 45,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.7,
+          164.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 46,
+         "stall": 2,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          161.5
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 47,
+         "stall": 3,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          161.5
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 47,
+         "stall": 4,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.5,
+          158.7
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 48,
+         "stall": 5,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.5,
+          158.7
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 51,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 47,
+        "stall": 0,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.6,
+         160
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 47,
+        "stall": 1,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.1,
+         159
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 2,
+        "walkTick": 46,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.1,
+         159
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 3,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         157.6
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 4,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.3,
+         156.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       },
+       {
+        "tick": 49,
+        "stall": 5,
+        "walkTick": 44,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.3,
+         156.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         10
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 42,
+         "stall": 0,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          271.6,
+          167.9
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 42,
+         "stall": 1,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          274.3,
+          170.7
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 42,
+         "stall": 2,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          275.7,
+          172.2
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 42,
+         "stall": 3,
+         "walkTick": 39,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          276.5,
+          173.2
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 4,
+         "walkTick": 39,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          276.5,
+          173.2
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 5,
+         "walkTick": 38,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          277.5,
+          173.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 43,
+         "stall": 0,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          277.1,
+          171.8
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 43,
+         "stall": 1,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.1,
+          171.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 2,
+         "walkTick": 42,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          278.1,
+          171.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 44,
+         "stall": 3,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.3,
+          170.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 4,
+         "walkTick": 41,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          279.3,
+          170.4
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        },
+        {
+         "tick": 45,
+         "stall": 5,
+         "walkTick": 40,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          168.1
+         ],
+         "waypoint": 5,
+         "cell": [
+          16,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 51,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 45,
+         "stall": 0,
+         "walkTick": 45,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.7,
+          164.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 46,
+         "stall": 1,
+         "walkTick": 45,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.7,
+          164.1
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 46,
+         "stall": 2,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          161.5
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 47,
+         "stall": 3,
+         "walkTick": 44,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.6,
+          161.5
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 47,
+         "stall": 4,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.5,
+          158.7
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        },
+        {
+         "tick": 48,
+         "stall": 5,
+         "walkTick": 43,
+         "source": "spinningaxe",
+         "id": "spinningaxe@256,144",
+         "at": [
+          280.5,
+          158.7
+         ],
+         "waypoint": 4,
+         "cell": [
+          17,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    }
+   }
+  ],
+  "reverse": [
+   {
+    "corridor": [
+     17,
+     11
+    ],
+    "len": 5,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 51,
+      "crossed": 17,
+      "clean": 17,
+      "cleanStalls": [
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43
+      ],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 57,
+        "stall": 0,
+        "walkTick": 57,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         284.2,
+         134.6
+        ],
+        "waypoint": 5,
+        "cell": [
+         18,
+         8
+        ]
+       },
+       {
+        "tick": 57,
+        "stall": 1,
+        "walkTick": 56,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         282.9,
+         134.5
+        ],
+        "waypoint": 5,
+        "cell": [
+         18,
+         8
+        ]
+       },
+       {
+        "tick": 57,
+        "stall": 2,
+        "walkTick": 55,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.5,
+         135.3
+        ],
+        "waypoint": 5,
+        "cell": [
+         18,
+         8
+        ]
+       },
+       {
+        "tick": 57,
+        "stall": 3,
+        "walkTick": 54,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         136.4
+        ],
+        "waypoint": 5,
+        "cell": [
+         18,
+         8
+        ]
+       },
+       {
+        "tick": 56,
+        "stall": 4,
+        "walkTick": 52,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         139.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         8
+        ]
+       },
+       {
+        "tick": 55,
+        "stall": 5,
+        "walkTick": 50,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         141.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         8
+        ]
+       }
+      ],
+      "witnessStall": 27
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 51,
+      "crossed": 17,
+      "clean": 17,
+      "cleanStalls": [
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43
+      ],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 57,
+        "stall": 0,
+        "walkTick": 57,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         284.2,
+         134.6
+        ],
+        "waypoint": 5,
+        "cell": [
+         18,
+         8
+        ]
+       },
+       {
+        "tick": 57,
+        "stall": 1,
+        "walkTick": 56,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         282.9,
+         134.5
+        ],
+        "waypoint": 5,
+        "cell": [
+         18,
+         8
+        ]
+       },
+       {
+        "tick": 57,
+        "stall": 2,
+        "walkTick": 55,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         281.5,
+         135.3
+        ],
+        "waypoint": 5,
+        "cell": [
+         18,
+         8
+        ]
+       },
+       {
+        "tick": 57,
+        "stall": 3,
+        "walkTick": 54,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         136.4
+        ],
+        "waypoint": 5,
+        "cell": [
+         18,
+         8
+        ]
+       },
+       {
+        "tick": 56,
+        "stall": 4,
+        "walkTick": 52,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         139.1
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         8
+        ]
+       },
+       {
+        "tick": 55,
+        "stall": 5,
+        "walkTick": 50,
+        "source": "spinningaxe",
+        "id": "spinningaxe@256,144",
+        "at": [
+         280.7,
+         141.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         17,
+         8
+        ]
+       }
+      ],
+      "witnessStall": 27
+     }
+    }
+   }
+  ],
+  "verdict": "PASS"
+ },
+ {
+  "level": 75,
+  "axe": "spinningaxe@80,144",
+  "rate": -6,
+  "transit": "3,8<->5,11",
+  "dir": "B->A",
+  "cost": "null",
+  "gated": [
+   {
+    "corridor": [
+     5,
+     11
+    ],
+    "len": 8,
+    "lead": 2,
+    "producer": {
+     "walk": {
+      "members": 60,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 63,
+        "stall": 0,
+        "walkTick": 63,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         103.5,
+         158.8
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 1,
+        "walkTick": 63,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         103.5,
+         158.8
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 2,
+        "walkTick": 62,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         103.8,
+         160.1
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 3,
+        "walkTick": 61,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104,
+         161.5
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 65,
+        "stall": 4,
+        "walkTick": 61,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104,
+         161.5
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 65,
+        "stall": 5,
+        "walkTick": 60,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104.4,
+         162.5
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 53,
+         "stall": 0,
+         "walkTick": 53,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          102.1,
+          140.8
+         ],
+         "waypoint": 7,
+         "cell": [
+          5,
+          8
+         ]
+        },
+        {
+         "tick": 15,
+         "stall": 1,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          88.5,
+          184
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        },
+        {
+         "tick": 51,
+         "stall": 2,
+         "walkTick": 49,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          103.4,
+          133.6
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        },
+        {
+         "tick": 16,
+         "stall": 3,
+         "walkTick": 13,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          85.9,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 16,
+         "stall": 4,
+         "walkTick": 12,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          83,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 5,
+         "walkTick": 12,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          83,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 57,
+         "stall": 0,
+         "walkTick": 57,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          104.6,
+          148.5
+         ],
+         "waypoint": 5,
+         "cell": [
+          6,
+          9
+         ]
+        },
+        {
+         "tick": 16,
+         "stall": 1,
+         "walkTick": 15,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          84.4,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 58,
+         "stall": 2,
+         "walkTick": 56,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          104.5,
+          149
+         ],
+         "waypoint": 5,
+         "cell": [
+          6,
+          9
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 3,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          81.3,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 59,
+         "stall": 4,
+         "walkTick": 55,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          104.2,
+          150.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          6,
+          9
+         ]
+        },
+        {
+         "tick": 60,
+         "stall": 5,
+         "walkTick": 55,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          104.2,
+          150.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          6,
+          9
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 17,
+         "stall": 0,
+         "walkTick": 17,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          82.8,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 1,
+         "walkTick": 16,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          81.3,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 2,
+         "walkTick": 15,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          80.4,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 3,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          79.3,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 55,
+         "stall": 4,
+         "walkTick": 51,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          102.8,
+          144.4
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        },
+        {
+         "tick": 56,
+         "stall": 5,
+         "walkTick": 51,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          102.8,
+          144.4
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 60,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 63,
+        "stall": 0,
+        "walkTick": 63,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         103.5,
+         158.8
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 1,
+        "walkTick": 63,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         103.5,
+         158.8
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 2,
+        "walkTick": 62,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         103.8,
+         160.1
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 3,
+        "walkTick": 61,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104,
+         161.5
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 65,
+        "stall": 4,
+        "walkTick": 61,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104,
+         161.5
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 65,
+        "stall": 5,
+        "walkTick": 60,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104.4,
+         162.5
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 15,
+         "stall": 0,
+         "walkTick": 15,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          86.8,
+          184
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        },
+        {
+         "tick": 54,
+         "stall": 1,
+         "walkTick": 53,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          100.1,
+          142.6
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        },
+        {
+         "tick": 16,
+         "stall": 2,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          84.5,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 55,
+         "stall": 3,
+         "walkTick": 52,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          102.1,
+          145
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 4,
+         "walkTick": 13,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          81.9,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 57,
+         "stall": 5,
+         "walkTick": 52,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          102.1,
+          145
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 57,
+         "stall": 0,
+         "walkTick": 57,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          104.6,
+          148.5
+         ],
+         "waypoint": 5,
+         "cell": [
+          6,
+          9
+         ]
+        },
+        {
+         "tick": 16,
+         "stall": 1,
+         "walkTick": 15,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          84.4,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 58,
+         "stall": 2,
+         "walkTick": 56,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          104.5,
+          149
+         ],
+         "waypoint": 5,
+         "cell": [
+          6,
+          9
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 3,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          81.3,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 59,
+         "stall": 4,
+         "walkTick": 55,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          104.2,
+          150.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          6,
+          9
+         ]
+        },
+        {
+         "tick": 60,
+         "stall": 5,
+         "walkTick": 55,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          104.2,
+          150.6
+         ],
+         "waypoint": 5,
+         "cell": [
+          6,
+          9
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 17,
+         "stall": 0,
+         "walkTick": 17,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          82.8,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 1,
+         "walkTick": 16,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          81.3,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 2,
+         "walkTick": 15,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          80.4,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 17,
+         "stall": 3,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          79.3,
+          184
+         ],
+         "waypoint": 2,
+         "cell": [
+          5,
+          11
+         ]
+        },
+        {
+         "tick": 55,
+         "stall": 4,
+         "walkTick": 51,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          102.8,
+          144.4
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        },
+        {
+         "tick": 56,
+         "stall": 5,
+         "walkTick": 51,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          102.8,
+          144.4
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    }
+   },
+   {
+    "corridor": [
+     4,
+     11
+    ],
+    "len": 9,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 60,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 20,
+        "stall": 0,
+        "walkTick": 20,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         71.4,
+         177
+        ],
+        "waypoint": 2,
+        "cell": [
+         4,
+         10
+        ]
+       },
+       {
+        "tick": 19,
+        "stall": 1,
+        "walkTick": 18,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         73.6,
+         179.4
+        ],
+        "waypoint": 2,
+        "cell": [
+         4,
+         10
+        ]
+       },
+       {
+        "tick": 19,
+        "stall": 2,
+        "walkTick": 17,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         74.1,
+         180.4
+        ],
+        "waypoint": 2,
+        "cell": [
+         4,
+         10
+        ]
+       },
+       {
+        "tick": 19,
+        "stall": 3,
+        "walkTick": 16,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         73.8,
+         181.7
+        ],
+        "waypoint": 2,
+        "cell": [
+         4,
+         10
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 4,
+        "walkTick": 60,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104.8,
+         159.2
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 5,
+        "walkTick": 59,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104.8,
+         160.3
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 22,
+         "stall": 0,
+         "walkTick": 22,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          69,
+          169.3
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 1,
+         "walkTick": 21,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          68.5,
+          168.5
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 2,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          68.9,
+          167.4
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 3,
+         "walkTick": 19,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          70.4,
+          166.2
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 18,
+         "stall": 4,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          79,
+          170.9
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 18,
+         "stall": 5,
+         "walkTick": 13,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          79.6,
+          172.9
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 22,
+         "stall": 0,
+         "walkTick": 22,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          73,
+          167.2
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 1,
+         "walkTick": 21,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          72.5,
+          166.3
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 2,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71.8,
+          165.2
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 23,
+         "stall": 3,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71.8,
+          165.2
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 23,
+         "stall": 4,
+         "walkTick": 19,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71,
+          164.8
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 23,
+         "stall": 5,
+         "walkTick": 18,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          69.9,
+          165.3
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 21,
+         "stall": 0,
+         "walkTick": 21,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          73.9,
+          168.7
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 1,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          72.9,
+          169.6
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 2,
+         "walkTick": 19,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71.9,
+          170.7
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 3,
+         "walkTick": 18,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          70.6,
+          172
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 4,
+         "walkTick": 17,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          70,
+          173.5
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 19,
+         "stall": 5,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          73.2,
+          176.9
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 60,
+      "crossed": 0,
+      "clean": 0,
+      "cleanStalls": [],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 20,
+        "stall": 0,
+        "walkTick": 20,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         71.4,
+         177
+        ],
+        "waypoint": 2,
+        "cell": [
+         4,
+         10
+        ]
+       },
+       {
+        "tick": 19,
+        "stall": 1,
+        "walkTick": 18,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         73.6,
+         179.4
+        ],
+        "waypoint": 2,
+        "cell": [
+         4,
+         10
+        ]
+       },
+       {
+        "tick": 19,
+        "stall": 2,
+        "walkTick": 17,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         74.1,
+         180.4
+        ],
+        "waypoint": 2,
+        "cell": [
+         4,
+         10
+        ]
+       },
+       {
+        "tick": 19,
+        "stall": 3,
+        "walkTick": 16,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         73.8,
+         181.7
+        ],
+        "waypoint": 2,
+        "cell": [
+         4,
+         10
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 4,
+        "walkTick": 60,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104.8,
+         159.2
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       },
+       {
+        "tick": 64,
+        "stall": 5,
+        "walkTick": 59,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         104.8,
+         160.3
+        ],
+        "waypoint": 5,
+        "cell": [
+         6,
+         9
+        ]
+       }
+      ],
+      "witnessStall": null
+     },
+     "dash": {
+      "8": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 20,
+         "stall": 0,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          76.7,
+          167.1
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 1,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          76.7,
+          167.1
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        },
+        {
+         "tick": 56,
+         "stall": 2,
+         "walkTick": 54,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          107.4,
+          144.9
+         ],
+         "waypoint": 6,
+         "cell": [
+          6,
+          8
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 3,
+         "walkTick": 19,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          73.8,
+          165
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 4,
+         "walkTick": 18,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          72.3,
+          164.9
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 5,
+         "walkTick": 17,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71.4,
+          165.7
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "12": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 22,
+         "stall": 0,
+         "walkTick": 22,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          73,
+          167.2
+         ],
+         "waypoint": 3,
+         "cell": [
+          5,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 1,
+         "walkTick": 21,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          72.5,
+          166.3
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 22,
+         "stall": 2,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71.8,
+          165.2
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 23,
+         "stall": 3,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71.8,
+          165.2
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 23,
+         "stall": 4,
+         "walkTick": 19,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71,
+          164.8
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 23,
+         "stall": 5,
+         "walkTick": 18,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          69.9,
+          165.3
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      },
+      "20": {
+       "members": 60,
+       "crossed": 0,
+       "clean": 0,
+       "cleanStalls": [],
+       "refused": 0,
+       "refusals": [],
+       "firstHits": [
+        {
+         "tick": 21,
+         "stall": 0,
+         "walkTick": 21,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          73.9,
+          168.7
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 1,
+         "walkTick": 20,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          72.9,
+          169.6
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 2,
+         "walkTick": 19,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          71.9,
+          170.7
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 3,
+         "walkTick": 18,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          70.6,
+          172
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 21,
+         "stall": 4,
+         "walkTick": 17,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          70,
+          173.5
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        },
+        {
+         "tick": 19,
+         "stall": 5,
+         "walkTick": 14,
+         "source": "spinningaxe",
+         "id": "spinningaxe@80,144",
+         "at": [
+          73.2,
+          176.9
+         ],
+         "waypoint": 2,
+         "cell": [
+          4,
+          10
+         ]
+        }
+       ],
+       "witnessStall": null
+      }
+     }
+    }
+   }
+  ],
+  "reverse": [
+   {
+    "corridor": [
+     3,
+     8
+    ],
+    "len": 8,
+    "lead": 1,
+    "producer": {
+     "walk": {
+      "members": 60,
+      "crossed": 9,
+      "clean": 9,
+      "cleanStalls": [
+       19,
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27
+      ],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 49,
+        "stall": 0,
+        "walkTick": 49,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         97.2,
+         135.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         6,
+         8
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 1,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         95.1,
+         135.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         6,
+         8
+        ]
+       },
+       {
+        "tick": 47,
+        "stall": 2,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         92.8,
+         135.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         6,
+         8
+        ]
+       },
+       {
+        "tick": 45,
+        "stall": 3,
+        "walkTick": 42,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         89.5,
+         135.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         6,
+         8
+        ]
+       },
+       {
+        "tick": 41,
+        "stall": 4,
+        "walkTick": 37,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         83.3,
+         135.3
+        ],
+        "waypoint": 3,
+        "cell": [
+         5,
+         8
+        ]
+       },
+       {
+        "tick": 39,
+        "stall": 5,
+        "walkTick": 34,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         79.6,
+         135.4
+        ],
+        "waypoint": 3,
+        "cell": [
+         5,
+         8
+        ]
+       }
+      ],
+      "witnessStall": 19
+     }
+    },
+    "both": {
+     "walk": {
+      "members": 60,
+      "crossed": 9,
+      "clean": 9,
+      "cleanStalls": [
+       19,
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27
+      ],
+      "refused": 0,
+      "refusals": [],
+      "firstHits": [
+       {
+        "tick": 49,
+        "stall": 0,
+        "walkTick": 49,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         97.2,
+         135.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         6,
+         8
+        ]
+       },
+       {
+        "tick": 48,
+        "stall": 1,
+        "walkTick": 47,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         95.1,
+         135.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         6,
+         8
+        ]
+       },
+       {
+        "tick": 47,
+        "stall": 2,
+        "walkTick": 45,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         92.8,
+         135.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         6,
+         8
+        ]
+       },
+       {
+        "tick": 45,
+        "stall": 3,
+        "walkTick": 42,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         89.5,
+         135.3
+        ],
+        "waypoint": 4,
+        "cell": [
+         6,
+         8
+        ]
+       },
+       {
+        "tick": 41,
+        "stall": 4,
+        "walkTick": 37,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         83.3,
+         135.3
+        ],
+        "waypoint": 3,
+        "cell": [
+         5,
+         8
+        ]
+       },
+       {
+        "tick": 39,
+        "stall": 5,
+        "walkTick": 34,
+        "source": "spinningaxe",
+        "id": "spinningaxe@80,144",
+        "at": [
+         79.6,
+         135.4
+        ],
+        "waypoint": 3,
+        "cell": [
+         5,
+         8
+        ]
+       }
+      ],
+      "witnessStall": 19
+     }
+    }
+   }
+  ],
+  "verdict": "info: both-swords dash no hitless member; reverse passes"
+ }
+]

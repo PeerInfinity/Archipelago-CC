@@ -1,0 +1,12 @@
+regen-seedling --check: 10 step(s); python = /home/user/Archipelago-CC/.venv/bin/python; logs in .cache/regen-seedling/
+rules          REFUSED: STALE derived-rule table: the maze world payloads moved (payloadMd5 e6cc7ffdf948e26ea953029b137f9e68 → 0fa571c9cb23f62d8159a14f04e7c413): the derivation's input changed [23.3s]
+partition      OK [15.2s]
+world          OK [0.7s]
+template       OK: Players/Templates/Seedling Playthrough.yaml matches a fresh build [3.6s]
+host-settings  OK [0.1s]
+seed1          OK: 4 files + the seedling_playthrough row match a fresh build [3.4s]
+maze           OK [30.2s]
+er             OK [33.0s]
+sphere-order   OK [0.0s]
+census         OK: 2 SKIP row(s) in its output [1.7s]
+total 111.2s — 1 step(s) not OK
