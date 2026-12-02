@@ -123,6 +123,19 @@ export function requestDiff(a, b, { ignore = [] } = {}) {
 }
 
 /** A goal's identity for the suffix rule: its kind, level and name (or tag). */
+/** An ARRIVAL request: no prefix (a boot's own staging); else a continuation of the room before's session. */
+export const isArrival = (req) => (req?.perTick ?? []).length === 0;
+
+/** A plan's keys as one comparable digest (FNV-1a over `key+key,…` per tick): what a row compares the PLAYED keys to. */
+export function keysDigest(solution) {
+    let h = 0x811c9dc5;
+    for (const held of solution ?? []) {
+        const str = `${[...held].sort().join('+')},`;
+        for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    }
+    return h.toString(16).padStart(8, '0');
+}
+
 export const goalKey = (g) => JSON.stringify([g?.kind ?? null, g?.level ?? null, g?.name ?? null, g?.tag ?? null]);
 
 /** True when `next` is `prev` with zero or more goals dropped from its HEAD (the bot's plan shrinking as hops land). */
@@ -252,7 +265,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
     let chainState = null;
     let stopReason = null;
     const stats = { routes: 0, restarts: 0, kept: 0, aheadSolves: 0, adopted: 0, mismatched: 0, notReady: 0, liveSolves: 0,
-        refusals: 0, cancels: 0, mismatchFields: {}, ignoredSeed: 0, adoptedInFlight: 0, reasked: 0 };
+        refusals: 0, cancels: 0, mismatchFields: {}, ignoredSeed: 0, adoptedInFlight: 0, reasked: 0, kindSkipped: 0, reheaded: 0 };
 
     const listeners = new Set();
     const emit = (e) => {
@@ -353,7 +366,16 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
     function entryFor(request) {
         const level = requestLevel(request);
         if (level === null) return null;
-        return entries.find((e) => !e.live && e.status !== 'consumed' && e.status !== 'refused' && requestLevel(e.request) === level) ?? null;
+        const e = entries.find((x) => !x.live && x.status !== 'consumed' && x.status !== 'refused' && requestLevel(x.request) === level) ?? null;
+        // ⛓ AN ARRIVAL ENTRY IS FOR AN ARRIVAL: a continuation request in its room (the JS page's ask at the crossing,
+        // before the host's arrival re-boot lands — always refuted stale) is not the room's arrival, and must not
+        // discard the chain the arrival will adopt. Passed to the live service, counted (`kindSkipped`).
+        if (e && isArrival(e.request) !== isArrival(request)) {
+            stats.kindSkipped += 1;
+            emit({ type: 'kind-skipped', index: e.index, level, entry: isArrival(e.request) ? 'arrival' : 'continuation' });
+            return null;
+        }
+        return e;
     }
 
     const service = new Proxy(live, {
@@ -393,7 +415,9 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
                 if (inFlight) stats.adoptedInFlight += 1;
                 if (ignore.includes('staging.rng.seed')) stats.ignoredSeed += 1;
                 const h = inFlight ? followHandle(entry.handle, entry) : adoptedHandle(entry.handle, clock, entry);
+                const adoptedPlan = inFlight ? null : entry.handle.result?.plan ?? null;
                 emit({ type: 'adopted', index: entry.index, level: entry.goal.level, inFlight, ignored: [...ignore],
+                    ...(adoptedPlan ? { ticks: adoptedPlan.solution?.length ?? null, keysDigest: keysDigest(adoptedPlan.solution) } : {}),
                     ...(ignore.length ? { seedIgnored: ignore.includes('staging.rng.seed') } : {}) });
                 lastLive = { request: snapshotRequest(request), handle: h, level: requestLevel(request) };
                 if (chainState !== 'stopped' && chainState !== 'done') schedule();
@@ -420,6 +444,19 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         }
         stats.liveSolves += 1;
         const handle = live.start(request, opts);
+        // ⛓ RE-HEAD: the room the bot is in (goals[0]) asked AGAIN with a different request (the JS page's ask at a
+        // crossing is refuted when the host's arrival re-boot lands, and the room is asked anew from that boot): the
+        // chain was predicted from the old ask, so it restarts from this one.
+        const head = entries[0];
+        if (retry === 0 && head?.live && goals.length > 1 && requestLevel(request) === goals[0].level
+            && requestDiff(head.request, request).length > 0) {
+            for (const e of entries) if (!e.live && e.handle && !e.handle.settled) { try { e.handle.cancel(); } catch { /* gone */ } }
+            entries = [];
+            chainState = 'waiting-live';
+            stopReason = null;
+            stats.reheaded += 1;
+            emit({ type: 're-headed', level: goals[0].level });
+        }
         // ⛔ a held retry keeps the attempt-0 request (its passes and budget are the retry's): the chain predicts from that
         const level = requestLevel(request);
         lastLive = retry > 0 && lastLive?.level === level ? { ...lastLive, handle } : { request: snapshotRequest(request), handle, level };

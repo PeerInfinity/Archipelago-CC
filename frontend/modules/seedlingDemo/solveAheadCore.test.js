@@ -22,7 +22,7 @@ import {
     aheadGoalsOf, createSolveAhead, gameplayDrawRoom, GAMEPLAY_DRAW_ENTITY_TYPES, isRouteSuffix, requestDiff, snapshotRequest,
 } from './solveAheadCore.js';
 import { arrivalSeamTime, planLevels, wasmIgnoreFor } from './solveAheadPredict.js';
-import { mismatchValues } from './solveAheadCore.js';
+import { keysDigest, mismatchValues } from './solveAheadCore.js';
 import { LOAD_FADE_FRAMES } from './gameClock.js';
 import { createSolveRouteStore } from '../flashPanel/seedlingSolveRoutes.js';
 
@@ -134,6 +134,27 @@ describe('⛓ SOLVE AHEAD — the chain', () => {
         expect(sa.api.goals).toEqual([]);
     });
 
+    it('RE-HEAD: the bot\'s room asked again with a DIFFERENT request (the JS ask refuted by the host\'s re-boot) restarts the chain from it', () => {
+        const { live, ahead, timers, calls, events, sa } = rig();
+        sa.api.setGoals([goal(0), goal(2), goal(3)]);
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        expect(ahead.handles.length).toBe(1);
+        // the same request again (a re-ask) is no re-head
+        sa.service.start(req(0), {});
+        expect(sa.api.stats.reheaded).toBe(0);
+        // the boot's request: a different staging
+        const booted = req(0, { name: 'after-boot' });
+        sa.service.start(booted, {});
+        expect(ahead.handles[0].cancelled).toBe(true);
+        expect(events.map((e) => e.type)).toContain('re-headed');
+        live.answer(2, { ok: true, plan: plan('p0b') });
+        timers.flush();
+        expect(calls.at(-1)).toEqual({ from: 'after-boot', plan: 'p0b', to: 2 });
+        expect(ahead.handles.length).toBe(2);
+    });
+
     it('a refusal stops the chain at that hop: nothing after it is predicted, and that room solves live', () => {
         const { live, ahead, timers, calls, events, sa } = rig();
         sa.api.setGoals([goal(0), goal(2), goal(3), goal(4)]);
@@ -173,9 +194,11 @@ describe('⛓ SOLVE AHEAD — `api.listen` (the relay the panel publishes `seedl
 });
 
 describe('⛓ SOLVE AHEAD — adopt only on an EXACT match', () => {
-    /** The chain with hop 1 (level 2) READY. */
-    function ready() {
-        const r = rig();
+    /** A fresh copy of `extra` (its perTick Sets new). */
+    const cont = (extra) => ({ ...extra, ...(extra.perTick ? { perTick: extra.perTick.map((h) => new Set(h)) } : {}) });
+    /** The chain with hop 1 (level 2) READY (predicted as `req(2, extra)`). */
+    function ready(extra = {}) {
+        const r = rig({ predict: (prev, p, g) => ({ request: req(g.level, cont(extra)) }) });
         r.sa.api.setGoals([goal(0), goal(2), goal(3)]);
         r.sa.service.start(req(0), {});
         r.live.answer(0, { ok: true, plan: plan('p0') });
@@ -201,17 +224,29 @@ describe('⛓ SOLVE AHEAD — adopt only on an EXACT match', () => {
         ['staging.seam.time', (r) => { r.staging.seam.time = 101; }],
         ['staging.rng.seed', (r) => { r.staging.rng.seed = 8; }],
         ['live.digest', (r) => { r.live.digest = 'other'; }],
-        ['perTick.length', (r) => { r.perTick = [new Set()]; }],
+        // a continuation one tick longer than predicted (both continuations: the same kind of request)
+        ['perTick.length', (r) => { r.perTick.push(new Set()); }, { perTick: [new Set(['RIGHT'])] }],
         ['budgetWork', (r) => { r.budgetWork = 2560; }],
-    ])('one-field mismatch (%s): DISCARDED, solved live, the field named', (field, mutate) => {
-        const { live, events, sa } = ready();
-        const r = req(2);
+    ])('one-field mismatch (%s): DISCARDED, solved live, the field named', (field, mutate, extra = {}) => {
+        const { live, events, sa } = ready(extra);
+        const r = req(2, cont(extra));
         mutate(r);
         const h = sa.service.start(r, {});
         expect(h.adopted).toBeUndefined();
         expect(live.handles.length).toBe(2);
         expect(events.find((e) => e.type === 'mismatch')).toMatchObject({ level: 2, fields: [field] });
         expect(sa.api.stats.mismatchFields).toEqual({ [field]: 1 });
+    });
+
+    it('an ARRIVAL entry ignores a CONTINUATION ask in its room (the JS crossing\'s ask before the host re-boot): no discard, then the arrival adopts', () => {
+        const { live, events, sa } = ready();
+        const early = sa.service.start(req(2, { perTick: [new Set(['RIGHT'])] }), {});
+        expect(early.adopted).toBeUndefined();
+        expect(live.handles.length).toBe(2);
+        expect(sa.api.stats).toMatchObject({ kindSkipped: 1, mismatched: 0 });
+        expect(events.map((e) => e.type)).toContain('kind-skipped');
+        expect(sa.api.entries.length).toBeGreaterThan(1);
+        expect(sa.service.start(req(2), {}).adopted).toBe(true);
     });
 
     it('a held retry is never adopted; `ignoreFor` skips exactly the paths it names', () => {
@@ -407,5 +442,15 @@ describe('⛓ SOLVE AHEAD — field 4 (`seam.time`) on wasm, measured', () => {
         const b = { staging: { seam: { time: 5136, items: { hasSword: true } }, inventory_slots: [3] } };
         expect(mismatchValues(a, b, ['staging.seam.time', 'staging.seam.items.hasSword', 'staging.inventory_slots.length', 'staging.seam']))
             .toEqual({ 'staging.seam.time': [5134, 5136], 'staging.seam.items.hasSword': [false, true], 'staging.inventory_slots.length': [0, 1] });
+    });
+});
+
+describe('⛓ SOLVE AHEAD — the adopted plan\'s key digest (what a row compares the PLAYED keys to)', () => {
+    it('is the keys tick by tick, order-free within a tick, and changes with any key or tick', () => {
+        const a = [new Set(['right', 'up']), new Set([])];
+        expect(keysDigest(a)).toBe(keysDigest([new Set(['up', 'right']), new Set()]));
+        expect(keysDigest(a)).not.toBe(keysDigest([new Set(['right']), new Set()]));
+        expect(keysDigest(a)).not.toBe(keysDigest([new Set(['right', 'up'])]));
+        expect(keysDigest([])).toMatch(/^[0-9a-f]{8}$/);
     });
 });

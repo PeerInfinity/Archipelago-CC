@@ -593,7 +593,7 @@ export class SeedlingPlaybackController {
      *   (`seedlingWasmPlayback.loadWasmPlaybackEngine`'s shape); tests inject a fake
      */
     constructor({
-        getSurface, log = () => {}, onWalkFailed = () => {}, onWalkNote = () => {}, onAheadEvent = () => {}, getLastPlan = () => null, now = () => Date.now(),
+        getSurface, log = () => {}, onWalkFailed = () => {}, onWalkNote = () => {}, onAheadEvent = () => {}, getLastPlan = () => null, hostArrivals = () => false, now = () => Date.now(),
         timers = { setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: (h) => clearInterval(h) },
         substrate = SEEDLING_PLAYBACK_SUBSTRATE, resolve = resolveSeedlingGoal, mapOf = (surface) => surface?.report ?? null,
         wasm = false, loadWasmEngine = defaultLoadWasmEngine, wasmLevelSetOf = null, wasmDeliveredSetOf = null,
@@ -622,6 +622,7 @@ export class SeedlingPlaybackController {
         /** ⛓ SOLVE AHEAD — the chain's events reach the host bus through this (`flashPanel/index.js`). */
         this._onAheadEvent = onAheadEvent;
         this._getLastPlan = getLastPlan;
+        this._hostArrivals = hostArrivals;
         this._aheadListened = null;
         this._aheadOff = null;
         /** ⛓ S2 — the last note relayed (null = none). */
@@ -738,8 +739,14 @@ export class SeedlingPlaybackController {
         if (!plan || !Array.isArray(plan.path) || plan.path.length === 0) return api.setGoals([]);
         const map = this._mapOf(s);
         if (!map) return 'no-map';
-        const goals = aheadGoalsOf(plan, (target, region) => this._resolve(target, map, { liveLevel: null, region }));
+        let goals = aheadGoalsOf(plan, (target, region) => this._resolve(target, map, { liveLevel: null, region }));
         if (goals.length === 0) return 'not-mine';
+        // ⛓ the JS page under a host that re-boots every arrival (the region glue's arrival teleport): each room after
+        // the first is asked from that BOOT (`solveAheadPredict.predictJsArrivalRequest`), not as a continuation.
+        // The head (goals[0], the room the player is in) is solved live either way; the flag rides on the goals.
+        let hostReboots = false;
+        try { hostReboots = s?.transport === 'js' && this._hostArrivals() === true; } catch { hostReboots = false; }
+        if (hostReboots) goals = goals.map((g) => ({ ...g, arrivalBoot: true }));
         this._listenAhead(api);
         return api.setGoals(goals);
     }

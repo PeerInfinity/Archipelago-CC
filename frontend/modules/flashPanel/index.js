@@ -632,6 +632,8 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     onAheadEvent: (e) => getModuleEventBus()?.publish?.(SOLVE_AHEAD_EVENT, e),
     // ⛓ SOLVE AHEAD — the bot's last route, for a runtime that comes up after it was published.
     getLastPlan: () => lastBotPlan,
+    // ⛓ SOLVE AHEAD — the region glue re-boots the JS page on every arrival it owns (`_beginArrival`'s teleport).
+    hostArrivals: () => seedlingRegionGlue?.binding?.active === true,
   };
   // ⛓ WG — generated rooms walk on wasm too: the engine stages the MOUNTED set the generated arm delivered.
   const genController = new SeedlingPlaybackController({

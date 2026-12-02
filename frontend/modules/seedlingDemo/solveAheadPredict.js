@@ -30,6 +30,8 @@
  * Nothing here changes the solver or the model.
  */
 import { liveOf, replayTape } from './jsRuntimeSolver.js';
+import { composeBootStaging, foldRunFlags, foldRunSaves, runBankableClears, runSlotOrder, sealLogOf } from './jsRuntimeCore.js';
+import { SeedlingRng } from './rng.js';
 import { arrivalSolveRequest, arrivalSolverGoal } from './wasmArrival.js';
 import { gameplayDrawRoom } from './solveAheadCore.js';
 import { LOAD_FADE_FRAMES } from './gameClock.js';
@@ -65,6 +67,77 @@ export function predictJsRequest(prev, plan, goal, { levelSource, roomRecord } =
     const { live: _was, solverGoal: _g, perTick: _p, equips: _e, name: _n, ...rest } = prev;
     return { request: { ...rest, perTick, live: liveOf(R), solverGoal: mapped.goal, name: `js-runtime-L${goal.level}-${goal.kind}`,
         equips }, run: R };
+}
+
+/**
+ * ⛓⛓ THE JS PAGE UNDER A HOST THAT RE-BOOTS EVERY ARRIVAL (the region glue: `seedlingRegionBinding._beginArrival` →
+ * `new Game(level, x, y)` a few ticks after the game's own crossing; measured on seedling_atlas, every crossing). The
+ * request the walker then sends is the BOOT's: a fresh staging (`jsRuntimeCore.boot` → `composeBootStaging`), no
+ * prefix. Predicted from a COPY of the page's ledgers (`bootSnapshot()`; then, along the chain, the snapshot the
+ * previous predicted boot leaves) folded with the replayed run `R` exactly as `boot()` folds the run it replaces:
+ *   persistence  carried ∪ `runBankableClears(R)` (insertion order kept: the staging lists them in that order);
+ *   flags        `foldRunFlags(flags, bootItems, R.inventory)`;
+ *   keys         keys ∪ R.keys; totems / seal log `foldRunSaves` (from the chests already folded for this run);
+ *   slots        `runSlotOrder(R, flags)`;  time  R's clock (`carriedClockOf`: `gameTime` once it stepped);
+ *   rng.seed     the page stream's state, stepped once per predicted boot ON A CLONE (the page's stream is never
+ *                advanced by a prediction);
+ *   boot         the goal's level at R's world-ctor spawn: where the game's own crossing put the player, which on a
+ *                vanilla-linked room IS the glue's landing (the door's return spawn). A host that lands elsewhere
+ *                mismatches at `staging.boot.x/y`, by name.
+ * ⚠ The host's teleport lands k ≥ 0 ticks after the crossing (host timing), and `time` is R's clock at the crossing:
+ * a k > 0 arrival mismatches at `staging.seam.time` (named). Nothing here skips it.
+ */
+const NEXT_BOOT_SNAPSHOT = new WeakMap();
+
+/** `boot()`'s fold of a run it replaces, on a COPY of the page's ledgers. */
+export function foldedBootLedgers(snap, R) {
+    const flags = foldRunFlags(snap.flags, snap.bootItems, R.inventory ?? null);
+    const carried = new Map(snap.carried.map((c) => [`${c.level}:${c.tag}`, { ...c }]));
+    for (const c of runBankableClears(R)) carried.set(`${c.level}:${c.tag}`, c);
+    const keys = new Set(snap.keys);
+    for (const k of R.keys ?? []) if (Number.isInteger(k)) keys.add(k);
+    const saves = R.saveState
+        ? foldRunSaves({ sealSlots: snap.sealSlots, totems: snap.totems, earnedBefore: snap.sealsEarnedFolded }, R.saveState)
+        : { sealSlots: [...snap.sealSlots], totems: new Set(snap.totems), earned: snap.sealsEarnedFolded };
+    const slots = runSlotOrder(R, flags);
+    const t = (R.ticksCompleted ?? 0) > 0 ? R.gameTime : null;
+    const time = Number.isFinite(t) && t > 0 ? t : undefined;
+    return { flags, carried, keys, saves, slots, time };
+}
+
+/** The JS page's next ARRIVAL-BOOT request. `ctx`: `{levelSource, roomRecord(level), pageSnapshot()}`. */
+export function predictJsArrivalRequest(prev, plan, goal, { levelSource, roomRecord, pageSnapshot } = {}) {
+    if (!prev?.staging || !plan?.solution) return { stop: 'no request or plan to predict from' };
+    if (!levelSource) return { stop: 'no level source' };
+    const snap = NEXT_BOOT_SNAPSHOT.get(prev) ?? pageSnapshot?.() ?? null;
+    if (!snap) return { stop: 'no page snapshot' };
+    if (snap.restorePending || snap.restoredSlots) return { stop: 'a restored save no boot has staged yet' };
+    const capabilities = Array.isArray(prev.capabilities) ? prev.capabilities : null;
+    const perTick = appendKeys(prev.perTick, plan);
+    const R = replayTape({ staging: prev.staging, perTick, levelSource, scratchPersistence: prev.scratchPersistence === true,
+        equips: equipsAfter(prev.equips, plan, (prev.perTick ?? []).length), capabilities });
+    if (R.level !== goal.level) return { stop: `the plan ends in level ${R.level}, the next goal is in level ${goal.level}` };
+    const ctor = R.worldCtor ?? null;
+    if (!ctor) return { stop: 'the replayed crossing has no world ctor' };
+    const led = foldedBootLedgers(snap, R);
+    const rng = new SeedlingRng(snap.rngState);
+    const staging = composeBootStaging({ boot: { level: goal.level, x: ctor.x, y: ctor.y }, flags: led.flags, time: led.time,
+        rngSeed: rng.state, persistence: led.carried.values(), keys: led.keys, totems: led.saves.totems,
+        sealParts: sealLogOf(led.saves.sealSlots), slots: led.slots, playerDamage: null });
+    rng.next();
+    const B = replayTape({ staging, perTick: [], levelSource, scratchPersistence: true, capabilities });
+    const record = roomRecord?.(goal.level) ?? null;
+    const mapped = arrivalSolverGoal(goal, { staging: { boot: { level: goal.level } }, levelSource, record, run: B, capabilities });
+    if (!mapped.goal) return { stop: `the solver has no goal for it: ${mapped.walker}` };
+    const { live: _was, solverGoal: _g, perTick: _p, equips: _e, name: _n, staging: _s, ...rest } = prev;
+    const request = { ...rest, staging, perTick: [], live: liveOf(B), solverGoal: mapped.goal,
+        name: `js-runtime-L${goal.level}-${goal.kind}`, scratchPersistence: true, equips: null };
+    NEXT_BOOT_SNAPSHOT.set(request, {
+        flags: led.flags, bootItems: { ...led.flags }, carried: [...led.carried.values()], keys: [...led.keys],
+        totems: [...led.saves.totems], sealSlots: led.saves.sealSlots, sealsEarnedFolded: 0, rngState: rng.state,
+        restorePending: false, restoredSlots: null, hasRun: true,
+    });
+    return { request, run: B };
 }
 
 /** The clears a replayed run banked (`jsRuntimeCore.bankableClears`'s ledgers; tag ≥ 0). */

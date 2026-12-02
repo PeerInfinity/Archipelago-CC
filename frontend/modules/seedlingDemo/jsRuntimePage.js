@@ -170,7 +170,7 @@
 import { createJsRuntime, IN_PLACE_REBOOT_WHY } from './jsRuntimeCore.js';
 import { createWorkerSolveService } from './jsRuntimeSolveService.js';
 import { createSolveAhead } from './solveAheadCore.js';
-import { predictJsRequest } from './solveAheadPredict.js';
+import { predictJsArrivalRequest, predictJsRequest } from './solveAheadPredict.js';
 import { solveWorkerUrl } from './solverEnvChannel.js';
 import { applyKillLockBodies, parseKillLockBodies } from './killLockBodies.js';
 import { applyContactFidelity, parseContactFidelity } from './contactFidelity.js';
@@ -280,8 +280,11 @@ export function mountJsRuntimePage(win = window) {
         solveAhead = createSolveAhead({
             live: workerService('seedling-js-solver'),
             ahead: workerService('seedling-js-solver-ahead'),
-            predict: (prev, plan, goal) => predictJsRequest(prev, plan, goal, {
-                levelSource: aheadRuntime?.levelSource ?? null, roomRecord: (level) => aheadRuntime?.roomRecord(level) ?? null }),
+            // a host that re-boots every arrival (the region glue: goals marked `arrivalBoot`) → the boot's request;
+            // otherwise the crossing continues the session → the continuation's
+            predict: (prev, plan, goal) => (goal?.arrivalBoot === true ? predictJsArrivalRequest : predictJsRequest)(prev, plan, goal, {
+                levelSource: aheadRuntime?.levelSource ?? null, roomRecord: (level) => aheadRuntime?.roomRecord(level) ?? null,
+                pageSnapshot: () => aheadRuntime?.bootSnapshot?.() ?? null }),
             onEvent: (e) => { if (e.type === 'adopted' || e.type === 'mismatch' || e.type === 'chain-stopped') {
                 win.console?.log?.(`[js runtime] solve ahead: ${e.type}${e.level !== undefined ? ` (level ${e.level})` : ''}`
                     + `${e.fields ? ` — differs at ${e.fields.join(', ')}` : ''}${e.why ? ` — ${e.why}` : ''}`); } },
