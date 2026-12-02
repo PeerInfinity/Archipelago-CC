@@ -37,6 +37,13 @@
  * cells for slot i ranked by `<rng state>:<region id>:<i>:<x>,<y>`; ⛓ LEDGE-1 a `rotate` kind's first turn on a cell by
  * `<rng state>:<region id>:<i>:<x>,<y>:turn` (its high bits, `firstTurnIndex`).
  *
+ * ⛓ CROSS-1 (⚖ Robert 2026-12-02, "Ledges on the bot's routes"): a pass whose row says `onRoutes` (one-way) tries the
+ * room's ROUTE CELLS first — the cells on the autopath between two of its ends (entrance, exits, items; `routeCells`) —
+ * in the same hash order, then the rest; on a route cell its first turn is the one that admits the way the route
+ * enters it (`firstTurnOf`), so a walk through the room steps onto the kind the way it allows. A preference, not a law:
+ * (a)–(d) decide as before. ⚖ Robert: law (c) stays the longest walk only — a one-way kind may still lengthen a shorter
+ * walk (a route that went over it in the other direction now goes round).
+ *
  * ⛔ OUTSIDE THE ENGINE CLOSURE: it only CALLS the engine (`extractPathsAndObstacles`).
  */
 import { extractPathsAndObstacles, getTile, isFloor, TILE_FLOOR } from './mazeRoomEngine.js';
@@ -49,6 +56,7 @@ import {
 import { terrainGenerates, terrainOf } from '../packStructure/packStructure.js';
 import { engineBiomeOf, isRegionBiome, nonDefaultTileKinds, placesTileKinds, resolvedTileKinds, TILE_KINDS_KEY } from './mazeRegionBiomes.js';
 import { hash32 } from './mazeThings.js';
+import { findPath } from './mazeAutopather.js';
 
 /** How a kept kind's compiled rules must compare with the room's before it (law b, and law d's arrivals). */
 export const RULES_COMPARE = Object.freeze({ bytes: 'byte-equal', equivalent: 'equivalent' });
@@ -57,7 +65,8 @@ export const RULES_COMPARE = Object.freeze({ bytes: 'byte-equal', equivalent: 'e
  * ⛓ **WHAT THE LAW ASKS OF EACH PASS THE GENERATOR PLACES** (GEN-1 walkable + blocked; ⛓ GEN-3 needs; one-way is
  * GEN-4's row). `lowers`: the kind changes the grid or the obstacles, so the law is checked at all. `rules`: how law (b)
  * compares (`RULES_COMPARE`). `fromArrivals`: law (d), (b) repeated from every arrival tile. `qualify(kind, world)`: a
- * per-world refusal sentence, or null (a needs kind's item must be one this world realises).
+ * per-world refusal sentence, or null (a needs kind's item must be one this world realises). ⛓ CROSS-1 `onRoutes`: a
+ * PREFERENCE, not a law — the pass's cells are tried on the room's routes first (`routeCells`, `placeTileKinds`).
  */
 export const TILE_KIND_PASS_LAWS = Object.freeze({
     [DEFAULT_TERRAIN_PASS]: Object.freeze({ lowers: false }),
@@ -68,7 +77,9 @@ export const TILE_KIND_PASS_LAWS = Object.freeze({
     }),
     // ⛓ GEN-4 — a one-way kind owns its cell's entry gates (`lowerTileKind`: a `gate: null` entry for every direction
     //   not in its baked `dirs`). It adds no requirement, so (b) stays byte-equal; it can strand a way in, so (d).
-    [ONE_WAY_PASS]: Object.freeze({ lowers: true, rules: RULES_COMPARE.bytes, fromArrivals: true }),
+    //   ⛓ CROSS-1 — `onRoutes`: its cells are tried on the room's routes first, turned to face the travel
+    //   (`routeCells`), so a walk through the room steps onto it the way it allows.
+    [ONE_WAY_PASS]: Object.freeze({ lowers: true, rules: RULES_COMPARE.bytes, fromArrivals: true, onRoutes: true }),
 });
 /** The passes the generator places (the keys of `TILE_KIND_PASS_LAWS`). */
 export const GENERATED_TILE_KIND_PASSES = Object.freeze(Object.keys(TILE_KIND_PASS_LAWS));
@@ -328,6 +339,65 @@ export function firstTurnIndex(seed, i, x, y, n) {
     return Math.floor((hash32(`${seed}:${i}:${x},${y}:turn`) * n) / 2 ** 32);
 }
 
+/** The four moves by the direction they ENTER the next cell, keyed by (dx, dy). */
+const DIR_OF_STEP = Object.freeze({ '0,-1': 'N', '0,1': 'S', '1,0': 'E', '-1,0': 'W' });
+
+/**
+ * ⛓ CROSS-1 — **THE ROOM'S ENDS**: the entrance, the exits and the items, each cell once, in that order. A walk through
+ * the room (the Playback Bot's legs, a player's) starts and ends on these.
+ */
+export function routeEnds(world) {
+    const ends = [];
+    const add = (x, y) => {
+        if (Number.isInteger(x) && Number.isInteger(y) && !ends.some((q) => q.x === x && q.y === y)) ends.push({ x, y });
+    };
+    if (world?.entrance) add(world.entrance.x, world.entrance.y);
+    for (const e of world?.exits?.values?.() ?? []) add(e?.x, e?.y);
+    for (const k of world?.items?.keys?.() ?? []) {
+        const [x, y] = String(k).split(',').map(Number);
+        add(x, y);
+    }
+    return ends;
+}
+
+/**
+ * ⛓ CROSS-1 — **THE ROOM'S ROUTE CELLS**: `Map<"x,y", Set<dir>>`, every cell (the ends themselves left out) on the
+ * autopath between an ordered pair of ends, with the directions those paths ENTER it. The autopath is `findPath` with
+ * the options the Playback Bot plans a leg with (`excludeOtherExits`; obstacles transparent, as with no inventory), over
+ * the world as it now stands, so a kind already kept (a pillar, a ledge) is routed round.
+ */
+export function routeCells(world) {
+    const ends = routeEnds(world);
+    const out = new Map();
+    for (const a of ends) {
+        for (const b of ends) {
+            if (a === b) continue;
+            const path = findPath(world, a, { kind: 'tile', x: b.x, y: b.y }, { excludeOtherExits: true });
+            const steps = path?.steps ?? [];
+            for (let j = 1; j < steps.length - 1; j++) {
+                const k = `${steps[j].x},${steps[j].y}`;
+                if (!out.has(k)) out.set(k, new Set());
+                out.get(k).add(DIR_OF_STEP[`${steps[j].x - steps[j - 1].x},${steps[j].y - steps[j - 1].y}`]);
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * ⛓ CROSS-1 — **A CELL'S FIRST TURN**: on a route cell (`travel`, the directions its routes enter it), the first turning
+ * whose `dirs` admit one of them, so the walk steps onto it the way it allows; otherwise, and for a kind with one set,
+ * LEDGE-1's (`hashed()`, the high-bit pick; 0 with one set).
+ */
+export function firstTurnOf(turnings, travel, hashed) {
+    if (turnings.length <= 1) return 0;
+    if (travel?.size) {
+        const t = turnings.findIndex((tt) => (tt.dirs ?? []).some((dir) => travel.has(dir)));
+        if (t >= 0) return t;
+    }
+    return hashed();
+}
+
 /**
  * ⛓ **PLACE THE PLAN'S KINDS ON `world`** (mutated: lowered cells, `world.tileKinds`). Returns
  * `{ slots, placed, skipped, tries }`.
@@ -350,10 +420,13 @@ export function placeTileKinds(world, plan, regionId) {
     const passes = [...new Set(plan.kinds.map((d) => d.pass))];
     let base = null;
     for (let i = 0; i < stats.slots; i++) {
-        const ranked = free.filter(([x, y]) => !world.tileKinds.has(`${x},${y}`))
+        const hashed = free.filter(([x, y]) => !world.tileKinds.has(`${x},${y}`))
             .map(([x, y]) => [hash32(`${seed}:${i}:${x},${y}`), x, y])
-            .sort((a, b) => a[0] - b[0])
-            .slice(0, TILE_KIND_TRIES_PER_SLOT);
+            .sort((a, b) => a[0] - b[0]);
+        const ranked = hashed.slice(0, TILE_KIND_TRIES_PER_SLOT);
+        // ⛓ CROSS-1 — an `onRoutes` pass ranks the route cells first (in the same hash order), then the rest; the
+        //   routes are read once per slot, off the world as it now stands.
+        let routes = null;
         // The slot's kind is the hash's; when that kind finds no legal cell (a pillar in a corridor room), the next
         // kinds in the plan's order are tried in turn, so a room that can hold a rug gets one.
         const first = hash32(`${seed}:kind:${i}`) % plan.kinds.length;
@@ -362,10 +435,16 @@ export function placeTileKinds(world, plan, regionId) {
             const d = plan.kinds[(first + j) % plan.kinds.length];
             // ⛓ LEDGE-1 — the sets this kind may be placed with (one, the kind itself, unless it says `rotate`).
             const turnings = placedTurnings(d);
-            for (const [, x, y] of ranked) {
-                // ⛓ LEDGE-1 — each allowed turn in cyclic order from the cell's own hashed turn; the first that holds the
-                //   law is kept. A kind with one set computes no hash: its path is GEN-4's, byte for byte.
-                const t0 = turnings.length > 1 ? firstTurnIndex(seed, i, x, y, turnings.length) : 0;
+            const onRoutes = TILE_KIND_PASS_LAWS[d.pass]?.onRoutes === true;
+            if (onRoutes) routes ??= routeCells(world);
+            const cells = onRoutes
+                ? [...hashed.filter(([, x, y]) => routes.has(`${x},${y}`)), ...hashed.filter(([, x, y]) => !routes.has(`${x},${y}`))]
+                    .slice(0, TILE_KIND_TRIES_PER_SLOT)
+                : ranked;
+            for (const [, x, y] of cells) {
+                // ⛓ LEDGE-1 — each allowed turn in cyclic order from the cell's first turn; the first that holds the law
+                //   is kept. A kind with one set computes no hash: its path is GEN-4's, byte for byte.
+                const t0 = firstTurnOf(turnings, routes?.get(`${x},${y}`), () => firstTurnIndex(seed, i, x, y, turnings.length));
                 for (let r = 0; r < turnings.length && !kept; r++) {
                     const dd = turnings[(t0 + r) % turnings.length];
                     stats.tries++;

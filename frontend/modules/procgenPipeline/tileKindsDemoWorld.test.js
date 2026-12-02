@@ -16,7 +16,8 @@
  *     biome is the hash pick of (seed, region), and both biomes occur;
  *   · BE the committed `tile_kinds_demo` preset, byte for byte (the producer's `--check`, in the suite), registered
  *     as a dev preset that `?game=tile_kinds_demo&seed=1` resolves to;
- *   · draw from the packs: the composite map's art stack for its rooms is the maze's pack then the `exists` packs.
+ *   · draw from the packs: the composite map's art stack for its rooms is the maze's pack then the `exists` packs;
+ *   · (⛓ CROSS-1) put the ledges where the walks go: a floor on the autopaths between two ends that step onto one.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -34,7 +35,8 @@ import { findRulesFileFromGameSeed } from '../../app/mode/modeDataLoader.js';
 import { MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY, normalizeMazeBiomeSetting, pickMazeBiome } from '../mazeRoom/mazeRegionBiomes.js';
 import { deserializeMazeWorld, extractPathsAndObstacles, getTile, step, TILE_FLOOR, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { computeLongestShortestPath } from '../mazeRoom/mazeGeometry.js';
-import { tileKindWalk } from '../mazeRoom/mazeTileKindsGen.js';
+import { routeEnds, tileKindWalk } from '../mazeRoom/mazeTileKindsGen.js';
+import { findPath } from '../mazeRoom/mazeAutopather.js';
 import { deserializeMazeWorldWithKinds, kindRotations } from '../mazeRoom/mazeTileKinds.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { mazeCompositeStackOf } from '../mazeRoom/mazeCompositeMap.js';
@@ -171,6 +173,36 @@ describe('GEN-2 — the demo world beside its all-classic control', () => {
         }
         expect(kindRotations(terrainOf('ledges:terrain/ledge')).length, 'the pack declares more than one turning').toBeGreaterThan(1);
         expect(turns.size, `distinct ledge dirs: ${[...turns].join(' | ')}`).toBeGreaterThanOrEqual(2);
+    });
+
+    it('CROSS-1 — the walks through the rooms cross the ledges: ≥ 30 autopaths between two ends step onto one', () => {
+        // ⚖ Robert 2026-12-02 "Ledges on the bot's routes": the generator tries a one-way kind on the room's routes first,
+        // turned to the way they go. Measured at CROSS-1: 34 of the 314 ordered pairs of ends (entrance, exits, items) in
+        // the 9 rooms walk over a ledge with the Playback Bot's planner (`findPath`, `excludeOtherExits`); 18 at LEDGE-2,
+        // before the preference (MUTANTS: the route-first ranking or the turn removed → under the floor). A floor, not the
+        // number: a re-record may move it a little.
+        let pairs = 0;
+        let crossing = 0;
+        const rooms = new Set();
+        for (const [region, s] of mazeRooms(world.rulesJson)) {
+            const w = deserializeMazeWorld(s.playable_payload);
+            const oneWay = new Set((s.playable_payload.tileKinds ?? []).filter((t) => passOf(t.kind) === 'one-way').map((t) => `${t.x},${t.y}`));
+            const ends = routeEnds(w);
+            for (const a of ends) {
+                for (const b of ends) {
+                    if (a === b) continue;
+                    pairs++;
+                    const steps = findPath(w, a, { kind: 'tile', x: b.x, y: b.y }, { excludeOtherExits: true })?.steps ?? [];
+                    if (steps.some((q) => oneWay.has(`${q.x},${q.y}`))) {
+                        crossing++;
+                        rooms.add(region);
+                    }
+                }
+            }
+        }
+        console.log(`tile_kinds_demo: ${crossing} of ${pairs} autopaths cross a ledge, in ${[...rooms].sort().join(', ')}`);
+        expect(crossing, `${crossing} of ${pairs}`).toBeGreaterThanOrEqual(30);
+        expect(rooms.size, [...rooms].join()).toBeGreaterThanOrEqual(3);
     });
 
     it('GEN-5 — PLAY: each ledge is entered by a move in its dirs from a floor neighbour, and by no other move', () => {
