@@ -7,6 +7,7 @@ This document describes the GitHub Actions workflows used for testing and CI/CD 
 | Workflow | Trigger | Purpose | Results Branch |
 |----------|---------|---------|----------------|
 | [Test ALTTP Spoiler](#test-alttp-spoiler) | Push/PR/Manual | ALTTP spoiler and regression tests | N/A |
+| [Multiclient — nightly full sweep](#multiclient-on-push-adventure--nightly-full-sweep) | Schedule/Manual | Every default template generated at seed 1 and played by two clients on one slot; a drift signal at `main` | N/A (pushes nothing) |
 | [Test All Sequential](#test-all-sequential) | Manual | Comprehensive sequential testing | `test-results-original` / `test-results-worldgen` / `test-results-apworld` |
 | [Test Spoiler Fuzz](#test-spoiler-fuzz) | Manual | Fuzz testing for spoiler generation | `test-results-spoiler-fuzz` / `test-results-spoiler-fuzz-apworlds` |
 | [Test UT Fuzz](#test-ut-fuzz) | Manual | Universal Tracker fuzz testing | `test-results-ut-fuzz-{mode}` / `test-results-ut-fuzz-apworlds-{mode}` |
@@ -93,6 +94,24 @@ All test workflows can be triggered manually from the GitHub Actions tab:
 - ALTTP template generation and spoiler test
 - Regression tests (the ES-module boot, then the bundled boot)
 - Substrate tests: one parallel matrix job per ON-PUSH batch of `frontend/modules/tests/testBatches.js` (every batch not marked `manual: true`, listed by `scripts/test/list-test-batches.js --on-push`; a batch with `pushPaths` — `apworld` — only when a pushed path hits its filter), each followed by its budget-headroom check (`scripts/test/check-batch-headroom.js`)
+- The multiclient spec for Adventure seed 1 (job `Multiclient — Adventure seed 1 (two clients)`; § Multiclient below)
+
+---
+
+### Multiclient: on push (Adventure) + nightly full sweep
+
+⚖ Robert 2026-12-02 (slice sdc-multiclient-guard, "On push + nightly"). The multiclient spec (`test_json/e2e/multiclient.spec.js`) starts a real MultiServer and opens two pages on one slot: client 1 checks every location, and client 2 must receive each one from the server. Until this slice it ran only in `test-all-sequential.yml`'s dispatch, which tests `origin/main` via `test-results-original`, never the dispatched branch. So the 2026-11-18 break (an ID-less goal that client 2 waited for forever; fixed by sdc-multiclient-stall) went unseen until a hand run.
+
+- **On push — `test-templates.yml` job `multiclient-adventure`.** Adventure seed 1 alone, off the committed preset (nothing generated). It has the workflow's triggers and path filters (push to `main`, PRs, dispatch; a TT dispatch at a slice tip runs it). The job is red when either client fails, and uploads `multiclient-adventure-logs` on failure. It writes no branch. The step prints its own seconds to the job summary.
+- **Nightly — `test-multiclient-nightly.yml`.** `schedule` `23 11 * * *` (03:23 PST / 04:23 PDT, after the substrate nightly) and `workflow_dispatch` (at the ref dispatched on; only a run at `main` is the nightly). `test-all-templates.py --multiclient --exclude-pattern WorldGen` with the default exclude list, generating every template at seed 1 on the runner, sharded 4 ways (`--every-nth 4 --skip-first k`, the same split as test-all-sequential's leg). Each shard uploads `multiclient-split-<k>`. The `Nightly summary` job (`scripts/test/multiclient-sweep-summary.js`) writes one row per game to the job summary and uploads `multiclient-nightly-summary` (30 days: `{runId, sha, ref, red, shards, games: [{template, game, pass, reason, client1, client2, seconds, shard}]}`). A missing shard file is red by name. `contents: read`: it pushes nothing and never touches `test-results-original`.
+
+**⛔ The nightly is a SIGNAL, NEVER EVIDENCE**, the same as the substrate nightly: a result at `main` is not landing evidence for any SHA. A per-game red is a note to that game's owner. The on-push job IS a gate (it runs in TT at the tip).
+
+**Morning pickup:**
+
+```bash
+id=$(gh run list -R PeerInfinity/Archipelago-CC -w test-multiclient-nightly.yml -b main -e schedule -L 1 --json databaseId -q '.[0].databaseId'); d=$(mktemp -d); gh run download "$id" -R PeerInfinity/Archipelago-CC -n multiclient-nightly-summary -D "$d" && jq '{runId, sha, red, shards, red_games: [.games[] | select(.pass|not) | {template, reason}]}' "$d/multiclient-nightly-summary.json"
+```
 
 ---
 
