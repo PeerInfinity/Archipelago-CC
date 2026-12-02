@@ -137,14 +137,16 @@ describe('⛓ SOLVE AHEAD — the chain', () => {
     it('RE-HEAD: the bot\'s room asked again with a DIFFERENT request (the JS ask refuted by the host\'s re-boot) restarts the chain from it', () => {
         const { live, ahead, timers, calls, events, sa } = rig();
         sa.api.setGoals([goal(0), goal(2), goal(3)]);
-        sa.service.start(req(0), {});
+        // the crossing's ask: a continuation (its session booted in level 5)
+        const crossing = () => req(0, { perTick: [new Set(['RIGHT'])], staging: { ...req(5).staging }, name: 'at-crossing' });
+        sa.service.start(crossing(), {});
         live.answer(0, { ok: true, plan: plan('p0') });
         timers.flush();
         expect(ahead.handles.length).toBe(1);
         // the same request again (a re-ask) is no re-head
-        sa.service.start(req(0), {});
+        sa.service.start(crossing(), {});
         expect(sa.api.stats.reheaded).toBe(0);
-        // the boot's request: a different staging
+        // the boot's request: an arrival
         const booted = req(0, { name: 'after-boot' });
         sa.service.start(booted, {});
         expect(ahead.handles[0].cancelled).toBe(true);
@@ -153,6 +155,18 @@ describe('⛓ SOLVE AHEAD — the chain', () => {
         timers.flush();
         expect(calls.at(-1)).toEqual({ from: 'after-boot', plan: 'p0b', to: 2 });
         expect(ahead.handles.length).toBe(2);
+    });
+
+    it('no RE-HEAD for any other re-ask of the head (an arrival re-asked as a different arrival, or as a continuation): the chain is kept', () => {
+        const { live, ahead, timers, sa } = rig();
+        sa.api.setGoals([goal(0), goal(2), goal(3)]);
+        sa.service.start(req(0), {});
+        live.answer(0, { ok: true, plan: plan('p0') });
+        timers.flush();
+        sa.service.start(req(0, { name: 'other-arrival' }), {});
+        sa.service.start(req(0, { perTick: [new Set()], staging: { ...req(5).staging } }), {});
+        expect(sa.api.stats.reheaded).toBe(0);
+        expect(ahead.handles[0].cancelled).not.toBe(true);
     });
 
     it('a refusal stops the chain at that hop: nothing after it is predicted, and that room solves live', () => {

@@ -454,12 +454,13 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         }
         stats.liveSolves += 1;
         const handle = live.start(request, opts);
-        // ⛓ RE-HEAD: the room the bot is in (goals[0]) asked AGAIN with a different request (the JS page's ask at a
-        // crossing is refuted when the host's arrival re-boot lands, and the room is asked anew from that boot): the
-        // chain was predicted from the old ask, so it restarts from this one.
+        // ⛓ RE-HEAD: the room the bot is in (goals[0]), first asked as a CONTINUATION (the JS page's ask at a crossing,
+        // refuted when the host's arrival re-boot lands), asked anew as an ARRIVAL (from that boot): the chain was
+        // predicted from the old ask, so it restarts from this one. Only that pair: a room re-asked any other way (a
+        // wasm held room's continuation, a retry) keeps the chain it has.
         const head = entries[0];
         if (retry === 0 && head?.live && goals.length > 1 && requestLevel(request) === goals[0].level
-            && requestDiff(head.request, request).length > 0) {
+            && !isArrival(head.request) && isArrival(request) && requestDiff(head.request, request).length > 0) {
             for (const e of entries) if (!e.live && e.handle && !e.handle.settled) { try { e.handle.cancel(); } catch { /* gone */ } }
             entries = [];
             chainState = 'waiting-live';
