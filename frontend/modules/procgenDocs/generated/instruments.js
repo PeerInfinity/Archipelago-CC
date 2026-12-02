@@ -143,8 +143,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 159,
-            "count": 211,
+            "browser": 160,
+            "count": 212,
             "id": "probe"
         },
         {
@@ -259,13 +259,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 541,
-        "browser": 230,
+        "blockStyle": 542,
+        "browser": 231,
         "cited": 297,
-        "files": 563,
+        "files": 564,
         "lineStyle": 22,
-        "withDocblock": 563,
-        "withFlags": 480
+        "withDocblock": 564,
+        "withFlags": 481
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
