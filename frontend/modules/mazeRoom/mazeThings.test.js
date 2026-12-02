@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { MAZE_CONTENT_ROLES } from './mazeContent.js';
 import {
-    MAZE_THING_KINDS, MAZE_TEXT_VARIANT, freeFloorCells, hash32, placeThings, regionThings, reseatThings,
+    MAZE_THING_KINDS, MAZE_TEXT_VARIANT, fmix32, freeFloorCells, hash32, hashIndex, placeThings, regionThings, reseatThings,
     thingsDeserializer, thingsRegionCore, thingsSerializer,
 } from './mazeThings.js';
 import { deserializeMazeWorld, extractPathsAndObstacles, generateRegionCore } from './mazeRoomEngine.js';
@@ -251,5 +251,40 @@ describe('the round trip keeps things (a re-derive moves none)', () => {
         expect(saved.payload.things).toEqual(payload.things);
         expect(Object.keys(saved.payload).slice(-2)).toEqual(['things', 'fogEnabled']);
         expect(reseatThings(payload, 'region_4_2')).toEqual(payload);
+    });
+});
+
+describe('⛓ KPICK-1 — hashIndex: an index in [0, n) from a key, the FINALISED hash\'s high bits', () => {
+    const highBits = (key, n) => Math.floor((hash32(key) * n) / 2 ** 32);
+
+    it('is floor(fmix32(hash32(key)) × n / 2³²), in range, and not the plain high bits nor `% n`', () => {
+        // a key whose three answers all differ (MUTANTS: plain high bits → red; `% n` → red)
+        const key = '7:Overworld:kind:2'; // 2 / 1 / 0
+        expect(hashIndex(key, 3)).toBe(Math.floor((fmix32(hash32(key)) * 3) / 2 ** 32));
+        expect(new Set([hashIndex(key, 3), highBits(key, 3), hash32(key) % 3]).size).toBe(3);
+        for (let i = 0; i < 64; i++) for (const n of [1, 2, 3, 4, 7]) {
+            const v = hashIndex(`k:${i}`, n);
+            expect(Number.isInteger(v) && v >= 0 && v < n).toBe(true);
+        }
+        expect(fmix32(0)).toBe(0);
+        expect(fmix32(1)).toBe(0x514e28b7); // murmur3's fmix32(1)
+    });
+
+    // The measurement that made KPICK-1: keys that differ only in a TRAILING counter (`<seed>:kind:<i>`). `% n`
+    // cycles (P(next = this) 0.000 at n = 2 and 4), the plain high bits barely move (≈ 0.9); hashIndex ≈ 1/n.
+    it('keys that differ in a trailing counter: P(slot i+1 = slot i) ≈ 1/n, and every 4-slot sequence occurs at n=2', () => {
+        for (const n of [2, 3, 4]) {
+            let same = 0;
+            let pairs = 0;
+            const seqs = new Set();
+            for (let s = 0; s < 300; s++) for (const r of ['Overworld', 'WhiteCastle', 'region_7', 'x']) {
+                const ks = [];
+                for (let i = 0; i < 8; i++) ks.push(hashIndex(`${s}:${r}:kind:${i}`, n));
+                for (let i = 1; i < ks.length; i++) { pairs++; if (ks[i] === ks[i - 1]) same++; }
+                seqs.add(ks.slice(0, 4).join(''));
+            }
+            expect(Math.abs(same / pairs - 1 / n), `n=${n}: ${same}/${pairs}`).toBeLessThan(0.05);
+            if (n === 2) expect(seqs.size).toBe(16);
+        }
     });
 });
