@@ -140,11 +140,6 @@ function isSameSeed(a, b) {
   return a !== undefined && a !== null && a !== '' && b !== undefined && b !== null && b !== '' && String(a) === String(b);
 }
 
-/** The server's read-only data storage key for a slot's client status (MultiServer `on_client_status_change`). */
-export function clientStatusKey(team, slot) {
-  return `_read_client_status_${team}_${slot}`;
-}
-
 const hasSeed = (seed) => seed !== undefined && seed !== null && seed !== '';
 
 /** "seed X" for a seeded room; a seedless server's (seed_name "" or missing) says so instead of "seed ". */
@@ -259,12 +254,6 @@ export class MessageHandler {
     // loaded one, for that room seed and slot (_upstreamGoalFor): a same-seed reconnect
     // keeps the loaded rules, and so keeps it; any other load replaces the document.
     this._upstreamGoal = null;
-    // The server's own goal state for THIS connection's slot (sdc-multiclient-stall): data storage
-    // `_read_client_status_<team>_<slot>`, asked (Get) and watched (SetNotify) at every Connected.
-    // { key, team, slot, seq, seedName } while asked; `goaled` once it reads CLIENT_GOAL. A derived goal
-    // location (upstreamGoal.js) is ID-less, so no RoomUpdate ever carries it: another client of the slot
-    // that checked it, or this page before a reload, leaves it unchecked here. The server's answer marks it.
-    this._serverGoalStatus = null;
     // Offline progress (offlineProgress.js; sdc-offline-progress-op1). Records captured at RoomInfo, by
     // document identity (recordKey), for this page session only; names the GAME reported while offline
     // (kept exempt from the gate when pushed); the open offer; names pushed on this connection; the
@@ -328,7 +317,6 @@ export class MessageHandler {
       this.players = [];
       this.clientSlot = null;
       this.clientTeam = null;
-      this._serverGoalStatus = null;
       this._resetScouts();
       // A RoomInfo follows at once on this socket, and the lookup it starts is async: a pending state is
       // carried across it instead of cleared, so the panels don't flash the loaded rules (sdc-waiting-screen-3 (d)).
@@ -344,7 +332,6 @@ export class MessageHandler {
       this.clientSlot = null;
       this.clientTeam = null;
       this.players = [];
-      this._serverGoalStatus = null;
       this._resetScouts();
       this._cancelServerBuild();
       this._cancelRulesWait();
@@ -407,13 +394,6 @@ export class MessageHandler {
 
       case 'Retrieved':
         this._handleRetrieved(command);
-        this.eventBus?.publish(`game:raw:${command.cmd}`, command);
-        break;
-
-      case 'SetReply':
-        if (this._serverGoalStatus && command.key === this._serverGoalStatus.key) {
-          this._onServerClientStatus(this._serverGoalStatus, command.value);
-        }
         this.eventBus?.publish(`game:raw:${command.cmd}`, command);
         break;
 
@@ -526,7 +506,6 @@ export class MessageHandler {
     // Before the connect flow touches the rules: its reload and the Connected reset both lose offline checks.
     this._captureOfflineProgress();
     this.roomInfo = data;
-    this._serverGoalStatus = null;
     this._dropHeldGameChecks(
       'the server is another room now',
       (held) => !isHeldCheckRoom(held, data, connection.serverAddress)
@@ -977,7 +956,6 @@ export class MessageHandler {
     const loaded = await this._loadRulesDocument(jsonData, preset.playerId, preset.path);
     if (loaded && goal) {
       this._upstreamGoal = { goal, doc: jsonData, slot: String(preset.playerId), seedName: String(roomSeedName) };
-      await this._applyServerGoal();
     }
     return loaded;
   }
@@ -1193,7 +1171,6 @@ export class MessageHandler {
     // commands in order). `game:connected` above comes BEFORE the reset, so a module that must re-apply something
     // the reset wiped (the Seedling glue's game-state events) listens here instead.
     this.eventBus?.publish('client:connectedStateApplied', { slot: this.clientSlot, team: this.clientTeam });
-    this._watchServerGoalStatus(data);
 
     if (scout) {
       this._scoutAllLocations();
@@ -1594,7 +1571,6 @@ export class MessageHandler {
           this._upstreamGoal = {
             goal: addonGoal, doc: rules, slot: String(data.slot), seedName: this.roomInfo?.seed_name ?? null,
           };
-          await this._applyServerGoal();
         }
         if (build.mode === 'overlay') {
           this._printToConsole(
@@ -1754,10 +1730,6 @@ export class MessageHandler {
 
   /** A Retrieved packet: the answer to _requestServerItemGroups, when it names our key. */
   _handleRetrieved(data) {
-    const status = this._serverGoalStatus;
-    if (status && Object.prototype.hasOwnProperty.call(data?.keys || {}, status.key)) {
-      this._onServerClientStatus(status, data.keys[status.key]);
-    }
     const groups = this._serverBuild?.groups;
     if (!groups?.pending || !Object.prototype.hasOwnProperty.call(data?.keys || {}, groups.key)) return;
     const raw = data.keys[groups.key];
@@ -2123,65 +2095,6 @@ export class MessageHandler {
     if (String(this.clientSlot) !== record.slot) return null;
     if (!record.seedName || !isSameSeed(record.seedName, this.roomInfo?.seed_name)) return null;
     return record;
-  }
-
-  /**
-   * Ask the server for this connection's own slot's client status, and watch it (sdc-multiclient-stall). The
-   * answer is the server's: only CLIENT_GOAL for this team and slot, on this connection, marks a derived goal.
-   */
-  _watchServerGoalStatus(connected) {
-    const team = connected?.team;
-    const slot = connected?.slot;
-    if (!Number.isInteger(team) || !Number.isInteger(slot)) return;
-    const key = clientStatusKey(team, slot);
-    this._serverGoalStatus = {
-      key, team, slot, seq: this._connectionSeq, seedName: this.roomInfo?.seed_name ?? null, goaled: false,
-    };
-    try {
-      connection.send([{ cmd: 'Get', keys: [key] }, { cmd: 'SetNotify', keys: [key] }]);
-    } catch (e) {
-      log('warn', `[MessageHandler] Could not ask for ${key}: ${e.message}`);
-    }
-  }
-
-  /** A Retrieved / SetReply value for the watched status key. */
-  async _onServerClientStatus(status, value) {
-    if (this._serverGoalStatus !== status || status.seq !== this._connectionSeq) return;
-    if (value !== Config.CLIENT_STATUS.CLIENT_GOAL || status.goaled) return;
-    status.goaled = true;
-    // The server already holds the goal: nothing re-reports it, and what it releases next is not a logic bug.
-    this._goalReported = true;
-    this._slotReleased = true;
-    await this._applyServerGoal();
-  }
-
-  /**
-   * When the server says THIS connection's slot has goaled and this connection holds a derived goal for it,
-   * mark the goal location checked LOCALLY, with its item (the server never delivers an ID-less item), the way
-   * a server-confirmed check is applied (stateManager.checkLocation, forced). Nothing is sent.
-   * @returns {Promise<boolean>} whether it was marked now
-   */
-  async _applyServerGoal() {
-    const status = this._serverGoalStatus;
-    if (!status?.goaled || status.seq !== this._connectionSeq) return false;
-    if (String(this.clientSlot) !== String(status.slot) || String(this.clientTeam) !== String(status.team)) return false;
-    if (!isSameSeed(status.seedName, this.roomInfo?.seed_name)) return false;
-    const record = this._upstreamGoal;
-    if (!record || this._upstreamGoalFor(record.goal.location) !== record) return false;
-    if (record.slot !== String(status.slot)) return false;
-    const name = record.goal.location;
-    if (this._goalStatus(name) === 'checked') return false;
-    const stateManager = await this._getStateManager();
-    if (!stateManager?.checkLocation) return false;
-    try {
-      await stateManager.checkLocation(name, true, true);
-    } catch (e) {
-      log('warn', `[MessageHandler] Could not mark the goal the server reports: ${e.message}`);
-      return false;
-    }
-    log('info', `[MessageHandler] The server says this slot has goaled: "${name}" marked checked locally.`);
-    this._printToConsole(`The server reports this slot's goal as done: "${name}" is checked.`, 'info');
-    return true;
   }
 
   _goalStatus(name) {
