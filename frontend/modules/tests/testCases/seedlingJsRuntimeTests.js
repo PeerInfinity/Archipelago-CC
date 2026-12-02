@@ -6818,6 +6818,8 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
         const onPlan = (plan) => plans.push(plan);
         let previousSolver = true;
         let granted = false;
+        let sessionPoll = null;
+        const sessions = [];
         try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
         try {
             await withRuntimeRestored(tc, async () => {
@@ -6836,6 +6838,14 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 if (!sphere) return;
                 tc.eventBus.subscribe(SOLVE_AHEAD_EVENT, onAhead, 'tests');
                 tc.eventBus.subscribe('playbackBot:planUpdated', onPlan, 'tests');
+                // ⛓ PLAYED (JS) — every session the page runs, held (a replaced session keeps its final keys): what a room
+                // whose plan was adopted actually PLAYED, compared below to the adopted plan's keys.
+                if (runtime === 'js') {
+                    sessionPoll = setInterval(() => {
+                        const s = up.rt?.session ?? null;
+                        if (s && !sessions.includes(s)) sessions.push(s);
+                    }, 20);
+                }
                 const wasmChain = () => getSeedlingWasmAheadChains().find((c) => c.api.stats.routes > 0) ?? null;
                 const chainApi = () => (runtime === 'js' ? up.rt?.solveAhead : wasmChain()?.api) ?? null;
                 const chainDiag = () => {
@@ -6897,9 +6907,58 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                         + `solver ${JSON.stringify(up.rt.playback.solverStats ?? null)?.slice(0, 600)}; solver events `
                         + `${JSON.stringify((up.rt.events ?? []).filter((e) => e.type === 'solver').map((e) => `t${e.t} ${e.solver}`))}`);
                     assertNoDeathNoHalt(tc, runtime, up.rt);
+                    // ⛓ PLAYED — each adopted room: its session (booted at that level after the adopt) played the adopted
+                    // plan's keys, and no stale refutation fell inside it (an adopt the host's re-boot refuted is no adopt).
+                    const rtEvents = up.rt.events ?? [];
+                    const refutedAt = rtEvents.filter((e) => e.type === 'solver' && e.solver === 'refuted').map((e) => e.t);
+                    // each adopted room ↔ a session booted at its level (a route may visit a level twice) whose keys ARE the plan:
+                    // after the room's solve wait (empty ticks: an in-flight adopt waits a few), key for key, to the plan's end
+                    // or the session's (the row stops at the chest; the live session may end in the chest's ceremony hold, held
+                    // ticks with no keys)
+                    const used = new Set();
+                    const keysOf = (x) => (x.perTick ?? []).map((h) => [...h].sort().join('+'));
+                    const matchAt = (keys, plan, live) => {
+                        for (let o = 0; o <= Math.min(keys.length - 1, 30); o += 1) {
+                            if (!keys.slice(0, o).every((k) => k === '')) break;
+                            const n = Math.min(plan.length, keys.length - o);
+                            let t = 0;
+                            while (t < n && keys[o + t] === plan[t]) t += 1;
+                            if (t === n && n > 0) return { offset: o, matched: n, heldTail: 0 };
+                            if (live && t > 0 && keys.slice(o + t).every((k) => k === '')) return { offset: o, matched: t, heldTail: keys.length - o - t };
+                        }
+                        return null;
+                    };
+                    const played = adopted.map((a) => {
+                        // the adopted plan's keys: on the adopt event, or (adopted in flight) on its entry's `ready` after it
+                        const ready = events.slice(events.indexOf(a)).find((e) => e.type === 'ready' && e.level === a.level) ?? null;
+                        const plan = a.keys ?? ready?.keys ?? null;
+                        const atLevel = sessions.filter((x) => !used.has(x) && x.staging?.boot?.level === a.level);
+                        for (const x of atLevel) {
+                            const m = plan ? matchAt(keysOf(x), plan, x === up.rt.session) : null;
+                            if (m) { used.add(x); return { level: a.level, planTicks: plan.length, playedTicks: x.perTick.length, ...m, sessionT: x.staging?.seam?.time ?? null }; }
+                        }
+                        return { level: a.level, planTicks: plan?.length ?? null, offset: -1, matched: 0, sessionsAtLevel: atLevel.length,
+                            played: atLevel.map((x) => keysOf(x).slice(0, 6)), plan: plan?.slice(0, 6) ?? null };
+                    });
+                    const transitions = rtEvents.filter((e) => e.type === 'transition').map((e) => e.t);
+                    const boots = rtEvents.filter((e) => e.type === 'boot');
+                    const stale = adopted.map((a) => {
+                        // the room's boot at that level, the latest one before the next crossing out of it
+                        const b = boots.filter((x) => x.level === a.level).at(-1);
+                        const end = transitions.find((t) => b && t > b.t) ?? Infinity;
+                        return b ? refutedAt.filter((t) => t >= b.t && t <= end).length : null;
+                    });
+                    const ok = played.filter((p, i) => p.offset >= 0 && p.matched > 0 && stale[i] === 0);
+                    tc.log(`${tag} PLAYED-ADOPT RATE ${ok.length}/${adopted.length} adopted (${adopted.length + mismatched.length} arrivals with an ahead plan); `
+                        + `per room ${JSON.stringify(played.map((p, i) => ({ ...p, staleRefutations: stale[i] })))}; sessions held ${sessions.length}`);
+                    if (!forceMismatch) {
+                        tc.assertEqual(`${tag} every adopted room PLAYED its adopted plan (keys equal, no stale refutation)`,
+                            adopted.length, ok.length);
+                    }
                 }
             });
         } finally {
+            if (sessionPoll) clearInterval(sessionPoll);
             try { tc.eventBus.unsubscribe(SOLVE_AHEAD_EVENT, onAhead, 'tests'); } catch { /* best effort */ }
             try { tc.eventBus.unsubscribe('playbackBot:planUpdated', onPlan, 'tests'); } catch { /* best effort */ }
             if (granted) { try { await tc.stateManager.removeItemFromInventory('Progressive Sword', 1); } catch { /* best effort */ } }

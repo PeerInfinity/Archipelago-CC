@@ -240,13 +240,23 @@ describe('⛓ SOLVE AHEAD — adopt only on an EXACT match', () => {
 
     it('an ARRIVAL entry ignores a CONTINUATION ask in its room (the JS crossing\'s ask before the host re-boot): no discard, then the arrival adopts', () => {
         const { live, events, sa } = ready();
-        const early = sa.service.start(req(2, { perTick: [new Set(['RIGHT'])] }), {});
+        // a continuation: the session booted in level 0, the crossing played into level 2
+        const early = sa.service.start(req(2, { perTick: [new Set(['RIGHT'])], staging: { ...req(0).staging } }), {});
         expect(early.adopted).toBeUndefined();
         expect(live.handles.length).toBe(2);
         expect(sa.api.stats).toMatchObject({ kindSkipped: 1, mismatched: 0 });
         expect(events.map((e) => e.type)).toContain('kind-skipped');
         expect(sa.api.entries.length).toBeGreaterThan(1);
         expect(sa.service.start(req(2), {}).adopted).toBe(true);
+    });
+
+    it('an ARRIVAL asked a few ticks after its boot (a prefix played in its own room) is no continuation: compared, it MISMATCHES by name', () => {
+        const { live, events, sa } = ready();
+        const late = sa.service.start(req(2, { perTick: [new Set(), new Set(), new Set()] }), {});
+        expect(late.adopted).toBeUndefined();
+        expect(live.handles.length).toBe(2);
+        expect(sa.api.stats).toMatchObject({ kindSkipped: 0, mismatched: 1 });
+        expect(events.find((e) => e.type === 'mismatch')).toMatchObject({ level: 2, fields: ['perTick.length'] });
     });
 
     it('a held retry is never adopted; `ignoreFor` skips exactly the paths it names', () => {

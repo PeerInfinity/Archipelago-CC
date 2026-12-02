@@ -123,8 +123,16 @@ export function requestDiff(a, b, { ignore = [] } = {}) {
 }
 
 /** A goal's identity for the suffix rule: its kind, level and name (or tag). */
-/** An ARRIVAL request: no prefix (a boot's own staging); else a continuation of the room before's session. */
-export const isArrival = (req) => (req?.perTick ?? []).length === 0;
+/**
+ * An ARRIVAL request: its session booted in the request's own room (no prefix, or a prefix played in that room since
+ * its boot — the page may ask a few ticks after the boot); else a CONTINUATION of a session that began in an earlier
+ * room (the JS page's ask at a crossing, before the host's re-boot lands).
+ */
+export const isArrival = (req) => (req?.perTick ?? []).length === 0
+    || (Number.isInteger(req?.staging?.boot?.level) && req.staging.boot.level === requestLevel(req));
+
+/** A plan's keys, one `key+key` string per tick (sorted within the tick): what a row matches the PLAYED keys against. */
+export const planKeys = (solution) => (solution ?? []).map((held) => [...held].sort().join('+'));
 
 /** A plan's keys as one comparable digest (FNV-1a over `key+key,…` per tick): what a row compares the PLAYED keys to. */
 export function keysDigest(solution) {
@@ -329,7 +337,8 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
                 return;
             }
             if (solving.status === 'solving') solving.status = 'ready';
-            emit({ type: 'ready', index: solving.index, level: solving.goal.level, ticks: r.plan.solution?.length ?? null });
+            emit({ type: 'ready', index: solving.index, level: solving.goal.level, ticks: r.plan.solution?.length ?? null,
+                keysDigest: keysDigest(r.plan.solution), keys: planKeys(r.plan.solution) });
         }
         const next = entries.length === 0 ? 1 : entries[entries.length - 1].index + 1;
         if (next >= goals.length) { chainState = 'done'; emit({ type: 'chain-done', hops: goals.length - 1 }); return; }
@@ -417,7 +426,8 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
                 const h = inFlight ? followHandle(entry.handle, entry) : adoptedHandle(entry.handle, clock, entry);
                 const adoptedPlan = inFlight ? null : entry.handle.result?.plan ?? null;
                 emit({ type: 'adopted', index: entry.index, level: entry.goal.level, inFlight, ignored: [...ignore],
-                    ...(adoptedPlan ? { ticks: adoptedPlan.solution?.length ?? null, keysDigest: keysDigest(adoptedPlan.solution) } : {}),
+                    ...(adoptedPlan ? { ticks: adoptedPlan.solution?.length ?? null, keysDigest: keysDigest(adoptedPlan.solution),
+                        keys: planKeys(adoptedPlan.solution) } : {}),
                     ...(ignore.length ? { seedIgnored: ignore.includes('staging.rng.seed') } : {}) });
                 lastLive = { request: snapshotRequest(request), handle: h, level: requestLevel(request) };
                 if (chainState !== 'stopped' && chainState !== 'done') schedule();
