@@ -20,8 +20,6 @@ import { getPanelInstances } from '../../regionMap/index.js';
 import { getPanelInstance as mazePanelInstance } from '../../mazeRoom/index.js';
 import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
-import { emptyMazeOverlay } from '../../mazeRoom/mazeAtlasDerivation.js';
-import { memberReadsOf } from '../../procgenCore/labSetList.js';
 import { closeRegionMap, regionMapStats, restoreWorld } from './labApworldDoorTests.js';
 import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';
 
@@ -35,6 +33,18 @@ const EDIT = { room: 0, x: 1, y: 0, type: 'floor' };
 const ROOM0_REGION = 'mz_cross';
 /** Room 0's grid (the demo pack's rooms are 11×11), for the canvas click. */
 const ROOM0_SIZE = Object.freeze({ width: 11, height: 11 });
+/**
+ * ⛓ The maze overlay and the list's member reader, loaded by a DOCUMENT-RELATIVE dynamic import (B5's `labWriter`
+ * recipe): a static import would pull `mazeAtlasDerivation.js` and `labSetList.js` into the app bundle for one row.
+ */
+const appUrl = (rel) => new URL(rel, document.baseURI).href;
+const rowModules = async () => {
+  const [{ emptyMazeOverlay }, { memberReadsOf }] = await Promise.all([
+    import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeAtlasDerivation.js')),
+    import(/* @vite-ignore */ appUrl('./modules/procgenCore/labSetList.js')),
+  ]);
+  return { emptyMazeOverlay, memberReadsOf };
+};
 const rawRules = () => getLastRawJsonData()?.rawJsonData ?? null;
 const tilesOf = (rules) => rules?.preset_sidecars?.['1']?.[ROOM0_REGION]?.playable_payload?.tiles ?? null;
 const json = (v) => JSON.stringify(v);
@@ -131,6 +141,7 @@ async function testMazeLabSetsTwoVersions(tc) {
   const S = () => win()?.__mazeLab?.set ?? null;
   let mapOpened = false;
   try {
+    const { emptyMazeOverlay, memberReadsOf } = await rowModules();
     clearCaches();
     await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT: the library starts empty
 
