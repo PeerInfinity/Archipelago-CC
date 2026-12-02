@@ -1,5 +1,8 @@
 import { getModuleEventBus } from './index.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import {
+    getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 
 /**
  * GameStatePanelUI - UI component for displaying game state information
@@ -80,6 +83,11 @@ export class GameStatePanelUI {
         });
         this.unsubscribeHandles.push(rulesHandle);
 
+        // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).
+        for (const event of RULES_PENDING_EVENTS) {
+            this.unsubscribeHandles.push(this.eventBus.subscribe(event, () => this.updateDisplay()));
+        }
+
         // Loop-mode resource events. Mana display becomes visible when
         // cost data is loaded; region XP display becomes visible when
         // any region has accumulated XP.
@@ -108,6 +116,15 @@ export class GameStatePanelUI {
         if (!this.currentRegionElement) {
             return;
         }
+
+        // While this slot's rules are pending (sdc-waiting-screen-3) the region, path, mana and XP are the LOADED
+        // rules' play, not this slot's: the content is hidden under the notice (the heading stays).
+        const content = this.rootElement?.querySelector('.game-state-content');
+        if (getSlotRulesPending()) {
+            showRulesPendingNotice(this.rootElement, { hide: [content] });
+            return;
+        }
+        clearRulesPendingNotice(this.rootElement);
 
         // Get current region from gameState module
         const getCurrentRegion = centralRegistry.getPublicFunction('gameState', 'getCurrentRegion');

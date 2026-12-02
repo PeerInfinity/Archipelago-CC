@@ -47,6 +47,8 @@ async function main() {
         page.on('pageerror', (e) => console.log(`[pageerror] ${e.message}`));
         const seed = 'AP_14089154938208861744';
         await page.goto(`http://localhost:${PORT}/frontend/?rules=${encodeURIComponent(`./presets/cloudberry_sphere_worldgen/${seed}/${seed}_rules.json`)}`);
+        // ⚖ 2026-12-01: no automatic local copy — choose the on-disk build through the panel's path option.
+        await (await import('./cloudberrySite.mjs')).usePathInFrontend(page);
         const frame = () => page.frames().find((f) => f.url().includes('/external/cloudberry/index.html') && f.url().includes('loadRegionEvent'));
         const waitFor = async (desc, fn, ms = 180000) => {
             const t0 = Date.now();

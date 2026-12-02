@@ -189,11 +189,11 @@ const posKey = (page) => page.evaluate(([uiSrc, d]) => {
 }, [UI_SRC, DIGEST_SRC]);
 const DEF = { strength: 0.7, spacing: 40, exits: 'border' };
 
-/** Zoom on the boxes whose floor is in `floors` (label "Floor 0A", "Floor −1B" …). */
+/** Zoom on the boxes whose floor is in `floors` (label "Floor 0 A", "Floor −1 B" …; before region-graph-floor-letter-space "Floor 0A"). */
 const zoomFloors = (page, floors) => page.evaluate(([src, want]) => {
     // eslint-disable-next-line no-new-func
     const ui = new Function(`return ${src}`)();
-    const boxes = ui.floorBoxes.report().filter((b) => b.box && want.some((f) => new RegExp(`^Floor ${f}[A-Z]+$`).test(b.label)));
+    const boxes = ui.floorBoxes.report().filter((b) => b.box && want.some((f) => new RegExp(`^Floor ${f} ?[A-Z]+$`).test(b.label)));
     const ids = boxes.flatMap((b) => b.members);
     ui.cy.fit(ui.cy.collection(ids.map((id) => ui.cy.getElementById(id))), 40);
     ui.floorBoxes.sync();

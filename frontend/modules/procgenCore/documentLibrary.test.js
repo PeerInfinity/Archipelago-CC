@@ -810,7 +810,7 @@ describe('documentLibrary — source pins', () => {
         ]);
     });
 
-    it('nothing outside the library\'s own tests, its in-app row, the Storage panel and the Seedling lab writer imports the library', () => {
+    it('nothing outside the library\'s own tests, its in-app row, the Storage panel, the Seedling lab writer and the app\'s level-set door imports the library', () => {
         const users = [];
         const walk = (dir) => {
             for (const name of readdirSync(dir)) {
@@ -825,9 +825,16 @@ describe('documentLibrary — source pins', () => {
         };
         walk(FRONTEND);
         expect(users.sort()).toEqual([
+            // B5: the Flash panel's library-fill rows (over the memory backend)
+            'modules/flashPanel/seedlingLibraryFill.test.js',
+            // B6: the Presets panel's "Lab sets" section rows (over the memory backend; the section itself reads through B5's front)
+            'modules/presets/labSetsSection.test.js',
             'modules/procgenCore/documentLibrary.test.js',
             'modules/procgenCore/documentLibraryIdb.js',
             'modules/procgenCore/documentLibraryMemory.js',
+            // B5: the app's door (the Flash panel's front fill + game holds), by a document-relative dynamic import
+            'modules/procgenCore/levelSetLibrary.js',
+            'modules/procgenCore/levelSetLibrary.test.js',
             // B3: the Seedling lab's writer (the page imports it dynamically at the first save; the engine runs in its worker)
             'modules/seedlingDemo/watchLibrary.js',
             'modules/seedlingDemo/watchLibraryCore.js',
@@ -836,6 +843,8 @@ describe('documentLibrary — source pins', () => {
             // B2: the Storage panel reads it by a document-relative dynamic import (it stays out of the bundle)
             'modules/storagePanel/storagePanelUI.js',
             'modules/tests/testCases/documentLibraryTests.js',
+            // B5: the in-app library-play rows (each on its own database)
+            'modules/tests/testCases/labLibraryPlayTests.js',
         ]);
     });
 });

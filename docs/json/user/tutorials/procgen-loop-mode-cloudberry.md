@@ -4,6 +4,8 @@
 
 This tutorial generates the three-level Cloudberry demo with loop mode on. The levels are made by the game page itself, so the first **Run all** waits for the game to load (about 26 MB).
 
+You need a **Cloudberry Kingdom build** first: nothing of the game comes with this site. Build one from your own copy of the game's source (the Cloudberry panel's *How to build one* shows the command), then drop the ZIP on the **Cloudberry Kingdom** panel. It is kept in your browser until you forget it.
+
 ## Generate the demo in loop mode
 
 1. Open the **Procgen Pipeline** tab and press **Reset panel** (beside the Preset drop-down), so you start from a fresh setup.

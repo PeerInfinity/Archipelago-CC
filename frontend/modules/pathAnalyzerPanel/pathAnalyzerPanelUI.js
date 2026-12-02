@@ -5,6 +5,12 @@ import {
   getModuleDispatcher,
   getModuleEventBus,
 } from './index.js';
+import {
+  getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
+
+const RESULTS_PROMPT =
+  '<p style="color: #b0b0b0; margin: 0;">Enter a region name and click "Analyze Paths" to begin analysis.</p>';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -59,6 +65,12 @@ export class PathAnalyzerPanelUI {
 
     this._createUI();
 
+    // The waiting state (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3): the analysis is of the LOADED rules,
+    // which are not this slot's while its rules are pending.
+    this.rulesPendingHandler = () => this._applyRulesPending();
+    for (const event of RULES_PENDING_EVENTS) this.eventBus.subscribe(event, this.rulesPendingHandler);
+    this._applyRulesPending();
+
     log(
       'info',
       `[PathAnalyzerPanelUI for ${this.moduleId}] Panel UI instance created.`
@@ -106,14 +118,14 @@ export class PathAnalyzerPanelUI {
     inputSection.appendChild(this.regionInput);
     inputSection.appendChild(this.analyzeButton);
     this.rootElement.appendChild(inputSection);
+    this.inputSection = inputSection;
 
     // Create results container
     this.resultsContainer = document.createElement('div');
     this.resultsContainer.className = 'path-analysis-results';
     this.resultsContainer.style.cssText =
       'border: 1px solid #555; border-radius: 4px; padding: 10px; min-height: 100px; background: #2a2a2a; color: #e0e0e0;';
-    this.resultsContainer.innerHTML =
-      '<p style="color: #b0b0b0; margin: 0;">Enter a region name and click "Analyze Paths" to begin analysis.</p>';
+    this.resultsContainer.innerHTML = RESULTS_PROMPT;
     this.rootElement.appendChild(this.resultsContainer);
 
     // Create a fake paths count span for compatibility
@@ -129,7 +141,29 @@ export class PathAnalyzerPanelUI {
     });
   }
 
+  /**
+   * While this slot's rules are pending: the notice, the input row and the results hidden, and the results (an
+   * analysis of the loaded rules) dropped. Cleared: the prompt again (sdc-waiting-screen-3).
+   */
+  _applyRulesPending() {
+    if (!this.rootElement) return;
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, {
+        empty: [this.resultsContainer],
+        hide: [this.inputSection, this.resultsContainer],
+      });
+      this._rulesPendingShown = true;
+      return;
+    }
+    clearRulesPendingNotice(this.rootElement);
+    if (this._rulesPendingShown) {
+      this._rulesPendingShown = false;
+      if (this.resultsContainer) this.resultsContainer.innerHTML = RESULTS_PROMPT;
+    }
+  }
+
   _performAnalysis() {
+    if (getSlotRulesPending()) return; // the loaded rules are not this slot's
     const regionName = this.regionInput.value.trim();
     if (!regionName) {
       this.resultsContainer.innerHTML =
@@ -153,6 +187,14 @@ export class PathAnalyzerPanelUI {
 
     // Directly call the performPathAnalysis method
     setTimeout(() => {
+      // The rules went pending in the meantime: no analysis of the loaded ones.
+      if (getSlotRulesPending()) {
+        this.analyzeButton.textContent = 'Analyze Paths';
+        this.analyzeButton.disabled = false;
+        this.regionInput.readOnly = false;
+        this.regionInput.style.backgroundColor = '#333';
+        return;
+      }
       try {
         this.pathAnalyzer.performPathAnalysis(
           regionName,
@@ -196,6 +238,10 @@ export class PathAnalyzerPanelUI {
         this.moduleStateChangeHandler
       );
       this.moduleStateChangeHandler = null;
+    }
+    if (this.rulesPendingHandler) {
+      for (const event of RULES_PENDING_EVENTS) this.eventBus.unsubscribe(event, this.rulesPendingHandler);
+      this.rulesPendingHandler = null;
     }
 
     if (this.pathAnalyzer) {

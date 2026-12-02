@@ -202,6 +202,7 @@ describe('the settings schema', () => {
     it('declares every panel setting with its default (the schema is the source of the defaults)', () => {
         expect(REGION_MAP_SETTING_DEFAULTS).toEqual({
             followPlayer: true, cellSize: 'level', groupingRule: 'R1', showLinks: true, showUndiscovered: true, minSquarePx: 6,
+            showSolverRoutes: true,
         });
         expect(REGION_MAP_SETTINGS_SCHEMA.properties.cellSize.enum).toEqual(['level', 'uniform']);
     });

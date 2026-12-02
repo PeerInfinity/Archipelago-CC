@@ -91,9 +91,14 @@ describe('which plain levels become level worlds: the item-axis test, not a list
         // points, inside the learner's memory bound (`LEVEL_WORLD_MAX_POINTS`) — the ONE level that bound admits past the rank
         // walk's 2^12; until then it was kept per sub-region "over the lattice cap 12".
         expect(levelWorlds.get('level_12')).toBe(true);
+        // ⛓ rules-k-exempt-fix: 19 -> 18. L74 is still ONE level world, but no longer by this test: K's step off the L75 landing
+        // splits its doorway member r8c1, whose crossings share exit tile (2,9), so it projects as a level world by colliding crossings.
+        // ⛓ rules-ap-chest-solid: 19 -> 20, L11 (split in two by its one-sided AP chest) is a plain level world.
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 18 -> 19, the chest's L11 on main's count.
+        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(19);
+        expect(report.maze_notes.some((n) => n.kind === 'colliding_crossings' && n.region_id === 'level_74')).toBe(true);
         // ⛓ rules-axe-arc-build: 19 -> 18. L61 is still ONE level world, but no longer a PLAIN one: its axe-arc pocket rows
         // (r0c7 -> r6c12 at [8,6], r5c10 <-> r6c12) share exit tiles, so it is projected by the colliding-crossings arm.
-        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(18);
         expect(report.maze_notes.some((n) => n.kind === 'colliding_crossings' && n.region_id === 'level_61')).toBe(true);
         expect([...levelWorlds.values()].filter((v) => v !== true)).toEqual([]);
     });

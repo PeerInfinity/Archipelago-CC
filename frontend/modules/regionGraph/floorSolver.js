@@ -72,9 +72,11 @@
  * The floor: "Floor 0", "Floor +1", "Floor −2" (U+2212; "+" kept so a floor above reads as the mirror of one below);
  * a range "Floor −3 to −1", "Floor 0 to +2"; unreached "Floor ?". Then the LETTER (`floorLetter`: A … Z, AA, AB, …),
  * k = the group's place, among the groups sharing that floor text, in BFS discovery order from the start over the
- * connections (sorted ids; unreached groups, which BFS never meets, by id): "Floor 0A", "Floor −1B". A letter is glued
- * to a single floor ("Floor −1B") but set off by a space after a range or "?" ("Floor −3 to −1 A", "Floor ? A"), so
- * it never reads as belonging to the range's last floor alone.
+ * connections (sorted ids; unreached groups, which BFS never meets, by id): "Floor 0 A", "Floor −1 B". Every form puts
+ * a SPACE before the letter: a single floor ("Floor −1 B"), a range ("Floor −3 to −1 A", so the letter never reads as
+ * belonging to the range's last floor alone) and "?" ("Floor ? A"). ⛓ region-graph-floor-letter-space (⚖ session
+ * 84c8ab35, 2026-11-28T15:44:16.206Z "Space before letter (Recommended)"; 2026-11-28T15:46:39.556Z on today's names
+ * too, "Yes, "Floor 0 A""): the single-floor form used to glue it ("Floor 0A").
  *
  * ⛔ DETERMINISTIC: sorted ids, fixed arc order; no clock, no `Math.random`. ⛔ PURE: no DOM, no Cytoscape, no substrate.
  */
@@ -529,10 +531,9 @@ export function floorRangeName(lo, hi) {
     return `Floor ${signed(lo)} to ${signed(hi)}`;
 }
 
-/** A floor name plus its letter: glued to a single floor ("Floor 0A"), after a space for a range or "?" (§6). */
+/** A floor name plus its letter, after a space in every form: "Floor 0 A", "Floor −3 to −1 A", "Floor ? A" (§6). */
 export function withFloorLetter(name, k) {
-    const glued = /^Floor [0+−]\d*$/.test(name);
-    return `${name}${glued ? '' : ' '}${floorLetter(k)}`;
+    return `${name} ${floorLetter(k)}`;
 }
 
 /**

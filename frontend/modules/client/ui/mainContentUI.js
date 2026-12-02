@@ -13,6 +13,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js'; // RE-AD
 import { docsBase } from '../../../app/config/docsBase.js';
 import { mountChecksLine } from '../../commonUI/checksLine.js';
 import { createOfferTabMarker } from './offerTabMarker.js';
+import { getSlotRulesPending, RULES_PENDING_EVENTS, rulesPendingText } from '../../commonUI/rulesPendingNotice.js';
 
 
 // Helper function for logging with fallback
@@ -107,6 +108,13 @@ class MainContentUI {
       const reason = (data?.errors || []).join(', ') || 'refused by server';
       this.setConnectionState('error', `Connection refused: ${reason}`);
     });
+
+    // Logged in while this slot's rules are pending (a build, an overlay, or the wait for the player's
+    // rules.json): game:connected comes only once they load, so the status line says what it waits for
+    // instead of "Connecting..." (sdc-waiting-screen-2 (b)). Repainted on the pending events and at login.
+    for (const event of [...RULES_PENDING_EVENTS, 'client:slotLoggedIn']) {
+      this.eventBus.subscribe(event, () => this.updateConnectionStatus(this._connectionState));
+    }
 
     // The game picker: RoomInfo's games are its options; it shows itself
     // when the loaded rules don't fit the room and the handler needs a pick.
@@ -1243,8 +1251,21 @@ class MainContentUI {
     this._connectionState = state;
 
     if (!this.statusIndicator) return;
+    let waiting = null;
 
-    if (state === 'connected') {
+    if ((state === 'connecting' || state === 'connected') && (waiting = this._loggedInRulesPending())) {
+      // Logged in (the server has the slot), the slot's rules not loaded yet: not "Connecting...".
+      const game = waiting.game ? `${waiting.game} ` : '';
+      this.statusIndicator.textContent =
+        waiting.kind === 'wait'
+          ? `Logged in; waiting for ${game}rules`
+          : waiting.kind === 'lookup'
+            ? "Logged in; looking for this room's rules..."
+            : `Logged in; loading ${game}rules...`;
+      this.statusIndicator.style.color = '#7fc8ff';
+      this.statusIndicator.title = rulesPendingText(waiting);
+      if (this.connectButton) this.connectButton.textContent = 'Disconnect';
+    } else if (state === 'connected') {
       this.statusIndicator.textContent = 'Connected';
       this.statusIndicator.style.color = 'lightgreen';
       this.statusIndicator.title = '';
@@ -1269,6 +1290,13 @@ class MainContentUI {
       this.statusIndicator.title = '';
       if (this.connectButton) this.connectButton.textContent = 'Connect';
     }
+  }
+
+  /** The pending slot rules, when the server has logged this client in (a slot), else null. */
+  _loggedInRulesPending() {
+    const pending = getSlotRulesPending();
+    const slot = this.messageHandler?.getClientSlot?.();
+    return pending && slot !== null && slot !== undefined ? pending : null;
   }
 
   dispose() {

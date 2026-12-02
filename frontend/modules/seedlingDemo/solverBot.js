@@ -74,6 +74,8 @@ import {
     runSpear, livePerVisitOpts,
 } from './botDriverV2.js';
 import { resolvePresser } from './botDriverV2.js';
+// ⛓⛓ hammer-phase 24:3 TENTACLE HIT: the Tentacled Beast's grid search (behind `TENTACLE_HITLESS_GRID`, OFF).
+import { tentacleHitlessGridChoice } from './tentacleHitlessGrid.js';
 // ⛓⛓⛓ hammer-phase GHOSTROPE: the PULL rung's and the `rope` verb's ghost swing (behind `GHOST_ROPE_CUT`, OFF).
 import { GHOST_ROPE_STRAY_ARMS, ropeSwingFor } from './ghostRopeCut.js';
 // ⛓ SEEDLING FIDELITY CRUSHER — the `bait` verb (behind `CRUSHER_BAIT`).
@@ -201,6 +203,7 @@ import {
 import { STRIKE_SLOT, STRIKE_SLOT_COUNTS, pressIsBlade } from './strikeSlot.js';
 // ⛓ hammer-phase SPEAR-ARM: a spear-only slot's strike policy (`spearStrikePolicyFor`; a family file).
 import { SPEAR_ARM_COUNTS, spearArmSlot, spearStrikeGeometry } from './spearArm.js';
+import { tentacleWeaponArm } from './tbWeaponArms.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
 import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence } from './oppPressFallback.js';
 import { auditOppFallbackRedo, oppFallbackHitsAudits, oppFallbackHitsSentence, playerHitsSince } from './oppFallbackHits.js';
@@ -6742,9 +6745,22 @@ function senseContacts(run) {
     // ⛓ fidelity CHESTSEAL: a chest `checkBySeal()` removed has no probe line to avoid — the static world still
     // carries its `proximity-hazard` volume (the build does not read the save), so the walk exempts it. OFF: unchanged.
     if (CONTACT_FIDELITY.chestSealRemoval && run.chestsSealRemoved === true) {
-        for (const c of run.world.chests ?? []) contacts.add(`proximity-hazard:${c.tag}@${c.x},${c.y}`);
+        for (const c of run.world.chests ?? []) {
+            if (chestSealRemovedFor(run, c)) contacts.add(`proximity-hazard:${c.tag}@${c.x},${c.y}`);
+        }
     }
     return contacts;
+}
+
+/**
+ * ⛓ W58 AP-CHEST — **IS THIS CHEST ONE `checkBySeal()` REMOVED?** The CHESTSEAL arm's question, asked per chest:
+ * the save holds all sixteen seal parts (`run.chestsSealRemoved`, a property of the SAVE) AND the chest is a vanilla
+ * `Chest`. A `Pickups/APChest` (`apChest: true`) has no `checkBySeal()` (`APChest.as`; the model's `stepChests` skips
+ * it and `openChestIdsNow` keeps it shut), so it stays a Solid with a probe line whatever the save holds. Without an
+ * `apChest` row this is exactly the old `chestSealRemoval && chestsSealRemoved === true`.
+ */
+export function chestSealRemovedFor(run, chest) {
+    return CONTACT_FIDELITY.chestSealRemoval && run.chestsSealRemoved === true && chest?.apChest !== true;
 }
 
 /**
@@ -9373,7 +9389,32 @@ export function assertGoal(goal, i) {
  * SAME goal shape selects differently in different rooms, which is what a
  * selector is for.
  */
-function resolveCollectStrategy(run, placement) {
+/**
+ * ⛓ W58 AP-CHEST (planner follow-up) — **THE GOAL AP CHEST'S OWN VOLUME IS THE STANCE'S, NOT A HAZARD.**
+ *
+ * `levelWorld`'s `chest` row prices a `line-below` proximity volume ([x, x+16) x [y, y+18)) for `Chest.open()`'s
+ * effects: a special SealPiece (150 frozen frames) and an unbounded `Math.random()` loop. A `Pickups/APChest` has
+ * neither (`chest.js` `AP_CHEST`: no SealPiece, no draws on open); its open is the AP take, which is what a
+ * `collect-placement` at it ASKS for. The stance (`chestStanceBand`) touches the probe line, so it is inside that
+ * volume, and a walk that does not come to rest within the arrival tolerance before the box overlaps it was refused
+ * (*"the route entered a proximity-hazard — chest at (64,48) …"*, END survey steps 18/48/214/230). The key, for the
+ * collect goal's OWN AP chest only, or null (a vanilla chest: its volume is a real hazard and unchanged).
+ */
+export function apChestOwnVolumeKey(chest) {
+    return chest?.apChest === true ? `proximity-hazard:${chest.tag}@${chest.x},${chest.y}` : null;
+}
+
+/**
+ * ⛓ W58 AP-CHEST — `resolveCollectStrategy`'s `collect` rejection for a `Pickups/APChest` row: the same Solid with
+ * the same probe line, but its open SPAWNS NOTHING — `APChest.open()`'s `setPersistence(tag, false)` is the AP take.
+ */
+export function apChestCollectRejection(placement, chest) {
+    return `placement (${placement.x},${placement.y}) resolves to ${chest.id} in \`world.chests\` — an AP chest `
+        + `(${chest.apItemId}) is a Solid with a probe line, not a pickup volume, and \`APChest.open()\` IS the `
+        + 'collect: its `setPersistence(tag, false)` is the AP check, and it spawns nothing to pick up';
+}
+
+export function resolveCollectStrategy(run, placement) {
     const world = run.world;
     const chest = (world.chests ?? []).find((c) => c.x === placement.x && c.y === placement.y);
     if (chest) {
@@ -9382,7 +9423,8 @@ function resolveCollectStrategy(run, placement) {
             target: chest,
             rejected: [{
                 option: 'collect',
-                why: `placement (${placement.x},${placement.y}) resolves to ${chest.id} in `
+                why: chest.apChest === true ? apChestCollectRejection(placement, chest)
+                    : `placement (${placement.x},${placement.y}) resolves to ${chest.id} in `
                     + '`world.chests` — a chest is a Solid with a probe line, not a pickup '
                     + 'volume, and `Chest.open()` is what spawns the thing to collect',
             }],
@@ -23876,8 +23918,11 @@ function resolveTentacleBeastStrategy(run, obstacle) {
     }
     if (fight.beast.dead) return refuse(`fight ${obstacle.id}`, `${obstacle.id} is already dead`);
     const inv = run.progress('inventory') ?? {};
-    if (!inv.hasSword) {
-        return refuse(`fight ${obstacle.id}`, 'a tentacle dies to one sword hit while it sits; this run holds no sword');
+    // ⛓ TB-WEAPONS (`tbWeaponArms.TB_WEAPON_ARMS`, OFF: null, and the sword-only refusal below stands word for word).
+    const arm = inv.hasSword ? null : tentacleWeaponArm(inv, run.progress('inventorySlots'));
+    if (!inv.hasSword && (arm === null || arm.refusal)) {
+        return refuse(`fight ${obstacle.id}`, arm?.refusal
+            ?? 'a tentacle dies to one sword hit while it sits; this run holds no sword');
     }
     if (fight.streamRefusal) {
         return refuse(`fight ${obstacle.id}`, `the tentacles' placements are \`Math.random()\` draws, and the run's `
@@ -23888,6 +23933,7 @@ function resolveTentacleBeastStrategy(run, obstacle) {
         postCondition: 'mouth',
         target: { x: fight.beast.x, y: fight.beast.y },
         boss: obstacle.id,
+        ...(arm !== null ? { weapon: arm.weapon, slot: arm.slot, row: arm.row } : {}),
         rejected: [{
             option: 'route around the beast',
             why: `L57's only way on is ${obstacle.id}'s mouth, which the game adds only at the end of "dying", after `
@@ -23920,8 +23966,8 @@ function tentacleDeathWhy(r, at) {
     const d = CONTACT_FIDELITY.whirlpoolDrown ? (r.ledger('playerDeaths') ?? []).at(-1) : null;
     return d?.source === 'whirlpool' ? `the player drowned in ${d.id} ${at}` : `the player died ${at}`;
 }
-function playTentacleBeastPolicy(r, perTick, params, ctx, { settle = false } = {}) {
-    const mem = createTentacleBeastPolicy(params);
+function playTentacleBeastPolicy(r, perTick, params, ctx, { settle = false, row = null } = {}) {
+    const mem = createTentacleBeastPolicy(params, row);
     const deathsBefore = tentacleDeaths(r);
     // ⛓ fidelity HITLESS: the landed `Player.hit`s of this play (read by the ranking under `tentacleHitlessFirst`).
     const hitsBefore = (r.ledger('playerHits') ?? []).length;
@@ -23999,6 +24045,17 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
     const tried = [];
     let params = TENTACLE_BEAST_POLICY_VARIANTS[0];
     let choice = null;
+    // ⛓ TB-WEAPONS (OFF: `resolved.row` is absent and nothing below reads it): the arm's slot is `Main.primary` before
+    // the first fork (a fork replays the equips), and its row is every play's.
+    const row = resolved.row ?? null;
+    const prior = row !== null ? run.progress('primary') : null;
+    if (row !== null) {
+        if (typeof ctx.fork !== 'function' || !CONTACT_FIDELITY.tentacleHitlessFirst) {
+            throw new SolverRefusal(`${ctx.what}: tentaclebeast ${resolved.boss}: the ${row.weapon} arm is chosen on forks `
+                + 'under `tentacleHitlessFirst`, and this solve has no fork or the switch is off', { obstacle });
+        }
+        if (prior !== resolved.slot) ctx.equip(resolved.slot);
+    }
     if (typeof ctx.fork === 'function' && CONTACT_FIDELITY.tentacleHitlessFirst) {
         /**
          * ⛓⛓ fidelity HITLESS (`CONTACT_FIDELITY.tentacleHitlessFirst`; OFF the first-without-a-death loop below,
@@ -24013,7 +24070,7 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
             if (!f) break;
             let r;
             try {
-                r = playTentacleBeastPolicy(f, null, v, ctx, { settle: true });
+                r = playTentacleBeastPolicy(f, null, v, ctx, { settle: true, row });
             } catch (e) {
                 // A whirlpool's drown (`Player.drown()` from outside the player) is a DEATH the run refuses by name
                 // rather than steps (`levelRun.stepTentacleRuntimeNow`, bosskills D3): on a fork it rejects that
@@ -24025,12 +24082,31 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
             tried.push({ params: { ...v }, ok: r.ok, spent: r.spent, why: r.why ?? null, hits: r.hits ?? null });
         }
         choice = chooseTentacleVariant(tried);
+        if (row !== null && choice !== null && choice.hits > 0) {
+            // ⛓ TB-WEAPONS: a new arm ships no plan that tanks a hit — the fewest-hits rule is the sword's alone.
+            throw new SolverRefusal(`${ctx.what}: no Tentacled Beast policy variant opens the mouth of ${resolved.boss} `
+                + `with the ${row.weapon} and no hit on a fork of this run — the best takes ${choice.hits} hit(s); `
+                + `${tried.map((t) => `${JSON.stringify(t.params)}: ${t.ok ? `${t.hits} hit(s), ${t.spent} t` : t.why}`).join('; ')}`,
+            { obstacle });
+        }
         if (choice === null) {
             throw new SolverRefusal(`${ctx.what}: no Tentacled Beast policy variant opens the mouth of ${resolved.boss} `
                 + `without a death on a fork of this run — ${tried.map((t) => `${JSON.stringify(t.params)}: ${t.why}`).join('; ')}`,
             { obstacle });
         }
         params = TENTACLE_BEAST_POLICY_VARIANTS[choice.variant];
+        // ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, OFF): no variant hitless → the grid's first hitless one.
+        const gridPick = tentacleHitlessGridChoice(choice, (v) => {
+            const f = ctx.fork();
+            if (!f) return null;
+            try {
+                return playTentacleBeastPolicy(f, null, v, ctx, { settle: true });
+            } catch (e) {
+                if (!/calls `Player\.drown\(\)` from outside the player/.test(String(e?.message))) throw e;
+                return { ok: false, hits: null, spent: null };
+            }
+        });
+        if (gridPick !== null) ({ params, choice } = gridPick);
     } else if (typeof ctx.fork === 'function') {
         params = null;
         for (const v of TENTACLE_BEAST_POLICY_VARIANTS) {
@@ -24046,7 +24122,7 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
             { obstacle });
         }
     }
-    const r = playTentacleBeastPolicy(run, perTick, params, ctx, { settle: choice !== null });
+    const r = playTentacleBeastPolicy(run, perTick, params, ctx, { settle: choice !== null, row });
     if (!r.ok) {
         throw new SolverRefusal(`${ctx.what}: the Tentacled Beast policy ${JSON.stringify(params)} did not open the `
             + `mouth of ${resolved.boss}: ${r.why}`, { obstacle });
@@ -24056,8 +24132,9 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
         throw new SolverRefusal(`${ctx.what}: the Tentacled Beast policy ${JSON.stringify(params)} took ${r.hits} hit(s) on `
             + `the run where its fork took ${choice.hits}`, { obstacle });
     }
+    if (row !== null && run.progress('primary') !== prior) ctx.equip(prior);
     return { verb: 'tentaclebeast', target: resolved.boss, from, ticks: perTick.length - from, params: { ...params },
-        tried, report: r.report, ...(choice !== null ? { choice } : {}) };
+        tried, report: r.report, ...(choice !== null ? { choice } : {}), ...(row !== null ? { weapon: row.weapon } : {}) };
 }
 
 function execFight(run, perTick, resolved, ctx) {
@@ -37868,7 +37945,7 @@ function solveSegmentUnder({
          * update. So the goal is satisfied by entering the level, with no verb to bind (OFF: the `chest` verb, which
          * refused *"NEVER OPENED"*). The flag is in `bankedClears` from the visit's first tick.
          */
-        if (CONTACT_FIDELITY.chestSealRemoval && resolved.strategy === 'chest' && run.chestsSealRemoved === true) {
+        if (resolved.strategy === 'chest' && chestSealRemovedFor(run, resolved.target)) {
             const c = resolved.target;
             records.push({
                 goal: 'collect-placement', strategy: 'chest', arm: 'seal-removed',
@@ -37992,6 +38069,9 @@ function solveSegmentUnder({
          * never in at the stance.
          */
         const before = resolved.strategy === 'chest' ? { chests: run.entities('openChests') } : null;
+        // ⛓ W58 AP-CHEST (follow-up): the stance walk consents the goal AP chest's own line-below volume.
+        const apOwn = resolved.strategy === 'chest' ? apChestOwnVolumeKey(resolved.target) : null;
+        if (apOwn !== null) exemptions.add(apOwn);
         /**
          * ⛓ PROCGEN PoC SLICE 3 — THE SAME WALK, EITHER WAY. `deriveStance`
          * now hands back a stance it could not plan a corridor to (flagged

@@ -1,5 +1,7 @@
 # [Core] Non-Deterministic `.archipelago` Bytes from the Multidata Sphere Sets
 
+**Live upstream as of `8d0b7201c8`:** yes. `Main.py:326-329` (ArchipelagoMW/Archipelago main) still iterates the unsorted `sphere` set. Not reported upstream.
+
 **Status:** Fixed in fork
 
 **Files:** `Main.py` (the `spheres` block of the multidata, inside `main()`)

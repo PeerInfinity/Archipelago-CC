@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LIVE_PLAY_EVENTS,
-  MYSTERY_EVENTS, MYSTERY_REFUSALS, MysteryArchipelagoLogic, SOURCE_MODULE, caseRegionsOfWarehouse, currentMysteryBlock, gameKeyOf,
+  MYSTERY_EVENTS, MYSTERY_REFUSALS, MysteryArchipelagoLogic, SOURCE_MODULE, caseRegionsOfWarehouse, currentMysteryBlock, gameKeyOf, worldFingerprintOf,
   mysteryBlockOf,
   mysteryBlockOfRegion, mysteryStateOf,
 } from './mysteryArchipelagoLogic.js';
@@ -41,6 +41,7 @@ function setup({ data = staticData(), snapshot = { inventory: {}, checkedLocatio
     getCaseRegions: () => env.caseRegions, getActiveRegionId: () => env.activeRegionId, getLivePlay: () => env.livePlay,
   });
   logic.initialize();
+  env.logic = logic;
   env.fire = (event, payload) => env.handlers.get(event)(payload);
   env.states = () => env.published.filter((p) => p.event === MYSTERY_EVENTS.STATE).map((p) => p.payload);
   env.refusals = () => env.published.filter((p) => p.event === MYSTERY_EVENTS.REFUSED).map((p) => p.payload.reason);
@@ -87,8 +88,34 @@ describe('mysteryStateOf', () => {
   });
 
   it('names an offline game apart from a connected one', () => {
-    expect(gameKeyOf(block, { connected: false })).toBe('offline:777:1');
+    expect(gameKeyOf(block, { connected: false })).toBe(
+      block.worldKey ? `offline:777:${block.worldKey}:1` : 'offline:777:1');
     expect(gameKeyOf(block, { connected: true, slot: 1, team: 0 })).toBe('777:0:1');
+  });
+
+  it('gives each world its own offline game: a fingerprint of its placement, not the seed name alone', () => {
+    const world = (placement, extra = {}) => ({
+      seed_name: '', game_name: 'Procgen Maze', ...extra,
+      locationItems: new Map(Object.entries(placement).map(([loc, name]) => [loc, { name, player: 1 }])),
+    });
+    const a = world({ 'Question 01': 'Nothing new', 'Question 02': 'The tide table' });
+    const sameAgain = world({ 'Question 02': 'The tide table', 'Question 01': 'Nothing new' }); // another order
+    const swapped = world({ 'Question 01': 'The tide table', 'Question 02': 'Nothing new' });
+    expect(worldFingerprintOf(a)).toMatch(/^[0-9a-f]{16}$/);
+    expect(worldFingerprintOf(sameAgain)).toBe(worldFingerprintOf(a));
+    expect(worldFingerprintOf(swapped)).not.toBe(worldFingerprintOf(a));
+    expect(worldFingerprintOf(world({ 'Question 01': 'Nothing new', 'Question 02': 'The tide table' }, { game_name: 'Other' })))
+      .not.toBe(worldFingerprintOf(a));
+    // A plain object as well as a Map; nothing to place: no fingerprint, and the old name.
+    expect(worldFingerprintOf({ ...a, locationItems: Object.fromEntries(a.locationItems) })).toBe(worldFingerprintOf(a));
+    expect(worldFingerprintOf({ seed_name: '' })).toBe('');
+    const keyA = gameKeyOf({ seedName: '', worldKey: worldFingerprintOf(a), player: '1' }, { connected: false });
+    const keyB = gameKeyOf({ seedName: '', worldKey: worldFingerprintOf(swapped), player: '1' }, { connected: false });
+    expect(keyA).toMatch(/^offline::[0-9a-f]{16}:1$/);
+    expect(keyA).not.toBe(keyB);
+    expect(gameKeyOf({ seedName: '', worldKey: '', player: '1' }, { connected: false })).toBe('offline::1');
+    // Connected: the server's room, unchanged.
+    expect(gameKeyOf({ seedName: 'S', worldKey: worldFingerprintOf(a), player: '1' }, { connected: true, slot: 2, team: 0 })).toBe('S:0:2');
   });
 });
 
@@ -310,6 +337,41 @@ describe('a case that is a region of a generated world', () => {
     env.fire('gameState:loopModeChanged');
     expect(env.states().map((s) => s.inOffice)).toEqual([false, true]);
     expect(env.dispatched.map((d) => d.payload.locationName)).toEqual(['Question 02']);
+  });
+
+  it('while the bot has the page solve a question of the office, the page is in the office whatever the park', () => {
+    const env = inWorld();
+    env.activeRegionId = 'The case';
+    env.livePlay = { loopMode: true, region: null, botRegion: null };
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, request);
+    env.livePlay = { loopMode: true, region: null, botRegion: 'The case' };
+    env.logic.sendStateIfChanged();
+    env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, { story: 'custom-house-fire', questionId: 'q.door' });
+    env.livePlay = { loopMode: true, region: null, botRegion: null };
+    env.logic.sendStateIfChanged();
+    expect(env.states().map((s) => s.inOffice)).toEqual([false, true, false]);
+    expect(env.dispatched.map((d) => d.payload.locationName)).toEqual(['Question 02']);
+    // Not in the region at all: the bot's walk elsewhere changes nothing.
+    env.activeRegionId = 'The street';
+    env.livePlay = { loopMode: false, region: null, botRegion: 'The case' };
+    env.logic.sendStateIfChanged();
+    expect(env.states().map((s) => s.inOffice)).toEqual([false, true, false]);
+    expect(env.logic.pageHasAsked()).toBe(true);
+  });
+
+  it('a page gone: nothing is sent and the bot is told no page is there, until a page asks again (then whole)', () => {
+    const env = inWorld();
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, request);
+    expect(env.states()).toHaveLength(1);
+    env.logic.pageGone();
+    expect(env.logic.pageHasAsked()).toBe(false);
+    env.logic.sendStateIfChanged();
+    expect(env.states()).toHaveLength(1);
+    // The new page asks: the same state as before goes out again, since this page has not had it.
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, request);
+    expect(env.logic.pageHasAsked()).toBe(true);
+    expect(env.states()).toHaveLength(2);
+    expect(env.states()[1]).toEqual(env.states()[0]);
   });
 
   it('every live-play event is listened to', () => {

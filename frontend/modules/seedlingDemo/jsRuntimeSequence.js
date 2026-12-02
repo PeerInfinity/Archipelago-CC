@@ -19,6 +19,7 @@
  */
 import { canonicalDigestText, digestOfText } from './levelRun.js';
 import { collectRun } from './watchOverlays.js';
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import { gameVisibleTape, holdingWindowTape, parseTape } from './tapeFormat.js';
 
 /** A run's state as one short value (`canonicalDigestText` → `digestOfText`, the identity pin's spelling). */
@@ -35,7 +36,12 @@ export function jsWindowTape(tape, k, n) {
  * the JS core builds a tape boot's (`jsRuntimeCore.boot`) — the construction a run-state digest is comparable across.
  * @returns {{windows: {modelStream, digest, ticksCompleted, tickCount}[], run, error: Error|null}}
  */
-export function walkChainModel(tapes, levelSource, { scratchPersistence = false } = {}) {
+export function walkChainModel(tapes, levelSource, {
+    scratchPersistence = false,
+    // ⛓ P2 JS-RUNTIME PIN — window 0's run models the JS core's build (`jsRuntimeCore`: p4g by name), the build the
+    // core's frame (`playChainOnJsCore`) plays, so the two stay comparable under the p4h default. Move with the pin.
+    capabilities = P4G_CAPABILITIES,
+} = {}) {
     const windows = [];
     let run = null;
     let offset = 0;
@@ -49,7 +55,7 @@ export function walkChainModel(tapes, levelSource, { scratchPersistence = false 
             if (equips.length > 0) run.addEquips(equips);
         }
         const before = run ? run.transitions.length : 0;
-        const collected = collectRun(tapes[k], levelSource, k === 0 ? { scratchPersistence } : { run });
+        const collected = collectRun(tapes[k], levelSource, k === 0 ? { scratchPersistence, capabilities } : { run });
         if (collected.error) return { windows, run, error: collected.error };
         run = collected.run;
         windows.push({

@@ -36,7 +36,7 @@
 import {
     NEAREST_TILE_INDEX, PLAYER_SOLID_TYPES, SOLID_GRID, TILE_SIZE,
     ADDED_TIME_PROPERTIES, addedTimeKey, buildLevelWorld, normalizeLiveOpts, rect, rectsOverlap, tagOf, withRuntimeTeleporters, withTileWrites,
-    maskHitsBox,
+    maskHitsBox, apChestRecord,
 } from './levelWorld.js';
 import {
     INITIAL_FRAMES_THIS_CHARACTER, PICKUP_CEREMONY, PICKUP_CEREMONY_BY_KEYTYPE,
@@ -56,8 +56,9 @@ import {
 } from './endingChain.js';
 import {
     RESPONDERS, createActivatorState, fallRocksArmedBy, opensOnTick, openActivatorIds,
-    openActivatorIdsBeforeLatestStep, openActivatorIdsBeforeStep, latchAtBuild, pressedGroups, presserDown, ropePublish, stepActivators,
-    PresserRecursionHang, markPresserHang,
+    openActivatorIdsBeforeLatestStep, openActivatorIdsBeforeStep, latchAtBuild, pressedGroups, presserDown, ropePublish, rockLockFadeStep,
+    stepActivators,
+    PresserRecursionHang, markPresserHang, flipAnswerGroups, queuePublishedTrue,
 } from './activators.js';
 import {
     FALL_ROCK, createFallRock, fallRockFreezeTicks, fallRockRect, publishActivate, stepFallRock,
@@ -172,8 +173,10 @@ import {
     stepFinalBoss, stepOwlGrenade, stepRockFall,
 } from './finalBossFight.js';
 import {
-    OWL_LEVEL_BUILD_DRAWS, OwlDrawStream, assertOwlStreamPremises, owlTickDraws,
+    OWL_LEVEL_BUILD_DRAWS, OwlDrawStream, OwlPatternStream, assertOwlStreamPremises, owlTickDraws,
 } from './finalBossRng.js';
+import { declaresBossDraws } from './modelBuild.js';
+import { SeedlingRng } from './rng.js';
 import {
     ICE_TURRET_CONTACT, createIceTurret, hitIceTurret, iceTurretRect, iceTurretSettled, stepIceTurret,
     bumpIceTurret,
@@ -879,6 +882,13 @@ export function createLevelRun({
      * `inventorySlots` / `playerDamage`: empty = every run before this slice.
      */
     stagedDeliveries = [],
+    /**
+     * ⛓⛓⛓ seedling-fidelity-p4hport — THE BUILD this run models, as its manifest `capabilities` (`modelBuild.js`).
+     * `null` (every caller that names none) is the default build's answer, p4g's. On a build declaring `bossdraws`
+     * (p4h) the Owl and the Tentacled Beast read their patterns: no seed premise, no boot-room / re-entry refusal, no
+     * stream carried across builds — every build of the room is the same fight.
+     */
+    capabilities = null,
 }) {
     if (typeof levelSource !== 'function') {
         throw new TypeError('createLevelRun needs a levelSource (level) => levelRecord');
@@ -888,6 +898,8 @@ export function createLevelRun({
     // Undefined means the builder's own default, which is ALL roles — so
     // every pre-R0 caller keeps exactly the census it had.
     const worlds = new Map();
+    /** ⛓ p4hport: does the modelled build read the L57/L112 patterns? (`modelBuild.declaresBossDraws`) */
+    const bossDraws = declaresBossDraws(capabilities);
     /**
      * ⛓ THE ITEM MIRROR, DECLARED HERE BECAUSE A WORLD READS IT (R5).
      *
@@ -1351,7 +1363,8 @@ export function createLevelRun({
             if (opts.cleared?.includes(TAGS_PER_LEVEL - 1)) {
                 try { opts.nextLevelRecord = levelSource(n + 1); } catch { opts.nextLevelRecord = null; }
             }
-            worlds.set(n, buildLevelWorld(recordFor(n), opts));
+            // ⛓ apchest: the build's record (an `<apitem kind="chest">` is a Solid chest on `apchest`; p4g: the same object).
+            worlds.set(n, buildLevelWorld(apChestRecord(recordFor(n), capabilities), opts));
         }
         return worlds.get(n);
     };
@@ -1840,6 +1853,12 @@ export function createLevelRun({
             && markPresserHang(act, worldFor(n), pub.group, pub.value, `${ropeSolid.ropeId} (pulled)`)) return;
         if (pub) {
             if (atBuild) latchAtBuild(act, pub.group, worldFor(n));
+            // ⛓ fidelity BUTTONROOMCLEAR D2 (OFF never read): the pull's true runs the group's ButtonRooms' setters (the
+            // next step banks them); a flip-1 one answers false, so the group does not latch. The rocks still fall.
+            else if (CONTACT_FIDELITY.publishedButtonRoomSetter) {
+                queuePublishedTrue(act, pub.group, ropeSolid.ropeId);
+                if (!flipAnswerGroups(worldFor(n)).has(pub.group)) act.latched.set(pub.group, pub.value);
+            }
             else act.latched.set(pub.group, pub.value);
             // …and the members whose own `set activate` DOES
             // something the latch alone cannot express.
@@ -2180,7 +2199,8 @@ export function createLevelRun({
         const f = tentacleFightFor(level);
         if (f === null) return null;
         // `streamRefusal`: why the run's draw stream cannot be the game's here (null when it can) — the verb's gate.
-        const streamRefusal = f.stream === null ? (f.beast.dead ? null : 'has no declared seed for this room')
+        const streamRefusal = f.stream?.pattern === true ? null
+            : f.stream === null ? (f.beast.dead ? null : 'has no declared seed for this room')
             : tentacleStreamRefusal(rng, { bootLevel: boot.level, level, worldEntries,
                 onlyThisRoom: tentacleLevelsBuilt.size === 1 && tentacleLevelsBuilt.has(level) });
         return { ...tentacleBeastView(f), streamRefusal };
@@ -2205,6 +2225,8 @@ export function createLevelRun({
     /** The draw stream per beast room, kept across rebuilds (`tentacleFightFor`), and the levels built this run. */
     const tentacleStreams = new Map();
     const tentacleLevelsBuilt = new Set();
+    /** ⛓ p4hport: the page's generator per beast room on `bossdraws` (the patterns themselves are per build). */
+    const tentaclePageRngs = new Map();
     /** The mouth Teleporter, in `levelWorld`'s teleporter shape (`VanillaSet.as:142`: L58 at (56, 96)). */
     const TENTACLE_MOUTH_TO = Object.freeze({ level: 58, x: 56, y: 96 });
     const tentacleMouthRowsFor = (n) => {
@@ -2230,14 +2252,25 @@ export function createLevelRun({
                 // rebuild's ctor pays its `coins` draw from wherever the stream stood (measured D3: seeds 2 and 3
                 // die in L57 and the game's state runs on). It is carried only while no OTHER room was built since
                 // the reseed — another room's build spends draws this schedule does not book.
-                const carried = tentacleStreams.get(n) ?? null;
+                // ⛓ p4hport (`bossdraws`): the patterns are the beast's own counters, so a build carries none of them;
+                // only the page's generator (`Enemy.coins`, which decides nothing) carries, where p4g's premises hold.
+                const carried = bossDraws ? null : (tentacleStreams.get(n) ?? null);
+                let generator = null;
+                if (bossDraws) {
+                    const known = tentacleStreamRefusal(rng, { bootLevel: boot.level, level: n, worldEntries,
+                        onlyThisRoom: tentacleLevelsBuilt.size === 1 && tentacleLevelsBuilt.has(n) }) === null;
+                    generator = known ? (tentaclePageRngs.get(n) ?? new SeedlingRng(rng.seed)) : null;
+                    if (generator) tentaclePageRngs.set(n, generator); else tentaclePageRngs.delete(n);
+                    if (dead && generator) generator.next();   // the dead build's ctor still pays its `coins`
+                }
                 fight = createTentacleBeastFight({ x: e[0].x, y: e[0].y, tag },
-                    { seed: !dead && carried === null && Number.isInteger(rng?.seed) && rng.seed > 0 ? rng.seed : null });
+                    { seed: !dead && carried === null && Number.isInteger(rng?.seed) && rng.seed > 0 ? rng.seed : null,
+                        bossDraws, generator: dead ? null : generator });
                 if (carried !== null) {
                     carried.draw('build');
                     if (!dead) fight.stream = carried;
                 }
-                if (fight.stream) tentacleStreams.set(n, fight.stream);
+                if (fight.stream && !bossDraws) tentacleStreams.set(n, fight.stream);
                 if (dead) {
                     // The ctor's dead arm: no tentacles, no whirlpools, activated, and the mouth at once.
                     Object.assign(fight.beast, { dead: true, activated: true, maxTentacles: 0, maxWhirlpools: 0, spr: null });
@@ -2404,7 +2437,38 @@ export function createLevelRun({
      * stream may open only while it is 0 (see `owlStreamFor`).
      */
     let worldEntries = 0;
+    /** ⛓ p4hport: the levels built since the boot (the boot's own first), for the page generator's carry on `bossdraws`. */
+    const roomsBuilt = new Set([boot?.level]);
+    /** ⛓ p4hport: the page's generator as the Owl's builds left it, where its position is known (`bossdraws` only). */
+    let owlPageRng = null;
+    /** ⛓ p4hport: on `bossdraws`, one pattern stream per BUILD of the Owl's room (keyed by the build's boss map). */
+    const owlPatternStreams = new WeakMap();
     const owlStreamFor = (n) => {
+        if (bossDraws) {
+            // ⛓⛓ p4h: `rockIndex`/`walkTicks` are FinalBoss instance fields, so every build (an entry, a re-entry, a
+            // death's rebuild) starts the same pattern. The generator still turns for `Enemy.coins` alone, which
+            // decides nothing: its position is booked only where p4g's premises would make it the seeded one.
+            owlStateFor(n);
+            const build = finalBossStates.get(n);
+            if (!owlPatternStreams.has(build)) {
+                // the position is known while this room is the only one built since the reseed (a death's rebuild
+                // carries the page's generator on, as p4g's TB carry does); a walk-in's is not.
+                const known = rng?.split === true && Number.isInteger(rng?.seed) && rng.seed > 0
+                    && n === boot.level && roomsBuilt.size === 1;
+                if (!known) owlPageRng = null;
+                else if (owlPageRng === null) owlPageRng = new SeedlingRng(rng.seed);
+                const s = new OwlPatternStream(owlPageRng);
+                s.levelBuild();
+                if (s.count !== OWL_LEVEL_BUILD_DRAWS) {
+                    throw new Error(`levelRun: the Owl pattern stream's level build booked ${s.count} sites and `
+                        + `\`OWL_LEVEL_BUILD_DRAWS\` is ${OWL_LEVEL_BUILD_DRAWS}.`);
+                }
+                owlPatternStreams.set(build, s);
+            }
+            owlStream = owlPatternStreams.get(build);
+            owlStreamLevel = n;
+            return owlStream;
+        }
         if (owlStream !== null) {
             if (owlStreamLevel !== n) {
                 throw new Error(`levelRun: the Owl's draw stream was opened in level `
@@ -4203,8 +4267,13 @@ export function createLevelRun({
      */
     const chestStates = new Map();
     const chestsOf = (n) => worldFor(n).chests ?? [];
+    /** ⛓ apchest: a `Pickups/APChest` row's state carries `apChest` (read by `stepChests` and `stepChestsNow`). */
+    const markApChests = (st, n) => {
+        for (const c of chestsOf(n)) if (c.apChest) st.get(c.id).apChest = true;
+        return st;
+    };
     const chestStateFor = (n) => {
-        if (!chestStates.has(n)) return keptUnlessReading(chestStates, n, createChestState(chestsOf(n)));
+        if (!chestStates.has(n)) return keptUnlessReading(chestStates, n, markApChests(createChestState(chestsOf(n)), n));
         return chestStates.get(n);
     };
     /**
@@ -4233,7 +4302,7 @@ export function createLevelRun({
         const liveVisit = sealGone && liveSealVisit !== null && liveSealVisit.level === level
             && liveSealVisit.entries === worldEntries;
         for (const c of st.values()) {
-            if (!c.solid || (sealGone && (!liveVisit || (c.sealRemovedAt !== undefined && c.sealRemovedAt < ticksCompleted)))) {
+            if (!c.solid || (sealGone && !c.apChest && (!liveVisit || (c.sealRemovedAt !== undefined && c.sealRemovedAt < ticksCompleted)))) {
                 open.add(c.id);
             }
         }
@@ -5990,6 +6059,7 @@ export function createLevelRun({
     const enterWorld = ({ toLevel, fromLevel, carriedSwim, arrivalFor, ctor, reboot = false }) => {
         level = toLevel;
         worldEntries += 1;
+        roomsBuilt.add(toLevel);
         // A `Game` is constructed here, so this is where `Lock.check()` runs
         // and where a flag the player turned off finally removes its lock.
         applyEarnedClears(level);
@@ -8447,6 +8517,20 @@ export function createLevelRun({
                 continue;
             }
             if (ev.kind !== 'chestopen') continue;
+            // ⛓⛓ apchest: a `Pickups/APChest` opens as the chest does and then GRANTS NOTHING (`APChest.as:82-94`): no
+            // SealPiece, no seal slot (so not a `chestOpens` row, whose length is `sealSlotsEarned`). Its
+            // `setPersistence(tag, false)` on the open frame is the AP check report, banked as `takeApItem` banks an
+            // APItem's (`apItemFlags`, by `apitem@x,y`, + `pendingEarnedClears` for the re-entry's `check()`).
+            if (ev.apChest) {
+                const row = chestsOf(level).find((c) => c.id === ev.id);
+                const key = `${level}:${ev.persistTag}`;
+                if (ev.persistTag >= 0 && !apItemFlags.has(key)) {
+                    apItemFlags.set(key, { id: row.apItemId, level, tag: ev.persistTag, t: ticksCompleted + 1 });
+                    if (!pendingEarnedClears.has(level)) pendingEarnedClears.set(level, new Set());
+                    pendingEarnedClears.get(level).add(ev.persistTag);
+                }
+                continue;
+            }
             chestOpens.push({ t: ticksCompleted + 1, level, id: ev.id, persistTag: ev.persistTag });
             if (ev.persistTag >= 0) {
                 if (!pendingEarnedClears.has(level)) pendingEarnedClears.set(level, new Set());
@@ -11216,6 +11300,44 @@ export function createLevelRun({
      *   (`canInventory()` is false while `Game.talking`, and the else-arm
      *   `inventory.open = false` IS `Game.freezeObjects = false`).
      */
+    /**
+     * ⛓⛓⛓ seedling-fidelity-p4hfix — `Button.activateAll(_exclude, t, true)` (`Puzzlements/Button.as:50-61`) as it
+     * reaches a `RockLock` (`Puzzlements/RockLock.as`): every RockLock of group `t` in this build gets `activate = true`,
+     * and from its NEXT update it fades (`rockLockFadeStep`) and turns `type = ""` on the 100th. The one caller is the
+     * Owl's death arm (`FinalBoss.as:224 (p4h; :218 at p4g)`, `t` 0): L112's `rocklock@112,16 {tset 0, tag 1}` is the exit column's
+     * wall, and before this the model kept it shut for the rest of the visit (the p4h witnesses: the game's player
+     * climbs past y 32 at t2207 of `det-owl-sword-A`, the model's held at 34.566).
+     *
+     * The state is a row in the room's activator state (`activatorStates`, which the run's digest already carries), so
+     * `openActivatorIds` reports it and every `liveSolidOpts` reader sees the wall go; `levelWorld.liveRectOf` takes a
+     * rocklock out by that id. A rebuild (`freshActivatorState`) drops it, and `RockLock.check()` then removes the lock
+     * on its cleared tag. The turn-off's `Game.setPersistence(tag, false)` is the flag the arm already wrote
+     * (`setPersistence(tag + 1, false)`, the same `(112, 1)`), so it books nothing new.
+     *
+     * Ungated (the p4h harvest lifted the interim `bossDraws` gate, ⚖ Robert "Lift both at harvest"): the AS3 is the
+     * same on p4g and p4h, so the arm runs on every build. No p4g tape walks the exit column after a kill.
+     */
+    function armRockLocksForGroup(group) {
+        const st = activatorStateFor(level);
+        for (const e of levelSource(level).entities ?? []) {
+            if (e.type !== 'rocklock' || Number(e.attrs?.tset ?? -1) !== group) continue;
+            if (!world.solids.some((so) => so.tag === 'rocklock' && so.x === e.x && so.y === e.y)) continue;
+            const id = `rocklock@${e.x},${e.y}`;
+            // A second `activate = true` is a re-assignment: the fade lives in `update()`.
+            if (st.byId.has(id)) continue;
+            st.byId.set(id, { alpha: 1, open: false, held: 0, touched: false, rockLock: { armedAt: ticksCompleted, openedAt: null } });
+        }
+    }
+    /** ⛓ p4hfix: one `RockLock.update` of every armed row (`armRockLocksForGroup`), from the update after the arm. */
+    function stepArmedRockLocksNow() {
+        const st = activatorStates.get(level);
+        if (!st) return;
+        for (const s of st.byId.values()) {
+            if (!s.rockLock || s.open || ticksCompleted <= s.rockLock.armedAt) continue;
+            if (rockLockFadeStep(s)) s.rockLock.openedAt = ticksCompleted;
+        }
+    }
+
     function stepOwlNow({ held: heldPrimary, wasHeld: wasHeldPrimary }) {
         const { bosses, pods } = owlStateFor(level);
         if (bosses.size === 0) return { frozen: false };
@@ -11231,6 +11353,9 @@ export function createLevelRun({
             owlGrenades = [...owlPendingGrenades, ...owlGrenades];
             owlPendingGrenades = [];
         }
+        // ⛓⛓ seedling-fidelity-p4hfix: the room's RockLock updates BEFORE the Owl (`Game.as:2355` adds it after
+        // `finalboss` at `:2284`, and `addUpdate` prepends), so its fade runs here, above his step.
+        stepArmedRockLocksNow();
         const frozenByCeremony = ceremony !== null;
         const drawsBefore = stream.count;
         const playerBox = playerBoxAt(state.x, state.y);
@@ -11526,6 +11651,10 @@ export function createLevelRun({
                     owlPendingRocks.push(createRockFall(argX, (i / 5) * 32, scale,
                         { id: `deathrock${i}@${ticksCompleted}` }));
                 }
+                // ⛓⛓ seedling-fidelity-p4hfix: `Button.activateAll(null, 0, true)` (`FinalBoss.as:224 (p4h; :218 at p4g)`), between the
+                // rocks and the flags. The line is the same on p4g, so it runs on every build (the interim
+                // `bossDraws` gate came off at the p4h harvest; see `armRockLocksForGroup`).
+                armRockLocksForGroup(0);
                 for (const tag of [b.tag, b.tag + 1]) {
                     const flag = outOfBandFlagFor(level, tag);
                     finalBossFlags.set(ledgerKey(flag), { ...flag, id: b.id, level });
@@ -16381,6 +16510,22 @@ export function createLevelRun({
                         value: w.value, which: w.which, t: ticksCompleted,
                         ...(unread ? { unread: true } : {}),
                     });
+                    // ⛓ fidelity BUTTONROOMCLEAR D2 (OFF never read): a TRUE write puts the slot back ON — the game's
+                    // readout drops it (measured, `btn-brx0-then-brx1`), so it leaves every cleared ledger.
+                    if (w.value === true && CONTACT_FIDELITY.publishedButtonRoomSetter) {
+                        for (const r of roomWrites) {
+                            if (r.value === false && r.level === at && r.tag === w.tag && !r.restoredBy) r.restoredBy = ev.id;
+                        }
+                        pendingEarnedClears.get(at)?.delete(w.tag);
+                        const list = clearedByLevel.get(at);
+                        if (list && list.includes(w.tag)) {
+                            list.splice(list.indexOf(w.tag), 1);
+                            if (at !== level) { worlds.delete(at); activatorStates.delete(at); }
+                        }
+                        const u = unreadRoomWrites.findIndex((x) => x.level === at && x.tag === w.tag);
+                        if (u >= 0) unreadRoomWrites.splice(u, 1);
+                        continue;
+                    }
                     if (w.value !== false) continue;
                     if (unread) {
                         if (!unreadRoomWrites.some((u) => u.level === at && u.tag === w.tag)) {
@@ -18973,7 +19118,8 @@ export function createLevelRun({
             levelWidth: world.world.width,
             player: { x: state.x, y: state.y, fallFromCeiling: !!state.fall },
             setShake: () => { shake = applyShakeWriter(shake, 'tentacleRise'); },
-            streamRefusal: () => (f.stream === null ? 'has no declared seed for this room (or the room was built dead)'
+            streamRefusal: () => (f.stream?.pattern === true ? null
+                : f.stream === null ? 'has no declared seed for this room (or the room was built dead)'
                 : tentacleStreamRefusal(rng, { bootLevel: boot.level, level, worldEntries,
                     onlyThisRoom: tentacleLevelsBuilt.size === 1 && tentacleLevelsBuilt.has(level) })),
         });
@@ -19900,6 +20046,8 @@ export function createLevelRun({
         for (const r of roomWrites) {
             if (r.value !== false || r.tag < 0) continue;
             if (out.some((o) => o.level === r.level && o.tag === r.tag)) continue;
+            // ⛓ fidelity BUTTONROOMCLEAR D2 (only ever written ON): a later TRUE write put the slot back on.
+            if (r.restoredBy) continue;
             out.push({
                 level: r.level, tag: r.tag,
                 by: r.which === 'room' ? `${r.id} (L${r.from} -> L${r.level})` : r.id,
@@ -24269,7 +24417,12 @@ export function createLevelRun({
                         if (CONTACT_FIDELITY.presserRecursionHang) {
                             markPresserHang(activatorStateFor(level), worldFor(level), group, true, 'the wand (Wand.removed)');
                         }
-                        activatorStateFor(level).latched.set(group, true);
+                        // ⛓ fidelity BUTTONROOMCLEAR D2 (OFF never read): the sweep runs the group's ButtonRooms'
+                        // setters (`Wand.as:63-68`, `n.activate = true`); a flip-1 one's false answer unlatches it.
+                        if (CONTACT_FIDELITY.publishedButtonRoomSetter) {
+                            queuePublishedTrue(activatorStateFor(level), group, 'the wand (Wand.removed)');
+                            if (!flipAnswerGroups(worldFor(level)).has(group)) activatorStateFor(level).latched.set(group, true);
+                        } else activatorStateFor(level).latched.set(group, true);
                         const rocks = fallRockStateFor(level);
                         const together = [...rocks].filter(
                             ([, r]) => r.t === group && !r.landed,
@@ -24913,7 +25066,17 @@ export function createLevelRun({
             // ⚠ THE OPPOSITE OF A TELEPORT, whose old player DOES take a last
             // (never observed) step. Two deferred `FP.world =` writes, two
             // different final ticks, and the difference is one `if`.
-            let next = pendingDeath ? state : stepV2(state, acting, stepOpts);
+            //
+            // ⛓⛓ seedling-fidelity-p4hfix: ...BUT THE MIXER STILL TAKES ITS FRAME. `Music.pinStep()` is `Bot.update`'s,
+            // above the armed check, on EVERY frame (`Bot.as:3089-3094`), and `Player.update`'s `dying` skips only the
+            // player's own move. `stepV2` is where the model steps the Swim channel (`playerPhysicsV2`), so a death tick
+            // that skips it dropped one frame of the channel the reboot carries — measured on the p4h witnesses
+            // (`tb-solve-s2` t406 and three more: the stroke boost, `moveSpeeds[state] + 0.25 * (Swim position < 0.1)`
+            // (`Player.as:548`), one tick late after the rebuild). The frame is owed on p4g too, so it runs on every
+            // build (the interim `bossDraws` gate came off at the p4h harvest, ⚖ Robert "Lift both at harvest").
+            let next = pendingDeath
+                ? (state.swim ? { ...state, swim: stepChannel({ ...state.swim }) } : state)
+                : stepV2(state, acting, stepOpts);
             // ── ⛓⛓⛓ R3-swim: A DEATH FROM INSIDE `Player.update` ────────
             //
             // The pit (`checkFallingInPit`'s `else die()`) and the drown
@@ -25251,7 +25414,7 @@ export function createLevelRun({
                 // FlashPunk's Lehmer generator, a graphic's angle). L112's
                 // build draws `OWL_LEVEL_BUILD_SITES` on the SEEDED stream
                 // `owlStream` counts, after the respawn — not modelled.
-                if (owlStream !== null && level === owlStreamLevel) {
+                if (!bossDraws && owlStream !== null && level === owlStreamLevel) {
                     throw new Error(`levelRun: the player died (${pendingDeath.source}) at tick `
                         + `${pendingDeath.t} in level ${level}, the Owl's room. \`restartLevel()\` `
                         + 'rebuilds it, and the build\'s ctor draws land on the seeded stream '

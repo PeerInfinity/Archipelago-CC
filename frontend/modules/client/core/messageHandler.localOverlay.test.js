@@ -12,6 +12,7 @@
  * games without a server-data builder.
  */
 
+import { getSlotRulesPending, setSlotRulesPending } from '../../commonUI/rulesPendingNotice.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { answerGets } from './fixtures/answerGets.js';
 import { readFileSync } from 'node:fs';
@@ -426,6 +427,86 @@ describe('MessageHandler: local generated-world rules + server placements', () =
     bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
     await flush(10);
     expect(loads(bus)).toHaveLength(0);
+  });
+
+  // sdc-waiting-screen item 1: the panels' waiting flag follows the overlay and the wait (commonUI/rulesPendingNotice.js).
+  describe("the panels' waiting flag (sdc-waiting-screen)", () => {
+    const events = () => bus.published.filter((p) => p.event.startsWith('client:slotRulesPending'));
+    afterEach(() => setSlotRulesPending(null));
+
+    it('an overlay: set (kind overlay); cleared only after the overlaid rules loaded', async () => {
+      loadInApp(LOCAL);
+      await roomInfoThenLogIn();
+      expect(getSlotRulesPending()).toEqual({ game: GAME, kind: 'overlay' });
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events().map((p) => p.event)).toEqual(['client:slotRulesPending', 'client:slotRulesPendingCleared']);
+      const order = bus.published.map((p) => p.event);
+      expect(order.indexOf('client:slotRulesPendingCleared')).toBeGreaterThan(order.indexOf('stateManager:rulesLoaded'));
+    });
+
+    it("the wait: the kind becomes wait (republished); the player's load during the wait clears it", async () => {
+      stubFetch({ './presets/preset_files.json': { apquest: PRESET_FILES.apquest } });
+      handler.chosenGame = GAME;
+      await roomInfoThenLogIn();
+      expect(getSlotRulesPending()).toEqual({ game: GAME, kind: 'overlay' });
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      expect(getSlotRulesPending()).toEqual({ game: GAME, kind: 'wait' });
+      expect(events().map((p) => p.data)).toEqual([{ game: GAME, kind: 'overlay' }, { game: GAME, kind: 'wait' }]);
+      // Rules of another game load first: still pending.
+      bus.publish('stateManager:rulesLoaded', { source: 'presets' });
+      await flush();
+      expect(getSlotRulesPending()).toEqual({ game: GAME, kind: 'wait' });
+      loadInApp(LOCAL, '1', 'userLoadedFile');
+      bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
+      await flush(10);
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events().at(-1).event).toBe('client:slotRulesPendingCleared');
+    });
+
+    it('the wait: an unmarked document loaded (useLoaded) clears it', async () => {
+      stubFetch({ './presets/preset_files.json': { apquest: PRESET_FILES.apquest } });
+      handler.chosenGame = GAME;
+      await roomInfoThenLogIn();
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      expect(getSlotRulesPending()?.kind).toBe('wait');
+      const unmarked = structuredClone(LOCAL);
+      delete unmarked.world['1'].options.use_canonical_options;
+      loadInApp(unmarked, '1', 'userLoadedFile');
+      bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
+      await flush(10);
+      expect(getSlotRulesPending()).toBe(null);
+    });
+
+    // sdc-waiting-screen-3 (d): the RoomInfo no longer clears it; it is carried as 'lookup' until the new room's
+    // own state replaces it, with no clear in between (was: cleared at the RoomInfo, so the panels flashed).
+    it('the wait: a new RoomInfo (the reconnect) carries it as lookup, then the new room sets its own', async () => {
+      stubFetch({ './presets/preset_files.json': { apquest: PRESET_FILES.apquest } });
+      handler.chosenGame = GAME;
+      await roomInfoThenLogIn();
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      expect(getSlotRulesPending()?.kind).toBe('wait');
+      handler.processMessage({ cmd: 'RoomInfo', games: ['Archipelago', 'APQuest', GAME], seed_name: SEED });
+      expect(getSlotRulesPending()).toEqual({ game: null, kind: 'lookup' }); // the cancel, synchronously at RoomInfo
+      expect(events().at(-1).event).toBe('client:slotRulesPending');
+      await flush(10);
+      expect(getSlotRulesPending()).toEqual({ game: GAME, kind: 'overlay' });
+      expect(events().map((e) => e.event)).not.toContain('client:slotRulesPendingCleared');
+    });
+
+    it('the wait: a disconnect clears it', async () => {
+      stubFetch({ './presets/preset_files.json': { apquest: PRESET_FILES.apquest } });
+      handler.chosenGame = GAME;
+      await roomInfoThenLogIn();
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      bus.publish('connection:close', { requested: true });
+      expect(getSlotRulesPending()).toBe(null);
+    });
   });
 
   it('the loaded document equals overlayServerData of the local file', async () => {

@@ -30,7 +30,8 @@
   },
   "mystery": {
     "story": "same-monday", "version": "f778f1b06ee9", "case": "cases/miniatures/same-monday",
-    "goal": { "node": "question", "question": "q.who" },
+    "questions": { "q.who": { "name": "Who took the chart from the harbour office?" } },
+    "goal": "q.who",
     "papers": { "paper-office": "office", "paper-inn": "inn", "paper-watch": "watch", "paper-pilot": "pilot", "paper-chandler": "chandler" }
   },
   "clock": { "start": "09:00", "minutesPerUnit": 60 },
@@ -61,8 +62,6 @@
     "pilot": { "name": "Ask the pilot about his key", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]],
       "requires": { "stats": { "office": 1 } }, "src": "case" },
     "chandler": { "name": "Call on Silas Finch at the chandler's", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]],
-      "requires": { "stats": { "pilot": 1 } }, "src": "case" },
-    "question": { "name": "Who took the chart from the harbour office?", "kind": "goal", "time": 0, "limit": 1, "after": [["monday"]],
-      "requires": { "stats": { "office": 1, "inn": 1, "watch": 1 } }, "src": "case" }
+      "requires": { "stats": { "pilot": 1 } }, "src": "case" }
   }
 }

@@ -451,6 +451,9 @@
   #genEdits .eRow b { color: #7fe0ff; font-weight: 600; }
   #genEdits .eRow .et { color: #ffd75f; }
   #genEditCert.bad { color: #ff8f6a; }
+  /* lab-group-picker: a group choice that would freeze the game, and a room that already does */
+  #genEditGroup.freezes, #genEditGroup option.freezes { color: #ff8080; }
+  #genEditLinkIssues li.link-freeze { color: #ffb86a; }
   #manualKeys { color: #7fe0ff; font-size: 11px; }
   #tapeIO { margin-top: 8px; border-top: 1px solid #24242c; padding-top: 6px; }
   #tapeIO .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
@@ -1355,6 +1358,10 @@
       <label>type <input id="genEditType" list="genEditTypes" style="width:11em"></label>
       <datalist id="genEditTypes"></datalist>
       <label>attrs <input id="genEditAttrs" style="width:15em"></label>
+      <!-- ⛓ lab-group-picker — THE GROUP MENU: shown for a type that takes a group. "new group" first, then the
+           room's groups by contents; a choice that would freeze the game is marked ⛔ and refused if placed. It
+           writes the attrs box's tset, which stays the one value the op is built from. -->
+      <label id="genEditGroupLabel" hidden>group <select id="genEditGroup" hidden title="the activator group the placed body joins"></select></label>
       <button id="genEditUndo" disabled>UNDO the last edit</button>
       <button id="genEditRedo" disabled title="Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y">REDO</button>
       <button id="genEditSolve" disabled>SOLVE — certify what is on screen</button>

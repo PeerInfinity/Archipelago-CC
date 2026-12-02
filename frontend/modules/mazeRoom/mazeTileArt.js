@@ -248,11 +248,24 @@ export function paintMazeTilePlaceholder(ctx, kind, x0, y0, px) {
  * Answers the step that drew. A row's painter always passes `own`, so for every existing kind steps 1–2 are exactly
  * the draw it made before the chain existed (⛔ the one-region view is op-identical: `mazeTileFallback.test.js`).
  * A kind the table does not know resolves through 1, 3 and 4: it needs a base, not a default graphic.
+ * ⛓ LEDGE-1 — `turn` (0–3, quarter turns clockwise) turns step 1's art only; a base or placeholder carries no
+ * direction and is never turned.
  */
-export function drawMazeTile(ctx, tileArt, kind, x0, y0, px, { own = null, base = null, artKey = null } = {}) {
+export function drawMazeTile(ctx, tileArt, kind, x0, y0, px, { own = null, base = null, artKey = null, turn = 0 } = {}) {
     const f = artFrameFor(tileArt, kind, artKey);
     if (f) {
-        ctx.drawImage(f.image, f.sx, f.sy, f.sw, f.sh, x0, y0, px, px);
+        // ⛓ LEDGE-1 — a placed one-way kind turned `turn` quarter turns clockwise from its declaration draws its art
+        //   turned the same way about the cell's centre. Turn 0 adds no op (every unturned cell's op log is unchanged).
+        const k = (((turn | 0) % 4) + 4) % 4;
+        if (k === 0) {
+            ctx.drawImage(f.image, f.sx, f.sy, f.sw, f.sh, x0, y0, px, px);
+        } else {
+            ctx.save();
+            ctx.translate(x0 + px / 2, y0 + px / 2);
+            ctx.rotate((k * Math.PI) / 2);
+            ctx.drawImage(f.image, f.sx, f.sy, f.sw, f.sh, -px / 2, -px / 2, px, px);
+            ctx.restore();
+        }
         return 'art';
     }
     if (typeof own === 'function') {

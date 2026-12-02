@@ -135,6 +135,8 @@
  */
 
 import { createManualSession } from './watchManual.js';
+// ⛓ P2 JS-RUNTIME PIN — the build the JS runtime models (⚖ Robert: "Pin p4g in P2 (Recommended)").
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import { TOGGLE_KEYS, createInventoryMenu, inventoryMenuFrame } from './inventoryMenu.js';
 import { bootStaging } from './procgenOracle.js';
 import { SeedlingRng } from './rng.js';
@@ -780,8 +782,13 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             // GAME-VISIBLE projection (`gameVisibleTape` drops v9's kill-lock `at` rows — what the game does on its
             // own), so, like the game, the frame must compute those clears itself. Off, 14 committed kill-lock tapes
             // halted by name ("OPENS 1 kill lock … DECLARES no clear"); on, all 202 that load agree with `runTape`.
+            // ⛓ P2 JS-RUNTIME PIN (⚖ Robert: "Pin p4g in P2 (Recommended)") — the JS runtime models p4g BY NAME, not
+            // the default build (p4h since P2), so the JS substrate stays byte-identical across the flip. The session
+            // carries it, and every solve request this runtime makes stamps it (`createRuntimeSolver.start`), so the
+            // worker's shadow and forks model p4g too. ⛓ COUPLED: `scripts/procgen/probe-seedling-js-vs-wasm-tape.mjs`
+            // compares this runtime against the wasm build `--build=` (default p4g, for this pin). Move the two together.
             session = createManualSession({ levelSource: src.source, staging, name: 'js-runtime', scratchPersistence: true,
-                declared: Boolean(declared) });
+                declared: Boolean(declared), capabilities: P4G_CAPABILITIES });
         } catch (err) {
             // ⛓ J3 — a real level the model cannot BUILD (an entity it refuses
             // by name) halts the page by name, the same as a refusal mid-play.
@@ -1973,6 +1980,14 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         botMobiles: () => JSON.stringify({
             mobiles: session ? [{ cls: 'Player', x: session.run.state.x, y: session.run.state.y }] : [],
         }),
+        /**
+         * ⛓ seedling-p4h-beside — a STUB of the p4h `botActivators()` (`Bot.as`, p4h-as3 a8f1d5d316: `{tick,
+         * activators: [{cls, x, y, t, type}], chests: [{cls, x, y, type, frame, alpha, tag}]}`), so a bridge reader
+         * that asks it on the JS runtime gets the shape and not a throw. ⛔ EMPTY rosters, always: the JS runtime
+         * declares neither `activators` nor `apchest` (`jsRuntimeCapabilities`), so a reader gated on those words
+         * never reads this; one that is not gated reads "nothing here", never a fabricated roster.
+         */
+        botActivators: () => JSON.stringify({ tick: tape.tick ?? 0, activators: [], chests: [] }),
         botLoadLevels: (json) => botLoadLevels(json),
         botLevelSet: () => JSON.stringify({
             vanilla: vanilla ? vanilla.records.size : 0,

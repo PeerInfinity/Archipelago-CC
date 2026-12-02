@@ -100,6 +100,7 @@ import {
     ITEM_FOR_KEY, ITEM_FOR_TAG, entityForLedgerRow, labelFor, levelName,
 } from './seedlingAtlasDerivation.js';
 import { stampLevelSetIdentity } from './levelSetValidator.js';
+import { AP_CHEST_CLASS, declaresApChest } from './apChestRoster.js';
 
 export class ApPlacementError extends Error {
     constructor(message) {
@@ -122,6 +123,51 @@ export const AP_LOOK = 'ap';
  *  sharing the base would make "the rewrite mounted" and "the vanilla mounted"
  *  distinguishable only by a hash suffix. */
 export const AP_RECORD_SET_ID_BASE = 'seedling-ap-record';
+
+/**
+ * ⛓ rules-ap-chest-solid — **AN AP LOCATION THAT STOOD IN A VANILLA CHEST SAYS SO.** The p4h build constructs
+ * `Pickups/APChest` from an `<apitem>` whose `@kind` is the literal `chest` (`Game.as`, the `apitem` loop; Seedling
+ * `p4h-as3` commit `0451516252`): a `Solid` 16x16 (`APChest.as:57-58`) that opens only for a player on the one-pixel
+ * line under its bottom edge, and only while no other Solid overlaps it (`APChest.as:75`, `Chest.as:62-63`). Any
+ * other value, or none, is the 8x8 overlap `APItem`, so p4g and older builds ignore the attribute and keep the
+ * overlap pickup.
+ */
+export const AP_CHEST_KIND = 'chest';
+
+/** The vanilla entity type whose AP location is delivered as an `APChest`. */
+export const AP_CHEST_VANILLA_TYPE = 'chest';
+
+/**
+ * The attributes of a delivered `<apitem>`, in the PINNED order `tag`, `look`, `kind` (the OEL bytes are compared).
+ * `kind` is written only when the vanilla entity the location stood in is a `chest`.
+ * @param {number|string} tag
+ * @param {string} look
+ * @param {string} vanillaType the replaced entity's type
+ * @returns {{tag: string, look: string, kind?: string}}
+ */
+export function apItemAttrs(tag, look, vanillaType) {
+    return vanillaType === AP_CHEST_VANILLA_TYPE
+        ? { tag: String(tag), look, kind: AP_CHEST_KIND }
+        : { tag: String(tag), look };
+}
+
+/** The class the game reports for an `<apitem>` WITHOUT `kind="chest"` (`getQualifiedClassName`, `botMobiles`). */
+export const AP_ITEM_CLASS = 'Pickups::APItem';
+
+/**
+ * ⛓ rules-chest-placement-gate — **THE CLASS A BUILD CONSTRUCTS AT ONE AP LOCATION**, derived from the same
+ * `apItemAttrs` the delivery writes, so a reader that expects a class cannot drift from the element it ships:
+ * `Pickups::APChest` when the delivered element carries `kind="chest"` (the replaced vanilla entity was a chest)
+ * AND the build declares `apchest` (p4h's `Game.as` apitem loop); `Pickups::APItem` everywhere else, and on every
+ * build without `apchest` (p4g ignores the attribute).
+ * @param {string} vanillaType the replaced entity's type (the placement table's `entity.type`)
+ * @param {string[]|null|undefined} capabilities the build's manifest `capabilities`
+ * @returns {string}
+ */
+export function apLocationClassFor(vanillaType, capabilities) {
+    return declaresApChest(capabilities) && apItemAttrs(0, AP_LOOK, vanillaType).kind === AP_CHEST_KIND
+        ? AP_CHEST_CLASS : AP_ITEM_CLASS;
+}
 
 /** The address M1's `pendingCheck` carries, and this table's key. */
 export const placementKey = (level, tag) => `${level}|${tag}`;
@@ -496,13 +542,13 @@ export function rewriteRecordSet(vanillaSet, table) {
                     + 'node(s), which an `apitem` has no way to express — refusing rather than '
                     + 'dropping geometry the room depends on');
             }
-            // ⛔ THE ATTRIBUTE ORDER IS PINNED: `tag` then `look`, because the
-            // emitted OEL text is what crosses and its bytes are compared.
+            // ⛔ THE ATTRIBUTE ORDER IS PINNED: `tag`, `look`, then `kind`, because
+            // the emitted OEL text is what crosses and its bytes are compared.
             record.entities[at] = {
                 type: AP_ITEM_TYPE,
                 x: old.x,
                 y: old.y,
-                attrs: { tag: String(entry.tag), look: entry.look },
+                attrs: apItemAttrs(entry.tag, entry.look, old.type),
             };
             replaced += 1;
         }

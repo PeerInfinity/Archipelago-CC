@@ -10,6 +10,7 @@
  * packets against the rules already loaded.
  */
 
+import { getSlotRulesPending, setSlotRulesPending } from '../../commonUI/rulesPendingNotice.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { answerGets } from './fixtures/answerGets.js';
 import { readFileSync } from 'node:fs';
@@ -420,6 +421,64 @@ describe('MessageHandler: rules built from server data', () => {
     handler.processMessage(connected());
     bus.publish('connection:close');
     expect(handler._serverBuild).toBe(null);
+  });
+
+  // sdc-waiting-screen item 1: the panels' waiting flag follows the build (commonUI/rulesPendingNotice.js).
+  describe("the panels' waiting flag (sdc-waiting-screen)", () => {
+    const events = () => bus.published.map((p) => p.event).filter((e) => e.startsWith('client:slotRulesPending'));
+    afterEach(() => setSlotRulesPending(null));
+
+    it('a builder build: set (kind builder) at RoomInfo; cleared only AFTER the built rules loaded', async () => {
+      handler.processMessage({ cmd: 'RoomInfo', games: ['Archipelago', 'Metamath'], seed_name: SEED, version: { major: 0, minor: 6, build: 8 } });
+      await flush();
+      expect(getSlotRulesPending()).toEqual({ game: 'Metamath', kind: 'builder' });
+      expect(bus.published.find((p) => p.event === 'client:slotRulesPending').data).toEqual({ game: 'Metamath', kind: 'builder' });
+      handler.processMessage({ cmd: 'DataPackage', data: DATA_PACKAGE });
+      await flush();
+      handler.processMessage(connected());
+      handler.processMessage(RECEIVED_ITEMS);
+      await flush();
+      expect(getSlotRulesPending()).not.toBe(null);
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPendingCleared']);
+      const order = bus.published.map((p) => p.event);
+      expect(order.indexOf('client:slotRulesPendingCleared')).toBeGreaterThan(order.indexOf('stateManager:rulesLoaded'));
+    });
+
+    it('a failed build clears it (the client stays connected with the rules loaded)', async () => {
+      await connectAndLogIn({ theorem: '2p2e4' }); // no proof_structure
+      expect(getSlotRulesPending()).not.toBe(null);
+      handler.processMessage(LOCATION_INFO);
+      await flush(10);
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events().at(-1)).toBe('client:slotRulesPendingCleared');
+    });
+
+    it('a disconnect (the cancel) clears it', async () => {
+      handler.processMessage({ cmd: 'RoomInfo', games: ['Metamath'], seed_name: SEED });
+      await flush();
+      handler.processMessage(connected());
+      expect(getSlotRulesPending()).not.toBe(null);
+      bus.publish('connection:close');
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPendingCleared']);
+    });
+
+    // sdc-waiting-screen-3 (d): a socket reopen is followed at once by a RoomInfo, so it carries the state as
+    // 'lookup' (was: cleared it). With nothing pending it does nothing.
+    it('a socket reopen (connection:open, the reconnect) carries it as lookup; with nothing pending, no event', async () => {
+      handler.processMessage({ cmd: 'RoomInfo', games: ['Metamath'], seed_name: SEED });
+      await flush();
+      bus.publish('connection:open');
+      expect(getSlotRulesPending()).toEqual({ game: null, kind: 'lookup' });
+      bus.publish('connection:close');
+      expect(getSlotRulesPending()).toBe(null);
+      bus.publish('connection:open');
+      expect(getSlotRulesPending()).toBe(null);
+      expect(events()).toEqual(['client:slotRulesPending', 'client:slotRulesPending', 'client:slotRulesPendingCleared']);
+    });
   });
 });
 

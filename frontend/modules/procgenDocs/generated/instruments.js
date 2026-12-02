@@ -143,8 +143,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 158,
-            "count": 210,
+            "browser": 159,
+            "count": 211,
             "id": "probe"
         },
         {
@@ -259,13 +259,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 540,
-        "browser": 229,
+        "blockStyle": 541,
+        "browser": 230,
         "cited": 297,
-        "files": 562,
+        "files": 563,
         "lineStyle": 22,
-        "withDocblock": 562,
-        "withFlags": 479
+        "withDocblock": 563,
+        "withFlags": 480
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -390,8 +390,28 @@ export const INSTRUMENTS = frz({
             ],
             "inheritedFlags": [
                 {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "exists"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "fill-attempts"
+                },
+                {
                     "from": "argvHelp.js",
                     "name": "help"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "out"
+                },
+                {
+                    "from": "action-nodes-compile.mjs",
+                    "name": "seed"
                 }
             ],
             "oneLiner": "ActionNodes headless bot: plays a compiled world to its goal with the planner (A13, \"as early as possible\"; design `action-nodes.md` § The bot).",
@@ -3886,9 +3906,12 @@ export const INSTRUMENTS = frz({
         {
             "argvHelpers": [
                 "arg",
+                "boxTset",
                 "check",
                 "edit",
+                "hangOf",
                 "json",
+                "refusesGroup0",
                 "settled",
                 "status"
             ],
@@ -6263,6 +6286,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "fetch-cloudberry-site.mjs",
                     "name": "out"
+                },
+                {
+                    "from": "fetch-cloudberry-site.mjs",
+                    "name": "zip"
                 }
             ],
             "oneLiner": "cloudberrySite — open the Cloudberry Kingdom game page headless, served from a local copy of the site (`scripts/setup/fetch-cloudberry-site.mjs`), for the instruments that need the game's own generator (the pack maker) without a dev server: Playwright answers every request to a private origin from the folder.",
@@ -11691,6 +11718,45 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-cloudberry-touch-up — **THE ON-SCREEN ↑ AT A CLOUDBERRY DOOR, TAPPED MANY TIMES, MISSES COUNTED** (cloudberry P3a; P1b's one unexplained live miss: a touch ↑ at the end door that did not open the exit menu).",
             "path": "scripts/procgen/probe-cloudberry-touch-up.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out"
+            ],
+            "file": "probe-seedling-apchest.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's AP CHEST (`Pickups/APChest`), ON THE GAME (slice seedling-fidelity-apchest).",
+            "path": "scripts/procgen/probe-seedling-apchest.mjs"
         },
         {
             "argvHelpers": [

@@ -176,6 +176,7 @@ import './modules/tests/testCases/textAdventureWrapperTests.js';
 import './modules/tests/testCases/flashSubstrateTests.js';
 import './modules/tests/testCases/cloudberrySubstrateTests.js';
 import './modules/tests/testCases/cloudberryLoopModeTests.js';
+import './modules/tests/testCases/cloudberryBuildTests.js';
 import './modules/tests/testCases/noiz2saSubstrateTests.js';
 import './modules/tests/testCases/jtaSubstrateWrapperTests.js';
 import './modules/tests/testCases/omsiSubstrateWrapperTests.js';
@@ -207,6 +208,9 @@ import './modules/tests/testCases/mysteryBridgeTests.js';
 import './modules/tests/testCases/mysteryPlaybackBotTests.js';
 import './modules/tests/testCases/documentLibraryTests.js';
 import './modules/tests/testCases/labApworldDoorTests.js';
+import './modules/tests/testCases/labLibraryPlayTests.js';
+import './modules/tests/testCases/labSetsListTests.js';
+import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported
 window.__BUNDLED_TEST_CASES__ = true;

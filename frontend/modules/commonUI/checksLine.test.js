@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { setSlotRulesPending, rulesPendingText } from './rulesPendingNotice.js';
 import {
     computeLocationProgress, formatLocationProgress, describeLocationProgress, mountChecksLine,
 } from './checksLine.js';
@@ -75,5 +76,48 @@ describe('mountChecksLine', () => {
 
         line.dispose();
         expect(bus.subs.size).toBe(0);
+    });
+});
+
+// sdc-waiting-screen-3 (a): while this slot's rules are pending the line does not count the loaded (boot) rules.
+// Mutants (all red): drop the pending branch in update → the pending rows read "Checked: 1/4…"; drop the
+// RULES_PENDING_EVENTS subscription → the event rows stay stale.
+describe('mountChecksLine while the slot rules are pending (sdc-waiting-screen-3)', () => {
+    function fakeBus() {
+        const subs = new Map();
+        return {
+            subs,
+            subscribe(event, fn) {
+                subs.set(event, fn);
+                return () => subs.delete(event);
+            },
+            emit(event, data) { subs.get(event)?.(data); },
+        };
+    }
+    const el = () => ({ textContent: '', title: '', classList: { add() {} } });
+    const stateManager = { getLatestStateSnapshot: () => SNAPSHOT, getStaticData: () => STATIC };
+    afterEach(() => setSlotRulesPending(null));
+
+    it('mounted mid-wait: the pending line and the notice text as tooltip, no counts', () => {
+        setSlotRulesPending({ game: 'Baking Adventure', kind: 'wait' });
+        const line = el();
+        mountChecksLine(line, { bus: fakeBus(), stateManager });
+        expect(line.textContent).toBe("Checked: — (this room's Baking Adventure rules are not loaded yet)");
+        expect(line.title).toBe(rulesPendingText({ game: 'Baking Adventure', kind: 'wait' }));
+    });
+
+    it('a snapshot during the wait does not bring the counts back; the clear does', () => {
+        const bus = fakeBus();
+        const line = el();
+        mountChecksLine(line, { bus, stateManager });
+        expect(line.textContent).toBe('Checked: 1/4, Reachable: 1, Unreachable: 2, Events: 1/2');
+        setSlotRulesPending({ game: null, kind: 'lookup' });
+        bus.emit('client:slotRulesPending', { game: null, kind: 'lookup' });
+        expect(line.textContent).toBe("Checked: — (this room's rules are not loaded yet)");
+        bus.emit('stateManager:snapshotUpdated', { snapshot: SNAPSHOT });
+        expect(line.textContent).toMatch(/^Checked: —/);
+        setSlotRulesPending(null);
+        bus.emit('client:slotRulesPendingCleared', {});
+        expect(line.textContent).toBe('Checked: 1/4, Reachable: 1, Unreachable: 2, Events: 1/2');
     });
 });

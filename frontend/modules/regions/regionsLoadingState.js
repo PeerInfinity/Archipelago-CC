@@ -20,8 +20,8 @@
 export const REGIONS_LOADING_CLASS = 'region-loading-message';
 export const REGIONS_LOADING_TEXT = 'Loading region data...';
 
-const SECTION_IDS = ['accessibility-sorted-sections', 'general-sorted-list-section'];
-const CONTENT_IDS = ['available-content', 'unavailable-content', 'general-sorted-list-content'];
+export const SECTION_IDS = ['accessibility-sorted-sections', 'general-sorted-list-section'];
+export const CONTENT_IDS = ['available-content', 'unavailable-content', 'general-sorted-list-content'];
 
 /** Show the loading state in `container` (the panel's `#region-details-container`). Idempotent. */
 export function showRegionsLoading(container) {

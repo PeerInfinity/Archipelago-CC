@@ -52,6 +52,7 @@ export const TEST_CASE_FILES = [
   './testCases/flashSubstrateTests.js',
   './testCases/cloudberrySubstrateTests.js',
   './testCases/cloudberryLoopModeTests.js',
+  './testCases/cloudberryBuildTests.js',
   './testCases/noiz2saSubstrateTests.js',
   './testCases/jtaSubstrateWrapperTests.js',
   './testCases/omsiSubstrateWrapperTests.js',
@@ -86,6 +87,12 @@ export const TEST_CASE_FILES = [
   // registered after them inherited that panel (CI 44950948937: seedling-js-runtime-generated-room). Last in the list
   // = last in every batch it shares, so it cannot change the state an existing row starts from.
   './testCases/labApworldDoorTests.js',
+  // ⛓ document library B5: after the door rows, LAST for the same reason (its rows start games, and close them, J4).
+  './testCases/labLibraryPlayTests.js',
+  // ⛓ document library B6: the Lab sets list row, after B5's, LAST for the same reason (it starts a game and closes it, J4).
+  './testCases/labSetsListTests.js',
+  // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
+  './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',
 ];
 

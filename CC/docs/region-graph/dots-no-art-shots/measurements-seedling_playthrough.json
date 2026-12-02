@@ -1,0 +1,42 @@
+{
+  "shots": {
+    "seedling_playthrough-before": {
+      "nodes": 116,
+      "merged": 60,
+      "view": "merged",
+      "look": "map",
+      "select": "map",
+      "mapCanvas": true,
+      "cellsPainted": 115,
+      "mapNodes": 115,
+      "artCoverage": null,
+      "artCells": null,
+      "modelBuilds": null,
+      "hint": null,
+      "layoutPreset": "direction-aware",
+      "drawnBoxOverlaps": 0,
+      "positionsDigest": "8708495c421dc2f9"
+    },
+    "seedling_playthrough-after": {
+      "nodes": 116,
+      "merged": 60,
+      "view": "merged",
+      "look": "map",
+      "select": "map",
+      "mapCanvas": true,
+      "cellsPainted": 115,
+      "mapNodes": 115,
+      "artCoverage": "all",
+      "artCells": 115,
+      "modelBuilds": 1,
+      "hint": null,
+      "layoutPreset": "direction-aware",
+      "drawnBoxOverlaps": 0,
+      "positionsDigest": "8708495c421dc2f9"
+    }
+  },
+  "errors": {
+    "seedling_playthrough-before": [],
+    "seedling_playthrough-after": []
+  }
+}

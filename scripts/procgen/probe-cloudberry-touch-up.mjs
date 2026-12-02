@@ -19,7 +19,7 @@
  *
  *   node scripts/procgen/probe-cloudberry-touch-up.mjs [--port <n>] [--rounds <n per variant>] [--hold <ms>] [--wait <ms>] [--only first,end,start,swap]
  *
- * Needs the same-origin Cloudberry site (`node scripts/setup/fetch-cloudberry-site.mjs`, or `--link` a build) and a
+ * Needs a Cloudberry build on disk (`node scripts/setup/fetch-cloudberry-site.mjs --zip <your build ZIP>`, or `--link` a build) and a
  * dev server serving this tree; takes the box lock. Writes nothing.
  */
 import path from 'node:path';
@@ -54,7 +54,7 @@ async function main() {
     const ONLY = new Set((arg('--only') ?? 'first,end,start,swap').split(','));
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
     if (!fs.existsSync(path.join(repoRoot, 'frontend/external/cloudberry/index.html'))) {
-        console.error('REFUSED: no Cloudberry site at frontend/external/cloudberry — run: node scripts/setup/fetch-cloudberry-site.mjs');
+        console.error('REFUSED: no Cloudberry site at frontend/external/cloudberry — run: node scripts/setup/fetch-cloudberry-site.mjs --zip <your build ZIP>');
         process.exit(2);
     }
     let failures = 0;
@@ -70,6 +70,8 @@ async function main() {
         const seed = 'AP_14089154938208861744';
         const base = `http://localhost:${PORT}/frontend/`;
         await page.goto(`${base}?rules=${encodeURIComponent(`./presets/cloudberry_sphere_worldgen/${seed}/${seed}_rules.json`)}`);
+        // ⚖ 2026-12-01: no automatic local copy — choose the on-disk build through the panel's path option.
+        await (await import('./cloudberrySite.mjs')).usePathInFrontend(page);
         const frame = () => page.frames().find((f) => f.url().includes('/external/cloudberry/index.html') && f.url().includes('loadRegionEvent'));
         const game = (fn, a) => frame().evaluate(fn, a);
         const app = () => game(() => {

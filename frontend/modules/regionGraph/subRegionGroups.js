@@ -39,7 +39,7 @@ export const SUB_REGION_VIEW_KEY = 'moduleSettings.regionGraph.subRegionView';
 /** The setting's schema entry — its `default` is the ONLY default (`settingsManager.getSetting` falls back to it). */
 export const SUB_REGION_VIEW_SCHEMA = Object.freeze({
     type: 'string',
-    default: 'separate',
+    default: 'merged',
     enum: Object.freeze(['separate', 'nested', 'merged', 'collapsible']),
     label: 'Sub-regions',
     description: 'How a region split into sub-regions is drawn: each sub-region its own node (separate), the '

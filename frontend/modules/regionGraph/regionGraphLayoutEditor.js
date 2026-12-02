@@ -1,6 +1,7 @@
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { startLayout } from './layoutRun.js';
+import { markLayoutPicked } from './autoLayout.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -350,6 +351,8 @@ export class RegionGraphLayoutEditor {
     if (controls.layoutPreset) {
       controls.layoutPreset.addEventListener('change', (e) => {
         const preset = e.target.value;
+        // ⛓ region-graph-defaults-autolayout: a user pick — the Direction-aware layout stops running by itself.
+        markLayoutPicked(`preset:${preset}`);
         if (preset === 'direction-aware') {
           // ⛓ region-graph-direction-layout: positions come from the exits' door sides and the three settings in the
           // Controls' "Direction-aware layout" section, not from JSON.
@@ -402,6 +405,7 @@ export class RegionGraphLayoutEditor {
 
     if (controls.applyLayout) {
       controls.applyLayout.addEventListener('click', () => {
+        markLayoutPicked('apply');
         this.applyLayoutFromJson(regionGraphUI);
       });
     }
