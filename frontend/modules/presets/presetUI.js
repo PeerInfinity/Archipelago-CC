@@ -1170,6 +1170,28 @@ export function intakeLibraryVersion(host, { docs, sourceName }) {
 const LAB_SETS_MODULE = './modules/presets/labSetsSection.js';
 /** The section's library connection (B5's front: the `levelSetLibrarySource` seam ahead of `libraryDbNameOf`). */
 let labSetsFront = null;
+/** ⛓ B7 — the mounted Presets panel (set at construction, cleared at its destroy): the one `loadLabVersion` asks. */
+let livePresetUI = null;
+
+/** ⛓ B7 — the refusal when no Presets panel is mounted (the `compact` layout has none; a closed tab has none). */
+export const NO_PRESETS_PANEL = 'the Presets panel is not open, so the version cannot be loaded: open it from Panels ▸ Presets';
+
+/**
+ * ⛓⛓ B7 — **LOAD ONE LAB-SET VERSION, AS THE LAB SETS LIST'S LOAD DOES** (the Flash panel's "Play it" after an
+ * Edit ▸ close; the `presets.loadLabVersion` public function). The live panel's section loads exactly
+ * `{lineage_id, entry_id}` through its own `load` → `intakeLibraryVersion`: no second intake. Never throws.
+ * @param {{lineage_id: string, entry_id: string}} ref
+ * @returns {Promise<{ok: boolean, why: string|null, name: string|null}>}
+ */
+export async function loadLabVersion(ref, { ui = livePresetUI } = {}) {
+  if (!ui) return { ok: false, why: NO_PRESETS_PANEL, name: null };
+  try {
+    const r = await ui.loadLabVersion(ref);
+    return { ok: r?.ok === true, why: r?.ok ? null : (r?.refusals ?? []).join('; ') || 'nothing was loaded', name: r?.name ?? null };
+  } catch (e) {
+    return { ok: false, why: `${e?.message ?? e}`, name: null };
+  }
+}
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -1258,6 +1280,7 @@ export class PresetUI {
     this.container.on('destroy', () => {
       this.onPanelDestroy();
     });
+    livePresetUI = this;
   }
 
   getRootElement() {
@@ -1358,6 +1381,7 @@ export class PresetUI {
 
   onPanelDestroy() {
     log('info', '[PresetUI] Panel destroyed. Cleaning up if necessary.');
+    if (livePresetUI === this) livePresetUI = null;
     this.initialized = false;
     this.presets = null;
     if (this.presetsListContainer) {
@@ -1718,15 +1742,26 @@ export class PresetUI {
   }
 
   async _openLabSets(root) {
+    await this._labSetsSection();
+    this._labSets.mount(root);
+    await this._labSets.refresh();
+  }
+
+  /** The section (created once, mounted or not). */
+  async _labSetsSection() {
     if (!this._labSets) {
       const mod = await import(/* @vite-ignore */ new URL(LAB_SETS_MODULE, document.baseURI).href);
-      this._labSets = mod.createLabSetsSection({
+      this._labSets ??= mod.createLabSetsSection({
         front: (labSetsFront ??= createLibraryFront()),
         intakeVersion: (version) => intakeLibraryVersion(this, version),
       });
     }
-    this._labSets.mount(root);
-    await this._labSets.refresh();
+    return this._labSets;
+  }
+
+  /** ⛓ B7 — the section's Load for one `{lineage_id, entry_id}` (see the module-level `loadLabVersion`). */
+  async loadLabVersion(ref) {
+    return (await this._labSetsSection()).loadEntry(ref);
   }
 
   /**

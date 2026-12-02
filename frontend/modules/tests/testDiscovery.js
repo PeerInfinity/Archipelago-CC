@@ -98,6 +98,8 @@ export const TEST_CASE_FILES = [
   './testCases/labEditorFoldTests.js',
   // document library B4: the maze lab's writer, through the app's Lab sets list (after the lab door-set rows)
   './testCases/labMazeLibraryTests.js',
+  // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.
+  './testCases/labEditPlayItTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',

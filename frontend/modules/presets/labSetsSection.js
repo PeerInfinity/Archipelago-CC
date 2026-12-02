@@ -183,6 +183,32 @@ export function createLabSetsSection({ front, intakeVersion, doc = globalThis.do
         return result;
     }
 
+    /**
+     * ⛓ B7 — **LOAD ONE VERSION BY ITS ENTRY ID** (a game panel's "Play it" after an Edit ▸ close). The library is
+     * read as the list reads it (`readRows`), and THIS section's own `load` does the rest: the same reads by
+     * fingerprint, the same refusals, the same intake. ⛔ It loads exactly `entry_id`, never the lineage's newest.
+     */
+    async function loadEntry({ lineage_id: lineageId, entry_id: entryId } = {}) {
+        let lineage = null;
+        let refusal = null;
+        try {
+            const { answer, rows } = await readRows();
+            if (answer?.status !== 'ok') refusal = listStatusOf(answer);
+            lineage = rows.find((r) => r.lineage_id === lineageId) ?? null;
+        } catch (e) {
+            refusal = listStatusOf({ status: 'failed', why: `${e?.name ?? 'Error'}: ${e?.message ?? e}` });
+        } finally {
+            await front.close();
+        }
+        const v = lineage?.versions.find((x) => x.entry_id === entryId) ?? null;
+        if (!v) {
+            state.lastLoad = { ok: false, entry_id: entryId ?? null, name: null,
+                refusals: [refusal ?? `the version ${entryId} of lab set ${lineageId} is not in the library`] };
+            return state.lastLoad;
+        }
+        return load(lineage, v);
+    }
+
     function cssEscape(s) {
         return globalThis.CSS?.escape ? globalThis.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&');
     }
@@ -265,6 +291,7 @@ export function createLabSetsSection({ front, intakeVersion, doc = globalThis.do
         },
         refresh,
         load,
+        loadEntry,
         /** A readout for rows. */
         state: () => ({ ...state, rows: state.rows.map((r) => ({ ...r })) }),
     };
