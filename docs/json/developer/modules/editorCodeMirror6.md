@@ -9,6 +9,7 @@
 - `frontend/modules/editorCodeMirror6/index.js` - Module entry point and registration
 - `frontend/modules/editorCodeMirror6/codeMirror6UI.js` - Editor UI component
 - `frontend/modules/editorCodeMirror6/codemirror6Imports.js` - CodeMirror library imports
+- `frontend/modules/editorCodeMirror6/shownRenderGate.js` - Renders only while the panel is shown (see Performance)
 
 ## Responsibilities
 
@@ -82,3 +83,9 @@ Enable/disable automatic content refresh for dynamic sources.
 - Performance thresholds for large files
 - Efficient update mechanisms via Compartment reconfiguration
 - Lazy initialization of CodeMirror instance
+- **Renders only while shown.** A content change that arrives while the panel is a hidden tab replaces nothing and
+  reads nothing: the panel notes it is stale and renders once, when Golden Layout shows it again (`shownRenderGate.js`).
+  Apply and the legacy `getContent()` render a stale panel first, so they never apply, or write back, a document older
+  than the service's content. Before this, every rules load replaced the whole document, shown or not — seconds a load
+  for a rules.json of several megabytes (a world that carries its own level set). Pinned by
+  `editorLazyRender.test.js`.
