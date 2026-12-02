@@ -7,6 +7,9 @@ import commonUI, { debounce } from '../commonUI/index.js';
 import { getModuleEventBus, getCrossPlayerItemSync } from './index.js';
 import { compareSphereIndex } from './crossPlayerItemSync.js';
 import settingsManager from '../../app/core/settingsManager.js';
+import {
+  getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 
 // Helper function for logging
 function log(level, message, ...data) {
@@ -246,6 +249,7 @@ export class SpoilerChecklistUI {
         </label>
       `;
       this.rootElement.appendChild(controls);
+      this.controlsElement = controls;
 
       // Sync status line (hidden until enabled)
       this.syncStatusLine = document.createElement('div');
@@ -347,6 +351,8 @@ export class SpoilerChecklistUI {
       this._updateCurrentPlayerId();
       this.updateDisplay();
     });
+    // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).
+    for (const event of RULES_PENDING_EVENTS) this.eventBus.subscribe(event, () => this.updateDisplay());
     this.eventBus.subscribe('settings:changed', async ({ key }) => {
       if (key === '*' || key.startsWith('moduleSettings.commonUI.showLocationItems')) {
         this.showLocationItems = await settingsManager.getSetting('moduleSettings.commonUI.showLocationItems', true);
@@ -524,6 +530,20 @@ export class SpoilerChecklistUI {
   updateDisplay() {
     if (!this.isInitialized || !this.sphereState) {
       return;
+    }
+
+    // While this slot's rules are pending (sdc-waiting-screen-3) the loaded preset's spheres and locations are not
+    // this slot's: the list is emptied, the controls and the sync line hidden, under the notice.
+    if (this.rootElement && getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { empty: [this.checklistContainer], hide: [this.controlsElement] });
+      if (this.syncStatusLine) this.syncStatusLine.style.display = 'none'; // inline display: `hidden` can't win
+      this._rulesPendingShown = true;
+      return;
+    }
+    if (this.rootElement) clearRulesPendingNotice(this.rootElement);
+    if (this._rulesPendingShown) {
+      this._rulesPendingShown = false;
+      this._updateSyncStatusLine(); // its own display rule (shown only while simulating)
     }
 
     log('info', '[SpoilerChecklistUI] Updating display...');

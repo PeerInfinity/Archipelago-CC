@@ -101,8 +101,9 @@
  */
 
 import {
-    arrivalSolveRequest, arrivalSolverGoal, continuationSolveRequest, isArrival, stagingFromWasmArrival,
+    arrivalSolveRequest, arrivalSolverGoal, capabilitiesField, continuationSolveRequest, isArrival, stagingFromWasmArrival,
 } from '../seedlingDemo/wasmArrival.js';
+import { declaresBossDraws } from '../seedlingDemo/modelBuild.js';
 import {
     adoptedClockStaging, heldArrivalClockStaging, adoptionRefusal, adoptRefusalIsTransient, arrivalHoldBlocker, queuedSwapPush, CEREMONY_QUIET_FRAMES, CEREMONY_WAIT_MS, divergenceAction, divergenceFailure, divergenceRepeatFailure, crossLevelEnd, crossingArrivalVerdict, endsHeld, exactDeclarationRefusal, legEndRefusal, FALLBACK_POLICY,
     firstDivergence, foldDrain, goalAction, keysHeldAtReset, latchExpired, latchWatch, locationGoalServed, encounterReportServed, liveDeclarations, MAX_RECOVERIES, newGameBeginEntry, newGameCeremony,
@@ -116,6 +117,8 @@ import {
     backstopKnob, backstopPassed, budgetKnob, budgetLimited, budgetText, ownBudgetClause, SOLVE_STOPPED_BY_PLAYER,
 } from '../seedlingDemo/jsRuntimeSolver.js';
 import { createWorkerSolveService } from '../seedlingDemo/jsRuntimeSolveService.js';
+import { createSolveAhead } from '../seedlingDemo/solveAheadCore.js';
+import { predictWasmRequest, wasmIgnoreFor } from '../seedlingDemo/solveAheadPredict.js';
 import { continuationHoldSeam, holdSeamRestage, holdsMap } from '../seedlingDemo/wasmHoldSeam.js';
 import { applyAxeDodgeAsk, parseAxeDodgeAsk } from '../seedlingDemo/axeDodgeAskHook.js';
 import { axeDodgeOverride } from './seedlingAxeDodgeSettings.js';
@@ -127,6 +130,7 @@ import { indexLevels, levelSourceFromAtlas } from '../seedlingDemo/atlasSource.j
 import { parsePendingCheck } from './seedlingCheckBinding.js';
 import { mountedRecordsOf, WALK_TAPE_PRODUCER } from '../seedlingDemo/wasmWalkTape.js';
 import { playerDamageFromStatus, stagedHitsMismatch } from '../seedlingDemo/playerDamage.js';
+import { readActivatorsFor, withApChestRows } from '../seedlingDemo/apChestRoster.js';
 import {
     deliveredItems, deliveredSaveArrays, deliveryRefusal, DELIVERY_FALLBACK, DELIVERY_POLICY, equipSlotRefusal, firstTickSlotRefusal, itemDelta, itemsAfterWrites,
     liveSaveArrays, mergeSaveArrays, saveArraysOfWrites, saveDelta, slotsAfterDelivery, stageItems, stageSaveArrays,
@@ -231,8 +235,21 @@ export function createWasmPlayback({
     now = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now()),
     onNote = () => {}, onFailed = () => {}, onDone = () => {}, log = () => {}, budgetWork = SOLVER_BUDGET_WORK,
     getBudgetWork = null, getUpgradeWindowWork = null, getDelivery = null, backstopMs = SOLVE_BACKSTOP_MS, getBackstopMs = null,
-    getAxeDodgeAskPerPreview = null, getDashOnlyWindow = null, getDashShape = null,
+    getAxeDodgeAskPerPreview = null, getDashOnlyWindow = null, getDashShape = null, getCapabilities = () => [],
+    getModelCapabilities = null,
 }) {
+    /**
+     * ⛓ seedling-p4h-capability-plumbing — THE BUILD EVERY MODEL HERE IS BUILT FOR: the running build's manifest
+     * `capabilities` as the panel read them (`getModelCapabilities`), passed untouched to every shadow, mapping run,
+     * delivery model and solve request this engine makes. ⛔ NOT `getCapabilities` (the adoption's reader, `[]` until
+     * the AP load): an unknown build is null here, and null is the default build's (p4g's) answer (`modelBuild.js`).
+     * Read at each construction, like the other knobs; absent dep (every row before this slice) = null.
+     */
+    const modelCaps = () => {
+        let v = null;
+        try { v = getModelCapabilities?.() ?? null; } catch { v = null; }
+        return Array.isArray(v) ? v : null;
+    };
     /** ⛓ O3 — the budget (work units) a solve starts with: the knob's live value, else the engine's own. */
     let ownBudget = budgetWork;
     const baseBudget = () => {
@@ -281,7 +298,31 @@ export function createWasmPlayback({
     };
     const levelSource = levelSourceFromAtlas(records);
     let service = solveService;
-    const svc = () => { service ??= createWorkerSolveService(); return service; };
+    /**
+     * ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — the engine's own service is the live worker WRAPPED by the ahead chain
+     * (`solveAheadCore.createSolveAhead`): a request equal to a pre-solved one (⚖ option 2: `staging.rng.seed` skipped
+     * only where no room the plan visits draws, `wasmIgnoreFor`) is answered with it; every other request is the live
+     * worker's, as before. ⛔ fid-30 (c): only the PLAN is adopted — the tape ships from this engine's own arrival
+     * staging (`play.staging`, the game's real rng). An injected service (tests) has no chain.
+     */
+    let ahead = null;
+    const svc = () => {
+        if (!service) {
+            ahead = createSolveAhead({
+                live: createWorkerSolveService(),
+                ahead: createWorkerSolveService(),
+                predict: (prev, plan, g) => predictWasmRequest(prev, plan, g, { levelSource, records, capabilities: modelCaps() }),
+                ignoreFor: (req, entry) => (entry.handle.settled ? wasmIgnoreFor(req, entry.handle.result?.plan, records) : []),
+                onEvent: (e) => { if (e.type === 'adopted' || e.type === 'mismatch' || e.type === 'chain-stopped') {
+                    log(`[wasm playback] solve ahead: ${e.type}${e.level !== undefined ? ` (level ${e.level})` : ''}`
+                        + `${e.seedIgnored ? ' — rng.seed not compared (no gameplay-draw room)' : ''}`
+                        + `${e.fields ? ` — differs at ${e.fields.join(', ')}` : ''}${e.why ? ` — ${e.why}` : ''}`); } },
+                clock: now,
+            });
+            service = ahead.service;
+        }
+        return service;
+    };
     /** ⛓ the walker INSTRUMENT (`producer: 'walker'`) keeps W2's flow; every SOLVER engine holds (⛓ §5.36 — generated rooms too). */
     if (producer !== null && producer !== WALK_TAPE_PRODUCER) throw new Error(`no tape producer ${JSON.stringify(producer)} (only the '${WALK_TAPE_PRODUCER}' instrument)`);
     const walkerInstrument = producer === WALK_TAPE_PRODUCER;
@@ -730,11 +771,22 @@ export function createWasmPlayback({
                 // STAGED from it (`playerDamageFromStatus`), never refused. A running i-frame still refuses
                 // (`adoptionRefusal`): it counts down with the frames, so the shadow would depend on N.
                 if (st.hits) staging = { ...staging, player_damage: playerDamageFromStatus(st) };
-                const one = replayTape({ staging, perTick: [new Set()], levelSource, scratchPersistence: true });
+                const one = replayTape({ staging, perTick: [new Set()], levelSource, scratchPersistence: true, capabilities: modelCaps() });
                 shadow = { x: one.state.x, y: one.state.y, direction: one.state.direction, hits: one.damage.hits };
             } catch (err) { return refused('staging', String(err?.message ?? err).split('\n')[0]); }
         }
-        const mobiles = J(game()?.botMobiles?.());
+        /**
+         * ⛓ seedling-p4h-beside (the chest readers) — the adoption's "every Mobile is an admitted inert NPC" clause
+         * sees an AP location as its `Pickups::APItem` row and refuses the room. On a build declaring `apchest` an AP
+         * chest location is a `Pickups::APChest` in `botActivators().chests` instead, absent from `botMobiles`, so
+         * its rows join the roster here (`withApChestRows`) and the clause refuses it the same way. p4g: unchanged.
+         */
+        let caps = [];
+        try { caps = getCapabilities?.() ?? []; } catch { caps = []; }
+        const rawMobiles = J(game()?.botMobiles?.());
+        const mobiles = rawMobiles && Array.isArray(rawMobiles.mobiles)
+            ? { ...rawMobiles, mobiles: withApChestRows(rawMobiles.mobiles, { capabilities: caps, activators: readActivatorsFor(game(), caps) }) }
+            : rawMobiles;
         let r = adoptionRefusal({ beginEntry: be, status: st, mobiles, record, shadow, state });
         // ⛓ §5.19 — the fade is waited out only when nothing ELSE refuses: a permanent clause refuses now.
         if (r?.clause === 'fade') r = adoptionRefusal({ beginEntry: be, status: st, mobiles, record, shadow, state, waitingOutFade: true }) ?? r;
@@ -900,7 +952,8 @@ export function createWasmPlayback({
             // ⛓ WALK IDENTITY (a) — the held clock is the one the plan's first tick sees: the shadow is put on it.
             let modelTime = null;
             try {
-                modelTime = replayTape({ staging: room.staging, perTick: room.shipped.map((h) => new Set(h)), levelSource, scratchPersistence: true }).gameTime;
+                modelTime = replayTape({ staging: room.staging, perTick: room.shipped.map((h) => new Set(h)), levelSource, scratchPersistence: true,
+                    capabilities: modelCaps() }).gameTime;
             } catch { modelTime = null; }
             const clock = adoptedClockStaging({ staging: room.staging, modelTime, liveTime: st.game_time });
             stats.adoptClock.push({ level: room.level, begin: room.staging?.seam?.time ?? null, model: modelTime, live: st.game_time ?? null,
@@ -1224,7 +1277,7 @@ export function createWasmPlayback({
         if (started) { fail(started); return; }
         // ⛓ the walker INSTRUMENT (`producer: 'walker'`): the goal as the controller resolved it, the same staging.
         const request = { producer: WALK_TAPE_PRODUCER, staging, goal: { ...goal }, name: `wasm-walk-${goal.kind}-${goal.level}`,
-            scratchPersistence: true, levelSource, source: { records } };
+            scratchPersistence: true, levelSource, source: { records }, ...capabilitiesField(modelCaps()) };
         startSolve(request, { staging, arrivalStatus: st, continuation: false });
     }
 
@@ -1258,10 +1311,11 @@ export function createWasmPlayback({
             let mapped;
             let request;
             try {
-                mapped = arrivalSolverGoal(goal, { staging: r.staging, levelSource, record });
+                const capabilities = modelCaps();
+                mapped = arrivalSolverGoal(goal, { staging: r.staging, levelSource, record, capabilities });
                 if (mapped.goal) {
                     request = arrivalSolveRequest({ staging: r.staging, solverGoal: mapped.goal, levelSource, records,
-                        name: `wasm-${goal.kind}-${goal.level}`, scratchPersistence: true });
+                        name: `wasm-${goal.kind}-${goal.level}`, scratchPersistence: true, capabilities });
                 }
             } catch (err) {
                 fail(`the model refused to build level ${goal.level} from the arrival: ${String(err?.message ?? err).split('\n')[0]}`);
@@ -1295,7 +1349,9 @@ export function createWasmPlayback({
             // solver's forks all start the continuation on the game's boost window. ⛓ `ship()` re-reads the pin: the
             // hold runs on while the solver thinks. No `sound` pin, or no open channel at the seam → nothing is replayed
             // or stepped, and the request is the one it always was.
-            const hs = continuationHoldSeam({ staging: r.staging, shipped: r.shipped, levelSource, equips: roomEquips(r), roomHolds: r.holds ?? [], status: st });
+            const capabilities = modelCaps();
+            const hs = continuationHoldSeam({ staging: r.staging, shipped: r.shipped, levelSource, equips: roomEquips(r), roomHolds: r.holds ?? [], status: st,
+                capabilities });
             const { holds } = hs;
             if (hs.seam) {
                 held = { level: r.level, ...hs.seam, outcome: 'solved' };
@@ -1303,10 +1359,10 @@ export function createWasmPlayback({
                 if (held.refusal) log(`[wasm playback] the hold seam in level ${r.level} at tick ${held.t} was not stepped — ${held.refusal}`, 'warn');
             }
             c = continuationSolveRequest({ staging: r.staging, shipped: [...r.shipped, ...lead], goal, levelSource, records, record,
-                name: `wasm-continue-${goal.kind}-${goal.level}`, equips: roomEquips(r), holds });
+                name: `wasm-continue-${goal.kind}-${goal.level}`, equips: roomEquips(r), holds, capabilities });
             if (lead.length) {
                 const before = replayTape({ staging: r.staging, perTick: r.shipped.map((h) => new Set(h)), levelSource, scratchPersistence: true,
-                    equips: roomEquips(r), holds });
+                    equips: roomEquips(r), holds, capabilities });
                 heldRow = { level: before.level, x: before.state.x, y: before.state.y, deaths: before.playerDeaths.length, primary: before.primary };
                 heldDamage = before.damage;
                 heldCtor = { ...before.worldCtor };
@@ -1365,7 +1421,7 @@ export function createWasmPlayback({
         }
         let modelTime = null;
         try {
-            modelTime = replayTape({ staging: r.staging, perTick: [], levelSource, scratchPersistence: true }).gameTime;
+            modelTime = replayTape({ staging: r.staging, perTick: [], levelSource, scratchPersistence: true, capabilities: modelCaps() }).gameTime;
         } catch { modelTime = null; }
         const clock = heldArrivalClockStaging({ staging: r.staging, modelTime, liveTime: st.game_time });
         stats.arrivalClock.push({ level: r.level, begin: r.staging?.seam?.time ?? null, model: modelTime, live: st.game_time ?? null,
@@ -1479,7 +1535,7 @@ export function createWasmPlayback({
         const g = game();
         const full = [...f.shippedBefore];
         const refusal = deliveryRefusal({ staging: f.stagingBefore, shipped: full, items: f.items, status: f.statusAt, levelSource,
-            equips: equipsMap(f.equipsBefore) });
+            equips: equipsMap(f.equipsBefore), capabilities: modelCaps() });
         if (refusal) {
             log(`[wasm playback] the interrupted plan cannot resume with the delivered item (${refusal.clause}: ${refusal.why})`, 'warn');
             return false;
@@ -2194,7 +2250,8 @@ export function createWasmPlayback({
         const prefix = [...room.shipped.slice(0, room.shipped.length - plan.solution.length), ...plan.solution.slice(0, k).map((h) => [...h])];
         // ⛓ WASM EQUIPS — the selections the prefix made (an equip AT the frozen tick has not fired: the game drained k ticks).
         const prefixEquips = (room.equips ?? []).filter((e) => e.t < prefix.length);
-        const refusal = deliveryRefusal({ staging: room.staging, shipped: prefix, items, save, status: st, levelSource, equips: equipsMap(prefixEquips) });
+        const refusal = deliveryRefusal({ staging: room.staging, shipped: prefix, items, save, status: st, levelSource, equips: equipsMap(prefixEquips),
+            capabilities: modelCaps() });
         if (refusal) { try { g.botHold('off'); } catch { /* gone */ } deferDelivery(refusal, 'playing'); return; }
         const heldKeys = keysHeldAtReset({ status: st, solution: plan.solution });
         const leg = play;
@@ -2244,7 +2301,8 @@ export function createWasmPlayback({
         const items = predicted(st);
         const save = predictedSave(st);
         const added = deliveredSaveArrays({ staging: room.staging, status: st, save });
-        const refusal = deliveryRefusal({ staging: room.staging, shipped: room.shipped, items, save, status: st, levelSource, equips: roomEquips(room) });
+        const refusal = deliveryRefusal({ staging: room.staging, shipped: room.shipped, items, save, status: st, levelSource, equips: roomEquips(room),
+            capabilities: modelCaps() });
         const atArrival = room.shipped.length === 0 || (room.adopted && room.shipped.length === 1 && room.shipped[0].length === 0);
         if (refusal && !atArrival) { deferDelivery(refusal, phase); return; }
         const row = { level: room.level, goal: goal?.name ?? goal?.kind ?? null, phase, tick: room.shipped.length, items: itemDelta(st.items, items),
@@ -2404,6 +2462,15 @@ export function createWasmPlayback({
         get generated() { return generated; },
         /** The tape producer: `'solver'`, or the `'walker'` INSTRUMENT. */
         get producer() { return walkerInstrument ? WALK_TAPE_PRODUCER : 'solver'; },
+        /**
+         * ⛓ seedling-p4h-capability-plumbing — the build this engine's models are built for NOW: `capabilities` (the
+         * panel's reading, null = unknown → the default build) and `bossDraws` (`modelBuild.declaresBossDraws` of it —
+         * the value every `createLevelRun` here computes from the same argument).
+         */
+        modelBuild() {
+            const capabilities = modelCaps();
+            return { capabilities: capabilities ? [...capabilities] : null, bossDraws: declaresBossDraws(capabilities) };
+        },
         status() {
             return { phase, goal, generated, producer: walkerInstrument ? WALK_TAPE_PRODUCER : 'solver', queued: queued?.goal ?? null, ticks: play?.ticks ?? null,
                 drained: play?.progress?.ticks ?? null, divergence: play?.divergence ?? null, recoveries,
@@ -2435,7 +2502,9 @@ export function createWasmPlayback({
         get room() {
             return room ? structuredClone({ level: room.level, staging: room.staging, shipped: room.shipped, equips: room.equips ?? [], holds: room.holds ?? [], spawn: room.spawn }) : null;
         },
-        dispose() { this.stop(); try { service?.dispose?.(); } catch { /* gone */ } },
+        dispose() { this.stop(); try { ahead?.api.dispose(); } catch { /* gone */ } try { service?.dispose?.(); } catch { /* gone */ } },
+        /** ⛓ SOLVE AHEAD — this engine's ahead chain (`createSolveAhead`'s api); null with an injected service. */
+        get solveAhead() { svc(); return ahead?.api ?? null; },
     };
 }
 

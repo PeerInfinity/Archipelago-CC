@@ -45,6 +45,7 @@ import {
 } from '../resourceChannels/resourceChannelsLibrary.js';
 import { findPath, stepsToActions, planItemActions, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -447,6 +448,7 @@ export class MazeRoomUI {
         this._subscribeToLoopsQueue();
         this._subscribeToActiveSubstrate();
         this._subscribeToRulesData();
+        this._subscribeToRulesPending();
 
         // If a maze:loadRegion event was published before this panel
         // mounted, the index.js handler buffered the payload. Pick it
@@ -679,6 +681,34 @@ export class MazeRoomUI {
      * stateManager:rawJsonDataLoaded so the cache stays in sync when
      * a new rules file is loaded mid-session.
      */
+    /**
+     * sdc-waiting-screen-3: while this slot's rules are pending, the maze canvas is covered (visibility: it keeps its
+     * box) under the rules-pending notice, placed over the panel (the outer wrapper is positioned); cleared, it shows
+     * again. The canvas is REBUILT on every render, so `_renderNow` re-applies it to the new one: the cover follows the
+     * live canvas, and a clear restores every canvas it ever covered. The inactive-substrate overlay (display on the
+     * root) is a separate switch and is left alone.
+     */
+    _subscribeToRulesPending() {
+        if (!eventBus?.subscribe) return;
+        const handler = () => this._applyRulesPending();
+        for (const ev of RULES_PENDING_EVENTS) eventBus.subscribe(ev, handler, 'mazeRoom');
+        this._unsubRulesPending = () => {
+            for (const ev of RULES_PENDING_EVENTS) eventBus.unsubscribe?.(ev, handler, 'mazeRoom');
+        };
+        this._applyRulesPending();
+    }
+
+    _applyRulesPending() {
+        const host = this.outerWrapper;
+        if (!host) return;
+        if (getSlotRulesPending()) {
+            const canvas = this.rootElement?.querySelector?.('.maze-room-canvas') ?? null;
+            showRulesPendingNotice(host, { cover: [canvas], overlay: true });
+        } else {
+            clearRulesPendingNotice(host);
+        }
+    }
+
     _subscribeToRulesData() {
         if (!eventBus?.subscribe) return;
         const handler = (payload) => {
@@ -1813,6 +1843,9 @@ export class MazeRoomUI {
         if (this._unsubLoopsBegan) { this._unsubLoopsBegan(); this._unsubLoopsBegan = null; }
         if (this._unsubActiveSubstrate) { this._unsubActiveSubstrate(); this._unsubActiveSubstrate = null; }
         if (this._unsubRulesLoaded) { this._unsubRulesLoaded(); this._unsubRulesLoaded = null; }
+        if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
+        // A torn-down mount leaves nothing covered behind it.
+        if (this.outerWrapper) clearRulesPendingNotice(this.outerWrapper);
         if (this._playbackBar) { this._playbackBar.destroy(); this._playbackBar = null; }
         if (this._visualizer) { this._visualizer.stop(); this._visualizer = null; }
         this._stopReplay();
@@ -1913,6 +1946,8 @@ export class MazeRoomUI {
             ));
             this.rootElement.appendChild(this._renderRules());
         }
+        // The canvas above is a new element: the pending cover follows it.
+        this._applyRulesPending();
     }
 
     /**

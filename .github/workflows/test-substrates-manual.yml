@@ -35,6 +35,14 @@ name: Substrate tests — manual batches
 # an on-push batch such as seedling-js or apworld too, because its bundled
 # flavour runs nowhere on push.
 #
+# ⛓ cloudberry-drag-in-zip (⚖ Robert 2026-12-01, Q3 "C: e2e manual-only, run
+# locally with your own ZIP"): the `cloudberry` and `cloudberry-walks` batches play the user's OWN
+# Cloudberry build (`--cloudberry-zip=`); nothing of the game enters CI, so they
+# are LOCAL-ONLY — not in `all` (list-test-batches.js --ci-manual), not by name
+# here, and the nightly does not run them. Run them on your machine:
+#   npm test -- --mode=test-substrates --batch=cloudberry --cloudberry-zip=<your build ZIP>
+#   npm test -- --mode=test-substrates --batch=cloudberry-walks --cloudberry-zip=<your build ZIP>
+#
 # `npm test` serves the tree itself: playwright.config.js's `webServer` runs
 # `python -m http.server <TEST_PORT>` (scripts/test/testServer.js), so no
 # server step is needed here.
@@ -45,9 +53,9 @@ on:
       batch:
         description: >-
           A manual test-substrates batch (testBatches.js `manual: true`:
-          bot-walks, noiz2sa, cloudberry, tutorials, tutorials-procgen, tutorials-procgen-loops, tutorials-tracker, tutorials-seedling, tutorials-seedling-whole-game, feature-checks),
+          bot-walks, noiz2sa, tutorials, tutorials-procgen, tutorials-procgen-loops, tutorials-tracker, tutorials-seedling, tutorials-seedling-whole-game, feature-checks, seedling-wasm-solve-ahead),
           a path-filtered on-push batch (`pushPaths`: apworld), or `all` to run every manual batch as
-          parallel jobs.
+          parallel jobs. Not cloudberry or cloudberry-walks: they play your own build, locally only.
         type: string
         default: all
       bundled:
@@ -88,11 +96,13 @@ jobs:
           BATCH: ${{ inputs.batch || 'all' }}
           BUNDLED: ${{ inputs.bundled }}
         run: |
-          manual=$(node scripts/test/list-test-batches.js --manual)
+          # ⛓ cloudberry-drag-in-zip — --ci-manual/--dispatchable/--ci-all leave out the LOCAL-ONLY batches
+          # (cloudberry, cloudberry-walks: they play the user's own build, which no CI job has; they would only refuse here).
+          manual=$(node scripts/test/list-test-batches.js --ci-manual)
           # ⛓ ci-manual-moves — by name, a path-filtered on-push batch too.
           named=$(node scripts/test/list-test-batches.js --dispatchable)
-          # ⛓ ci-bundled-manual — bundled, every batch (no on-push job runs it).
-          if [ "$BUNDLED" = true ]; then named=$(node scripts/test/list-test-batches.js); fi
+          # ⛓ ci-bundled-manual — bundled, every batch (no on-push job runs it) but the local-only one.
+          if [ "$BUNDLED" = true ]; then named=$(node scripts/test/list-test-batches.js --ci-all); fi
           if [ "$BATCH" = all ]; then
             list="$manual"
           elif node -e 'process.exit(JSON.parse(process.argv[1]).includes(process.argv[2]) ? 0 : 1)' "$named" "$BATCH"; then
@@ -154,12 +164,6 @@ jobs:
         if: steps.cache-playwright.outputs.cache-hit != 'true'
         run: |
           npx playwright install chromium
-
-      # The cloudberry batch plays the same-origin copy of the live Cloudberry site
-      # (⚖ R18: downloaded at test time, gitignored); without it its rows refuse by name.
-      - name: Download the live Cloudberry site (cloudberry batch only)
-        if: ${{ matrix.batch == 'cloudberry' }}
-        run: node scripts/setup/fetch-cloudberry-site.mjs
 
       - name: Run substrate tests (${{ matrix.batch }} batch)
         env:

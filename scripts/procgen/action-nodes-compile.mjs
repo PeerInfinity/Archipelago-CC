@@ -39,6 +39,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { argvHelp } from './argvHelp.js';
 import { ACTION_GRAPH_DRIVER, ACTION_NODES_GAME, compileActionGraph } from '../../frontend/modules/actionNodes/actionGraphCompiler.js';
 import { stringifyRulesJson } from '../../frontend/modules/shared/rulesJsonBuilder.js';
+import { goalIsMysteryQuestion } from '../../frontend/modules/actionNodes/actionGraph.js';
+import { caseLogicOf } from '../../frontend/modules/actionNodes/mysteryCaseLogic.js';
+import { GAME_SUBMODULE_PATH } from '../../frontend/modules/mysteryArchipelago/mysteryPage.js';
 
 argvHelp(import.meta.url);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -78,6 +81,18 @@ export function committedActionPresets(repo = REPO) {
     }
     return out;
 }
+/**
+ * AN-MYST-2: the linked mystery case's logic, for a graph whose goal is a mystery question: the case export
+ * `<case>/visits.json` in the mystery game's submodule (the pinned commit), read and normalised (`caseLogicOf`). Null
+ * for any other graph. The compiler itself reads no file. A missing export is an error: the world's rules come from it.
+ */
+export function caseLogicForGraph(graph, repo = REPO) {
+    if (!goalIsMysteryQuestion(graph)) return null;
+    const file = resolve(repo, GAME_SUBMODULE_PATH, graph.mystery.case, 'visits.json');
+    if (!existsSync(file)) throw new Error(`the mystery case export ${relative(repo, file)} is missing (is the submodule checked out?)`);
+    return caseLogicOf(JSON.parse(readFileSync(file, 'utf8')));
+}
+
 const USAGE = 'usage: node scripts/procgen/action-nodes-compile.mjs [<graph.json>] [-o out.json] [--seed N] [--exists id,id] [--fill-attempts N] [--check] [--quiet]';
 
 function main() {
@@ -152,6 +167,7 @@ function compileOne({ graphFile, outFile, seed, exists, fillAttempts, check, qui
     try {
         result = compileActionGraph(graph, {
             seed,
+            caseLogic: caseLogicForGraph(graph),
             graphPath: relative(REPO, graphPath),
             exists,
             ...(fillAttempts === undefined ? {} : { fillAttempts }),
@@ -168,7 +184,8 @@ function compileOne({ graphFile, outFile, seed, exists, fillAttempts, check, qui
             + `at most ${report.search.max_states_per_combination} states each`);
         for (const [name, t] of Object.entries(report.targets)) {
             console.log(`  ${t.kind.padEnd(5)} ${name}: ${t.rule}`);
-            for (const w of t.witnesses) console.log(`        witness ${JSON.stringify(w.items)}: ${w.plan} (${w.mana_left} mana left)`);
+            if (t.checked_by) console.log(`        checked by ${t.checked_by}`);
+            for (const w of t.witnesses ?? []) console.log(`        witness ${JSON.stringify(w.items)}: ${w.plan} (${w.mana_left} mana left)`);
         }
         for (const sp of report.a6.spheres) console.log(`  sphere ${sp.sphere}: ${sp.open_at_once} open — ${sp.checks.join(', ')}`);
         console.log(`  A6: every check earnable, sphere log reaches the goal`);

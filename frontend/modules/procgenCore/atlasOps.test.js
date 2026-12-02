@@ -672,8 +672,10 @@ describe('B-a: the marking tool has no direct-mutation hatch left', () => {
      * field that writes straight into the document reds here rather than in a
      * browser row somebody runs weekly.
      *
-     * ⚠ `readFileSync`, never grep: this file carries NUL bytes and plain grep
-     * SKIPS it silently ([[feedback_grep_skips_nul_bearing_files]], trap 764).
+     * ⚠ `readFileSync`, never grep: this file used to carry NUL bytes, and plain
+     * grep SKIPS such a file silently ([[feedback_grep_skips_nul_bearing_files]],
+     * trap 764). Tracked text is now NUL-free, held by
+     * `scripts/test/noNulBytesInTrackedText.test.js`.
      */
     it('the six inspector fields go through the session, not through the field', () => {
         const src = readFileSync(new URL('../regionMarkingTool/regionMarkingToolUI.js', import.meta.url), 'utf8');

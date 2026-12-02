@@ -72,11 +72,15 @@ import { gameVisibleTape, holdingWindowTape, parseTape } from './tapeFormat.js';
 import { SHIPPED_RNG, UNREAD_MODELLED_READERS } from './wasmArrival.js';
 import { PUZZLEMENT_HAZARDS } from './combat.js';
 import { LEGACY_FADE_PER_LOAD } from './deadFrameBand.js';
-import { ENTITY_CLASSES, TILE_SIZE } from './levelWorld.js';
+import { ENTITY_CLASSES, TILE_SIZE, apChestAsChest } from './levelWorld.js';
+import { chestProbeLine } from './chest.js';
+import { keyLineTouches } from './activators.js';
+import { playerBoxAt } from './playerPhysicsV2.js';
 import { TALK_RANGE } from './endingChain.js';
 import { mergeSaveArray } from './saveArrayRules.js';
 import { R7_GOAL_LEDGER } from './r7Acceptance.js';
 import { CONTACT_FIDELITY } from './contactFidelity.js';
+import { hitPlanRetryAsks } from './hitPlanRetry.js';
 
 /** Thrown for a tape that must not ship — by name. */
 export class WasmPlaybackError extends Error {
@@ -215,6 +219,7 @@ export function legEndRefusal({ fromLevel, end, expectedEnd, redirected = false 
 export const ADOPT_CLAUSES = Object.freeze([
     'begin', 'tape', 'fade', 'inventory', 'player-state', 'freeze',
     'mobiles', 'inert-velocity', 'inert-position', 'inert-idle', 'inert-talk',
+    'inert-chest-position', 'inert-chest-open', 'inert-chest-line',
     'timed', 'velocity', 'position', 'facing',
 ]);
 
@@ -271,6 +276,60 @@ export const INERT_MOBILES = Object.freeze({
         idleAnims: Object.freeze(['', null]), src: 'NPCs/Statue.as:18-26 (talkRange = 32) + NPCs/NPC.as' }),
 });
 
+/**
+ * ⛓ wasm-adopt-apchest — the AP CHEST an adoption ADMITS: an unopened `Pickups::APChest` (an AP location that
+ * stood in a vanilla chest, delivered `<apitem kind="chest">` by chest A's rewriter, `apPlacementRewriter.apItemAttrs`;
+ * built by p4h-as3 169247c4c4 `Game.as:2333-2337`). A SIBLING of `INERT_MOBILES`, not a row of it: `APChest extends
+ * Entity`, not `Mobile`, so its rows come from `botActivators().chests` (`Bot.as:2786`, joined by
+ * `apChestRoster.withApChestRows`) shaped `{cls, x, y, type, frame, alpha, tag}` — no `v`, `destroy`, `collidable`
+ * or `anim`, which the NPC clauses would read as undefined.
+ *
+ * Why an unopened chest is inert, from the AS3 (`Pickups/APChest.as`):
+ *   - it never moves (no velocity: `v = 0` is vacuous) and draws no rng (`playSound("Chest", 0)` names its index);
+ *   - its only behaviour is `update()` (`:72-80`): OPEN when no other Solid overlaps it and the player touches the
+ *     one-pixel line under it, `collideLine("Player", x-originX+m, y-originY+height+1, x-originX+width-2*m, same y)`
+ *     with `m = 2` (`:74-75`) — 2 px in on the left and FOUR on the right (the class's docblock says "2 px each
+ *     side"; the code is what runs). `open()` (`:82-94`) writes `frame = 1`, `type = ""`, the 60-update fade.
+ *   - `Entity.collidable` is never written in the class, and `botActivators` carries no field for it: not checked.
+ * The model reads the chest the same way (W58: `levelWorld.apChestAsChest` → `chest.AP_CHEST`, a Solid 16x16 at the
+ * half-tile, `chestProbeLine`), so admitting it rides on the model treating it as solid. The clauses (in order):
+ *   inert-chest-position  it stands at an `apitem kind="chest"` record position (`apChestAsChest`, then
+ *                         `ENTITY_CLASSES.chest`'s `dx`/`dy`), one row per entity, with that entity's `tag`;
+ *   inert-chest-open      UNOPENED: `type` "Solid", `frame` 0, `alpha` 1 (an opened chest is "" / 1 / fading);
+ *   inert-chest-line      the shadow's player box does NOT touch the opening line — the model's own predicate
+ *                         (`keyLineTouches(playerBoxAt(shadow), chestProbeLine(px, py))`), so the gate cannot drift
+ *                         from the model; on the line the game opens it on the next update, a tick nobody counted.
+ * A CHECKED chest is no row at all: `check()` (`:63-70`) removes it on entry.
+ */
+export const INERT_CHESTS = Object.freeze({
+    'Pickups::APChest': Object.freeze({ type: 'chest', src: 'p4h-as3 169247c4c4 Pickups/APChest.as:53-61 (ctor) + :72-94 (update, open)' }),
+});
+
+/** The record's AP chests as the model places them: `{px, py, tag}` (placement) per `<apitem kind="chest">`. */
+const apChestsOf = (record) => (record?.entities ?? []).map((e) => apChestAsChest(e, true))
+    .map((c) => (c?.type === 'chest' && c.apChest ? { px: c.x, py: c.y, tag: Number(c.attrs?.tag) } : null));
+
+/** null when this APChest row is unopened at its record position with the player off its line, else `{clause, why}`. */
+function inertChestRefusal(r, { record, shadow, used }) {
+    const no = (clause, why) => ({ clause, why });
+    const name = `${r.cls} at (${r.x}, ${r.y})`;
+    const { dx, dy } = ENTITY_CLASSES[INERT_CHESTS[r.cls].type];
+    const chests = apChestsOf(record);
+    const at = chests.findIndex((c, i) => c && !used.has(i) && c.px + dx === r.x && c.py + dy === r.y && c.tag === Number(r.tag));
+    if (at < 0) return no('inert-chest-position', `${name} (tag ${r.tag}) is not at any <apitem kind="chest"> record position of the room with that tag`);
+    used.add(at);
+    if (r.type !== 'Solid' || r.frame !== 0 || r.alpha !== 1) {
+        return no('inert-chest-open', `${name} is not unopened: type ${JSON.stringify(r.type)}, frame ${r.frame}, alpha ${r.alpha} — `
+            + 'an opened AP chest is passable and fading (APChest.as:82-107), state the model was not staged with');
+    }
+    const { px, py } = chests[at];
+    if (keyLineTouches(playerBoxAt(shadow?.x, shadow?.y), chestProbeLine(px, py))) {
+        return no('inert-chest-line', `the player at (${shadow?.x}, ${shadow?.y}) stands on ${name}'s opening line (APChest.as:74-75): `
+            + 'the game opens it on its next update, a tick the adoption never counted');
+    }
+    return null;
+}
+
 /** The admitted NPCs whose talk circle holds the point `at` (`FP.distance <= talkRange`, `NPC.as:190`). */
 export function talkCirclesAt(rows, at) {
     return (rows ?? []).filter((r) => INERT_MOBILES[r.cls] && Math.hypot(r.x - at?.x, r.y - at?.y) <= INERT_MOBILES[r.cls].talkRange)
@@ -319,14 +378,21 @@ export function talkCircleGuard({ circles, solution, expected }) {
  *   inert-talk      the shadow's player is outside its talk circle, unless the
  *                   class shows an open dialogue (`talkAnim`; then the engine's
  *                   `talkCircleGuard` covers `talked`).
+ * An `INERT_CHESTS` row (an AP chest, from `botActivators`) takes the chest
+ * clauses instead (`inert-chest-position`, `-open`, `-line`; see the table).
  */
 export function inertMobilesRefusal({ rows, record, shadow }) {
     const no = (clause, why) => ({ clause, why });
     const others = rows.filter((r) => !/Player/.test(r.cls ?? ''));
-    const strange = [...new Set(others.filter((r) => !INERT_MOBILES[r.cls]).map((r) => r.cls))];
+    const strange = [...new Set(others.filter((r) => !INERT_MOBILES[r.cls] && !INERT_CHESTS[r.cls]).map((r) => r.cls))];
     if (strange.length) return no('mobiles', `the room holds Mobile(s) besides the player that are not admitted inert: ${strange.join(', ')}`);
     const used = new Set();
     for (const r of others) {
+        if (INERT_CHESTS[r.cls]) {
+            const c = inertChestRefusal(r, { record, shadow, used });
+            if (c) return c;
+            continue;
+        }
         const spec = INERT_MOBILES[r.cls];
         const name = `${r.cls} at (${r.x}, ${r.y})`;
         if (r.vx !== 0 || r.vy !== 0) return no('inert-velocity', `${name} is moving (v ${r.vx}, ${r.vy})`);
@@ -1062,6 +1128,8 @@ export const MAX_SOLVE_RETRIES = 1;
  * @returns {'provisional'|'retry'|'give-up'}
  */
 export function expiryAction({ provisional = null, retries = 0, unanswered = true }) {
+    // ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF ⇒ false): a plan that bills a hit asks the held retry first
+    if (hitPlanRetryAsks(provisional) && unanswered && retries < MAX_SOLVE_RETRIES) return 'retry';
     if (provisional?.ok) return 'provisional';
     return unanswered && retries < MAX_SOLVE_RETRIES ? 'retry' : 'give-up';
 }

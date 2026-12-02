@@ -5,10 +5,12 @@ import { resolvePlayerId } from '../../utils/playerInference.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { JSZIP_SCRIPT, loadJSZipBrowser } from './loadJSZipBrowser.js';
-import { describeBundle, gunzipIfNeeded, readBundle } from './documentBundle.js';
+import { BUNDLE_KINDS, classifyDocument, describeBundle, gunzipIfNeeded, readBundle } from './documentBundle.js';
 import { putAtlases } from '../procgenCore/atlasCache.js';
 import { putLevelSets } from '../procgenCore/levelSetReference.js';
+import { createLibraryFront } from '../procgenCore/levelSetLibrary.js';
 import { INITIALISE_DRIVER } from '../apworldEditor/initialiseDriver.js';
+import { FOLDED_JSON_CLASS, foldedJsonViewHtml, wireFoldedJsonView } from './foldedJsonView.js';
 
 const DEV_INDEX_PATH = './presets/preset_files.json';
 const LIVE_INDEX_PATH = './presets/preset_files.live.json';
@@ -1083,6 +1085,92 @@ export function apworldEditorButtonHtml(button = APWORLD_EDITOR_BUTTON) {
         + `title="${esc(button.title)}">${esc(button.label)}</button>`;
 }
 
+/**
+ * ⛓⛓ **THE BUNDLE DOOR'S MEMBER INTAKE — ONE FUNCTION, TWO CALLERS** (document library B6).
+ *
+ * What a bundle's members do once read: region atlases → `putAtlases` (the Region Map's `atlasCache`), level sets
+ * → `putLevelSets` (`levelSetCache`, under the computed hash), one notification naming what was cached and what was
+ * not, then the rules member → `host.displayLoadedJsonFileDetails`. Its callers are the zip branch of
+ * `PresetUI.loadDocumentFile` (`sourceName` = the file's name) and the "Lab sets" list's Load
+ * (`labSetsSection.js`, `sourceName` = the version's name; its members are read from the library BY FINGERPRINT
+ * first). ⛔ There is no second copy: the two doors cannot drift. The zip path's bytes are pinned in
+ * `presetIntake.test.js`, written green BEFORE this was factored out of `loadDocumentFile`.
+ *
+ * @param {{eventBus: object, displayLoadedJsonFileDetails: Function}} host  the panel
+ * @param {{members: Array<{kind: string, name: string, doc: object}>, notes?: string[], sourceName: string}} intake
+ *   `members` in `BUNDLE_KINDS` order (as `readBundle` gives them), exactly one of kind `rules`
+ * @returns {{atlases: string[], levelSets: Array<{set_id: string, content_hash: string}>}} what was put
+ */
+export function intakeBundleMembers(host, { members, notes = [], sourceName }) {
+  const rules = members.find((m) => m.kind === 'rules');
+  if (!rules) throw new Error(`${sourceName} carries no rules member — nothing loaded`);
+  /**
+   * ⛓ region-map atlas-cache — **THE BUNDLE'S REGION ATLAS GOES TO THE HOST CACHE**, keyed by its own
+   * `atlas_id`, BEFORE the rules are published: the rules name that id in `region_atlas[p]` and carry no
+   * body, so this is the one moment the host holds both (`procgenCore/atlasCache.js`; the Region Map reads it).
+   */
+  const atlases = members.filter((m) => m.kind === 'region-atlas');
+  putAtlases(atlases.map((m) => m.doc));
+  /**
+   * ⛓ S3 — **AND THE BUNDLE'S LEVEL SET GOES TO ITS HOST CACHE**, the same moment and for the same reason:
+   * the rules name it (`region_atlas[p].level_set = {set_id, content_hash}`) and carry no body. Held under its
+   * own `set_id` WITH its computed content hash (`procgenCore/levelSetReference.js`), so a reader that asks by
+   * the rules' hash is told of a mismatch rather than served the wrong set. ⛓ S4: the Flash panel's AP load delivers it.
+   */
+  const levelSets = members.filter((m) => m.kind === 'level-set');
+  const heldSets = putLevelSets(levelSets.map((m) => m.doc));
+  const isCached = (m) => m.kind === 'region-atlas' || m.kind === 'level-set';
+  const others = members.filter((m) => m.kind !== 'rules' && !isCached(m));
+  if (others.length || notes.length || atlases.length || levelSets.length) {
+    const cached = [
+      ...atlases.map((m) => `${m.kind} (\`${m.name}\`) as ${m.doc.atlas_id}`),
+      ...levelSets.map((m) => `${m.kind} (\`${m.name}\`) as ${
+        heldSets.some((r) => r.set_id === m.doc.set_id) ? m.doc.set_id : '(NOT held: no set_id)'}`),
+    ];
+    const skipped = [...others.map((m) => `${m.kind} (\`${m.name}\`)`), ...notes];
+    host.eventBus.publish('ui:notification', {
+      type: 'info',
+      message: `${sourceName}: loaded the rules member`
+        + `${cached.length ? `; CACHED — ${cached.join(', ')}` : ''}`
+        + `${skipped.length ? `; NOT loaded — ${skipped.join(', ')}` : ''}`,
+    });
+  }
+  host.displayLoadedJsonFileDetails(rules.doc, `${sourceName} → ${rules.name}`,
+    { isRules: true });
+  return { atlases: atlases.map((m) => m.doc.atlas_id), levelSets: heldSets };
+}
+
+/**
+ * ⛓ **A LIBRARY VERSION THROUGH THE SAME INTAKE** (document library B6). `docs` are a version's members, each read
+ * BY FINGERPRINT from the library (`labSetsSection.js`); each is classified by its SHAPE (`classifyDocument`, the
+ * bundle reader's own rule) and ordered by `BUNDLE_KINDS`, exactly as `readBundle` hands a zip's members over, then
+ * `intakeBundleMembers` does the rest. A member named by its library role. A document of no known kind, or two of
+ * one kind, is refused by name BEFORE anything is put (`readBundle`'s two refusals).
+ *
+ * @param {object} host  the panel
+ * @param {{docs: Array<{role: string, doc: object}>, sourceName: string}} version
+ */
+export function intakeLibraryVersion(host, { docs, sourceName }) {
+  const byKind = new Map();
+  for (const { role, doc } of docs) {
+    const kind = classifyDocument(doc);
+    if (kind === null) {
+      throw new Error(`${sourceName}: its \`${role}\` member is none of ${BUNDLE_KINDS.join(', ')} — nothing loaded`);
+    }
+    if (byKind.has(kind)) {
+      throw new Error(`${sourceName}: two \`${kind}\` members (\`${byKind.get(kind).name}\` and \`${role}\`) — nothing loaded`);
+    }
+    byKind.set(kind, { kind, name: role, doc });
+  }
+  const members = BUNDLE_KINDS.filter((k) => byKind.has(k)).map((k) => byKind.get(k));
+  return intakeBundleMembers(host, { members, notes: [], sourceName });
+}
+
+/** The "Lab sets" section's module, fetched raw on either boot at its first open (a boot that never opens it fetches nothing). */
+const LAB_SETS_MODULE = './modules/presets/labSetsSection.js';
+/** The section's library connection (B5's front: the `levelSetLibrarySource` seam ahead of `libraryDbNameOf`). */
+let labSetsFront = null;
+
 // Helper function for logging with fallback
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
@@ -1307,6 +1395,10 @@ export class PresetUI {
         <button id="load-json-button" class="button" style="margin-left: 10px;">Load File</button>
       </div>
       ${this._renderToolbarHtml()}
+      <details class="lab-sets-section" id="lab-sets-section">
+        <summary>Lab sets</summary>
+        <div class="lab-sets-body"></div>
+      </details>
       <div class="presets-container">
         <div class="game-row game-row-header">
           <div class="game-name-header">Game</div>
@@ -1494,6 +1586,7 @@ export class PresetUI {
 
     // Toolbar event handlers
     this._attachToolbarHandlers(container);
+    this._wireLabSets(container);
 
     // Add event listeners to the preset buttons (both standard and player)
     const buttons = container.querySelectorAll(
@@ -1560,12 +1653,13 @@ export class PresetUI {
         <p>This file was loaded manually from your computer.</p>
         ${apworldEditorButtonHtml()}
         <div id="preset-status"></div>
-        <pre style="max-height: 300px; overflow: auto; background: #111; padding: 10px; border-radius: 4px;">${this.escapeHtml(
-          JSON.stringify(jsonData, null, 2)
-        )}</pre>
+        ${foldedJsonViewHtml()}
       </div>
     `;
     container.innerHTML = html;
+    // ⛓ The file's JSON is built only when its toggle is opened (foldedJsonView.js, ⚖ Robert 2026-11-30): the
+    // whole file, indented, in the DOM on every load made every later layout pay for it.
+    wireFoldedJsonView(container.querySelector(`details.${FOLDED_JSON_CLASS}`), jsonData);
 
     const backButton = container.querySelector('#back-to-presets');
     if (backButton) {
@@ -1603,6 +1697,36 @@ export class PresetUI {
         this.processManuallyLoadedRules(jsonData, fileName, playerId);
       });
     }
+  }
+
+  /**
+   * ⛓ document library B6 — **THE "LAB SETS" SECTION**: the library's saved lab sets and their versions; Load =
+   * `intakeLibraryVersion`. Its module and the library's are imported at the section's FIRST OPEN (raw, on either
+   * boot), and every open re-reads the library; nothing listens for saves (follow-live is C's).
+   */
+  _wireLabSets(container) {
+    const details = container.querySelector('#lab-sets-section');
+    if (!details) return;
+    details.addEventListener('toggle', () => {
+      if (!details.open) return;
+      this._openLabSets(details.querySelector('.lab-sets-body')).catch((err) => {
+        log('error', 'Lab sets:', err);
+        const body = details.querySelector('.lab-sets-body');
+        if (body) body.textContent = `Lab sets could not be shown — ${err.message}`;
+      });
+    });
+  }
+
+  async _openLabSets(root) {
+    if (!this._labSets) {
+      const mod = await import(/* @vite-ignore */ new URL(LAB_SETS_MODULE, document.baseURI).href);
+      this._labSets = mod.createLabSetsSection({
+        front: (labSetsFront ??= createLibraryFront()),
+        intakeVersion: (version) => intakeLibraryVersion(this, version),
+      });
+    }
+    this._labSets.mount(root);
+    await this._labSets.refresh();
   }
 
   /**
@@ -1721,39 +1845,7 @@ export class PresetUI {
         throw new Error(`${file.name} carries no rules.json — ${summary}`);
       }
       log('info', `Bundle ${file.name}: ${summary}`);
-      /**
-       * ⛓ region-map atlas-cache — **THE BUNDLE'S REGION ATLAS GOES TO THE HOST CACHE**, keyed by its own
-       * `atlas_id`, BEFORE the rules are published: the rules name that id in `region_atlas[p]` and carry no
-       * body, so this is the one moment the host holds both (`procgenCore/atlasCache.js`; the Region Map reads it).
-       */
-      const atlases = members.filter((m) => m.kind === 'region-atlas');
-      putAtlases(atlases.map((m) => m.doc));
-      /**
-       * ⛓ S3 — **AND THE BUNDLE'S LEVEL SET GOES TO ITS HOST CACHE**, the same moment and for the same reason:
-       * the rules name it (`region_atlas[p].level_set = {set_id, content_hash}`) and carry no body. Held under its
-       * own `set_id` WITH its computed content hash (`procgenCore/levelSetReference.js`), so a reader that asks by
-       * the rules' hash is told of a mismatch rather than served the wrong set. ⛓ S4: the Flash panel's AP load delivers it.
-       */
-      const levelSets = members.filter((m) => m.kind === 'level-set');
-      const heldSets = putLevelSets(levelSets.map((m) => m.doc));
-      const isCached = (m) => m.kind === 'region-atlas' || m.kind === 'level-set';
-      const others = members.filter((m) => m.kind !== 'rules' && !isCached(m));
-      if (others.length || notes.length || atlases.length || levelSets.length) {
-        const cached = [
-          ...atlases.map((m) => `${m.kind} (\`${m.name}\`) as ${m.doc.atlas_id}`),
-          ...levelSets.map((m) => `${m.kind} (\`${m.name}\`) as ${
-            heldSets.some((r) => r.set_id === m.doc.set_id) ? m.doc.set_id : '(NOT held: no set_id)'}`),
-        ];
-        const skipped = [...others.map((m) => `${m.kind} (\`${m.name}\`)`), ...notes];
-        this.eventBus.publish('ui:notification', {
-          type: 'info',
-          message: `${file.name}: loaded the rules member`
-            + `${cached.length ? `; CACHED — ${cached.join(', ')}` : ''}`
-            + `${skipped.length ? `; NOT loaded — ${skipped.join(', ')}` : ''}`,
-        });
-      }
-      this.displayLoadedJsonFileDetails(rules.doc, `${file.name} → ${rules.name}`,
-        { isRules: true });
+      intakeBundleMembers(this, { members, notes, sourceName: file.name });
       return;
     }
     /**

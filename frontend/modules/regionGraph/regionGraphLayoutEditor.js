@@ -1,5 +1,7 @@
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
+import { startLayout } from './layoutRun.js';
+import { markLayoutPicked } from './autoLayout.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -7,7 +9,7 @@ export class RegionGraphLayoutEditor {
   constructor(cy, controlPanel) {
     this.cy = cy;
     this.controlPanel = controlPanel;
-    this.isLayoutRunning = false;
+    // ⛓ The layouts it applies run as the panel's (layoutRun.js `startLayout`): one run at a time, settled once.
     this.currentLayout = null;
     
     this.layoutPresets = {
@@ -234,6 +236,7 @@ export class RegionGraphLayoutEditor {
             <select id="layoutPreset" style="width: 100%;">
               <option value="procgen-grid">Procgen Grid (from rules.json)</option>
               <option value="cose" selected>COSE (Classic) - Default</option>
+              <option value="direction-aware">Direction-aware (exit sides)</option>
               <option value="fcose-default">Force-Directed</option>
               <option value="fcose-hub">Force-Directed (Hub Optimized)</option>
               <option value="hierarchical">Hierarchical</option>
@@ -348,6 +351,21 @@ export class RegionGraphLayoutEditor {
     if (controls.layoutPreset) {
       controls.layoutPreset.addEventListener('change', (e) => {
         const preset = e.target.value;
+        // ⛓ region-graph-defaults-autolayout: a user pick — the Direction-aware layout stops running by itself.
+        markLayoutPicked(`preset:${preset}`);
+        if (preset === 'direction-aware') {
+          // ⛓ region-graph-direction-layout: positions come from the exits' door sides and the three settings in the
+          // Controls' "Direction-aware layout" section, not from JSON.
+          controls.layoutJson.value = JSON.stringify({
+            name: 'preset',
+            _comment: 'Direction-aware: positions from the exits\' door sides; settings in "Direction-aware layout"',
+          }, null, 2);
+          this.clearJsonMessages();
+          if (controls.autoApplyPreset && controls.autoApplyPreset.checked) {
+            setTimeout(() => regionGraphUI.layoutControlsManager?.runDirectionLayout(), 100);
+          }
+          return;
+        }
         if (preset === 'procgen-grid') {
           // Dynamic layout — positions derive from rules.json's
           // preset_sidecars grid_cell plus current node sizes, so
@@ -387,6 +405,7 @@ export class RegionGraphLayoutEditor {
 
     if (controls.applyLayout) {
       controls.applyLayout.addEventListener('click', () => {
+        markLayoutPicked('apply');
         this.applyLayoutFromJson(regionGraphUI);
       });
     }
@@ -507,9 +526,9 @@ export class RegionGraphLayoutEditor {
       this.showJsonError('No procgen grid data in the loaded rules.json (preset_sidecars grid_cell)');
       return;
     }
+    regionGraphUI.currentLayoutPreset = 'procgen-grid';
     regionGraphUI.updateStatus('Running procgen grid layout...');
-    this.currentLayout = this.cy.layout(gridOptions);
-    this.currentLayout.run();
+    this.currentLayout = startLayout(regionGraphUI, gridOptions);
     this.showJsonSuccess('Procgen grid layout applied!');
   }
 
@@ -522,6 +541,11 @@ export class RegionGraphLayoutEditor {
       this.applyProcgenGridLayout(regionGraphUI);
       return;
     }
+    if (presetSelect?.value === 'direction-aware') {
+      regionGraphUI.layoutControlsManager?.runDirectionLayout();
+      return;
+    }
+    regionGraphUI.currentLayoutPreset = presetSelect?.value ?? null;
 
     const jsonTextarea = this.controlPanel.querySelector('#layoutJson');
     const jsonText = jsonTextarea.value.trim();
@@ -593,21 +617,17 @@ export class RegionGraphLayoutEditor {
         );
         if (hasDepths && regionGraphUI.layoutControlsManager) {
           const customLayout = regionGraphUI.layoutControlsManager.buildHierarchyLayout();
-          this.isLayoutRunning = true;
           regionGraphUI.updateStatus('Running hierarchical layout...');
-          this.currentLayout = this.cy.layout(customLayout);
-          this.currentLayout.run();
+          this.currentLayout = startLayout(regionGraphUI, customLayout);
           this.showJsonSuccess('Layout applied successfully!');
           this.layoutPresets['custom'] = layoutOptions;
           return;
         }
       }
 
-      this.isLayoutRunning = true;
       regionGraphUI.updateStatus('Running custom layout...');
 
-      this.currentLayout = this.cy.layout(layoutOptions);
-      this.currentLayout.run();
+      this.currentLayout = startLayout(regionGraphUI, layoutOptions);
       
       this.showJsonSuccess('Layout applied successfully!');
       

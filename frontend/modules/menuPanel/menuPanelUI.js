@@ -28,6 +28,9 @@ import {
     takeExit,
     restart,
 } from './index.js';
+import {
+    getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 
 function log(level, message, ...data) {
     if (typeof window !== 'undefined' && window.logger) {
@@ -61,6 +64,8 @@ export class MenuPanelUI {
         this._subscribe('stateManager:rulesLoaded', () => this.render());
         this._subscribe('gameState:regionChanged', () => this.render());
         this._subscribe('gameState:pathUpdated', () => this.render());
+        // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).
+        for (const event of RULES_PENDING_EVENTS) this._subscribe(event, () => this.render());
 
         this.container?.on?.('destroy', () => this._onDestroy());
 
@@ -97,6 +102,14 @@ export class MenuPanelUI {
      */
     render() {
         const root = this.rootElement;
+        // While this slot's rules are pending (sdc-waiting-screen-3) the loaded rules' title, seed and exit buttons
+        // are not this slot's: the notice, and the skip-menu setting (not game data), only.
+        if (getSlotRulesPending()) {
+            root.replaceChildren(this._buildSkipRow());
+            showRulesPendingNotice(root);
+            return;
+        }
+        clearRulesPendingNotice(root);
         root.replaceChildren();
 
         const content = getMenuContent();

@@ -96,7 +96,8 @@ import { SeedlingLevelSetDelivery } from './seedlingLevelSetDelivery.js';
 // `atlases`): this module is reached through a computed URL, so in the bundled build these imports are a SECOND,
 // empty instance. They are only the defaults for a direct (node) caller.
 import { levelSetCache as sharedLevelSetCache } from '../procgenCore/levelSetCache.js';
-import { heldLevelSetOf } from '../procgenCore/levelSetReference.js';
+import { carriedAtlasOf } from '../procgenCore/carriedAtlas.js';
+import { ensureHeld, heldLevelSetOf, levelSetRefOf } from '../procgenCore/levelSetReference.js';
 import { atlasCache as sharedAtlasCache } from '../procgenCore/atlasCache.js';
 import { ATLAS_DIR, atlasIndexPath, atlasPathInIndex, mapDocumentPath, regionAtlasOf } from './mapDocumentPath.js';
 // ⛓ G7 — DEPENDENCY-FREE (it imports nothing), so a static import costs this
@@ -600,6 +601,8 @@ async function runSeedlingRandomizerLoadSteps({
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
     swapTimeoutMs = 30000,
     swapPollMs = 100,
+    beforeDeliver = null,
+    afterDeliver = null,
 } = {}) {
     const steps = [];
     const step = (name, detail) => { steps.push({ name, detail }); };
@@ -643,8 +646,24 @@ async function runSeedlingRandomizerLoadSteps({
         }
     }
     // ⛔ NO `await` FROM HERE TO `deliver()`: the settle's answer holds only in the turn it was read.
+    // ⛓ RE3 (i) — and the wasm save's restore point (`seedlingWasmSave.js`): `beforeDeliver` is SYNC and runs in this
+    // same turn, so the save it reloads into `SAVE_FILE.data` is the one the AP LevelSet's `reconcileSave` reads.
+    // ⛔ A SAVE FAULT NEVER BLOCKS THE ROOMS: a throw is recorded and logged by name, and deliver() still runs.
+    if (typeof beforeDeliver === 'function') {
+        try { step('save-reload', beforeDeliver()); } catch (err) {
+            step('save-reload', { error: err?.message ?? String(err) });
+            log(`[ap placement] the save's reload threw — ${err?.message ?? err}; the rooms are delivered without it`, 'error');
+        }
+    }
     const result = loaded.delivery.deliver();
     step('deliver-end', { ok: result.ok, chunks: result.chunks, why: result.why });
+    // ⛓ RE3 (i) — the AP set is mounted: only now may the wasm save be written (before, the save is the boot one).
+    if (result.ok && typeof afterDeliver === 'function') {
+        try { afterDeliver(); } catch (err) {
+            step('save-arm', { error: err?.message ?? String(err) });
+            log(`[ap placement] arming the save threw — ${err?.message ?? err}; nothing is written this load`, 'error');
+        }
+    }
     if (!result.ok) {
         // ⛓ ER E5 — a shuffled world on the vanilla rooms is the wrong world, and the overlay (sticky) says so.
         const shuffledWorld = (loaded.entrances?.retargeted ?? 0) > 0;
@@ -837,6 +856,11 @@ export function heldSetMapDocument(set) {
         tile_size: GEN_ROOM_TILE_SIZE, level_count: levels.length, levels };
 }
 
+/** ⛓ B5 — the answer of a load that stopped being the caller's during the library fill (it reads and delivers nothing). */
+export const STALE_LOAD_VERDICT = 'stale';
+export const STALE_LOAD_WHY = 'stale: the load was superseded while its level set was read from the document library '
+    + '(another load, or the game stopped) — it read and delivered nothing';
+
 const defaultFetchJson = async (url) => {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
@@ -882,6 +906,13 @@ export async function loadSeedlingRandomizer({
     /** ⛓ S4 — the host's held sets and atlases (tests hand their own). */
     levelSets = sharedLevelSetCache,
     atlases = sharedAtlasCache,
+    /**
+     * ⛓ B5 — the document library a front MISS is filled from (`ensureHeld`'s `library`: the library, or the page's
+     * lazy opener); null = no fill, the front alone (a node caller, today's behaviour).
+     */
+    library = null,
+    /** ⛓ B5 — `() => boolean`: is this load still the caller's? Asked after the fill's await; false → `stale`. */
+    isCurrent = null,
 } = {}) {
     const url = (rel) => new URL(rel, baseUrl).href;
     const refuse = (eligibility, extra = {}) => ({
@@ -916,6 +947,22 @@ export async function loadSeedlingRandomizer({
     // ⛔ Rules that name no atlas id fetch nothing more and are asked nothing: their verdict is today's.
     // ⛓⛓ S4 — …UNLESS THE HOST HOLDS THE SET THE RULES NAME (`level_set`, same id AND same content hash): then its
     // OWN rooms are what is delivered below, and the guard has nothing to stand between. Absent or mismatched: G.
+    // ⛓⛓ B5 — A FRONT MISS IS FILLED FROM THE DOCUMENT LIBRARY, HERE: before this load's first read of the front
+    // (`heldLevelSetOf` just below; the census of sync reads finds nothing earlier, on either runtime) and far outside
+    // `runSeedlingRandomizerLoadSteps`' no-await window, which this function never enters. After the await, a load that
+    // is no longer the caller's (`isCurrent`: the panel's adapter and `_apLoadKey`) drops out BY NAME and reads nothing.
+    // ⛔ A non-`held` answer fills nothing: the read below then answers absent/mismatch and G refuses, as before.
+    const namedSet = library ? levelSetRefOf(rawRules, playerId) : null;
+    if (namedSet) {
+        const filled = await ensureHeld(levelSets, namedSet, { library });
+        if (filled.source !== 'front') {
+            log(`[ap placement] ${filled.source === 'rules' ? 'the rules\' own copy' : 'the document library'} ${filled.status === 'held' ? 'filled' : `answered ${filled.status} for`} `
+                + `level set ${namedSet.set_id}${filled.why ? ` — ${filled.why}` : ''}`, filled.status === 'held' ? undefined : 'warn');
+        }
+        if (typeof isCurrent === 'function' && !isCurrent()) {
+            return { ...refuse({ eligible: false, verdict: STALE_LOAD_VERDICT, why: STALE_LOAD_WHY }), stale: true };
+        }
+    }
     const held = heldLevelSetOf(rawRules, playerId, levelSets);
     if (held.ref && !held.set) log(`[ap placement] the rules name level set ${held.ref.set_id} — ${held.why}`, 'warn');
     const guard = await servedRegionAtlas({
@@ -1011,7 +1058,8 @@ export async function loadSeedlingRandomizer({
             // a delivery needs if the table allocates a tag.
             tagCapable: buildCapabilities.includes(TAG_CAPABILITY),
             embed, bot, heldSet, atlases,
-        });
+        // ⛓ B5 (js-23 (2)) — the held body rides the atlas arm's answer too (see the vanilla arm's return)
+        }).then((r) => ({ ...r, heldSet: heldSet ?? null }));
     }
     if (!eligibility.eligible) return refuse(eligibility, { census, assets });
 
@@ -1109,6 +1157,10 @@ export async function loadSeedlingRandomizer({
         entrances: shuffle.plan ? { retargeted: shuffle.retargeted, moved: shuffle.plan.moved,
             unmoved: shuffle.plan.unmoved } : null,
         set,
+        // ⛓ B5 (js-23 (2)) — the held set's BODY exactly as the front served it at the read above (`set` is the
+        // placement's rewrite). Awaits sit between that read and the caller's hold, so the caller re-puts this body
+        // under the same key if the front let it go in between, then holds it.
+        heldSet: heldSet ?? null,
         invalidation,
         census,
         assets,
@@ -1245,6 +1297,8 @@ export async function loadSeedlingGenerated({
         // ⛓ ER E5 — always null here: a generated world that places entrances was refused above.
         entrances: null,
         set,
+        // ⛓ B5 — always null: a generated world never plays a held set (the shape matches the other arms').
+        heldSet: null,
         invalidation,
         levelOf,
         report,
@@ -1337,14 +1391,19 @@ export async function loadSeedlingAtlas({
         const index = await fetchJson(url(atlasIndexPath()));
         const rel = atlasPathInIndex(index, atlasId);
         // ⛓ S4 — a HELD set's atlas is not served: it came in the same bundle, and the host cached it.
-        const cached = !rel && heldSet ? atlases.get(atlasId) : null;
+        // ⛓ SC — …or the rules carry it (`region_atlas[p].atlas_document`, checked by its own stamp): read on a cache
+        //   MISS only, never written into the cache.
+        const inCache = !rel && heldSet ? atlases.get(atlasId) : null;
+        const carried = !rel && heldSet && !inCache ? carriedAtlasOf(rawRules, playerId) : null;
+        const cached = inCache ?? carried?.atlas ?? null;
         if (!rel && !cached) {
             return refuse(`atlas: the atlas index lists no atlas ${JSON.stringify(atlasId)} — `
                 + 'the rules name a region atlas this page does not serve'
-                + (heldSet ? ', and the host holds no atlas under that id' : ''));
+                + (heldSet ? ', and the host holds no atlas under that id' : '')
+                + (carried && carried.why !== 'no-document' ? ` (the rules' own copy is refused: ${carried.why})` : ''));
         }
         if (cached) {
-            atlasUrl = `atlasCache:${atlasId}`;
+            atlasUrl = inCache ? `atlasCache:${atlasId}` : `rules:${atlasId}`;
             atlasDoc = cached;
         } else {
             atlasUrl = url(rel);

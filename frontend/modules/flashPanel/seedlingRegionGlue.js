@@ -207,7 +207,7 @@ export class SeedlingRegionGlue {
         this._toolSpot = null;
         // Diagnostics — the verify script reads these rather than inferring
         // behaviour from console text.
-        this.stats = { loads: 0, teleports: 0, regionMoves: 0, warnings: 0, parks: 0,
+        this.stats = { loads: 0, teleports: 0, arrivalPushes: 0, regionMoves: 0, warnings: 0, parks: 0,
             resumes: 0, setDeliveries: 0, locationChecks: 0, itemsFound: 0, doorsLocked: 0, bounces: 0,
             logicalMoves: 0, positionReads: 0, restarts: 0, eventsCollected: 0, loopResets: 0, toolTeleports: 0, rederives: 0,
             // ⛓ WALK IDENTITY — a Restart's start-hop teleport pushed in the turn it was queued (`at`: the site)
@@ -508,7 +508,7 @@ export class SeedlingRegionGlue {
      * flag go true, then queues an UNDO that writes it back to false so AP's
      * own item can arrive clean (`flashBridgeAdapter.js:466-476`). With AP
      * placement in the room that path is not merely redundant, it is WRONG:
-     * an `APItem` grants nothing, so the only writer of those flags is the
+     * an `APItem` (or p4h `APChest`) grants nothing, so the only writer of those flags is the
      * bridge itself, and an echo the suppression happens to miss would be read
      * as a player pickup — dispatching the location a second time and taking
      * the granted item straight back. The gate that catches it is *"the flag
@@ -850,8 +850,14 @@ export class SeedlingRegionGlue {
             return;
         }
         this.adapter.teleport({ level, x, y });
+        this._pushArrival();
         this.stats.teleports += 1;
         this._log(`[region atlas] arrival in "${region}": teleport to level ${level} (${x}, ${y})`);
+    }
+
+    /** ⛓ FIXED RESTART DELAY — the adapter pushes the queued teleport now where its transport asks (the JS page). */
+    _pushArrival() {
+        try { if (this.adapter.pushArrival?.() === true) this.stats.arrivalPushes += 1; } catch { /* the timer still pushes it */ }
     }
 
     /**
@@ -866,6 +872,7 @@ export class SeedlingRegionGlue {
             return;
         }
         this.adapter.teleport({ level, x, y });
+        this._pushArrival();
         this.stats.bounces += 1;
         this._log(`[door gate] back into "${region}" at "${exit}"'s approach: teleport to level ${level} (${x}, ${y})`);
     }

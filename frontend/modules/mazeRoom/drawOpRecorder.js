@@ -34,7 +34,9 @@ const PROPS = ['fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'font',
 const METHODS = ['fillRect', 'strokeRect', 'save', 'restore', 'setLineDash', 'beginPath',
     'arc', 'fill', 'stroke', 'moveTo', 'lineTo', 'closePath', 'fillText', 'clearRect', 'rect',
     // maze-seedling-art-1: the Seedling room layer's blit (a stand-in layer object logs as its JSON).
-    'drawImage'];
+    'drawImage',
+    // ⛓ content sets LEDGE-1: a turned tile kind's art (`drawMazeTile`'s `turn`).
+    'translate', 'rotate'];
 
 export function recordingContext() {
     const log = [];

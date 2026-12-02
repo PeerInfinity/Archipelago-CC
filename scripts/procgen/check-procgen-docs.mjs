@@ -246,7 +246,7 @@ try {
             `…and its ${want.headings} headings are IN THE DOM`,
             `DOM ${dom.headings} / source ${want.headings}`);
 
-        check(dom.ids.join(' ') === want.slugs.join(' '),
+        check(dom.ids.join('\0') === want.slugs.join('\0'),
             '…each with the id GitHub would give it, in order',
             dom.ids.length === want.slugs.length
                 ? (dom.ids.find((id, i) => id !== want.slugs[i]) ?? 'identical')

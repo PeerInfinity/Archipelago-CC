@@ -80,6 +80,19 @@ export const TEST_BATCHES = Object.freeze({
         // as tutorials-procgen.
         webgpu: true,
     }),
+    'seedling-wasm-solve-ahead': Object.freeze({
+        description:
+            'The Seedling wasm solve-ahead rows (the ahead chain on the wasm '
+            + 'engine: an exact arrival adopts; a forced mismatch solves live). '
+            + 'Moved off the seedling-wasm push on 2026-12-02 (⚖ Robert, "3: wasm '
+            + 'rows to nightly"): with them that batch read 457 s, over the '
+            + '420 s train line. Their JS twins stay on push in '
+            + 'seedling-js-solver. Manual; the nightly runs it (`all`).',
+        manual: true,
+        categories: Object.freeze(['Seedling wasm solve ahead']),
+        // The wasm game needs a WebGPU adapter, like seedling-wasm.
+        webgpu: true,
+    }),
     'playback-bot': Object.freeze({
         description:
             'The Playback Bot rows: generated worlds played through to the end, '
@@ -91,6 +104,23 @@ export const TEST_BATCHES = Object.freeze({
         // they would take past HEADROOM_WARN_FRACTION); this batch was at 8 %. The category 'Region Map' (its
         // classic-world smoke row, and step 4's generated-world clicks row) stays in fast.
         categories: Object.freeze(['Playback Bot', 'Region Map: Seedling']),
+    }),
+    incremental: Object.freeze({
+        description:
+            'The incremental-game substrate rows: omsi, JtA, and the mana '
+            + 'depletion flag that runs on both. Split from fast on 2026-12-01 '
+            + '(⚖ Robert), when fast read 60 % of its budget (358.7 s of 600 s, '
+            + 'train 259-r2; HEADROOM_WARN_FRACTION is 0.7); these 41 rows were '
+            + '136.8 s of it. On push, and on the bundled boot on push too '
+            + '(test-templates.yml, substrates-bundled-incremental), so moving '
+            + 'them out of fast kept their bundled coverage.',
+        // The category is set on BOTH sides of each row: its registerTest() in
+        // testCases/ and its row in the substrates config; testBatches.test.js
+        // holds the two equal. The omsi bot walks ('Omsi bot walks') stay in
+        // bot-walks: this batch claims 'Omsi substrate' only.
+        categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate']),
+        // No WebGPU: every one of these rows ran green in fast, which launches
+        // without it.
     }),
     apworld: Object.freeze({
         description:
@@ -120,7 +150,7 @@ export const TEST_BATCHES = Object.freeze({
             + 'are quarantined rather than sped up: an Instant variant cannot '
             + 'witness a real-time defect. Manual (test-substrates-manual.yml).',
         manual: true,
-        categories: Object.freeze(['Omsi bot walks']),
+        categories: Object.freeze(['Omsi bot walks'])
     }),
     noiz2sa: Object.freeze({
         description:
@@ -132,14 +162,27 @@ export const TEST_BATCHES = Object.freeze({
     }),
     cloudberry: Object.freeze({
         description:
-            'The Cloudberry substrate rows and its tutorial walk. They play the '
-            + 'same-origin copy of the Cloudberry site (frontend/external/cloudberry/, '
-            + 'fetched by scripts/setup/fetch-cloudberry-site.mjs), which no on-push '
-            + 'job has, so every row would refuse there: manual, and run by '
-            + 'cloudberry-e2e.yml right after its site fetch (on push to the '
-            + 'Cloudberry paths) and by test-substrates-manual.yml.',
+            'The Cloudberry substrate rows. They play YOUR Cloudberry build '
+            + '(⚖ Robert 2026-12-01: nothing of the game is in this repository and no hosted site is '
+            + 'assumed): `--cloudberry-zip=<your build ZIP>` (scripts/test/cloudberryTestZip.js), '
+            + 'which run-tests.js REFUSES the batch without. Manual and LOCAL only (⚖ Q3 "C"): no CI '
+            + 'job has a build, so it is not in test-substrates-manual.yml\'s `all` nor the nightly. '
+            + 'Its no-build row runs on push as the fast smoke row. Its tutorial walks moved to '
+            + 'cloudberry-walks on 2026-12-01, when the build rows took the batch to 80 % of its budget '
+            + '(478 s of 600 s).',
         manual: true,
-        categories: Object.freeze(['cloudberrySubstrate', 'Tutorial walks: cloudberry']),
+        categories: Object.freeze(['cloudberrySubstrate']),
+        // run-tests.js refuses this batch (or a --test row of it) with no --cloudberry-zip.
+        needsCloudberryZip: true,
+    }),
+    'cloudberry-walks': Object.freeze({
+        description:
+            'The Cloudberry tutorial walks (procgen-cloudberry, procgen-loop-mode-cloudberry), split from '
+            + 'cloudberry on 2026-12-01 (that batch at 80 % of its budget). Same build, same rules: '
+            + '--cloudberry-zip=<your build ZIP>, manual and LOCAL only.',
+        manual: true,
+        categories: Object.freeze(['Tutorial walks: cloudberry']),
+        needsCloudberryZip: true,
     }),
     tutorials: Object.freeze({
         description:
@@ -202,9 +245,13 @@ export const TEST_BATCHES = Object.freeze({
             'The feature checks\' walk rows (feature-check-<id>): scripted walks '
             + 'in the Tutorial panel that test a feature, not tutorials (⚖ the '
             + 'user, 2026-10-15). A batch of their own, so they never eat a '
-            + 'tutorials batch\'s budget. Manual, like tutorials.',
+            + 'tutorials batch\'s budget. Manual, like tutorials. Also the '
+            + 'Seedling solver-routes playthrough row (a feature check of the '
+            + 'Region Map / Region Graph tiles over three real solves; moved off the '
+            + 'seedling-js-solver push, ⚖ Robert 2026-12-01T16:30:00.818Z; not '
+            + 'bot-walks: that batch read 73 % with it).',
         manual: true,
-        categories: Object.freeze(['Feature checks']),
+        categories: Object.freeze(['Feature checks', 'Seedling solver walks: on request']),
     }),
     'tutorials-tracker': Object.freeze({
         description:
@@ -341,6 +388,11 @@ export function batchNeedsWebgpu(name) {
     return TEST_BATCHES[name]?.webgpu === true;
 }
 
+/** Does the batch play a Cloudberry build (run-tests.js then needs --cloudberry-zip=)? */
+export function batchNeedsCloudberryZip(name) {
+    return TEST_BATCHES[name]?.needsCloudberryZip === true;
+}
+
 /** Names of all defined batches, for error messages and tooling. */
 export function listBatchNames() {
     return Object.keys(TEST_BATCHES);
@@ -357,7 +409,17 @@ export function listPathFilteredBatches() {
     return listOnPushBatches().filter((name) => TEST_BATCHES[name].pushPaths);
 }
 
-/** The batches that run only on demand (test-substrates-manual.yml). */
+/** The batches that run only on demand (test-substrates-manual.yml), local-only ones included. */
 export function listManualBatches() {
     return listBatchNames().filter((name) => TEST_BATCHES[name].manual);
+}
+
+/**
+ * The manual batches CI can run: `all` in test-substrates-manual.yml and the nightly. A batch that
+ * plays the user's own Cloudberry build (`needsCloudberryZip`) is LOCAL-ONLY (⚖ Robert 2026-12-01,
+ * Q3 "C: e2e manual-only, run locally with your own ZIP"): no CI job has a build, and nothing of the
+ * game may enter the repository or CI, so it would only ever refuse there.
+ */
+export function listCiManualBatches() {
+    return listManualBatches().filter((name) => !batchNeedsCloudberryZip(name));
 }

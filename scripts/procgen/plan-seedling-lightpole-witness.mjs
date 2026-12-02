@@ -18,7 +18,7 @@
  *   lightpole-l101-spear   the same staging with `hasGhostSword` false (the Spear's own slot): the thrust, facing E.
  *
  * The game recordings are `check-seedling-bot-differential --record --only=lightpole-l101-ghost,lightpole-l101-spear`
- * (p4g, the default build).
+ * (the default build — p4g when the witness was recorded; p4h since P2).
  *
  * Run:
  *   node scripts/procgen/plan-seedling-lightpole-witness.mjs --from-view=<survey step-226 boot view>   # write the tapes

@@ -28,7 +28,11 @@ import { isolatesJsSaves } from '../jsSaveIsolation.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
 import settingsManager from '../../../app/core/settingsManager.js';
-import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue } from '../../flashPanel/index.js';
+import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
+import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
+import { SOLVE_AHEAD_EVENT } from '../../seedlingDemo/solveAheadCore.js';
+import { getPanelInstances as regionMapPanelInstances } from '../../regionMap/index.js';
+import panelManager from '../../../app/core/panelManager.js';
 import { PLAY_CLOCK_EVENT } from '../../flashPanel/seedlingPlayClock.js';
 import { RUFFLE_VERSION } from '../../flashPanel/ruffleCdn.js';
 import { cachesText, churnText } from '../../flashPanel/seedlingSolveProgress.js';
@@ -799,6 +803,110 @@ registerTest({
 });
 
 /**
+ * ⚖ seedling-js-hud-fixed (user, 2026-11-30): "In Seedling, in JS mode, when the camera is set to "room", I don't want
+ * the health meter to move along with the player. I want it to stay in the top right of the canvas."
+ *
+ * The JS page mounted STANDALONE in this row's own iframe (`jsRuntime.html?graphics=seedling&camera=room`) and driven
+ * through its own `__swfBridge` to `Game(12, 160, 256)` — L12, 640 × 960, wide and tall enough that the model's
+ * follow camera scrolls. The row holds ArrowRight until the model's camera has moved ≥ 40 px, reading the hearts of
+ * every paint on the way: each paint's hearts are the SAME canvas boxes, and heart 0's top right is the room
+ * picture's top right on the canvas (`drawHealth`, `Game.as:1544`: 12 px from the screen's right, y 0). Before this
+ * slice the hearts rode the camera's screen and the row fails on the first paint after the camera moves. No panel,
+ * preset or AP state is touched; the iframe is removed however the row ends.
+ */
+export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
+    const frame = document.createElement('iframe');
+    // Visible (a display:none frame gets no animation frames, and the page paints only in rAF), but out of the way.
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '160px', height: '160px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    const errors = [];
+    try {
+        frame.src = './modules/seedlingDemo/jsRuntime.html?graphics=seedling&camera=room';
+        document.body.appendChild(frame);
+        const win = await tc.pollForValue(() => {
+            const w = frame.contentWindow;
+            return w?.__runtimeReady && w.__seedlingJsRuntime?.vanilla && w.__seedlingJsGraphics?.status === 'ready' ? w : null;
+        }, 'the standalone JS page loaded the vanilla map and the seedling pack stack', 20000, 200);
+        tc.reportCondition('the standalone page is up with its pack', !!win);
+        if (!win) return tc.getOverallResult();
+        const origError = win.console.error.bind(win.console);
+        win.console.error = (...a) => { errors.push(a.map(String).join(' ')); origError(...a); };
+        win.addEventListener('error', (e) => errors.push(`uncaught: ${e.message}`));
+        const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
+        win.__swfBridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
+        win.__swfBridge.queueItems([{ class: 'game', property: 'menu', value: false },
+            { invocation: 'new_instance', className: 'Game', args: [12, 160, 256] }]);
+        const g = win.__seedlingJsGraphics;
+        const rt = win.__seedlingJsRuntime;
+        // The hearts of the last paint (`g.hud`), as canvas boxes (`paintOps`' own mapping: the view scaled to fit, centred).
+        const heartsOnCanvas = () => {
+            const hud = g.hud;
+            if (!hud?.hearts.length || rt.run?.level !== 12) return null;
+            const v = hud.view;
+            const scale = Math.min(hud.canvas.width / v.w, hud.canvas.height / v.h);
+            const offX = Math.round((hud.canvas.width - v.w * scale) / 2);
+            const offY = Math.round((hud.canvas.height - v.h * scale) / 2);
+            const X = (x) => offX + Math.round((x - v.x) * scale);
+            const Y = (y) => offY + Math.round((y - v.y) * scale);
+            const boxes = hud.hearts.map((o) => {
+                const x = o.dx + o.pivotX - o.pivotX * o.scaleX;
+                const y = o.dy + o.pivotY - o.pivotY * o.scaleY;
+                return [X(x), Y(y), X(x + o.sw * o.scaleX), Y(y + o.sh * o.scaleY)];
+            });
+            return { key: JSON.stringify(boxes), boxes, roomRight: X(v.x + v.w), roomTop: Y(v.y), view: v };
+        };
+        const first = await tc.pollForValue(() => (g.camera === 'room' && rt.run?.cameraNow?.cam ? heartsOnCanvas() : null),
+            'the page painted L12 in room mode with the hearts', 15000, 100);
+        tc.reportCondition('the room-mode paint drew the hearts', !!first);
+        if (!first) {
+            tc.log(`no hearts: camera ${g.camera}, level ${rt.run?.level}, cameraNow ${JSON.stringify(rt.run?.cameraNow ?? null)}, `
+                + `hud ${JSON.stringify(g.hud)}, effects.screen ${JSON.stringify((g.effects?.screen ?? []).map((o) => o.key).filter(Boolean))}`, 'error');
+            return tc.getOverallResult();
+        }
+        tc.log(`hearts (canvas px): ${first.key}; room on canvas: right ${first.roomRight}, top ${first.roomTop}; view ${JSON.stringify(first.view)}`);
+        tc.assertEqual('the view is the whole room (camera = room)', '0,0,640,960', [first.view.x, first.view.y, first.view.w, first.view.h].join(','));
+        tc.assertEqual('heart 0\'s top right is the room picture\'s top right on the canvas', `${first.roomRight},${first.roomTop}`,
+            `${first.boxes[0][2]},${first.boxes[0][1]}`);
+        const cam0 = { ...rt.run.cameraNow.cam };
+        const x0 = rt.run.state?.x ?? null;
+        const seen = new Set([first.key]);
+        let paints = 0;
+        let lastFrame = g.frames;
+        const moved = await holdKeyUntil(win, 'ArrowRight', () => {
+            if (g.frames !== lastFrame) {
+                lastFrame = g.frames;
+                const h = heartsOnCanvas();
+                if (h) { seen.add(h.key); paints += 1; }
+            }
+            return Math.abs((rt.run?.cameraNow?.cam?.x ?? cam0.x) - cam0.x) >= 40;
+        }, 10000);
+        const cam1 = rt.run.cameraNow?.cam ?? null;
+        tc.log(`model camera ${JSON.stringify(cam0)} → ${JSON.stringify(cam1)}; player x ${x0} → ${rt.run.state?.x}; ${paints} paints read; distinct heart layouts: ${[...seen].join(' | ')}`);
+        tc.assertEqual('the player walked far enough that the model\'s follow camera moved ≥ 40 px', true, moved);
+        tc.assertEqual('several paints were read while it moved', true, paints >= 5);
+        tc.assertEqual('⚖ the hearts stayed put on the canvas through every paint (one layout)', 1, seen.size);
+        tc.assertEqual('every sheet decoded (none fell back to rectangles)', '[]', JSON.stringify(g.failedSheets));
+        tc.assertEqual('no console error on the page', '[]', JSON.stringify(errors));
+        tc.assertEqual('the run is in level 12 and did not halt', '12/null', `${rt.run?.level}/${rt.halted ? rt.halted.message : null}`);
+    } finally {
+        frame.remove();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-hud-fixed-in-room-mode',
+    name: 'Seedling JS runtime: in room mode the health meter stays at the canvas\'s top right',
+    description: 'Mounts jsRuntime.html?graphics=seedling&camera=room standalone in its own iframe, drives it to level 12 '
+        + '(640 × 960) through its own __swfBridge and holds ArrowRight until the model\'s follow camera has moved 40 px: '
+        + 'every paint draws the hearts at the same canvas boxes, heart 0 hugging the room picture\'s top right (⚖ the user, '
+        + '2026-11-30). Touches no panel, preset or AP state; the iframe is removed however it ends.',
+    testFunction: seedlingJsRuntimeHudFixedInRoomMode,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
  * ⛓ GRAPHICS G3c — the puzzlements' sibling row, G3b's shape one module over: the JS page mounted STANDALONE in this
  * row's own iframe and driven through its own `__swfBridge` to `Game(61, 104, 144)` — level 61's two red spinning
  * axes, the player standing where neither blade reaches (measured: no hit, no death in 600 ticks). No panel, preset
@@ -1119,6 +1227,96 @@ registerTest({
         + 'into the dungeon — four atlas → atlas crossings (level changes, one a stairsdown), each witnessed by '
         + 'gameState\'s path; no error: status, no death, no halt.',
     testFunction: seedlingJsRuntimeBotWalksAtlasRooms,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── bot-discovery-mode: the Playback Bot's DISCOVERY source on real atlas rooms (first goals) ──
+
+/**
+ * ⛓ DISCOVERY SOURCE on Seedling (slice bot-discovery-mode; ⚖ the user 2026-11-30T02:39:23Z: "simple world, then
+ * Seedling"). seedling_atlas on the JS runtime, discovery mode on with walk-to-reveal (session overrides, cleared
+ * after), target source discovery, Play: the bot's first goals come from only what it has found. Records, per region
+ * the bot entered, what the crossing revealed (the region, and how many of its locations and exits). Done = 5 goals
+ * reached (the 6th chosen, or the stop) with no error: status.
+ */
+export async function seedlingJsRuntimeBotDiscoveryFirstGoals(tc) {
+    const PREFIX = 'moduleSettings.discovery.';
+    const WALK_TO_REVEAL = { enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: true, autoDiscoverExits: true };
+    const { default: discovery } = await import('../../discovery/singleton.js');
+    let previous = 'auto';
+    try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    let bot = null;
+    let previousSource = 'sphere';
+    try {
+        for (const [key, value] of Object.entries(WALK_TO_REVEAL)) {
+            await settingsManager.updateSetting(`${PREFIX}${key}`, value, { persist: false });
+        }
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        bot = ready.bot;
+        previousSource = bot.getTargetSource();
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        const start = await tc.pollForValue(() => (bot.getCurrentRegion?.() === 'overworld_start__r8c0' ? true : null),
+            'the bot is in the start region (overworld_start__r8c0)', 15000, 200);
+        tc.reportCondition('the bot starts in overworld_start__r8c0', !!start);
+        if (!start) return tc.getOverallResult();
+        bot.setTargetSource('discovery');
+        tc.reportCondition('target source is "discovery"', bot.getTargetSource() === 'discovery');
+
+        const staticData = tc.stateManager.getStaticData();
+        const revealed = (r) => {
+            const region = staticData.regions.get(r);
+            const locs = (region?.locations ?? []).map((l) => l.name);
+            const exits = (region?.exits ?? []).map((e) => e.name);
+            return `${r}: region ${discovery.isRegionDiscovered(r) ? 'yes' : 'no'}, `
+                + `locations ${locs.filter((n) => discovery.isLocationDiscovered(n)).length}/${locs.length}, `
+                + `exits ${exits.filter((e) => discovery.isExitDiscovered(r, e)).length}/${exits.length}`;
+        };
+        tc.log(`at start: ${revealed('overworld_start__r8c0')}`);
+        const before = walkedRegions().length;
+        await bot.play();
+        const enough = await tc.pollForCondition(() => {
+            const g = bot.getDiscoveryGoals();
+            return g.length >= 6 || g[g.length - 1]?.kind === 'stop' || errorStatuses(bot).length > 0
+                || /^(blocked|stopped|discovery mode is off)/.test(bot.getStatus() || '');
+        }, 'the bot reached 5 discovery goals (or stopped)', 180000, 500);
+        const goals = bot.getDiscoveryGoals();
+        tc.log(`Discovery goals (${goals.length}): ${goals.map((g, i) => `${i + 1}. ${g.kind === 'location' ? `check "${g.location}" (${g.region})`
+            : g.kind === 'exit' ? `exit "${g.exit}" (${g.region}) → ${g.toKnown ? 'known' : '???'}` : `stop ${g.checked}/${g.regionsFound}`}`).join(' | ')}`);
+        const entered = [...new Set(walkedRegions().slice(before))];
+        for (const r of entered) tc.log(`entered → ${revealed(r)}`);
+        tc.log(`bot status: "${bot.getStatus()}"; log tail: ${JSON.stringify(bot.getLog?.().slice(-8) ?? [])}`);
+        tc.reportCondition(`5 goals reached (${goals.length} chosen; status "${bot.getStatus()}")`,
+            !!enough && (goals.length >= 6 || goals[goals.length - 1]?.kind === 'stop'));
+        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(bot)));
+        tc.reportCondition(`every region the bot entered was discovered with its locations and exits (${entered.length} entered)`,
+            entered.length > 0 && entered.every((r) => {
+                const region = staticData.regions.get(r);
+                return discovery.isRegionDiscovered(r)
+                    && (region?.locations ?? []).every((l) => discovery.isLocationDiscovered(l.name))
+                    && (region?.exits ?? []).every((e) => discovery.isExitDiscovered(r, e.name));
+            }));
+    } finally {
+        try { bot?.stop?.(); } catch { /* best effort */ }
+        try { bot?.setTargetSource?.(previousSource === 'discovery' ? 'sphere' : previousSource); } catch { /* best effort */ }
+        for (const key of Object.keys(WALK_TO_REVEAL)) {
+            try { await settingsManager.clearOverride(`${PREFIX}${key}`); } catch { /* best effort */ }
+        }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-bot-discovery-first-goals',
+    name: 'Seedling JS runtime: the Playback Bot\'s discovery source takes its first goals on atlas rooms',
+    description: 'seedling_atlas on the JS runtime, discovery mode on (walk-to-reveal), the bot\'s target source '
+        + '"discovery": it plays its first five goals from only what it has found (no sphere log), each entered '
+        + 'region revealed with its locations and exits; no error: status.',
+    testFunction: seedlingJsRuntimeBotDiscoveryFirstGoals,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -2382,7 +2580,7 @@ registerTest({
  * Neither level is a region of `seedling_atlas`: the page handle teleports
  * there, as the S1–S3 rows do (⚖ Q2).
  */
-const PLAYTHROUGH_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
+export const PLAYTHROUGH_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
 const PIT_ROOM = Object.freeze({ region: 'level_30__r2c10', exitId: 'out_pit_3_34', to: 31 });
 const CHEST_ROOM = Object.freeze({ region: 'level_17', level: 17, tag: 0 });
 
@@ -2734,7 +2932,7 @@ async function seedlingLoopBotCleanup() {
  * with the game running and gameState at `startRegion`. Returns `{panel, win, rt?}` (rt = the JS page's core), or null.
  * ⛔ The wasm game needs a WebGPU adapter: the `seedling-js` batch launches Chromium with one (`testBatches.js`).
  */
-async function atlasPresetOn(tc, runtime, presetPath, startRegion) {
+async function atlasPresetOn(tc, runtime, presetPath, startRegion, { editRules = null } = {}) {
     if (runtime === 'js') {
         const staleAdapter = getActivePanelInstance()?.adapter ?? null;
         await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
@@ -2756,6 +2954,9 @@ async function atlasPresetOn(tc, runtime, presetPath, startRegion) {
     const logLinesBefore = getActivePanelInstance()?.logElement?.childElementCount ?? 0;
     await settingsManager.updateSetting(RUNTIME_KEY, 'wasm', { persist: false });
     const rulesJson = await (await fetch(presetPath)).json();
+    // ⛓ seedling-p4h-capability-plumbing — a row may rewrite the rules before the load (the p4h row names another build);
+    // absent = the preset as committed (every other caller).
+    if (editRules) editRules(rulesJson);
     const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
     tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: presetPath });
     await loaded;
@@ -3526,6 +3727,85 @@ for (const [id, name, fn, description] of [
         enabled: false, // off by default — runs only in the test-substrates mode
     });
 }
+
+// ⛓ region-tiles-solver-path — the wasm solver-routes row (its body is at the end of this file) is REGISTERED HERE, right
+// after the cross-atlas row, for the reason given below: it ends on an atlas preset's panel, and measured in CI at
+// 1a7472b10b, registered last it ran just before the lab-apworld door-set rows and left both red.
+registerTest({
+    id: 'seedling-wasm-solver-routes-on-tiles',
+    name: 'Seedling (wasm runtime): the wasm engine\'s solver routes reach the Region Map tiles',
+    description: 'Runtime wasm, seedling_atlas_location, the Region Map open: the Playback Bot walks in the house (the '
+        + 'chest, then the door if the first solve was unheard — the engine builds its service lazily); the route store '
+        + 'holds a FINAL route on the house\'s level, and the Region Map draws it on the house cell only.',
+    testFunction: seedlingWasmSolverRoutesOnTiles,
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — registered HERE, beside the wasm routes row and for its reason: each ends on
+// seedling_atlas's panel, and registered last a row like it ran just before the lab-apworld door-set rows (both red).
+const solveAheadName = (runtime, forceMismatch) => `Seedling (${runtime} runtime): the solver solves ahead along the bot's route — `
+    + (forceMismatch ? 'a forced mismatch solves live' : 'an exact arrival adopts');
+const solveAheadDescription = (runtime, forceMismatch) => `Runtime ${runtime}, seedling_atlas: the player is walked into the dungeon `
+    + '(dungeon1_room1__r0c4), then the Playback Bot plays its sphere queue (the house chest): its plan is the dungeon stairs → '
+    + 'the owl\'s-nest stairs → the house door → the chest, and the runtime\'s ahead chain solves the rooms after the first from '
+    + (forceMismatch
+        ? 'predicted arrivals. A Progressive Sword delivered mid-route (an AP delivery the prediction cannot know) makes the next '
+            + 'room\'s request differ: seedlingSolve:ahead says `mismatch` with the fields, that room solves live, and the bot still '
+            + 'checks the chest.'
+        : 'predicted arrivals; an arrival that equals its prediction ADOPTS the pre-solved plan (seedlingSolve:ahead `adopted`, no '
+            + 'live solve of that room), and the bot checks the chest. The adopt rate and every mismatch field are logged.');
+registerTest({
+    id: 'seedling-js-solve-ahead-adopt',
+    name: solveAheadName('js', false),
+    description: solveAheadDescription('js', false),
+    testFunction: seedlingSolveAheadRow('js', { forceMismatch: false }),
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+registerTest({
+    id: 'seedling-js-solve-ahead-mismatch',
+    name: solveAheadName('js', true),
+    description: solveAheadDescription('js', true),
+    testFunction: seedlingSolveAheadRow('js', { forceMismatch: true }),
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+registerTest({
+    id: 'seedling-wasm-solve-ahead-adopt',
+    name: solveAheadName('wasm', false),
+    description: solveAheadDescription('wasm', false),
+    testFunction: seedlingSolveAheadRow('wasm', { forceMismatch: false }),
+    category: 'Seedling wasm solve ahead', // manual batch seedling-wasm-solve-ahead (⚖ Robert 2026-12-02: nightly)
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+registerTest({
+    id: 'seedling-wasm-solve-ahead-mismatch',
+    name: solveAheadName('wasm', true),
+    description: solveAheadDescription('wasm', true),
+    testFunction: seedlingSolveAheadRow('wasm', { forceMismatch: true }),
+    category: 'Seedling wasm solve ahead', // manual batch seedling-wasm-solve-ahead (⚖ Robert 2026-12-02: nightly)
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
+ * ⛓ seedling-p4h-capability-plumbing — the p4h model-build row (its body is beside the p4h smoke row, below) is
+ * REGISTERED HERE, right after the cross-atlas row, on purpose: like that row it ends on `atlasPresetOn(ATLAS_PATH)`'s
+ * panel, and measured, a row that does leaves the lab-apworld door-set rows red when it runs JUST BEFORE them
+ * (`…door-set-starts-no-game`: "the Flash panel answered this load" STUCK — the cross-atlas row does it too, locally
+ * at df7e0374b8). Registered here, the rows that already follow the cross-atlas row follow it as well.
+ */
+registerTest({
+    id: 'seedling-wasm-runtime-p4h-model-build',
+    name: 'Seedling wasm: the panel tells the model which build runs (p4h: boss draws; the p4g control: none)',
+    description: 'seedling-p4h-capability-plumbing: the atlas preset booted on p4h (the default since P2; its flash_panel.wasm '
+        + 'rewritten) and then on the p4g control; each time the surface\'s modelCapabilities is the build\'s '
+        + 'manifest row and the controller\'s wasm playback engine answers modelBuild() = that list with bossDraws true on '
+        + 'p4h, false on p4g.',
+    testFunction: seedlingWasmP4hModelBuild,
+    category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-model-build'),
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
 
 /**
  * ⛓ GRAPHICS G6 — the effects switch in a real browser: `jsRuntime.html?graphics=seedling` (room mode; lights and
@@ -5925,6 +6205,11 @@ const heldSetPlaysOwnRooms = (runtime) => async (tc) => {
             tc.reportCondition('[js] the JS page\'s mounted room 10 has the tree', hasHeldTree(rt?.mounted?.records?.get(10)));
         }
         tc.assertEqual(`[${runtime}] Edit ▸ is offered (a held set)`, '', panel.editRoomButton?.style.display ?? null);
+        // ⛓ document library B5 (js-23 (3)): a BUNDLE's body has no library version → the game holds it in the front only
+        const hold = await tc.pollForValue(() => (panel._levelSetHoldState && panel._levelSetHoldState.library !== 'pending'
+            ? panel._levelSetHoldState : null), `[${runtime}] the game's level-set hold settled`, 10000, 100);
+        tc.assertEqual(`[${runtime}] B5: the bundle's set is held in the FRONT only (no library version names it)`,
+            'held/front-only', `${hold?.front ?? null}/${hold?.library ?? null}`);
     } catch (e) {
         tc.reportCondition(`[${runtime}] the held-set row ran without throwing: ${e.message}`, false);
     } finally {
@@ -5999,4 +6284,686 @@ for (const [id, fn, rt, what] of [
         category: seedlingRuntimeCategory(id),
         enabled: false, // off by default — runs only in the test-substrates mode
     });
+}
+
+// ── seedling-p4h-beside: THE p4h BUILD (the DEFAULT since P2), SMOKED BESIDE p4g ─────────────────────────────────────────────
+
+/**
+ * ⛓ seedling-p4h-beside (P1, ⚖ Robert 2026-11-22) pinned the p4h build as a non-default `candidate` beside p4g.
+ * ⛓ P2 (the p4g → p4h default move, 2026-11-29): p4h IS the manifest's `role: "default"` and p4g is a `control`.
+ * This row keeps its id and drives both: the p4h standalone page boots, `botStatus` reads, `botActivators()` answers
+ * its shape, and ONE committed tape outside L57/L112 (the boss draws are p4h's only gameplay change there) drains
+ * IDENTICALLY on p4h and on p4g.
+ *
+ * ⛓ THESE LINES ARE THE PINS (`check-seedling-wasm-pins.mjs`: a build is pinned iff a tracked file names it).
+ */
+const P4H_CANDIDATE_PAGE = './modules/flashPanel/wasm/seedling_bot_ap_p4h/game.html';
+const P4H_CANDIDATE_BUILD = P4H_CANDIDATE_PAGE.split('/').at(-2);
+/** The A/B partner: p4g, the previous default (a `control` since P2), the build without the six p4h words. */
+const P4G_CONTROL_BUILD = 'seedling_bot_ap_p4g';
+const P4H_SMOKE_TAPE = './modules/seedlingDemo/fixtures/tapes/r9-l6-sword-dash-hit.json';
+
+/** One standalone wasm page: boot it, ▶ Start, run `tapeText`, and return what it read. The frame is removed after. */
+async function runTapeOnWasmBuild(tc, build, tapeText, { readActivators = false } = {}) {
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '480px', height: '480px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    frame.src = `./modules/flashPanel/wasm/${build}/game.html`;
+    document.body.appendChild(frame);
+    try {
+        const win = await tc.pollForValue(() => {
+            try { return frame.contentWindow?.__runtimeReady ? frame.contentWindow : null; } catch { return null; }
+        }, `[${build}] the page's wasm runtime is up`, 120000, 250);
+        if (!win) return null;
+        win.document.getElementById('btn-start')?.click();
+        const g = await tc.pollForValue(() => {
+            const game = win.__swfBridge?.game;
+            return game && typeof game.botStatus === 'function' && typeof game.botLoadTape === 'function' ? game : null;
+        }, `[${build}] ▶ Start: the Bot callbacks appear`, 60000, 250);
+        if (!g) return null;
+        const parse = (v) => { try { return JSON.parse(v); } catch { return null; } };
+        const status0 = parse(g.botStatus());
+        const activators = readActivators && typeof g.botActivators === 'function' ? parse(g.botActivators()) : null;
+        const loaded = g.botLoadTape(tapeText);
+        const started = g.botStart();
+        const end = await tc.pollForValue(() => {
+            const st = parse(g.botStatus());
+            return st && (st.finished || (st.error ?? '') !== '') ? st : null;
+        }, `[${build}] the tape ran to its end`, 60000, 100);
+        // ⛓ The LATCHED end-of-tape clock (`seam["save.time"]`, written in the finish block), never the live `game_time`.
+        const latchedTime = typeof g.botSeam === 'function' ? (parse(g.botSeam())?.seam?.['save.time'] ?? null) : null;
+        const drain = typeof g.botDrain === 'function' ? g.botDrain() : null;
+        return { status0, activators, loaded, started, end, drain, latchedTime,
+            hasActivators: typeof g.botActivators === 'function' };
+    } finally {
+        frame.remove();
+    }
+}
+
+async function seedlingWasmP4hCandidateSmoke(tc) {
+    const t0 = performance.now();
+    const manifest = await (await fetch('./modules/flashPanel/wasm/builds.json', { cache: 'no-store' })).json();
+    const candidate = manifest.builds.find((b) => b.name === P4H_CANDIDATE_BUILD) ?? null;
+    const def = manifest.builds.find((b) => b.name === P4G_CONTROL_BUILD) ?? null;
+    tc.assertEqual('the manifest names the p4h build its default (P2)', 'default', candidate?.role ?? null);
+    tc.assertEqual('p4g is pinned as a control (the A/B partner)', 'control', def?.role ?? null);
+    if (!candidate || !def) return tc.getOverallResult();
+    const tapeText = await (await fetch(P4H_SMOKE_TAPE, { cache: 'no-store' })).text();
+    const tape = JSON.parse(tapeText);
+    tc.assertEqual('the A/B tape stays out of L57/L112 (the boss draws)', true, ![57, 112].includes(tape.boot.level));
+
+    const h = await runTapeOnWasmBuild(tc, P4H_CANDIDATE_BUILD, tapeText, { readActivators: true });
+    tc.reportCondition(`[${P4H_CANDIDATE_BUILD}] boots and runs a tape`, !!h);
+    if (!h) return tc.getOverallResult();
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] botStatus reads (a level and a tick)`, true,
+        Number.isInteger(h.status0?.level) && Number.isInteger(h.status0?.tick));
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] botActivators() answers {tick, activators: [], chests: []}`, 'true/true/true',
+        `${Number.isInteger(h.activators?.tick)}/${Array.isArray(h.activators?.activators)}/${Array.isArray(h.activators?.chests)}`);
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] the tape loaded and started`, 'ok/ok', `${h.loaded}/${h.started}`);
+    tc.assertEqual(`[${P4H_CANDIDATE_BUILD}] the tape finished with no error`, 'true/', `${h.end?.finished}/${h.end?.error ?? ''}`);
+
+    const g = await runTapeOnWasmBuild(tc, def.name, tapeText);
+    tc.reportCondition(`[${def.name}] boots and runs the same tape`, !!g);
+    if (!g) return tc.getOverallResult();
+    tc.assertEqual(`[${def.name}] (the control) declares no botActivators`, false, g.hasActivators);
+    tc.assertEqual(`[${def.name}] the tape finished with no error`, 'true/', `${g.end?.finished}/${g.end?.error ?? ''}`);
+    const same = typeof h.drain === 'string' && h.drain.length > 0 && h.drain === g.drain;
+    if (!same) {
+        tc.log(`A/B drains differ: ${P4H_CANDIDATE_BUILD} ${h.drain?.length ?? null} chars, ${def.name} ${g.drain?.length ?? null}; `
+            + `p4h ${String(h.drain).slice(0, 300)} … p4g ${String(g.drain).slice(0, 300)}`, 'error');
+    }
+    tc.assertEqual(`A/B: ${tape.name} (L${tape.boot.level}, ${tape.tick_count} ticks) drains IDENTICALLY on ${P4H_CANDIDATE_BUILD} and ${def.name}`,
+        true, same);
+    const pick = (st) => JSON.stringify([st?.level, st?.x, st?.y, st?.hits, st?.tick]);
+    tc.assertEqual('A/B: the end status agrees (level, x, y, hits, tick)', pick(g.end), pick(h.end));
+    // ⛔ The CLOCK is compared as the ELAPSED TAPE clock: the latched end-of-tape `seam["save.time"]` minus
+    // `botStatus().arm.armed_at` (`Game.time` on the frame the tape armed, Bot.as:1916). `botStatus.game_time` is
+    // live after `finished` (measured 4844 vs 4845); and the ABSOLUTE latched value includes the frames the page
+    // ran before the tape armed, which follow wall time — measured 4844 (p4g) vs 4843 (p4h) under load 4.4 with
+    // drains and end status identical (TT 45082790472, js-22). The difference is the build property; the
+    // absolute values are printed only.
+    const elapsed = (r) => {
+        const at = r.end?.arm?.armed_at;
+        return Number.isFinite(r.latchedTime) && Number.isFinite(at) && at >= 0 ? r.latchedTime - at : null;
+    };
+    tc.assertEqual('A/B: the ELAPSED tape clock seam["save.time"] − arm.armed_at agrees (a number on both builds)',
+        `true/${elapsed(g)}`, `${Number.isFinite(elapsed(h))}/${elapsed(h)}`);
+    tc.log(`tape clock: ${P4H_CANDIDATE_BUILD} save.time ${h.latchedTime} − armed_at ${h.end?.arm?.armed_at} = ${elapsed(h)}; `
+        + `${def.name} save.time ${g.latchedTime} − armed_at ${g.end?.arm?.armed_at} = ${elapsed(g)}`);
+    tc.log(`p4h smoke (default vs the p4g control): ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    return tc.getOverallResult();
+}
+
+// ── seedling-p4h-capability-plumbing: THE PANEL TELLS THE MODEL WHICH BUILD RUNS ─────────────────────────────────
+
+/**
+ * ⛓ seedling-p4h-capability-plumbing — the panel → controller → engine path, on the p4h CANDIDATE and then on the
+ * manifest's default. The atlas preset is loaded with its `flash_panel.wasm` pointed at the candidate's page (the
+ * build is the rules' word, as in production), the game booted (▶ Start) and the AP load bound; then:
+ *   · the surface's `wasm.modelCapabilities` is the candidate's manifest row (the panel's reading, `capabilitiesOf`);
+ *   · the playback controller's engine, built for this game the way a walk builds it (`_engineFor`), answers
+ *     `modelBuild()` = that list and `bossDraws: true` — `modelBuild.declaresBossDraws` of the argument every
+ *     `createLevelRun` the engine makes receives (the vitest `capabilityPlumbing.test.js` pins that reach);
+ * and the same reads on the committed preset (the default, p4g) answer P4G's list and `bossDraws: false`. Ending on
+ * the default leaves the panel where every other row expects it.
+ */
+const P4H_MODEL_BUILD = 'seedling_bot_ap_p4h';
+
+async function p4hModelBuildArm(tc, manifest, buildName) {
+    const row = manifest.builds.find((b) => b.name === buildName) ?? null;
+    const label = `[${buildName}]`;
+    tc.reportCondition(`${label} the manifest lists the build`, !!row);
+    if (!row) return false;
+    const wasmPage = `${buildName}/game.html`;
+    const up = await atlasPresetOn(tc, 'wasm', ATLAS_PATH, OVERWORLD, {
+        editRules: (rules) => { rules.flash_panel['1'] = { ...rules.flash_panel['1'], wasm: wasmPage }; },
+    });
+    tc.reportCondition(`${label} the atlas preset booted on this build and bound its AP load`, !!up);
+    if (!up) return false;
+    let page = null;
+    try { page = up.win?.location?.pathname ?? null; } catch { page = null; }
+    tc.assertEqual(`${label} the panel's game page is this build's`, true, typeof page === 'string' && page.endsWith(`/wasm/${wasmPage}`));
+    const surface = up.panel.seedlingPlaybackSurface();
+    tc.assertEqual(`${label} the surface's modelCapabilities = the manifest row's`, JSON.stringify(row.capabilities),
+        JSON.stringify(surface?.wasm?.modelCapabilities ?? null));
+    const controller = substrateRegistry.get('flash_seedling')?.getPlaybackController?.() ?? null;
+    tc.reportCondition(`${label} the playback controller is registered`, !!controller);
+    if (!controller) return false;
+    const engine = await tc.pollForValue(() => controller._engineFor(controller._getSurface()) ?? null,
+        `${label} the controller built the wasm playback engine for this game`, 60000, 250);
+    tc.reportCondition(`${label} the wasm playback engine is built`, !!engine);
+    if (!engine) return false;
+    const model = engine.modelBuild();
+    tc.assertEqual(`${label} the engine builds its models for the running build: modelBuild() = {row, bossDraws}`,
+        JSON.stringify({ capabilities: row.capabilities, bossDraws: row.capabilities.includes('bossdraws') }), JSON.stringify(model));
+    tc.log(`${label} modelBuild() ${JSON.stringify(model)}`);
+    return model;
+}
+
+async function seedlingWasmP4hModelBuild(tc) {
+    const manifest = await (await fetch('./modules/flashPanel/wasm/builds.json', { cache: 'no-store' })).json();
+    // ⛓ P2 (the p4g → p4h default move): p4h IS the default; the no-bossdraws arm is p4g, a `control`, by name.
+    const def = manifest.builds.find((b) => b.name === 'seedling_bot_ap_p4g') ?? null;
+    tc.assertEqual('p4h is the default and p4g a control (P2)', 'default/control',
+        `${manifest.builds.find((b) => b.name === P4H_MODEL_BUILD)?.role}/${def?.role}`);
+    if (!def) return tc.getOverallResult();
+    return withRuntimeRestored(tc, async () => {
+        const h = await p4hModelBuildArm(tc, manifest, P4H_MODEL_BUILD);
+        tc.assertEqual(`[${P4H_MODEL_BUILD}] the model answers declaresBossDraws === true`, true, h?.bossDraws ?? null);
+        const g = await p4hModelBuildArm(tc, manifest, def.name);
+        tc.assertEqual(`[${def.name}] (the control) the model answers declaresBossDraws === false`, false, g?.bossDraws ?? null);
+    });
+}
+
+registerTest({
+    id: 'seedling-wasm-runtime-p4h-candidate-smoke',
+    name: 'Seedling wasm: the p4h default boots, reads, answers botActivators, and drains a tape as the p4g control does',
+    description: 'seedling-p4h-beside (+ P2, p4h the default): seedling_bot_ap_p4h on its '
+        + 'standalone page — ▶ Start, botStatus parses, botActivators() answers {tick, activators, chests}; then one '
+        + 'committed tape outside L57/L112 (r9-l6-sword-dash-hit) runs on it and on the p4g control, and the two '
+        + 'botDrain streams are byte-identical.',
+    testFunction: seedlingWasmP4hCandidateSmoke,
+    category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-candidate-smoke'),
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓ SOLVER ROUTES ON THE TILES (slice region-tiles-solver-path; ⚖ the user 2026-11-30T02:26:21.441Z) ─────────────
+//
+// "I want to update the region graph and region map to show the solver path on the tiles in the nodes, in the same way
+// that it shows the solver path in the Seedling panel … for all of the regions whose path is already computed, and … a
+// live view of the path currently being processed by the solver." The row loads a Seedling world on the JS runtime with
+// the solver mode on, opens the Region Map and the Region Graph (merged, map node look) and walks the solver through a
+// few real rooms. Then: the route store holds one FINAL route per room, on the room's OWN level (the runtime's level =
+// the region payload's `level`: a route on the wrong room is the failure pinned); the Region Map draws them on exactly
+// those rooms' cells; the Region Graph, hidden during the walks, draws them on its first show; and the toggle OFF draws
+// none and releases the routes (no want). The row SETS its state (runtime, solver mode, both toggles ON, the graph's
+// merged map look) as session overrides and restores them.
+
+const SOLVER_ROUTES_MAP_KEY = 'moduleSettings.regionMap.showSolverRoutes';
+const SOLVER_ROUTES_GRAPH_KEY = 'moduleSettings.regionGraph.showSolverRoutes';
+const GRAPH_LOOK_KEYS = Object.freeze({ 'moduleSettings.regionGraph.subRegionView': 'merged', 'moduleSettings.regionGraph.nodeLook': 'map' });
+/** ⛓ Discovery OFF for the row: an undiscovered room draws as a fog placeholder (no art, no route). Measured in the
+ * bot-walks batch: the omsi rows before it leave discovery mode on, and every walked room was fog. */
+const DISCOVERY_MODE_KEY = 'moduleSettings.discovery.enableDiscoveryMode';
+/** seedling_playthrough rooms the row solves: arrive at `from`'s spawn, walk to `to`'s exit tile. */
+export const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
+    // ⛓ L6 (the heaviest) in the MIDDLE: as the first room after the page boots it stalled once (bundled, local), and
+    // as the LAST it left the page in level 6, where the next feature-checks row (seedling-solve-progress-line, which
+    // stages its demo into L6) then read "the page did not reach level 6" (CI 46710973246 at 25d8f5b406).
+    { region: 'level_7', from: 'in_L6_224_32', to: 'out_stairsdown_16_32' },
+    // L6 past the bobs to the stairs (224, 32): ENEMY_ROOM, arriving at the game's own return spawn of its door from L5
+    { region: 'level_6', returnFrom: 5, toTile: [14, 2] },
+    { region: 'level_5__r1c5', from: 'in_L4_64_16', to: 'out_teleporter_48_112' },
+]);
+/** seedling_generated_room: its two generated rooms (embedded records), arrive at the first exit's spawn, walk to another. */
+const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0' }, { region: 'region_0_1' }]);
+
+const regionMapPanel = async (tc) => {
+    let opened = false;
+    if (regionMapPanelInstances().length === 0) { await panelManager.createPanelForComponent('regionMapPanel', 'Region Map', 2); opened = true; }
+    const map = await tc.pollForValue(() => regionMapPanelInstances()[0] ?? null, 'the Region Map panel instance', 10000, 100);
+    return { map, opened, close: async () => { if (opened) { try { await panelManager.destroyPanelByComponentType('regionMapPanel'); } catch { /* best effort */ } } } };
+};
+const graphMapLook = () => document.querySelector('.region-graph-panel-container .rg-map-look-canvas')?.mapLook ?? null;
+/** The cell keys of the Region Map model whose region payload is on `level`. */
+const cellKeysOnLevel = (model, level) => [...(model?.cells ?? [])]
+    .filter(([, c]) => c.region?.playable_payload?.level === level).map(([k]) => k);
+const levelOfCell = (model, key) => model?.cells?.get(key)?.region?.playable_payload?.level ?? null;
+
+export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => async (tc) => {
+    const keys = [RUNTIME_KEY, SOLVER_WALK_KEY, SOLVER_ROUTES_MAP_KEY, SOLVER_ROUTES_GRAPH_KEY, DISCOVERY_MODE_KEY, ...Object.keys(GRAPH_LOOK_KEYS)];
+    const previous = {};
+    for (const k of keys) { try { previous[k] = await settingsManager.getSetting(k); } catch { previous[k] = undefined; } }
+    let rt = null;
+    let mapPanel = null;
+    let granted = false;
+    const events = [];
+    const onRoutes = (d) => events.push({ ...d, at: performance.now() });
+    try {
+        await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+        await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, true, { persist: false });
+        await settingsManager.updateSetting(SOLVER_ROUTES_GRAPH_KEY, true, { persist: false });
+        for (const [k, v] of Object.entries(GRAPH_LOOK_KEYS)) await settingsManager.updateSetting(k, v, { persist: false });
+        await settingsManager.updateSetting(DISCOVERY_MODE_KEY, false, { persist: false });
+        const ready = await botOnLargeSeedlingPreset(tc, presetPath);
+        if (!ready) return tc.getOverallResult();
+        const { panel } = ready;
+        const rules = await (await fetch(new URL(presetPath, document.baseURI).href)).json();
+        rt = await tc.pollForValue(() => {
+            const r = frameOf(panel)?.__seedlingJsRuntime ?? null;
+            return r?.run ? r : null;
+        }, `[${label}] the JS runtime page is running`, 20000, 200);
+        tc.reportCondition(`[${label}] the JS page runs`, !!rt);
+        if (!rt) return tc.getOverallResult();
+        const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true, 'playback.solverWalk', 5000, 100);
+        tc.reportCondition(`[${label}] the page is in solver mode`, !!pushed);
+        if (sword) {
+            // ⛓ LIVE: with the sword the solver runs its dash pass AFTER the plain walk landed — the plain route is in
+            // hand while it searches, so a running note carries a route (the live view). The host owns the item flags.
+            await tc.stateManager.addItemToInventory('Progressive Sword', 1);
+            granted = true;
+            await tc.stateManager.pingWorker('after-item-grant', 5000);
+            const armed = await tc.pollForCondition(() => rt.flags?.hasSword === true, `[${label}] the page holds the sword`, 10000, 100);
+            tc.reportCondition(`[${label}] the page holds the sword (the dash pass runs)`, !!armed);
+        }
+
+        // The Region Graph mounted (then hidden behind the Region Map); the Region Map shown.
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'regionGraphPanel' }, 'tests');
+        const look = await tc.pollForValue(() => (graphMapLook()?.on ? graphMapLook() : null), `[${label}] the Region Graph's map look is on`, 30000, 200);
+        tc.reportCondition(`[${label}] the Region Graph draws the map node look (merged)`, !!look);
+        mapPanel = await regionMapPanel(tc);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+        const map = mapPanel.map;
+        const painted = await tc.pollForCondition(() => map?.getDebugState?.()?.lastPaint?.cells > 0 && map._isShown(),
+            `[${label}] the Region Map is shown and painted`, 20000, 100);
+        tc.reportCondition(`[${label}] the Region Map is shown and painted`, !!painted);
+        tc.assertEqual(`[${label}] both panels want the routes (the store is fed): owners`, true,
+            solveRoutes.owners.includes('regionMap') && solveRoutes.owners.includes('regionGraph:mapLook'));
+        // The game's page must stay ON SCREEN while it plays (a hidden page's frames stall): the flash panel is activated
+        // for the walks; the map panels are whatever that leaves them (shown beside it, or hidden behind it).
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' }, 'tests');
+        await tc.pollForCondition(() => { const r = document.getElementById(panel.flashObjectId)?.getBoundingClientRect?.(); return !!r && r.width > 0; },
+            `[${label}] the game page is on screen`, 5000, 100);
+        // every room's cell on screen (Follow would keep the camera on the AP region, which a host teleport does not move)
+        map.fitAll?.();
+        tc.log(`[${label}] during the walks: Region Map ${map._isShown() ? 'shown' : 'HIDDEN'}, Region Graph ${look?.ui.isPanelVisible() ? 'shown' : 'HIDDEN'}`);
+        tc.eventBus.subscribe(ROUTES_UPDATED_EVENT, onRoutes, 'tests');
+        await tc.pollForCondition(() => solveRoutes.subscribed > 0, `[${label}] the tap listens to the page's solve service`, 5000, 100);
+        tc.assertEqual(`[${label}] the tap listens to the page's solve service`, true, solveRoutes.subscribed > 0);
+
+        // ── the walks ──
+        const solved = [];
+        let liveSeen = 0;
+        let lastLivePaint = null;
+        for (const room of rooms) {
+            const pl = rules.preset_sidecars?.['1']?.[room.region]?.playable_payload ?? null;
+            const exits = pl?.exits ?? [];
+            const from = room.from ? exits.find((e) => e.exit_id === room.from) : exits.find((e) => e.entrance_spawn);
+            const toExit = room.to ? exits.find((e) => e.exit_id === room.to) : exits.find((e) => e !== from && e.exit_tiles?.length);
+            const target = room.toTile ?? toExit?.exit_tiles?.[0] ?? null;
+            let spawn = from?.entrance_spawn ?? null;
+            if (room.returnFrom !== undefined) {
+                // the game's own return spawn of the door from `returnFrom` (as the enemy-room rows arrive)
+                const vm = await (await fetch(new URL(VANILLA_MAP_URL, document.baseURI).href)).json();
+                const lv = vm.levels.find((l) => l.level === pl?.level);
+                const door = lv?.entities.find((e) => Number(e.attrs?.to) === room.returnFrom);
+                spawn = door ? returnSpawnTable(vm).get(returnKey(pl.level, Math.floor(door.x / vm.tile_size), Math.floor(door.y / vm.tile_size))) ?? null : null;
+            }
+            if (!pl || !spawn || !target) { tc.reportCondition(`[${label}] ${room.region}: arrival spawn and goal tile`, false); continue; }
+            // ⛓ The host teleport can be lost right after the page boots (measured: the bundled feature-checks leg at
+            // 1d74b67156, this row's first room and another row's "did not reach level 6" in the same run): ask again.
+            let there = false;
+            for (let attempt = 1; attempt <= 3 && !there; attempt += 1) {
+                rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [pl.level, spawn.x, spawn.y] }]);
+                there = await tc.pollForCondition(() => rt.run?.level === pl.level, `[${label}] in level ${pl.level} (try ${attempt})`, 8000, 100);
+            }
+            if (!there) { tc.reportCondition(`[${label}] teleported into ${room.region}`, false); continue; }
+            const answer = rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
+            if (!answer?.ok) { tc.log(`[${label}] ${room.region}: walkTo refused: ${JSON.stringify(answer)}`); continue; }
+            rt.playback.play();
+            tc.log(`[${label}] ${room.region}: walkTo ${JSON.stringify(answer)}; after play: ${rt.playback.describe?.()}`);
+            // ⛓ A walk accepted but left IDLE (measured on the bundled boot, local at 1d74b67156+: once per run, any room;
+            // not this slice's code — the walker is untouched): asked again, and each re-ask is logged as such.
+            for (let reask = 1; reask <= 2; reask += 1) {
+                const moving = await tc.pollForCondition(() => rt.playback.state !== 'idle', `[${label}] ${room.region}: the walk started`, 3000, 50);
+                if (moving) break;
+                tc.log(`[${label}] ${room.region}: RE-ASK ${reask} — the walk stayed idle 3 s after walkTo + play (${rt.playback.describe?.()})`, 'warn');
+                rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
+                rt.playback.play();
+            }
+            const solves0 = rt.playback.solverStats?.solves ?? 0;
+            const watchLive = () => {
+                const lp = map.getDebugState?.()?.lastPaint;
+                if (lp?.liveRoutes > 0 && lp !== lastLivePaint) { liveSeen += 1; lastLivePaint = lp; }
+            };
+            for (let leg = 0; leg < 2; leg += 1) {
+                await tc.pollForCondition(() => {
+                    watchLive();
+                    // settled, or fallen back to IDLE without a solve (the re-ask below)
+                    return ['done', 'failed'].includes(rt.playback.state) || !!rt.halted
+                        || (rt.playback.state === 'idle' && (rt.playback.solverStats?.solves ?? 0) === solves0);
+                }, `[${label}] ${room.region}: the walk settled`, 60000, 50);
+                if (rt.playback.state !== 'idle' || (rt.playback.solverStats?.solves ?? 0) !== solves0) break;
+                tc.log(`[${label}] ${room.region}: RE-ASK — the walk fell back to idle without a solve (${rt.playback.describe?.()})`, 'warn');
+                rt.playback.walkTo({ kind: 'exit', level: pl.level, tiles: [target] });
+                rt.playback.play();
+            }
+            const s = rt.playback.solverStats;
+            tc.log(`[${label}] ${room.region} (level ${pl.level}): ${rt.playback.describe?.()}; solves ${s.solves}; last `
+                + `${JSON.stringify({ ...(s.lastSolve ?? {}), goal: s.lastSolve?.goal?.kind })}; store levels `
+                + `${JSON.stringify(solveRoutes.store.levels())}; events ${events.length}`);
+            const finalHere = await tc.pollForCondition(() => !!solveRoutes.store.finalFor(pl.level),
+                `[${label}] ${room.region}: a final route on level ${pl.level}`, 5000, 100);
+            if (finalHere) solved.push({ region: room.region, level: pl.level, runLevel: rt.run?.level });
+            try { rt.playback.reset(); } catch { /* next room */ }
+        }
+        tc.log(`[${label}] routesUpdated events: ${events.length} (${events.filter((e) => !e.final).length} live)`);
+        tc.assertEqual(`[${label}] at least 2 rooms solved with a final route (${solved.map((r) => r.region).join(', ')})`, true, solved.length >= 2);
+        // ⛔ the level the solver's route is on IS the room's payload level (a route on the wrong room is the failure)
+        for (const r of solved) {
+            tc.assertEqual(`[${label}] ${r.region}: the route's level = the region payload's level`, r.level, solveRoutes.store.finalFor(r.level)?.level ?? null);
+        }
+        tc.assertEqual(`[${label}] the store's levels are exactly the solved rooms'`, JSON.stringify([...new Set(solved.map((r) => r.level))].sort((a, b) => a - b)),
+            JSON.stringify(solveRoutes.store.levels()));
+        tc.log(`[${label}] live: ${events.some((e) => e.final === false) ? 'a live route was published' : 'no running note carried a route'}; `
+            + `Region Map paints with a live route: ${liveSeen}`);
+        if (sword) {
+            tc.assertEqual(`[${label}] a LIVE route was published while a solve ran (routesUpdated final: false)`, true, events.some((e) => e.final === false));
+            tc.assertEqual(`[${label}] the shown Region Map drew a live (dashed) route during a solve`, true, liveSeen > 0);
+        }
+
+        // ── the Region Map: the routes on exactly the solved rooms' cells ──
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+        await tc.pollForCondition(() => map._isShown(), `[${label}] the Region Map is shown`, 5000, 100);
+        map.fitAll?.();
+        const solvedLevels = new Set(solved.map((r) => r.level));
+        const want = [...solvedLevels].flatMap((l) => cellKeysOnLevel(map.model, l)).sort();
+        const mapDrew = await tc.pollForValue(() => {
+            const lp = map.getDebugState?.()?.lastPaint;
+            return lp && lp.routes === want.length ? lp : null;
+        }, `[${label}] the Region Map draws a route on each solved room's cell (${want.length})`, 15000, 100);
+        const mapKeys = [...(map._lastPaint?.routeKeys ?? [])].sort();
+        if (!mapDrew) {
+            // ⛓ DIAGNOSIS: which store and painter the registry's Seedling entries hold, and what the painter sees
+            const diag = {};
+            for (const id of ['flash_seedling', 'flash_seedling_gen']) {
+                const cm = substrateRegistry.get(id)?.compositeMap ?? null;
+                diag[id] = { solverRoutes: !!cm?.solverRoutes, sameTap: cm?.solverRoutes?.tap === solveRoutes,
+                    tapLevels: cm?.solverRoutes?.tap?.store?.levels?.() ?? null, drawRoute: typeof cm?.drawRoute };
+            }
+            const k0 = want[0];
+            const f0 = k0 ? map.frames.get(k0) : null;
+            const c0 = k0 ? map.model.cells.get(k0) : null;
+            diag.cell = { key: k0, substrate: c0?.region?.substrate ?? null, hint: c0?.region?.render_hint ?? null,
+                level: c0?.region?.playable_payload?.level ?? null, frame: f0 ? { ext: f0.ext, tilePx: f0.tilePx } : null };
+            try { diag.painter = (await import('../../flashPanel/seedlingCompositeMap.js')).seedlingCompositeMapStats(); } catch (e) { diag.painter = String(e); }
+            diag.source = { player: map.source?.playerId ?? null, rules: !!map.source?.rules };
+            diag.paint = { art: map._lastPaint?.art, generic: map._lastPaint?.generic, cells: map._lastPaint?.cells, enabled: map.solverRoutes.enabled };
+            tc.log(`[${label}] DIAG ${JSON.stringify(diag)}`, 'error');
+        }
+        tc.log(`[${label}] Region Map route cells: ${JSON.stringify(mapKeys)}`);
+        tc.assertEqual(`[${label}] the Region Map draws routes on exactly the solved rooms' cells`, JSON.stringify(want), JSON.stringify(mapKeys));
+        tc.assertEqual(`[${label}] every Region Map route cell's level is a solved level`, true,
+            mapKeys.length > 0 && mapKeys.every((k) => solvedLevels.has(levelOfCell(map.model, k))));
+        tc.reportCondition(`[${label}] the Region Map drew them`, !!mapDrew);
+
+        // ── the Region Graph: hidden during the walks, it draws them on its show ──
+        if (look) {
+            const deferred = look.solverRoutes.stats.deferred;
+            tc.log(`[${label}] Region Graph consumer: ${JSON.stringify(look.solverRoutes.stats)}`);
+            const graphHiddenNow = look.solverRoutes.stats.deferred > 0 && !look.ui.isPanelVisible();
+            if (graphHiddenNow) tc.assertEqual(`[${label}] the hidden Region Graph asked no paint for the routes (deferred ${deferred})`, true, deferred > 0);
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'regionGraphPanel' }, 'tests');
+            const graphDrew = await tc.pollForValue(() => (look.stats.routes >= solvedLevels.size ? { ...look.stats } : null),
+                `[${label}] the Region Graph draws the routes on show`, 20000, 100);
+            const gKeys = [...(look.stats.routeKeys ?? [])];
+            tc.log(`[${label}] Region Graph route cells: ${JSON.stringify(gKeys)}`);
+            tc.reportCondition(`[${label}] the Region Graph (merged, map look) draws a route on each solved room (${look.stats.routes})`, !!graphDrew);
+            tc.assertEqual(`[${label}] every Region Graph route cell's level is a solved level`, true,
+                gKeys.length > 0 && gKeys.every((k) => solvedLevels.has(levelOfCell(look.model, k))));
+            // toggle OFF on the graph: no route drawn, its want released
+            await settingsManager.updateSetting(SOLVER_ROUTES_GRAPH_KEY, false, { persist: false });
+            const gOff = await tc.pollForCondition(() => !look.solverRoutes.enabled && look.stats.routes === 0,
+                `[${label}] Region Graph toggle off: no route drawn`, 10000, 100);
+            tc.reportCondition(`[${label}] the Region Graph toggle OFF draws none and releases its want`, !!gOff && !solveRoutes.owners.includes('regionGraph:mapLook'));
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+        }
+        // toggle OFF on the map: none drawn; no panel wants the routes → the tap is closed (0 listeners of its own)
+        await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, false, { persist: false });
+        const mOff = await tc.pollForCondition(() => !map.solverRoutes.enabled && map.getDebugState?.()?.lastPaint?.routes === 0,
+            `[${label}] Region Map toggle off: no route drawn`, 10000, 100);
+        tc.reportCondition(`[${label}] the Region Map toggle OFF draws none`, !!mOff);
+        tc.assertEqual(`[${label}] both toggles off: no want, the tap closed`, '0/false', `${solveRoutes.wants}/${solveRoutes.isOpen}`);
+    } finally {
+        try { tc.eventBus.unsubscribe(ROUTES_UPDATED_EVENT, onRoutes, 'tests'); } catch { /* best effort */ }
+        try { rt?.playback.reset(); } catch { /* best effort */ }
+        if (granted) { try { await tc.stateManager.removeItemFromInventory('Progressive Sword', 1); } catch { /* best effort */ } }
+        try { await mapPanel?.close(); } catch { /* best effort */ }
+        for (const k of keys) {
+            const fallback = k === RUNTIME_KEY ? 'auto' : k === DISCOVERY_MODE_KEY ? false : true;
+            try { await settingsManager.updateSetting(k, previous[k] ?? fallback, { persist: false }); } catch { /* best effort */ }
+        }
+    }
+    return tc.getOverallResult();
+};
+
+// ⛓ The playthrough row is REGISTERED in testCases/solverRouteTilesTests.js (last in discovery): see there.
+
+registerTest({
+    id: 'seedling-js-solver-routes-on-tiles-generated',
+    name: 'Seedling JS solver: the solver\'s routes on the tiles of a GENERATED Seedling world (seedling_generated_room)',
+    description: 'As the playthrough row, on seedling_generated_room (embedded records, not the atlas): each generated '
+        + 'room\'s route is on its own level and drawn on its own cell only.',
+    testFunction: solverRoutesOnTiles({ presetPath: PRESET_PATH, rooms: GENERATED_ROUTE_ROOMS, label: 'generated' }),
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
+ * ⛓ SOLVER ROUTES — the WASM runtime (js-28's condition c): the wasm engine's solve service is the same worker service
+ * (`createWorkerSolveService`), so its progress notes feed the same store and its rooms draw too. The engine builds its
+ * service LAZILY at its first solve, and a listener made mid-solve hears only the next one: the first walk (the chest)
+ * may leave no route; the second (the house door, same room) must. seedling_atlas_location, the Region Map shown.
+ */
+async function seedlingWasmSolverRoutesOnTiles(tc) {
+    let previousMap;
+    try { previousMap = await settingsManager.getSetting(SOLVER_ROUTES_MAP_KEY); } catch { previousMap = undefined; }
+    let mapPanel = null;
+    try {
+        await withRuntimeRestored(tc, async () => {
+            await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, true, { persist: false });
+            const up = await atlasPresetOn(tc, 'wasm', ATLAS_LOCATION_PATH, HOUSE_REGION);
+            if (!up) return;
+            mapPanel = await regionMapPanel(tc);
+            const map = mapPanel.map;
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' }, 'tests');
+            tc.assertEqual('[wasm] the Region Map wants the routes', true, solveRoutes.owners.includes('regionMap'));
+            const rules = await (await fetch(new URL(ATLAS_LOCATION_PATH, document.baseURI).href)).json();
+            const level = rules.preset_sidecars['1'][HOUSE_REGION].playable_payload.level;
+            const botPanel = await tc.pollForValue(() => getBotPanel(), 'playback bot panel instance', 5000, 100);
+            const bot = botPanel?.getBot?.() ?? null;
+            tc.reportCondition('[wasm] the playback bot is mounted', !!bot);
+            if (!bot) return;
+            const walk = async (goal, what) => {
+                const before = JSON.stringify(solveRoutes.store.levels());
+                bot._publishWalkTo(goal);
+                const done = await tc.pollForCondition(() => !!solveRoutes.store.finalFor(level) || readCurrentRegion() !== HOUSE_REGION,
+                    `[wasm] ${what}: settled`, 60000, 200);
+                tc.log(`[wasm] ${what}: services ${getSeedlingSolveServices().length}, tap subscribed ${solveRoutes.subscribed}, `
+                    + `store ${before} → ${JSON.stringify(solveRoutes.store.levels())}`);
+                return done;
+            };
+            await walk({ kind: 'location', name: CHEST_LOCATION }, 'the chest');
+            await tc.pollForCondition(() => solveRoutes.subscribed > 0, '[wasm] the tap listens to the wasm engine\'s service', 5000, 100);
+            if (!solveRoutes.store.finalFor(level)) await walk({ kind: 'exit', name: HOUSE_EXIT }, 'the house door');
+            tc.assertEqual('[wasm] the tap listens to the wasm engine\'s solve service', true, solveRoutes.subscribed > 0);
+            tc.assertEqual(`[wasm] a FINAL route on the house's level (${level}) from the wasm engine's solve`, level,
+                solveRoutes.store.finalFor(level)?.level ?? null);
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'regionMapPanel' }, 'tests');
+            map.fitAll?.();
+            const drew = await tc.pollForCondition(() => (map._lastPaint?.routeKeys ?? []).length > 0,
+                '[wasm] the Region Map draws the route', 10000, 100);
+            const keys = map._lastPaint?.routeKeys ?? [];
+            tc.log(`[wasm] Region Map route cells: ${JSON.stringify(keys)}`);
+            tc.reportCondition('[wasm] the Region Map draws the wasm solve\'s route', !!drew);
+            tc.assertEqual('[wasm] … on the house\'s level only', true,
+                keys.length > 0 && keys.every((k) => levelOfCell(map.model, k) === level));
+        });
+    } finally {
+        try { await mapPanel?.close(); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(SOLVER_ROUTES_MAP_KEY, previousMap ?? true, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+
+
+// ── ⛓ SOLVE AHEAD (slice seedling-solve-ahead) ────────────────────────────────────────────────────────────────────────
+//
+// ⚖ the user 2026-11-30T02:26:21.441Z (item 5); picks 2026-12-01 ("A: chain, use if exact", "Whole path", "JS and wasm
+// together"; option 2 for the wasm seed). The rows read the chain only through what it PUBLISHES (`seedlingSolve:ahead`
+// on the bus: an unregistered publish would be dropped, so the row is also the registration's witness) and the
+// runtime's own counters, and they report the ADOPT RATE (adopted / hops the chain solved) with every mismatch field.
+
+/**
+ * @param {'js'|'wasm'} runtime
+ * @param {{forceMismatch: boolean}} o  true: a Progressive Sword is delivered once the chain holds an ahead plan
+ */
+function seedlingSolveAheadRow(runtime, { forceMismatch }) {
+    return async (tc) => {
+        const tag = `[${runtime}${forceMismatch ? ' mismatch' : ''}]`;
+        const events = [];
+        const onAhead = (e) => events.push(e);
+        const plans = [];
+        const onPlan = (plan) => plans.push(plan);
+        let previousSolver = true;
+        let granted = false;
+        let sessionPoll = null;
+        const sessions = [];
+        try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
+        try {
+            await withRuntimeRestored(tc, async () => {
+                await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+                tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+                const botPanel = await tc.pollForValue(() => getBotPanel(), `${tag} playback bot panel instance`, 5000, 100);
+                const bot = botPanel?.getBot?.() ?? null;
+                tc.reportCondition(`${tag} the playback bot is mounted`, !!bot);
+                if (!bot) return;
+                bot.reset?.();
+                const up = await atlasPresetOn(tc, runtime, ATLAS_PATH, OVERWORLD);
+                if (!up) return;
+                const sphere = await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0,
+                    `${tag} the preset's embedded sphere log (the chest) is loaded`, 10000, 200);
+                tc.reportCondition(`${tag} the sphere log is loaded`, !!sphere);
+                if (!sphere) return;
+                tc.eventBus.subscribe(SOLVE_AHEAD_EVENT, onAhead, 'tests');
+                tc.eventBus.subscribe('playbackBot:planUpdated', onPlan, 'tests');
+                // ⛓ PLAYED (JS) — every session the page runs, held (a replaced session keeps its final keys): what a room
+                // whose plan was adopted actually PLAYED, compared below to the adopted plan's keys.
+                if (runtime === 'js') {
+                    sessionPoll = setInterval(() => {
+                        const s = up.rt?.session ?? null;
+                        if (s && !sessions.includes(s)) sessions.push(s);
+                    }, 20);
+                }
+                const wasmChain = () => getSeedlingWasmAheadChains().find((c) => c.api.stats.routes > 0) ?? null;
+                const chainApi = () => (runtime === 'js' ? up.rt?.solveAhead : wasmChain()?.api) ?? null;
+                const chainDiag = () => {
+                    const a = chainApi();
+                    const es = runtime === 'wasm' ? wasmChain()?.engineStats : null;
+                    return (a ? `chain ${a.state} goals ${a.goals.length} stop ${a.stopReason ?? '-'} stats ${JSON.stringify(a.stats)}` : 'no chain api')
+                        + (es ? `; engine arrivalClock ${JSON.stringify(es.arrivalClock)}; latchWaits ${JSON.stringify(es.latchWaits)}; adoptClock ${JSON.stringify(es.adoptClock)}` : '');
+                };
+                // ── into the dungeon: two doors, walked as manual exits (no plan: nothing is solved ahead yet) ──
+                for (const [exit, to] of [[`${OVERWORLD} -> ${OWLS_NEST}`, OWLS_NEST], [`${OWLS_NEST} -> ${DUNGEON}`, DUNGEON]]) {
+                    bot._publishWalkTo({ kind: 'exit', name: exit });
+                    const there = await tc.pollForCondition(() => readCurrentRegion() === to, `${tag} walked into ${to}`, 60000, 200);
+                    tc.reportCondition(`${tag} walked into ${to}`, !!there);
+                    if (!there) return;
+                }
+                const routesBefore = events.filter((e) => e.type === 'route').length;
+                // ── the sphere queue: the chest, three doors away ──
+                bot.refresh?.();
+                await bot.play();
+                const routed = await tc.pollForValue(() => events.slice().reverse().find((e) => e.type === 'route' && e.hops >= 2) ?? null,
+                    `${tag} the ahead chain took the bot's route`, 20000, 100);
+                tc.log(`${tag} the bot's plan: ${JSON.stringify(bot.getPlan?.()?.path?.map((p) => p.exitUsed ?? p.locationName) ?? null)}; `
+                    + `chain route ${JSON.stringify(routed)} (routes before ${routesBefore}); plans seen ${plans.length}: `
+                    + `${JSON.stringify(plans.map((p) => (p?.path ?? []).map((h) => h.exitUsed ?? h.locationName ?? h.type)))}; ${chainDiag()}`);
+                tc.reportCondition(`${tag} the ahead chain took the bot's whole route (≥ 2 rooms ahead)`, !!routed);
+                if (forceMismatch) {
+                    // an AP delivery the prediction cannot know, the moment the chain starts its first ahead solve (the
+                    // player is still in the room before it)
+                    const ready = await tc.pollForCondition(() => events.some((e) => e.type === 'solving'),
+                        `${tag} the chain is solving ahead`, 60000, 20);
+                    tc.reportCondition(`${tag} the chain is solving ahead before the delivery`, !!ready);
+                    await tc.stateManager.addItemToInventory('Progressive Sword', 1);
+                    granted = true;
+                    await tc.stateManager.pingWorker('after-item-grant', 5000);
+                }
+                const chest = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(CHEST_LOCATION) || errorStatuses(bot).length > 0,
+                    `${tag} the bot walked to the house and checked "${CHEST_LOCATION}"`, 120000, 250);
+                tc.assertEqual(`${tag} the chest was checked`, true, !!chest && snapshotFacts(tc).checked.has(CHEST_LOCATION));
+                tc.assertEqual(`${tag} no error: status`, '[]', JSON.stringify(errorStatuses(bot)));
+                const adopted = events.filter((e) => e.type === 'adopted');
+                const mismatched = events.filter((e) => e.type === 'mismatch');
+                const solved = events.filter((e) => e.type === 'solving').length;
+                const fields = {};
+                for (const m of mismatched) for (const f of m.fields ?? []) fields[f] = (fields[f] ?? 0) + 1;
+                tc.log(`${tag} ADOPT RATE ${adopted.length}/${adopted.length + mismatched.length} arrivals with an ahead plan `
+                    + `(${solved} ahead solve(s)); adopted levels ${JSON.stringify(adopted.map((e) => `${e.level}${e.inFlight ? '(in flight)' : ''}${e.seedIgnored ? '(seed skipped)' : ''}`))}; `
+                    + `mismatch fields ${JSON.stringify(fields)}; events ${JSON.stringify(events.map((e) => (e.why ? `${e.type}(${e.why})` : e.fields ? `${e.type}@${e.level}[${e.fields.join(',')}]${e.values ? JSON.stringify(e.values) : ''}` : e.level !== undefined ? `${e.type}@${e.level}` : e.type)))}; ${chainDiag()}`);
+                if (forceMismatch) {
+                    tc.assertEqual(`${tag} the delivery made an arrival MISMATCH its prediction (seedlingSolve:ahead mismatch, fields named)`,
+                        true, mismatched.length > 0 && mismatched.every((m) => Array.isArray(m.fields) && m.fields.length > 0));
+                } else {
+                    tc.assertEqual(`${tag} an arrival ADOPTED its pre-solved plan (seedlingSolve:ahead adopted)`, true, adopted.length > 0);
+                }
+                if (runtime === 'js') {
+                    // the page's own boots and crossings (a crossing the HOST re-boots is an arrival, not a continuation)
+                    tc.log(`${tag} the page's boots and crossings: ${JSON.stringify((up.rt.events ?? [])
+                        .filter((e) => e.type === 'boot' || e.type === 'transition')
+                        .map((e) => (e.type === 'boot' ? `t${e.t} boot L${e.level} — ${e.why}` : `t${e.t} cross ${e.from}→${e.to}`)))}; `
+                        + `solver ${JSON.stringify(up.rt.playback.solverStats ?? null)?.slice(0, 600)}; solver events `
+                        + `${JSON.stringify((up.rt.events ?? []).filter((e) => e.type === 'solver').map((e) => `t${e.t} ${e.solver}`))}`);
+                    assertNoDeathNoHalt(tc, runtime, up.rt);
+                    // ⛓ PLAYED — each adopted room: its session (booted at that level after the adopt) played the adopted
+                    // plan's keys, and no stale refutation fell inside it (an adopt the host's re-boot refuted is no adopt).
+                    const rtEvents = up.rt.events ?? [];
+                    const refutedAt = rtEvents.filter((e) => e.type === 'solver' && e.solver === 'refuted').map((e) => e.t);
+                    // each adopted room ↔ a session booted at its level (a route may visit a level twice) whose keys ARE the plan:
+                    // after the room's solve wait (empty ticks: an in-flight adopt waits a few), key for key, to the plan's end
+                    // or the session's (the row stops at the chest; the live session may end in the chest's ceremony hold, held
+                    // ticks with no keys)
+                    const used = new Set();
+                    const keysOf = (x) => (x.perTick ?? []).map((h) => [...h].sort().join('+'));
+                    const matchAt = (keys, plan, live) => {
+                        for (let o = 0; o <= Math.min(keys.length - 1, 30); o += 1) {
+                            if (!keys.slice(0, o).every((k) => k === '')) break;
+                            const n = Math.min(plan.length, keys.length - o);
+                            let t = 0;
+                            while (t < n && keys[o + t] === plan[t]) t += 1;
+                            if (t === n && n > 0) return { offset: o, matched: n, heldTail: 0 };
+                            if (live && t > 0 && keys.slice(o + t).every((k) => k === '')) return { offset: o, matched: t, heldTail: keys.length - o - t };
+                        }
+                        return null;
+                    };
+                    const played = adopted.map((a) => {
+                        // the adopted plan's keys: on the adopt event, or (adopted in flight) on its entry's `ready` after it
+                        const ready = events.slice(events.indexOf(a)).find((e) => e.type === 'ready' && e.level === a.level) ?? null;
+                        const plan = a.keys ?? ready?.keys ?? null;
+                        const atLevel = sessions.filter((x) => !used.has(x) && x.staging?.boot?.level === a.level);
+                        for (const x of atLevel) {
+                            const m = plan ? matchAt(keysOf(x), plan, x === up.rt.session) : null;
+                            if (m) { used.add(x); return { level: a.level, planTicks: plan.length, playedTicks: x.perTick.length, ...m, sessionT: x.staging?.seam?.time ?? null }; }
+                        }
+                        return { level: a.level, planTicks: plan?.length ?? null, offset: -1, matched: 0, sessionsAtLevel: atLevel.length,
+                            played: atLevel.map((x) => keysOf(x).slice(0, 6)), plan: plan?.slice(0, 6) ?? null };
+                    });
+                    const transitions = rtEvents.filter((e) => e.type === 'transition').map((e) => e.t);
+                    const boots = rtEvents.filter((e) => e.type === 'boot');
+                    const stale = adopted.map((a) => {
+                        // the room's boot at that level, the latest one before the next crossing out of it
+                        const b = boots.filter((x) => x.level === a.level).at(-1);
+                        const end = transitions.find((t) => b && t > b.t) ?? Infinity;
+                        return b ? refutedAt.filter((t) => t >= b.t && t <= end).length : null;
+                    });
+                    const ok = played.filter((p, i) => p.offset >= 0 && p.matched > 0 && stale[i] === 0);
+                    tc.log(`${tag} PLAYED-ADOPT RATE ${ok.length}/${adopted.length} adopted (${adopted.length + mismatched.length} arrivals with an ahead plan); `
+                        + `per room ${JSON.stringify(played.map((p, i) => ({ ...p, staleRefutations: stale[i] })))}; sessions held ${sessions.length}`);
+                    if (!forceMismatch) {
+                        tc.assertEqual(`${tag} every adopted room PLAYED its adopted plan (keys equal, no stale refutation)`,
+                            adopted.length, ok.length);
+                    }
+                }
+            });
+        } finally {
+            if (sessionPoll) clearInterval(sessionPoll);
+            try { tc.eventBus.unsubscribe(SOLVE_AHEAD_EVENT, onAhead, 'tests'); } catch { /* best effort */ }
+            try { tc.eventBus.unsubscribe('playbackBot:planUpdated', onPlan, 'tests'); } catch { /* best effort */ }
+            if (granted) { try { await tc.stateManager.removeItemFromInventory('Progressive Sword', 1); } catch { /* best effort */ } }
+            try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
+        }
+        return tc.getOverallResult();
+    };
 }

@@ -81,14 +81,13 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_39__r25c9 → level_39__r0c9 | L39 flag 8: wandlock@144,592 cleared',
             'level_39__r25c9 → level_39__r2c11 | L39 flag 8: wandlock@144,592 cleared',
             'level_57 @ Level 057 - Tentacled Beast | Progressive Swim',
-            'level_63__r5c14 @ Level 063 - Chest (from level_63__r6c9) | Ghost Spear',
-            'level_63__r5c14 @ Level 063 - Chest (from level_63__r6c9) | Progressive Swim',
-            'level_63__r5c14 @ Level 063 - Chest (from level_63__r6c9) | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
+            // ⛓ rules-ap-chest-solid: L63's chest cell is a one-sided crossing (no sub-region r5c14 any more), the chest is bound
+            //   in r6c15 beside its open side: its three rows are renamed, the three r6c9 → r5c14 rows go (16 -> 13).
+            'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | Ghost Spear',
+            'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | Progressive Swim',
+            'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
             'level_63__r6c9 → level_63__r10c2 | Progressive Swim',
             'level_63__r6c9 → level_63__r10c2 | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
-            'level_63__r6c9 → level_63__r5c14 | Ghost Spear',
-            'level_63__r6c9 → level_63__r5c14 | Progressive Swim',
-            'level_63__r6c9 → level_63__r5c14 | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
             'level_63__r6c9 → level_63__r6c15 | Ghost Spear',
             'level_63__r6c9 → level_63__r6c15 | Progressive Swim',
             'level_63__r6c9 → level_63__r6c15 | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
@@ -167,6 +166,16 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_24 → level_12__r40c4 (landing 3,8) | 2/4',
             'level_24 → level_23 (landing 3,8) | 2/4',
             'level_24 @ L24 flag 0: burnabletree@32,128 cleared (landing 6,5) | 1/4 [own event]',
+            // ⛓ rules-ap-chest-solid: L38 splits at its one-sided chest; its upper half r0c9 has no fresh arrival of its own (it is
+            // entered from r8c9 through the opened chest), so its rows are priced from L39's landing (9,1), whose unadmitted points
+            // are skipped by name: the press (and its [own event]) and the door into L39's pocket. 100 → 103.
+            // ⛓ and the LATCH: L25's chest event is priced from r7c6's L28 landing (6,7); its own event's points are skipped
+            // [own event], as L24's tree. L38's chest event joins r0c9's item axis (4/8 -> 8/16). 103 -> 104.
+            // ⛓ rules-remerge-chest (onto main e2403ea6b4): 8/16 -> 16/32, main's rules-l25-wand-arm puts the Wand on L25's item axis.
+            'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (landing 6,7) | 16/32 [own event]',
+            'level_38__r0c9 @ L39 flag 8: wandlock@144,592 cleared (landing 9,1) | 8/16',
+            'level_38__r0c9 @ L39 flag 8: wandlock@144,592 cleared (landing 9,1) | 8/16 [own event]',
+            'level_38__r0c9 → level_39__r25c9 (landing 9,1) | 8/16',
             // ⛓ tile-lay-l40-latches: L40's two r0c53 presses, priced from r0c53's second landing (53,1): the points holding
             // the press's own event are skipped [own event] (as L24's tree). L40 flag 12's press stands in r48c54, which no AP
             // exit lands in (walked in from another member), so it has no landing row. 102 → 104.
@@ -220,7 +229,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             //   L71 r0c6's two doors now land in level_75__r13c3 and level_72__r11c6 (the same landing, points and universe).
             'level_71__r0c6 → level_75__r13c3 (landing 18,16) | 24/48',
             'level_71__r0c6 → level_80__r0c2 (landing 18,16) | 24/48',
-            'level_71__r0c6 → level_72__r11c6 (landing 18,16) | 24/48',
+            // ⛓ rules-k-exempt-fix: RENAMED only — K charges the step off L72's L71 landing, so it is its own member r16c0.
+            'level_71__r0c6 → level_72__r16c0 (landing 18,16) | 24/48',
             'level_82 @ Level 082 - King of Fire (landing 9,1) | 5/8',
             'level_82 → level_96 (landing 9,1) | 5/8',
             'level_83 → level_12__r42c28 (landing 2,3) | 20/64',

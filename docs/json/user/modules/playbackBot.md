@@ -46,6 +46,8 @@ Pick a region, type a cell's **x** and **y**, and press **Go**: the bot walks th
 - **Target:** the location the bot is heading for (— when it has none).
 - The **status line** says what the bot is doing now; the log below it keeps every status in order, so you can scroll back to see what happened.
 
+**The planned path.** While it walks toward a goal, the bot holds its plan: the hops still to take, then the goal (a location to check, or an exit to take). The plan shrinks as each hop lands, is replaced whenever the bot chooses again, and is cleared on Stop, Reset or a new world. The [Region Graph](regionGraph.md) draws it in magenta (its **Show the Playback Bot's planned path** checkbox, on by default). The **Discovery: only what it has found** source plans from only what the bot has found, so an exit it has not taken shows as `→ ???`. The **Sphere log, in order** source shows the route it has already chosen to its next location; this is only a display and changes nothing it does. **Any reachable location (timer)** and Manual walk-to have no plan. In Loop mode the bot's walk is the Loops queue, which the graph already draws in purple.
+
 If the bot cannot do something, the status says so — for example *blocked: the check of "…" did not land*, or *error: no path from …* when the next location cannot be reached.
 
 While connected to a server, a check counts once the server confirms it (its echo marks the location checked here a moment after the send), so the status can read *waiting for the server to confirm the check of "…"* for that moment. A check the client refused as out of logic still reads *did not land*.

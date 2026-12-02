@@ -446,7 +446,9 @@ export function createSolveProgressFeed({ getServices, onNote, tick = () => {}, 
         for (const svc of want) {
             if (subs.has(svc)) continue;
             const tag = tagOf(svc);
-            subs.set(svc, svc.subscribeProgress((note) => onNote({ ...note, service: tag }), { intervalMs }));
+            // ⛓ SOLVE AHEAD — an ahead chain's service (`isAhead`) tags its notes, so a store keeps its routes apart
+            const ahead = svc.isAhead === true ? { ahead: true } : {};
+            subs.set(svc, svc.subscribeProgress((note) => onNote({ ...note, service: tag, ...ahead }), { intervalMs }));
         }
     }
 

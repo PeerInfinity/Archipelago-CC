@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "sources": { "ledge1": { "type": "authored", "by": "content sets LEDGE-1's proof pins" } },
+    "default": "ledge1"
+  },
+  "concepts": {
+    "tilt:terrain/ledge": { "kind": "terrain", "name": "Ledge", "base": "marker", "presents": "tilt:terrain/ledge" },
+    "tilt:terrain/chute": { "kind": "terrain", "name": "Chute", "base": "marker", "presents": "tilt:terrain/chute" }
+  }
+}

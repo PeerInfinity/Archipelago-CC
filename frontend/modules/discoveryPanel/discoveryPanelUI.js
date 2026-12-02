@@ -5,6 +5,9 @@ import settingsManager from '../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { debounce } from '../commonUI/index.js';
+import {
+  getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 
 // Helper function for logging
 function log(level, message, ...data) {
@@ -358,6 +361,11 @@ export class DiscoveryPanelUI {
     this.unsubscribeHandles.push(
       this.eventBus.subscribe('stateManager:rulesLoaded', rulesLoadedHandler)
     );
+
+    // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3): redraw now.
+    for (const event of RULES_PENDING_EVENTS) {
+      this.unsubscribeHandles.push(this.eventBus.subscribe(event, () => this.updateDataDisplay()));
+    }
   }
 
   buildUI() {
@@ -680,6 +688,16 @@ export class DiscoveryPanelUI {
 
   updateDataDisplay() {
     if (!this.isInitialized) return;
+
+    // While this slot's rules are pending (sdc-waiting-screen-3) the discovered regions/locations/exits are the
+    // LOADED rules', not this slot's: the three lists are hidden under the notice; the settings stay.
+    const host = this.debugContainer;
+    const sections = [this.regionSection, this.locationSection, this.exitSection];
+    if (host && getSlotRulesPending()) {
+      showRulesPendingNotice(host, { hide: sections });
+      return;
+    }
+    if (host) clearRulesPendingNotice(host);
 
     this.updateRegionsDisplay();
     this.updateLocationsDisplay();

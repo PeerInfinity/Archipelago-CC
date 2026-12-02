@@ -6,6 +6,7 @@
  */
 import { drawMazeTile, mazeTileKind } from './mazeTileArt.js';
 import { tileKindsList } from './mazeSerializer.js';
+import { kindTurningOf } from './mazeTileKinds.js';
 
 /**
  * ⛓ THE PAINTER — every placed kind of `world`, through TILE-1's chain with TILE-2's lookup:
@@ -14,6 +15,8 @@ import { tileKindsList } from './mazeSerializer.js';
  * so a world with no placed kind draws NOTHING here and every view's op log is unchanged. Skipped like a thing: under
  * the fog until seen, and on the player's cell. `view`: `{ tilePx, playerPos, fogEnabled, isTileVisible, tileArt,
  * tileKinds, offX?, offY? }`. Returns `[{ x, y, kind, as }]`, `as` the chain's step.
+ * ⛓ LEDGE-1 — a one-way kind's art is turned by the cell's baked turn (`placedTurn`): one change for the panel, the lab
+ * and the Region Map (`mazeCompositeMap`). Turn 0 adds no op.
  */
 export function drawMazeTileKinds(ctx, world, view) {
     const list = tileKindsList(world);
@@ -21,12 +24,22 @@ export function drawMazeTileKinds(ctx, world, view) {
     const px = view.tilePx;
     const declared = view.tileKinds ?? view.tileArt?.tileKinds ?? null;
     const out = [];
-    for (const { x, y, kind } of list) {
+    for (const { x, y, kind, dirs } of list) {
         if (view.fogEnabled && !view.isTileVisible(x, y)) continue;
         if (view.playerPos && view.playerPos.x === x && view.playerPos.y === y) continue;
         const as = drawMazeTile(ctx, view.tileArt ?? null, kind, (view.offX ?? 0) + x * px, (view.offY ?? 0) + y * px, px,
-            mazeTileKind(kind, { tileKinds: declared }));
+            { ...mazeTileKind(kind, { tileKinds: declared }), turn: placedTurn(declared, kind, dirs) });
         out.push({ x, y, kind, as });
     }
     return out;
+}
+
+/**
+ * ⛓ LEDGE-1 — the quarter turns (0–3) the cell's baked `dirs` is from its kind's declared `dirs`: the ANGLE of the
+ * allowed turning that equals it (`kindTurningOf`), never its index among the turnings. A kind with no `rotate`, a
+ * baked set that is no allowed turning (drift, reported by `placedTileKindDrift`), or no declaration: 0.
+ */
+export function placedTurn(declared, kind, dirs) {
+    if (!dirs || !declared || !Object.prototype.hasOwnProperty.call(declared, kind)) return 0;
+    return kindTurningOf(declared[kind], dirs)?.turn ?? 0;
 }

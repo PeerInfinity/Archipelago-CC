@@ -31,6 +31,8 @@ The raw rules come from `stateManager/index.js` `getLastRawJsonData()`, since th
 
 A custom world's atlas comes from `procgenCore/atlasCache.js` (`hookCtxFor`). Two host doors put one there before the rules load: the Presets panel's bundle (its `region-atlas` member) and a lab page's *Open in APWorld Editor* (the atlas the page hands over beside the rules, filed by `procgenLabPanel`). The in-app row for the second door is `region-map-lab-apworld-door-seedling-set` (`tests/testCases/labApworldDoorTests.js`).
 
+When the cache MISSES, `hookCtxFor` falls back to the atlas the rules carry themselves (`region_atlas[p].atlas_document`, written by the Seedling lab since SC1), through `procgenCore/carriedAtlas.js` `carriedAtlasOf` (the slot's `atlas_id` and the document's recomputed stamp must both match; otherwise `{}`). The cache always wins over the rules' copy, the fallback never writes into the cache, and nothing is memoized. `atlasFallbackWhy(rules, player)` says which answer a call got (`cache`, or `carriedAtlasOf`'s `why`). The Region Graph's map look (`regionGraph/mapLookLayer.js`) calls the same `hookCtxFor`, so it gets the fallback too. Rows: `procgenCore/atlasCache.test.js`, `regionMap/regionMapAtlasCache.test.js`, `regionGraph/mapLookCarriedAtlas.test.js`, and the in-app row `region-map-lab-rules-alone-seedling-set` (`tests/testCases/labSelfContainedTests.js`).
+
 ## Painting
 
 - **Only the visible cells are drawn.** `visibleFrames` culls against `viewRect(camera)`.

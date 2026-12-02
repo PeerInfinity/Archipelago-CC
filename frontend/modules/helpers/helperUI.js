@@ -6,6 +6,9 @@ import { debounce } from '../commonUI/index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { DEFAULT_PLAYER_ID } from '../shared/playerIdUtils.js';
+import {
+  getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 
 function log(level, message, ...data) {
   if (window.logger) {
@@ -74,11 +77,15 @@ export class HelperUI {
     this.eventBus.subscribe('stateManager:ready', readyHandler);
     this.eventBus.subscribe('stateManager:snapshotUpdated', debouncedUpdate);
     this.eventBus.subscribe('stateManager:rulesLoaded', () => this.update());
+    // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).
+    const rulesPendingHandler = () => this.update();
+    for (const event of RULES_PENDING_EVENTS) this.eventBus.subscribe(event, rulesPendingHandler);
 
     // Store handlers for cleanup
     this.unsubscribeHandles.push(
       () => this.eventBus.unsubscribe('settings:changed', settingsHandler),
-      () => this.eventBus.unsubscribe('stateManager:snapshotUpdated', debouncedUpdate)
+      () => this.eventBus.unsubscribe('stateManager:snapshotUpdated', debouncedUpdate),
+      ...RULES_PENDING_EVENTS.map((event) => () => this.eventBus.unsubscribe(event, rulesPendingHandler))
     );
   }
 
@@ -260,6 +267,14 @@ export class HelperUI {
   }
 
   renderAllHelpers() {
+    // While this slot's rules are pending (sdc-waiting-screen-3) the helpers are the LOADED rules', evaluated against
+    // their state: the list is emptied and the controls hidden under the notice.
+    const controls = this.rootElement?.querySelector('.helper-controls');
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { empty: [this.helpersContainer], hide: [controls] });
+      return;
+    }
+    clearRulesPendingNotice(this.rootElement);
     const staticData = stateManager.getStaticData();
     const snapshot = stateManager.getLatestStateSnapshot();
 
