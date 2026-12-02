@@ -5,11 +5,22 @@ name: Multiclient — nightly full sweep
 # ⚖ Robert 2026-12-02 (slice sdc-multiclient-guard, "On push + nightly"): "A
 # nightly run of the full multiclient sweep on main that pushes nothing, as a
 # drift signal like the existing nightly manual-batch run." Every template
-# test-all-templates.py takes by default (its `main` exclude list, no WorldGen
-# templates) is GENERATED at seed 1 on the runner and then played by two pages
-# on one slot against a real MultiServer: client 1 checks every location,
-# client 2 must receive each from the server. Its on-push half is test-templates.yml's
-# `multiclient-adventure` job (Adventure seed 1 alone).
+# test-all-templates.py takes by default (its `main` exclude list) is played at
+# seed 1 by two pages on one slot against a real MultiServer: client 1 checks
+# every location, client 2 must receive each from the server. Its on-push half
+# is test-templates.yml's `multiclient-adventure` job (Adventure seed 1 alone).
+#
+# `--test-only`: it plays the COMMITTED presets (rules + .archipelago), so it
+# measures the client and the server against what main ships, not Generate.py
+# (generation drift is the spoiler tests' to catch). A game whose preset has
+# no committed .archipelago cannot be served; the summary lists it as SKIP,
+# not red (6 such on 2026-12-02: bomb rush cyberfunk, celeste open world,
+# lingo, secret of evermore, starcraft 2, super metroid).
+# `--exclude-pattern WorldGen`: the *_worldgen templates are generated copies of
+# original worlds that drive the same client path, and they are their own
+# roster in test-all-sequential.yml (template_type=worldgen); this is the
+# `original` roster, the one the committed scripts/output/multiclient/ results
+# grade.
 #
 # It is a SIGNAL only — NEVER landing evidence for any SHA, main's own next head
 # included (.github/workflows/README.md § Multiclient). A red is read by the
@@ -22,9 +33,10 @@ name: Multiclient — nightly full sweep
 # `contents: read`, and every result stays in the runner and its artifacts.
 #
 # Sharded like test-all-sequential.yml's leg (--every-nth / --skip-first), 4
-# ways: the last full CI sweep (2026-06-27, 76 games) spent ~38 min in
-# generation + test, Starcraft 2 alone ~6 min, so each shard has ~10 min of
-# work under a 90 min cap.
+# ways: the last full CI sweep (2026-06-27, 76 games) spent ~31 min in the
+# multiclient test itself (the slowest, Starcraft 2 ~6 min, has no committed
+# .archipelago and is skipped here), so each shard has ~8 min of test under
+# a 60 min cap. The measured per-shard wall-clock is in the README.
 
 on:
   schedule:
@@ -50,7 +62,7 @@ jobs:
   sweep:
     name: Multiclient sweep — shard ${{ matrix.split_num }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -133,7 +145,8 @@ jobs:
 
       # Its exit code is not the verdict (a game's red is in the results file);
       # the summary job grades the file. -p (post-processing) is off: it rewrites
-      # tracked docs, which nothing here would keep.
+      # tracked docs, which nothing here would keep. The template files are
+      # still generated above: test-all-templates.py walks Players/Templates.
       - name: Multiclient sweep (shard ${{ matrix.split_num }}/4)
         env:
           PYTHONUNBUFFERED: "1"
@@ -142,6 +155,7 @@ jobs:
           source .venv/bin/activate
           python scripts/test/test-all-templates.py \
             --multiclient \
+            --test-only \
             --exclude-pattern WorldGen \
             --every-nth 4 \
             --skip-first $(( SPLIT - 1 )) \
@@ -163,6 +177,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The presets decide SKIP vs FAIL (is the .archipelago committed?).
       - name: Checkout repository
         uses: actions/checkout@v6.0.2
 
@@ -186,7 +201,7 @@ jobs:
         run: |
           set +e
           node scripts/test/multiclient-sweep-summary.js --artifacts=nightly-artifacts --shards=4 \
-            --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" \
+            --root=. --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" \
             --out=multiclient-nightly-summary.json --md="$GITHUB_STEP_SUMMARY"
           echo "rc=$?" >> "$GITHUB_OUTPUT"
 
@@ -199,7 +214,7 @@ jobs:
           retention-days: 30
 
       # Last, so the artifact is up before the run reads red.
-      - name: Red if any game or shard is red
+      - name: Red if any game (not a SKIP) or shard is red
         if: ${{ steps.summary.outputs.rc != '0' }}
         run: |
           echo "::error::multiclient nightly RED — see the job summary / multiclient-nightly-summary.json"

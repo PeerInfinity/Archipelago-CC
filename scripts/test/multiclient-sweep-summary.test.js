@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { gradeGame, summarize, toMarkdown, shardFile } from './multiclient-sweep-summary.js';
+import { gradeGame, summarize, toMarkdown, shardFile, presetHasArchipelago } from './multiclient-sweep-summary.js';
 
 const ok = (n) => ({
     generation: { success: true, processing_time_seconds: 2 },
@@ -46,13 +46,55 @@ describe('gradeGame', () => {
         expect(g.reason).toMatch(/generation failed/);
     });
 
+    it('does not read --test-only\'s skipped generation as a failure', () => {
+        const r = ok(3);
+        r.generation = { success: false, note: 'Skipped in test-only mode' };
+        expect(gradeGame('A.yaml', r).verdict).toBe('PASS');
+    });
+
+    it('SKIPs a failed game whose preset has no committed .archipelago', () => {
+        const g = gradeGame('S.yaml', { generation: { success: false, note: 'Skipped in test-only mode' }, multiclient_test: { success: false, return_code: 1 } }, { hasPreset: false });
+        expect(g.verdict).toBe('SKIP');
+    });
+
     it('reds a failed run that carries no per-client verdict by its rc', () => {
         const g = gradeGame('X.yaml', { generation: { success: true }, multiclient_test: { success: false, return_code: 1 } });
         expect(g.reason).toBe('rc 1');
     });
 });
 
+describe('presetHasArchipelago', () => {
+    it('looks for an .archipelago in the game\'s seed dir', () => {
+        const d = path.join(dir, 'frontend', 'presets', 'g', 'AP_1');
+        mkdirSync(d, { recursive: true });
+        expect(presetHasArchipelago(dir, 'g', 'AP_1')).toBe(false);
+        writeFileSync(path.join(d, 'AP_1.archipelago'), '');
+        expect(presetHasArchipelago(dir, 'g', 'AP_1')).toBe(true);
+        expect(presetHasArchipelago(dir, 'h', 'AP_1')).toBe(false);
+    });
+});
+
 describe('summarize', () => {
+    it('keeps a SKIP out of the red and lists it', () => {
+        const lost = { generation: { success: false, note: 'Skipped in test-only mode' }, multiclient_test: { success: false, return_code: 1 }, world_info: { world_directory: 'sc2' }, seed_id: 'AP_1' };
+        const good = { ...ok(3), seed_id: 'AP_1' };
+        mkdirSync(path.join(dir, 'frontend', 'presets', 'g', 'AP_1'), { recursive: true });
+        writeFileSync(path.join(dir, 'frontend', 'presets', 'g', 'AP_1', 'AP_1.archipelago'), '');
+        writeShard(1, { 'A.yaml': good, 'SC2.yaml': lost });
+        const s = summarize(dir, 1, { root: dir });
+        expect(s.red).toBe(false);
+        expect(toMarkdown(s)).toMatch(/\*\*1\/1\*\* games passed; 1 skipped \(no committed \.archipelago\): sc2/);
+    });
+
+    it('still reds a failed game whose .archipelago IS committed', () => {
+        const bad = { ...ok(3), seed_id: 'AP_1' };
+        bad.multiclient_test = { ...bad.multiclient_test, success: false, client2_passed: false, client2_locations_received: 2 };
+        mkdirSync(path.join(dir, 'frontend', 'presets', 'g', 'AP_1'), { recursive: true });
+        writeFileSync(path.join(dir, 'frontend', 'presets', 'g', 'AP_1', 'AP_1.archipelago'), '');
+        writeShard(1, { 'A.yaml': bad, 'B.yaml': { ...ok(3), seed_id: 'AP_1' } });
+        expect(summarize(dir, 1, { root: dir }).red).toBe(true);
+    });
+
     it('is green when every shard reported and every game passed', () => {
         writeShard(1, { 'A.yaml': ok(3) });
         writeShard(2, { 'B.yaml': ok(4) });

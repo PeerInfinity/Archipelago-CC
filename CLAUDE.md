@@ -265,8 +265,8 @@ Exempt: anything a landing train dispatches; gate runs at a slice tip (`train_on
 must receive every check client 1 sends) runs in two places. (1) **Gate:** `test-templates.yml`
 job `multiclient-adventure`, Adventure seed 1 off the committed preset, on that workflow's
 triggers (so a TT dispatch at a slice tip runs it). (2) **Signal:** `test-multiclient-nightly.yml`
-(cron `23 11 * * *`), the full `test-all-templates.py --multiclient` sweep at `main` in 4
-shards, with a per-game job summary and a `multiclient-nightly-summary` artifact. It pushes
+(cron `23 11 * * *`), the full `test-all-templates.py --multiclient --test-only` sweep at `main` (the
+committed presets) in 4 shards, with a per-game job summary and a `multiclient-nightly-summary` artifact. It pushes
 nothing and is never landing evidence. ⛔ `test-all-sequential.yml`'s multiclient leg
 tests `origin/main` (it force-syncs `test-results-original`), never the dispatched branch.
 Detail: `.github/workflows/README.md` § *Multiclient*.
