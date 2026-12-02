@@ -10,6 +10,7 @@
 - `frontend/modules/editorCodeMirror6/codeMirror6UI.js` - Editor UI component
 - `frontend/modules/editorCodeMirror6/codemirror6Imports.js` - CodeMirror library imports
 - `frontend/modules/editorCodeMirror6/shownRenderGate.js` - Renders only while the panel is shown (see Performance)
+- `frontend/modules/editorCodeMirror6/embeddedDocumentFolds.js` - Finds a rules text's embedded documents and decides which to fold (see CodeMirror Features)
 
 ## Responsibilities
 
@@ -50,6 +51,17 @@ This module does not register public functions. It is a UI panel component.
 - **Syntax Highlighting:** JSON language support with color coding
 - **Line Numbers:** Numbered lines with active line highlighting
 - **Code Folding:** Fold gutter with collapse/expand all buttons
+- **Embedded documents start folded.** A rules.json that carries its own documents (`region_atlas[<player>]`'s
+  `level_set_document` and `atlas_document`, most of a ~6 MB lab rules text) opens with those values folded; a click on
+  the placeholder opens one. The ranges come from one linear scan of the TEXT (`findEmbeddedDocumentRanges`): CodeMirror
+  folds from its syntax tree, which it parses only ~100 KB past the viewport, so `foldCode` cannot reach a 5 MB value.
+  The panel folds with `foldEffect` and reads the user's folds with `foldedRanges` (both re-exported from the bundle
+  for this). New content (a load, or another source) folds every document. The same content again (same source and
+  text), and the reload of the panel's own Apply (load source `editorApply`), keep the user's folds, so an unfold
+  survives. Folding is view-only: the text, Apply and `getContent()` are unchanged. A text without these keys (every
+  preset) folds nothing. The fold is made inside the render the shown-gate allows, so a hidden panel folds nothing.
+  Pinned by `embeddedDocumentFolds.test.js`, `editorFoldDocuments.test.js` and the in-app row
+  `seedling-js-runtime-lab-editor-folds-documents`.
 - **Bracket Matching:** Highlights matching brackets
 - **Search:** Built-in search with keyboard shortcuts
 - **History:** Undo/redo support

@@ -211,6 +211,7 @@ import './modules/tests/testCases/labApworldDoorTests.js';
 import './modules/tests/testCases/labLibraryPlayTests.js';
 import './modules/tests/testCases/labSetsListTests.js';
 import './modules/tests/testCases/labSelfContainedTests.js';
+import './modules/tests/testCases/labEditorFoldTests.js';
 import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported

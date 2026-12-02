@@ -22,6 +22,9 @@
   READ — `getContent()`, or a change callback reading `content.text` — at most once per load. A callback that does
   not read `text` (a hidden panel) costs no stringify; `setContent` / `updateCurrentContent` supersede a pending text;
   `isTextPending(key)` says whether it is still pending.
+- **Load source:** the rules source records which load made its rules (`rawJsonDataLoaded`'s `source`) and
+  `getContent()` returns it as `loadedFrom`; the CodeMirror panel uses it to tell its own Apply's reload
+  (`editorApply`) from a new load.
 
 ## Events Published
 
