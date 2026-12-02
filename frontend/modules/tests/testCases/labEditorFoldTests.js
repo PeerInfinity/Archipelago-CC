@@ -9,7 +9,9 @@
  *    height is far below the text's line count;
  *  · a click on the first placeholder opens that one; the other stays folded;
  *  · the panel's document is byte-equal to the loaded text and to the Editor service's content (folding is view-only);
- *  · CONTROL: the world the row started on (a preset) shows NO fold.
+ *  · CONTROL: a preset the row loads ITSELF (the starting world if it was a preset, else the lab door rows' default
+ *    preset, `loadOtherWorld`) shows NO fold. ⛔ The row cannot assume it starts on a preset: in the seedling-js batch
+ *    the row before it leaves a lab bundle loaded.
  * ⛔ MUTANT: no fold on render → "exactly the two documents" reds; a fold that changes text → "byte-equal" reds.
  */
 import { registerTest } from '../testRegistry.js';
@@ -18,7 +20,7 @@ import { editorDataService } from '../../editorCore/index.js';
 import { EditorView, foldedRanges } from '../../editorCodeMirror6/codemirror6Imports.js';
 import { findEmbeddedDocumentRanges } from '../../editorCodeMirror6/embeddedDocumentFolds.js';
 import { stringifyRulesJson } from '../../shared/rulesJsonBuilder.js';
-import { buildWatchSet, restoreWorld } from './labApworldDoorTests.js';
+import { buildWatchSet, loadOtherWorld, restoreWorld } from './labApworldDoorTests.js';
 import { loadFile } from './labSelfContainedTests.js';
 
 const PANEL_ID = 'editorCodeMirror6Panel';
@@ -89,16 +91,15 @@ async function editorFoldsDocuments(tc) {
     tc.reportCondition('the panel\'s document is byte-equal to the loaded text', doc === text);
     tc.reportCondition('the Editor service\'s content is byte-equal to the panel\'s document', editorDataService.getContent('rules').text === doc);
 
-    // ── 4. CONTROL: a preset shows no fold ──
-    tc.reportCondition(`the row started on a preset it can reload (${before})`, typeof before === 'string' && before.startsWith('./presets/'));
-    if (typeof before === 'string' && before.startsWith('./presets/')) {
-      await ctx.loadRulesPath(before);
-      const presetView = await shownEditor(tc, `the preset ${before}`);
-      if (presetView) {
-        await frames();
-        tc.assertEqual('CONTROL: the preset has no embedded documents, and the Editor shows NO fold', '0/0',
-          `${findEmbeddedDocumentRanges(presetView.state.doc.toString()).length}/${foldedRanges(presetView.state).size}`);
-      }
+    // ── 4. CONTROL: a preset (loaded by the row itself) shows no fold ──
+    await loadOtherWorld(tc, ctx, before);
+    const preset = ctx.rulesSource();
+    tc.reportCondition(`CONTROL: the row loaded a preset itself (${preset})`, typeof preset === 'string' && preset.startsWith('./presets/'));
+    const presetView = await shownEditor(tc, `the preset ${preset}`);
+    if (presetView) {
+      await frames();
+      tc.assertEqual('CONTROL: the preset has no embedded documents, and the Editor shows NO fold', '0/0',
+        `${findEmbeddedDocumentRanges(presetView.state.doc.toString()).length}/${foldedRanges(presetView.state).size}`);
     }
   } catch (e) {
     tc.reportCondition(`the editor-fold row ran without throwing: ${e.message}`, false);
@@ -115,7 +116,7 @@ registerTest({
   description: 'lab-editor-fold-documents: ONE lab rules.json through the Presets file door, the Editor shown on its '
     + 'rules: the folds are exactly region_atlas[1].level_set_document and atlas_document (brace to brace), the visible '
     + 'height far below the line count; a click opens one; the document stays byte-equal to the loaded text and the '
-    + 'service; CONTROL: the starting preset shows no fold.',
+    + 'service; CONTROL: a preset the row loads itself shows no fold.',
   testFunction: editorFoldsDocuments,
   category: 'Seedling JS runtime',
   enabled: false, // off by default — runs only in the test-substrates mode

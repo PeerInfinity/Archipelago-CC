@@ -1116,7 +1116,7 @@
             "id": "seedling-js-runtime-lab-editor-folds-documents",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "lab-editor-fold-documents (⚖ Robert 2026-11-30, 'Yes, fold them by default'). ONE lab rules.json through the Presets file door, the Editor (CodeMirror) panel shown on its rules: the folds are exactly region_atlas[1].level_set_document and atlas_document (brace to brace), the visible height far below the line count; a click on a placeholder opens it; the document stays byte-equal to the loaded text and the Editor service; CONTROL: the starting preset shows no fold. No game is started."
+            "_comment": "lab-editor-fold-documents (⚖ Robert 2026-11-30, 'Yes, fold them by default'). ONE lab rules.json through the Presets file door, the Editor (CodeMirror) panel shown on its rules: the folds are exactly region_atlas[1].level_set_document and atlas_document (brace to brace), the visible height far below the line count; a click on a placeholder opens it; the document stays byte-equal to the loaded text and the Editor service; CONTROL: a preset the row loads itself (the starting world if a preset, else the lab door rows' default) shows no fold. No game is started."
         },
         {
             "id": "seedling-lab-library-leave-warning-navigation",
