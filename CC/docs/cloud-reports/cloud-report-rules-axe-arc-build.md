@@ -243,3 +243,209 @@ python3 …/tools/delta-ap1.py <main AP_1> <branch AP_1>; python3 …/tools/ap-s
 node scripts/procgen/regen-seedling.mjs --check
 node scripts/procgen/refresh-seedling-derived-rules.mjs --check
 ```
+
+## Re-merge onto main (88a2e6bd7a) + MUST-PASS
+
+Slice `rules-remerge-axe`. Planner `seedling-rules-planning-14`. Branch `claude/axe-arc-remerge-main-oiww8o`.
+SOURCE HEAD **84c7ef8c264033e9df6a35a19f9ea533a85aee79**; `origin/main` **88a2e6bd7a09555ac2dca5c0ff604a311a132019**.
+Commits: merge `64ffe479`, regen pass 1 `b4161c4b`, table `f30d8d1f`, pins `e8ba4ee3`, evidence `0d35bf76`, then this
+report. Evidence: `CC/docs/cloud-reports/rules-axe-arc-build-evidence/remerge/`.
+
+### MUST-PASS: the certificate with the Sword AND the Ghost Sword held — **PASS**
+
+Tool: `remerge/tools/must-pass-both-swords.mjs`, an evidence tool, not a producer change.
+- It builds the producer's own in-process census on the merge (`playthroughAxeArcCensus`) and takes the corridors and
+  lead-ins from it.
+- It asks EVERY doorstep stall (exhaustive) of every gated direction and of each passable reverse. The family is the
+  producer's: `DASH_CHAIN_PERIODS` 8/12/20, `PIN_NAMES`, rng `{seed 1, split}`, the same `walkOnce` line for line.
+- It runs two stagings side by side:
+  - **producer**: every engine item but `CERTIFICATE_WITHOUT` (Dark Suit, Ghost Sword);
+  - **both**: every engine item but the Dark Suit. Here `hasSword` and `hasGhostSword` are both held.
+- Cross-check: the producer staging's counts equal `walkCertificate({exhaustive: true})`'s own, for every corridor and
+  period. The tool throws on any mismatch, and none happened.
+- Log: `remerge/must-pass.log`; per member: `remerge/must-pass.json`.
+
+Hitless members / total, per gated direction (A/B are the census's transit ends):
+
+| direction (rows) | gate | corridor | walk prod \| both | dash e8 prod \| both | dash e12 prod \| both | dash e20 prod \| both | verdict |
+|---|---|---|---|---|---|---|---|
+| L61 12,6 → 8,6 (`r6c12`/`r5c10 -> r0c7`) | SWORD_DASH | 12,6 (len 5) | 0/51 \| 0/51 | 13/51 \| **0/51** | 9/51 \| **9/51** | 1/51 \| **1/51** | **PASS** |
+| L61 reverse 8,6 → 12,6 | (True) | 8,6 | 21/51 \| **21/51** | — | — | — | passes |
+| L71 18,8 → 17,11 (`r6c16 -> r0c6`) | SWORD_DASH | 17,7 (len 5) | 0/51 \| 0/51 | 10/51 \| **0/51** | 0/51 \| 0/51 | 0/51 \| 0/51 | |
+| | | 18,8 (len 5) | 0/51 \| 0/51 | 0/51 \| **8/51** | 0/51 \| 0/51 | 0/51 \| 0/51 | **PASS** |
+| | | 17,7 (len 6) | 0/51 \| 0/51 | 0/51 \| 0/51 | 0/51 \| 0/51 | 0/51 \| 0/51 | |
+| | | 18,8 (len 6) | 0/51 \| 0/51 | 0/51 \| 0/51 | 0/51 \| 0/51 | 0/51 \| 0/51 | |
+| L71 reverse 17,11 → 18,8 | (True) | 17,11 | 17/51 \| **17/51** | — | — | — | passes |
+| L75 5,11 → 3,8 (south → north) | null | 5,11 (len 8) | 0/60 \| 0/60 | 0/60 \| 0/60 | 0/60 \| 0/60 | 0/60 \| 0/60 | info: no hitless |
+| | | 4,11 (len 9) | 0/60 \| 0/60 | 0/60 \| 0/60 | 0/60 \| 0/60 | 0/60 \| 0/60 | |
+| L75 reverse 3,8 → 5,11 | (`W`) | 3,8 | 9/60 \| **9/60** | — | — | — | passes |
+
+- **PASS**: both `SWORD_DASH` directions keep ≥1 hitless dash member with both swords, and every passing reverse passes
+  unchanged.
+- **L61**: the margin moves from chain 8 (13 → 0) to chain 12 (9/51 with both) and chain 20 (1/51).
+- **L71**: the producer's corridor 0 at chain 8 (10 → 0) no longer passes. Corridor 1 (`18,8`, len 5) does at chain 8 with
+  both swords (0 → **8/51**). The gate holds on a different corridor. The producer never asks that corridor, because it
+  stops at the first hitless one.
+- **L75** (gated `null`): the both-swords dash finds **no** hitless member (0/60 on both corridors at every period). The
+  gate stays.
+- **First hits** (both swords; `stall + walk tick @ (x, y) source`), from `must-pass.log`:
+  - L61 e8: s0+t33@(153.6,104), s1+t32@(155.1,104), s2+t31@(156,104), all `spinningaxe`;
+  - L71 corridor 0 e8: s0+t43@(279.2,179.9), s1+t42@(279.2,177.3);
+  - L75 walk: s0+t63@(103.5,158.8), s2+t62@(103.8,160.1).
+
+**The certificate ran the GHOST SWORD's slash path** (design-9's addendum):
+- **The staging.** `tapeFormat.appendInventorySlots` gives the both-swords staging the slots `[ghostsword(4), firewand(5)]`
+  with primary 0, so the Ghost Sword is in slot 0 (`staging-slots.txt`). The producer staging gets
+  `[sword(0), firewand(5), spear(3)]`.
+- **The run's flags.** Inventory flags in the run: `{"hasSword":true,"hasGhostSword":true}`, so `slash()` (`Player.as:560`,
+  `if (hasSword)`) runs.
+- **Every press of every witnessed member** (`run.presses`) is weapon `ghostsword`, and its rect is `ghostSlashRect`'s: 24
+  along × 48 across. That is `getSlashRect`'s `hasGhostSword ? width*2` (`Player.as:934`). The LINE is waived for it
+  (`|| hasGhostSword`, `:917/:919`).
+- **The witnesses:**
+  - L61 c12,6 e12 (both): 24 presses, all `ghostsword`; first t10 dir 3, rect x191.2 y104.0 **w48 h24**.
+  - L71 c18,8 e8 (both): 32 presses, all `ghostsword`; first t0 dir 3, rect x272.0 y120.8 **w48 h24**.
+  - Producer staging, for contrast: weapon `sword`, rect w32 h16 (the plain 16 × 32 sprite).
+- `geometry check: OK`.
+
+### Answer table
+
+| # | item | answer |
+|---|---|---|
+| 1 | MUST-PASS (both swords) | **PASS**: L61 9/51 at e12 and 1/51 at e20; L71 8/51 at e8 (corridor 18,8). The reverses are unchanged (21/51, 17/51, 9/60). The Ghost Sword path is proven (24 × 48 rect, slot 0). L75: no hitless member |
+| 2 | HEAD / main | 84c7ef8c26 / 88a2e6bd7a; merge `64ffe479` |
+| 3 | axe census vs the branch's | **0 verdict moves**. Gates byte-identical (L61 4, L71 18, L75 15, all others 0), zones, corridors and every clean/members count identical; reported L54 `6,27<->8,29`, L63 `6,6<->7,7` (`census-vs-branch.log`) |
+| 4 | row diff vs main | exactly the branch's movers on all 4 presets (AP_1, seed 1, maze, ER identical deltas); 0 LOOSER; names differ only where main renamed (k-exempt's `level_72__r16c0` for the L72 landing, L75's `r2c5`) |
+| 5 | seed 1 | sphere log: regions only (5.7 +L61 r5c10/r6c12; 10.1 +L71 r6c16, −the four L75 in-arc). **0 location moves** (92/92), integer spheres 0–15. **Spoiler byte-identical** (`b1932fb6…`) |
+| 6 | ER | beatable: 1 draw, **0 unbeatable**, 0 shuffle-refused, 0 check-rejected; **50 placements byte-identical** (only `source.atlas_id` moves); 92/92 in 13 spheres, 0 location moves |
+| 7 | derived-rule table | main 94/45/4 → tip **94/45/4**, **0 verdict moves** (rows and exclusions byte-identical). Only `inputs.payloadMd5` `e6cc7ffd… → 0fa571c9…` and `measuredAt` `253c619f43 → b4161c4be3` move. Certifier 1/13/0 (OPEN_L63 only). Fixed point at `f30d8d1f` |
+| 8 | engineMd5 | **8626ed2f79ca3dd501c2df8e0777e469** (42 files), equal to main; closure ∩ diff(main..tip) **empty** |
+| 9 | certifier | vanilla `ARM new: 1 problems … / 13 accepted / 0 threw` PASS (`ARM old: 9 / 11 / 0`); ER `--arms=new` `ARM new: 1 / 13 / 0` PASS, matching `seedling-er-whole-game-certify-expected.json`; ALL CHECKS PASSED both. The one problem is OPEN_L63 (`level_63__r6c9 → r0c1`) |
+| 10 | regen `--check` | **10/10 OK** (`regen-check.log`); constants 7282 literals 0 moved; solver surface 375 rows GREEN; procgen reference 7 modules + 5 regions match; vanilla overlay byte-identical; `refresh-seedling-derived-rules --check` fresh, on count; frontier 15/0 |
+| 11 | frontier md5 | `sources` AP_1 `241dd87518ace17870b70ce0f7444549 → dfcb6a5b786ac1f5a5a3042c0b165d2d`, by hand (the only failing row) |
+| 12 | vitest | default **192 files / 3376 tests** green; slow **8 / 23** green; train **3 / 7** green (lists below) |
+
+### Conflicts and their resolution (33)
+
+- **The merge itself.** `make-seedling-playthrough-rules.mjs` auto-merged with no conflict.
+  - Its diff against main is only the axe additions plus one rename: main's `baseGridFor` body, unchanged, becomes
+    `baseGridForUnaxed`. That body is raw grid → encounter locks → T (on the pull-disc `playthroughLavaTrapPulls`) → K,
+    with the chest in the raw grid.
+  - `baseGridFor = stampAxeArcGates(baseGridForUnaxed(...), axeArcGatesFor(level).gates)`, so the axe stamp is applied
+    LAST, as on the branch.
+- **Generated, main's side, then regenerated by recipe** (18):
+  - atlases: `atlas_files.json`, `seedling-playthrough.json`, `seedling-subregion-partition.json`,
+    `seedling-playthrough-derived-rules.json`;
+  - presets: the 6 seedling preset files (AP_1 ×3, seed 1 `.archipelago` / `_rules` / `_sphere_log`);
+  - worlds: `worlds/seedling_playthrough/` `Regions.py`, `Rules.py`, `_worldgen_region_atlas.json`, `_worldgen_rules.json`,
+    `_worldgen_sidecars.json`;
+  - fixtures and pins: `campaign-frontier.json` (md5 by hand), `divergence-door-leg-keys.json` (by its `rerecord` recipe),
+    `seedling-derived-rules-expected.json` (by the probe's counts);
+  - the atlas id in `atlas_files.json` was set from the producer's output.
+- **Hand-merged, both intents kept:**
+  - `seedlingPlaythroughLogicalLinks.test.js` keeps BOTH exceptions: main's one-sided chest (`throughOneSided`) and the
+    branch's axe free direction (`axeFree`). Both imports are kept (`playthroughEntitySemantics`, `playthroughAxeArcCensus`).
+  - `mazeInputOutputSplit.test.js` keeps both colliding-crossings assertions (L74 and L61). The plain count is 19 → 18.
+  - `deriveLevelWorldLogic.test.js`: main's SPHERE85 list, minus L75's four in-arc regions, plus the branch's
+    `level_71__r6c16`.
+- **The other 12 pin files** took main's values in the merge, then were re-recorded from the producers.
+  - ⚠ That checkout also dropped three NON-conflicting branch hunks: `mazeConvertedLoad`'s entry-gate note, the slow test's
+    axe note and its `L63 → level_61__r6c12` row, and the `seedlingDivergenceLegs` L71 `in_L76_0_80` 5 → 4 / 4 → 3.
+  - They were restored by `git merge-file --theirs` over the true base, in the pins commit `e8ba4ee3`.
+- Submodule gitlinks: `git diff origin/main --raw | grep 160000` is **empty**.
+
+### Re-recorded pins (old → new, from the producers)
+
+- **Atlas id** `seedling-41ff82ac → seedling-71fd35e4`: `atlas_files.json`, `watchSetIdentity.js`,
+  `levelSetExporter.test.js`, `seedlingAtlasDoorCensus.test.js`.
+- **Region and zone counts:**
+  - knob zones 194 → 196;
+  - room regions 314 → 313;
+  - maze sidecars / rooms / shared 314/116/198 → 313/116/197, viaHolder 198 → 197, roomless 198 → 197;
+  - entry gates 48 → 50.
+- **Atlas census:**
+  - internal exits 525 → 505 (L61 1 → 7, L71 5 → 7, L75 45 → 17);
+  - sub-regions 261 → 260;
+  - the K-lava rule count 103 → 82;
+  - plain level worlds 19 → 18.
+- **Vanilla overlay:** the atlas md5 `25b1ed2ce4354dd854699c6493f624f0 → 97068e4cd8a1d70b1550086c831ec794`.
+- **Mount keys / JS save keys:**
+  - `seedling_er` `810c26432bdf4049 → 4a3e4d62430fdc39` / `…7f751053156959a6 → …ede3e2c9a7c8ab6c`;
+  - playthrough AP_1 `4efd5e9907963780 → 90ed9382ea9b38f3` / `…d9917ab0098be86d → …3cef5626cb13a287`;
+  - seed 1 `ed657cd12d15af59 → bdf4a724df955e50` / `…ee6d1f326448c3bb → …e4b2f1a8df3e231d`.
+- **Divergence door-leg keys** 819 → 808: 13 go and 2 come, the same legs as on the branch.
+  - Goal-event ids shift by −4 from 504 and −11 from 595. 65 goal-event legs, the same keys.
+  - Gated 42 → 41, staged 35 → 34.
+- **`deriveLevelWorldLogic.slow` skip census** 104 → 103:
+  - L71 `r0c6 → level_75__r13c3` / `→ level_80__r0c2` 24/48 → 48/96;
+  - `r0c6 → level_72__r16c0` goes.
+- **`seedling-derived-rules-expected.json`**: 12 counts, all on L61/L71/L75. They are the same 12 keys the branch moved:
+  - `labels.pair.path-vs-edge` 194→189, `labels.pair.derived` 233→247;
+  - `labels.exit.derived` 290→289, `labels.exit.arrival-dependent` 54→56;
+  - `arrivals.regionsPriced` 212→214, `arrivals.arrivalNodes` 249→253;
+  - `regionsPerArrivalCount` 1: 177→179, 2: 33→31, 3: 2→4;
+  - `routeA walk-in` 113→115, `unpriced` 621→571, `bindingWitnessed` 14→15.
+- **Frontier** `sources` md5, above.
+
+### The row diff (ADD / DEL / CHG), per preset
+
+`remerge/delta-*.txt` (tool `tools/delta-ap1.py`, main vs tip).
+- **The four presets carry the identical delta.** `seedling_playthrough/AP_1`, `seedling_playthrough_maze/AP_1` and
+  `seedling_er/AP_1` are byte-identical (79 lines each). Seed 1 has the same rows, with the chaser-guard arm printed
+  unshortened.
+- **Regions** 315 → 314: +`level_61__r5c10`, +`level_61__r6c12`, +`level_71__r6c16`; − L75's `r8c4`/`r8c6`/`r10c4`/`r10c6`.
+- **ADD:**
+  - L61:
+    - `r0c7 -> r5c10`, `r0c7 -> r6c12`, `r5c10 -> r6c12` True;
+    - `r5c10 -> r0c7`, `r6c12 -> r0c7`, `r6c12 -> r5c10` `(Progressive Sword | (Ghost Sword Fusion & Ghost Spear & Progressive Sword))`;
+    - `r6c12 <-> level_63__r0c1` True.
+  - L71:
+    - `r0c6 -> r6c16` True;
+    - `r6c16 -> r0c6` `(Dark Suit | Progressive Sword | (Ghost Sword Fusion & Ghost Spear & Progressive Sword))`;
+    - `r6c16 <-> level_72__r16c0` True.
+- **DEL:**
+  - `level_61__r0c7 <-> level_63__r0c1` and `level_71__r0c6 <-> level_72__r16c0`: the doors re-bind to the pockets (equal).
+  - All rows of the four L75 in-arc regions, including main's rows to `level_75__r2c5`. South → north now goes only by the
+    lava edge, `Dark Suit & W`, which is STRICTER. North → south stays `W`.
+- **CHG:** `level_75__r3c3 -> r11c3` and `-> r11c5`, `(Dark Suit & W)` → `W`.
+  - This prints shorter but is **equal in effect**: on main, r3c3 already reached r11c5 through the in-arc chain with every
+    hop `W`.
+- **No other row moves. 0 LOOSER.**
+- **The sweep** (`sweeps.txt`): AP_1, maze and ER all collect 92/92 on main and on the tip. Spheres are 16 / 16 / 13 and
+  **0 location moves**.
+
+### Seed 1
+
+`sphere-log-diff.txt` (verbatim):
+
+```
+lines 94 -> 94
+sphere 5.7 (line 38) new_accessible_regions: removed [] added ['level_61__r5c10', 'level_61__r6c12']
+sphere 10.1 (line 71) new_accessible_regions: removed ['level_75__r10c4', 'level_75__r10c6', 'level_75__r8c4', 'level_75__r8c6'] added ['level_71__r6c16']
+locations 92 92 moved {}
+sphere states 93 integer spheres [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+```
+
+- **Spoiler**: `git diff origin/main` is empty; md5 `b1932fb6bb57501b60fd977f86a16d9b` on both.
+- **Seed 1 files**: `.archipelago`, `_rules.json` and `_sphere_log.jsonl` moved.
+
+### Bounded vitest (Ruling 52: the SUITE number is CI's)
+
+- **Default tier: 192 files, 3376/3376.** The list is `remerge/vitest-default-files.txt`, made of two parts, guarded non-empty:
+  - every default-tier test that names the producer, a moved preset or artifact, `seedlingAxeArcGates`, the frontier or
+    the derived-rule pins;
+  - every test file in `diff origin/main`.
+  - The H-AP1 guard test is left out (this branch carries `CC/docs/cloud-reports/…`; the planner moves the reports).
+- **Slow tier: 8 files, 23/23.**
+  - `deriveLevelWorldLogic.slow`, `deriveLevelWorldLogic.latchSandwich.slow`;
+  - `fidelityL32ArenaPrefix`, `hammerDashShape`, `jsRuntimeSolverCalibration`, `jsRuntimeSolverForkRun`, `jsRuntimeTape`,
+    `strategySwitchTable` (the slow files that read the atlas, the presets or the divergence/survey inputs).
+- **Train tier: 3 files, 7/7.** `deriveLevelWorldLogic.train` (722 s), `deriveLevelWorldLogic.latchSandwich.train`,
+  `learnLattice.train`.
+
+### Notes
+
+- **The derived-rule table is a LOCAL probe** (`GITHUB_SHA=<regen commit> probe-seedling-derived-rules.mjs --shards=2`,
+  pass 1 at `b4161c4b`, fixed point at `f30d8d1f`), as on the branch. The planner re-derives it on CI.
+- **Environment only, not committed.** The container's venv had `bsdiff4 1.4.4` against `requirements.txt`'s `==1.2.6`,
+  so `ModuleUpdate` prompted and seed 1 refused (`EOFError`). `pip install bsdiff4==1.2.6` in the venv fixed it.
