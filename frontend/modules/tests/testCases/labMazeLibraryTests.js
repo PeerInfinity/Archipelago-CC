@@ -1,0 +1,308 @@
+// Document library B4 (⚖ Robert 2026-11-29, "Self-contained lab Seedling, then B4/B7") — the in-app row for THE MAZE
+// LAB'S WRITER: the hosted maze lab, on the row's OWN database (asserted absent at the start, so the library starts
+// EMPTY), saves v1 (the demo pack closed into a ring, REPORT) and v2 (one wall tile of room 0 opened, room CLOSE) in
+// ONE lineage; the app's "Lab sets" list (B6, no maze special case) shows both under that lineage; Load v2, then Load
+// v1 → the app's rules are v1's, the maze player stands in room 0 on v1's tiles, and the Region Map draws v1's atlas
+// (by its `atlas_id`, which v2's does not share: the lab door stamps it over the rooms) with the same cells and extents
+// as v2's (the two versions have the same regions).
+//
+// ⛓ The frame is RELOADED onto `?source=set&libraryDb=<row db>` (a real navigation of the iframe, the panel's own
+//   address kept): the maze page's host `navigate` is a `replaceState`, and the writer fixes its database at the
+//   page's first save, so only a fresh page is certain to write the row's database. The frame goes back to its boot
+//   `src` at the end (its worker with it), and the database is deleted.
+// ⛓ The row SETS its own state (⚖): its own database, the caches emptied first, the frame put back, the world
+//   reloaded, the Region Map closed if it opened it. Registered after the lab door-set rows and before
+//   `solverRouteTilesTests` (LAST) in testDiscovery / init-bundled.
+import { registerTest } from '../testRegistry.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+import { getLastRawJsonData } from '../../stateManager/index.js';
+import { getPanelInstances } from '../../regionMap/index.js';
+import { getPanelInstance as mazePanelInstance } from '../../mazeRoom/index.js';
+import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { atlasCache } from '../../procgenCore/atlasCache.js';
+import { closeRegionMap, regionMapStats, restoreWorld } from './labApworldDoorTests.js';
+import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';
+
+const ROW_ID = 'maze-lab-sets-two-versions';
+const WAIT = 20000;
+const PACK_ID = 'demo-maze-pack-3dd25239';
+/** The demo pack closed into a ring (each room's east exit to the next room's west), so a REPORT compiles rules. */
+const RING = [[0, 'exit_1', 1, 'exit_3'], [1, 'exit_1', 2, 'exit_3'], [2, 'exit_1', 3, 'exit_3'], [3, 'exit_0', 0, 'exit_2']];
+/** v2's edit: room 0's wall at (1, 0) becomes floor (still one floor component; the derived regions do not move). */
+const EDIT = { room: 0, x: 1, y: 0, type: 'floor' };
+const ROOM0_REGION = 'mz_cross';
+/** Room 0's grid (the demo pack's rooms are 11×11), for the canvas click. */
+const ROOM0_SIZE = Object.freeze({ width: 11, height: 11 });
+/**
+ * ⛓ The maze overlay and the list's member reader, loaded by a DOCUMENT-RELATIVE dynamic import (B5's `labWriter`
+ * recipe): a static import would pull `mazeAtlasDerivation.js` and `labSetList.js` into the app bundle for one row.
+ */
+const appUrl = (rel) => new URL(rel, document.baseURI).href;
+const rowModules = async () => {
+  const [{ emptyMazeOverlay }, { memberReadsOf }] = await Promise.all([
+    import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeAtlasDerivation.js')),
+    import(/* @vite-ignore */ appUrl('./modules/procgenCore/labSetList.js')),
+  ]);
+  return { emptyMazeOverlay, memberReadsOf };
+};
+const rawRules = () => getLastRawJsonData()?.rawJsonData ?? null;
+const tilesOf = (rules) => rules?.preset_sidecars?.['1']?.[ROOM0_REGION]?.playable_payload?.tiles ?? null;
+const json = (v) => JSON.stringify(v);
+
+/** The Presets panel, live and on its games list. */
+async function presetsOnList(tc) {
+  tc.eventBus.publish('ui:activatePanel', { panelId: 'presetsPanel' }, 'tests');
+  const presets = await tc.pollForValue(() => {
+    const p = document.getElementById('presets-panel')?.__panel;
+    return p && typeof p.renderGamesList === 'function' && p.presets ? p : null;
+  }, 'the Presets panel is live (its index loaded)', 15000, 50);
+  tc.reportCondition('the Presets panel is live (its index loaded)', !!presets);
+  if (!presets) return null;
+  presets.renderGamesList();
+  return presets;
+}
+
+/** Open "Lab sets" and the lineage; wait for `want` entries. Returns `{section, versions: [{seq, draft, load}]}`. */
+async function openLineage(tc, dbName, lineageId, want) {
+  const presets = await presetsOnList(tc);
+  if (!presets) return null;
+  const details = document.getElementById('lab-sets-section');
+  if (!details) { tc.reportCondition('the Presets panel shows a "Lab sets" section', false); return null; }
+  const readsBefore = presets._labSets?.state().reads ?? 0;
+  if (details.open) details.querySelector('summary').click(); // closed first: the open is what re-reads
+  details.querySelector('summary').click();
+  const lineageEl = await tc.pollForValue(() => {
+    const st = presets._labSets?.state();
+    if (!st || st.reads <= readsBefore || st.status === 'reading') return null;
+    return details.querySelector(`.lab-sets-lineage[data-lineage-id="${lineageId}"]`);
+  }, 'the Lab sets section re-read the library and lists the maze lineage', WAIT, 50);
+  tc.reportCondition('the Lab sets section re-read the library and lists the maze lineage', !!lineageEl);
+  if (!lineageEl) return null;
+  const db = details.querySelector('.lab-sets-db')?.textContent ?? '';
+  tc.assertEqual('the section read the ROW\'s database', `library: ${dbName}`, db);
+  tc.assertEqual('ONE lineage in the row\'s library (both versions under it)', 1,
+    details.querySelectorAll('.lab-sets-lineage').length);
+  lineageEl.querySelector('.lab-sets-lineage-details > summary').click();
+  const versions = await tc.pollForValue(() => {
+    const els = [...lineageEl.querySelectorAll('.lab-sets-version')];
+    return els.length === want ? els.map((el) => ({
+      seq: el.dataset.seq ?? null, draft: el.dataset.draft === 'true', load: el.querySelector('.lab-sets-load'),
+    })) : null;
+  }, `the lineage opens to its ${want} entries`, WAIT, 50);
+  tc.reportCondition('the lineage opens to its entries', !!versions);
+  return versions ? { section: presets._labSets, versions } : null;
+}
+
+/** Press a version's Load; wait for its rules to reach the state manager. */
+async function pressLoad(tc, open, seq) {
+  const v = open.versions.find((x) => x.seq === String(seq) && !x.draft);
+  if (!v) { tc.reportCondition(`v${seq} is listed`, false); return null; }
+  const loaded = tc.waitForEvent('stateManager:rulesLoaded', WAIT);
+  v.load.click();
+  await loaded;
+  await tc.stateManager.pingWorker?.(`maze-lab-sets-load-v${seq}`, 5000);
+  return open.section.state().lastLoad;
+}
+
+/** The Region Map's model, as cells + extents (sorted by region), read off the map the reader drew. */
+function mapCells() {
+  const m = getPanelInstances()[0]?.model;
+  if (!m) return null;
+  return [...m.cells.entries()].map(([id, c]) => [id, c.extent ?? null]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+
+/** The maze player standing in room 0's region; its world's tiles. */
+async function mazePlayerTiles(tc, label) {
+  const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+  const gs = getGameStateSingleton();
+  tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'tests');
+  window.eventDispatcher?.publish(ROW_ID, 'user:regionMove',
+    { sourceRegion: gs.getCurrentRegion?.() ?? null, targetRegion: ROOM0_REGION, exitName: null }, { initialTarget: 'bottom' });
+  const panel = await tc.pollForValue(() => {
+    const p = mazePanelInstance();
+    return p?.currentRegionId === ROOM0_REGION && p.world?.tiles?.length > 0 && p.state ? p : null;
+  }, `[${label}] the maze player stands in ${ROOM0_REGION}`, WAIT, 100);
+  tc.reportCondition(`[${label}] the maze player stands in ${ROOM0_REGION} (room 0)`, !!panel);
+  if (!panel) tc.log(`[${label}] maze panel: region ${mazePanelInstance()?.currentRegionId ?? null}, world ${Object.keys(mazePanelInstance()?.world ?? {}).join(',')}`, 'error');
+  return panel ? Array.from(panel.world.tiles) : null;
+}
+
+async function testMazeLabSetsTwoVersions(tc) {
+  const dbName = dbNameOf(ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const L = () => win()?.__labLibrary ?? null;
+  const S = () => win()?.__mazeLab?.set ?? null;
+  let mapOpened = false;
+  try {
+    const { emptyMazeOverlay, memberReadsOf } = await rowModules();
+    clearCaches();
+    await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT: the library starts empty
+
+    // ── the frame, fresh, on the row's database: the SET arm ──
+    lab.iframe.src = `${bootSrc}&source=set&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labLibraryPick')?.options?.length > 0 ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database, its SET arm ready', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database, with no writer yet', !!fresh && L() === null);
+    if (!fresh) return tc.getOverallResult();
+
+    // ── the pack, then the ring (an overlay through the LOAD box: a new session, so a new lineage) ──
+    const pick = doc().getElementById('labLibraryPick');
+    const opt = [...pick.options].find((o) => o.value.includes('demo-maze-pack') || o.textContent.includes('Demo Maze Pack'));
+    tc.reportCondition('the served packs offer the demo maze pack', !!opt);
+    if (!opt) return tc.getOverallResult();
+    pick.value = opt.value;
+    doc().getElementById('labLibraryLoad').click();
+    const held = await tc.pollForCondition(() => S()?.library_id === PACK_ID && S()?.mounted === true,
+      'the SET arm holds the demo pack', 30000, 100);
+    tc.reportCondition('the SET arm holds the demo pack', !!held);
+    if (!held) return tc.getOverallResult();
+    const overlay = { ...emptyMazeOverlay(), links: RING.map(([a, ea, b, eb]) => ({ from: [a, ea], to: [b, eb], one_way: false })) };
+    doc().getElementById('labSetText').value = json(overlay);
+    doc().getElementById('labSetLoad').click();
+    const ringed = await tc.pollForCondition(() => S()?.links === RING.length && S()?.mounted === true,
+      'the ring is drawn (four links)', 30000, 100);
+    tc.reportCondition('the ring is drawn (four links)', !!ringed);
+    if (!ringed) return tc.getOverallResult();
+
+    // ── v1: REPORT ──
+    const savedN = (n) => tc.pollForValue(() => {
+      const r = L();
+      const s = r?.saves?.filter((x) => x.status === 'saved' && x.draft === false) ?? [];
+      return s.length >= n && r.inFlight === 0 ? s[n - 1] : null;
+    }, `the lab saved version ${n}`, WAIT, 100);
+    doc().getElementById('editSetReport').click();
+    const v1 = await savedN(1);
+    tc.assertEqual('REPORT saved version 1 (the status line says so)', `1/report/Saved: version 1 of Demo Maze Pack`,
+      `${v1?.seq}/${v1?.savedBecause}/${doc().getElementById('editLibraryStatus')?.textContent ?? ''}`);
+    if (!v1) return tc.getOverallResult();
+
+    // ── v2: room 0 opened, one wall tile painted floor, CLOSE ──
+    doc().getElementById(`editSetRowOpen_${EDIT.room}`).click();
+    const opened = await tc.pollForCondition(() => S()?.openRoom === EDIT.room, `room ${EDIT.room} opens`, WAIT, 100);
+    tc.reportCondition(`room ${EDIT.room} opens in the SET arm`, !!opened);
+    if (!opened) return tc.getOverallResult();
+    doc().querySelector(`#labSetPalette button[data-type="${EDIT.type}"]`)?.click();
+    const canvas = doc().getElementById('canvas');
+    const r = canvas.getBoundingClientRect();
+    const { width: w, height: h } = ROOM0_SIZE;
+    canvas.dispatchEvent(new (win().MouseEvent)('click', {
+      bubbles: true, clientX: r.left + ((EDIT.x + 0.5) * r.width) / w, clientY: r.top + ((EDIT.y + 0.5) * r.height) / h,
+    }));
+    const edited = await tc.pollForCondition(() => S()?.openRoomOps === 1, 'the room took ONE edit', WAIT, 50);
+    tc.reportCondition(`one tile of room ${EDIT.room} painted ${EDIT.type} (${EDIT.x}, ${EDIT.y})`, !!edited);
+    if (!edited) return tc.getOverallResult();
+    doc().getElementById('editRoomClose').click();
+    const v2 = await savedN(2);
+    tc.assertEqual('room CLOSE saved version 2 in the SAME lineage', `2/room-close/${v1.lineage_id}`,
+      `${v2?.seq}/${v2?.savedBecause}/${v2?.lineage_id}`);
+    if (!v2) return tc.getOverallResult();
+
+    // ── what the two versions hold, read back by fingerprint ──
+    const read = (save) => withLibrary(dbName, async (lib) => {
+      const out = {};
+      const got = await lib.getEntry(save.entry_id);
+      for (const { role, ref } of memberReadsOf(got?.entry ?? got)) {
+        const doc = await lib.get(ref);
+        out[role] = doc.status === 'held' ? doc.doc : null;
+      }
+      return out;
+    });
+    const d1 = await read(v1);
+    const d2 = await read(v2);
+    const id1 = d1.atlas?.atlas_id ?? null;
+    const id2 = d2.atlas?.atlas_id ?? null;
+    tc.reportCondition(`the two versions' atlas ids differ (${id1} vs ${id2}), both stamped by the lab door`,
+      !!id1 && !!id2 && id1 !== id2 && /^maze-lab-[0-9a-f]{8}$/.test(id1) && /^maze-lab-[0-9a-f]{8}$/.test(id2));
+    tc.reportCondition('…and the two atlases have the SAME regions (only the rooms\' tiles moved the id)',
+      json(d1.atlas?.regions) === json(d2.atlas?.regions));
+    const t1 = tilesOf(d1.rules);
+    const t2 = tilesOf(d2.rules);
+    const at = EDIT.y * w + EDIT.x;
+    tc.assertEqual(`precondition: room 0's tile (${EDIT.x}, ${EDIT.y}) is wall in v1's rules and floor in v2's`, '1/0',
+      `${t1?.[at]}/${t2?.[at]}`);
+
+    // ── the app's list (B6): one lineage, v2 then v1 ──
+    const open = await openLineage(tc, dbName, v1.lineage_id, 2);
+    if (!open) return tc.getOverallResult();
+    tc.assertEqual('newest first: v2, v1', '2/1', open.versions.map((v) => (v.draft ? 'draft' : v.seq)).join('/'));
+
+    // ── Load v2, then Load v1 ──
+    const l2 = await pressLoad(tc, open, 2);
+    tc.assertEqual('Load v2 took the bundle intake and put v2\'s atlas', `true/${id2}`, `${l2?.ok}/${(l2?.put?.atlases ?? []).join(',')}`);
+    const got2 = await regionMapStats(tc);
+    mapOpened = got2.opened;
+    const cells2 = mapCells();
+    const l1 = await pressLoad(tc, open, 1);
+    tc.assertEqual('Load v1 took the bundle intake and put v1\'s atlas', `true/${id1}`, `${l1?.ok}/${(l1?.put?.atlases ?? []).join(',')}`);
+    tc.assertEqual('the app\'s rules are v1\'s (they name v1\'s atlas; room 0 has v1\'s tiles)', `${id1}/${json(t1)}`,
+      `${rawRules()?.region_atlas?.['1']?.atlas_id}/${json(tilesOf(rawRules()))}`);
+    tc.assertEqual('the atlas cache holds BOTH versions\' atlases (two ids, no overwrite)', 'true/true',
+      `${atlasCache.has(id1)}/${atlasCache.has(id2)}`);
+
+    // ── the Region Map draws v1's atlas, with v2's cells and extents (the same regions) ──
+    const got1 = await regionMapStats(tc);
+    mapOpened ||= got1.opened;
+    const p = getPanelInstances()[0] ?? null;
+    const ctxAtlases = p?._hookCtx?.()?.atlases ?? {};
+    tc.assertEqual('the Region Map names v1\'s atlas and its loaded state holds v1\'s body, not v2\'s',
+      `${id1}/true/false`, `${p?.source?.rules?.region_atlas?.['1']?.atlas_id}/${ctxAtlases[id1] === atlasCache.get(id1)}/${id2 in ctxAtlases}`);
+    const cells1 = mapCells();
+    tc.log(`Region Map: v2 ${json(got2.stats)} · v1 ${json(got1.stats)} · cells ${json(cells1)}`);
+    tc.reportCondition(`the Region Map draws every cell (${json(got1.stats)})`,
+      !!got1.stats && got1.stats.cells > 0 && got1.stats.cells === got1.stats.sized);
+    tc.assertEqual('the Region Map\'s cells and extents are the same for v1 and v2', json(cells2), json(cells1));
+
+    // ── the maze player plays v1's room 0 ──
+    const played = await mazePlayerTiles(tc, 'v1');
+    tc.assertEqual('the maze player\'s room 0 is v1\'s tiles (not v2\'s)', `${json(t1)}/false`,
+      `${json(played)}/${json(played) === json(t2)}`);
+
+    // ── the PAGE's own door names the same stamped id (rules.json, a download save point → v3, the same atlas as v2) ──
+    const presses = win().__editorSetRulesPresses ?? 0;
+    doc().getElementById('editDownloadRules').click();
+    const pageRules = await tc.pollForValue(() => (win().__editorSetRulesPresses > presses ? win().__editorSetRulesOut ?? null : null),
+      'the frame\'s rules.json download ran', WAIT, 50);
+    const v3 = await savedN(3);
+    tc.assertEqual('the page\'s rules.json names v2\'s stamped atlas (the held session), and the download saved v3 with it',
+      `${id2}/3/download/${id2}`,
+      `${pageRules?.region_atlas?.['1']?.atlas_id}/${v3?.seq}/${v3?.savedBecause}/${v3?.members?.find((m) => m.role === 'atlas')?.doc_id}`);
+  } catch (e) {
+    tc.reportCondition(`the maze lab-sets row ran without throwing: ${e.message}`, false);
+  } finally {
+    // the frame back to its boot src (its worker goes with the page), the map, the world, the database
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await closeRegionMap(tc, mapOpened);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: ROW_ID,
+  name: 'Maze lab: two saved versions of one set, listed under one lineage, and each loads its own rooms and atlas',
+  description: 'document library B4: the hosted maze lab, on the row\'s own database (asserted absent), saves v1 (the '
+    + 'demo pack ringed, REPORT) and v2 (one wall of room 0 opened, room CLOSE) in one lineage; the app\'s Lab sets '
+    + 'list shows both; Load v2 then Load v1: the rules and the maze player\'s room 0 are v1\'s, the atlas cache holds '
+    + 'both stamped atlases (different ids, same regions), and the Region Map names v1\'s atlas with the same cells '
+    + 'and extents as v2\'s. The frame is put back, the Region Map closed if opened, the database deleted.',
+  testFunction: testMazeLabSetsTwoVersions,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

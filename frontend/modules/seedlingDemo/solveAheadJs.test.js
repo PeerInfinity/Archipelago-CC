@@ -12,6 +12,7 @@
  * ── THE MUTATION LIST (run during development; the reds quoted in the as-built) ──
  *   m7 `predictJsRequest` drops the plan's keys from the prefix        → both rows red (no adopt; the mismatch row's fields)
  *   m8 `predictJsRequest` names the request `js-runtime-L<level>-x`     → 'ADOPT' red (mismatch at `name`)
+ *   m24 `arrivalSeamTime` sees a non-load last dead span (its guard returns null) → 'FIELD 4' red (null, not 5006 …)
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -150,7 +151,7 @@ describe('⛓ SOLVE AHEAD — the JS page, end to end (real runtime, real worker
         expect(seeds).toBeGreaterThanOrEqual(4);
     }, 120000);
 
-    it('FIELD 4 on a NON-DOOR hop (fid-30): each TELEPORTER crossing of the walk, replayed to its tick — arrivalSeamTime is the identity or null, never another number', async () => {
+    it('FIELD 4 on a NON-DOOR hop (fid-30): each crossing of the walk, replayed to its tick — arrivalSeamTime is NON-null and EXACT (the crossing\'s clock − LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES) on all three 20-frame-load hops', async () => {
         const out = await walk({ ahead: false });
         const sess = out.rt.session;
         const hops = out.rt.events.filter((e) => e.type === 'transition');
@@ -161,11 +162,14 @@ describe('⛓ SOLVE AHEAD — the JS page, end to end (real runtime, real worker
             if (R.level !== h.to) continue; // not a crossing this replay reaches at that tick
             const got = arrivalSeamTime(R);
             seen.push({ to: h.to, t: h.t, got, span: R.deadFrameSpans?.at(-1) ?? null });
-            expect(got === null || got === R.gameTime - LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES).toBe(true);
+            seen.at(-1).identity = R.gameTime - LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES;
         }
-        // the walk crosses 0→2 (stairs), 2→3 and 3→4 (teleporters): at least the two teleporter hops are replayed
-        expect(seen.filter((s) => s.to === 3 || s.to === 4).length).toBe(2);
         console.info(`[field 4, non-door] ${JSON.stringify(seen)}`);
+        // ⚖ Robert 2026-12-02 (uuid 571cdbcc, the pin follow-up): the walk crosses 0→2 (stairs), 2→3 and 3→4 (teleporters),
+        // each ending on a 20-frame load. On all three, arrivalSeamTime is NON-null and exact (measured 5006 / 5073 / 5338).
+        // A null there (a last dead span that is not that load) is red, no longer a pass.
+        expect(seen.map((s) => [s.to, s.got, s.identity, s.span?.kind, s.span?.frames])).toEqual([
+            [2, 5006, 5006, 'load', LOAD_FADE_FRAMES], [3, 5073, 5073, 'load', LOAD_FADE_FRAMES], [4, 5338, 5338, 'load', LOAD_FADE_FRAMES]]);
     }, 120000);
 });
 

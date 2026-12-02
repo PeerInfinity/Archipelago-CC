@@ -273,6 +273,19 @@ A **world** is a bundle of a Seedling level set, a region library and the `world
 - A world opens on the strip, even with `?setView=map`. The map toggle is disabled and `#labSetMapWhy` says why: the map reads one substrate's doors, and a world's rooms are two substrates plus the world's own crossings.
 - The download is the four documents in one bundle (`world_id` minted at the press), plus an all-maze `rules.json` projection, since a mixed world does not play in the app yet.
 
+### Saving to the library
+
+The set arm saves the library or world it holds into the browser's document library by itself, with the Seedling lab's writer (`seedlingDemo/watchLibrary.js`, loaded with the maze profile in `mazeLibrary.js`). The save points, the rolling draft, the status line (`#editLibraryStatus`), "Leave site?", the one `persist()` request and `?libraryDb=` work exactly as in [Seedling editor § Saving to the library](./seedling-editor.md#saving-to-the-library). A fresh page restores nothing. What differs:
+
+- **What a version holds** (`mazeLibraryMembers.js`). A library: `set` (the stamped region library), `overlay`, `rules`, `atlas`. A world: `set` (the world), one member per part named by its bundle kind (`region-library`, `level-set`), `rules`, `atlas`. These are the bundle's members, built with the mount's own download, REPORT and `atlasAtDoor` over the record at the save point. A save point whose document does not validate, or that compiles no rules, saves a draft marked won't-play with the reason.
+- **Storage full.** The status line says "NOT saved — storage full", but the maze lab shows no storage banner. The banner's modules live under `frontend/app/`, and this page's import graph, including what it loads on demand, holds none of them (`check-maze-lab.mjs`). So the writer imports no banner itself; the Seedling page passes its own in the profile (`banner`).
+- **Where the work runs.** `mazeLibraryWorker.js` over `mazeLibraryEngine.js`, created at the first save. Both workers share the message loop and the save queue in `seedlingDemo/labLibraryEngine.js`; the maze worker imports none of Seedling's member code.
+- **The atlas id.** The set arm's compile and `atlasAtDoor` are the maze lab's door (`mazeSetLab.mazeLabAtlasDoor`, the same `labAtlasDoor` the Seedling lab uses). Every door of the arm (rules.json, the bundle, *Open in APWorld Editor*, a library version) names `maze-lab-<8 hex>`: `stampAtlasIdentity` over the atlas, with `tile_space.map_source` set to a hash over the rooms. Two versions of a set therefore never share an atlas id, even when only a tile moved and the derived regions are the same. Until B4 the id was the library's name (or the world's id). The all-maze `rules.json` of a world is not a set-editor door and still names an unstamped id.
+- **Recent sets** (`#labSetRecent`, in the LOAD box) lists the library and opens a version by fingerprint through this arm's own doors: a world through the bundle door (its parts beside it), a library with its overlay. It continues that version's lineage.
+- **In the app.** The Presets panel's **Lab sets** lists maze versions beside Seedling ones; Load takes the bundle intake, so the app plays that version's rooms and the Region Map names its atlas. A maze version shows no room count there (the count reads a level set's `rooms`).
+
+Tests: `mazeRoom/mazeLibraryMembers.test.js` (members on both arms, save points, the draft, won't-play, the lineage over a reload, storage full, the stamp, the census of the derivations' callers, the atlas cache bound) and the in-app row `maze-lab-sets-two-versions`.
+
 ## Hosted in the frontend
 
 The page also opens inside the frontend in a `procgenLabPanel` panel (`frontend/modules/procgenLabPanel/`), unchanged. The panel mounts

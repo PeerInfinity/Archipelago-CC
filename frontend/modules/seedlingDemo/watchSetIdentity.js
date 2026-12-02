@@ -65,10 +65,12 @@
  * file names no `procgenPipeline/` dependency: `compileRegionAtlas` and
  * `stampAtlasIdentity` are handed in.
  */
-import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
 import { ATLAS_DOCUMENT_KEY } from '../procgenCore/carriedAtlas.js';
 import { levelSetSlotFieldsOf } from '../procgenCore/levelSetReference.js';
-import { SEEDLING_ATLAS_GAME } from './seedlingAtlasDerivation.js';
+import { SEEDLING_ATLAS_GAME, labAtlasDoor } from './seedlingAtlasDerivation.js';
+
+/** ⛓ B4: the lab atlas door lives beside the derivation (in both labs' static graphs); re-exported here. */
+export { labAtlasDoor };
 
 /** ⛓ The set adapter's `deps.atlas` on the watch page: the GAME and the map-document LABEL. */
 export const WATCH_SET_ATLAS = Object.freeze({
@@ -102,11 +104,9 @@ export function labSlotFieldsOf(levelSet, stamped) {
     return { ...levelSetSlotFieldsOf(levelSet), [ATLAS_DOCUMENT_KEY]: structuredClone(stamped) };
 }
 
-/** ⛓ How many compiled atlases the door remembers, newest kept (a report compiles one). */
-const DOOR_MEMORY = 8;
-
 /**
- * ⛓⛓ **THE HOOKS A WATCH-PAGE MOUNT TAKES**, built over the injected pipeline.
+ * ⛓⛓ **THE HOOKS A WATCH-PAGE MOUNT TAKES**, built over the injected pipeline: `labAtlasDoor` with the Seedling
+ * lab's arguments (B4 factored the body out; the ids are byte-equal, pinned in `watchSetIdentityDoor.test.js`).
  *
  * @param {object} o
  * @param {Function} o.compileRegionAtlas  `procgenPipeline/regionAtlasCompiler.js`'s
@@ -122,70 +122,42 @@ const DOOR_MEMORY = 8;
  *   None of them mutates its argument.
  */
 export function labSetIdentity({ compileRegionAtlas, stampAtlasIdentity } = {}) {
-    if (typeof compileRegionAtlas !== 'function' || typeof stampAtlasIdentity !== 'function') {
-        throw new Error('watchSetIdentity: labSetIdentity needs `compileRegionAtlas` and '
-            + '`stampAtlasIdentity` injected. Both live in `procgenPipeline/`, and this module '
-            + 'names no pipeline dependency of its own');
-    }
-    const stamp = (atlas, mapDoc) => {
-        if (!Array.isArray(mapDoc?.levels)) {
-            throw new Error('watchSetIdentity: a lab set\'s atlas is stamped over its ROOMS, '
-                + 'and this compile was handed no `mapDoc.levels`. The atlas alone does not see '
-                + 'a room\'s tiles, so an id made without them would give two different sets '
-                + 'one fingerprint');
-        }
-        const copy = structuredClone(atlas);
-        copy.tile_space = {
-            ...(copy.tile_space ?? {}),
-            map_source: `${LAB_SET_ROOMS_SOURCE}-${fnv1a32(stableStringify(mapDoc.levels))}`,
-        };
-        return stampAtlasIdentity(copy, LAB_SET_ATLAS_BASE);
-    };
-    const made = new Map();
-    const remember = (stamped) => {
-        made.delete(stamped.atlas_id);
-        made.set(stamped.atlas_id, stamped);
-        while (made.size > DOOR_MEMORY) made.delete(made.keys().next().value);
-    };
-    const sameRegions = (a, b) => stableStringify(a?.regions ?? null) === stableStringify(b?.regions ?? null);
-    return Object.freeze({
-        stamp,
-        compileRegionAtlas: (atlas, options = {}) => {
-            const stamped = stamp(atlas, options.mapDoc);
-            const { levelSet, ...rest } = options;
-            const out = compileRegionAtlas(stamped, { ...rest, ...LAB_SET_COMPILE_OPTIONS });
-            remember(stamped);
-            /**
-             * ⛓ S3 — THE SET THE ROOMS CAME FROM, BESIDE THE STAMP: `region_atlas[p].level_set =
-             * {set_id, content_hash}` (`procgenCore/levelSetReference.js`), on the compile, so every door
-             * (rules.json, the APWorld Editor, the bundle) carries the same field. Written only when the
-             * caller handed the stamped set (`seedlingSetAdapter.rulesJsonOf` does).
-             */
+    const door = labAtlasDoor({
+        compileRegionAtlas,
+        stampAtlasIdentity,
+        base: LAB_SET_ATLAS_BASE,
+        roomsSource: LAB_SET_ROOMS_SOURCE,
+        roomsOf: (options) => {
+            const mapDoc = options?.mapDoc;
+            if (!Array.isArray(mapDoc?.levels)) {
+                throw new Error('watchSetIdentity: a lab set\'s atlas is stamped over its ROOMS, '
+                    + 'and this compile was handed no `mapDoc.levels`. The atlas alone does not see '
+                    + 'a room\'s tiles, so an id made without them would give two different sets '
+                    + 'one fingerprint');
+            }
+            return mapDoc.levels;
+        },
+        compileOptions: LAB_SET_COMPILE_OPTIONS,
+        compileArgs: ({ levelSet: _levelSet, ...rest }) => rest,
+        /**
+         * ⛓ S3 — THE SET THE ROOMS CAME FROM, BESIDE THE STAMP: `region_atlas[p].level_set =
+         * {set_id, content_hash}` (`procgenCore/levelSetReference.js`), on the compile, so every door
+         * (rules.json, the APWorld Editor, the bundle) carries the same field. Written only when the
+         * caller handed the stamped set (`seedlingSetAdapter.rulesJsonOf` does).
+         */
+        afterCompile: (out, stamped, { levelSet } = {}) => {
             if (levelSet && out?.rules?.region_atlas) {
                 // ⛓ SC — and the set ITSELF and its stamped atlas beside the references, so the rules alone play.
                 for (const p of Object.keys(out.rules.region_atlas)) {
                     out.rules.region_atlas[p] = { ...out.rules.region_atlas[p], ...labSlotFieldsOf(levelSet, stamped) };
                 }
             }
-            return out;
         },
-        atlasAtDoor: (atlas, rules) => {
-            const refs = Object.values(rules?.region_atlas ?? {});
-            if (refs.length !== 1 || typeof refs[0]?.atlas_id !== 'string') {
-                throw new Error(`the rules name ${refs.length} region atlas(es), not one, so the `
-                    + 'bundle cannot say which atlas they were compiled from');
-            }
-            const hit = made.get(refs[0].atlas_id);
-            if (!hit) {
-                throw new Error(`no compile on this page made the atlas the rules name `
-                    + `(\`${refs[0].atlas_id}\`); press REPORT and bundle again`);
-            }
-            if (!sameRegions(hit, atlas)) {
-                throw new Error(`the atlas \`${refs[0].atlas_id}\` the rules were compiled from `
-                    + 'does not match the report\'s atlas; press REPORT and bundle again');
-            }
-            return structuredClone(hit);
-        },
+    });
+    return Object.freeze({
+        stamp: (atlas, mapDoc) => door.stamp(atlas, { mapDoc }),
+        compileRegionAtlas: door.compileRegionAtlas,
+        atlasAtDoor: door.atlasAtDoor,
     });
 }
 

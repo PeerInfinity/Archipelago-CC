@@ -18,8 +18,10 @@
  *   call). `atlasFallbackWhy(rules, player)` says which answer a call got, for a debug reader.
  *
  * ⛓ THE RULES (both pinned in `atlasCache.test.js`):
- *   · **put OVERWRITES.** A world re-handed over under the SAME `atlas_id` (the lab's derived atlas is unstamped, so
- *     every hand-over carries the same id) replaces the cached atlas; the old one is never served again.
+ *   · **put OVERWRITES.** A world re-handed over under the SAME `atlas_id` replaces the cached atlas; the old one is
+ *     never served again. A lab door that stamps its atlas (its id ends in a hash over the rooms) gives every version
+ *     its own id, so two versions never share an entry; a door whose atlas is unstamped hands every version over
+ *     under one id, and the last put wins.
  *   · **BOUNDED, FIFO by last put.** At most `ATLAS_CACHE_LIMIT` atlases; a put past the limit evicts the one put
  *     longest ago. A put of an id already held moves it to the newest end. `get` does not reorder.
  */

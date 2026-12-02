@@ -96,6 +96,8 @@ export const TEST_CASE_FILES = [
   './testCases/labSelfContainedTests.js',
   // ⛓ lab-editor-fold-documents: the Editor opens a lab rules.json folded (no game started), before the routes row.
   './testCases/labEditorFoldTests.js',
+  // document library B4: the maze lab's writer, through the app's Lab sets list (after the lab door-set rows)
+  './testCases/labMazeLibraryTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',
