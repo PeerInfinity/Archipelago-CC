@@ -150,6 +150,8 @@ class EditorDataService {
         log('info', `Received raw rules data from: ${eventData.source || 'unknown'}`);
         this._setRulesValue(eventData.rawJsonData);
       }
+      // Which load made these rules (the Editor keeps a user's fold state across its own Apply's reload).
+      this.contentSources.rules.loadedFrom = eventData?.source ?? null;
       if (this.currentSourceKey === 'rules') {
         this._notifyContentChanged();
       }
@@ -451,6 +453,7 @@ class EditorDataService {
         text: this.contentSources[key].text,
         source: key,
         loaded: this.contentSources[key].loaded,
+        loadedFrom: this.contentSources[key].loadedFrom ?? null,
       };
     }
     return { text: '', source: 'unavailable', loaded: false };

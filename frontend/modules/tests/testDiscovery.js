@@ -94,6 +94,8 @@ export const TEST_CASE_FILES = [
   // ⛓ SC (the self-contained lab set): one lab rules.json alone plays, after B6's for the same reason (it starts a game and closes it, J4),
   //   and BEFORE the playthrough routes row, which stays LAST (it leaves a JS page on the vanilla map).
   './testCases/labSelfContainedTests.js',
+  // ⛓ lab-editor-fold-documents: the Editor opens a lab rules.json folded (no game started), before the routes row.
+  './testCases/labEditorFoldTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',

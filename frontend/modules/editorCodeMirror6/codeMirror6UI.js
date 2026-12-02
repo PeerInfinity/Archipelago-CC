@@ -19,6 +19,8 @@ import {
   EditorState,
   foldAll,
   unfoldAll,
+  foldEffect,
+  foldedRanges,
 } from './codemirror6Imports.js';
 /**
  * ⛓ APWORLD EDITOR HUB slice H2b: the extension list moved out so the hub's Raw
@@ -27,6 +29,15 @@ import {
  */
 import { jsonEditorExtensions } from './jsonEditorExtensions.js';
 import { createShownRenderGate } from './shownRenderGate.js';
+/**
+ * ⛓ EMBEDDED DOCUMENTS START FOLDED (⚖ Robert 2026-11-30 "Yes, fold them by default"): a rules.json carrying its own
+ * documents (`region_atlas[<player>]`'s set and atlas, ~5.5 MB of a ~6 MB text) opens with those values folded; a
+ * click on the placeholder opens one. View-only: the text, Apply and getContent never change. The fold is made inside
+ * the render the shown-gate allows, so a hidden panel folds nothing.
+ */
+import {
+  createEmbeddedFoldPolicy, embeddedDocumentId, findEmbeddedDocumentRanges,
+} from './embeddedDocumentFolds.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -75,6 +86,7 @@ class CodeMirror6UI {
     this.isUpdatingFromService = false;
 
     this._handleApplyClick = this._handleApplyClick.bind(this);
+    this._foldPolicy = createEmbeddedFoldPolicy();
 
     this.container.element.appendChild(this.rootElement);
 
@@ -284,6 +296,7 @@ class CodeMirror6UI {
       keys: [applyKey],
       onDocChanged: (update) => {
         if (this.isUpdatingFromService) return;
+        this._foldPolicy.noteUserEdit();
         // Sync changes back to data service
         editorDataService.updateCurrentContent(update.state.doc.toString());
       },
@@ -312,7 +325,7 @@ class CodeMirror6UI {
     log('info', `[CodeMirror6UI] Displaying content for source: ${currentSourceKey}`);
 
     if (!content.loaded) {
-      this._setEditorContent(content.text || 'No data available.');
+      this._renderText(content.text || 'No data available.', currentSourceKey, content.loadedFrom);
       return;
     }
 
@@ -333,7 +346,32 @@ class CodeMirror6UI {
       }
     }
 
-    this._setEditorContent(displayText);
+    this._renderText(displayText, currentSourceKey, content.loadedFrom);
+  }
+
+  /** Replace the document with `text` and fold its embedded documents as the fold policy says. */
+  _renderText(text, sourceKey, loadedFrom) {
+    const toFold = this._foldPolicy.plan({
+      sourceKey, text, loadedFrom, stillFolded: () => this._embeddedDocumentsFolded(),
+    });
+    this._setEditorContent(text);
+    if (toFold.length > 0 && this.editorView) {
+      this.editorView.dispatch({ effects: toFold.map((r) => foldEffect.of({ from: r.from, to: r.to })) });
+    }
+  }
+
+  /** The ids of the embedded documents folded in the CURRENT document (before it is replaced). */
+  _embeddedDocumentsFolded() {
+    const kept = new Set();
+    const state = this.editorView?.state;
+    const folded = state ? foldedRanges(state) : null;
+    if (!folded || folded.size === 0) return kept;
+    const spans = new Set();
+    folded.between(0, state.doc.length, (from, to) => { spans.add(`${from}:${to}`); });
+    for (const r of findEmbeddedDocumentRanges(state.doc.toString())) {
+      if (spans.has(`${r.from}:${r.to}`)) kept.add(embeddedDocumentId(r));
+    }
+    return kept;
   }
 
   _setEditorContent(text) {

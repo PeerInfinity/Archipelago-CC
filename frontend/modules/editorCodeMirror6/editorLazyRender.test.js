@@ -43,10 +43,16 @@ vi.mock('./codemirror6Imports.js', () => {
     const docOf = (s) => ({ length: s.length, toString: () => s });
     class EditorView {
         constructor({ state }) { this.state = { doc: docOf(state.doc) }; }
-        dispatch({ changes }) { H.dispatched.push(changes.insert); this.state = { doc: docOf(changes.insert) }; }
+        dispatch({ changes }) {
+            if (!changes) return; // a fold (effects only): the document is untouched (editorFoldDocuments.test.js)
+            H.dispatched.push(changes.insert); this.state = { doc: docOf(changes.insert) };
+        }
         destroy() {}
     }
-    return { EditorView, EditorState: { create: ({ doc }) => ({ doc }) }, foldAll: () => {}, unfoldAll: () => {} };
+    return {
+        EditorView, EditorState: { create: ({ doc }) => ({ doc }) }, foldAll: () => {}, unfoldAll: () => {},
+        foldEffect: { of: (v) => v }, foldedRanges: () => ({ size: 0, between() {} }),
+    };
 });
 vi.mock('../shared/rulesJsonBuilder.js', async (importOriginal) => {
     const real = await importOriginal();

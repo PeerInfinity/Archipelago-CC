@@ -1113,6 +1113,12 @@
             "_comment": "SC, the self-contained lab set (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The headline: EMPTY levelSetCache, atlasCache and library (own database, asserted absent); ONE lab rules.json (region_atlas[1].level_set_document + atlas_document) through the Presets file door, no bundle, no library: the Flash panel's log says the rules' own copy filled the set, the JS game plays the lab set (its id, room 10's tree), the library database is never made, the atlas cache stays empty, and the Region Map draws every room unsized (its reader of atlas_document is SC2's). Control: the same world as a bundle — the panel never says the rules' copy filled it, the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
+            "id": "seedling-js-runtime-lab-editor-folds-documents",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "lab-editor-fold-documents (⚖ Robert 2026-11-30, 'Yes, fold them by default'). ONE lab rules.json through the Presets file door, the Editor (CodeMirror) panel shown on its rules: the folds are exactly region_atlas[1].level_set_document and atlas_document (brace to brace), the visible height far below the line count; a click on a placeholder opens it; the document stays byte-equal to the loaded text and the Editor service; CONTROL: a preset the row loads itself (the starting world if a preset, else the lab door rows' default) shows no fold. No game is started."
+        },
+        {
             "id": "seedling-lab-library-leave-warning-navigation",
             "enabled": true,
             "category": "Seedling JS runtime",

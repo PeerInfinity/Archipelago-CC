@@ -37,7 +37,7 @@ const clearCaches = () => { atlasCache.clear(); levelSetCache.clear(); };
 const panelLog = () => document.querySelector('.flash-panel-log')?.textContent ?? '';
 
 /** The Presets panel's file door, for one File; resolves once the app's rules are the file's. */
-async function loadFile(tc, file) {
+export async function loadFile(tc, file) {
   tc.eventBus.publish('ui:activatePanel', { panelId: 'presetsPanel' }, 'tests');
   const presets = await tc.pollForValue(() => {
     const p = document.getElementById('presets-panel')?.__panel;
