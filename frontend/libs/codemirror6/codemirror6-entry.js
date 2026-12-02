@@ -31,6 +31,8 @@ export {
   unfoldAll,
   foldCode,
   unfoldCode,
+  foldEffect,
+  foldedRanges,
   syntaxHighlighting,
   defaultHighlightStyle,
   bracketMatching,

@@ -80,6 +80,19 @@ export const TEST_BATCHES = Object.freeze({
         // as tutorials-procgen.
         webgpu: true,
     }),
+    'seedling-wasm-solve-ahead': Object.freeze({
+        description:
+            'The Seedling wasm solve-ahead rows (the ahead chain on the wasm '
+            + 'engine: an exact arrival adopts; a forced mismatch solves live). '
+            + 'Moved off the seedling-wasm push on 2026-12-02 (⚖ Robert, "3: wasm '
+            + 'rows to nightly"): with them that batch read 457 s, over the '
+            + '420 s train line. Their JS twins stay on push in '
+            + 'seedling-js-solver. Manual; the nightly runs it (`all`).',
+        manual: true,
+        categories: Object.freeze(['Seedling wasm solve ahead']),
+        // The wasm game needs a WebGPU adapter, like seedling-wasm.
+        webgpu: true,
+    }),
     'playback-bot': Object.freeze({
         description:
             'The Playback Bot rows: generated worlds played through to the end, '

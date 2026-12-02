@@ -21,6 +21,7 @@ import { initialize, register, setActivePanelInstance } from './index.js';
 import { AP_ITEM_FOUND_EVENT, DOOR_LOCKED_EVENT } from './seedlingRegionGlue.js';
 import { FLASH_SEEDLING_LOAD_REGION_EVENT } from './flashSeedlingLibrary.js';
 import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
+import { SOLVE_AHEAD_EVENT } from '../seedlingDemo/solveAheadCore.js';
 
 /** A registrationApi that records rather than registers. */
 function recordRegistration() {
@@ -95,6 +96,8 @@ describe('the flashPanel module\'s bus registration', () => {
             PLAYBACK_WALK_FAILED_EVENT,
             // ⛓ solver-walk S2 — the live walk's note ("solving…").
             PLAYBACK_WALK_NOTE_EVENT,
+            // ⛓ SOLVE AHEAD — the chain's events (adopted / mismatch / …), relayed by the playback controllers.
+            SOLVE_AHEAD_EVENT,
         };
         expect([...published].filter((n) => !(n in known)), 'published names this row cannot resolve').toEqual([]);
         const names = [...published].map((n) => known[n]);

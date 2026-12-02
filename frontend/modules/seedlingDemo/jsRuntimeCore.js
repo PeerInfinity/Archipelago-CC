@@ -369,7 +369,7 @@ export function apItemsOf(record) {
  * were", then "Progress now, position next"; damage: "No, a fresh life"). `exportSave()` is the session's save as one
  * plain object, `restoreSave(save)` puts one back. The core touches no storage: the HOST keeps it, one localStorage
  * key per room (`flashPanel/seedlingJsSave.js`, keyed by the panel's `seedlingMountKey`), and is told of a change by
- * `onSaveChange`. The fields, each the session state that already survives a boot (`stageSession`):
+ * `onSaveChange`. The fields, each the session state that already survives a boot (`composeBootStaging`):
  *   carried   [[level, tag]]  every persistence slot cleared and carried (`carried` ∪ the live run's bankable clears)
  *   collected [[level, tag]]  the collected apitems (`collected`)
  *   keys      [i]             `heldKeys` ∪ the live run's keys
@@ -408,6 +408,117 @@ export const JS_SAVE_VERSIONS_READ = Object.freeze([1, JS_SAVE_VERSION]);
  * @param {number} [opts.solverUpgradeWindowWork]  the full pass's dash deadline, in work units (null = the budget)
  * @param {number} [opts.solverBackstopMs]  the wall-clock backstop (a named failure, never an answer)
  */
+/**
+ * ⛓⛓ SOLVE AHEAD (slice seedling-solve-ahead) — THE BOOT'S STAGING, EXTRACTED: what a non-tape `boot()` stages, as
+ * pure functions of the page's ledgers and the run it replaces. `boot()` itself calls them (one source: a prediction
+ * of the next arrival's boot — `solveAheadPredict.predictJsArrivalRequest` — composes the SAME staging from a COPY of
+ * the ledgers, `bootSnapshot()`, folded with a replayed run). Byte-unchanged in behaviour (pinned:
+ * `jsRuntimeBootExtract.test.js`).
+ */
+
+/** The run's clears a boot carries (`bankClears`'s ledgers; tag ≥ 0). */
+export function runBankableClears(run) {
+    return [...(run.earnedClears ?? []), ...(run.ledger?.('bankedClears') ?? []),
+        ...(run.ledger?.('appliedTimedClears') ?? []), ...(run.scratchClears ?? [])]
+        .filter((c) => Number.isInteger(c.tag) && c.tag >= 0).map((c) => ({ level: c.level, tag: c.tag }));
+}
+
+/** The flags with what a run GAINED over its boot items folded in (`foldGainedItems`'s rule), as a copy. */
+export function foldRunFlags(flags, bootItems, inventory) {
+    const out = { ...flags };
+    const inv = inventory ?? null;
+    if (!inv || !bootItems) return out;
+    for (const prop of Object.keys(out)) {
+        if (!(prop in inv)) continue;
+        if (typeof out[prop] === 'number') {
+            if (Number(inv[prop]) > Number(bootItems[prop] ?? 0)) out[prop] = Math.max(out[prop], Number(inv[prop]));
+        } else if (inv[prop] === true && bootItems[prop] !== true) {
+            out[prop] = true;
+        }
+    }
+    return out;
+}
+
+/** The seal log's filled prefix (the save-array spelling). */
+export function sealLogOf(sealSlots) {
+    const firstEmpty = sealSlots.indexOf(-1);
+    return firstEmpty === -1 ? [...sealSlots] : sealSlots.slice(0, firstEmpty);
+}
+
+/**
+ * What a run collected itself, folded into COPIES of the seal slots and totem parts (`foldGainedSaves`'s rule):
+ * its totem parts, and one seal slot per chest it opened since `earnedBefore` (the smallest identity the log does
+ * not hold). Returns `{sealSlots, totems: Set, earned}`.
+ */
+export function foldRunSaves({ sealSlots, totems, earnedBefore }, saveState) {
+    const slots = [...sealSlots];
+    const held = new Set(totems);
+    (saveState.totem_parts ?? []).forEach((v, i) => { if (v) held.add(i); });
+    const earned = saveState.sealSlotsEarned ?? 0;
+    for (let n = earnedBefore; n < earned; n += 1) {
+        const log = sealLogOf(slots);
+        if (log.length >= SAVE_SLOTS.seal_parts) break;
+        let id = 0;
+        while (log.includes(id)) id += 1;
+        slots[log.length] = id;
+    }
+    return { sealSlots: slots, totems: held, earned };
+}
+
+/** A slot order with every slot whose item `withFlags` does not hold dropped (`carriedSlots`'s rule). */
+export function heldSlotOrder(src, withFlags) {
+    const flagOf = Object.fromEntries(Object.entries(INVENTORY_ITEM_IDS)
+        .map(([name, id]) => [id, ITEM_PROPERTIES[name].property]));
+    const slots = (src.slots ?? []).filter((id) => withFlags[flagOf[id]] === true);
+    return { slots, primary: Number.isInteger(src.primary) ? src.primary : 0,
+        secondary: Number.isInteger(src.secondary) ? src.secondary : 0, firstUse: src.firstUse === true };
+}
+
+/** The run's slot order and selected slots, carried into the next boot (`carriedSlots`); null = no run / no slots. */
+export function runSlotOrder(run, withFlags) {
+    if (!run || !Array.isArray(run.inventorySlots)) return null;
+    return heldSlotOrder({ slots: run.inventorySlots, primary: run.primary,
+        // ⛓ seedling-js-inventory-menu: `Main.secondary` / `Main.firstUse` are save data, and survive a boot too.
+        secondary: run.secondary, firstUse: run.firstUse }, withFlags);
+}
+
+/**
+ * A NON-TAPE boot's staging (`boot()`'s): `bootStaging` + the declared gameplay stream (`rngSeed` = the page's
+ * stream state at this boot) + the session's ledgers. `time` undefined = `bootStaging`'s own default.
+ */
+export function composeBootStaging({ boot, flags, time, rngSeed, persistence, keys, totems, sealParts, slots, playerDamage }) {
+    const staging = bootStaging({ boot: { level: boot.level, x: boot.x, y: boot.y }, items: { ...flags }, pins: [...JS_RUNTIME_PINS], time });
+    // ⛓⛓ seedling-js-boot-rng-clock — the DECLARED stream (`JS_BOOT_RNG`): the page's own gameplay stream at this
+    // boot (the caller then steps it once, so the next boot declares the next state). Replaces `bootStaging`'s
+    // tape-default `{seed: 0 (inherit), split: false, fp}`.
+    staging.rng = { seed: rngSeed, split: JS_BOOT_RNG.split, cosmetic: JS_BOOT_RNG.cosmetic };
+    staging.persistence = [...persistence].map((c) => ({ ...c }));
+    // ⛓ KEY DELIVERY — the session's keys and slot order survive every boot (teleport, Restart, item reboot).
+    staging.save = { ...staging.save, keys: [...keys].sort((a, b) => a - b) };
+    // ⛓ SEAL DELIVERY — and its seal log and totem parts (only when it holds any: a run without stays byte-identical).
+    const totemList = [...totems];
+    if (totemList.length) staging.save.totem_parts = totemList.sort((a, b) => a - b);
+    if (sealParts.length) staging.save.seal_parts = [...sealParts];
+    // ⛓ seedling-early-delivery — `Main.hitsMax` (AP's Health) survives every boot, as the game's static does. ⛔ NOT
+    // through `items`: `bootStaging` puts the flags under `seam.items`, and no seam key reads `items.hitsMax`
+    // (`SEAM_BOOT_SPEC`'s row is `hits_max` → `save.hitsMax`), so a Health the host delivered before ANY boot was
+    // dropped from the run while `flags` said 4 (measured, seedling-early-delivery). Only above the base, so a run
+    // without stays byte-identical.
+    if (flags.hitsMax !== ITEM_FLAGS.hitsMax) staging.seam = { ...(staging.seam ?? {}), hits_max: flags.hitsMax };
+    if (slots) {
+        staging.inventory_slots = slots.slots;
+        staging.seam = { ...(staging.seam ?? {}), primary: slots.primary };
+        // Only when they differ from what the boot derives (0; and `firstUse` re-derives itself from two slots),
+        // so a session that never touched the menu stages exactly what it did before.
+        if (slots.secondary > 0 && slots.secondary < slots.slots.length) staging.seam.secondary = slots.secondary;
+        if (slots.firstUse && slots.slots.length < 2) staging.seam.first_use = true;
+    }
+    // ⛓ STAGEDHITS CONSUMER — an in-place reboot keeps the game's `Player` (an item flag rebuilds no world), so
+    // its damage is STAGED (`playerDamage.stagedPlayerDamage`); absent everywhere else (a new `Player`, 0 hits).
+    if (playerDamage) staging.player_damage = playerDamage;
+    return staging;
+}
+
 export function createJsRuntime({ onStateChanged = null, log = () => {}, solveService = null, solverBudgetWork = undefined,
     solverUpgradeWindowWork = undefined, solverBackstopMs = undefined } = {}) {
     let config = null;
@@ -442,7 +553,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
      *   · `restoreSave` — the RE2 save is put back over the ledgers at the end of the AP load (`_bindJsSave`), and a
      *     save written BEFORE an item arrived (a reload: the server re-sends on connect) took it away again.
      * The panel's adapter re-sent most of them on its next push (`_setIfMissing` / its per-tick property writes), so
-     * the PAGE mostly recovered; the CORE did not, and Health never did (`stageSession`'s `hits_max`). Re-seated by
+     * the PAGE mostly recovered; the CORE did not, and Health never did (`composeBootStaging`'s `hits_max`). Re-seated by
      * `reseatHostDeliveries` into the ledgers, they reach the run the way every ledger does: the next boot stages them
      * (a mount drops the session; a restore re-boots in place), once — the readouts then hold them, so the adapter
      * writes nothing more. Never cleared: an AP item is not taken back by a level set (a `false` the host writes —
@@ -639,12 +750,8 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         for (const c of bankableClears(session.run)) carried.set(`${c.level}:${c.tag}`, c);
     }
 
-    /** The run's clears a boot carries (`bankClears`'s ledgers; tag ≥ 0). */
-    function bankableClears(run) {
-        return [...(run.earnedClears ?? []), ...(run.ledger?.('bankedClears') ?? []),
-            ...(run.ledger?.('appliedTimedClears') ?? []), ...(run.scratchClears ?? [])]
-            .filter((c) => Number.isInteger(c.tag) && c.tag >= 0).map((c) => ({ level: c.level, tag: c.tag }));
-    }
+    /** The run's clears a boot carries (`bankClears`'s ledgers; tag ≥ 0) — `runBankableClears`. */
+    const bankableClears = runBankableClears;
 
     /** ⛓ J3 — fold what the run GAINED in play (a vanilla pickup) into the flags, before it is replaced. */
     function foldGainedItems() {
@@ -653,18 +760,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
 
     /** The flags with what the run GAINED folded in (`foldGainedItems`'s rule), as a copy. */
     function foldedFlags() {
-        const out = { ...flags };
-        const inv = session?.run?.inventory ?? null;
-        if (!inv || !bootItems) return out;
-        for (const prop of Object.keys(out)) {
-            if (!(prop in inv)) continue;
-            if (typeof out[prop] === 'number') {
-                if (Number(inv[prop]) > Number(bootItems[prop] ?? 0)) out[prop] = Math.max(out[prop], Number(inv[prop]));
-            } else if (inv[prop] === true && bootItems[prop] !== true) {
-                out[prop] = true;
-            }
-        }
-        return out;
+        return foldRunFlags(flags, bootItems, session?.run?.inventory ?? null);
     }
 
     /** ⛓ KEY DELIVERY — fold the keys the run holds (picked up in play included) into the session's. */
@@ -675,8 +771,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
 
     /** ⛓ SEAL DELIVERY — the seal log's filled prefix (the save-array spelling). */
     function sealLog() {
-        const firstEmpty = sealSlots.indexOf(-1);
-        return firstEmpty === -1 ? [...sealSlots] : sealSlots.slice(0, firstEmpty);
+        return sealLogOf(sealSlots);
     }
 
     /**
@@ -688,18 +783,12 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     function foldGainedSaves() {
         const ss = session?.run?.saveState ?? null;
         if (!ss) return;
-        (ss.totem_parts ?? []).forEach((v, i) => { if (v) heldTotems.add(i); });
         // Only the chests opened since the last fold of THIS run: a host seal written meanwhile is not one of them.
-        const earned = ss.sealSlotsEarned ?? 0;
         const before = sealsFolded.run === session.run ? sealsFolded.earned : 0;
-        sealsFolded = { run: session.run, earned };
-        for (let n = before; n < earned; n += 1) {
-            const log = sealLog();
-            if (log.length >= SAVE_SLOTS.seal_parts) break;
-            let id = 0;
-            while (log.includes(id)) id += 1;
-            sealSlots[log.length] = id;
-        }
+        const folded = foldRunSaves({ sealSlots, totems: heldTotems, earnedBefore: before }, ss);
+        for (const i of folded.totems) heldTotems.add(i);
+        sealsFolded = { run: session.run, earned: folded.earned };
+        folded.sealSlots.forEach((v, i) => { sealSlots[i] = v; });
     }
 
     /**
@@ -710,22 +799,12 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
      * (the first boot, a new mounted set) = a fresh game's, as before.
      */
     function carriedSlots(withFlags = flags) {
-        const run = session?.run ?? null;
-        if (!run || !Array.isArray(run.inventorySlots)) return null;
         // (`foldGainedItems` ran first: a weapon picked up in play is in the flags already.)
-        return slotsHeld({ slots: run.inventorySlots, primary: run.primary,
-            // ⛓ seedling-js-inventory-menu: `Main.secondary` / `Main.firstUse` are save data, and survive a boot too.
-            secondary: run.secondary, firstUse: run.firstUse }, withFlags);
+        return runSlotOrder(session?.run ?? null, withFlags);
     }
 
     /** A slot order with every slot whose item `withFlags` does not hold dropped (`carriedSlots`'s rule). */
-    function slotsHeld(src, withFlags) {
-        const flagOf = Object.fromEntries(Object.entries(INVENTORY_ITEM_IDS)
-            .map(([name, id]) => [id, ITEM_PROPERTIES[name].property]));
-        const slots = (src.slots ?? []).filter((id) => withFlags[flagOf[id]] === true);
-        return { slots, primary: Number.isInteger(src.primary) ? src.primary : 0,
-            secondary: Number.isInteger(src.secondary) ? src.secondary : 0, firstUse: src.firstUse === true };
-    }
+    const slotsHeld = heldSlotOrder;
 
     function boot({ level, x, y }, why, { playerDamage = null, declared = null } = {}) {
         const src = roomSource();
@@ -763,15 +842,12 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         // ⛓ PHASE B — a TAPE's boot (`botStart`) stages the tape's own declaration and nothing of the session's: the
         // game's `botStart` resets the persistence table and the save arrays to a fresh start and applies only what the
         // tape declares (`Bot.as:1708-1772`, ⚖ ruling 25). Absent (every other caller), the staging below is unchanged.
-        const staging = declared ? { ...declared } : bootStaging({ boot: { level, x, y }, items: { ...flags }, pins: [...JS_RUNTIME_PINS], time });
-        if (!declared) {
-            // ⛓⛓ seedling-js-boot-rng-clock — the DECLARED stream (`JS_BOOT_RNG`): the page's own gameplay stream at this
-            // boot, then one step, so the next boot declares the next state. Replaces `bootStaging`'s tape-default
-            // `{seed: 0 (inherit), split: false, fp}`.
-            staging.rng = { seed: gameplayRng.state, split: JS_BOOT_RNG.split, cosmetic: JS_BOOT_RNG.cosmetic };
-            gameplayRng.next();
-            stageSession(staging, slots, playerDamage);
-        }
+        // ⛓ SOLVE AHEAD — the non-tape staging is `composeBootStaging`'s (the extract a prediction composes too).
+        const staging = declared ? { ...declared } : composeBootStaging({ boot: { level, x, y }, flags, time,
+            rngSeed: gameplayRng.state, persistence: carried.values(), keys: heldKeys, totems: heldTotems, sealParts: sealLog(),
+            slots, playerDamage });
+        // ⛓⛓ seedling-js-boot-rng-clock — the stream that declared this boot steps once, so the next boot declares the next.
+        if (!declared) gameplayRng.next();
         // ⛓ seedling-js-replay-continuation — a NON-tape boot (the first frame, a teleport, an in-place reboot) ends
         // the tape chain: the next `botStart` rebuilds (see `botStart`'s bounded liberty).
         if (!declared) tape.chainBoot = null;
@@ -807,35 +883,6 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         note({ type: 'boot', level, x, y, why, message: `[js runtime] boot level ${level} at (${x}, ${y}) — ${why}` });
         saveChanged('boot');
         return session;
-    }
-
-    /** The session's own state, staged into a non-tape boot (unchanged from before Phase B; hoisted only). */
-    function stageSession(staging, slots, playerDamage) {
-        staging.persistence = [...carried.values()].map((c) => ({ ...c }));
-        // ⛓ KEY DELIVERY — the session's keys and slot order survive every boot (teleport, Restart, item reboot).
-        staging.save = { ...staging.save, keys: [...heldKeys].sort((a, b) => a - b) };
-        // ⛓ SEAL DELIVERY — and its seal log and totem parts (only when it holds any: a run without stays byte-identical).
-        if (heldTotems.size) staging.save.totem_parts = [...heldTotems].sort((a, b) => a - b);
-        if (sealLog().length) staging.save.seal_parts = sealLog();
-        // ⛓ seedling-early-delivery — `Main.hitsMax` (AP's Health) survives every boot, as the game's static does. ⛔ NOT
-        // through `items`: `bootStaging` puts the flags under `seam.items`, and no seam key reads `items.hitsMax`
-        // (`SEAM_BOOT_SPEC`'s row is `hits_max` → `save.hitsMax`), so until this line a Health the host delivered
-        // before ANY boot (the page's first frame, the AP load's mount, a teleport, the RE2 restore) was dropped from
-        // the run while `flags` (and so the readout) said 4 — and the adapter, seeing 4, never wrote it again
-        // (measured, `CC/docs/cloud-reports/seedling-early-delivery.md`). Only above the base, so a run without stays
-        // byte-identical.
-        if (flags.hitsMax !== ITEM_FLAGS.hitsMax) staging.seam = { ...(staging.seam ?? {}), hits_max: flags.hitsMax };
-        if (slots) {
-            staging.inventory_slots = slots.slots;
-            staging.seam = { ...(staging.seam ?? {}), primary: slots.primary };
-            // Only when they differ from what the boot derives (0; and `firstUse` re-derives itself from two slots),
-            // so a session that never touched the menu stages exactly what it did before.
-            if (slots.secondary > 0 && slots.secondary < slots.slots.length) staging.seam.secondary = slots.secondary;
-            if (slots.firstUse && slots.slots.length < 2) staging.seam.first_use = true;
-        }
-        // ⛓ STAGEDHITS CONSUMER — an in-place reboot keeps the game's `Player` (an item flag rebuilds no world), so
-        // its damage is STAGED (`playerDamage.stagedPlayerDamage`); absent everywhere else (a new `Player`, 0 hits).
-        if (playerDamage) staging.player_damage = playerDamage;
     }
 
     function teleport(args) {
@@ -2031,6 +2078,28 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         get session() { return session; },
         get run() { return session?.run ?? null; },
         get mounted() { return mounted; },
+        /**
+         * ⛓ seedling-solve-ahead — the room source the solver's requests are made from (`roomSource()`), read-only: the
+         * ahead chain (`solveAheadPredict.predictJsRequest`) replays a plan on the same level source and maps a goal on
+         * the same room records the page's own solver does. null = nothing mounted and no vanilla map.
+         */
+        get levelSource() { return roomSource()?.source ?? null; },
+        roomRecord(level) { return roomRecord(level); },
+        /**
+         * ⛓ SOLVE AHEAD — COPIES of what the next non-tape boot composes its staging from (`composeBootStaging`), before
+         * the run it replaces is folded in: read-only (the page's ledgers and stream are never touched). `rngState` is
+         * the stream's state, which the next boot declares; `restorePending` / `restoredSlots`: a restore no boot has
+         * staged yet (a prediction refuses it). `sealsEarnedFolded`: the current run's chests already in the log.
+         */
+        bootSnapshot() {
+            return {
+                flags: { ...flags }, bootItems: bootItems ? { ...bootItems } : null,
+                carried: [...carried.values()].map((c) => ({ ...c })), keys: [...heldKeys], totems: [...heldTotems],
+                sealSlots: [...sealSlots], sealsEarnedFolded: session && sealsFolded.run === session.run ? sealsFolded.earned : 0,
+                rngState: gameplayRng.state, restorePending, restoredSlots: restoredSlots ? { ...restoredSlots } : null,
+                hasRun: !!session?.run,
+            };
+        },
         get arrival() { return arrival ? { ...arrival } : null; },
         get flags() { return { ...flags }; },
         get collected() { return new Set(collected); },
