@@ -1132,7 +1132,9 @@ export function applyRuntimeState(sm, payload) {
     for (const locMap of [sm.eventLocations, sm.localItemLocations]) {
       for (const loc of locMap?.values() || []) {
         if (!sm.checkedLocations.has(loc.name)) continue;
-        if (locMap === sm.localItemLocations || autoCollectsEvent(loc)) {
+        // One predicate for both maps (sdc-alttp-vanilla-goal): a local item location marked `event_kind: 'goal'`
+        // is never collected on reach, so un-checking it here would lose a goal the player already checked.
+        if (autoCollectsEvent(loc)) {
           sm.checkedLocations.delete(loc.name);
         } else if (loc.item?.name) {
           sm._addItemToInventory(loc.item.name, 1);
