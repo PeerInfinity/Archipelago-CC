@@ -146,7 +146,7 @@ export class FlashBridgeAdapter {
     /**
      * ⛓⛓ **AP LOCATIONS THE HOST OWNS** (EDITOR INTEGRATION M1, H6).
      *
-     * When the room holds an `APItem` instead of a Seedling pickup, the
+     * When the room holds an `APItem` (or, p4h, an `APChest`) instead of a Seedling pickup, the
      * location is answered by `seedlingCheckBinding` off the game's own
      * `pendingCheck` report — and the `Main.*` flag for that item is then
      * written by NOBODY but this bridge, on the AP server's `ReceivedItems`.
@@ -521,7 +521,7 @@ export class FlashBridgeAdapter {
       this.log(`stateChanged (player action): ${property} = ${value}`);
     }
     if (locFlash && value === true) {
-      // ⛔ H6 OWNS THIS ONE. The room holds an APItem that grants nothing, so
+      // ⛔ H6 OWNS THIS ONE. The room holds an APItem/APChest that grants nothing, so
       // this report cannot be a player pickup — it is our own write coming
       // back. No undo (it would revoke the granted item) and no second check.
       if (this._isHostOwned(locFlash)) {

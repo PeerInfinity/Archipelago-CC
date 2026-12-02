@@ -9,17 +9,21 @@
  * H7 rewrites the vanilla 116 so every AP location's pickup entity becomes an
  * `<apitem>`; H8 delivers that set through `botLoadLevels`/`botLevelSet`. On
  * the build that ships — the manifest's `default`, which declares `apitem` —
- * the rewritten room holds a `Pickups::APItem` at each AP location where the
- * vanilla room holds the vanilla pickup. This instrument runs the SAME page
- * twice:
+ * the rewritten room holds the AP element at each AP location where the
+ * vanilla room holds the vanilla pickup: a `Pickups::APChest` where the
+ * replaced entity was a chest and the build declares `apchest` (p4h, the
+ * `kind="chest"` element), a `Pickups::APItem` everywhere else. The class per
+ * location is the delivery's own rule (`apLocationClassFor`, off the
+ * rewriter's `apItemAttrs`), never spelled here. This instrument runs the SAME
+ * page twice:
  *
- *   ARM A  the REWRITTEN set   → an `APItem` stands on every AP location's tile
+ *   ARM A  the REWRITTEN set   → the expected AP element stands on every AP location's tile
  *   ARM B  the VANILLA set     → the vanilla pickup stands on the same tile
  *
  * ⛔ **AND THE DISCRIMINATOR IS THE DIFFERENCE OF THE TWO ROSTERS, NOT EITHER
  * ARM ALONE.** The rows compare the two arms' whole `botMobiles()` rosters and
  * require the difference to be **exactly the rewritten entities swapped for
- * `APItem`s at the same tiles, and nothing else** — which a broken delivery
+ * their expected AP elements at the same tiles, and nothing else** — which a broken delivery
  * cannot produce, because it would move every enemy too, and a delivery that
  * mounted nothing would leave the vanilla pickups in place.
  *
@@ -35,8 +39,10 @@
  * each naming the `APItem` standing where p4c had nothing (plan §10); the
  * claims were re-derived on p4d from that run. ⛓ **And the move made the
  * CHESTS observable:** a vanilla `Chest` is Scenery and `botMobiles` cannot
- * see it, but the `APItem` that replaces it IS a Mobile — measured, L40's
- * `chest@L40` reads `Pickups::APItem@888,824` in the rewritten arm.
+ * see it, but what replaces it is on the roster — measured on p4d/p4g, L40's
+ * `chest@L40` read `Pickups::APItem@888,824` in the rewritten arm; on p4h
+ * (`apchest`) it is `Pickups::APChest@888,824`, read off
+ * `botActivators().chests` (rules-chest-placement-gate).
  *
  * ── ⛓ THE SUBJECT ROOMS ARE THE GAME'S OWN DEBUG WARPS ───────────────────
  *
@@ -132,7 +138,7 @@ const { apMappingInvalidation, vanillaRecordSet } = await import(
     join(REPO, 'frontend/modules/seedlingDemo/levelSetExporter.js'));
 const { parseTape } = await import(join(REPO, 'frontend/modules/seedlingDemo/tapeFormat.js'));
 const { withApChestRows } = await import(join(REPO, 'frontend/modules/seedlingDemo/apChestRoster.js'));
-const { placementKey } = await import(
+const { placementKey, apLocationClassFor } = await import(
     join(REPO, 'frontend/modules/seedlingDemo/apPlacementRewriter.js'));
 /**
  * ⛓⛓ THE TWO HOST BINDINGS, IMPORTED INTO THE GATE — and this is M1b's whole
@@ -746,8 +752,13 @@ for (const [key, r] of readings) {
     + `botStatus.level=${JSON.stringify(r.room?.level)}`);
 }
 
-/** The class `botMobiles` reports for the placeholder (`getQualifiedClassName`). */
-const AP_ITEM_CLASS = 'Pickups::APItem';
+/**
+ * ⛓ rules-chest-placement-gate — the class EXPECTED at each AP location is the delivery's own rule
+ * (`apLocationClassFor`, off `apItemAttrs`): `Pickups::APChest` where the replaced vanilla entity was a chest on a
+ * build declaring `apchest` (p4h), `Pickups::APItem` everywhere else. No class or level is spelled here.
+ */
+const expectedClassOf = (entry, capabilities = PAGE_CAPABILITIES) => apLocationClassFor(entry.entity.type, capabilities);
+const shortClass = (cls) => cls.replace(/^Pickups::/, '');
 let observable = 0;
 const notObservable = [];
 for (const s of SUBJECTS) {
@@ -762,8 +773,10 @@ for (const s of SUBJECTS) {
      * ⛔ WHAT `botMobiles` CAN SEE IS DECIDED BY THE ROSTER, NOT BY A TABLE
      * HERE. It walks `Mobile`; `Pickup extends Mobile`, so the twelve pickups,
      * the five keys and the five totem parts are in it — but `Chest` is
-     * Scenery and is NOT. ⛓ The `APItem` that replaces a chest IS a Mobile, so
-     * since slice R2 every rewritten tile is asserted on the REWRITTEN side,
+     * Scenery and is NOT. ⛓ What replaces a chest IS on the roster — an `APItem`
+     * (a Mobile) on p4g, an `APChest` (from `botActivators().chests`, `rosterOf`)
+     * on a build declaring `apchest` — so since slice R2 every rewritten tile is
+     * asserted on the REWRITTEN side, with the class `expectedClassOf` derives,
      * and only the vanilla half of a chest location is reported NOT OBSERVABLE
      * by name rather than skipped.
      */
@@ -773,9 +786,10 @@ for (const s of SUBJECTS) {
         const at = `${entry.entity.x + TILE_HALF},${entry.entity.y + TILE_HALF}`;
         const inB = atOf(b, at);
         const inA = atOf(a, at);
-        placed.push(`${AP_ITEM_CLASS}@${at}`);
+        const want = expectedClassOf(entry);
+        placed.push(`${want}@${at}`);
         // ⛔ THE PAIR, first half: the rewrite REACHED this tile on the build.
-        check(`${label}: ${entry.ledgerId} — rewritten holds an APItem`, inA?.cls === AP_ITEM_CLASS,
+        check(`${label}: ${entry.ledgerId} — rewritten holds an ${shortClass(want)}`, inA?.cls === want,
             inA ? `${inA.cls} at ${at}` : `NOTHING at ${at} — the rewrite did not reach this room`);
         if (!inB) {
             notObservable.push(`${entry.ledgerId} (${entry.entity.type})`);
@@ -790,7 +804,7 @@ for (const s of SUBJECTS) {
         check(`${label}: ${entry.ledgerId} — vanilla PRESENT (${inB.cls})`, true, at);
     }
 
-    // ⛔ AND NOTHING ELSE MOVED. Without this, an APItem is also what a set that
+    // ⛔ AND NOTHING ELSE MOVED. Without this, an AP element is also what a set that
     // rewrote the WRONG tiles looks like at the right one.
     if (placed.length > 0) {
         const ka = keysOf(a);
@@ -838,6 +852,10 @@ notObservable.length > 0 ? `vanilla side not observable: ${notObservable.join(',
 
 /** The collection subject: a pickup the roster can see, in a warped room. */
 const M1_SUBJECT = [...table.values()].find((e) => e.ledgerId === 'torchpickup@L30');
+/** ⛓ rules-chest-placement-gate — the class M1_PAGE builds at the subject, derived like every H7 row. */
+const M1_CAPABILITIES = readJson('frontend/modules/flashPanel/wasm/builds.json').builds
+    .find((b) => b.name === M1_PAGE)?.capabilities ?? [];
+const M1_CLASS = M1_SUBJECT ? expectedClassOf(M1_SUBJECT, M1_CAPABILITIES) : null;
 /** Its AP item's Seedling flag, DERIVED from the shipped config, never typed. */
 const M1_FLAG = GAME_CONFIG.locations.find(
     (l) => l.ap_name === M1_SUBJECT?.item)?.property ?? null;
@@ -1018,11 +1036,12 @@ if (!existsSync(join(M1_ARTIFACT, 'game.html'))) {
 
     const own = atTile(drawOwn, AT);
     const foreign = atTile(drawForeign, AT);
-    // ⛔ THE CLASS IS THE FIRST CLAIM, on the draw arm's own page.
-    check(`M1: the ${M1_SUBJECT.ledgerId} tile holds an APItem`,
-        own?.cls === 'Pickups::APItem', `${JSON.stringify(own?.cls ?? null)} at ${AT}`);
-    check(`M1: the FOREIGN arm puts an APItem on the same tile too`,
-        foreign?.cls === 'Pickups::APItem', `${JSON.stringify(foreign?.cls ?? null)} at ${AT}`);
+    // ⛔ THE CLASS IS THE FIRST CLAIM, on the draw arm's own page. ⛓ rules-chest-placement-gate: derived
+    // (`expectedClassOf` on M1_PAGE's capabilities) — the subject is a torch pickup, so APItem on every build.
+    check(`M1: the ${M1_SUBJECT.ledgerId} tile holds an ${shortClass(M1_CLASS)}`,
+        own?.cls === M1_CLASS, `${JSON.stringify(own?.cls ?? null)} at ${AT}`);
+    check(`M1: the FOREIGN arm puts an ${shortClass(M1_CLASS)} on the same tile too`,
+        foreign?.cls === M1_CLASS, `${JSON.stringify(foreign?.cls ?? null)} at ${AT}`);
 
     // ⛔ AND THE LOOK, without a pixel. Spritemap vs Image, off `frame`.
     check(`M1: this slot's OWN item (${M1_SUBJECT.item}, look "${M1_SUBJECT.look}") draws a `
@@ -1068,7 +1087,7 @@ if (!existsSync(join(M1_ARTIFACT, 'game.html'))) {
      * still here" cannot pass however the build behaves.
      */
     const stillThere = (collect.room?.mobiles?.mobiles ?? [])
-        .filter((m) => m.cls === 'Pickups::APItem' && `${m.x},${m.y}` === AT);
+        .filter((m) => m.cls === M1_CLASS && `${m.x},${m.y}` === AT);
     check('M1 collect: no APItem is left on the tile — the player walked onto it',
         stillThere.length === 0,
         `${JSON.stringify((collect.room?.mobiles?.mobiles ?? [])
@@ -1138,7 +1157,7 @@ if (!existsSync(join(M1_ARTIFACT, 'game.html'))) {
     check(`M1 declared-clear: the APItem is ABSENT with L${M1_SUBJECT.level} tag `
         + `${M1_SUBJECT.tag} cleared — so the collected marker really is the FALSE `
         + '(trap 964 said the brief\'s `true` would bring it back)',
-    clearedRoster.length > 0 && clearedRoster.every((m) => m.cls !== 'Pickups::APItem'),
+    clearedRoster.length > 0 && clearedRoster.every((m) => m.cls !== M1_CLASS),
     `${clearedRoster.length} mobile(s): ${clearedRoster.map((m) => m.cls).join(', ')}`);
     /**
      * ⛔⛔ THE TAPE'S OWN DECLARATION REPORTS, AND THAT IS NOT THE APItem —
@@ -1869,7 +1888,7 @@ if (PANEL_ARMS_ENABLED) {
                 + `moved=${resetStep?.detail?.moved}`);
             if (preset.id === PRESETS[0].id) {
                 check(`${tag}: an APItem stands at the rewritten tile in ${M1_SUBJECT.location}`,
-                    (obs.roster ?? []).some((m) => m.includes('APItem')
+                    (obs.roster ?? []).some((m) => m.includes(shortClass(M1_CLASS))
                         && m.endsWith(`@${M1_SUBJECT.entity.x + TILE_HALF},`
                             + `${M1_SUBJECT.entity.y + TILE_HALF}`)),
                     JSON.stringify((obs.roster ?? []).slice(0, 10)));

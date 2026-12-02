@@ -14,10 +14,10 @@ and pushes it there, and `git rm`s it from the slice before the slice lands on m
 a clone of the history repo. `scripts/test/noHistoryInMain.test.js` fails if any file other than this README and the
 files listed below is tracked here, or if a `cloud-report-*.md` is tracked at the root.
 
-## The 31 files that stay
+## The 39 files that stay
 
 Code reads these at run time, so they stay tracked at their old paths, byte-identical to the history repo's copies
-(which stay there too). 30 are inputs of vitest files and one is a probe's default capture. Each one's readers are
+(which stay there too). 38 are inputs of vitest files and one is a probe's default capture. Each one's readers are
 named in `STAYS_FOR_READERS` in `scripts/test/noHistoryInMain.test.js`. When a reader moves its input into its own
 fixtures, retire the entry and remove the file here.
 
@@ -50,6 +50,14 @@ fixtures, retire the entry and remove the file here.
 | `seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-solve-s2.json` | `fidelityP4hWitness.test.js` |
 | `seedling-fidelity-p4h-witness-evidence/tb-recordings/whirlpool-drown-s15.json` | `fidelityP4hWitness.test.js` |
 | `seedling-fidelity-presserloop-evidence/d3/witness-p4g.json` | `fidelityPresserHang.test.js` |
+| `seedling-fidelity-readerorder-evidence/d3/witness-p4g-b1r124.json` | `fidelityResponderOrder.test.js` |
+| `seedling-fidelity-readerorder-evidence/d3/witness-p4g.json` | `fidelityResponderOrder.test.js` |
+| `seedling-fidelity-responderorder-evidence/d2/witness-corpsebump2.json` | `fidelityResponderOrder.test.js` |
+| `seedling-fidelity-responderorder-evidence/d2/witness-horizon.json` | `fidelityResponderOrder.test.js` |
+| `seedling-fidelity-responderorder-evidence/d2/witness-l40button.json` | `fidelityResponderOrder.test.js` |
+| `seedling-fidelity-responderorder-evidence/d2/witness-l40spinner.json` | `fidelityResponderOrder.test.js` |
+| `seedling-fidelity-responderorder-evidence/d2/witness-leave.json` | `fidelityResponderOrder.test.js` |
+| `seedling-fidelity-responderorder-evidence/d2/witness-order.json` | `fidelityResponderOrder.test.js` |
 | `seedling-hammer-d1-evidence/l18-hammer-escape-kill.jsonl` | `solveProgressTap.test.js`, `flashPanel/seedlingSolveProgress.test.js` |
 | `seedling-hammer-d1-evidence/l3-plain-walk.jsonl` | `solveProgressTap.test.js`, `flashPanel/seedlingSolveProgress.test.js` |
 | `seedling-hammer-d1-evidence/l40-climb-kill-chaser.jsonl` | `solveProgressTap.test.js`, `flashPanel/seedlingSolveProgress.test.js` |

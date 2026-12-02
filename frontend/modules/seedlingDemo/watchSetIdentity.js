@@ -38,7 +38,7 @@
  *     writes both from `atlas.atlas_id`). Rewriting them after the compile would mean
  *     editing ~115 payloads by hand.
  *     ⛔ **THE BASE IS NOT `seedling`.** The served ids have the same shape
- *     (`seedling-9ff3df2a`, `seedling-9a1b10db` in `flashPanel/atlases/atlas_files.json`),
+ *     (`seedling-9ff3df2a`, `seedling-41ff82ac` in `flashPanel/atlases/atlas_files.json`),
  *     and the player's guard (slice G) keys "a custom set" on "an atlas id the page
  *     does not serve". With base `seedling`, a lab set whose content equalled a served
  *     atlas would get the served id. That is harmless for an unedited set (its rooms
@@ -66,7 +66,8 @@
  * `stampAtlasIdentity` are handed in.
  */
 import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
-import { levelSetReferenceOf } from '../procgenCore/levelSetReference.js';
+import { ATLAS_DOCUMENT_KEY } from '../procgenCore/carriedAtlas.js';
+import { levelSetSlotFieldsOf } from '../procgenCore/levelSetReference.js';
 import { SEEDLING_ATLAS_GAME } from './seedlingAtlasDerivation.js';
 
 /** ⛓ The set adapter's `deps.atlas` on the watch page: the GAME and the map-document LABEL. */
@@ -87,6 +88,19 @@ export const LAB_SET_COMPILE_OPTIONS = Object.freeze({});
 
 /** ⛓ The prefix of the rooms' fingerprint in `tile_space.map_source`. */
 export const LAB_SET_ROOMS_SOURCE = 'level-set-rooms';
+
+/**
+ * ⛓⛓ SC (the self-contained lab set) — **WHAT ONE SLOT OF A LAB rules.json CARRIES, IN ONE CALL**, so every door that
+ * writes lab rules (the rules.json download, the bundle's `rules` member, the library's version, door A — all take the
+ * lab compile's rules) writes the same fields: the set's reference + the set itself (`levelSetSlotFieldsOf`, the
+ * shared spelling) and the stamped atlas the rules were compiled from (`atlas_document`, checked by its own stamp in
+ * `procgenCore/carriedAtlas.js`). With them, the rules alone play.
+ * @param {object} levelSet   the stamped level set (`seedlingSetAdapter.stampedSetOf`)
+ * @param {object} stamped    the stamped atlas this compile used (its `atlas_id` is the slot's)
+ */
+export function labSlotFieldsOf(levelSet, stamped) {
+    return { ...levelSetSlotFieldsOf(levelSet), [ATLAS_DOCUMENT_KEY]: structuredClone(stamped) };
+}
 
 /** ⛓ How many compiled atlases the door remembers, newest kept (a report compiles one). */
 const DOOR_MEMORY = 8;
@@ -148,9 +162,9 @@ export function labSetIdentity({ compileRegionAtlas, stampAtlasIdentity } = {}) 
              * caller handed the stamped set (`seedlingSetAdapter.rulesJsonOf` does).
              */
             if (levelSet && out?.rules?.region_atlas) {
-                const ref = levelSetReferenceOf(levelSet);
+                // ⛓ SC — and the set ITSELF and its stamped atlas beside the references, so the rules alone play.
                 for (const p of Object.keys(out.rules.region_atlas)) {
-                    out.rules.region_atlas[p] = { ...out.rules.region_atlas[p], level_set: { ...ref } };
+                    out.rules.region_atlas[p] = { ...out.rules.region_atlas[p], ...labSlotFieldsOf(levelSet, stamped) };
                 }
             }
             return out;
