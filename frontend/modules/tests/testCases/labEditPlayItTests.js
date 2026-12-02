@@ -63,6 +63,12 @@ async function editCloseOffersPlayIt(tc) {
     tc.assertEqual('the game plays the lab set (its id)', v.set.set_id, panel._seedlingRealSet?.set_id ?? null);
     const originalTiles = tilesOf(panel._seedlingRealSet?.rooms?.[10]?.source?.record);
 
+    // ── a FRESH lab page: its writer fixes its database at its first use for the life of the page, and an in-page
+    //    navigate does not reload it, so a lab an earlier row already saved from would file this close elsewhere ──
+    const fresh = await freshLabPage(tc, lab, 'before Edit ▸');
+    tc.reportCondition('the hosted lab is a fresh page with no library writer yet (its database is read at its first save)', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
     // ── Edit ▸ room 10, through the real opener, the hosted lab pointed at the row's database ──
     panel.adapter.teleport({ level: 10, x: 48, y: 48 });
     const in10 = await tc.pollForCondition(() => {
@@ -146,6 +152,7 @@ async function editCloseOffersPlayIt(tc) {
       && /^Edit ▸ the lab closed room 10 of \S+: saved as version 1 of ".+" —$/.test(lineText));
     if (!found) {
       tc.log(`offer state: ${lineText} | log: ${(document.querySelector('.flash-panel-log')?.textContent ?? '').split('\n').slice(-8).join(' | ')}`, 'error');
+      await explainNoOffer(tc, dbName, panel._playIt?.setHash ?? null, tCloseWall, doc);
       return tc.getOverallResult();
     }
     tc.reportCondition('the Play it button is shown and enabled', panel.playItButton?.style.display === '' && !panel.playItButton.disabled);
@@ -192,13 +199,10 @@ async function editCloseOffersPlayIt(tc) {
     getActivePanelInstance()?._heldSetEditHandle?.close?.();
     await stopAndMeasure(tc, 'js', null, null);
     try { await writer?.close(); } catch { /* best effort */ }
-    // the lab frame back to its boot query (its writer's connection to the row's database goes with the page)
+    // the lab frame RELOADED on its boot query: its writer's connection to the row's database goes with the page, and
+    // the next row's lab reads its own database at its first save
     try {
-      const l = lab();
-      if (l && !win()?.location?.search?.startsWith('?source=generate')) l.navigate('?source=generate');
-      await tc.pollForValue(() => {
-        try { return win()?.document?.readyState === 'complete' && !win().location.search.includes('libraryDb=') ? true : null; } catch { return null; }
-      }, 'the lab frame is back on its boot query', 30000, 100);
+      if (lab()) tc.reportCondition('the lab frame is a fresh page on its boot query again', !!await freshLabPage(tc, lab, 'after the row'));
     } catch { /* best effort */ }
     clearCaches();
     await endRowDb(tc, dbName);
@@ -206,6 +210,58 @@ async function editCloseOffersPlayIt(tc) {
     await restoreWorld(tc, ctx, before);
   }
   return tc.getOverallResult();
+}
+
+/**
+ * Reload the hosted lab's frame on its boot query (the panel's own `initialSrc`) and wait for the NEW page's
+ * `procgenLab:ready` (the panel stays "connected" across a reload, so its queue alone would not wait): a fresh page
+ * whose library writer has not started. Answers the new window, or null.
+ */
+async function freshLabPage(tc, lab, when) {
+  const l = lab();
+  const old = l?.iframe?.contentWindow ?? null;
+  if (!l || !old) return null;
+  try { old.__playItOldPage = true; } catch { return null; }
+  const ready = tc.waitForEvent(LAB_EVENTS.ready, 60000).catch(() => null);
+  old.location.replace(new URL(l.initialSrc, location.href).href);
+  await ready;
+  return tc.pollForValue(() => {
+    try {
+      const w = l.iframe?.contentWindow;
+      return w && !w.__playItOldPage && w.document.readyState === 'complete' && w.__labLibrary === undefined
+        && !w.location.search.includes('libraryDb=') ? w : null;
+    } catch { return null; }
+  }, `the lab frame reloaded on its boot query, no writer yet (${when})`, 60000, 100);
+}
+
+/**
+ * When no offer came: what the row's database holds (each entry: lineage, seq, draft, why saved, when relative to
+ * CLOSE, whether its set member is the edited set's hash), read again for up to 45 s, and the lab's save line. A
+ * diagnosis for the log only: it reports no condition.
+ */
+async function explainNoOffer(tc, dbName, setHash, tCloseWall, doc) {
+  const describe = async () => withLibrary(dbName, async (lib) => {
+    const inv = await lib.inventory();
+    const out = [];
+    for (const l of inv.lineages ?? []) {
+      for (const e of (await lib.entriesOf(l.lineage_id)).entries ?? []) {
+        const h = e.members?.find((m) => m.role === 'set')?.content_hash ?? null;
+        out.push(`${l.lineage_id.slice(0, 8)} seq=${e.seq} draft=${e.draft} why=${e.saved_because} at=${e.saved_at - tCloseWall}ms`
+          + ` hash=${h === setHash ? 'SAME' : (h ?? 'none').slice(0, 12)}${e.wont_play ? ` wont_play=${JSON.stringify(e.wont_play).slice(0, 120)}` : ''}`);
+      }
+    }
+    return out;
+  }).catch((e) => [`read failed: ${e?.message ?? e}`]);
+  const t0 = Date.now();
+  let rows = await describe();
+  while (Date.now() - t0 < 45000 && !rows.some((r) => r.includes('why=room-close'))) {
+    await new Promise((r) => setTimeout(r, 1000));
+    rows = await describe();
+  }
+  const d = doc();
+  tc.log(`no offer — the panel's setHash ${setHash?.slice(0, 12) ?? null}; the lab's save line: `
+    + `"${d?.getElementById('editLibraryStatus')?.textContent ?? '(none)'}" / "${d?.getElementById('editLibraryPersist')?.textContent ?? '(none)'}"; `
+    + `the row's database after ${Date.now() - t0} ms more: ${rows.join(' ; ') || '(empty)'}`, 'error');
 }
 
 registerTest({
