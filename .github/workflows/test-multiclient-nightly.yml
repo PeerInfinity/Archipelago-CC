@@ -37,6 +37,10 @@ name: Multiclient — nightly full sweep
 # game 71 s), so the 60 min cap leaves ~8× headroom.
 
 on:
+  # THROWAWAY (sdc-multiclient-osrs-nightly-probe): a changed workflow cannot be
+  # dispatched from a branch until it is on main, so this branch runs it on push.
+  push:
+    branches: [sdc-multiclient-osrs-nightly-probe]
   schedule:
     # 11:23 UTC = 03:23 PST (winter, UTC−8); 04:23 PDT in summer. Deep in the
     # night like test-substrates-nightly.yml (after the 20:00–21:30 Pacific B1
