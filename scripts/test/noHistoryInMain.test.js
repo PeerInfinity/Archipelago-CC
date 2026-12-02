@@ -16,9 +16,9 @@
  * `fuzz_output/` is the fuzzer's local output directory and is gitignored; a
  * tracked file there was always an accident (`git add -f`).
  *
- * ⛓ STAYS_FOR_READERS: 42 evidence files stay tracked at their old paths
+ * ⛓ STAYS_FOR_READERS: 43 evidence files stay tracked at their old paths
  * (byte-identical to the history repo's copies) because code READS them at
- * run time — 41 are read by vitest files, one is a probe's default input.
+ * run time — 42 are read by vitest files, one is a probe's default input.
  * Measured with an fs-hook preload over the reader tests (slice
  * `h-ap1-history-repo`); the 14 `seedling-fidelity-p4h-witness-evidence`
  * entries came with P2 (fidelityP4hWitness.test.js reads `tb-recordings/`
@@ -27,7 +27,9 @@
  * `seedling-fidelity-readerorder-evidence` / `-responderorder-evidence` entries came with W65
  * (fidelityResponderOrder.test.js reads the W64 D3 and W65 D2 witnesses); the three
  * `seedling-fidelity-deadframe-evidence` entries came with W66 (fidelityDeadFrame.test.js reads its D1
- * census and D2 witnesses, and is a second reader of the W64 D3 pair and W65's witness-order). Each entry names its readers, so moving a reader's
+ * census and D2 witnesses, and is a second reader of the W64 D3 pair and W65's witness-order); the
+ * `seedling-whole-game-wasm-remeasure-10-evidence` entry came with W67 (both fidelityWandTrapBodies tests
+ * read its S1 entry-37 stop requests). Each entry names its readers, so moving a reader's
  * input into its own fixtures retires the entry. The list reds BOTH ways: a
  * listed file that is not tracked fails, and so does any unlisted one.
  */
@@ -95,6 +97,8 @@ export const STAYS_FOR_READERS = Object.freeze({
     [`${R}seedling-hammer-d1-evidence/l40-climb-kill-chaser.jsonl`]:
         [`${SD}solveProgressTap.test.js`, 'frontend/modules/flashPanel/seedlingSolveProgress.test.js'],
     [`${R}seedling-js-l107-evidence/d2/cap785.jsonl.gz`]: ['scripts/procgen/probe-seedling-l107-lane.mjs'],
+    [`${R}seedling-whole-game-wasm-remeasure-10-evidence/S1.stop-requests-32-33-37.jsonl.gz`]:
+        [`${SD}fidelityWandTrapBodies.test.js`, `${SD}fidelityWandTrapBodies.slow.test.js`],
 });
 
 /** @returns {boolean} whether a tracked path belongs in the history repo */
