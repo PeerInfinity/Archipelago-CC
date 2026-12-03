@@ -12,6 +12,7 @@ import {
 } from './mazeRegionBiomes.js';
 import { BIOMES, DEFAULT_BIOME_ID, kindsOffered } from '../procgenCore/skeletonKinds.js';
 import { mazeCapacityAt, mazeRoomIsOpen } from './mazeLocationCapacity.js';
+import { hash32, hashIndex } from '../procgenCore/hashIndex.js';
 
 describe('GEN-1 — the region biomes', () => {
     it('scattered is "Randomly placed tiles" on classic walls, with 5% / cap 8 / min 1, and is NOT a skeleton kind', () => {
@@ -136,5 +137,41 @@ describe('GEN-1 — the world setting (⚖ Q8 "A per-room mix")', () => {
         const rp = mazeBiomeRegionParams({ params: { seed: 7, [MAZE_BIOME_KEY]: setting } });
         expect(regionBiomeOf({ params: rp, regionId: 'region_3_4' })).toEqual(pickMazeBiome(setting, 7, 'region_3_4'));
         expect(regionBiomeOf({ params: {}, regionId: 'region_3_4' })).toBeNull();
+    });
+});
+
+describe('HFIX-1 — the mix picks its row by `hashIndex`, not `hash32 % total`', () => {
+    // The committed demo's setting and seed (`presetDefs.js` TILE_KINDS_DEMO_STATE), spelled here so the pin reads alone.
+    const DEMO = normalizeMazeBiomeSetting([{ id: 'scattered', weight: 2 }, { id: 'classic', weight: 1 }]);
+    const ROOMS = ['Menu', 'WhiteCastlePreVaultPeek', 'WhiteCastleVault', 'WhiteCastle', 'CreditsRoom', 'Overworld',
+        'YellowCastle', 'CreditsRoomFarSide', 'BlackCastle', 'BlackCastleVault'];
+    const idOf = (setting, seed, r) => pickMazeBiome(setting, seed, r)?.id ?? DEFAULT_BIOME_ID;
+
+    it('PIN: keys whose old and new answers differ (the rooms tile_kinds_demo moved)', () => {
+        // `hash32("3:<room>") % 3` vs `hashIndex("3:<room>", 3)`: positions 0–1 are scattered, 2 is classic.
+        expect([hash32('3:Overworld') % 3, hashIndex('3:Overworld', 3)]).toEqual([1, 2]);
+        expect([hash32('3:BlackCastleVault') % 3, hashIndex('3:BlackCastleVault', 3)]).toEqual([2, 1]);
+        expect(idOf(DEMO, 3, 'Overworld')).toBe('classic');
+        expect(idOf(DEMO, 3, 'WhiteCastlePreVaultPeek')).toBe('classic');
+        expect(idOf(DEMO, 3, 'BlackCastleVault')).toBe('scattered');
+    });
+
+    it('THE PAIR LAW: at totals 2 and 4, two regions of one world share a row with P ≈ 1/total over seeds', () => {
+        // HSWEEP-1 row 1: with `% total` every pair was 0.000 or 1.000 at any even total (the keys share the `<seed>:`
+        // head). Measured with `hashIndex` over 5000 seeds: 0.485..0.513 at 2, 0.235..0.264 at 4. 2000 seeds here.
+        const SEEDS = 2000;
+        for (const ids of [['scattered', 'classic'], ['classic', 'rooms', 'open', 'scattered']]) {
+            const setting = normalizeMazeBiomeSetting(ids.map((id) => ({ id, weight: 1 })));
+            const n = ids.length;
+            const picks = ROOMS.map((r) => Array.from({ length: SEEDS }, (_, s) => idOf(setting, s, r)));
+            for (let a = 0; a < ROOMS.length; a++) {
+                for (let b = a + 1; b < ROOMS.length; b++) {
+                    let eq = 0;
+                    for (let s = 0; s < SEEDS; s++) if (picks[a][s] === picks[b][s]) eq++;
+                    expect(Math.abs(eq / SEEDS - 1 / n), `${ROOMS[a]} × ${ROOMS[b]} at total ${n}: P(eq) ${eq / SEEDS}`)
+                        .toBeLessThan(0.06);
+                }
+            }
+        }
     });
 });

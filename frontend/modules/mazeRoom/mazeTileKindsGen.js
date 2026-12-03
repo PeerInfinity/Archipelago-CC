@@ -34,12 +34,15 @@
  * document has none, so a re-serialize (the APWorld editor, the round trip) places nothing.
  *
  * ⛔ NO RNG DRAW. Every choice is `hash32` (FNV-1a): the kind for slot i by `<rng state>:<region id>:kind:<i>`, the
- * cells for slot i ranked by `<rng state>:<region id>:<i>:<x>,<y>`; ⛓ LEDGE-1 a `rotate` kind's first turn on a cell by
- * `<rng state>:<region id>:<i>:<x>,<y>:turn` (`firstTurnIndex`). ⛓ KPICK-1 — the kind and the turn are an index into
- * n choices, and both come from `mazeThings.hashIndex` (the high bits of the FINALISED hash). FNV-1a does not avalanche
- * a key's last characters, and the kind key ENDS in the varying `<i>`: `% n` cycled with i (measured P(slot i+1 takes
- * slot i's kind) 0.000 at n=2 and 4, two rooms of tile_kinds_demo dealt the same sequence), and the plain high bits
- * barely moved (0.94/0.92/0.90 at n=2/3/4). The cell ranking sorts by the whole `hash32`, so it never reduced mod n.
+ * cells for slot i ranked by (the finalised hash of) `<rng state>:<region id>:<i>:<x>,<y>` (`cellRankKey`); ⛓ LEDGE-1
+ * a `rotate` kind's first turn on a cell by `<rng state>:<region id>:<i>:<x>,<y>:turn` (`firstTurnIndex`).
+ * ⛓ KPICK-1 — the kind and the turn are an index into n choices, and both come from `mazeThings.hashIndex` (the high
+ * bits of the FINALISED hash). FNV-1a does not avalanche a key's last characters, and the kind key ENDS in the varying
+ * `<i>`: `% n` cycled with i (measured P(slot i+1 takes slot i's kind) 0.000 at n=2 and 4, two rooms of
+ * tile_kinds_demo dealt the same sequence), and the plain high bits barely moved (0.94/0.92/0.90 at n=2/3/4).
+ * ⛓ HFIX-1 — the cell ranking sorts by the FINALISED hash too (`cellRankKey`, `fmix32(hash32(key))`): the raw
+ * `hash32` never reduced mod n, but its high bits follow the trailing `x,y`, so one cell ranked first 4.1× too often
+ * and another 0.19× (HSWEEP-1 row 2).
  *
  * ⛓ CROSS-1 (⚖ Robert 2026-12-02, "Ledges on the bot's routes"): a pass whose row says `onRoutes` (one-way) tries the
  * room's ROUTE CELLS first — the cells on the autopath between two of its ends (entrance, exits, items; `routeCells`) —
@@ -59,7 +62,7 @@ import {
 } from './mazeTileKinds.js';
 import { terrainGenerates, terrainOf } from '../packStructure/packStructure.js';
 import { engineBiomeOf, isRegionBiome, nonDefaultTileKinds, placesTileKinds, resolvedTileKinds, TILE_KINDS_KEY } from './mazeRegionBiomes.js';
-import { hash32, hashIndex } from './mazeThings.js';
+import { fmix32, hash32, hashIndex } from './mazeThings.js';
 import { findPath } from './mazeAutopather.js';
 
 /** How a kept kind's compiled rules must compare with the room's before it (law b, and law d's arrivals). */
@@ -334,6 +337,16 @@ export function placedTurnings(d) {
 }
 
 /**
+ * ⛓ HFIX-1 — **A FREE CELL'S RANK KEY FOR SLOT `i`**: `fmix32(hash32("<seed>:<i>:<x>,<y>"))`. A slot's free cells are
+ * tried in ascending key order (ties keep the row-major scan order: a stable sort). ⚠ Not the raw `hash32`: FNV-1a's
+ * high bits cluster on the key's trailing `x,y` digits, so the first-ranked cell was far from uniform (measured over
+ * 20,000 rng states on an 8×8 floor, expected 313 each: raw 58..1290, finalised 277..354; HSWEEP-1 row 2).
+ */
+export function cellRankKey(seed, i, x, y) {
+    return fmix32(hash32(`${seed}:${i}:${x},${y}`));
+}
+
+/**
  * ⛓ LEDGE-1 — **THE CELL'S FIRST TURN**, an index into its `n` turnings: `hashIndex("<seed>:<i>:<x>,<y>:turn", n)`.
  * ⚠ Not `h % n`: FNV-1a's low bits are structured (along one row, `% 4` reads 2301230123103210, so neighbouring cells
  * take correlated turns). ⛓ KPICK-1 — the plain high bits served this key (the varying chars are followed by `:turn`,
@@ -425,7 +438,7 @@ export function placeTileKinds(world, plan, regionId) {
     let base = null;
     for (let i = 0; i < stats.slots; i++) {
         const hashed = free.filter(([x, y]) => !world.tileKinds.has(`${x},${y}`))
-            .map(([x, y]) => [hash32(`${seed}:${i}:${x},${y}`), x, y])
+            .map(([x, y]) => [cellRankKey(seed, i, x, y), x, y])
             .sort((a, b) => a[0] - b[0]);
         const ranked = hashed.slice(0, TILE_KIND_TRIES_PER_SLOT);
         // ⛓ CROSS-1 — an `onRoutes` pass ranks the route cells first (in the same hash order), then the rest; the

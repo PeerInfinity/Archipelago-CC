@@ -14,9 +14,11 @@ import {
     GENERATED_TILE_KIND_PASSES, RULES_COMPARE, TILE_KIND_LAW, TILE_KIND_PASS_LAWS, TILE_KIND_PLAN_FIELD, arrivalTiles,
     equivalentRule, equivalentRules, generatedTileKinds, placeTileKinds, realisableTileKinds, tileKindLawBase,
     tileKindLawRefusal, tileKindSlotCount, tileKindWalk, tileKindWalkLength, tileKindsRegionCore, tileKindsSerializer,
+    cellRankKey,
 } from './mazeTileKindsGen.js';
 import { computeLongestShortestPath } from './mazeGeometry.js';
-import { hash32, hashIndex } from './mazeThings.js';
+import { fmix32, hash32, hashIndex } from './mazeThings.js';
+import { createRng } from '../shared/rng.js';
 import { deserializeMazeWorldWithKinds, lowerTileKind } from './mazeTileKinds.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { createState, deserializeMazeWorld, extractPathsAndObstacles, getTile, step, TILE_WALL } from './mazeRoomEngine.js';
@@ -550,5 +552,33 @@ describe('⛓ KPICK-1 — the kind pick', () => {
         expect(placed).not.toEqual(pickBy((k, n) => hash32(k) % n));
         expect(placed).not.toEqual(pickBy((k, n) => Math.floor((hash32(k) * n) / 2 ** 32)));
         expect(place()).toEqual(placed); // deterministic
+    });
+});
+
+describe('HFIX-1 — a slot ranks its free cells by the FINALISED hash (`cellRankKey`)', () => {
+    const CELLS = [];
+    for (let y = 1; y < 9; y++) for (let x = 1; x < 9; x++) CELLS.push([x, y]);
+    const firstCell = (seed, key) => CELLS.map(([x, y]) => [key(seed, 0, x, y), x, y]).sort((a, b) => a[0] - b[0])[0].slice(1);
+    const raw = (seed, i, x, y) => hash32(`${seed}:${i}:${x},${y}`);
+
+    it('PIN: the rank key is fmix32(hash32(key)), and a slot whose first cell it moves', () => {
+        expect(cellRankKey('12345:WhiteCastle', 0, 6, 8)).toBe(fmix32(hash32('12345:WhiteCastle:0:6,8')));
+        expect(firstCell('12345:WhiteCastle', raw)).toEqual([6, 8]);
+        expect(firstCell('12345:WhiteCastle', cellRankKey)).toEqual([6, 2]);
+    });
+
+    it('THE FIRST-RANK LAW: over 8000 rng states each cell of an 8×8 floor ranks first about equally often', () => {
+        // HSWEEP-1 row 2 (20,000 states, expected 313): raw `hash32` 58..1290, finalised 277..354. Here 8000 states,
+        // expected 125 per cell; the raw key's extremes would be ~23 and ~516.
+        const src = createRng(12345);
+        const counts = new Map(CELLS.map(([x, y]) => [`${x},${y}`, 0]));
+        for (let s = 0; s < 8000; s++) {
+            const state = Math.floor(src.next() * 2 ** 32) | 0;
+            const [x, y] = firstCell(`${state}:WhiteCastle`, cellRankKey);
+            counts.set(`${x},${y}`, counts.get(`${x},${y}`) + 1);
+        }
+        const v = [...counts.values()];
+        expect(Math.min(...v), JSON.stringify(Object.fromEntries(counts))).toBeGreaterThanOrEqual(75);
+        expect(Math.max(...v), JSON.stringify(Object.fromEntries(counts))).toBeLessThanOrEqual(180);
     });
 });
