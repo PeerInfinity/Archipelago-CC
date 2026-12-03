@@ -53,3 +53,37 @@ export function el(doc, id = '', parent = null, tag = 'div') {
 
 export const NOTICE_CLASS = 'rules-pending-notice';
 export const notices = (root) => [root, ...root.descendants()].filter((d) => d.className === NOTICE_CLASS);
+
+// ---- sdc-frame-cover-input: keys and focus on the fake DOM ----
+
+/** A fake window: records its listeners (`ls`: [type, fn]). */
+export function fakeKeyWindow() {
+  const ls = [];
+  return {
+    ls,
+    addEventListener(type, fn) { ls.push([type, fn]); },
+    removeEventListener(type, fn) { const i = ls.findIndex(([t, f]) => t === type && f === fn); if (i >= 0) ls.splice(i, 1); },
+  };
+}
+
+/** From now on `document.createElement` gives elements `focus()` (it sets `document.activeElement`), and every
+ * iframe a fake `contentWindow`. Call after the row's own createElement wrapper is in place. */
+export function withFocusAndFrameWindows(doc = globalThis.document) {
+  const make = doc.createElement;
+  doc.activeElement = null;
+  doc.createElement = (tag) => {
+    const e = make(tag);
+    e.focus = () => { doc.activeElement = e; };
+    if (tag === 'iframe') e.contentWindow = fakeKeyWindow();
+    return e;
+  };
+  return doc;
+}
+
+/** Fire a key event of `type` at a fake window; true when a listener swallowed it (preventDefault + stopImmediatePropagation). */
+export function keySwallowed(win, type = 'keydown') {
+  const e = { type, defaultPrevented: false, stopped: false,
+    preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+  for (const [t, fn] of [...(win?.ls ?? [])]) { if (t !== type) continue; fn(e); if (e.stopped) break; }
+  return e.defaultPrevented && e.stopped;
+}

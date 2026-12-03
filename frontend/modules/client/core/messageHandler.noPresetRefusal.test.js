@@ -454,6 +454,8 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
       await play(r, { chosen: BAKING });
       expect(h.getAwaitedRulesGame()).toBe(BAKING);
 
+      // The game is playing a Baking document of ANOTHER seed (sdc-frame-cover-input D (c): held).
+      loadInApp(readPreset(BAKING_SEED1_PATH), '1', BAKING_SEED1_PATH);
       await handleUserLocationCheckForClient({ locationName: 'B', originator: 'FlashPanel', reportedByGame: true });
       expect(sent('LocationChecks')).toEqual([]);
       expect(h._heldGameChecks).toHaveLength(1);
@@ -517,6 +519,10 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
       connectionMock.serverAddress = ADDRESS;
       const r = seedless(room());
       await play(r, { chosen: BAKING });
+      // The game is playing a Baking document of ANOTHER seed (the seed-1 preset, "Player1"): the slot's game, not this
+      // room's document, so the check is held (sdc-frame-cover-input D (c)); with the boot Adventure loaded it is not
+      // (messageHandler.holdOtherWorld.test.js).
+      loadInApp(readPreset(BAKING_SEED1_PATH), '1', BAKING_SEED1_PATH);
       await handleUserLocationCheckForClient({ locationName: 'B', originator: 'FlashPanel', reportedByGame: true });
       expect(h._heldGameChecks).toHaveLength(1);
       expect(h._heldGameChecks[0]).toMatchObject({ seedName: '', serverAddress: ADDRESS, slotName: 'Baker', game: BAKING });
@@ -634,6 +640,10 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
       handler = h;
       const r = room();
       await play(r, { chosen: BAKING });
+      // The game is playing a Baking document of ANOTHER seed (the seed-1 preset, "Player1"): the slot's game, not this
+      // room's document, so the check is held (sdc-frame-cover-input D (c)); with the boot Adventure loaded it is not
+      // (messageHandler.holdOtherWorld.test.js).
+      loadInApp(readPreset(BAKING_SEED1_PATH), '1', BAKING_SEED1_PATH);
       await handleUserLocationCheckForClient({ locationName: 'B', originator: 'FlashPanel', reportedByGame: true });
       expect(h._heldGameChecks).toHaveLength(1);
       // Held after Connected: the server's name for the slot.

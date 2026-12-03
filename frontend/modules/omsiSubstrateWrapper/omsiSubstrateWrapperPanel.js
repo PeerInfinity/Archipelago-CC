@@ -131,7 +131,10 @@ export class OmsiSubstrateWrapperPanel {
     _applyRulesPending() {
         if (!this.rootElement) return;
         if (getSlotRulesPending()) {
-            showRulesPendingNotice(this.rootElement, { cover: [this.iframe], overlay: true });
+            // sdc-frame-cover-input: and it takes no keys (focus leaves it; its window swallows keys while pending).
+            showRulesPendingNotice(this.rootElement, {
+                cover: [this.iframe], overlay: true, block: [this.iframe], refocus: () => this.iframe?.focus?.(),
+            });
         } else {
             clearRulesPendingNotice(this.rootElement);
         }

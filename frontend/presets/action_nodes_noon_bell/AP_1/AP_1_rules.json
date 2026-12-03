@@ -1,0 +1,2417 @@
+{
+  "schema_version": 3,
+  "game_name": "Action Nodes",
+  "game_directory": "action_nodes",
+  "archipelago_version": "0.6.7",
+  "generation_seed": 1,
+  "seed_name": "",
+  "player_names": {
+    "1": "Player1"
+  },
+  "regions": {
+    "1": {
+      "Menu": {
+        "name": "Menu",
+        "exits": [
+          {
+            "name": "Menu -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "Menu -> Case",
+            "connected_region": "Case",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "morning": {
+        "name": "morning",
+        "exits": [
+          {
+            "name": "morning -> counting",
+            "connected_region": "counting",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> lodge",
+            "connected_region": "lodge",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> engine",
+            "connected_region": "engine",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> wheatsheaf",
+            "connected_region": "wheatsheaf",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> row",
+            "connected_region": "row",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> looms",
+            "connected_region": "looms",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> thrale",
+            "connected_region": "thrale",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> dace",
+            "connected_region": "dace",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> market",
+            "connected_region": "market",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "counting": {
+        "name": "counting",
+        "exits": [
+          {
+            "name": "counting -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Look over the counting-house",
+            "id": 40000009,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Mrs. Dace's door",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "lodge": {
+        "name": "lodge",
+        "exits": [
+          {
+            "name": "lodge -> yard",
+            "connected_region": "yard",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The counting-house"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Mrs. Dace's door"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "lodge -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Tobias Wren at the gate lodge about the second keys",
+            "id": 40000003,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The counting-house"
+              }
+            },
+            "item": {
+              "name": "The corner of Tanner's Row",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "engine": {
+        "name": "engine",
+        "exits": [
+          {
+            "name": "engine -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Job Harle at the engine-house",
+            "id": 40000001,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The gate lodge"
+              }
+            },
+            "item": {
+              "name": "The Wheatsheaf",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "wheatsheaf": {
+        "name": "wheatsheaf",
+        "exits": [
+          {
+            "name": "wheatsheaf -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Mrs. Orme at the Wheatsheaf",
+            "id": 40000002,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The gate lodge"
+              }
+            },
+            "item": {
+              "name": "The engine-house",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "row": {
+        "name": "row",
+        "exits": [
+          {
+            "name": "row -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Watch Mrs. Dace's yard door from the corner of Tanner's Row",
+            "id": 40000011,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: Who took the wages box?"
+              }
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "looms": {
+        "name": "looms",
+        "exits": [
+          {
+            "name": "looms -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Look for Amos Thrale in the weaving shed",
+            "id": 40000008,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: Who took the wages box?"
+              }
+            },
+            "item": {
+              "name": "Thrale's desk",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "thrale": {
+        "name": "thrale",
+        "exits": [
+          {
+            "name": "thrale -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Amos Thrale at his desk where he has been this morning",
+            "id": 40000000,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: Who took the wages box?"
+              }
+            },
+            "item": {
+              "name": "Mrs. Dace's yard",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "dace": {
+        "name": "dace",
+        "exits": [
+          {
+            "name": "dace -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row",
+            "id": 40000005,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: Who took the wages box?"
+              }
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "market": {
+        "name": "market",
+        "exits": [
+          {
+            "name": "market -> yard",
+            "connected_region": "yard",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The counting-house"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Mrs. Dace's door"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "market -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Find Mrs. Dace at the market, and tell her what waits on her mat",
+            "id": 40000006,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Mrs. Dace's door"
+              }
+            },
+            "item": {
+              "name": "The counting-house",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "yard": {
+        "name": "yard",
+        "exits": [
+          {
+            "name": "yard -> lodge",
+            "connected_region": "lodge",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "yard -> market",
+            "connected_region": "market",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Bring Mr. Aldous to Mrs. Dace's yard",
+            "id": 40000004,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The counting-house"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Mrs. Dace's door"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The market"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "The gate lodge",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "Case": {
+        "name": "Case",
+        "exits": [],
+        "locations": [
+          {
+            "name": "How was the counting-house got into?",
+            "id": 40000007,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The counting-house"
+              }
+            },
+            "item": {
+              "name": "The market",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          },
+          {
+            "name": "Solved: How was the counting-house got into?",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The counting-house"
+              }
+            },
+            "item": {
+              "name": "Solved: How was the counting-house got into?",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          },
+          {
+            "name": "Who took the wages box?",
+            "id": 40000013,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The counting-house"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The engine-house"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The gate lodge"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The Wheatsheaf"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: How was the counting-house got into?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          },
+          {
+            "name": "Solved: Who took the wages box?",
+            "id": null,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The counting-house"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The engine-house"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The gate lodge"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The Wheatsheaf"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: How was the counting-house got into?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "Solved: Who took the wages box?",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          },
+          {
+            "name": "Where is the wages box now?",
+            "id": 40000012,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The market"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Mrs. Dace's yard"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: Who took the wages box?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "Victory",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            },
+            "locked": true
+          },
+          {
+            "name": "Was Amos Thrale in the weaving shed between eight and nine this morning?",
+            "id": 40000010,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The corner of Tanner's Row"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Thrale's desk"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "The weaving shed",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "start_regions": {
+    "1": {
+      "default": [
+        "Menu"
+      ],
+      "available": []
+    }
+  },
+  "items": {
+    "1": {
+      "The counting-house": {
+        "name": "The counting-house",
+        "id": 40000005,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The gate lodge": {
+        "name": "The gate lodge",
+        "id": 40000007,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The engine-house": {
+        "name": "The engine-house",
+        "id": 40000006,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The Wheatsheaf": {
+        "name": "The Wheatsheaf",
+        "id": 40000003,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The corner of Tanner's Row": {
+        "name": "The corner of Tanner's Row",
+        "id": 40000004,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The weaving shed": {
+        "name": "The weaving shed",
+        "id": 40000009,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "Thrale's desk": {
+        "name": "Thrale's desk",
+        "id": 40000010,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Mrs. Dace's door": {
+        "name": "Mrs. Dace's door",
+        "id": 40000001,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The market": {
+        "name": "The market",
+        "id": 40000008,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Mrs. Dace's yard": {
+        "name": "Mrs. Dace's yard",
+        "id": 40000002,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "A loose note": {
+        "name": "A loose note",
+        "id": 40000000,
+        "groups": [],
+        "classification": "filler",
+        "type": null,
+        "max_count": 3
+      },
+      "Victory": {
+        "name": "Victory",
+        "id": 40000011,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Solved: How was the counting-house got into?": {
+        "name": "Solved: How was the counting-house got into?",
+        "id": null,
+        "groups": [
+          "Event"
+        ],
+        "classification": "progression",
+        "event": true,
+        "type": "Event",
+        "max_count": 1
+      },
+      "Solved: Who took the wages box?": {
+        "name": "Solved: Who took the wages box?",
+        "id": null,
+        "groups": [
+          "Event"
+        ],
+        "classification": "progression",
+        "event": true,
+        "type": "Event",
+        "max_count": 1
+      }
+    }
+  },
+  "item_groups": {
+    "1": []
+  },
+  "itempool_counts": {
+    "1": {
+      "The counting-house": 1,
+      "The gate lodge": 1,
+      "The engine-house": 1,
+      "The Wheatsheaf": 1,
+      "The corner of Tanner's Row": 1,
+      "The weaving shed": 1,
+      "Thrale's desk": 1,
+      "Mrs. Dace's door": 1,
+      "The market": 1,
+      "Mrs. Dace's yard": 1,
+      "A loose note": 3,
+      "Victory": 1,
+      "Solved: How was the counting-house got into?": 1,
+      "Solved: Who took the wages box?": 1
+    }
+  },
+  "world": {
+    "1": {
+      "game": "Action Nodes",
+      "world_class_name": "ActionNodesWorld",
+      "options": {},
+      "world_directory": "action_nodes",
+      "slot_data": {
+        "mystery": {
+          "story": "noon-bell",
+          "version": "6c2ede66fbc0",
+          "case": "cases/miniatures/noon-bell",
+          "goal": "q.where",
+          "locations": {
+            "How was the counting-house got into?": "q.how",
+            "Who took the wages box?": "q.who",
+            "Where is the wages box now?": "q.where",
+            "Was Amos Thrale in the weaving shed between eight and nine this morning?": "q.morning"
+          },
+          "items": {
+            "The counting-house": "counting",
+            "The gate lodge": "lodge",
+            "The engine-house": "engine",
+            "The Wheatsheaf": "wheatsheaf",
+            "The corner of Tanner's Row": "row",
+            "The weaving shed": "looms",
+            "Thrale's desk": "thrale",
+            "Mrs. Dace's door": "dace",
+            "The market": "market",
+            "Mrs. Dace's yard": "yard"
+          }
+        }
+      }
+    }
+  },
+  "game_info": {
+    "1": {
+      "completion_condition": {
+        "type": "item_check",
+        "item": "Victory"
+      }
+    }
+  },
+  "helpers": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": false
+    }
+  },
+  "canonical_placements": {
+    "1": {}
+  },
+  "progression_mapping": {
+    "1": {}
+  },
+  "starting_items": {
+    "1": []
+  },
+  "preset_sidecars": {
+    "1": {
+      "morning": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "morning",
+          "name": "Saturday, eight o'clock",
+          "kind": "start",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "exits": [
+            {
+              "exit_id": "counting",
+              "exitName": "morning -> counting",
+              "targetRegion": "counting"
+            },
+            {
+              "exit_id": "lodge",
+              "exitName": "morning -> lodge",
+              "targetRegion": "lodge"
+            },
+            {
+              "exit_id": "engine",
+              "exitName": "morning -> engine",
+              "targetRegion": "engine"
+            },
+            {
+              "exit_id": "wheatsheaf",
+              "exitName": "morning -> wheatsheaf",
+              "targetRegion": "wheatsheaf"
+            },
+            {
+              "exit_id": "row",
+              "exitName": "morning -> row",
+              "targetRegion": "row"
+            },
+            {
+              "exit_id": "looms",
+              "exitName": "morning -> looms",
+              "targetRegion": "looms"
+            },
+            {
+              "exit_id": "thrale",
+              "exitName": "morning -> thrale",
+              "targetRegion": "thrale"
+            },
+            {
+              "exit_id": "dace",
+              "exitName": "morning -> dace",
+              "targetRegion": "dace"
+            },
+            {
+              "exit_id": "market",
+              "exitName": "morning -> market",
+              "targetRegion": "market"
+            }
+          ]
+        }
+      },
+      "counting": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "counting",
+          "name": "Look over the counting-house",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "counting -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Look over the counting-house"
+        }
+      },
+      "lodge": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "lodge",
+          "name": "Ask Tobias Wren at the gate lodge about the second keys",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "counting": {
+                "name": "Read: The counting-house",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "yard",
+              "exitName": "lodge -> yard",
+              "targetRegion": "yard"
+            },
+            {
+              "exit_id": "morning",
+              "exitName": "lodge -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 1
+          },
+          "location": "Ask Tobias Wren at the gate lodge about the second keys"
+        }
+      },
+      "engine": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "engine",
+          "name": "Ask Job Harle at the engine-house",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "lodge": {
+                "name": "Read: The gate lodge",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "engine -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Ask Job Harle at the engine-house"
+        }
+      },
+      "wheatsheaf": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "wheatsheaf",
+          "name": "Ask Mrs. Orme at the Wheatsheaf",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "lodge": {
+                "name": "Read: The gate lodge",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "wheatsheaf -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Ask Mrs. Orme at the Wheatsheaf"
+        }
+      },
+      "row": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "row",
+          "name": "Watch Mrs. Dace's yard door from the corner of Tanner's Row",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.who": {
+                "name": "Who took the wages box?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "row -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 0
+          },
+          "location": "Watch Mrs. Dace's yard door from the corner of Tanner's Row"
+        }
+      },
+      "looms": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "looms",
+          "name": "Look for Amos Thrale in the weaving shed",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.who": {
+                "name": "Who took the wages box?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "looms -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 0
+          },
+          "location": "Look for Amos Thrale in the weaving shed"
+        }
+      },
+      "thrale": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "thrale",
+          "name": "Ask Amos Thrale at his desk where he has been this morning",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.who": {
+                "name": "Who took the wages box?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "thrale -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 1,
+            "until": 3
+          },
+          "location": "Ask Amos Thrale at his desk where he has been this morning"
+        }
+      },
+      "dace": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "dace",
+          "name": "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.who": {
+                "name": "Who took the wages box?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "dace -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 2,
+            "until": 3
+          },
+          "location": "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row"
+        }
+      },
+      "market": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "market",
+          "name": "Find Mrs. Dace at the market, and tell her what waits on her mat",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "dace": {
+                "name": "Read: Mrs. Dace's door",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "yard",
+              "exitName": "market -> yard",
+              "targetRegion": "yard"
+            },
+            {
+              "exit_id": "morning",
+              "exitName": "market -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 1
+          },
+          "location": "Find Mrs. Dace at the market, and tell her what waits on her mat"
+        }
+      },
+      "yard": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "yard",
+          "name": "Bring Mr. Aldous to Mrs. Dace's yard",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "market": {
+                "name": "Read: The market",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "lodge",
+              "market"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "lodge",
+              "exitName": "yard -> lodge",
+              "targetRegion": "lodge",
+              "reverse": true
+            },
+            {
+              "exit_id": "market",
+              "exitName": "yard -> market",
+              "targetRegion": "market",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 2,
+            "until": 3
+          },
+          "location": "Bring Mr. Aldous to Mrs. Dace's yard"
+        }
+      },
+      "Case": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "Case",
+          "name": "Case",
+          "kind": "case",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "story": "noon-bell",
+          "questions": [
+            {
+              "question": "q.how",
+              "location": "How was the counting-house got into?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The counting-house"
+                  ],
+                  "requires": []
+                }
+              ],
+              "solved_event": "Solved: How was the counting-house got into?"
+            },
+            {
+              "question": "q.who",
+              "location": "Who took the wages box?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The Wheatsheaf",
+                    "The counting-house",
+                    "The engine-house",
+                    "The gate lodge"
+                  ],
+                  "requires": [
+                    "q.how"
+                  ]
+                }
+              ],
+              "solved_event": "Solved: Who took the wages box?"
+            },
+            {
+              "question": "q.where",
+              "location": "Where is the wages box now?",
+              "goal": true,
+              "ways": [
+                {
+                  "items": [
+                    "Mrs. Dace's yard",
+                    "The market"
+                  ],
+                  "requires": [
+                    "q.who"
+                  ]
+                }
+              ]
+            },
+            {
+              "question": "q.morning",
+              "location": "Was Amos Thrale in the weaving shed between eight and nine this morning?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The corner of Tanner's Row",
+                    "Thrale's desk"
+                  ],
+                  "requires": []
+                }
+              ]
+            }
+          ],
+          "exits": []
+        }
+      }
+    }
+  },
+  "action_nodes": {
+    "1": {
+      "schema_version": 1,
+      "graph_id": "noon-bell",
+      "name": "The Noon Bell",
+      "loop": {
+        "mana": 4
+      },
+      "stats": {
+        "counting": {
+          "name": "Read: The counting-house"
+        },
+        "lodge": {
+          "name": "Read: The gate lodge"
+        },
+        "engine": {
+          "name": "Read: The engine-house"
+        },
+        "wheatsheaf": {
+          "name": "Read: The Wheatsheaf"
+        },
+        "row": {
+          "name": "Read: The corner of Tanner's Row"
+        },
+        "looms": {
+          "name": "Read: The weaving shed"
+        },
+        "thrale": {
+          "name": "Read: Thrale's desk"
+        },
+        "dace": {
+          "name": "Read: Mrs. Dace's door"
+        },
+        "market": {
+          "name": "Read: The market"
+        },
+        "yard": {
+          "name": "Read: Mrs. Dace's yard"
+        }
+      },
+      "resources": {},
+      "boosts": {
+        "The counting-house": {
+          "boon_id": "paper-counting",
+          "stats": {
+            "counting": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The gate lodge": {
+          "boon_id": "paper-lodge",
+          "stats": {
+            "lodge": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The engine-house": {
+          "boon_id": "paper-engine",
+          "stats": {
+            "engine": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The Wheatsheaf": {
+          "boon_id": "paper-wheatsheaf",
+          "stats": {
+            "wheatsheaf": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The corner of Tanner's Row": {
+          "boon_id": "paper-row",
+          "stats": {
+            "row": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The weaving shed": {
+          "boon_id": "paper-looms",
+          "stats": {
+            "looms": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Thrale's desk": {
+          "boon_id": "paper-thrale",
+          "stats": {
+            "thrale": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Mrs. Dace's door": {
+          "boon_id": "paper-dace",
+          "stats": {
+            "dace": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The market": {
+          "boon_id": "paper-market",
+          "stats": {
+            "market": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Mrs. Dace's yard": {
+          "boon_id": "paper-yard",
+          "stats": {
+            "yard": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "A loose note": {
+          "boon_id": "loose-note",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: How was the counting-house got into?": {
+          "boon_id": "Solved: How was the counting-house got into?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: Who took the wages box?": {
+          "boon_id": "Solved: Who took the wages box?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        }
+      },
+      "mana_per_item_default": 10,
+      "start": "morning",
+      "goal": "Case",
+      "action": "act",
+      "settings": {
+        "xpGainScale": 1,
+        "xpEffect": "none"
+      },
+      "clock": {
+        "start": "08:00",
+        "minutesPerUnit": 60
+      },
+      "pool": {
+        "name": "Time",
+        "unit": "h"
+      },
+      "mystery": {
+        "present": {
+          "day": 4
+        }
+      }
+    }
+  },
+  "sphere_log": [
+    {
+      "type": "metadata",
+      "seed": 1,
+      "seed_name": "",
+      "event_locations": {},
+      "event_items": {}
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {},
+            "resolved_items": {}
+          },
+          "new_accessible_locations": [
+            "Look over the counting-house"
+          ],
+          "new_accessible_regions": [
+            "Case",
+            "counting",
+            "dace",
+            "engine",
+            "lodge",
+            "looms",
+            "market",
+            "Menu",
+            "morning",
+            "row",
+            "thrale",
+            "wheatsheaf"
+          ],
+          "sphere_locations": []
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Mrs. Dace's door": 1
+            },
+            "resolved_items": {
+              "Mrs. Dace's door": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Find Mrs. Dace at the market, and tell her what waits on her mat"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Look over the counting-house"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The counting-house": 1
+            },
+            "resolved_items": {
+              "The counting-house": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Tobias Wren at the gate lodge about the second keys",
+            "How was the counting-house got into?",
+            "Solved: How was the counting-house got into?"
+          ],
+          "new_accessible_regions": [
+            "yard"
+          ],
+          "sphere_locations": [
+            "Find Mrs. Dace at the market, and tell her what waits on her mat"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The corner of Tanner's Row": 1
+            },
+            "resolved_items": {
+              "The corner of Tanner's Row": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Tobias Wren at the gate lodge about the second keys"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The market": 1
+            },
+            "resolved_items": {
+              "The market": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Bring Mr. Aldous to Mrs. Dace's yard"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "How was the counting-house got into?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.3",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Solved: How was the counting-house got into?": 1
+            },
+            "resolved_items": {
+              "Solved: How was the counting-house got into?": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Solved: How was the counting-house got into?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "3.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The gate lodge": 1
+            },
+            "resolved_items": {
+              "The gate lodge": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Job Harle at the engine-house",
+            "Ask Mrs. Orme at the Wheatsheaf"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Bring Mr. Aldous to Mrs. Dace's yard"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "4.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The Wheatsheaf": 1
+            },
+            "resolved_items": {
+              "The Wheatsheaf": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Job Harle at the engine-house"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "4.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The engine-house": 1
+            },
+            "resolved_items": {
+              "The engine-house": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Solved: Who took the wages box?",
+            "Who took the wages box?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Mrs. Orme at the Wheatsheaf"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "5.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Solved: Who took the wages box?": 1
+            },
+            "resolved_items": {
+              "Solved: Who took the wages box?": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Amos Thrale at his desk where he has been this morning",
+            "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row",
+            "Look for Amos Thrale in the weaving shed",
+            "Watch Mrs. Dace's yard door from the corner of Tanner's Row"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Solved: Who took the wages box?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "6.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Mrs. Dace's yard": 1
+            },
+            "resolved_items": {
+              "Mrs. Dace's yard": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Where is the wages box now?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Amos Thrale at his desk where he has been this morning"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "6.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Thrale's desk": 1
+            },
+            "resolved_items": {
+              "Thrale's desk": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Was Amos Thrale in the weaving shed between eight and nine this morning?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Look for Amos Thrale in the weaving shed"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "7.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Victory": 1
+            },
+            "resolved_items": {
+              "Victory": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Where is the wages box now?"
+          ]
+        }
+      }
+    }
+  ],
+  "procgen_metadata": {
+    "1": {
+      "driver": "action-graph-compiler",
+      "graph_id": "noon-bell",
+      "graph_path": "frontend/modules/actionNodes/graphs/noon-bell.json",
+      "region_count": 13,
+      "action_logic": {
+        "search": {
+          "item_combinations": 4096,
+          "max_states_per_combination": 221,
+          "state_budget": 200000
+        },
+        "targets": {
+          "Look over the counting-house": {
+            "node": "counting",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Look over the counting-house",
+                "steps": [
+                  "counting"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Ask Tobias Wren at the gate lodge about the second keys": {
+            "node": "lodge",
+            "kind": "check",
+            "rule": "Has(The counting-house)",
+            "witnesses": [
+              {
+                "items": {
+                  "The counting-house": 1
+                },
+                "plan": "Ask Tobias Wren at the gate lodge about the second keys",
+                "steps": [
+                  "lodge"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Ask Job Harle at the engine-house": {
+            "node": "engine",
+            "kind": "check",
+            "rule": "Has(The gate lodge)",
+            "witnesses": [
+              {
+                "items": {
+                  "The gate lodge": 1
+                },
+                "plan": "Ask Job Harle at the engine-house",
+                "steps": [
+                  "engine"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Ask Mrs. Orme at the Wheatsheaf": {
+            "node": "wheatsheaf",
+            "kind": "check",
+            "rule": "Has(The gate lodge)",
+            "witnesses": [
+              {
+                "items": {
+                  "The gate lodge": 1
+                },
+                "plan": "Ask Mrs. Orme at the Wheatsheaf",
+                "steps": [
+                  "wheatsheaf"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Watch Mrs. Dace's yard door from the corner of Tanner's Row": {
+            "node": "row",
+            "kind": "check",
+            "rule": "Has(Solved: Who took the wages box?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: Who took the wages box?": 1
+                },
+                "plan": "Watch Mrs. Dace's yard door from the corner of Tanner's Row",
+                "steps": [
+                  "row"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Look for Amos Thrale in the weaving shed": {
+            "node": "looms",
+            "kind": "check",
+            "rule": "Has(Solved: Who took the wages box?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: Who took the wages box?": 1
+                },
+                "plan": "Look for Amos Thrale in the weaving shed",
+                "steps": [
+                  "looms"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Ask Amos Thrale at his desk where he has been this morning": {
+            "node": "thrale",
+            "kind": "check",
+            "rule": "Has(Solved: Who took the wages box?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: Who took the wages box?": 1
+                },
+                "plan": "Ask Amos Thrale at his desk where he has been this morning",
+                "steps": [
+                  "thrale"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row": {
+            "node": "dace",
+            "kind": "check",
+            "rule": "Has(Solved: Who took the wages box?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: Who took the wages box?": 1
+                },
+                "plan": "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row",
+                "steps": [
+                  "dace"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "Find Mrs. Dace at the market, and tell her what waits on her mat": {
+            "node": "market",
+            "kind": "check",
+            "rule": "Has(Mrs. Dace's door)",
+            "witnesses": [
+              {
+                "items": {
+                  "Mrs. Dace's door": 1
+                },
+                "plan": "Find Mrs. Dace at the market, and tell her what waits on her mat",
+                "steps": [
+                  "market"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Bring Mr. Aldous to Mrs. Dace's yard": {
+            "node": "yard",
+            "kind": "check",
+            "rule": "Has(The counting-house) & Has(Mrs. Dace's door) & Has(The market)",
+            "witnesses": [
+              {
+                "items": {
+                  "The counting-house": 1,
+                  "Mrs. Dace's door": 1,
+                  "The market": 1
+                },
+                "plan": "Ask Tobias Wren at the gate lodge about the second keys → Find Mrs. Dace at the market, and tell her what waits on her mat → Bring Mr. Aldous to Mrs. Dace's yard",
+                "steps": [
+                  "lodge",
+                  "market",
+                  "yard"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "How was the counting-house got into?": {
+            "question": "q.how",
+            "kind": "question",
+            "rule": "Has(The counting-house)",
+            "checked_by": "the mystery page (mystery:questionSolved)",
+            "solved_event": "Solved: How was the counting-house got into?"
+          },
+          "Who took the wages box?": {
+            "question": "q.who",
+            "kind": "question",
+            "rule": "Has(The Wheatsheaf) & Has(The counting-house) & Has(The engine-house) & Has(The gate lodge) & Has(Solved: How was the counting-house got into?)",
+            "checked_by": "the mystery page (mystery:questionSolved)",
+            "solved_event": "Solved: Who took the wages box?"
+          },
+          "Where is the wages box now?": {
+            "question": "q.where",
+            "kind": "goal",
+            "rule": "Has(Mrs. Dace's yard) & Has(The market) & Has(Solved: Who took the wages box?)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          },
+          "Was Amos Thrale in the weaving shed between eight and nine this morning?": {
+            "question": "q.morning",
+            "kind": "question",
+            "rule": "Has(The corner of Tanner's Row) & Has(Thrale's desk)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          }
+        },
+        "exits": {
+          "morning -> counting": "True",
+          "morning -> lodge": "True",
+          "morning -> engine": "True",
+          "morning -> wheatsheaf": "True",
+          "morning -> row": "True",
+          "morning -> looms": "True",
+          "morning -> thrale": "True",
+          "morning -> dace": "True",
+          "morning -> market": "True",
+          "lodge -> yard": "Has(The counting-house) & Has(Mrs. Dace's door)",
+          "market -> yard": "Has(The counting-house) & Has(Mrs. Dace's door)"
+        },
+        "placements": {
+          "Look for Amos Thrale in the weaving shed": "Thrale's desk",
+          "Find Mrs. Dace at the market, and tell her what waits on her mat": "The counting-house",
+          "Ask Job Harle at the engine-house": "The Wheatsheaf",
+          "Ask Amos Thrale at his desk where he has been this morning": "Mrs. Dace's yard",
+          "Ask Tobias Wren at the gate lodge about the second keys": "The corner of Tanner's Row",
+          "Bring Mr. Aldous to Mrs. Dace's yard": "The gate lodge",
+          "Look over the counting-house": "Mrs. Dace's door",
+          "Ask Mrs. Orme at the Wheatsheaf": "The engine-house",
+          "How was the counting-house got into?": "The market",
+          "Was Amos Thrale in the weaving shed between eight and nine this morning?": "The weaving shed",
+          "Who took the wages box?": "A loose note",
+          "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row": "A loose note",
+          "Watch Mrs. Dace's yard door from the corner of Tanner's Row": "A loose note"
+        },
+        "progression_items": [
+          "Mrs. Dace's door",
+          "Mrs. Dace's yard",
+          "The Wheatsheaf",
+          "The corner of Tanner's Row",
+          "The counting-house",
+          "The engine-house",
+          "The gate lodge",
+          "The market",
+          "Thrale's desk"
+        ],
+        "a6": {
+          "every_check_earnable": true,
+          "sphere_log_reaches_goal": true,
+          "sphere_log_advancement_picks": [
+            "Look over the counting-house",
+            "Find Mrs. Dace at the market, and tell her what waits on her mat",
+            "Ask Tobias Wren at the gate lodge about the second keys",
+            "How was the counting-house got into?",
+            "Solved: How was the counting-house got into?",
+            "Bring Mr. Aldous to Mrs. Dace's yard",
+            "Ask Job Harle at the engine-house",
+            "Ask Mrs. Orme at the Wheatsheaf",
+            "Solved: Who took the wages box?",
+            "Ask Amos Thrale at his desk where he has been this morning",
+            "Look for Amos Thrale in the weaving shed",
+            "Where is the wages box now?"
+          ],
+          "spheres": [
+            {
+              "sphere": 0,
+              "open_at_once": 1,
+              "checks": [
+                "Look over the counting-house"
+              ]
+            },
+            {
+              "sphere": 1,
+              "open_at_once": 1,
+              "checks": [
+                "Find Mrs. Dace at the market, and tell her what waits on her mat"
+              ]
+            },
+            {
+              "sphere": 2,
+              "open_at_once": 2,
+              "checks": [
+                "Ask Tobias Wren at the gate lodge about the second keys",
+                "How was the counting-house got into?"
+              ]
+            },
+            {
+              "sphere": 3,
+              "open_at_once": 1,
+              "checks": [
+                "Bring Mr. Aldous to Mrs. Dace's yard"
+              ]
+            },
+            {
+              "sphere": 4,
+              "open_at_once": 2,
+              "checks": [
+                "Ask Job Harle at the engine-house",
+                "Ask Mrs. Orme at the Wheatsheaf"
+              ]
+            },
+            {
+              "sphere": 5,
+              "open_at_once": 5,
+              "checks": [
+                "Watch Mrs. Dace's yard door from the corner of Tanner's Row",
+                "Look for Amos Thrale in the weaving shed",
+                "Ask Amos Thrale at his desk where he has been this morning",
+                "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row",
+                "Who took the wages box?"
+              ]
+            },
+            {
+              "sphere": 6,
+              "open_at_once": 2,
+              "checks": [
+                "Where is the wages box now?",
+                "Was Amos Thrale in the weaving shed between eight and nine this morning?"
+              ]
+            }
+          ],
+          "statement": "A check is in logic exactly when a one-loop plan earns it with the items held; the fill places an unchecked in-logic check whenever the game is not waiting on another world, so every loop not waiting can earn one."
+        }
+      }
+    }
+  },
+  "provenance": {
+    "1": {
+      "generator": "frontend/modules/actionNodes/actionGraphCompiler.js",
+      "graph_id": "noon-bell",
+      "graph_provenance": {
+        "sources": {
+          "case": {
+            "type": "game",
+            "name": "The Noon Bell (mystery-clue-game miniature)",
+            "repo": "PeerInfinity/mystery-clue-game",
+            "commit": "623de26dda",
+            "files": [
+              "cases/miniatures/noon-bell/visits.json"
+            ],
+            "note": "the ten visits (labels, costs in hours, the `after` set, the `needs.read` and `needs.solved` gates, the windows), the ten paper titles, the day of 4 hours and its first time (\"Saturday, eight o'clock\"), and the four questions (q.how; q.who, which requires q.how; q.where, the goal, which requires q.who; q.morning), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+          },
+          "an-rec3": {
+            "type": "model",
+            "model": "claude-opus-5-5",
+            "date": "2026-12-03",
+            "session": "actionnodes-rec3",
+            "note": "The case as a timed, typed ActionNodes world (slice AN-REC-3), in Before the Poll's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the ten papers are the items, shuffled across the ten visits and the three questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `needs.solved` becomes `requires.solved`; `after` is the case's own (an empty one is the start); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'). The clock starts at eight (the case's first time, read by hand). Region XP off (a timed world).",
+            "approved": {
+              "by": "planner concept-library-content-planning-9 (Robert's 2026-12-03 ruling Q1: 'Use noon-bell (Recommended)', which OKs its names)",
+              "date": "2026-12-03",
+              "ruling": "noon-bell built first as the typed mystery world; every loop kept and sent (Q2)"
+            }
+          }
+        },
+        "default": "an-rec3"
+      }
+    }
+  },
+  "loop_costs": {
+    "1": {
+      "version": "1.0",
+      "generatedFrom": "action-graph:noon-bell",
+      "regions": {
+        "Menu": {
+          "moveCost": 0,
+          "xpEffect": "none"
+        },
+        "morning": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 0
+          }
+        },
+        "counting": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "lodge": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "engine": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "wheatsheaf": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "row": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "looms": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "thrale": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "dace": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "market": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "yard": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "Case": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1
+        }
+      },
+      "locations": {},
+      "defaultRegionCost": 0,
+      "defaultLocationCost": 10,
+      "defaultRegionXpEffect": "none"
+    }
+  },
+  "discovery_mode": {
+    "1": {
+      "enabled": true,
+      "bundle": "actionNodes"
+    }
+  }
+}

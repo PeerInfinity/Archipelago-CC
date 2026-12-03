@@ -259,3 +259,87 @@ describe('B7 — ONE look-up per Edit ▸, ended by another set, a new Edit ▸ 
         expect(w.reads.n).toBe(0);
     });
 });
+
+const presets = await import('../presets/presetUI.js');
+const { readFileSync } = await import('node:fs');
+const RULES = JSON.parse(readFileSync(new URL('../../presets/seedling_atlas/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
+
+/**
+ * ⛓⛓ F3 (lab-edit-version-lineage, ⚖ Robert 2026-12-03 "Versions, then maze fix") — **A LAB SETS VERSION'S EDIT ▸
+ * CONTINUES ITS LINEAGE.** The Presets module's REAL record (`intakeLibraryVersion` with an origin; `labOriginOf`) is
+ * what Edit ▸ asks; the hand-over carries `library: {lineageId, parent}` only when it answers, and the lab's writer,
+ * started on it, files the close as version N+1 of that lineage, which the offer names. MUTANTS: the panel sends a
+ * lineage without asking (or for a bundle load) reds the control row; the offer loading by itself reds `not.toHaveBeenCalled`.
+ */
+describe('F3 — Edit ▸ of a Lab sets version continues its lineage; anything else is a new entry', () => {
+    const quietHost = { eventBus: { publish() {} }, displayLoadedJsonFileDetails() {} };
+
+    /** v1 of the playing set saved by the lab's writer, then loaded "from Lab sets" (the real intake, with its origin). */
+    async function playingFromLabSets(w) {
+        const v1 = await w.engine.save({ record: setRecord(baseSet(), emptyOverlay()), kind: 'version', savedBecause: 'report' });
+        expect(v1.members.find((m) => m.role === 'set').content_hash).toBe(REF().content_hash);
+        const rules = structuredClone(RULES);
+        presets.intakeLibraryVersion(quietHost, { docs: [{ role: 'set', doc: PLAYING }, { role: 'rules', doc: rules }],
+            sourceName: 'Seedling v1', origin: { lineage_id: v1.lineage_id, entry_id: v1.entry_id } });
+        state.payload = { rawJsonData: rules };
+        return v1;
+    }
+
+    it('from Lab sets: the hand-over names {lineageId, parent: v1}; the close is version 2 of THAT lineage, offered, not loaded', async () => {
+        const w = world();
+        const v1 = await playingFromLabSets(w);
+        const { panel, line, loader, logs } = barePanel({ library: w.counted });
+        panel._labOriginReader = () => presets.labOriginOf;
+        let session = null;
+        const answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true }; } });
+        expect(answer).toMatchObject({ ok: true, lineage: { lineageId: v1.lineage_id, parent: v1.entry_id } });
+        expect(session.library).toEqual({ lineageId: v1.lineage_id, parent: v1.entry_id });
+        expect(logs.at(-1)).toBe(`Edit ▸ room 1 of ${REF().set_id} (content hash ${REF().content_hash}) handed to the Seedling lab`
+            + ` as the next version of lab set ${v1.lineage_id} (after ${v1.entry_id})`);
+        // the lab's writer, started on the handed lineage (the lab's own check is `watchLibraryCore.handedLineageVerdict`)
+        await w.engine.start(session.library);
+        const record = editedRecord();
+        const v2 = await w.engine.save({ record, kind: 'version', savedBecause: 'room-close' });
+        expect(v2).toMatchObject({ status: 'saved', lineage_id: v1.lineage_id, seq: 2, parent: v1.entry_id });
+        expect((await w.lib.lineages()).lineages).toHaveLength(1);
+        const out = await session.onSave(record);
+        expect(out).toMatchObject({ status: 'offered', found: { entry_id: v2.entry_id, seq: 2, lineage_id: v1.lineage_id } });
+        expect(line.text).toMatch(/: saved as version 2 of ".*" —$/);
+        expect(loader).not.toHaveBeenCalled();
+    });
+
+    it('a bundle (the same rules object, the same set) or another rules object: NO `library` key, a new entry, said why', async () => {
+        const w = world();
+        await playingFromLabSets(w);
+        const rules = state.payload.rawJsonData;
+        const { panel, logs } = barePanel({ library: w.counted });
+        panel._labOriginReader = () => presets.labOriginOf;
+        // another rules object (a preset, the original game), same content
+        state.payload = { rawJsonData: structuredClone(rules) };
+        let session = null;
+        let answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true }; } });
+        expect(answer).toMatchObject({ ok: true, lineage: null });
+        expect(Object.hasOwn(session, 'library')).toBe(false);
+        expect(logs.at(-1)).toMatch(/handed to the Seedling lab as a new lab set \(another load has replaced the Lab sets version\)$/);
+        // a bundle through the bundle door, carrying the Lab sets load's own rules object
+        presets.intakeBundleMembers(quietHost, { members: [{ kind: 'rules', name: 'rules.json', doc: rules },
+            { kind: 'level-set', name: 'level-set.json', doc: PLAYING }], sourceName: 'same.zip' });
+        state.payload = { rawJsonData: rules };
+        answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true }; } });
+        expect(answer).toMatchObject({ ok: true, lineage: null });
+        expect(Object.hasOwn(session, 'library')).toBe(false);
+        expect(logs.at(-1)).toMatch(/as a new lab set \(the game was not loaded from Lab sets\)$/);
+    });
+
+    it('no Presets module: a new entry, said why, never a throw', async () => {
+        const w = world();
+        putLevelSets([PLAYING]);
+        const { panel, logs } = barePanel({ library: w.counted });
+        panel._labOriginReader = () => null;
+        let session = null;
+        const answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true }; } });
+        expect(answer.ok).toBe(true);
+        expect(Object.hasOwn(session, 'library')).toBe(false);
+        expect(logs.at(-1)).toMatch(/as a new lab set \(the Presets module is not loaded\)$/);
+    });
+});

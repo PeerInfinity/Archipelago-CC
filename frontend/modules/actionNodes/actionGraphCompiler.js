@@ -572,6 +572,11 @@ export function solvedEventQuestionsOf(model) {
     return new Set([...solvedRequiredOf(model.questions), ...(model.knowledge ?? []).flatMap((f) => (f.solves ? [f.solves] : []))]);
 }
 
+/** Every EVENT item a compiled world has (`Knows:` per taught flag, then `Solved:`): each gets a mana-0 `boosts` row. */
+function eventItemNamesOf(model) {
+    return [...model.knowledge.filter((f) => f.learners.length).map((f) => knowledgeItemNameOf(f.name)), ...solvedEventNamesOf(model)];
+}
+
 /** The `Solved: <question>` event names of a model, in question order: one per question `solvedEventQuestionsOf` names. */
 function solvedEventNamesOf(model) {
     const required = solvedEventQuestionsOf(model);
@@ -663,9 +668,15 @@ export function mysterySlotDataOf(graph) {
  *
  * ⛓ `boosts` is keyed by Archipelago ITEM NAME and every row states its `mana` (the per-item starting-mana boost,
  * default `DEFAULT_MANA_PER_ITEM`). `mana_per_item_default` is that default, written so the runtime never needs a
- * second copy: an item with no row (none in a compiled world today) gets it. While an ActionNodes world is loaded
- * the runtime (slice 2) takes each received item's mana from this table INSTEAD OF the global flat
- * `gameState.manaPerItem` term, so with every row at the default the two agree exactly.
+ * second copy: an item with no row gets it. While an ActionNodes world is loaded the runtime (slice 2) takes each
+ * received item's mana from this table INSTEAD OF the global flat `gameState.manaPerItem` term, so with every row at
+ * the default the two agree exactly.
+ *
+ * ⛓ EVERY ITEM HAS A ROW but the goal item (AN-REC-3, an AN-MYST-3 defect fixed): the EVENT items (`Knows: <flag>`,
+ * AN-TIME-2; `Solved: <question>`, AN-MYST-3) once had none, so each took the default and added 10 to every later
+ * loop's pool — a 4-hour day became 14, then 24, and the bot made visits past the end of a typed day. Each now has a
+ * row of mana 0 (its `boon_id` is its item name, the id the runtime gives a row anyway). Victory arrives when the
+ * world is won, so it needs none. `actionEventMana.test.js` holds this for every committed world.
  */
 export function actionNodesBlockOf(graph, model = buildActionModel(graph), { presentDay = null } = {}) {
     const boosts = {};
@@ -673,6 +684,8 @@ export function actionNodesBlockOf(graph, model = buildActionModel(graph), { pre
         const r = resolvedBoostOf(graph.boons[b.id]);
         boosts[b.name] = { boon_id: b.id, stats: r.stats, resources: r.resources, mana: r.mana };
     }
+    // An event item (`Knows:`, `Solved:`) gives nothing: its row says so, mana 0 (AN-REC-3; see above).
+    for (const name of eventItemNamesOf(model)) boosts[name] = { boon_id: name, stats: {}, resources: {}, mana: 0 };
     return {
         schema_version: ACTION_NODES_BLOCK_VERSION,
         graph_id: graph.graph_id,
