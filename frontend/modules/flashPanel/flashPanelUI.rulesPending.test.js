@@ -22,7 +22,7 @@ vi.mock('../stateManager/index.js', () => ({
 
 const { FlashPanelUI } = await import('./flashPanelUI.js');
 const { setSlotRulesPending, RULES_PENDING_EVENTS } = await import('../commonUI/rulesPendingNotice.js');
-const { fakeDocument, notices } = await import('../commonUI/rulesPendingNotice.testkit.js');
+const { fakeDocument, notices, fakeKeyWindow, keySwallowed } = await import('../commonUI/rulesPendingNotice.testkit.js');
 
 const PENDING = { game: 'Seedling', kind: 'overlay' };
 const [SHOW_EVENT, CLEAR_EVENT] = RULES_PENDING_EVENTS;
@@ -133,5 +133,105 @@ describe("Flash panel while this slot's rules are pending", () => {
       expect(notices(ui.rootElement)).toHaveLength(0);
       expect(visible(ui)).toBe(true);
     }
+  });
+});
+
+describe("Flash panel: no keys under the cover (sdc-frame-cover-input)", () => {
+  /** The panel with a document that has focus, document-level listeners, and frames with windows. */
+  function inputPanel(theBus = bus()) {
+    const ui = panel(theBus);
+    const doc = ui.stageElement.ownerDocument;
+    Object.assign(doc, fakeKeyWindow());
+    doc.activeElement = null;
+    const make = doc.createElement;
+    doc.createElement = (tag) => {
+      const e = make(tag);
+      e.focus = () => { doc.activeElement = e; };
+      if (tag === 'iframe') Object.assign(e, { contentWindow: fakeKeyWindow(), addEventListener() {}, removeEventListener() {} });
+      return e;
+    };
+    ui.swfContainer.innerHTML = '';
+    ui.embed = doc.createElement('iframe');
+    ui.swfContainer.appendChild(ui.embed);
+    ui.swfContainer.getElementsByTagName = (t) => (t === 'iframe' ? ui.swfContainer.descendants().filter((d) => d.tagName === 'IFRAME') : []);
+    return { ui, doc, theBus };
+  }
+  const docKey = (doc, target, type = 'keydown') => {
+    const e = { type, target, defaultPrevented: false, stopped: false,
+      preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+    for (const [t, fn] of [...doc.ls]) if (t === type) fn(e);
+    return e.defaultPrevented && e.stopped;
+  };
+
+  it('the SET moves focus out of the game; the embed\'s window swallows keys; so does the document for a runtime in the box', () => {
+    const { ui, doc, theBus } = inputPanel();
+    doc.activeElement = ui.embed;
+    setSlotRulesPending(PENDING);
+    theBus.publish(SHOW_EVENT, PENDING);
+    const [notice] = notices(ui.rootElement);
+    expect(doc.activeElement).toBe(notice);
+    expect(keySwallowed(ui.embed.contentWindow, 'keydown')).toBe(true);
+    expect(keySwallowed(ui.embed.contentWindow, 'keyup')).toBe(false);
+    const inBox = doc.createElement('div');
+    ui.swfContainer.appendChild(inBox);
+    expect(docKey(doc, inBox)).toBe(true);
+    expect(docKey(doc, ui.rootElement)).toBe(false);
+  });
+
+  it('focusGame (a tab re-show, the overlay closing) is a no-op while pending (measured live: it refocused the hidden canvas)', () => {
+    const { ui, doc } = inputPanel();
+    setSlotRulesPending(PENDING);
+    ui._applyRulesPending();
+    doc.getElementById = vi.fn(() => ui.embed);
+    globalThis.document = doc;
+    ui.focusGame('the panel was shown');
+    delete globalThis.document;
+    expect(doc.getElementById).not.toHaveBeenCalled();
+    expect(ui._lastFocus).toMatchObject({ focused: false, why: "this slot's rules are pending", reason: 'the panel was shown' });
+    expect(ui._focusTimer ?? null).toBe(null);
+  });
+
+  it('the clear lets keys through and gives the game its focus back through focusGame', () => {
+    const { ui, doc, theBus } = inputPanel();
+    doc.activeElement = ui.embed;
+    setSlotRulesPending(PENDING);
+    theBus.publish(SHOW_EVENT, PENDING);
+    ui.focusGame = vi.fn();
+    setSlotRulesPending(null);
+    theBus.publish(CLEAR_EVENT, {});
+    expect(keySwallowed(ui.embed.contentWindow, 'keydown')).toBe(false);
+    expect(doc.ls).toEqual([]);
+    expect(ui.focusGame).toHaveBeenCalledWith('rules loaded');
+  });
+
+  it('a frame embedded while pending (a re-initialize) is guarded: _embedWasmIframe and _embedSwf re-apply', () => {
+    const { ui } = inputPanel();
+    setSlotRulesPending(PENDING);
+    ui._applyRulesPending();
+    ui._fitStage = () => {};
+    const apply = vi.spyOn(ui, '_applyRulesPending');
+    ui._embedWasmIframe(480, 480);
+    ui._embedSwf(480, 480);
+    expect(apply).toHaveBeenCalledTimes(2);
+    // …and the re-apply finds the new frame.
+    apply.mockRestore();
+    const late = ui.stageElement.ownerDocument.createElement('iframe');
+    ui.swfContainer.appendChild(late);
+    ui._applyRulesPending();
+    expect(keySwallowed(late.contentWindow)).toBe(true);
+  });
+
+  it('nothing pending: an embed does not re-apply, focusGame tries the canvas', () => {
+    const { ui, doc } = inputPanel();
+    ui._fitStage = () => {};
+    const apply = vi.spyOn(ui, '_applyRulesPending');
+    ui._embedWasmIframe(480, 480);
+    expect(apply).not.toHaveBeenCalled();
+    doc.getElementById = vi.fn(() => null);
+    globalThis.document = doc;
+    ui.focusGame('x');
+    delete globalThis.document;
+    expect(doc.getElementById).toHaveBeenCalled();
+    clearTimeout(ui._focusTimer);
   });
 });
