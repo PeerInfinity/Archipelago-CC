@@ -44,8 +44,8 @@ import { withKillLockBodies } from './killLockBodies.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..', '..');
 const SRC = atlasLevelSource();
-const ORACLE = JSON.parse(readFileSync(join(REPO, 'CC', 'docs', 'cloud-reports',
-    'seedling-fidelity-ladder2-evidence', 'ladder2-phase-oracle.json'), 'utf8'));
+const ORACLE = JSON.parse(readFileSync(join(REPO, 'frontend', 'modules', 'seedlingDemo', 'fixtures',
+    'ladder2-evidence', 'ladder2-phase-oracle.json'), 'utf8'));
 const probe = () => import(join(REPO, 'scripts', 'procgen', 'probe-seedling-ladder2-phase.mjs'));
 const armRun = async (name) => {
     const { LADDER2_ARMS, ladder2ArmTape } = await probe();
@@ -234,7 +234,7 @@ describe('fidelity LADDER2 D3 — the witnesses, recorded on the game', () => {
      * harvest's 161 → 125); the shake band was never this row's cause (it is the grenade arm's, above).
      */
     it('⛔ ladder2-l75-chain: K2 OFF refuted at t161 by a LavaRunner; K2 ON the game\'s walk, 0 px on every row', () => {
-        const E = join(REPO, 'CC', 'docs', 'cloud-reports', 'seedling-fidelity-ladder2-evidence');
+        const E = join(REPO, 'frontend', 'modules', 'seedlingDemo', 'fixtures', 'ladder2-evidence');
         const game = JSON.parse(readFileSync(join(E, 'ladder2-l75-chain-game.json'), 'utf8')).ticks;
         const tape = readFileSync(join(E, 'ladder2-l75-chain-tape.json'), 'utf8');
         expect(withKillLockBodies({ lavaRunnerLive: false }, () => replayVsGame(tape, game)).first).toBe(161);

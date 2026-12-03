@@ -31,7 +31,7 @@ import { ENTITY_ROSTER, applyEdits } from './watchEdit.js';
 const KEY = 'presserRecursionHang';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const WITNESS = join(ROOT, 'CC/docs/cloud-reports/seedling-fidelity-presserloop-evidence/d3/witness-p4g.json');
+const WITNESS = join(ROOT, 'frontend/modules/seedlingDemo/fixtures/presserloop-evidence/d3/witness-p4g.json');
 const VANILLA = atlasLevelSource();
 const SETS = l25Sets(ROOT);
 /** The base's last four OFF keys (waves 56 to 61), for the composition row. */
@@ -59,7 +59,7 @@ describe('PRESSERLOOP — the key', () => {
     it('ships OFF, appended last, with a worker env name', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
         // ⛓ wave 63 (BUTTONROOMCLEAR) appended `publishedButtonRoomSetter` after it.
-        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton']);
+        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_PRESSER_RECURSION_HANG');
     });
     it.skipIf(!!process.env.SEEDLING_PRESSER_RECURSION_HANG)('is OFF in this process', () => {

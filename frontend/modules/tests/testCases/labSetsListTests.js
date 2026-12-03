@@ -49,7 +49,7 @@ async function presetsOnList(tc) {
  * Open the "Lab sets" section (its first open imports it) and the lineage; wait until its versions are drawn with
  * their room counts. Returns `{presets, section, lineageEl, versions: [{seq, draft, el, load, block, rooms}]}` or null.
  */
-async function openLineage(tc, label, dbName, lineageId, want) {
+export async function openLineage(tc, label, dbName, lineageId, want) {
   const presets = await presetsOnList(tc);
   if (!presets) return null;
   const details = document.getElementById('lab-sets-section');

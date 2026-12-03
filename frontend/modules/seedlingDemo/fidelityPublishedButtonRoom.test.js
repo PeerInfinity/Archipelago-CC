@@ -31,7 +31,7 @@ import { BR_SHAPES, HANG_GROUP, brShape, brTape, hangRecord, hangReplay } from '
 const KEY = 'publishedButtonRoomSetter';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const WITNESS = JSON.parse(readFileSync(join(ROOT, 'CC/docs/cloud-reports/seedling-fidelity-buttonroomclear-evidence/d3/witness-p4g.json'), 'utf8'));
+const WITNESS = JSON.parse(readFileSync(join(ROOT, 'frontend/modules/seedlingDemo/fixtures/buttonroomclear-evidence/d3/witness-p4g.json'), 'utf8'));
 const VANILLA = atlasLevelSource();
 const SETS = l25Sets(ROOT);
 /** The base's last four OFF keys (waves 57 to 62), for the composition rows. */
@@ -73,7 +73,7 @@ describe('BUTTONROOMCLEAR — the key', () => {
     it('ships OFF, appended last, with a worker env name', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
         // ⛓ wave 65 (RESPONDERORDER) appended `responderStepAfterReaders` after it.
-        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton']);
+        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER');
     });
     it.skipIf(!!process.env.SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER)('is OFF in this process', () => {

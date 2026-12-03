@@ -62,7 +62,10 @@ import { nodeStates, viewStateOf } from './nodeStates.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
 import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
-import { emptyLoopRecords, appendStep, recordCompletion, recordOf, prune, parseLoopRecords } from './loopRecord.js';
+import {
+    emptyLoopRecords, appendStep, recordCompletion, recordOf, prune, parseLoopRecords,
+    appendMysteryVisit, parseMysteryVisits, mysteryRecordOf,
+} from './loopRecord.js';
 import { WAIT_ACTION, waitUnitsOf } from '../shared/procgen/loopCustomActions.js';
 
 /** The pool's name when the world names none (design §4). */
@@ -179,6 +182,9 @@ export function runtimeModelOf(block, payloads) {
         windowed: nodes.some((n) => n.from > -Infinity || n.until < Infinity),
         clock: block.clock ? { ...block.clock } : null,
         pool: block.pool ? { ...block.pool } : null,
+        // AN-REC-1: the case has a typed present (the compiler checked the graph's `mystery.present` against the
+        // export): the day's length in units, else null (every other world).
+        mysteryDay: Number.isInteger(block.mystery?.present?.day) ? block.mystery.present.day : null,
         startIndex: nodeIx.get(block.start),
         goalIndex: nodes.findIndex((n) => n.kind === 'goal'),
         loopMana: block.loop?.mana ?? 0,
@@ -238,6 +244,7 @@ export class ActionNodesRuntime {
         this.loopNumber = 1;
         this.completedLoops = new Map();
         this.loopRecords = emptyLoopRecords();
+        this.mysteryVisits = {};
         this.historyKey = null;
         if (hadWorld) {
             try { this.env.ledger?.()?.clear(); } catch { /* ignore */ }
@@ -352,9 +359,21 @@ export class ActionNodesRuntime {
         return recordOf(this.loopRecords, nodeId);
     }
 
+    /**
+     * AN-REC-1 (⚖ Robert 2026-12-03: every loop kept): the record a typed mystery page takes,
+     * `[{loop, actions: [{visit, at}]}]` for EVERY loop from 1 to the present one (`loopRecord.mysteryRecordOf`).
+     * Null for any world whose graph has no `mystery.present`, and when no world is loaded: the page adds loop tabs
+     * for any case with visits, so an untyped case must get none. Pulled by the mystery bridge (mysteryArchipelago).
+     */
+    mysteryRecord() {
+        if (this.model?.mysteryDay == null) return null;
+        return mysteryRecordOf(this.mysteryVisits, this.loopNumber, { day: this.model.mysteryDay });
+    }
+
     _loadHistory() {
         this.completedLoops = new Map();
         this.loopRecords = emptyLoopRecords();
+        this.mysteryVisits = {};
         this.loopNumber = 1;
         if (!this.historyKey) return;
         let saved = null;
@@ -366,6 +385,8 @@ export class ActionNodesRuntime {
         }
         // v2 (AN-TIME-3): what led to each completion. A v1 save has none: its set survives with no records.
         this.loopRecords = parseLoopRecords(saved, known);
+        // AN-REC-1: a typed mystery world's visits of every loop (no other world reads or writes them).
+        if (this.model.mysteryDay != null) this.mysteryVisits = parseMysteryVisits(saved.mysteryVisits, known);
         // A reload starts a loop: after the saved one when something was done in it, else that same number.
         if (Number.isInteger(saved.loop) && saved.loop > 0) this.loopNumber = saved.loop + (saved.progressed ? 1 : 0);
     }
@@ -378,6 +399,8 @@ export class ActionNodesRuntime {
                 version: 2, loop: this.loopNumber, progressed: this._progressed(),
                 completed: Object.fromEntries(this.completedLoops),
                 records: this.loopRecords.records, logs: this.loopRecords.logs,
+                // AN-REC-1: only for a typed mystery world, so every other world's save is byte-identical.
+                ...(this.model?.mysteryDay != null ? { mysteryVisits: this.mysteryVisits } : {}),
             });
         } catch (e) {
             this._log('warn', `[actionNodes] the history could not be saved: ${e?.message ?? e}`);
@@ -727,7 +750,10 @@ export class ActionNodesRuntime {
         if (learned.length) step.learned = learned;
         const idx = appendStep(this.loopRecords, this.loopNumber, step);
         const recordMoved = recordCompletion(this.loopRecords, nodeId, this.loopNumber, idx, step);
-        if (firstEver || firstThisLoop || recordMoved) this._saveHistory();
+        // AN-REC-1: a typed mystery world keeps every visit of every loop, so each one is saved.
+        const typed = this.model.mysteryDay != null;
+        if (typed) appendMysteryVisit(this.mysteryVisits, this.loopNumber, nodeId, start);
+        if (typed || firstEver || firstThisLoop || recordMoved) this._saveHistory();
         if (node.addMana > 0) this.env.gainMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: node.addMana });
         const cleared = this.counts[i] >= node.limit;
         const forward = node.exits.filter((e) => !e.reverse);

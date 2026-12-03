@@ -1802,7 +1802,7 @@ export class LoopUI {
    */
   _updateRegionXPDisplay(regionName) {
     const regionBlock = this.rootElement?.querySelector(
-      `.loop-region-block[data-region="${regionName}"]`
+      `.loop-region-block[data-region="${CSS.escape(regionName)}"]`
     );
     if (!regionBlock) return;
 

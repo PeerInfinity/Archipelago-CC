@@ -36,7 +36,7 @@ import {
 const KEY = 'chestCoverFencepost';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const EVIDENCE = 'CC/docs/cloud-reports/seedling-fidelity-chestcover-evidence';
+const EVIDENCE = 'frontend/modules/seedlingDemo/fixtures/chestcover-evidence';
 const VANILLA = atlasLevelSource();
 const STAGED = (n) => coverButtonRecord(VANILLA(n));
 /** The base's last four OFF keys (wave 55 to 59), for the composition row. */
@@ -62,7 +62,7 @@ describe('CHESTCOVER — the key', () => {
     it('ships ON (flipped 2026-11-27), with a worker env name; later keys appended after it', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         // ⛓ wave 62 (PRESSERLOOP) appended `presserRecursionHang` after it.
-        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton']);
+        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_CHEST_COVER_FENCEPOST');
     });
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_CHEST_COVER_FENCEPOST)(

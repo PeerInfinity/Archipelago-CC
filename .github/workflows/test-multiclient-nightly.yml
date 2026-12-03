@@ -168,6 +168,18 @@ jobs:
           path: scripts/output/multiclient/test-results-split-${{ matrix.split_num }}.json
           retention-days: 30
 
+      # Each game's own client output (client1-timer-send-*.json, client2-timer-receive-*.json: conditions, logs, and
+      # a stall's named missing locations), so a red is diagnosable from the run (sdc-multiclient-osrs). Its name
+      # must NOT match the summary's `multiclient-split-*` download pattern.
+      - name: Upload shard client output
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: multiclient-output-split-${{ matrix.split_num }}
+          path: test_results/multiclient/
+          if-no-files-found: warn
+          retention-days: 30
+
   summary:
     name: Nightly summary
     needs: sweep

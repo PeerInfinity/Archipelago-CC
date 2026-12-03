@@ -1155,6 +1155,12 @@
             "_comment": "document library B4 (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7'). The hosted maze lab, reloaded on the row's own database (asserted absent), saves v1 (the demo pack ringed, REPORT) and v2 (one wall of room 0 opened, room CLOSE) in one lineage; the Lab sets list shows both; Load v2 then Load v1: the rules and the maze player's room 0 are v1's, both stamped atlases are cached (different ids, same regions), and the Region Map names v1's atlas with v2's cells and extents. Frame put back; Region Map closed if opened; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "seedling-js-runtime-lab-edit-play-it",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "document library B7, trimmed (⚖ Robert 2026-12-02, 'Just the Play it button'). From an EMPTY library (the row's own database, asserted absent): a lab set plays (the lab writer's v1 through the Lab sets Load); Edit ▸ room 10 in the hosted Seedling lab (the real opener, the row's database appended to its navigate); one PAINT click, CLOSE; the Flash panel offers 'saved as version 1 of … — Play it' and nothing swaps; the press plays that version (content hash, room 10's edited tiles, mounted by the JS page); the Lab sets list shows v1, saved: room-close. Lab frame back to its boot query; Flash panel closed (J4)."
+        },
+        {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
             "enabled": true,
             "category": "Seedling JS runtime",

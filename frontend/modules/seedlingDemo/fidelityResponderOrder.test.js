@@ -10,8 +10,8 @@
  *     Lock.as:23 / Cover.as:21        a Lock's guard holds "Enemy", a Cover's does not
  *     Button.as:15 / ButtonRoom.as:17 a Button / ButtonRoom presses on "Enemy" too
  *
- * Game witnesses (p4g): wave 64's thirteen staged L38 shapes (`CC/docs/cloud-reports/seedling-fidelity-readerorder-
- * evidence/d3/`) and this wave's D1 (`…-responderorder-evidence/d2/`): the mid-tape latch, a block off a Button, a
+ * Game witnesses (p4g): wave 64's thirteen staged L38 shapes (`fixtures/readerorder-evidence/d3/`) and this wave's
+ * D1 (`fixtures/responderorder-evidence/d2/`): the mid-tape latch, a block off a Button, a
  * spinner against a resetting Cover, a spinner on a Button, the hold-cut horizon and two committed L40 tapes' ledgers.
  */
 import { describe, expect, it } from 'vitest';
@@ -34,8 +34,8 @@ import { BR_SHAPES, brShape, brTape, hangRecord, hangReplay } from './fidelityPu
 const KEY = 'responderStepAfterReaders';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const W64 = 'CC/docs/cloud-reports/seedling-fidelity-readerorder-evidence';
-const W65 = 'CC/docs/cloud-reports/seedling-fidelity-responderorder-evidence';
+const W64 = 'frontend/modules/seedlingDemo/fixtures/readerorder-evidence';
+const W65 = 'frontend/modules/seedlingDemo/fixtures/responderorder-evidence';
 const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
 const WITNESS = new Map([...readJson(`${W64}/d3/witness-p4g.json`).shapes, ...readJson(`${W64}/d3/witness-p4g-b1r124.json`).shapes,
     ...readJson(`${W65}/d2/witness-order.json`).shapes, ...readJson(`${W65}/d2/witness-leave.json`).shapes].map((w) => [w.shape, w]));
@@ -68,7 +68,7 @@ describe('RESPONDERORDER — the key', () => {
     it('ships OFF, appended last, with a worker env name', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
         // ⛓ wave 66 (DEADFRAME) appended `deadFrameResponderStep` and `enemyPressesFallRockButton` after it.
-        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['deadFrameResponderStep', 'enemyPressesFallRockButton']);
+        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_RESPONDER_STEP_AFTER_READERS');
     });
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_RESPONDER_STEP_AFTER_READERS)('is OFF in this process', () => {
@@ -127,7 +127,7 @@ describe('RESPONDERORDER — the double applications (ON: the readers read the p
         expect(tapeResult('prox-l38-chest', { [KEY]: true, pulserPublishLag: false })).toBe(tapeResult('prox-l38-chest', { [KEY]: true, pulserPublishLag: true }));
     });
     it('chestCoverFencepost: the staged chest opens on the game\'s tick 13 with it OFF or ON, the stream at 0 px', () => {
-        const W = readJson('CC/docs/cloud-reports/seedling-fidelity-chestcover-evidence/d3/witness-p4g.json');
+        const W = readJson('frontend/modules/seedlingDemo/fixtures/chestcover-evidence/d3/witness-p4g.json');
         const STAGED = (n) => coverButtonRecord(VANILLA(n));
         for (const [plan, tick] of [['l38-cover-button', 13], ['l38-cover-late', 26]]) {
             const stream = W.rows.find((r) => r.plan === plan).stream;
@@ -139,7 +139,7 @@ describe('RESPONDERORDER — the double applications (ON: the readers read the p
         }
     });
     it('publishedButtonRoomSetter ON beside it: every wave-63 witness row is the game (btn-lock and btn-cover too, which lag OFF)', () => {
-        const W = readJson('CC/docs/cloud-reports/seedling-fidelity-buttonroomclear-evidence/d3/witness-p4g.json');
+        const W = readJson('frontend/modules/seedlingDemo/fixtures/buttonroomclear-evidence/d3/witness-p4g.json');
         const SETS = l25Sets(ROOT);
         const num = (a, b) => a.localeCompare(b, 'en', { numeric: true });
         for (const { name } of BR_SHAPES) {
