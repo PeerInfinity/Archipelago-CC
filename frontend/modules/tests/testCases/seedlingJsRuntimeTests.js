@@ -25,8 +25,12 @@
 import { registerTest as registerRow } from '../testRegistry.js';
 // ⛓ RE2 — every row here starts with no Seedling JS save and leaves the saves as it found them (`jsSaveIsolation.js`).
 import { isolatesJsSaves } from '../jsSaveIsolation.js';
+// ⚖ Q1 (Robert 2026-12-03): the Seedling JS rows play at 4× game speed (`seedlingJsTestSpeed.js`); `atTestSpeed` marks them.
+import { atSeedlingJsTestSpeed } from '../seedlingJsTestSpeed.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
+/** A row played at the test game speed (⚖ Q1, 4×). */
+export const atTestSpeed = (fn) => atSeedlingJsTestSpeed(fn);
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
@@ -425,7 +429,7 @@ registerTest({
         + 'check through the real dispatcher), then routes through a generated door and a parking door into a '
         + 'maze region and back into the start room — every crossing witnessed by gameState\'s path, '
         + 'no error: status ever.',
-    testFunction: seedlingJsRuntimeBotCompletesGeneratedRoom,
+    testFunction: atTestSpeed(seedlingJsRuntimeBotCompletesGeneratedRoom),
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -1169,67 +1173,9 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-export async function seedlingJsRuntimeBotWalksAtlasRooms(tc) {
-    let previous = 'auto';
-    try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
-    try {
-        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
-        // seedling_atlas's sphere log (tool-built, `--embed-sphere-log`) holds only
-        // the chest; this walk goes past it, so the bot is driven by its manual
-        // targets, which route region by region, and the log is not awaited.
-        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
-        if (!ready) return tc.getOverallResult();
-        const { bot } = ready;
-        const up = await atlasPanelOnJs(tc, staleAdapter);
-        if (!up) return tc.getOverallResult();
-        const { rt, win } = up;
-        const start = await tc.pollForValue(() => (bot.getCurrentRegion?.() === 'overworld_start__r8c0' && rt.run?.level === 0 ? rt : null),
-            'the bot and the page are in the start region (overworld_start__r8c0, level 0)', 15000, 200);
-        tc.reportCondition('the bot starts in overworld_start__r8c0 on level 0', !!start);
-        if (!start) return tc.getOverallResult();
-
-        // ── leg 1: the chest, through the house door (an atlas → atlas crossing) ──
-        const before = walkedRegions().length;
-        bot.walkToLocation(CHEST_LOCATION);
-        const chest = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(CHEST_LOCATION) || errorStatuses(bot).length > 0,
-            `the bot walked into the starting house and checked "${CHEST_LOCATION}"`, 60000, 250);
-        tc.assertEqual('the chest was checked', true, !!chest && snapshotFacts(tc).checked.has(CHEST_LOCATION));
-        tc.assertEqual('gameState\'s path records the crossing into starting_house', true,
-            walkedRegions().slice(before).includes('starting_house'));
-
-        // ── leg 2: out again, down the owl's-nest STAIRS and the descent into the dungeon ──
-        const mid = walkedRegions().length;
-        const r = bot.walkToTile('dungeon1_room1__r0c4', 4, 3);
-        tc.assertEqual('the bot took a cross-region tile target in the dungeon', true, !!r?.ok);
-        const deep = await tc.pollForCondition(() => walkedRegions().slice(mid).includes('dungeon1_room1__r0c4')
-            || errorStatuses(bot).length > 0, 'the bot routed into dungeon1_room1__r0c4', 60000, 250);
-        const legs = walkedRegions().slice(mid);
-        tc.log(`regions walked on leg 2: ${JSON.stringify(legs)}; bot "${bot.getStatus()}"; walk: ${rt.playback.describe()}`);
-        tc.assertEqual('gameState\'s path: starting_house → overworld_start__r8c0 → owls_nest_entrance → dungeon1_room1__r0c4',
-            JSON.stringify(['overworld_start__r8c0', 'owls_nest_entrance', 'dungeon1_room1__r0c4']), JSON.stringify(legs));
-        tc.reportCondition('the dungeon was reached', !!deep);
-        const types = reportedExits(win).map((e) => `${e.fromLevel}:${e.type}`);
-        tc.assertEqual('the page reported each link with its OWN exitType (a stairsdown among them)',
-            JSON.stringify(['0:teleporter', '86:teleporter', '0:stairsdown', '2:teleporter']), JSON.stringify(types));
-        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(bot)));
-        tc.assertEqual('no death and no halt on the JS runtime', '0/null', `${rt.deaths.length}/${rt.halted ? rt.halted.message : null}`);
-    } finally {
-        try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
-    }
-    return tc.getOverallResult();
-}
-
-registerTest({
-    id: 'seedling-js-runtime-bot-walks-atlas-rooms',
-    name: 'Seedling JS runtime: the Playback Bot walks between REAL atlas rooms',
-    description: 'With flashPanel.runtime = js on seedling_atlas (ten real-room regions), the bot walks to the '
-        + 'starting house\'s chest through the house door, then out and down the owl\'s-nest stairs and the descent '
-        + 'into the dungeon — four atlas → atlas crossings (level changes, one a stairsdown), each witnessed by '
-        + 'gameState\'s path; no error: status, no death, no halt.',
-    testFunction: seedlingJsRuntimeBotWalksAtlasRooms,
-    category: 'Seedling JS runtime',
-    enabled: false, // off by default — runs only in the test-substrates mode
-});
+/* ⛓ b2 (⚖ Robert 2026-12-03, "Merge the atlas walks"): `seedling-js-runtime-bot-walks-atlas-rooms` was MERGED into
+ * `seedling-js-runtime-graphics-one-fade-per-crossing`, which walks the same route (the chest through the house door,
+ * then the tile target in dungeon1_room1__r0c4); its gameState-path and exit-type assertions moved there. */
 
 // ── bot-discovery-mode: the Playback Bot's DISCOVERY source on real atlas rooms (first goals) ──
 
@@ -1316,7 +1262,7 @@ registerTest({
     description: 'seedling_atlas on the JS runtime, discovery mode on (walk-to-reveal), the bot\'s target source '
         + '"discovery": it plays its first five goals from only what it has found (no sphere log), each entered '
         + 'region revealed with its locations and exits; no error: status.',
-    testFunction: seedlingJsRuntimeBotDiscoveryFirstGoals,
+    testFunction: atTestSpeed(seedlingJsRuntimeBotDiscoveryFirstGoals),
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -2460,7 +2406,7 @@ registerTest({
         + 'section\'s "No work limit" and "Backstop off" checkboxes are clicked: they write flashPanel.seedlingSolverNoWorkLimit '
         + 'and seedlingSolverBackstopOff, and the page reads budget 0 and backstop 0. The same walk then solves with BOTH limits '
         + 'off and finds the same plan (keys, verbs, pass, prefix, end). Un-ticked, the page is back on 640 / 300 s.',
-    testFunction: seedlingJsRuntimeSolverLimitsOff,
+    testFunction: atTestSpeed(seedlingJsRuntimeSolverLimitsOff),
     category: 'Seedling JS solver',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -3190,7 +3136,8 @@ for (const [id, name, fn] of [
 ]) {
     registerTest({
         id, name, description: LOOP_GEN_DESCRIPTION(id.startsWith('seedling-js') ? 'js' : 'wasm'),
-        testFunction: restoresSavedQueues(fn),
+        // the js row at the test game speed (⚖ Q1); the wasm game has no speed setting
+        testFunction: restoresSavedQueues(id.startsWith('seedling-js') ? atTestSpeed(fn) : fn),
         category: seedlingRuntimeCategory(id),
         enabled: false, // off by default — runs only in the test-substrates mode
     });
@@ -4836,7 +4783,10 @@ const touchControlsRow = (runtime) => async (tc) => {
             try {
                 // a press and hold on the d-pad moves the player; its release stops it
                 let moved = null;
-                for (const dir of ['right', 'left', 'down', 'up']) {
+                // ⚖ Q2 (Robert 2026-12-03): LEFT first. From the spawn (136, 40) a wall stops `right` after 5.5 px, under
+                // the 8 px bar, so `right` first waited out its whole poll on every run (CI 47180060775: js and wasm alike).
+                // The rest stay as the fallback.
+                for (const dir of ['left', 'right', 'down', 'up']) {
                     const p0 = pos();
                     finger('pointerdown', pad, 1, DIR_AT[dir]);
                     // eslint-disable-next-line no-await-in-loop
@@ -5016,14 +4966,29 @@ export async function seedlingJsRuntimeGraphicsOneFadePerCrossing(tc) {
         const bootTicks = rt.events.filter((e) => e.type === 'boot').map((e) => `${e.t ?? '?'}:${e.why}`);
         tc.log(`the fresh start: boots ${JSON.stringify(bootTicks)} (an arrival at tick 0 landed inside L0's own fade); held ${g.held}`);
 
+        // ── leg 1: the chest, through the house door (an atlas → atlas crossing) ──
+        const before = walkedRegions().length;
         bot.walkToLocation(CHEST_LOCATION);
         const chest = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(CHEST_LOCATION) || errorStatuses(bot).length > 0,
             `the bot walked into the starting house and checked "${CHEST_LOCATION}"`, 60000, 250);
         tc.reportCondition('the chest was checked', !!chest && snapshotFacts(tc).checked.has(CHEST_LOCATION));
-        bot.walkToTile('dungeon1_room1__r0c4', 4, 3);
+        // ⛓ b2 — the merged bot-walks-atlas-rooms row's assertions (each crossing read from gameState's path)
+        tc.assertEqual('gameState\'s path records the crossing into starting_house', true,
+            walkedRegions().slice(before).includes('starting_house'));
+        // ── leg 2: out again, down the owl's-nest STAIRS and the descent into the dungeon ──
+        const mid = walkedRegions().length;
+        const r = bot.walkToTile('dungeon1_room1__r0c4', 4, 3);
+        tc.assertEqual('the bot took a cross-region tile target in the dungeon', true, !!r?.ok);
         const deep = await tc.pollForCondition(() => walkedRegions().includes('dungeon1_room1__r0c4') || errorStatuses(bot).length > 0,
             'the bot routed into dungeon1_room1__r0c4', 60000, 250);
         tc.reportCondition('the dungeon was reached', !!deep);
+        const legs = walkedRegions().slice(mid);
+        tc.log(`regions walked on leg 2: ${JSON.stringify(legs)}; bot "${bot.getStatus()}"; walk: ${rt.playback.describe()}`);
+        tc.assertEqual('gameState\'s path: starting_house → overworld_start__r8c0 → owls_nest_entrance → dungeon1_room1__r0c4',
+            JSON.stringify(['overworld_start__r8c0', 'owls_nest_entrance', 'dungeon1_room1__r0c4']), JSON.stringify(legs));
+        const types = reportedExits(win).map((e) => `${e.fromLevel}:${e.type}`);
+        tc.assertEqual('the page reported each link with its OWN exitType (a stairsdown among them)',
+            JSON.stringify(['0:teleporter', '86:teleporter', '0:stairsdown', '2:teleporter']), JSON.stringify(types));
         // the last crossing's fade has played out
         await tc.pollForCondition(() => !g.effects?.owed && !g.effects?.cover, 'the last fade has played out', 10000, 100);
         stopSampling();
@@ -5065,7 +5030,9 @@ registerTest({
     description: 'flashPanel.runtime = js with the seedling graphics stack on seedling_atlas: the Playback Bot walks four real '
         + 'crossings while a sampler records the black cover each animation frame drew. Each crossing shows exactly one '
         + 'monotone ramp of the game\'s 1 − 0.05k covers over 20 held dead frames, and the host\'s arrival teleport lands '
-        + 'inside it (before the fix every crossing faded in twice). No error: status, death or halt.',
+        + 'inside it (before the fix every crossing faded in twice). No error: status, death or halt. ⛓ b2: it also '
+        + 'carries the merged bot-walks-atlas-rooms row — each crossing read from gameState\'s path (into starting_house; '
+        + 'then overworld → owls_nest_entrance → dungeon1_room1__r0c4) and each link\'s own exitType (a stairsdown among them).',
     testFunction: seedlingJsRuntimeGraphicsOneFadePerCrossing,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
@@ -5332,7 +5299,7 @@ registerTest({
         + 'the Playback Bot asks for "Level 032 - Bob Boss" by name. The page walks the solver\'s encounter executor (it '
         + 'used to refuse every encounter: "walked on the wasm runtime"); the leg completes on the Fire drop\'s report '
         + 'clear {32,4} (one pendingCheck <seq>|32|4|0) and the location is checked. 0 HALT, solved 1/0/0.',
-    testFunction: seedlingJsRuntimeSolverFightsBobEncounter,
+    testFunction: atTestSpeed(seedlingJsRuntimeSolverFightsBobEncounter),
     category: 'Seedling JS solver',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

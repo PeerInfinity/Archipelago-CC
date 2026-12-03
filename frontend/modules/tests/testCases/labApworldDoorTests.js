@@ -365,6 +365,9 @@ const doorASetStartsNoGame = (runtime) => async (tc) => {
  * it never boots VANILLA rooms (a load, if any, delivered the held set, whose room 10 has the tree) and never a set
  * whose hash is not the one the rules name.
  */
+/** How long each door-A leg waits for the Flash panel's answer (a measured row: the outcome is logged, not asserted). */
+const DOOR_A_ANSWER_MS = 5000;
+
 async function doorAAfterBundleMeasured(tc) {
   const runtime = 'js';
   const ctx = buildContext({ eventBus: tc.eventBus });
@@ -406,7 +409,9 @@ async function doorAAfterBundleMeasured(tc) {
       const stale = staleFlash();
       // ⛓ lab-apworld-door-play: door A now carries the set too (what the page sends)
       if (!await handOverAndApply(tc, built.rules, [built.atlas], [built.levelSet])) return tc.getOverallResult();
-      const out = await flashOutcome(tc, runtime, stale, 30000);
+      // ⚖ Q2 (Robert 2026-12-03): 5 s, not 30. Leg (a)'s normal outcome is NO new answer, which waited out the whole
+      // ceiling on every run; leg (b) answers in ~0.8 s (CI 47180060775 at d9aee7fd0d: 19:06:03.963 → 19:06:04.785).
+      const out = await flashOutcome(tc, runtime, stale, DOOR_A_ANSWER_MS);
       const panel = out?.panel ?? getActivePanelInstance();
       const delivered = panel?._seedlingRealSet ?? null;
       const tree = hasHeldTree(delivered?.rooms?.[10]?.source?.record);

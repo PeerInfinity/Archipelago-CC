@@ -17,6 +17,7 @@ import { isolatesJsSaves } from '../jsSaveIsolation.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
 import { startAppBotTestSpeed } from '../botTestSpeed.js';
+import { atSeedlingJsTestSpeed } from '../seedlingJsTestSpeed.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import eventBus from '../../../app/core/eventBus.js';
 import { TUTORIALS } from '../../tutorials/content/index.js';
@@ -864,8 +865,11 @@ const walkRows = [
     ...TUTORIALS.map(({ tutorial }) => ({ tutorial, id: walkId(tutorial.id), kind: 'Tutorial walk', category: walkCategory(tutorial) })),
     ...FEATURE_CHECKS.map(({ tutorial }) => ({ tutorial, id: checkId(tutorial.id), kind: 'Feature check', category: CHECK_CATEGORY })),
 ];
+// ⚖ Q1 (Robert 2026-12-03): the walks that play the Seedling JS page play it at 4× (`seedlingJsTestSpeed.js`).
+const JS_TEST_SPEED_WALKS = new Set(['seedling-dash-window']);
 for (const { tutorial, id, kind, category } of walkRows) {
     const fn = `walk_${tutorial.id.replace(/-/g, '_')}`;
+    const atSpeed = JS_TEST_SPEED_WALKS.has(tutorial.id) ? atSeedlingJsTestSpeed : (f) => f;
     registerTest({
         id,
         name: `${kind}: ${tutorial.title}`,
@@ -874,11 +878,11 @@ for (const { tutorial, id, kind, category } of walkRows) {
                 : tutorial.status === 'terminal' ? `needs a terminal: it must stop at ${terminalStep(tutorial)?.step.id}`
                     : `in progress: firstFailingStep ${tutorial.firstFailingStep ?? 'null'}`}). Reloads the world loaded before.`,
         // Named per row: the registry tells test functions apart by name.
-        testFunction: { [fn]: async (tc) => {
+        testFunction: atSpeed({ [fn]: async (tc) => {
             const setup = WALK_SETUP_BY_TUTORIAL[tutorial.id];
             if (setup && !(await setup(tc))) return tc.getOverallResult();
             return tutorialWalkRow(tc, tutorial, { runtime: MEASURE_RUNTIME });
-        } }[fn],
+        } }[fn]),
         category,
         enabled: false,
     });
@@ -900,7 +904,9 @@ for (const { tutorialId, runtime } of RUNTIME_VARIANTS) {
         name: `Tutorial walk (${runtime} runtime): ${tutorial.title}`,
         description: `Performs every step of "${tutorial.title}" with Do it, with the Flash runtime set to ${runtime} for the `
             + 'row\'s session (put back after), and grades the result by its record. Reloads the world loaded before.',
-        testFunction: { [fn]: (tc) => tutorialWalkRow(tc, tutorial, { runtime }) }[fn],
+        // ⚖ Q1: the js variant plays the JS page at 4× (`seedlingJsTestSpeed.js`); wasm has no speed setting
+        testFunction: (runtime === 'js' ? atSeedlingJsTestSpeed : (f) => f)(
+            { [fn]: (tc) => tutorialWalkRow(tc, tutorial, { runtime }) }[fn]),
         category: walkCategory(tutorial),
         enabled: false,
     });
