@@ -56,6 +56,22 @@ concurrency:
 permissions:
   contents: read
 
+# ⛔ EXCLUDED FROM THE NIGHTLY: Seedling Playthrough (seedling_playthrough).
+# ⚖ Robert 2026-12-03 (slice sdc-nightly-skip-seedling, "Skip it in the nightly
+# (Recommended)"): Seedling cannot finish a single-client playthrough yet, and the
+# two-client test needs both pages to reach every location, so it could only be
+# red here (2026-12-03: client 1 4/92, client 2 0/92). PUT IT BACK once
+# seedling_playthrough's single-client playthrough passes: delete these two lines
+# (an empty NIGHTLY_EXCLUDED_TEMPLATE excludes nothing and adds no row).
+# The full filename is the pattern (a substring match): it drops that one template
+# only. Seedling.yaml (a separate, passing template) stays. One source for both
+# jobs: the sweep passes it as a second --exclude-pattern, and the summary lists
+# it as an EXCLUDED row with this reason (never red). If it is played anyway the
+# summary is red by name. A local or manual `--multiclient` run still plays it.
+env:
+  NIGHTLY_EXCLUDED_TEMPLATE: 'Seedling Playthrough.yaml'
+  NIGHTLY_EXCLUDED_REASON: "single-client playthrough does not complete yet; put back once seedling_playthrough's single-client playthrough passes"
+
 jobs:
   sweep:
     name: Multiclient sweep — shard ${{ matrix.split_num }}/4
@@ -151,10 +167,13 @@ jobs:
           SPLIT: ${{ matrix.split_num }}
         run: |
           source .venv/bin/activate
+          EXTRA=()
+          if [ -n "$NIGHTLY_EXCLUDED_TEMPLATE" ]; then EXTRA=(--exclude-pattern "$NIGHTLY_EXCLUDED_TEMPLATE"); fi
           python scripts/test/test-all-templates.py \
             --multiclient \
             --test-only \
             --exclude-pattern WorldGen \
+            "${EXTRA[@]}" \
             --every-nth 4 \
             --skip-first $(( SPLIT - 1 )) \
             --output-file "scripts/output/multiclient/test-results-split-$SPLIT.json" \
@@ -210,8 +229,10 @@ jobs:
           REF: ${{ github.ref_name }}
         run: |
           set +e
+          EXTRA=()
+          if [ -n "$NIGHTLY_EXCLUDED_TEMPLATE" ]; then EXTRA=("--excluded=$NIGHTLY_EXCLUDED_TEMPLATE::$NIGHTLY_EXCLUDED_REASON"); fi
           node scripts/test/multiclient-sweep-summary.js --artifacts=nightly-artifacts --shards=4 \
-            --root=. --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" \
+            --root=. --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" "${EXTRA[@]}" \
             --out=multiclient-nightly-summary.json --md="$GITHUB_STEP_SUMMARY"
           echo "rc=$?" >> "$GITHUB_OUTPUT"
 
