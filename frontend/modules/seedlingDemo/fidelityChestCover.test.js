@@ -36,7 +36,7 @@ import {
 const KEY = 'chestCoverFencepost';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const EVIDENCE = 'CC/docs/cloud-reports/seedling-fidelity-chestcover-evidence';
+const EVIDENCE = 'frontend/modules/seedlingDemo/fixtures/chestcover-evidence';
 const VANILLA = atlasLevelSource();
 const STAGED = (n) => coverButtonRecord(VANILLA(n));
 /** The base's last four OFF keys (wave 55 to 59), for the composition row. */

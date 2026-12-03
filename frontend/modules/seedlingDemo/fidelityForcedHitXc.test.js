@@ -242,8 +242,8 @@ describe('FORCEDHITXC D3 — a crossing is the walk\'s only by the walk\'s OWN e
     });
     it('L40 leg 403 (`… <- in_L43_176_464 -> exit:out_pit_13_20`, LAPSECOST\'s request at budget 160): ON refuses as OFF '
         + 'does — the continuation\'s hitless `up` leaves by the ARRIVAL door (L43 too), not the pit', () => withL40Flip(false, () => {
-        const line = JSON.parse(gunzipSync(readFileSync(join(HERE, '..', '..', '..', 'CC', 'docs', 'cloud-reports',
-            'seedling-fidelity-lapsecost-evidence', 'd1', 'leg-403-requests.jsonl.gz'))).toString('utf8').split('\n')[0]);
+        const line = JSON.parse(gunzipSync(readFileSync(join(HERE, '..', '..', '..', 'frontend', 'modules', 'seedlingDemo', 'fixtures',
+            'lapsecost-evidence', 'd1', 'leg-403-requests.jsonl.gz'))).toString('utf8').split('\n')[0]);
         const req = restoreRequest(line.requests[0].request);
         const { passes = PASSES, source, ...tape } = req;
         const solve = (su) => {
@@ -275,8 +275,8 @@ describe('FORCEDHITXC D3 — a crossing is the walk\'s only by the walk\'s OWN e
     // first, at the `bait` rung (bob@208,448 has already left the world). COVERAGE LOST at the defaults (no single flip
     // switch taken out restores the BEFORE path — LAPSECOST's AFTER row measures the twelve).
     it('AFTER (the shipped defaults) of leg 403: ON refuses as OFF does, byte for byte — at the dashless pass\'s `bait` rung; the forced-hit proof stops at 1 node in both arms (no continuation asked)', () => {
-        const line = JSON.parse(gunzipSync(readFileSync(join(HERE, '..', '..', '..', 'CC', 'docs', 'cloud-reports',
-            'seedling-fidelity-lapsecost-evidence', 'd1', 'leg-403-requests.jsonl.gz'))).toString('utf8').split('\n')[0]);
+        const line = JSON.parse(gunzipSync(readFileSync(join(HERE, '..', '..', '..', 'frontend', 'modules', 'seedlingDemo', 'fixtures',
+            'lapsecost-evidence', 'd1', 'leg-403-requests.jsonl.gz'))).toString('utf8').split('\n')[0]);
         const req = restoreRequest(line.requests[0].request);
         const { passes = PASSES, source, ...tape } = req;
         const solve = (su) => {
