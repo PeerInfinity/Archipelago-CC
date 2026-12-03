@@ -25,7 +25,7 @@ When it is done, the status reads *finished — N locations visited* and the wor
 
 | Button | What it does |
 |---|---|
-| **⏭** Instant | Plays the rest of the run at once. |
+| **⏭** Instant | Plays the rest of the run at once: every leg runs instantly, not only the first, so a run started with Instant cannot be watched. |
 | **⏯** Step | Takes one action — one step towards the next target — and stops. |
 | **▶** Play | Plays the run at the chosen speed. |
 | **⏹** Stop | Pauses. **▶** carries on from the same place. |
