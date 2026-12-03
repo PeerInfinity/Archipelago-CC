@@ -161,7 +161,7 @@ The planner's `plProbeThresholds` finds what gates a locked action by changing o
 
 ### No AP award fires under a Bot in a split fixture
 
-Split worlds emit no unlock locations, and the one victory location needs town 1, far beyond a test's reach. So there is no end-to-end "the bot earned a check" test. Instead `omsi-bot-crosses-region` checks the exemption an award would use: a solver-driven publish carries no `fromLoop` (as on jta) and passes the strict gate because loops' `_botExecutedAction` grants `queueExecution`. The test reads `evaluateActionGate` on a location check in the same tick it sees the window open, because the window opens and closes once per round trip.
+Split worlds emit no unlock locations, and the one victory location needs town 1, far beyond a test's reach. So there is no end-to-end "the bot earned a check" test. Instead `omsi-bot-multi-reset-walk` checks the exemption an award would use: a solver-driven publish carries no `fromLoop` (as on jta) and passes the strict gate because loops' `_botExecutedAction` grants `queueExecution`. The test reads `evaluateActionGate` on a location check in the same tick it sees the window open, because the window opens and closes once per round trip.
 
 ## Instant — a pump, not a skip
 
