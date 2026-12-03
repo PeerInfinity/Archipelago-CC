@@ -47,7 +47,7 @@ export const moduleInfo = {
     description: 'The ActionNodes substrate: one region is one action. Shows the node you are at, performs or queues its action, and opens its exits.',
     requires: ['gameState', 'resourceChannels'],
     storage: [
-        { prefix: 'actionNodesHistory_v2_', kind: STORAGE_KINDS.state, label: 'Action Nodes history ("completed before" and what led to each completion), one per world (graph, seed, slot)' },
+        { prefix: 'actionNodesHistory_v2_', kind: STORAGE_KINDS.state, label: 'Action Nodes history ("completed before", what led to each completion and, for a typed mystery case, every loop\'s visits), one per world (graph, seed, slot)' },
         // AN-TIME-2's family: read when no v2 entry exists, never written or deleted (historyStore.js).
         { prefix: 'actionNodesHistory_v1_', kind: STORAGE_KINDS.state, label: 'Action Nodes "completed before" history, legacy v1 (read-only), one per world (graph, seed, slot)' },
     ],
