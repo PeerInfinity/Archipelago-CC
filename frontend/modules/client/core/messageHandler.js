@@ -204,6 +204,38 @@ export function heldCheckFitsSlot(held, slotName, game) {
 }
 
 /**
+ * sdc-frame-cover-input (D): is the LOADED document positively another world than the slot's? A game check made
+ * while this slot's rules are pending was made in whatever the game is playing, which is the loaded document, not
+ * the slot being connected. The hold would otherwise stamp it with the connecting slot (measured live: a Text
+ * Adventure pickup from Baker2's offline world, and a Bounce game's own report, both sent as the other slot's checks).
+ * Refused only on positive evidence:
+ *   (a) the loaded game is not the slot's game (the boot placeholder during a build, another game's preset);
+ *   (b) the loaded document is THIS ROOM's (seeded: the room's seed; seedless: its player names hold the slot's name
+ *       under another player) and its loaded player is another slot.
+ * Everything else is held as before: the slot's own document, and a local document of the game at another seed or
+ * seedless (an overlay's own world, whose player name, "Player1", need not be the slot's). Residue: such a local
+ * document played as another slot's player cannot be told apart, so it is held and sent as before.
+ *
+ * @param {object|null} loaded the state manager's static data (game_name, seed_name, playerId, player_names)
+ * @param {{game: string|null, slotName: string|null, roomSeed: string|null}} slot
+ * @returns {string|null} why it is another world, or null
+ */
+export function loadedRulesOtherWorld(loaded, { game = null, slotName = null, roomSeed = null } = {}) {
+  if (!loaded) return null;
+  const loadedGame = loaded.game_name ?? null;
+  if (game && loadedGame && loadedGame !== game) return `they are ${loadedGame}'s, not ${game}'s`;
+  const playerId = loaded.playerId;
+  const names = loaded.player_names ?? {};
+  const loadedName = playerId !== undefined && playerId !== null ? (names[String(playerId)] ?? null) : null;
+  if (!slotName || !loadedName || loadedName === slotName) return null;
+  const thisRoomsDoc =
+    hasSeed(loaded.seed_name) || hasSeed(roomSeed)
+      ? isSameSeed(loaded.seed_name, roomSeed)
+      : Object.entries(names).some(([id, name]) => name === slotName && id !== String(playerId));
+  return thisRoomsDoc ? `they are this room's ${loadedName}'s, not ${slotName}'s` : null;
+}
+
+/**
  * The connected slot's location ids (missing_locations ∪ checked_locations) as numbers, or null when the
  * Connected carried neither list (nothing to filter by: lookups stay as they were).
  */
@@ -2958,6 +2990,56 @@ Location was force-checked to maintain server sync.`;
     this._printToConsole(refusalMessage(locationName, reason), 'warning');
   }
 
+  /**
+   * The slot a game check made while pending would be held for: its game, its name and the room's seed. For a
+   * build / overlay / wait, the build's game. For a carried 'lookup' (no build yet), the game the player chose, else
+   * the loaded game if the room lists it, else null. The name: the server's once logged in, else the one the
+   * Connect carries.
+   */
+  _pendingSlot() {
+    const loadedGame = stateManagerProxySingleton?.getStaticData?.()?.game_name ?? null;
+    const build = this._serverBuild;
+    let game = build?.game ?? null;
+    if (!build) {
+      const games = roomGamesOf(this.roomInfo);
+      game = this.chosenGame || (loadedGame && games.includes(loadedGame) ? loadedGame : null);
+    }
+    const slotName =
+      (this.clientSlot !== null && this.clientSlot !== undefined ? this._connectedSlotName() : this.clientSlotName) ?? null;
+    return { game, slotName, roomSeed: this.roomInfo?.seed_name ?? null };
+  }
+
+  /** Why a game check made now was made in another world than the pending slot's (loadedRulesOtherWorld), or null. */
+  _gameCheckOtherWorld() {
+    const loaded = stateManagerProxySingleton?.getStaticData?.() ?? null;
+    const slot = this._pendingSlot();
+    if (!slot.game && !this._serverBuild) {
+      // A lookup with no game known: the loaded game must be one the room lists.
+      const games = roomGamesOf(this.roomInfo);
+      if (games.length > 0 && loaded?.game_name && !games.includes(loaded.game_name)) {
+        return `they are ${loaded.game_name}'s, a game this room does not have`;
+      }
+    }
+    return loadedRulesOtherWorld(loaded, slot);
+  }
+
+  /** A game's check made in another world while this slot's rules are pending: refused, nothing sent (D). */
+  _refuseGameCheckOtherWorld(eventData, why) {
+    const locationName = eventData.locationName;
+    log('info', `[MessageHandler] Not holding the game's check "${locationName}" (${why}); nothing sent.`,
+      { originator: eventData?.originator });
+    this.eventBus?.publish('client:locationCheckRefused', {
+      locationName,
+      reason: RULES_PENDING,
+      originator: eventData?.originator ?? null,
+    });
+    this._printToConsole(
+      `Not held: "${locationName}" was made in the loaded rules, which are not this slot's (${why}); ` +
+        'nothing was sent.',
+      'warning'
+    );
+  }
+
   /** A game's check while this slot's rules are pending: held for _replayHeldGameChecks. */
   _holdGameCheck(eventData, eventName) {
     this._heldGameChecks.push({
@@ -2969,7 +3051,9 @@ Location was force-checked to maintain server sync.`;
       serverAddress: connection.serverAddress ?? null,
       slotName: (this.clientSlot !== null && this.clientSlot !== undefined ? this._connectedSlotName() : this.clientSlotName) ??
         null,
-      game: this._serverBuild?.game ?? this.clientGameName ?? null,
+      // A carried lookup has no build: the slot's game as _pendingSlot knows it (the chosen one, or the loaded one the
+      // room lists).
+      game: this._serverBuild?.game ?? (this._serverBuild ? null : this._pendingSlot().game) ?? this.clientGameName ?? null,
     });
     log('info', `[MessageHandler] Holding the game's check "${eventData.locationName}" until the rules load.`);
     this._printToConsole(
@@ -3097,7 +3181,10 @@ export async function handleUserLocationCheckForClient(
       '[ClientModule/MessageHandler] Handling user:locationCheck while connected.',
       eventData
     );
-    if (eventData.locationName && messageHandlerSingleton._serverBuild) {
+    // A carried 'lookup' (sdc-waiting-screen-3 (d)) is pending too, though no build exists yet: a check then took the
+    // path below with no slot and was lost ("Client slot not defined"); it is held or refused like any other
+    // (sdc-frame-cover-input).
+    if (eventData.locationName && (messageHandlerSingleton._serverBuild || getSlotRulesPending())) {
       // This slot's rules are not loaded yet (a build, an overlay, or the wait
       // for the room's preset). A check the GAME made is held and sent once
       // they load (it can't be made again). A click on the loaded rules'
@@ -3105,7 +3192,10 @@ export async function handleUserLocationCheckForClient(
       // player's. Nothing is sent now, and nothing is applied locally
       // (sdc-no-preset-refusal).
       if (eventName === 'system:locationCheck' || eventData[GAME_REPORTED_FIELD] === true) {
-        messageHandlerSingleton._holdGameCheck(eventData, eventName);
+        // …unless it was made in another world than this slot's: never held, never sent (sdc-frame-cover-input D).
+        const otherWorld = messageHandlerSingleton._gameCheckOtherWorld();
+        if (otherWorld) messageHandlerSingleton._refuseGameCheckOtherWorld(eventData, otherWorld);
+        else messageHandlerSingleton._holdGameCheck(eventData, eventName);
       } else {
         messageHandlerSingleton._refuseCheckWhileRulesPending(eventData);
       }
