@@ -567,9 +567,11 @@ const EXPLORE_GATE = 5500;
 const WANDER_EXP = 200;
 // How many Wander completions the seeded Explore level leaves between the
 // replay start and the gate. One run affords ONE Wander (250 of ~350 mana),
-// so this is also the number of runs — hence the number of resets that must
-// land mid-replay.
-const REPLAY_RUNS = 3;
+// so this is also the number of runs — hence REPLAY_RUNS - 1 resets must land
+// mid-replay. ⚖ Test audit a8 (Robert 2026-12-03, "omsi loop/run counts"): it
+// was 3 (≈ 3 runs of ≈ 7 s); 2 still forces one interrupting reset, so the
+// re-park is witnessed over one run boundary instead of two.
+const REPLAY_RUNS = 2;
 const MULTI_RUN_SEED = EXPLORE_GATE - REPLAY_RUNS * WANDER_EXP;
 
 const MULTI_RUN_HOPS = [
@@ -826,10 +828,12 @@ async function multiRunReplayLegs(testController, { loopState, gs, watcher, setP
         resetMoves.length >= 1);
     testController.assertEqual('every reset teleport landed on the queue\'s index-0 region',
         true, resetMoves.every((m) => m?.targetRegion === OMSI_REGION_SPLIT_MAZE));
-    // The queue re-drove from index 0 after each of those: a park that never
-    // released could not produce a second walk-back.
-    testController.assertEqual('the queue re-parked on index 0 after each reset', true,
-        walkBacks >= 2);
+    // The queue re-drove from index 0 after each of those: one walk-back per
+    // reset teleport, at least. (Test audit a8: this read `walkBacks >= 2`, which
+    // was "each reset" only while REPLAY_RUNS = 3 forced two resets.)
+    testController.assertEqual(`the queue re-parked on index 0 after each reset `
+        + `(${walkBacks} walk-back(s) for ${resetMoves.length} reset teleport(s))`, true,
+        walkBacks >= resetMoves.length);
     testController.assertEqual('loops counted the interrupting resets', true,
         readLoopResetCount() - resetsBefore >= 1);
 
@@ -879,13 +883,16 @@ async function multiRunReplayLegs(testController, { loopState, gs, watcher, setP
  * the two reasons, one of which (the post-crossing reset teleport landing
  * between the two replays) only bites a leg that replays more than once.
  */
-// Three Wanders (600 exp) below the region ceiling, so the replayed plan has
-// to complete all three before the departure gate opens — long enough that
-// paced (750 ticks ≈ 15 s at 50 ticks/s) and Instant are far apart.
-const INSTANT_REPLAY_LOOPS = 3;
+// ONE Wander (200 exp) below the region ceiling, so the replayed plan has to
+// complete it before the departure gate opens. ⚖ Test audit a7 (Robert
+// 2026-12-03, "omsi loop/run counts"): it was three (750 paced ticks ≈ 15 s of
+// an 18.5 s row). One keeps paced (≈ 250 ticks ≈ 5 s at 50 ticks/s) and Instant
+// far apart: the ratio stays well above INSTANT_SPEEDUP_MIN, and the pump still
+// needs more than one bounded batch (the 3-loop replay pumped 800 ticks in 8).
+const INSTANT_REPLAY_LOOPS = 1;
 const INSTANT_REPLAY_SEED = EXPLORE_GATE - INSTANT_REPLAY_LOOPS * WANDER_EXP;
-// One Wander costs the fork's whole native 250-mana budget, so three need
-// 750 plus the departure — topped well past that to keep it inside one run.
+// One Wander costs the fork's whole native 250-mana budget — topped well past
+// that (and past the three Wanders this leg once replayed) to keep it inside one run.
 const INSTANT_REPLAY_TOPUP = 4000;
 // Instant must beat paced by at least this factor. The real gap is ~15 s vs
 // a few hundred ms; 3× leaves enormous headroom for a loaded machine while
@@ -1240,7 +1247,7 @@ registerTest({
 // ────────────────────────────────────────────────────────────────────────────
 
 /**
- * What a Bot block on an omsi region actually does, and what these two legs
+ * What a Bot block on an omsi region actually does, and what the bot legs
  * are here to witness.
  *
  * loops reaches a BOT-mode block whose action is a `regionMove` out of an omsi
@@ -1259,9 +1266,9 @@ registerTest({
  * BLOCK — and `livePlayRegion()` is null while a solver drives, so the
  * `parkedLivePlay` exemption the Manual legs ride is unavailable. If the
  * exemption did not cover the bot window the departure would be swallowed and
- * the block would never complete. Both legs therefore assert the crossing
+ * the block would never complete. The bot legs therefore assert the crossing
  * arrived UNSTAMPED (`fromLoop !== true`) with `livePlayRegion()` null, and
- * leg A additionally pins the gate's own verdict on a location check —
+ * the real-time multi-reset leg additionally pins the gate's own verdict on a location check —
  * `queueExecution` inside the window, BLOCKED outside it. That verdict is the
  * award path: an AP location check fired mid-grind rides exactly this
  * exemption.
@@ -1292,16 +1299,12 @@ function spyOnOmsiController(controller, method, log) {
 const BOT_HOPS = () => hopsWithR0Mode('bot');
 
 /**
- * Leg A's seed: one Wander (200 exp) short of the gate.
+ * The real-time leg's seed (⚖ test audit b1, Robert 2026-12-03, Option B: the
+ * former `omsi-bot-crosses-region` leg, seeded ONE Wander short, was folded into
+ * the multi-reset leg below and deleted; its nightly logs showed 8 host resets
+ * per run anyway, so the two legs played the same shape twice).
  *
- * The planner must still CHOOSE to explore — this only makes the choice cheap
- * enough that a short grind proves engagement without the leg having to sit
- * through the measured 44 loops a from-scratch region costs. Leg B is the one
- * that pays that price on purpose.
- */
-const BOT_NEAR_GATE_SEED = EXPLORE_GATE - WANDER_EXP;
-/**
- * Leg B's seed: far enough below the gate that no single fork loop can reach
+ * The seed is far enough below the gate that no single fork loop can reach
  * it. One fork loop affords ONE Wander (250 of ~350 mana), so a seed TWO
  * Wanders short guarantees a boundary — and therefore a host reset, a
  * teleport, and a re-dispatch — before the crossing.
@@ -1344,7 +1347,7 @@ function pollWalkingBack(testController, loopState, progress, fn, label, timeout
 
 /**
  * Enter r0, seed its Explore level, and step back out to the maze — the
- * queue's index-0 region and where both legs start.
+ * queue's index-0 region and where every bot leg starts.
  *
  * The seed is stashed with the rest of r0's per-region state on the way out
  * and comes back when the bot re-enters; nothing can move it in between,
@@ -1409,30 +1412,57 @@ async function bootBotFixture(testController, seed) {
  */
 const readAutomationEnabled = () => omsiEval('options.advancedAutomationEnabled');
 
-async function botCrossesRegion(testController) {
-    const booted = await bootBotFixture(testController, BOT_NEAR_GATE_SEED);
+async function botCrossesAcrossResets(testController) {
+    const booted = await bootBotFixture(testController, BOT_MULTI_RUN_SEED);
     if (!booted) return testController.getOverallResult();
     const { loopState, gs } = booted;
 
     const controller = substrateRegistry.get('omsi')?.getPlaybackController?.();
     const walkToSpy = spyOnOmsiController(controller, 'walkTo', (m) => testController.log(m));
     const watcher = watchRegionMoves();
+    // No depletion suppression: outrunning the pool is the point of this leg.
     const savedNoReset = gs.noManaDepletionReset;
+    gs.noManaDepletionReset = false;
+    // AUTO-RESTART IS THE PREREQUISITE FOR A MULTI-RUN WALK, not decoration.
+    //
+    // A walk bigger than one pool survives only if the queue survives the
+    // depletions along the way, and loops has TWO depletion paths that answer
+    // to this flag (blockModes.test.js pins both): the drain tick's
+    // `_maybeResetForOOM`, which pauses outright when the flag is off, and
+    // `_handleManualWake_mana`, whose `_resetLoop()` tears the maze park down
+    // and then — flag off — declines to resume. The second one is terminal
+    // HERE and nowhere else: the queue is left stopped-but-not-paused with no
+    // park, every wake handler bails on the missing park, and the step gate
+    // closes on the fork, so the substrate can no longer end a run and fire
+    // the reset that would have revived it. The leg then polls a frozen world
+    // to its timeout. (Diagnosed 2026-07-26; the same standing deadlock the
+    // frozen-substrate breaker exists for.)
+    //
+    // Leaving it at the default worked only by accident: the depletion usually
+    // lands while the BOT is driving (no park ⇒ the wake bails) rather than on
+    // the maze park between runs. Which one you get is a race.
+    const savedAutoRestart = loopState.autoRestartQueue;
+    loopState.autoRestartQueue = true;
     // Switch Advanced Automation ON as a player might have, so the restore
     // assertion at the end is a REAL pin. Left at the fork's default it reads
     // false both before and after, and a bot that clobbered the option would
     // pass — which is exactly how the bug this catches would have shipped.
+    // (From the folded `omsi-bot-crosses-region`. This walk's last re-dispatch
+    // crosses with the gate already open: the very path that bug took.)
     omsiEval('setOption("advancedAutomation", true); setOption("advancedAutomationEnabled", true);');
     const automationBefore = readAutomationEnabled();
     let park = null;
     try {
         const movesBefore = watcher.moves.length;
+        const resetsBefore = readLoopResetCount();
+        const forkLoopsBefore = Number(omsiEval('totals.loops'));
+        testController.log(`pool before the walk: ${readPool()} / ${readMaxPool()}`);
+
         const progress = { walkBacks: 0, windowEnded: false };
         park = await parkManualBlocks(testController, BOT_HOPS());
         testController.assertEqual('parked the maze approach + a Bot block on r0', true, !!park);
         if (!park) return testController.getOverallResult();
 
-        // ── The bot engaged the planner ──────────────────────────────────
         const engaged = await pollWalkingBack(testController, loopState, progress,
             () => loopState._botExecutedAction !== null && botState().inFlight === true,
             'the Bot block dispatched walkTo and the bridge opened its window', 30000, 100);
@@ -1487,102 +1517,10 @@ async function botCrossesRegion(testController) {
         // Explore exp, NOT totalTicks: the clock runs for other reasons, and a
         // bot that engaged but never planned anything useful would still tick.
         const ground = await pollWalkingBack(testController, loopState, progress,
-            () => Number(omsiEval('towns[0].expWander')) > BOT_NEAR_GATE_SEED,
+            () => Number(omsiEval('towns[0].expWander')) > BOT_MULTI_RUN_SEED,
             'the planner ground the region\'s Explore var upward', 180000, 250);
         testController.assertEqual('the planner ground Explore exp above the seed', true, !!ground);
-        testController.log(`expWander: ${BOT_NEAR_GATE_SEED} -> ${omsiEval('towns[0].expWander')}`);
-
-        // ── …until the gate opened and the exit crossed ──────────────────
-        const crossed = await pollWalkingBack(testController, loopState, progress,
-            () => watcher.moves.slice(movesBefore).some(
-                (m) => m?.sourceRegion === OMSI_REGION_SPLIT_R0
-                    && m?.targetRegion === OMSI_REGION_SPLIT_R1
-                    && m?.exitName === OMSI_REGION_SPLIT_R0_TO_R1),
-            'the bot opened the gate and crossed the queued exit', 180000, 250);
-        testController.assertEqual('the bot crossed the exit it was sent to', true, !!crossed);
-        if (!crossed) {
-            testController.log(`DIAG: expWander=${omsiEval('towns[0].expWander')}, `
-                + `gate=${bridgeState()?.regionExitAvailable}, bot=${JSON.stringify(botState())}, `
-                + `queue=${JSON.stringify(omsiReadQueue())}, pool=${readPool()}, `
-                + `region=${readCurrentRegion()}, walkTos=${walkToSpy.calls.length}, `
-                + `walkBacks=${progress.walkBacks}, mayStep=${bridgeState()?.mayStep}`);
-            return testController.getOverallResult();
-        }
-        const departure = watcher.moves.slice(movesBefore).find(
-            (m) => m?.exitName === OMSI_REGION_SPLIT_R0_TO_R1 && !m?.fromReset);
-        testController.assertEqual('the departure was NOT fromLoop-stamped (slice-2 ruling)',
-            true, departure?.fromLoop !== true);
-
-        // ── The window closed and the player's options came back ─────────
-        const restored = await eventually(testController,
-            () => botState().inFlight === false && botState().plannerArmed === false,
-            'the bot window closed on the departure', 15000, 200);
-        testController.assertEqual('the bot window closed when the departure crossed',
-            true, !!restored);
-        testController.assertEqual('the player really had the planner switched on beforehand',
-            true, automationBefore === true);
-        testController.assertEqual(
-            'a Manual visit after a Bot visit finds the options exactly as the player left them',
-            automationBefore, readAutomationEnabled());
-        return testController.getOverallResult();
-    } finally {
-        walkToSpy.restore();
-        watcher.stop();
-        gs.noManaDepletionReset = savedNoReset;
-        unparkManualBlocks(park);
-        omsiClearQueue();
-        resetOmsiEngineProgress(['Wander']);
-    }
-}
-
-async function botCrossesAcrossResets(testController) {
-    const booted = await bootBotFixture(testController, BOT_MULTI_RUN_SEED);
-    if (!booted) return testController.getOverallResult();
-    const { loopState, gs } = booted;
-
-    const controller = substrateRegistry.get('omsi')?.getPlaybackController?.();
-    const walkToSpy = spyOnOmsiController(controller, 'walkTo', (m) => testController.log(m));
-    const watcher = watchRegionMoves();
-    // No depletion suppression: outrunning the pool is the point of this leg.
-    const savedNoReset = gs.noManaDepletionReset;
-    gs.noManaDepletionReset = false;
-    // AUTO-RESTART IS THE PREREQUISITE FOR A MULTI-RUN WALK, not decoration.
-    //
-    // A walk bigger than one pool survives only if the queue survives the
-    // depletions along the way, and loops has TWO depletion paths that answer
-    // to this flag (blockModes.test.js pins both): the drain tick's
-    // `_maybeResetForOOM`, which pauses outright when the flag is off, and
-    // `_handleManualWake_mana`, whose `_resetLoop()` tears the maze park down
-    // and then — flag off — declines to resume. The second one is terminal
-    // HERE and nowhere else: the queue is left stopped-but-not-paused with no
-    // park, every wake handler bails on the missing park, and the step gate
-    // closes on the fork, so the substrate can no longer end a run and fire
-    // the reset that would have revived it. The leg then polls a frozen world
-    // to its timeout. (Diagnosed 2026-07-26; the same standing deadlock the
-    // frozen-substrate breaker exists for.)
-    //
-    // Leaving it at the default worked only by accident: the depletion usually
-    // lands while the BOT is driving (no park ⇒ the wake bails) rather than on
-    // the maze park between runs. Which one you get is a race.
-    const savedAutoRestart = loopState.autoRestartQueue;
-    loopState.autoRestartQueue = true;
-    let park = null;
-    try {
-        const movesBefore = watcher.moves.length;
-        const resetsBefore = readLoopResetCount();
-        const forkLoopsBefore = Number(omsiEval('totals.loops'));
-        testController.log(`pool before the walk: ${readPool()} / ${readMaxPool()}`);
-
-        const progress = { walkBacks: 0, windowEnded: false };
-        park = await parkManualBlocks(testController, BOT_HOPS());
-        testController.assertEqual('parked the maze approach + a Bot block on r0', true, !!park);
-        if (!park) return testController.getOverallResult();
-
-        const engaged = await pollWalkingBack(testController, loopState, progress,
-            () => loopState._botExecutedAction !== null && botState().inFlight === true,
-            'the Bot block dispatched walkTo and the bridge opened its window', 30000, 100);
-        testController.assertEqual('a Bot block engaged the walkTo solver', true, !!engaged);
-        if (!engaged) return testController.getOverallResult();
+        testController.log(`expWander: ${BOT_MULTI_RUN_SEED} -> ${omsiEval('towns[0].expWander')}`);
 
         // ── Grind across resets, walking back each time ──────────────────
         // pollWalkingBack does the walking (and records the window closing on
@@ -1660,6 +1598,18 @@ async function botCrossesAcrossResets(testController) {
         testController.assertEqual('the gate really opened before the crossing', true,
             Number(omsiEval('towns[0].expWander')) >= EXPLORE_GATE
                 || bridgeState()?.activeRegionId !== OMSI_REGION_SPLIT_R0);
+
+        // ── The window closed and the player's options came back ─────────
+        const restored = await eventually(testController,
+            () => botState().inFlight === false && botState().plannerArmed === false,
+            'the bot window closed on the departure', 15000, 200);
+        testController.assertEqual('the bot window closed when the departure crossed',
+            true, !!restored);
+        testController.assertEqual('the player really had the planner switched on beforehand',
+            true, automationBefore === true);
+        testController.assertEqual(
+            'a Manual visit after a Bot visit finds the options exactly as the player left them',
+            automationBefore, readAutomationEnabled());
         return testController.getOverallResult();
     } finally {
         loopState.autoRestartQueue = savedAutoRestart;
@@ -1812,29 +1762,13 @@ async function botInstantCrossesAcrossResets(testController) {
 }
 
 registerTest({
-    id: 'omsi-bot-crosses-region',
+    id: 'omsi-bot-multi-reset-walk',
     // category 'Omsi bot walks' (not 'Omsi substrate') is load-bearing, not
     // cosmetic: it is what the `bot-walks` test batch selects on
-    // (modules/tests/testBatches.js). These three drive a real game loop at
+    // (modules/tests/testBatches.js). These drive a real game loop at
     // human pace and were ~70% of the whole substrates suite, which is what
     // pushed it past the runner's wall-clock budget. Retagging one of them
     // back to 'Omsi substrate' would silently move minutes into the fast batch.
-    name: 'Omsi: a Bot block engages the fork planner and crosses the region exit',
-    description: 'Arc D2 slice 3: a BOT-mode loops block on an omsi region hands its queued '
-               + 'regionMove to the walkTo solver. Asserts loops dispatched walkTo at the queued '
-               + 'exit, the bridge ARMED the fork\'s Advanced Automation planner and the planner '
-               + 'produced a plan, the fork really ground (the region\'s Explore exp rises — not a '
-               + 'tick counter), the gate opened and the exit crossed UNSTAMPED, and the window '
-               + 'closed restoring the player\'s automation options. Also pins the strict action '
-               + 'gate\'s own verdict mid-grind: queueExecution, which is the exemption an AP award '
-               + 'fired by the planner would ride.',
-    testFunction: botCrossesRegion,
-    category: 'Omsi bot walks',
-    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
-});
-
-registerTest({
-    id: 'omsi-bot-multi-reset-walk',
     name: 'Omsi: a Bot walk too big for one run grinds across loop resets',
     description: 'Arc D2 slice 3, the mandatory multi-reset leg: the Explore gate is seeded far '
                + 'enough away that no single fork loop can reach it, so the walk outlives its run. '
@@ -1843,7 +1777,13 @@ registerTest({
                + 'the leg walks the maze approach back each time. Asserts the reset really '
                + 'interrupted the walk, the queue re-parked on index 0, walkTo was re-dispatched at '
                + 'the same exit (install idempotence), the bot window ended on the teleport\'s '
-               + 'regionChanged-away, and no fork boundary produced two host resets (trap 5).',
+               + 'regionChanged-away, and no fork boundary produced two host resets (trap 5). '
+               + 'It also carries every check of the folded omsi-bot-crosses-region leg (test audit '
+               + 'b1, 2026-12-03): walkTo dispatched at the queued exit, the bridge ARMED the fork\'s '
+               + 'Advanced Automation planner and the planner produced a plan, the strict action '
+               + 'gate\'s verdict mid-grind (queueExecution, the exemption an AP award would ride), '
+               + 'the fork really ground (Explore exp rises), and the window closed restoring the '
+               + 'automation options the player had switched ON.',
     testFunction: botCrossesAcrossResets,
     category: 'Omsi bot walks',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
