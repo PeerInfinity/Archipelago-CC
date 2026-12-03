@@ -55,7 +55,8 @@ on:
           A manual test-substrates batch (testBatches.js `manual: true`:
           bot-walks, noiz2sa, tutorials, tutorials-procgen, tutorials-procgen-loops, tutorials-tracker, tutorials-seedling, tutorials-seedling-whole-game, feature-checks, seedling-wasm-solve-ahead),
           a path-filtered on-push batch (`pushPaths`: apworld), or `all` to run every manual batch as
-          parallel jobs. Not cloudberry or cloudberry-walks: they play your own build, locally only.
+          parallel jobs (but tutorials-seedling-whole-game, `byNameOnly`: by name only, not in `all` nor the nightly).
+          Not cloudberry or cloudberry-walks: they play your own build, locally only.
         type: string
         default: all
       bundled:

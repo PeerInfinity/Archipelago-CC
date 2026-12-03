@@ -10,6 +10,7 @@
  *   node scripts/test/list-test-batches.js --ci-manual # the manual batches CI can run (`all` in the manual
  *                                                      # workflow, the nightly): not the LOCAL-ONLY ones
  *                                                      # (`needsCloudberryZip`: cloudberry plays your own build)
+ *                                                      # nor the `byNameOnly` ones (dispatched by name only)
  *   node scripts/test/list-test-batches.js --dispatchable  # what test-substrates-manual.yml accepts by name
  *   node scripts/test/list-test-batches.js             # every batch
  *
@@ -29,8 +30,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-    TEST_BATCHES, batchNeedsCloudberryZip, listBatchNames, listCiManualBatches, listManualBatches, listOnPushBatches,
-    listPathFilteredBatches,
+    TEST_BATCHES, batchNeedsCloudberryZip, listBatchNames, listByNameOnlyBatches, listCiManualBatches, listManualBatches,
+    listOnPushBatches, listPathFilteredBatches,
 } from '../../frontend/modules/tests/testBatches.js';
 
 const REPO = join(import.meta.dirname, '..', '..');
@@ -45,8 +46,9 @@ if (flags.length > 1 || (changedArg && flags[0] !== '--on-push')) {
     process.exit(2);
 }
 const [flag] = flags;
-// What CI may run by name: never a local-only batch (it would only refuse: no CI job has a Cloudberry build).
-const dispatchable = () => [...listCiManualBatches(), ...listPathFilteredBatches()];
+// What CI may run by name: never a local-only batch (it would only refuse: no CI job has a Cloudberry build);
+// a `byNameOnly` batch (out of `all` and the nightly) only this way.
+const dispatchable = () => [...listCiManualBatches(), ...listByNameOnlyBatches(), ...listPathFilteredBatches()];
 const ciAll = () => listBatchNames().filter((name) => !batchNeedsCloudberryZip(name));
 const pick = { '--on-push': listOnPushBatches, '--manual': listManualBatches, '--ci-manual': listCiManualBatches,
     '--dispatchable': dispatchable, '--ci-all': ciAll, undefined: listBatchNames }[flag];
