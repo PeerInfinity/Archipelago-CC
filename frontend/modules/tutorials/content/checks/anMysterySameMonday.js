@@ -1,6 +1,7 @@
 /**
- * Feature check: The Same Monday played to Victory by the Playback Bot, the mystery page solving its question
- * (AN-MYST-2; ⚖ Robert 2026-11-26 Q6 "Load + bot plays to Victory": "Load the preset in Loop mode with the mystery
+ * The mystery walk form (`mysteryWalkCheck`): a mystery-linked ActionNodes preset played to Victory by the Playback
+ * Bot, the mystery page solving its questions at the VISIBLE pace. Its one feature check today is Before the Poll
+ * (below). The form was written for The Same Monday's check (AN-MYST-2; ⚖ Robert 2026-11-26 Q6 "Load + bot plays to Victory": "Load the preset in Loop mode with the mystery
  * page beside it, start the Playback Bot, and watch it take visits over 3 loops while papers arrive in the page. The
  * page's visible solver links the evidence when the papers allow, the question location checks, and the goal is
  * reached." Q4 "Visible, with controls").
@@ -19,7 +20,10 @@
  *
  * AN-MYST-4: the walk is one form over a world (`mysteryWalkCheck`), so the same walk plays **Before the Poll**
  * (`an-mystery-before-the-poll`): three questions in a `requires` chain, the page asked one at a time in that order.
- * The Same Monday's check reads exactly as it did.
+ *
+ * ⚖ Test audit c3 (Robert 2026-12-03, Q5 "Keep only 'before the poll'"): The Same Monday's own check
+ * (`an-mystery-same-monday`) was dropped; its on-push instant twin, the in-app row `an-mystery-goal-by-page`, stays.
+ * The file keeps its name: the form, and its one-question reading below, are The Same Monday's.
  */
 
 const PANEL = Object.freeze({ panel: 'mysteryPanel' });
@@ -160,15 +164,6 @@ function mysteryWalkCheck({ id, game, world, title, summary, morning, intro = []
         outro: null,
     });
 }
-
-export const CHECK_AN_MYSTERY_SAME_MONDAY = mysteryWalkCheck({
-    id: 'an-mystery-same-monday',
-    game: 'action_nodes_same_monday',
-    world: 'The Same Monday',
-    morning: 'Monday morning',
-    title: 'Mystery in ActionNodes: The Same Monday, played to Victory by the bot and the page',
-    summary: 'Load The Same Monday in Loop mode with the mystery page beside it, start the Playback Bot, and watch it make the visits over its loops while the papers arrive in the page; then the page\'s own careful reader solves the question, visibly, and that check is Victory.',
-});
 
 /**
  * AN-MYST-4 (⚖ Robert 2026-11-30 "Yes, ask mystery-template-forms"; the walk is "Load + bot plays to Victory"): Before the

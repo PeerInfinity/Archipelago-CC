@@ -122,6 +122,17 @@ async function botWalk(tc, target, label) {
  * walkTo passes its options to the page's botWalkTo untouched.
  */
 async function botWalkToGate(tc, target, label) {
+    return botWalkFromGoalPiece(tc, target, label);
+}
+
+/**
+ * The same pre-P7b walk, for a leg that only needs the player AT a door (⚖ test audit a10, Robert 2026-12-03,
+ * "Cloudberry trims"): the bot respawns at the goal's piece instead of playing the whole level from its start (884
+ * steps = 14.7 s on region_2_2, against ~6 s from checkpoint 1). The whole walk and the ladder stay covered by
+ * `cloudberry-bot-plays-on` and `cloudberry-bot-walks-the-ladder`. On an older page (no botContinuous) every walk
+ * respawns there anyway.
+ */
+async function botWalkFromGoalPiece(tc, target, label) {
     if (!embed()?.features?.botContinuous) return botWalk(tc, target, label);
     const c = controller();
     if (!c) { tc.reportCondition('the cloudberry PlaybackController exists', false); return null; }
@@ -294,52 +305,9 @@ registerTest({
     enabled: false,
 });
 
-// ── 3. the bot leaves by the end door: needs the item, then user:regionMove ───────────
-
-async function botEndDoorRegionMove(tc) {
-    try {
-        if (!(await siteOrRefuse(tc))) return tc.getOverallResult();
-        if (!(await loadPreset(tc))) return tc.getOverallResult();
-        const n0 = exitEvents().length;
-        const died = await botWalkToGate(tc, { kind: 'exit', name: 'region_2_2__exit_E' }, 'the bot\'s walk to the end door ends');
-        // Its walk ends short of the door: 'died', or 'timeout' (the recording ran out, the door not reached;
-        // measured on region_2_2), never 'reached'.
-        tc.reportCondition(`Clouds unheld: the bot's walk ends short of the end door (${JSON.stringify(died)})`,
-            died?.result === 'died' || died?.result === 'timeout');
-        tc.reportCondition('…and no exit was sent', exitEvents().length === n0 && app()?.config?.regionId === 'region_2_2');
-
-        const got = await botWalk(tc, { kind: 'location', name: 'region_2_2__loc_0' }, 'the bot reaches the check coin');
-        tc.reportCondition(`the bot reached the check coin (${JSON.stringify(got)})`, got?.result === 'reached');
-        const snap = await tc.pollForValue(async () => {
-            const s = await snapshot(tc);
-            return checkedList(s).includes('region_2_2__loc_0') && held(s, 'Clouds') ? s : null;
-        }, 'region_2_2__loc_0 checked → Clouds received', 20000, 250);
-        tc.reportCondition(`the check coin → region_2_2__loc_0 checked → Clouds received${snap ? '' : ` — ${await checkDiag(tc)}`}`, !!snap);
-        if (!snap) return tc.getOverallResult();
-        await tc.pollForValue(() => ((app()?.itemsState?.platforms ?? []).includes('Cloud') ? true : null), 'Cloud held in the page', 20000, 200);
-
-        const before = app()?.configures ?? 0;
-        const left = await botWalk(tc, { kind: 'exit', name: 'region_2_2__exit_E' }, 'the bot reaches the end door');
-        tc.reportCondition(`Clouds held: the bot reaches the end door (${JSON.stringify(left)})`, left?.result === 'reached');
-        const sent = exitEvents().slice(n0).at(-1);
-        tc.reportCondition(`the page sent the exit by the end door (${JSON.stringify(sent)})`, sent?.side === 'east' && sent?.door === 'end');
-        await configured(tc, 'region_3_2', { after: before });
-    } catch (e) {
-        tc.reportCondition(`Test error: ${e.message}`, false);
-    }
-    return tc.getOverallResult();
-}
-
-registerTest({
-    id: 'cloudberry-bot-end-door-region-move',
-    name: 'Cloudberry: the bot dies short of the end door without the item; with it, the end door sends the exit → user:regionMove',
-    description: 'Preset region_2_2: the bot to region_2_2__exit_E without Clouds dies and nothing is sent; the bot collects the check '
-               + 'coin (region_2_2__loc_0 → Clouds received); the bot to region_2_2__exit_E then reaches the end door, the page sends '
-               + 'east by the end door, and region_3_2 configures in the panel.',
-    testFunction: botEndDoorRegionMove,
-    category: CATEGORY,
-    enabled: false,
-});
+// ── 3. (the bot leaves by the end door) — folded into row 11, cloudberry-bot-plays-on (⚖ test audit c1, Robert
+// 2026-12-03, "Cloudberry trims"): its two checks that row lacked, no exit sent while the gate walk fails and the exit's
+// east / end door, are there now. Lost: a run on a page without features.botContinuous (only such pages are played now).
 
 // ── 4. the end door's menu by key ──────────────────────────────────────────────────────
 
@@ -349,9 +317,10 @@ async function endDoorMenuByKey(tc) {
         if (!(await loadPreset(tc))) return tc.getOverallResult();
         await tc.stateManager.addItemToInventory('Clouds', 1);
         await tc.pollForValue(() => ((app()?.itemsState?.platforms ?? []).includes('Cloud') ? true : null), 'Cloud held in the page', 20000, 200);
-        // Park the player at the end door by a side the region has no exit on (so the door does not leave by itself).
+        // Park the player at the end door by a side the region has no exit on (so the door does not leave by itself),
+        // respawned at the door's piece (test audit a10: the leg needs the player at the door, not the level walked).
         const n = botEvents().length;
-        gameWin().__swfBridge.botWalkTo({ kind: 'portal', id: 'north' }, { door: 'end' });
+        gameWin().__swfBridge.botWalkTo({ kind: 'portal', id: 'north' }, { door: 'end', respawn: true });
         const parked = await tc.pollForValue(() => (botEvents().length > n ? botEvents().at(-1) : null), 'the bot parks at the end door', BOT_TIMEOUT_MS, 200);
         tc.reportCondition(`the bot parked the player at the end door (${JSON.stringify(parked)})`, parked?.result === 'reached');
         const menu = await upAtDoor(tc, 'end');
@@ -390,7 +359,8 @@ async function startDoorWayBack(tc) {
         await tc.stateManager.addItemToInventory('Clouds', 1);
         await tc.pollForValue(() => ((app()?.itemsState?.platforms ?? []).includes('Cloud') ? true : null), 'Cloud held in the page', 20000, 200);
         let before = app()?.configures ?? 0;
-        const left = await botWalk(tc, { kind: 'exit', name: 'region_2_2__exit_E' }, 'the bot leaves region_2_2');
+        // Respawned at the end door's piece (test audit a10): the leg is about region_3_2's start door, not region_2_2.
+        const left = await botWalkFromGoalPiece(tc, { kind: 'exit', name: 'region_2_2__exit_E' }, 'the bot leaves region_2_2');
         tc.reportCondition(`the bot left region_2_2 by its end door (${JSON.stringify(left)})`, left?.result === 'reached');
         let a = await configured(tc, 'region_3_2', { after: before });
         if (!a) return tc.getOverallResult();
@@ -410,7 +380,7 @@ async function startDoorWayBack(tc) {
         // By the bot (Moving Blocks NOT held, which region_3_2's end door needs): a page with the bot's start door
         // leaves by it; an older page has none, and this leg says so by name (feature test, not a pass of the leg).
         before = app()?.configures ?? 0;
-        await botWalk(tc, { kind: 'exit', name: 'region_2_2__exit_E' }, 'the bot leaves region_2_2 again');
+        await botWalkFromGoalPiece(tc, { kind: 'exit', name: 'region_2_2__exit_E' }, 'the bot leaves region_2_2 again');
         a = await configured(tc, 'region_3_2', { after: before });
         if (!a) return tc.getOverallResult();
         if (!embed().features?.botStartDoor) {
@@ -904,12 +874,15 @@ async function botPlaysOn(tc) {
 
         // Clouds unheld: the walk to the end door fails BY NAME after a bounded number of restarts.
         const n0 = botNotes().length;
+        const exits0 = exitEvents().length;
         const failed = await botWalkToGate(tc, { kind: 'exit', name: 'region_2_2__exit_E' }, 'the walk to the end door without Clouds ends');
         tc.reportCondition(`Clouds unheld: the walk to the end door fails by name — exhausted, with its reason (${JSON.stringify(failed)})`,
             (failed?.result === 'died' || failed?.result === 'timeout') && failed?.exhausted === true && typeof failed?.reason === 'string');
         const restarts = botNotes().slice(n0).filter((e) => e.note === 'restart');
         tc.reportCondition(`…after at least one restart from a checkpoint, each within its bound (${JSON.stringify(restarts.map((e) => e.text))})`,
             restarts.length >= 1 && restarts.every((e) => e.attempt <= e.maxAttempts));
+        // (from the folded cloudberry-bot-end-door-region-move, test audit c1)
+        tc.reportCondition('…and no exit was sent', exitEvents().length === exits0 && app()?.config?.regionId === 'region_2_2');
 
         // The first check coin, then the second: the second walk plays ON (no respawn between them).
         const first = await botWalk(tc, { kind: 'location', name: locOf(checks[0].name) }, `the bot reaches ${checks[0].name}`);
@@ -943,6 +916,9 @@ async function botPlaysOn(tc) {
         tc.reportCondition(`the page shows the ladder note (${JSON.stringify(shown)})`, shownOk);
         const door = await left;
         tc.reportCondition(`Clouds held: the bot reaches the end door (${JSON.stringify(door)})`, door?.result === 'reached');
+        // (from the folded cloudberry-bot-end-door-region-move, test audit c1)
+        const sent = exitEvents().slice(exits0).at(-1);
+        tc.reportCondition(`the page sent the exit by the end door (${JSON.stringify(sent)})`, sent?.side === 'east' && sent?.door === 'end');
         const notes = botNotes().slice(n2);
         const ladder = notes.filter((e) => e.note === 'ladder');
         tc.reportCondition(`…with the ladder 0 → 1 the one note on the way${walks ? ' (and its walk)' : ''} (${JSON.stringify(notes)})`,
@@ -963,7 +939,9 @@ registerTest({
                + 'the end door without Clouds fails by name (exhausted, with its reason) after bounded restarts; the bot reaches '
                + 'both check coins with no respawn between them; with Clouds it plays on to the end door with exactly one '
                + 'respawn, the ladder 0 → 1, whose note the page shows; the door sends the exit → region_3_2. On a page with '
-               + 'features.ladderWalk (P7c) the ladder is walked: its notes are the walk and its outcome (crossed or fellBack).',
+               + 'features.ladderWalk (P7c) the ladder is walked: its notes are the walk and its outcome (crossed or fellBack). '
+               + 'Also: no exit is sent while the gate walk fails, and the exit is east by the end door (both from the folded '
+               + 'cloudberry-bot-end-door-region-move).',
     testFunction: botPlaysOn,
     category: CATEGORY,
     enabled: false,
