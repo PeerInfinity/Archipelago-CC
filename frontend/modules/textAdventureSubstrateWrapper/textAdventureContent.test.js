@@ -25,7 +25,9 @@ import {
 } from './textAdventureConceptRealisations.js';
 import { arrivalLine } from './templating.js';
 import { CONCEPTS } from '../procgenCore/concepts.js';
-import { assertContentRoles, contentRolesOf } from '../procgenCore/contentRoles.js';
+import { assertContentRoles, contentRolesOf, resolveRole } from '../procgenCore/contentRoles.js';
+import { hash32, hashIndex } from '../procgenCore/hashIndex.js';
+import { importClosure } from '../../../scripts/procgen/seedlingDerivedRuleTable.js';
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { createRng } from '../shared/rng.js';
 import { CONCEPT_TRIAL_STATE } from '../procgenPipeline/presetDefs.js';
@@ -161,26 +163,45 @@ describe('⛓ S1 roomThings — one holder and one piece of information per room
         expect(roomThings(DEFAULT_SET, 'Keep', rng)).toEqual([]);
         expect(roomThings(null, 'Keep', rng)).toEqual([]);
     });
-    it('the holder carries the information; text baked with {regionId}/{roomName} (escaped), other placeholders kept', async () => {
+    // ⛓ TAPICK-1: this row asserted the character branch only when 'Keep' happened to pick the clerk; under
+    // `hash32 % n` it picked the ledger, so the branch never ran (and its `&amp;` expectation was wrong: only the
+    // filled VARS are escaped, the template is authored markup). Each branch now runs on a region found by the pick.
+    it('the holder carries the information; text baked with {regionId}/{roomName} (escaped), other placeholders kept — each holder branch', async () => {
         const set = await themeSet();
-        const [t, ...rest] = roomThings(set, 'Keep', noDrawRng(), { roomName: 'The Lobby' });
-        expect(rest).toEqual([]);
-        expect(t.id).toBe('thing_0');
         // presenters (the Gate, the swim, the armoury) never hold; the mute character's line does not resolve
         const holders = [`${THEME}:character/clerk`, `${THEME}:object/ledger`];
-        expect(holders).toContain(t.concept);
-        expect(t.kind).toBe(CON[t.concept].kind);
-        expect(t.name).toBe(CON[t.concept].name);
-        expect(t.info).toEqual({
-            concept: `${THEME}:info/rule`, name: CON[`${THEME}:info/rule`].name,
-            body: strings(`${THEME}:rule/body`).replace('{regionId}', 'Keep'),
-        });
-        if (t.kind === 'character') {
-            expect(t.says).toBe('You are in The Lobby (Keep) &amp; I keep {unknown}.');
-            expect(t.description).toBe(CON[t.concept].description);
-        } else {
-            expect(t).not.toHaveProperty('says');
+        const regionPicking = (concept) => Array.from({ length: 64 }, (_, i) => `region_${i}`)
+            .find((r) => roomThings(set, r, noDrawRng())[0].concept === concept);
+        for (const concept of holders) {
+            const region = regionPicking(concept);
+            expect(region, `some region picks ${concept}`).toBeDefined();
+            const [t, ...rest] = roomThings(set, region, noDrawRng(), { roomName: 'The Lobby' });
+            expect(rest).toEqual([]);
+            expect(t.id).toBe('thing_0');
+            expect(t.concept).toBe(concept);
+            expect(t.kind).toBe(CON[t.concept].kind);
+            expect(t.name).toBe(CON[t.concept].name);
+            expect(t.info).toEqual({
+                concept: `${THEME}:info/rule`, name: CON[`${THEME}:info/rule`].name,
+                body: strings(`${THEME}:rule/body`).replace('{regionId}', region),
+            });
+            if (t.kind === 'character') {
+                expect(t.says).toBe(`You are in The Lobby (${region}) & I keep {unknown}.`);
+                expect(t.description).toBe(CON[t.concept].description);
+            } else {
+                expect(t).not.toHaveProperty('says');
+            }
         }
+    });
+    it('the filled vars are HTML-escaped; the template\'s own text (authored markup) is kept as written', async () => {
+        const set = await themeSet();
+        const region = Array.from({ length: 64 }, (_, i) => `r<${i}>`)
+            .find((r) => roomThings(set, r, noDrawRng())[0].kind === 'character');
+        expect(region).toBeDefined();
+        const [t] = roomThings(set, region, noDrawRng(), { roomName: 'A & <B>' });
+        const id = region.replace('<', '&lt;').replace('>', '&gt;');
+        expect(t.says).toBe(`You are in A &amp; &lt;B&gt; (${id}) & I keep {unknown}.`);
+        expect(t.info.body).toBe(`Every room in ${id} has a rule.`);
     });
     it('every holder candidate is reached by some region; the pick is a function of state and region id', async () => {
         const set = await themeSet();
@@ -373,5 +394,95 @@ describe('⛓ the concept trial world with a fixture theme: presentation moves, 
         expect(said(world.rulesJson).length).toBeGreaterThan(0);
         expect(said(world.rulesJson)).toEqual(said(ctrl.rulesJson));
         expect(said(world.rulesJson)).toContainEqual({ checkMessage: presentedProse(DEFAULT_SET, 'item', 'sword').checkMessage });
+    });
+});
+
+/**
+ * ⛓ TAPICK-1 — **THE PLACE AND THE THINGS ARE PICKED BY `hashIndex`, NOT `hash32 % n`.** The keys of one room differ
+ * only in their tail (`<state>:<region>`, `…:holder`, `…:info`), and FNV-1a's low bits follow the last characters'
+ * low bits: at even counts the place fixed the holder's parity, and grid-neighbour rooms never shared a place or a
+ * holder. Measured on the committed theme (12 places × 2 holders × 3 infos): `% n` dealt 12 of 24 place × holder
+ * pairs, `hashIndex` 24. The set is the first committed pack that offers ≥ 2 of each, read off `packs.json`.
+ */
+describe('⛓ TAPICK-1 — the place and things picks use hashIndex', async () => {
+    const roles = TEXT_ADVENTURE_CONTENT_ROLES;
+    const holdersOf = (set) => [...resolveRole(roles, 'character', set), ...resolveRole(roles, 'object', set)];
+    const committed = JSON.parse(readFileSync(join(ROOT, 'frontend/packs/packs.json'), 'utf8')).packs.map((p) => p.id);
+    let set = null;
+    for (const id of committed.filter((p) => p !== DEFAULT)) {
+        const s = await loadContentSet([DEFAULT, id], nodePackIo());
+        if (resolveRole(roles, 'place', s).length >= 2 && holdersOf(s).length >= 2 && resolveRole(roles, 'info', s).length >= 2) { set = s; break; }
+    }
+    const regions = Array.from({ length: 400 }, (_, i) => `region_${Math.floor(i / 20)}_${i % 20}`);
+    /** The first region whose `% n` and `hashIndex` answers differ for `<state>:<region><tail>`. */
+    const differing = (n, tail, state = 7) => regions.find((r) => hash32(`${state}:${r}${tail}`) % n !== hashIndex(`${state}:${r}${tail}`, n));
+
+    it('premise: a committed pack offers ≥ 2 places, holders and infos', () => {
+        expect(set).not.toBeNull();
+    });
+    it('roomPlace takes candidates[hashIndex(`<state>:<region>`, n)], on a key whose `% n` answer differs; deterministic', () => {
+        const places = resolveRole(roles, 'place', set);
+        const r = differing(places.length, '');
+        expect(r).toBeDefined();
+        expect(roomPlace(set, r, noDrawRng()).name).toBe(places[hashIndex(`7:${r}`, places.length)].concept.name);
+        expect(roomPlace(set, r, noDrawRng()).name).not.toBe(places[hash32(`7:${r}`) % places.length].concept.name);
+        expect(roomPlace(set, r, noDrawRng())).toEqual(roomPlace(set, r, noDrawRng()));
+    });
+    it('roomThings takes the holder and information by hashIndex(`<state>:<region>:holder|info`, n); deterministic', () => {
+        const holders = holdersOf(set);
+        const infos = resolveRole(roles, 'info', set);
+        const rh = differing(holders.length, ':holder');
+        const ri = differing(infos.length, ':info');
+        expect(rh).toBeDefined();
+        expect(ri).toBeDefined();
+        expect(roomThings(set, rh, noDrawRng())[0].concept).toBe(holders[hashIndex(`7:${rh}:holder`, holders.length)].key);
+        expect(roomThings(set, rh, noDrawRng())[0].concept).not.toBe(holders[hash32(`7:${rh}:holder`) % holders.length].key);
+        expect(roomThings(set, ri, noDrawRng())[0].info.concept).toBe(infos[hashIndex(`7:${ri}:info`, infos.length)].key);
+        expect(roomThings(set, ri, noDrawRng())[0].info.concept).not.toBe(infos[hash32(`7:${ri}:info`) % infos.length].key);
+        expect(roomThings(set, rh, noDrawRng(3))).toEqual(roomThings(set, rh, noDrawRng(3)));
+    });
+    it('joint coverage over 400 rooms: every place × holder and every holder × info pair is dealt (and at an even 2 × 2)', () => {
+        const nPlace = resolveRole(roles, 'place', set).length;
+        const nHolder = holdersOf(set).length;
+        const nInfo = resolveRole(roles, 'info', set).length;
+        const placeHolder = new Set(); const holderInfo = new Set();
+        for (const r of regions) {
+            const [t] = roomThings(set, r, noDrawRng());
+            placeHolder.add(`${roomPlace(set, r, noDrawRng()).name}|${t.concept}`);
+            holderInfo.add(`${t.concept}|${t.info.concept}`);
+        }
+        expect(placeHolder.size).toBe(nPlace * nHolder);
+        expect(holderInfo.size).toBe(nHolder * nInfo);
+        // an even info count: the first two infos only (`% 2` of both keys agreed up to a constant: 2 of 4 pairs)
+        const two = new Set(resolveRole(roles, 'info', set).slice(0, 2).map((c) => c.key));
+        const evenSet = { ...set, concepts: { ...set.concepts, keys: () => set.concepts.keys().filter((k) => set.concepts.get(k).kind !== 'info' || two.has(k)) } };
+        const holders2 = holdersOf(evenSet).slice(0, 2).map((c) => c.key);
+        const pairs = new Set();
+        for (const r of regions) {
+            const [t] = roomThings(evenSet, r, noDrawRng());
+            if (holders2.includes(t.concept)) pairs.add(`${t.concept}|${t.info.concept}`);
+        }
+        expect(pairs.size).toBe(4);
+    });
+    it('grid-neighbour rooms share a place and a holder at about the chance rate (`% n` never did)', () => {
+        const nPlace = resolveRole(roles, 'place', set).length;
+        const nHolder = holdersOf(set).length;
+        let samePlace = 0; let sameHolder = 0; let n = 0;
+        for (let row = 0; row < 20; row++) {
+            for (let col = 0; col < 19; col++) {
+                const a = `region_${row}_${col}`; const b = `region_${row}_${col + 1}`;
+                n++;
+                if (roomPlace(set, a, noDrawRng()).name === roomPlace(set, b, noDrawRng()).name) samePlace++;
+                if (roomThings(set, a, noDrawRng())[0].concept === roomThings(set, b, noDrawRng())[0].concept) sameHolder++;
+            }
+        }
+        expect(Math.abs(samePlace / n - 1 / nPlace)).toBeLessThan(0.05);
+        expect(Math.abs(sameHolder / n - 1 / nHolder)).toBeLessThan(0.1);
+    });
+    it('the room module\'s import closure holds no mazeRoom/ file (the hash helper is procgenCore\'s, not the maze\'s)', () => {
+        const closure = importClosure(join(ROOT, 'frontend/modules/textAdventureSubstrateWrapper/textAdventureRoom.js'))
+            .map((f) => f.replaceAll('\\', '/'));
+        expect(closure).toContain('frontend/modules/procgenCore/hashIndex.js');
+        expect(closure.filter((f) => f.includes('/mazeRoom/'))).toEqual([]);
     });
 });

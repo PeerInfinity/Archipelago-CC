@@ -31,7 +31,7 @@
  * 2 × 2, 4 of 16 at 4 × 4; `hashIndex` deals all of them). The cell was `% (free count)` too (see `placeThings`).
  */
 
-import { fnv1a32 } from '../procgenCore/contentIdentity.js';
+import { fmix32, hash32, hashIndex } from '../procgenCore/hashIndex.js';
 import { fillTemplate } from '../textLibrary/textLibrary.js';
 import { resolveRole } from '../procgenCore/contentRoles.js';
 import { MAZE_CHARACTER_TEXT_SLOTS, MAZE_CONTENT_ROLES, MAZE_INFO_TEXT_SLOTS } from './mazeContent.js';
@@ -46,32 +46,8 @@ export const MAZE_TEXT_VARIANT = 'maze';
 /** The `TILE_FLOOR` value of the grid vocabulary (`gridTiles.js`), read off a serialized payload's `tiles`. */
 const FLOOR = 0;
 
-/** FNV-1a, 32-bit, as an unsigned integer (the text adventure's `hash32`; `contentIdentity.fnv1a32`'s hex). */
-export const hash32 = (str) => parseInt(fnv1a32(str), 16);
-
-/**
- * murmur3's 32-bit finaliser (`fmix32`): every input bit reaches every output bit. FNV-1a alone does not avalanche
- * its LAST character: a key's final char only enters the final multiply, so its low k bits follow the char's low k
- * bits (a fixed cycle as a trailing digit counts) and its high bits barely move (a digit step shifts h by ~Δ·2²⁴).
- */
-export function fmix32(h) {
-    h ^= h >>> 16;
-    h = Math.imul(h, 0x85ebca6b);
-    h ^= h >>> 13;
-    h = Math.imul(h, 0xc2b2ae35);
-    h ^= h >>> 16;
-    return h >>> 0;
-}
-
-/**
- * ⛓ KPICK-1 — **AN INDEX IN [0, n) FROM A KEY**: `floor(fmix32(hash32(key)) × n / 2³²)`, the high bits of the
- * finalised hash. ⚠ Not `hash32(key) % n` (keys that differ in a trailing counter, `…:kind:<i>`, cycle: measured
- * P(slot i+1 = slot i) 0.000 at n=2 and 4) nor the plain high bits (the same keys barely move them: 0.94/0.92/0.90 at
- * n=2/3/4). With the finaliser: 0.50/0.33/0.25.
- */
-export function hashIndex(key, n) {
-    return Math.floor((fmix32(hash32(key)) * n) / 2 ** 32);
-}
+/** ⛓ TAPICK-1 — the key hash and the index pick live in `procgenCore/hashIndex.js`, shared with the text adventure. */
+export { fmix32, hash32, hashIndex };
 
 /**
  * ⛓ **WHAT A REGION HOLDS** — the thing records of one maze region, with NO position, or `[]`. One HOLDER from the

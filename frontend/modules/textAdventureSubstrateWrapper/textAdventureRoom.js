@@ -50,6 +50,7 @@ import { CONCEPTS, conceptOfItem, itemIdOfNeed } from '../procgenCore/concepts.j
 import { selectRealisation } from '../procgenPipeline/conceptSelection.js';
 import { resolveRole } from '../procgenCore/contentRoles.js';
 import { fillTemplate } from '../textLibrary/textLibrary.js';
+import { hashIndex } from '../procgenCore/hashIndex.js';
 import {
     CHARACTER_TEXT_SLOTS, GATE_PROSE_SLOTS, INFO_TEXT_SLOTS, ITEM_PROSE_SLOTS, TEXT_ADVENTURE_CONCEPT_REALISATIONS,
     TEXT_ADVENTURE_CONTENT_ROLES,
@@ -103,13 +104,6 @@ function proseFor(input, regionId, roleId, conceptId) {
     return prose;
 }
 
-/** FNV-1a, 32-bit, over a string's UTF-16 code units. */
-function hash32(str) {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193);
-    return h >>> 0;
-}
-
 /**
  * ⛓⛓ CONTENT SETS R1 — **THE ROOM'S PLACE.** The candidates are the pack
  * concepts that fill the `place` role (kind `place`; ⛓ S1: through the
@@ -119,19 +113,23 @@ function hash32(str) {
  * DATA says that now, where R1 had a private filter. None ⇒ null, and nothing
  * is read or drawn. Otherwise ONE pick, by
  *
- *     hash32(`${rng state}:${region_id}`) mod (candidate count)
+ *     hashIndex(`${rng state}:${region_id}`, candidate count)
  *
  * — the region's rng state is READ (`getState`), never advanced, so the pick is
  * deterministic from the seed and the world's logic is the control's draw for
  * draw. An rng without `getState` reads as state 0 (the pick then follows the
  * region id alone). Two rooms may get one place: nothing here deduplicates.
+ * ⛓ TAPICK-1: it was `hash32(key) mod (count)`, whose index parity follows the
+ * key's last character at every even count — with the meta pack's 12 places,
+ * grid-neighbour rooms NEVER shared a place, and the place fixed the holder's
+ * index parity (12 of 24 place × holder pairs reachable; `hashIndex`: 24).
  */
 export function roomPlace(contentSet, regionId, rng) {
     if (!contentSet) return null;
     const candidates = resolveRole(TEXT_ADVENTURE_CONTENT_ROLES, 'place', contentSet);
     if (!candidates.length) return null;
     const state = typeof rng?.getState === 'function' ? rng.getState() : 0;
-    const place = candidates[hash32(`${state}:${regionId}`) % candidates.length].concept;
+    const place = candidates[hashIndex(`${state}:${regionId}`, candidates.length)].concept;
     return { name: place.name, ...(place.description ? { description: place.description } : {}) };
 }
 
@@ -153,10 +151,13 @@ export const THING_KINDS = Object.freeze(['character', 'object', 'info']);
  * (characters first, then objects, each latest pack first) and one piece of
  * INFORMATION from the `info` role. Each pick is by hash, as `roomPlace`:
  *
- *     hash32(`${rng state}:${region_id}:holder`) mod (holder count)
- *     hash32(`${rng state}:${region_id}:info`)   mod (info count)
+ *     hashIndex(`${rng state}:${region_id}:holder`, holder count)
+ *     hashIndex(`${rng state}:${region_id}:info`,   info count)
  *
- * — the rng's state is READ, never drawn from. With both, the holder carries
+ * — the rng's state is READ, never drawn from (⛓ TAPICK-1: not `hash32 mod
+ * (count)`, under which two keys differing only in their tail agree mod 2^k:
+ * at even counts of both, half the holder × information pairs were never
+ * dealt, and the holder alternated strictly between grid neighbours). With both, the holder carries
  * the information; with only one, it stands alone (a thing of kind `info` when
  * it is the information). None ⇒ `[]` and nothing is read. ⛔ No default pack
  * offers a character, object or information that does not present a mechanic,
@@ -173,7 +174,7 @@ export function roomThings(contentSet, regionId, rng, { roomName = null } = {}) 
     const infos = resolveRole(roles, 'info', contentSet);
     if (!holders.length && !infos.length) return [];
     const state = typeof rng?.getState === 'function' ? rng.getState() : 0;
-    const pick = (list, what) => (list.length ? list[hash32(`${state}:${regionId}:${what}`) % list.length] : null);
+    const pick = (list, what) => (list.length ? list[hashIndex(`${state}:${regionId}:${what}`, list.length)] : null);
     const vars = { regionId: escapeHtml(regionId), roomName: escapeHtml(roomName ?? regionId) };
     const bake = (t) => fillTemplate(t, vars);
     const holder = pick(holders, 'holder');
