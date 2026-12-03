@@ -7,11 +7,14 @@
  * backstop. At SET, whatever was already moving the player stops. At CLEAR nothing resumes; the next input works.
  *
  * Paths (mazeRoomUI.js): keys (`_handleKeydown`), the item-action buttons (`_pressEntry`), the saved-path Replay
- * (`_replayBestPath` → the replay driver), Explore (`_onExploreButtonClick`), the Playback Bot's controller (walkTo /
+ * (`_replayBestPath` → the replay driver), Explore (`_onExploreButtonClick`), the panel's own Playback bar (Step / Play /
+ * Instant → `_visualizerWalk`; found in the live run's screenshot), the Playback Bot's controller (walkTo /
  * play / step / instant / replayActions), loops (`_onLoopsSubstrateActionBegan`). Reset Player is a DOM button
  * (not built under node); its guard is the same one-line `_inputBlockedByRulesPending` read.
  *
- * Mutants run (each red, file restored and `cmp`-checked after): listed at the foot of the as-built.
+ * Mutants run (each red, file restored and `cmp`-checked after): 25/25 — every entry guard, the shared
+ * `_visualizerWalk` guard and each of its six call sites (bar + controller), the backstop, the preventDefault, the
+ * deferred walkFailed, the clear, and each halt-at-SET branch. List: the slice's evidence dir, `mutants.txt`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -34,6 +37,16 @@ const bus = vi.hoisted(() => {
   };
 });
 vi.mock('../../app/core/eventBus.js', () => ({ default: bus, eventBus: bus }));
+// The panel's Playback bar: capture the actions it is handed (the real one builds DOM).
+const barOptions = vi.hoisted(() => []);
+vi.mock('../shared/playbackControlBar.js', () => ({
+  PlaybackControlBar: class {
+    constructor(opts) { barOptions.push(opts); }
+    setRunning() {}
+    setStatus() {}
+    getElement() { return null; }
+  },
+}));
 
 const { MazeRoomUI, RULES_PENDING_REFUSAL } = await import('./mazeRoomUI.js');
 import { _testOnly_resetModuleState } from './index.js';
@@ -258,6 +271,23 @@ describe('Maze Room: no game input while this slot\'s rules are pending', () => 
     expect(panel.state.player_pos).toEqual({ x: 0, y: 0 });
     clear();
     c.step();
+    expect(v.step).toHaveBeenCalledTimes(1);
+  });
+
+  it("the panel's own Playback bar (Step / Play / Instant) does not walk while pending; it does after the clear", () => {
+    const panel = corridorPanel();
+    const v = panel._visualizer;
+    v.play = vi.fn(); v.step = vi.fn(); v.instant = vi.fn();
+    try { panel._renderPlaybackBar(); } catch { /* the wrapper needs a DOM; the bar (and its actions) exists already */ }
+    const { actions } = barOptions.at(-1);
+    pend();
+    actions.play(2); actions.step(); actions.instant();
+    expect(v.play).not.toHaveBeenCalled();
+    expect(v.step).not.toHaveBeenCalled();
+    expect(v.instant).not.toHaveBeenCalled();
+    expect(panel._queueRefusal).toBe(RULES_PENDING_REFUSAL);
+    clear();
+    actions.step();
     expect(v.step).toHaveBeenCalledTimes(1);
   });
 

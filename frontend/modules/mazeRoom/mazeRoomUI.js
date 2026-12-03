@@ -727,6 +727,15 @@ export class MazeRoomUI {
         return getSlotRulesPending() != null;
     }
 
+    /**
+     * The visualizer's walking commands (`play` / `step` / `instant`), shared by the panel's Playback bar and the
+     * Playback Bot's controller: refused while this slot's rules are pending.
+     */
+    _visualizerWalk(cmd, ...args) {
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return undefined; }
+        return this._visualizer?.[cmd]?.(...args);
+    }
+
     /** Say why an input did nothing: under the queue's icon row, and on the message line. */
     _refuseForRulesPending() {
         const changed = this._queueRefusal !== RULES_PENDING_REFUSAL || this.message !== RULES_PENDING_REFUSAL;
@@ -2224,10 +2233,10 @@ export class MazeRoomUI {
         if (!this._playbackController) {
             this._playbackController = {
                 // sdc-maze-cover-input: the clock commands move the player, so they do nothing while pending.
-                play:    (rateHz) => (this._inputBlockedByRulesPending() ? undefined : this._visualizer?.play(rateHz)),
+                play:    (rateHz) => this._visualizerWalk('play', rateHz),
                 stop:    () => this._visualizer?.stop(),
-                step:    () => (this._inputBlockedByRulesPending() ? undefined : this._visualizer?.step()),
-                instant: () => (this._inputBlockedByRulesPending() ? undefined : this._visualizer?.instant()),
+                step:    () => this._visualizerWalk('step'),
+                instant: () => this._visualizerWalk('instant'),
                 reset:   () => this._visualizer?.freshStart(),
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
@@ -2930,9 +2939,11 @@ export class MazeRoomUI {
             this._playbackBar = new PlaybackControlBar({
                 label: 'Playback',
                 actions: {
-                    instant: () => this._visualizer?.instant(),
-                    step:    () => this._visualizer?.step(),
-                    play:    (rateHz) => this._visualizer?.play(rateHz),
+                    // sdc-maze-cover-input: the bar's walk buttons are refused while pending (the visualizer walks
+                    // the region and picks things up).
+                    instant: () => this._visualizerWalk('instant'),
+                    step:    () => this._visualizerWalk('step'),
+                    play:    (rateHz) => this._visualizerWalk('play', rateHz),
                     stop:    () => this._visualizer?.stop(),
                     reset:   () => this._visualizer?.reset(),
                     setRate: (rateHz) => this._visualizer?.setRate(rateHz),
