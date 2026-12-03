@@ -136,7 +136,7 @@ describe('regionThings — what a region holds', () => {
         expect(regionThings(set, 'region_2_3', 123)).toEqual(regionThings(set, 'region_2_3', 123));
         const holders = [`${THEME}:character/keeper`, `${THEME}:object/stone`];
         expect(regionThings(set, 'region_2_3', 123)[0].concept)
-            .toBe(holders[hash32('123:region_2_3:holder') % holders.length]);
+            .toBe(holders[hashIndex('123:region_2_3:holder', holders.length)]);
     });
     it('information alone is a thing of kind info (a sign); a holder alone carries none', async () => {
         const { [`${THEME}:character/keeper`]: _k, [`${THEME}:object/stone`]: _s, ...infoOnly } = CONCEPTS_OF();
@@ -168,13 +168,13 @@ describe('the free-cell rule', () => {
         const lane = `${free[0].x},${free[0].y}`;
         expect(freeFloorCells({ ...payload, traps: [{ x: -1, y: -1, lane: [lane] }] }).map((c) => `${c.x},${c.y}`)).not.toContain(lane);
     });
-    it('a position-less thing takes the free cell hash32("<region>:<concept>") mod count; a placed one keeps a free cell', () => {
+    it('a position-less thing takes the free cell hashIndex("<region>:<concept>", count); a placed one keeps a free cell', () => {
         const { core, extracted } = room();
         const payload = serializeMazeWorld(core.world, extracted);
         const free = freeFloorCells(payload);
         const thing = { id: 'thing_0', kind: 'object', concept: 'x:object/a', name: 'A' };
         const [placed] = placeThings(payload, [thing], 'region_1_1');
-        expect({ x: placed.x, y: placed.y }).toEqual(free[hash32('region_1_1:x:object/a') % free.length]);
+        expect({ x: placed.x, y: placed.y }).toEqual(free[hashIndex('region_1_1:x:object/a', free.length)]);
         expect(Object.keys(placed).slice(0, 3)).toEqual(['id', 'x', 'y']);
         const kept = { ...thing, x: free[0].x, y: free[0].y };
         expect(placeThings(payload, [kept], 'region_1_1')).toEqual([kept]);
@@ -286,5 +286,79 @@ describe('⛓ KPICK-1 — hashIndex: an index in [0, n) from a key, the FINALISE
             expect(Math.abs(same / pairs - 1 / n), `n=${n}: ${same}/${pairs}`).toBeLessThan(0.05);
             if (n === 2) expect(seqs.size).toBe(16);
         }
+    });
+});
+
+describe('⛓ TPICK-1 — the holder, the information and the cell are each picked by hashIndex, not `% n`', () => {
+    const HOLDERS = [`${THEME}:character/keeper`, `${THEME}:object/stone`];
+    const INFOS = [`${THEME}:info/one`, `${THEME}:info/two`];
+
+    it('the holder and the information take hashIndex("<state>:<region>:holder|info", n)', async () => {
+        const set = await themeSet();
+        // a key whose `% 2` and hashIndex answers differ, for each (MUTANT: pick → `% n` → red)
+        const hk = '123:region_2_3:holder';
+        const ik = '123:region_2_3:info';
+        expect(hashIndex(hk, 2)).not.toBe(hash32(hk) % 2);
+        expect(hashIndex(ik, 2)).not.toBe(hash32(ik) % 2);
+        const [t] = regionThings(set, 'region_2_3', 123);
+        expect(t.concept).toBe(HOLDERS[hashIndex(hk, HOLDERS.length)]);
+        expect(t.info.concept).toBe(INFOS[hashIndex(ik, INFOS.length)]);
+        expect(regionThings(set, 'region_2_3', 123)).toEqual([t]);
+    });
+
+    // The measurement that made TPICK-1: the two keys differ only in a constant tail, so under `% n` FNV-1a's low
+    // bits of the two agree up to a constant, and with an even count of each half the pairs are never dealt
+    // (measured 2 of 4 at 2 × 2, 4 of 16 at 4 × 4). Under hashIndex every pair occurs, near evenly.
+    it(`with ${HOLDERS.length} holders × ${INFOS.length} informations, all ${HOLDERS.length * INFOS.length} pairs are dealt, each near 1/${HOLDERS.length * INFOS.length} of the regions`, async () => {
+        const set = await themeSet();
+        const counts = new Map();
+        const N = 400;
+        for (let i = 0; i < N; i++) {
+            const state = createRng(i + 1).next() * 2 ** 31 | 0;
+            const [t] = regionThings(set, `region_${i % 5}_${Math.floor(i / 5) % 5}`, state);
+            const k = `${t.concept}|${t.info.concept}`;
+            counts.set(k, (counts.get(k) ?? 0) + 1);
+        }
+        expect(counts.size).toBe(HOLDERS.length * INFOS.length);
+        // ⚖ tolerance MEASURED: hashIndex max |dev| 0.005 here, `% n` 0.258 (and only 2 pairs); one sd at N = 400
+        // is 0.022, so 0.07 is ~3 sd
+        for (const [k, c] of counts) expect(Math.abs(c / N - 1 / (HOLDERS.length * INFOS.length)), `${k}: ${c}/${N}`).toBeLessThan(0.07);
+    });
+
+    it('the cell: placeThings takes free[hashIndex("<region>:<concept>", count)], not `% count`', () => {
+        const { core, extracted } = room();
+        const payload = serializeMazeWorld(core.world, extracted);
+        const free = freeFloorCells(payload);
+        const key = 'region_1_1:x:object/a'; // (MUTANT: cell → `% count` → red)
+        expect(hashIndex(key, free.length)).not.toBe(hash32(key) % free.length);
+        const thing = { id: 'thing_0', kind: 'object', concept: 'x:object/a', name: 'A' };
+        const [placed] = placeThings(payload, [thing], 'region_1_1');
+        expect({ x: placed.x, y: placed.y }).toEqual(free[hashIndex(key, free.length)]);
+        expect(placeThings(payload, [thing], 'region_1_1')).toEqual([placed]);
+    });
+
+    // Under `% count` the cell index's PARITY followed FNV-1a's low bit — the parity of the key's odd characters —
+    // so at an even free count grid-neighbour region ids (one digit apart) always took opposite parities.
+    it('at an even free count, grid-neighbour regions take the same cell parity about half the time', () => {
+        const W = 8;
+        const payload = { width: W, height: W, tiles: new Array(W * W).fill(0) }; // 64 free cells
+        const concepts = ['a:object/x', 'a:character/y', 'b:info/z', 'meta:character/narrator', 'meta:character/placeholder'];
+        let same = 0;
+        let pairs = 0;
+        for (const concept of concepts) {
+            const parity = new Map();
+            for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+                const [p] = placeThings(payload, [{ id: 'thing_0', concept }], `region_${i}_${j}`);
+                parity.set(`${i},${j}`, (p.y * W + p.x) % 2);
+            }
+            for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) for (const [di, dj] of [[0, 1], [1, 0]]) {
+                const o = parity.get(`${i + di},${j + dj}`);
+                if (o === undefined) continue;
+                pairs++;
+                if (o === parity.get(`${i},${j}`)) same++;
+            }
+        }
+        // ⚖ tolerance MEASURED: hashIndex 100/200 = 0.500, `% count` 0/200; one sd at 200 pairs is 0.035, so 0.15 is ~4 sd
+        expect(Math.abs(same / pairs - 0.5), `${same}/${pairs}`).toBeLessThan(0.15);
     });
 });
