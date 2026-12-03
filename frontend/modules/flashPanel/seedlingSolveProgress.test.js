@@ -1,6 +1,6 @@
 /**
  * seedlingSolveProgress — the flashPanel progress view's model and feed (⛓ SOLVE PROGRESS, JS half), on hammer
- * D1's REAL streams (`CC/docs/cloud-reports/seedling-hammer-d1-evidence/`).
+ * D1's REAL streams (`frontend/modules/seedlingDemo/fixtures/hammer-d1/`).
  *
  * ── THE MUTATION LIST (run during development, each row's catcher named) ──
  *   v1 the view's stale drop removed (an older solve's note replaces the one shown)
@@ -31,7 +31,7 @@ import {
 import { SolveProgressView } from './seedlingSolveProgressView.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const EVIDENCE = 'CC/docs/cloud-reports/seedling-hammer-d1-evidence';
+const EVIDENCE = 'frontend/modules/seedlingDemo/fixtures/hammer-d1';
 const stream = (name) => readFileSync(join(ROOT, EVIDENCE, name), 'utf8').trim().split('\n')
     .map((l) => JSON.parse(l).snapshot);
 const note = (snapshot, { solveId = 1, service = 1, final = false } = {}) => ({ snapshot, solveId, service, final });

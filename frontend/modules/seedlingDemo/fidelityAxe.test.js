@@ -43,8 +43,8 @@ const witness = () => import(join(REPO, 'scripts', 'procgen', 'plan-seedling-axe
 describe('fidelity AXE — the axe is priced at its own update count in TRANSIT', () => {
     it('the offset is the one the game measured (D1: six arms, K = 0)', () => {
         expect(AXE_UPDATE_OFFSET).toBe(0);
-        const oracle = JSON.parse(readFileSync(join(REPO, 'CC', 'docs', 'cloud-reports',
-            'seedling-fidelity-axe-evidence', 'axe-phase-oracle.json'), 'utf8'));
+        const oracle = JSON.parse(readFileSync(join(REPO, 'frontend', 'modules', 'seedlingDemo', 'fixtures',
+            'axe-evidence', 'axe-phase-oracle.json'), 'utf8'));
         expect(oracle.agreeingOffsets).toEqual([AXE_UPDATE_OFFSET]);
         expect(oracle.arms).toHaveLength(6);
         expect(oracle.arms.every((a) => a.matches.includes(0) && a.gameFirstMove > 0)).toBe(true);

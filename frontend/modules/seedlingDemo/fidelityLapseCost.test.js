@@ -45,7 +45,7 @@ import { strikeCandidates } from './strikePolicy.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const EVIDENCE = join(HERE, '..', '..', '..', 'CC', 'docs', 'cloud-reports', 'seedling-fidelity-lapsecost-evidence');
+const EVIDENCE = join(HERE, '..', '..', '..', 'frontend', 'modules', 'seedlingDemo', 'fixtures', 'lapsecost-evidence');
 
 const leg403 = () => {
     const line = JSON.parse(gunzipSync(readFileSync(join(EVIDENCE, 'd1', 'leg-403-requests.jsonl.gz')))
