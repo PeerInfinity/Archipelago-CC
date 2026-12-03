@@ -2096,8 +2096,10 @@ export function main() {
      * `atlasAtDoor` are the maze lab's door (`mazeSetLab.mazeLabAtlasDoor`: `labAtlasDoor`, the Seedling lab's, with
      * the maze's arguments), so every door — rules.json, the bundle, Open in APWorld Editor, the library's version —
      * names `maze-lab-<8 hex>`, a hash over the atlas AND the rooms. Until B4 the id was the library's NAME (or the
-     * world's id), so two versions of one set shared it. ⛔ The all-maze rules.json (`downloadAllMazeRules`) keeps the
-     * raw compile: it is not a set-editor door (no B4 save point), and it still hands over an unstamped id.
+     * world's id), so two versions of one set shared it. ⛓ The world arm's ALL-MAZE rules.json (`downloadAllMazeRules`)
+     * compiles through this door too, so it names `maze-lab-<8 hex>` rather than the world's id. Its id differs from
+     * the flash-default rules' for the same world (the projection strips each region's `substrate`, a different atlas),
+     * and both carry the same rooms fingerprint (`tile_space.map_source`).
      */
     const mazeDoor = mazeLabAtlasDoor({ compileRegionAtlas, stampAtlasIdentity, recordOf: () => setSession?.record() ?? null });
 
@@ -3304,7 +3306,8 @@ export function main() {
         try {
             out = worldAllMazeRulesJson(setSession, worldDeps, {
                 parts: worldParts,
-                compileRegionAtlas,
+                // ⛓ the maze lab's door: the all-maze rules name `maze-lab-<8 hex>`, as every other door does
+                compileRegionAtlas: mazeDoor.compileRegionAtlas,
                 mazeProjection: allMazeProjection(),
                 gameName: `${heldWorld.name ?? 'World'} (all-maze)`,
             });

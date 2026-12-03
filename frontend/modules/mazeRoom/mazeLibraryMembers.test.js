@@ -6,6 +6,7 @@
  * (`mazeSetLab.mazeLabAtlasDoor`, `labAtlasDoor` with the maze's arguments); the census that the derivations have
  * no caller on a generator or preset path; the atlas cache bound with maze ids (cc-23 #4).
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +30,13 @@ import { deriveAtlasOf, emptyMazeOverlay, rulesJsonOf } from './mazeAtlasDerivat
 import { createLibraryEngine } from './mazeLibraryEngine.js';
 import { armOf, librarySaveOf, membersContextOf } from './mazeLibraryMembers.js';
 import { createMazeSetAdapter, createSetSession, downloadLibrary, setRecord } from './mazeSetAdapter.js';
-import { MAZE_LAB_ATLAS_BASE, MAZE_LAB_ROOMS_SOURCE, mazeLabAtlasDoor } from './mazeSetLab.js';
+import { MAZE_LAB_ATLAS_BASE, MAZE_LAB_ROOMS_SOURCE, mazeLabAtlasDoor, worldAllMazeRulesJson } from './mazeSetLab.js';
+import { MAZE_CONDITION_DEPS, mazeGridFor } from './mazeAtlasDerivation.js';
+import { partOfRegion } from '../procgenCore/worldDerivation.js';
+import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.js';
+import { roomsOfSet } from '../seedlingDemo/seedlingSetAdapter.js';
+import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
+import { stringifyRulesJson } from '../shared/rulesJsonBuilder.js';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 const readJson = (p) => JSON.parse(readFileSync(join(REPO, p), 'utf8'));
@@ -60,8 +67,9 @@ const libraryRecord = ({ ring = true, edit = null } = {}) => {
 const openOneWall = (lib) => { lib.entries[0].payload.tiles[1] = 0; };
 
 /** The W4 world (`mazeSetLab.test.js`'s `w4Session({crossing: true})`): a two-room Seedling set + the pack's first two rooms, linked. */
-const w4Record = ({ edit = null } = {}) => {
+const w4Record = ({ edit = null, editSet = null } = {}) => {
     const set = buildLevelSet([0, 1].map((level) => emptyLevel({ level })), { setId: 'w4-world', link: true }).set;
+    editSet?.(set);
     const pack = PACK();
     const lib = { ...pack, entries: pack.entries.slice(0, 2) };
     const parts = [
@@ -336,5 +344,109 @@ describe('the atlas cache with maze versions (cc-23 #4)', () => {
         expect(Object.keys(hookCtxFor(newest.rules, '1', cache).atlases ?? {})).toEqual([newest.atlas.atlas_id]);
         // ⛓ a maze atlas is ~3 KB of JSON against the header's ~120 KB note
         expect(JSON.stringify(newest.atlas).length).toBeLessThan(10_000);
+    });
+});
+
+/**
+ * ⛓ THE WORLD ARM'S ALL-MAZE rules.json (lab-maze-world-door-stamp). The page (`mazeLabView.downloadAllMazeRules`)
+ * hands `worldAllMazeRulesJson` the maze lab's door, so the all-maze rules name `maze-lab-<8 hex>` like every other
+ * door. These rows build the same call in node; the PAGE's call site is `check-maze-lab`'s claim.
+ */
+describe('the all-maze rules.json names the maze lab\'s atlas', () => {
+    /** ⛓ The page's `allMazeProjection()`, over a W4 record (the maze part's grid; the Seedling part's own deps). */
+    const allMazeProjectionOf = (record) => {
+        const seedDeps = seedlingMazeProjectionDeps({
+            mapDoc: { levels: roomsOfSet(record.parts.seed, parseOelLevel) }, gameConfig: {},
+        });
+        return {
+            ...MAZE_CONDITION_DEPS,
+            ...seedDeps,
+            gridFor: (region) => {
+                if (partOfRegion(region.region_id) !== 'mz') return seedDeps.gridFor(region);
+                const entry = record.parts.mz.entries[region.map_ref];
+                return entry ? mazeGridFor(entry.payload) : null;
+            },
+        };
+    };
+    /** `door`: true → the maze lab's door (the page since this slice), false → the raw compile (before it). */
+    const allMaze = (record, { door = true } = {}) => {
+        const arm = armOf(record, CTX);
+        const d = mazeLabAtlasDoor({ compileRegionAtlas, stampAtlasIdentity, recordOf: () => record });
+        const out = worldAllMazeRulesJson(arm.session, arm.deps, {
+            parts: arm.parts,
+            compileRegionAtlas: door ? d.compileRegionAtlas : compileRegionAtlas,
+            mazeProjection: allMazeProjectionOf(record),
+            gameName: 'W4 (all-maze)',
+        });
+        return { ...out, id: out.rules.region_atlas['1'].atlas_id, door: d, arm };
+    };
+    const bytesOf = (rules) => stringifyRulesJson(rules, { indent: 2 });
+    const md5 = (text) => createHash('md5').update(text).digest('hex');
+    /** ⛓ One floor tile of the Seedling part's room 0 made solid. */
+    const solidOneSeedTile = (set) => {
+        const tiles = set.rooms[0].source.record.layers.find((l) => l.name === 'tiles').tiles;
+        const t = tiles.find(([x, y]) => x === 2 && y === 2);
+        t[2] = 48;
+    };
+    const ID = new RegExp(`^${MAZE_LAB_ATLAS_BASE}-[0-9a-f]{8}$`);
+    const STAMP_WARNING = 'provenance.content_hash missing — stamp with --restamp';
+
+    it('names `maze-lab-<8 hex>`, not the world\'s id', () => {
+        const out = allMaze(w4Record());
+        expect(out.id).toMatch(ID);
+        expect(allMaze(w4Record(), { door: false }).id).toBe('world-of-seed+mz');
+    });
+    it('the same world twice → the same id', () => {
+        expect(allMaze(w4Record()).id).toBe(allMaze(w4Record()).id);
+    });
+    it('one tile changed in EITHER part → a different id', () => {
+        const base = allMaze(w4Record()).id;
+        expect(allMaze(w4Record({ edit: openOneWall })).id).not.toBe(base);
+        expect(allMaze(w4Record({ editSet: solidOneSeedTile })).id).not.toBe(base);
+    });
+    it('beside the flash-default door: the same rooms fingerprint, a different atlas (the projection strips `substrate`)', () => {
+        const record = w4Record();
+        const all = allMaze(record);
+        const flash = all.arm.bindings.adapterFns.rulesJsonOf(all.arm.session, all.arm.deps,
+            { compileRegionAtlas: all.door.compileRegionAtlas });
+        const allAtlas = all.door.atlasAtDoor(all.atlas, all.rules);
+        const flashAtlas = all.door.atlasAtDoor(flash.atlas, flash.rules);
+        expect(allAtlas.tile_space.map_source).toMatch(new RegExp(`^${MAZE_LAB_ROOMS_SOURCE}-[0-9a-f]{8}$`));
+        expect(allAtlas.tile_space.map_source).toBe(flashAtlas.tile_space.map_source);
+        expect(flash.rules.region_atlas['1'].atlas_id).toMatch(ID);
+        expect(all.id).not.toBe(flash.rules.region_atlas['1'].atlas_id);
+    });
+    it('differs from the raw compile ONLY in identity fields (design-10 condition 5)', () => {
+        const stamped = allMaze(w4Record());
+        const raw = allMaze(w4Record(), { door: false });
+        // ⛓ the rules: masked `region_atlas.*.atlas_id` only, then byte-equal
+        const maskRules = (rules) => {
+            const copy = structuredClone(rules);
+            for (const slot of Object.values(copy.region_atlas)) slot.atlas_id = '<masked>';
+            return bytesOf(copy);
+        };
+        expect(bytesOf(stamped.rules)).not.toBe(bytesOf(raw.rules));
+        expect(maskRules(stamped.rules)).toBe(maskRules(raw.rules));
+        // ⛓ the report: the stamp's own warning, by exact string, once in raw and never in stamped; the rest in order
+        const count = (rep) => rep.atlas_warnings.filter((w) => w === STAMP_WARNING).length;
+        expect(count(raw.report)).toBe(1);
+        expect(count(stamped.report)).toBe(0);
+        const maskReport = (rep) => {
+            const copy = structuredClone(rep);
+            copy.atlas_id = '<masked>';
+            if (copy.provenance?.content_hash !== undefined) copy.provenance.content_hash = '<masked>';
+            copy.atlas_warnings = copy.atlas_warnings.filter((w) => w !== STAMP_WARNING);
+            return copy;
+        };
+        expect(maskReport(stamped.report)).toEqual(maskReport(raw.report));
+        expect(maskReport(stamped.report).atlas_warnings).toEqual(maskReport(raw.report).atlas_warnings);
+    });
+    it('the raw-compile paths are byte-equal to before (design-10 condition 4: measured at origin/main 06ff24b174)', () => {
+        const raw = allMaze(w4Record(), { door: false });
+        expect(raw.id).toBe('world-of-seed+mz');
+        expect(md5(bytesOf(raw.rules))).toBe('0998442f42fce86302328167daaab1ab');
+        const flash = raw.arm.bindings.adapterFns.rulesJsonOf(raw.arm.session, raw.arm.deps, { compileRegionAtlas });
+        expect(flash.rules.region_atlas['1'].atlas_id).toBe('world-of-seed+mz');
+        expect(md5(bytesOf(flash.rules))).toBe('0c504956b0d5272d4c7fd5fe80b7bc8c');
     });
 });
