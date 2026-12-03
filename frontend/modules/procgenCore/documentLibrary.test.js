@@ -825,6 +825,8 @@ describe('documentLibrary — source pins', () => {
         };
         walk(FRONTEND);
         expect(users.sort()).toEqual([
+            // B7: the Flash panel's "Play it" rows (the lab's writer over the memory backend)
+            'modules/flashPanel/flashPanelEditPlayIt.test.js',
             // B5: the Flash panel's library-fill rows (over the memory backend)
             'modules/flashPanel/seedlingLibraryFill.test.js',
             // B4: the maze lab's writer rows (over the memory backend; the writer is B3's, with the maze profile)
@@ -834,6 +836,8 @@ describe('documentLibrary — source pins', () => {
             'modules/procgenCore/documentLibrary.test.js',
             'modules/procgenCore/documentLibraryIdb.js',
             'modules/procgenCore/documentLibraryMemory.js',
+            // B7: the close-version chooser's rows (over the memory backend; the chooser itself is pure)
+            'modules/procgenCore/labCloseVersion.test.js',
             // B5: the app's door (the Flash panel's front fill + game holds), by a document-relative dynamic import
             'modules/procgenCore/levelSetLibrary.js',
             'modules/procgenCore/levelSetLibrary.test.js',

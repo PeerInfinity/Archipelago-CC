@@ -231,3 +231,52 @@ describe('B6: the list\'s own answers are named', () => {
         expect(f.section.state()).toMatchObject({ status: 'failed', line: 'Lab sets could not be read — Error: boom.' });
     });
 });
+
+describe('B7: loadEntry — the Flash panel\'s "Play it" loads ONE version by its entry id, through the same Load', () => {
+    it('loads THAT entry (v1), not the lineage\'s newest (v2), through the same intake', async () => {
+        const f = fixture();
+        const v1 = await saveVersion(f.lib);
+        const edited = stampIdentity({ ...structuredClone(VANILLA_SET), name: 'edited' }, { idKey: 'set_id', defaultBase: 'seedling-vanilla' });
+        await saveVersion(f.lib, { lineageId: v1.lineage_id, parent: v1.entry_id, members: versionMembers(edited) });
+        const out = await f.section.loadEntry({ lineage_id: v1.lineage_id, entry_id: v1.entry_id });
+        expect(out).toMatchObject({ ok: true, entry_id: v1.entry_id, name: 'Demo set v1' });
+        expect(f.intakes.map((i) => i.sourceName)).toEqual(['Demo set v1']);
+        expect(levelSetCache.refs().map((r) => r.set_id)).toEqual([VANILLA_SET.set_id]);
+        expect(f.section.state().lastLoad).toMatchObject({ ok: true, entry_id: v1.entry_id });
+    });
+    it('an entry the library does not hold: NOT loaded, by name, and nothing goes to the intake', async () => {
+        const f = fixture();
+        const v1 = await saveVersion(f.lib);
+        const out = await f.section.loadEntry({ lineage_id: v1.lineage_id, entry_id: 'no-such-entry' });
+        expect(out.ok).toBe(false);
+        expect(out.refusals).toEqual([`the version no-such-entry of lab set ${v1.lineage_id} is not in the library`]);
+        expect(f.intakes).toEqual([]);
+    });
+    it('no library (absent): the list\'s own sentence, nothing loaded', async () => {
+        const f = fixture();
+        f.front.open = async () => ({ status: 'absent', why: 'nothing is saved in this browser\'s library (x)' });
+        const out = await f.section.loadEntry({ lineage_id: 'l', entry_id: 'e' });
+        expect(out).toMatchObject({ ok: false, refusals: ['No lab sets saved yet — nothing is saved in this browser\'s library (x).'] });
+        expect(f.intakes).toEqual([]);
+    });
+});
+
+describe('B7: presets.loadLabVersion — the public function', () => {
+    it('with no Presets panel mounted: a named refusal, not a throw', async () => {
+        const { loadLabVersion, NO_PRESETS_PANEL } = await import('./presetUI.js');
+        await expect(loadLabVersion({ lineage_id: 'l', entry_id: 'e' }, { ui: null })).resolves
+            .toEqual({ ok: false, why: NO_PRESETS_PANEL, name: null });
+    });
+    it('answers {ok, why, name} from the live panel\'s section Load', async () => {
+        const { loadLabVersion } = await import('./presetUI.js');
+        const f = fixture();
+        const v1 = await saveVersion(f.lib);
+        const ui = { loadLabVersion: (ref) => f.section.loadEntry(ref) };
+        await expect(loadLabVersion({ lineage_id: v1.lineage_id, entry_id: v1.entry_id }, { ui })).resolves
+            .toEqual({ ok: true, why: null, name: 'Demo set v1' });
+        await expect(loadLabVersion({ lineage_id: v1.lineage_id, entry_id: 'gone' }, { ui })).resolves
+            .toEqual({ ok: false, why: `the version gone of lab set ${v1.lineage_id} is not in the library`, name: null });
+        const thrower = { loadLabVersion: async () => { throw new Error('boom'); } };
+        await expect(loadLabVersion({}, { ui: thrower })).resolves.toEqual({ ok: false, why: 'boom', name: null });
+    });
+});

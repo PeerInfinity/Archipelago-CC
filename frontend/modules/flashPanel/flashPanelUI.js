@@ -235,6 +235,20 @@ const libraryFront = () => (levelSetLibraryFront ??= createLibraryFront());
 const openLevelSetLibrary = () => libraryFront().open();
 const holderOfLevelSets = () => (levelSetHolder ??= createLevelSetHolder({ cache: levelSetCache, front: libraryFront() }));
 
+/**
+ * ⛓ B7 — the two modules "Play it" needs, fetched RAW at the first Edit ▸ close (on either boot; a page that never
+ * closes a room fetches nothing new): the pure chooser + sentences, and the lab's ONE stamp (`stampedSetOf`).
+ * ⛔ `document.baseURI`, not `import.meta.url` (in the bundled build this module IS `dist/bundle.js`).
+ */
+const rawModule = (rel) => import(/* @vite-ignore */ new URL(rel, document.baseURI).href);
+const playItModules = async () => {
+  const [closeVersion, setAdapter] = await Promise.all([
+    rawModule('./modules/procgenCore/labCloseVersion.js'),
+    rawModule('./modules/seedlingDemo/seedlingSetAdapter.js'),
+  ]);
+  return { closeVersion, stampedSetOf: setAdapter.stampedSetOf };
+};
+
 export class FlashPanelUI {
   constructor(container, componentState) {
     this.container = container;
@@ -1137,6 +1151,7 @@ export class FlashPanelUI {
           <button class="flash-panel-configure" style="${BUTTON_CSS}">Configure Bridge</button>
           <button class="flash-panel-restart" style="${BUTTON_CSS}display:none;" title="Return to the start region (the Menu panel's Restart)">Restart</button>
           <button class="flash-panel-edit-room" style="${BUTTON_CSS}display:none;" title="S4: open the room the game is in back in the Seedling lab (a held set's own rooms)">Edit ▸</button>
+          <span class="flash-panel-edit-play-it" style="display:none;font-size:12px;"><span class="flash-panel-edit-play-it-text"></span> <button class="flash-panel-edit-play-it-button" style="${BUTTON_CSS}display:none;" title="B7: load the version the lab saved when you closed the room (the Presets panel's Lab sets Load)">Play it</button></span>
         </div>
         <div class="flash-panel-teleport" style="margin-top: 6px; font-size: 12px; display: none;">
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px;">
@@ -1224,6 +1239,10 @@ export class FlashPanelUI {
     this.restartButton.addEventListener('click', () => this._toolsRestart());
     this.editRoomButton = this.rootElement.querySelector('.flash-panel-edit-room');
     this.editRoomButton.addEventListener('click', () => { void this._editHeldSetRoom(); });
+    this.playItLine = this.rootElement.querySelector('.flash-panel-edit-play-it');
+    this.playItText = this.rootElement.querySelector('.flash-panel-edit-play-it-text');
+    this.playItButton = this.rootElement.querySelector('.flash-panel-edit-play-it-button');
+    this.playItButton.addEventListener('click', () => { void this._playEditedVersion(); });
     this.rootElement.querySelector('.flash-panel-tp-go')
       .addEventListener('click', () => this._manualTeleport());
     this.rootElement.querySelector('.flash-panel-tp-region-go')
@@ -2780,6 +2799,9 @@ export class FlashPanelUI {
     }
     this._heldSetEdit = ref ? { set_id: ref.set_id, content_hash: ref.content_hash } : null;
     if (!ref) { this._heldSetEditHandle?.close?.(); this._heldSetEditHandle = null; }
+    // ⛓ B7 — an offer (or its look-up) belongs to the game it was made for: another set, or none, ends it
+    const offered = this._playIt?.ref;
+    if (!ref || (offered && (offered.set_id !== ref.set_id || offered.content_hash !== ref.content_hash))) this._cancelPlayIt();
     if (this.editRoomButton) this.editRoomButton.style.display = this._heldSetEdit ? '' : 'none';
   }
 
@@ -2821,18 +2843,184 @@ export class FlashPanelUI {
         + `${got.set.rooms.length} rooms)`);
     }
     this._heldSetEditHandle?.close?.();
+    this._cancelPlayIt();
+    // ⛓ B7 — the lab files the close as a library version AFTER it announces it; the offer names the version saved
+    // since THIS hand-over, by the edited set's content (`_offerEditedVersion`). ⛔ It never loads anything itself.
+    const since = Date.now();
     const handle = await open('flash_seedling', {
       room,
       record: structuredClone(got.set),
-      onSave: () => {
-        this._panelLog(`Edit ▸ the lab closed room ${room} of ${ref.set_id}. Its edits stay in the lab: download the `
-          + 'set\'s bundle there and load it here to play them (these rules describe the set as it was).');
-      },
+      onSave: (record) => this._offerEditedVersion({ record, room, ref, loadKey, since }),
     });
     this._heldSetEditHandle = handle ?? null;
     if (handle && handle.ok === false) return say(false, handle.why ?? 'the lab door refused');
     return say(true, `room ${room} of ${ref.set_id} (content hash ${ref.content_hash}) handed to the Seedling lab`,
       { room, set_id: ref.set_id });
+  }
+
+  /** ⛓ B7 — the modules "Play it" needs (a test's bare panel hands its own). */
+  _playItModules() { return playItModules(); }
+
+  /** ⛓ B7 — the Presets panel's Load for one lab-set version (`presets.loadLabVersion`), or null when absent. */
+  _playItLoader() { return centralRegistry.getPublicFunction('presets', 'loadLabVersion'); }
+
+  /** ⛓ B7 — the offer line beside Edit ▸: its text, and the Play it button only with an offer. */
+  _showPlayIt(text, { button = false, disabled = false } = {}) {
+    if (this.playItLine) this.playItLine.style.display = text ? '' : 'none';
+    if (this.playItText) this.playItText.textContent = text ?? '';
+    if (this.playItButton) {
+      this.playItButton.style.display = button ? '' : 'none';
+      this.playItButton.disabled = !!disabled;
+    }
+  }
+
+  /** ⛓ B7 — end the offer and its look-up (ONE chain per Edit ▸; a new Edit ▸, another set, a teardown). */
+  _cancelPlayIt() {
+    const p = this._playIt;
+    this._playIt = null;
+    if (p) {
+      if (p.timer !== null) p.timers.clearTimeout(p.timer);
+      p.timer = null;
+      p.wake?.();
+    }
+    this._showPlayIt(null);
+  }
+
+  /**
+   * ⛓⛓ B7 — **THE OFFER: "saved as version N — Play it"** (⚖ Robert 2026-12-02 "Just the 'Play it' button").
+   *
+   * Called by Edit ▸'s `onSave(record)` when the lab closes the room. The lab's writer files that close as a
+   * numbered library version a moment LATER (in its worker), so the version is found BY CONTENT: the edited set's
+   * hash through the lab's own stamp (`stampedSetOf`), then `closeVersionOf` over the library — a `room-close`
+   * version saved since the hand-over whose set member has that hash. A bounded look-up (`CLOSE_LOOKUP_DELAYS_MS`,
+   * ~16 s, one timer chain), never a listener. Each way it can fail is SAID, with no button: the library unavailable,
+   * a won't-play draft, nothing found yet, or another load replaced this game (judged by value + `_apLoadKey`, as
+   * `_editHeldSetRoom` judges it).
+   * ⛔ IT NEVER LOADS ANYTHING: the only load is the press (`_playEditedVersion`).
+   * @returns {Promise<{status: string}>}
+   */
+  async _offerEditedVersion({ record, room, ref, loadKey, since }) {
+    this._cancelPlayIt();
+    const timers = this._playItTimers ?? globalThis;
+    const p = { ref, loadKey, timers, timer: null, wake: null, found: null, loading: false };
+    this._playIt = p;
+    const live = () => this._playIt === p;
+    const stale = () => {
+      const now = this._heldSetEdit;
+      return !now || now.set_id !== ref.set_id || now.content_hash !== ref.content_hash || this._apLoadKey !== loadKey;
+    };
+    let mods;
+    try {
+      mods = await this._playItModules();
+    } catch (e) {
+      const line = `Edit ▸ the lab closed room ${room} of ${ref.set_id}: NOT offered — the Play it modules did not load (${e?.message ?? e}).`;
+      if (live()) { this._panelLog(line, 'warn'); this._showPlayIt(line); }
+      return { status: 'failed', line };
+    }
+    const { PLAY_IT, CLOSE_LOOKUP_DELAYS_MS, closeLookupSeconds, closeVersionOf } = mods.closeVersion;
+    const head = PLAY_IT.head(room, ref.set_id);
+    const end = (status, line) => {
+      if (live()) { this._panelLog(line, 'warn'); this._showPlayIt(line); }
+      return { status, line };
+    };
+    if (!live()) return { status: 'cancelled' };
+    if (stale()) return end('stale', PLAY_IT.stale(head));
+    let setHash = null;
+    try {
+      const t0 = performance.now();
+      setHash = mods.stampedSetOf(record)?.provenance?.content_hash ?? null;
+      p.hashMs = performance.now() - t0;
+    } catch (e) {
+      setHash = null;
+      p.hashWhy = e?.message ?? String(e);
+    }
+    if (!setHash) return end('no-hash', `${head}: NOT offered — the edited set could not be fingerprinted (${p.hashWhy ?? 'no content hash'}).`);
+    p.setHash = setHash;
+    const looking = PLAY_IT.looking(head);
+    this._panelLog(looking);
+    this._showPlayIt(looking);
+    const delays = this._playItDelays ?? CLOSE_LOOKUP_DELAYS_MS;
+    for (const ms of delays) {
+      await new Promise((resolve) => {
+        p.wake = resolve;
+        p.timer = timers.setTimeout(() => { p.timer = null; resolve(); }, ms);
+      });
+      if (!live()) return { status: 'cancelled' };
+      if (stale()) return end('stale', PLAY_IT.stale(head));
+      let answer;
+      try {
+        answer = await this._readCloseVersion(closeVersionOf, { setHash, since });
+      } catch (e) {
+        answer = { status: 'unavailable', why: `${e?.name ?? 'Error'}: ${e?.message ?? e}` };
+      }
+      if (!live()) return { status: 'cancelled' };
+      if (stale()) return end('stale', PLAY_IT.stale(head));
+      if (answer.status === 'version') {
+        p.found = answer;
+        this._panelLog(PLAY_IT.offerLog(head, answer));
+        this._showPlayIt(PLAY_IT.offer(head, answer), { button: true });
+        return { status: 'offered', found: answer };
+      }
+      if (answer.status === 'wont-play') return end('wont-play', PLAY_IT.wontPlay(head, answer.why));
+      if (answer.status === 'unavailable') return end('unavailable', PLAY_IT.unavailable(head, answer.why));
+      // 'none' / 'absent': not filed yet — look again
+    }
+    return end('not-found', PLAY_IT.notFound(head, closeLookupSeconds(delays)));
+  }
+
+  /** ⛓ B7 — one read of the library for the close's version (the page's B5 connection, shared; not closed here). */
+  async _readCloseVersion(closeVersionOf, close) {
+    const lib = await this._levelSetLibrary();
+    if (typeof lib?.inventory !== 'function') {
+      return lib?.status === 'absent' ? { status: 'none' } : { status: 'unavailable', why: lib?.why ?? `the library answered ${lib?.status ?? 'nothing'}` };
+    }
+    const inv = await lib.inventory();
+    if (inv?.status !== 'ok') return { status: 'unavailable', why: inv?.why ?? `inventory answered ${inv?.status ?? 'nothing'}` };
+    const entries = new Map();
+    for (const l of inv.lineages ?? []) {
+      const got = await lib.entriesOf(l.lineage_id);
+      if (got?.status !== 'ok') return { status: 'unavailable', why: got?.why ?? `entriesOf answered ${got?.status ?? 'nothing'}` };
+      entries.set(l.lineage_id, got.entries);
+    }
+    return closeVersionOf(inv.lineages ?? [], entries, close);
+  }
+
+  /**
+   * ⛓⛓ B7 — **THE PRESS: "Play it"** loads the offered version through the Presets panel's Lab sets Load
+   * (`presets.loadLabVersion` → `labSetsSection.loadEntry` → its `load` → `intakeLibraryVersion`), BY ITS ENTRY ID.
+   * The game then restarts on those rules because the press loaded them, exactly as the list's Load does.
+   * @returns {Promise<{ok: boolean, why: string|null}>}
+   */
+  async _playEditedVersion() {
+    const p = this._playIt;
+    if (!p?.found) return { ok: false, why: 'no version is offered' };
+    if (p.loading) return { ok: false, why: 'already loading' };
+    const { PLAY_IT } = await this._playItModules().then((m) => m.closeVersion);
+    const say = (ok, why, line) => {
+      this._panelLog(`Play it: ${line}`, ok ? undefined : 'warn');
+      if (this._playIt === p) this._showPlayIt(line, { button: !ok, disabled: false });
+      return { ok, why };
+    };
+    const now = this._heldSetEdit;
+    if (!now || now.set_id !== p.ref.set_id || now.content_hash !== p.ref.content_hash || this._apLoadKey !== p.loadKey) {
+      return say(false, PLAY_IT.pressStale, PLAY_IT.notLoaded(PLAY_IT.pressStale));
+    }
+    const load = this._playItLoader();
+    if (typeof load !== 'function') {
+      const why = 'the Presets module is not loaded, so the version cannot be loaded';
+      return say(false, why, PLAY_IT.notLoaded(why));
+    }
+    p.loading = true;
+    this._showPlayIt(PLAY_IT.loading(p.found), { button: true, disabled: true });
+    let r;
+    try {
+      r = await load({ lineage_id: p.found.lineage_id, entry_id: p.found.entry_id });
+    } catch (e) {
+      r = { ok: false, why: e?.message ?? String(e) };
+    }
+    p.loading = false;
+    if (r?.ok) return say(true, null, PLAY_IT.loaded(r.name ?? `version ${p.found.seq} of "${p.found.label}"`));
+    return say(false, r?.why ?? 'nothing was loaded', PLAY_IT.notLoaded(r?.why ?? 'nothing was loaded'));
   }
 
   /**
@@ -3247,6 +3435,7 @@ export class FlashPanelUI {
 
   destroy() {
     log('info', '[FlashPanelUI] Destroying');
+    this._cancelPlayIt();
     this._initEpoch = (this._initEpoch ?? 0) + 1;
     this._unbindJsSave();
     this._disposeWasmSave();
