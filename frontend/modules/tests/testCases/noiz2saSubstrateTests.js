@@ -362,7 +362,7 @@ async function noiz2saRefusedClearResent(testController) {
  * 0, strategy Even): a Bot block on the 1:1 region hands its regionMove to the walkTo solver, the page's humanlike bot
  * (the worker) plays the move run at tracks 0/0/0/0/0 and clears it, and the page leaves by the queued exit (N4c: the
  * move's clear checks nothing). Measured headless (the game repo's runSegment, tracks 0 = the beginner, bot seed 1): deathless, 1002
- * frames, score 17330. The first run plays at 1×, the second at 2× (the bot-speed setting); both play the same
+ * frames, score 17330. The first run plays at 2×, the second at 4× (the bot-speed setting; 1× and 2× until test audit a9); both play the same
  * frames (the budget is counted, not wall-clock), and both cost the same mana — floor(16.032) game seconds × the
  * region's rate (the drain is charged per GAME second). After each, the tracks rose (N5: the points of the 16 mana the
  * visit spent, at the unpriced preset's pace of one per mana, spent Even: 2/2/1/1/1).
@@ -464,7 +464,11 @@ async function noiz2saBotBlockTrains(testController) {
 
     try {
         const runs = [];
-        for (const speed of [1, 2]) {
+        // ⚖ Test audit a9 (Robert 2026-12-03, "noiz2sa speeds"): the two speeds are 2× and 4×, not 1× and 2×. The
+        // claims below need only two DIFFERENT speeds (same mana, less wall clock at the faster); the 1× visit alone
+        // was 16 s. noiz2sa-assist-key stays at 1× as the bot's real-time coverage.
+        const SPEEDS = [2, 4];
+        for (const speed of SPEEDS) {
             const r = await botVisit(speed);
             if (!r) return testController.getOverallResult();
             runs.push(r);
@@ -485,9 +489,10 @@ async function noiz2saBotBlockTrains(testController) {
             testController.assertEqual(`[${speed}×] the tracks rose afterwards (Even: 16 points → 2/2/1/1/1)`,
                 JSON.stringify({ seeing: 2, thinking: 2, hands: 1, focus: 1, panic: 1 }), JSON.stringify(r.tracksAfter));
         }
-        testController.assertEqual('2× cost the same mana as 1× for the same clear', runs[0].spent, runs[1].spent);
-        testController.log(`wall clock: ${runs[0].wallSeconds.toFixed(1)} s at 1×, ${runs[1].wallSeconds.toFixed(1)} s at 2×`);
-        testController.assertEqual('2× took less wall clock than 1×', true, runs[1].wallSeconds < runs[0].wallSeconds);
+        const [slow, fast] = SPEEDS;
+        testController.assertEqual(`${fast}× cost the same mana as ${slow}× for the same clear`, runs[0].spent, runs[1].spent);
+        testController.log(`wall clock: ${runs[0].wallSeconds.toFixed(1)} s at ${slow}×, ${runs[1].wallSeconds.toFixed(1)} s at ${fast}×`);
+        testController.assertEqual(`${fast}× took less wall clock than ${slow}×`, true, runs[1].wallSeconds < runs[0].wallSeconds);
 
         // ── retries: at tracks 20 (headless runSegment: hit at 939, 259 and 742 frames, cleared in 1002; the attempts'
         // scores 14730, 3210, 11700, 15000) — each attempt with its own bot seed, at 4× ──
@@ -954,13 +959,17 @@ async function assistedRecordVisit(testController, mod, gs, label) {
 
 /**
  * N4b (c) — ⚖ a new bot seed per visit, recorded. Two Record visits on fresh loads, each played to a clear by the bot
- * (the B key, tracks 0 By hand, 4×): each visit drew its own seed, and each Record summary carries it
+ * (the B key, tracks CHECK_TRACKS By hand, 4×; tracks 0 until test audit a11): each visit drew its own seed, and each Record summary carries it
  * (`playStats.botSeed`). A third visit pinned to the FIRST visit's recorded seed plays it exactly again: the same game
  * seconds and the same score.
  */
 async function noiz2saBotSeedPerVisit(testController) {
     return withTrainer(testController, async (mod, service, gs) => {
-        handTrainer(service, 4);
+        // ⚖ Test audit a11 (Robert 2026-12-03, "noiz2sa speeds"): the bot plays at the check rows' tracks
+        // (CHECK_TRACKS), not tracks 0. The seeds stay UNPINNED (that is the claim), and at tracks 0 the beginner
+        // sometimes died on a drawn seed, each death replaying the region (14–35 s across 5 nightlies). Nothing here
+        // reads the tracks: the claims are a fresh seed per visit, carried in the summary, and its exact replay.
+        handTrainer(service, 4, CHECK_TRACKS);
         mod.pinBotSeed(null);
         const v1 = await assistedRecordVisit(testController, mod, gs, 'visit 1');
         if (!v1) return;
@@ -1404,7 +1413,7 @@ registerTest({
 registerTest({
     id: 'noiz2sa-bot-seed-per-visit',
     name: 'Noiz2sa N4b: each visit draws its own bot seed, a Record summary carries it, and the recorded seed replays',
-    description: 'Three Record visits on fresh loads, each played to a clear by the bot (B, tracks 0 By hand, 4×). '
+    description: 'Three Record visits on fresh loads, each played to a clear by the bot (B, tracks 100 By hand, 4×). '
         + 'Visits 1 and 2 drew different seeds, each in its summary\'s playStats.botSeed; visit 3, pinned to visit 1\'s '
         + 'recorded seed, plays visit 1 exactly (game seconds, score, bot frames).',
     testFunction: restoresSavedQueues(noiz2saBotSeedPerVisit),
@@ -1426,12 +1435,12 @@ registerTest({
 
 registerTest({
     id: 'noiz2sa-bot-block-trains',
-    name: 'Noiz2sa: a Bot block clears a region at the current tracks, the tracks rise, and 2× costs what 1× costs',
+    name: 'Noiz2sa: a Bot block clears a region at the current tracks, the tracks rise, and 4× costs what 2× costs',
     description: 'Twice on a fresh load of noiz2sa_substrate_test and a fresh trainer (tracks 0, Even): a Bot block on '
         + '1:1 hands its exit to the page\'s humanlike bot (worker), which clears the region deathless in 1002 frames '
         + '(score 17330, as headless runSegment at tracks 0) and leaves; the clear is checked, the visit costs '
-        + 'floor(16.032) game seconds × the rate, the bot earns the visit\'s points and the tracks rise. Once at 1×, '
-        + 'once at 2× (the bot-speed setting): the same frames and the same mana. Then at tracks 20 and 4×: three '
+        + 'floor(16.032) game seconds × the rate, the bot earns the visit\'s points and the tracks rise. Once at 2×, '
+        + 'once at 4× (the bot-speed setting): the same frames and the same mana. Then at tracks 20 and 4×: three '
         + 'hits and a clear on attempt 4 (as headless), and with a retry cap of 2 the bot gives up and the region waits.',
     testFunction: restoresSavedQueues(noiz2saBotBlockTrains),
     category: 'noiz2saSubstrate',
