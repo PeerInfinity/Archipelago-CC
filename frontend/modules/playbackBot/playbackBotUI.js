@@ -2164,8 +2164,10 @@ export class PlaybackBotUI {
         // manual walkTos (intercept, manual input, cross-region
         // routing) need the same kick so the controller actually
         // executes the plan instead of sitting on a target with a
-        // stopped clock.
-        this._dispatch('play', [this._rate]);
+        // stopped clock. Under Instant the kick is 'instant', as in the
+        // discovery path: every leg stays instant, not only the first
+        // ('play' would also clear a Seedling controller's `_instant`).
+        this._dispatch(this._instantMode ? 'instant' : 'play', this._instantMode ? [] : [this._rate]);
     }
 
     /**

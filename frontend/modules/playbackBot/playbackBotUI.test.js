@@ -2538,3 +2538,80 @@ describe('PlaybackBotUI — connected checks land on the server echo (sdc-bot-co
         expect(bot.getLog()).toEqual([]);
     });
 });
+
+describe('PlaybackBotUI — Instant keeps every leg instant', () => {
+    // A controller with the Seedling controller's clock flag: play() clears `_instant`, instant() sets it
+    // (seedlingPlaybackController.js play/instant).
+    function makeInstantFlagController() {
+        const c = makeFakeController();
+        c._instant = false;
+        const play = c.play;
+        const instant = c.instant;
+        c.play = (...args) => { c._instant = false; play(...args); };
+        c.instant = (...args) => { c._instant = true; instant(...args); };
+        return c;
+    }
+
+    function makeThreeLegBot(controller) {
+        const bot = new PlaybackBotUI({
+            getSphereData: () => [
+                { sphereIndex: 0, fractionalIndex: 1, locations: ['Loc A'] },
+                { sphereIndex: 0, fractionalIndex: 2, locations: ['Loc B'] },
+                { sphereIndex: 1, fractionalIndex: 0, locations: ['Loc C'] },
+            ],
+            getStaticData: () => ({
+                regions: new Map([['region_a', { locations: [{ name: 'Loc A' }, { name: 'Loc B' }, { name: 'Loc C' }] }]]),
+            }),
+            getActiveController: () => controller,
+        });
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        return bot;
+    }
+
+    // The clock command each leg's walkTo was followed by (the leg's kick).
+    function kicksAfterWalkTos(controller) {
+        const kicks = [];
+        controller.calls.forEach((call, i) => {
+            if (call.method !== 'walkTo') return;
+            const next = controller.calls.slice(i + 1).find((c) => c.method === 'play' || c.method === 'instant');
+            kicks.push(next ? { method: next.method, args: next.args } : null);
+        });
+        return kicks;
+    }
+
+    it('with Instant on, legs 2..n are kicked with instant and the controller stays instant', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        await bot.instant();
+        expect(controller._instant).toBe(true);
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(controller.calls.filter((c) => c.method === 'walkTo')).toHaveLength(2));
+        expect(controller._instant).toBe(true);
+        bot.onLocationCheck({ locationName: 'Loc B' });
+        await vi.waitFor(() => expect(controller.calls.filter((c) => c.method === 'walkTo')).toHaveLength(3));
+        expect(controller._instant).toBe(true);
+        expect(controller.calls.some((c) => c.method === 'play')).toBe(false);
+        expect(kicksAfterWalkTos(controller)).toEqual([
+            { method: 'instant', args: [] },
+            { method: 'instant', args: [] },
+            { method: 'instant', args: [] },
+        ]);
+    });
+
+    it('with Instant off, every leg is kicked with play at the rate (unchanged)', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        await bot.play(7);
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(controller.calls.filter((c) => c.method === 'walkTo')).toHaveLength(2));
+        bot.onLocationCheck({ locationName: 'Loc B' });
+        await vi.waitFor(() => expect(controller.calls.filter((c) => c.method === 'walkTo')).toHaveLength(3));
+        expect(controller._instant).toBe(false);
+        expect(controller.calls.some((c) => c.method === 'instant')).toBe(false);
+        expect(kicksAfterWalkTos(controller)).toEqual([
+            { method: 'play', args: [7] },
+            { method: 'play', args: [7] },
+            { method: 'play', args: [7] },
+        ]);
+    });
+});
