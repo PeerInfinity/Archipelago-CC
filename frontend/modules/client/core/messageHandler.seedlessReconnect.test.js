@@ -567,7 +567,9 @@ describe('MessageHandler: a reconnect to the same SEEDLESS room (overlay)', () =
     expect(handler._seedlessRoom).toBe(null);
   });
 
-  it('MEASURE (Open, not fixed here): on a SEEDED reconnect a game check before Connected is LOST (no slot)', async () => {
+  // CHANGED PIN (sdc-seeded-gap-hold): this was the MEASURE row "on a SEEDED reconnect a game check before Connected
+  // is LOST (no slot)" — held [], nothing sent. It is now held and sent ONCE after Connected (messageHandler.seededGapHold.test.js).
+  it('on a SEEDED reconnect a game check before Connected is held, then sent ONCE after Connected', async () => {
     loadInApp(LOCAL);
     await connectTo({ info: roomInfo({ seed: ROOM.seed_name }) });
     drop();
@@ -575,10 +577,15 @@ describe('MessageHandler: a reconnect to the same SEEDLESS room (overlay)', () =
     await flush();
     expect(handler.clientSlot).toBe(null);
     await handleUserLocationCheckForClient({ locationName: 'region_2_2__loc_0', reportedByGame: true });
-    expect(handler._heldGameChecks).toEqual([]);
+    expect(handler._heldGameChecks.map((h) => [h.eventData.locationName, h.seedName, h.slotName, h.atLogin]))
+      .toEqual([['region_2_2__loc_0', ROOM.seed_name, 'Berry', true]]);
     handler.processMessage(connected());
     await flush(10);
-    expect(sent('LocationChecks')).toEqual([]);
+    const id = locations.find((l) => l.name === 'region_2_2__loc_0').id;
+    expect(sent('LocationChecks')).toEqual([{ cmd: 'LocationChecks', locations: [id] }]);
+    handler.processMessage(connected());
+    await flush(10);
+    expect(sent('LocationChecks')).toHaveLength(1);
   });
 });
 
