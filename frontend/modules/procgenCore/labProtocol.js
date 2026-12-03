@@ -133,8 +133,18 @@ export const LAB_PAYLOAD_FIELDS = Object.freeze({
  * player then refuses the set by name (slice G) exactly as it did before sets travelled.
  */
 export const LAB_OPTIONAL_PAYLOAD_FIELDS = Object.freeze({
+    /**
+     * ⛓ F3 (lab-edit-version-lineage) — `load.library` is `{lineageId, parent}`: the library version a hand-over
+     * continues (a Lab sets version the game is playing). Absent ≡ "a new entry", which is what every host sent before
+     * it, so an older host's load means exactly what it meant. It travels BESIDE `payload`, never inside the document
+     * (whose content hash is pinned). ⛔ PRESENT IS CHECKED (`assertLibraryRef`).
+     */
+    [LAB_EVENTS.load]: Object.freeze(['library']),
     [LAB_EVENTS.openInApworldEditor]: Object.freeze(['atlases', 'levelSets']),
 });
+
+/** ⛓ F3 — the keys of `load.library`, and no others (an extra one is a misspelling, as on the payload itself). */
+export const LAB_LIBRARY_REF_FIELDS = Object.freeze(['lineageId', 'parent']);
 
 /* ══════════════════════════════════════════════════════════════════════
  * THE SHARED REFUSALS
@@ -237,7 +247,31 @@ export function assertLoad(payload) {
     assertFields(LAB_EVENTS.load, payload);
     assertAddress(LAB_EVENTS.load, payload);
     assertObject(LAB_EVENTS.load, payload, 'payload', 'level payload');
+    if (Object.prototype.hasOwnProperty.call(payload, 'library')) assertLibraryRef(LAB_EVENTS.load, payload.library);
     return payload;
+}
+
+/**
+ * ⛓ F3 — `load.library`, when present: exactly `{lineageId, parent}`, two non-empty strings. ⛔ `null` is refused
+ * like a malformed ref: "no lineage" is said by leaving the field out.
+ */
+function assertLibraryRef(event, library) {
+    if (!library || typeof library !== 'object' || Array.isArray(library)) {
+        fail(`labProtocol: ${event}.library must be {${LAB_LIBRARY_REF_FIELDS.join(', ')}}, got `
+            + `${JSON.stringify(library)}. A load with no lineage to continue leaves the field out.`);
+    }
+    for (const key of Object.keys(library)) {
+        if (!LAB_LIBRARY_REF_FIELDS.includes(key)) {
+            fail(`labProtocol: ${event}.library carries an unexpected field "${key}" (allowed: `
+                + `[${LAB_LIBRARY_REF_FIELDS.join(', ')}]).`);
+        }
+    }
+    for (const key of LAB_LIBRARY_REF_FIELDS) {
+        if (typeof library[key] !== 'string' || library[key] === '') {
+            fail(`labProtocol: ${event}.library.${key} must be a non-empty string, got `
+                + `${JSON.stringify(library[key])}.`);
+        }
+    }
 }
 
 /** HOST → PAGE. A URL-grammar string through the page's ONE reader, no reload. */

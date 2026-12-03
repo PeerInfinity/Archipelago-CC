@@ -100,6 +100,8 @@ export const TEST_CASE_FILES = [
   './testCases/labMazeLibraryTests.js',
   // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.
   './testCases/labEditPlayItTests.js',
+  // ⛓ F3 lab-edit-version-lineage: Edit ▸ of a Lab sets version continues its lineage (after B7's row, before the routes row).
+  './testCases/labEditVersionLineageTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',

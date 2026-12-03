@@ -163,7 +163,9 @@ export function createLabSetsSection({ front, intakeVersion, doc = globalThis.do
                         : { ok: false, entry_id: v.entry_id, name, refusals: plan.refusals };
                     if (plan.ok) {
                         await front.close();
-                        result.put = intakeVersion({ docs: plan.docs, sourceName: name });
+                        // ⛓ F3 — the version loaded is recorded beside its rules (Edit ▸ continues its lineage in the lab)
+                        result.put = intakeVersion({ docs: plan.docs, sourceName: name,
+                            origin: { lineage_id: lineage.lineage_id, entry_id: v.entry_id } });
                     }
                 }
             } catch (e) {

@@ -280,3 +280,89 @@ describe('B7: presets.loadLabVersion — the public function', () => {
         await expect(loadLabVersion({}, { ui: thrower })).resolves.toEqual({ ok: false, why: 'boom', name: null });
     });
 });
+
+/**
+ * ⛓⛓ F3 (lab-edit-version-lineage, ⚖ Robert 2026-12-03 "Versions, then maze fix") — **WHICH LAB SETS VERSION IS
+ * PLAYING**: a Lab sets Load records `{lineage_id, entry_id}` beside the very rules object it handed over, and
+ * `labOriginOf` answers only for that object and that version's set. Any other load is another object, or (a bundle)
+ * clears the record outright. MUTANTS: the clear in `intakeBundleMembers` removed AND the identity check removed (a
+ * bundle's Edit ▸ continues the old lineage) reds the bundle row; dropping `origin` in the section reds the first two.
+ */
+describe('F3: a Lab sets Load records the version it loaded; any other load is not that version', () => {
+    const setRef = { set_id: VANILLA_SET.set_id, content_hash: '02408e1d' };
+
+    it('Load v1: the section passes the origin, and labOriginOf names v1 for THOSE rules and that set', async () => {
+        const { labOriginOf } = await import('./presetUI.js');
+        const f = fixture();
+        const v1 = await saveVersion(f.lib);
+        await f.section.refresh();
+        const row = f.section.state().rows[0];
+        await f.section.load(row, row.versions[0]);
+        expect(f.intakes[0].origin).toEqual({ lineage_id: v1.lineage_id, entry_id: v1.entry_id });
+        const rules = f.calls.displays[0].doc;
+        expect(labOriginOf({ ...setRef, rules })).toEqual({ origin: { lineage_id: v1.lineage_id, entry_id: v1.entry_id }, why: null });
+    });
+
+    it('the Play it press (loadEntry v2) records v2; v1\'s rules object no longer answers', async () => {
+        const { labOriginOf } = await import('./presetUI.js');
+        const f = fixture();
+        const v1 = await saveVersion(f.lib);
+        const edited = stampIdentity({ ...structuredClone(VANILLA_SET), name: 'edited' }, { idKey: 'set_id', defaultBase: 'seedling-vanilla' });
+        const v2 = await saveVersion(f.lib, { lineageId: v1.lineage_id, parent: v1.entry_id, members: versionMembers(edited) });
+        await f.section.loadEntry({ lineage_id: v1.lineage_id, entry_id: v1.entry_id });
+        const rulesV1 = f.calls.displays[0].doc;
+        const out = await f.section.loadEntry({ lineage_id: v1.lineage_id, entry_id: v2.entry_id });
+        expect(out.ok).toBe(true);
+        const rulesV2 = f.calls.displays[1].doc;
+        const editedRef = out.put.levelSets[0];
+        expect(editedRef.set_id).toBe(edited.set_id);
+        expect(labOriginOf({ ...editedRef, rules: rulesV2 })).toEqual({ origin: { lineage_id: v1.lineage_id, entry_id: v2.entry_id }, why: null });
+        expect(labOriginOf({ ...setRef, rules: rulesV1 })).toEqual({ origin: null, why: 'another load has replaced the Lab sets version' });
+    });
+
+    it('a preset or the original game (another rules object, the same content and the same set) is not from Lab sets', async () => {
+        const { labOriginOf } = await import('./presetUI.js');
+        const f = fixture();
+        await saveVersion(f.lib);
+        await f.section.refresh();
+        const row = f.section.state().rows[0];
+        await f.section.load(row, row.versions[0]);
+        const sameContent = structuredClone(f.calls.displays[0].doc);
+        expect(labOriginOf({ ...setRef, rules: sameContent })).toEqual({ origin: null, why: 'another load has replaced the Lab sets version' });
+        expect(labOriginOf({ ...setRef })).toMatchObject({ origin: null });
+    });
+
+    it('a bundle load clears the record, even for the Lab sets load\'s own rules object', async () => {
+        const { labOriginOf, intakeBundleMembers } = await import('./presetUI.js');
+        const f = fixture();
+        await saveVersion(f.lib);
+        await f.section.refresh();
+        const row = f.section.state().rows[0];
+        await f.section.load(row, row.versions[0]);
+        const rules = f.calls.displays[0].doc;
+        // the bundle door's intake (the zip branch's call), carrying THE SAME rules object and the same set
+        intakeBundleMembers({ eventBus: { publish() {} }, displayLoadedJsonFileDetails() {} },
+            { members: [{ kind: 'rules', name: 'rules.json', doc: rules }, { kind: 'level-set', name: 'level-set.json', doc: VANILLA_SET }],
+                sourceName: 'same.zip' });
+        expect(labOriginOf({ ...setRef, rules })).toEqual({ origin: null, why: 'the game was not loaded from Lab sets' });
+    });
+
+    it('a set that is not the version\'s set is not continued; no levelSets never throws', async () => {
+        const { labOriginOf, intakeLibraryVersion } = await import('./presetUI.js');
+        const f = fixture();
+        await saveVersion(f.lib);
+        await f.section.refresh();
+        const row = f.section.state().rows[0];
+        await f.section.load(row, row.versions[0]);
+        const rules = f.calls.displays[0].doc;
+        expect(labOriginOf({ set_id: VANILLA_SET.set_id, content_hash: 'deadbeef', rules }))
+            .toEqual({ origin: null, why: `the set being played (${VANILLA_SET.set_id}) is not that Lab sets version's set` });
+        // a rules-only version: recorded with no level sets, and asking never throws
+        const host = { eventBus: { publish() {} }, displayLoadedJsonFileDetails() {} };
+        const only = { role: 'rules', doc: structuredClone(SMALL_RULES) };
+        intakeLibraryVersion(host, { docs: [only], sourceName: 'rules only', origin: { lineage_id: 'L', entry_id: 'E' } });
+        expect(labOriginOf({ ...setRef, rules: only.doc })).toMatchObject({ origin: null });
+        expect(() => labOriginOf()).not.toThrow();
+        expect(labOriginOf()).toMatchObject({ origin: null });
+    });
+});

@@ -496,8 +496,9 @@ export class ProcgenLabPanelUI {
      * ══════════════════════════════════════════════════════════════════ */
 
     /** Load a level payload into the frame. Queued while it is not connected. */
-    load(payload) {
-        const message = { ...this._address(), payload };
+    load(payload, { library = null } = {}) {
+        // ⛓ F3 — `library` (`{lineageId, parent}`) is labProtocol's optional field, sent only when given
+        const message = { ...this._address(), payload, ...(library ? { library } : {}) };
         assertLoad(message);
         if (!this.connected) {
             this.pendingLoad = message;

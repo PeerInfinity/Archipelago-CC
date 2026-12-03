@@ -1161,6 +1161,12 @@
             "_comment": "document library B7, trimmed (⚖ Robert 2026-12-02, 'Just the Play it button'). From an EMPTY library (the row's own database, asserted absent): a lab set plays (the lab writer's v1 through the Lab sets Load); Edit ▸ room 10 in the hosted Seedling lab (the real opener, the row's database appended to its navigate); one PAINT click, CLOSE; the Flash panel offers 'saved as version 1 of … — Play it' and nothing swaps; the press plays that version (content hash, room 10's edited tiles, mounted by the JS page); the Lab sets list shows v1, saved: room-close. Lab frame back to its boot query; Flash panel closed (J4)."
         },
         {
+            "id": "seedling-js-runtime-lab-edit-version-lineage",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "F3, lab-edit-version-lineage (⚖ Robert 2026-12-03, 'Versions, then maze fix'). From an EMPTY library (the row's own database, asserted absent): a lab set's v1 plays through the Lab sets Load; the hosted lab reloaded on its boot query with the row's database; Edit ▸ room 10 names that version, and the lab confirms it in its own library and says so; one PAINT click, CLOSE; the Flash panel offers 'saved as version 2 of …' and nothing swaps; the Lab sets list shows v1 and v2 under ONE lineage; Play it plays v2 with the edited tile and the Presets module then names v2. CONTROL: v1's members as a bundle (the zip door, the same content as a library version): Edit ▸ names no lineage, the close is version 1 of a NEW lineage. Lab frame back to its boot query; Flash panel closed (J4)."
+        },
+        {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
             "enabled": true,
             "category": "Seedling JS runtime",
