@@ -963,6 +963,18 @@
           "stats": {},
           "resources": {},
           "mana": 0
+        },
+        "Solved: How was the press-room got into?": {
+          "boon_id": "Solved: How was the press-room got into?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: When was the proof taken?": {
+          "boon_id": "Solved: When was the proof taken?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
         }
       },
       "mana_per_item_default": 10,

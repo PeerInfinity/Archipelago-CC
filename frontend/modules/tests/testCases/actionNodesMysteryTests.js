@@ -49,6 +49,7 @@ import { MYSTERY_CASE_REGION, mysterySolvedNameOf } from '../../actionNodes/acti
 import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../actionNodes/fixtures/mysteryQuestionCases.js';
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
 import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
+import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
 
 
 const RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
@@ -559,6 +560,136 @@ async function pollByPage(tc) {
     });
 }
 
+// ─── 5. AN-REC-3: a typed world — the record of every loop, as the page reads it ──────────────
+
+const NOON_BELL_RULES = './presets/action_nodes_noon_bell/AP_1/AP_1_rules.json';
+const RESET_EVENTS = ['gameState:loopReset', 'loopState:loopReset'];
+const pageWindow = () => {
+    for (const frame of document.querySelectorAll('.mystery-panel-container iframe')) {
+        try { if (frame.contentWindow?.__loops) return frame.contentWindow; } catch { /* another origin: not ours */ }
+    }
+    return null;
+};
+
+/**
+ * The loops as this row saw them on the bus, apart from the runtime: each `loop:actionCompleted` (an act, or a wait
+ * with its units) in the loop it came in, a loop ending at a reset that follows something done (the runtime's own
+ * numbering: a reset with nothing done starts no new loop). Each act's `at` is then worked out from the WORLD: the
+ * time spent this loop (waits and the node times of the acts before it).
+ */
+function watchLoops(tc) {
+    const loops = [[]];
+    const onDone = (d) => {
+        if (d?.actionName === ACT_ACTION) last(loops).push({ act: d.params?.nodeId ?? d.regionName, maxMana: gs()?.getMaxMana?.() });
+        else if (d?.actionName === WAIT_ACTION) last(loops).push({ wait: Number(d.params?.units ?? 0) });
+    };
+    const onReset = () => { if (last(loops).length) loops.push([]); };
+    tc.eventBus.subscribe(ACTION_COMPLETED_EVENT, onDone);
+    for (const e of RESET_EVENTS) tc.eventBus.subscribe(e, onReset);
+    return {
+        loops,
+        stop: () => {
+            tc.eventBus.unsubscribe?.(ACTION_COMPLETED_EVENT, onDone);
+            for (const e of RESET_EVENTS) tc.eventBus.unsubscribe?.(e, onReset);
+        },
+    };
+}
+
+/** The record the world says those loops make: `[{loop, actions: [{visit, at}]}]`, from the nodes' `time`. */
+function expectedRecordOf(loops, payloadOf) {
+    return loops.map((steps, i) => {
+        let spent = 0;
+        const actions = [];
+        for (const st of steps) {
+            if (st.wait !== undefined) { spent += st.wait; continue; }
+            actions.push({ visit: st.act, at: spent });
+            spent += payloadOf.get(st.act)?.time ?? NaN;
+        }
+        return { loop: i + 1, actions };
+    });
+}
+
+/**
+ * The committed The Noon Bell preset (a case with a TYPED present: `mystery.present`), played by the bot through the
+ * real page. The record the host sends holds EVERY loop played, in order; each act's `at` is the hour it began (the
+ * time spent this loop, waits included, inside its window); the page's own `__loops.record()` is that record; its
+ * loop tabs are the loops where some visit was first made, and the present one; each observation it can place has its
+ * first loop. Everything checked comes from the world data and the bus, none of it from literals.
+ */
+async function noonBellRecordByPage(tc) {
+    const watch = watchLoops(tc);
+    try {
+        return await botPlaysFixture(tc, { preset: NOON_BELL_RULES }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
+            const block = rules.action_nodes[P];
+            const payloadOf = new Map(Object.values(rules.preset_sidecars[P]).map((sc) => sc.playable_payload)
+                .filter((pl) => pl?.node_id).map((pl) => [pl.node_id, pl]));
+            const status = bot.getStatus() || '';
+            t.reportCondition(`the world is typed (action_nodes.mystery.present ${JSON.stringify(block.mystery?.present)})`,
+                Number.isInteger(block.mystery?.present?.day));
+            t.reportCondition(`the bot finished (status: "${status}")`, status.startsWith('finished'));
+            t.reportCondition(`Victory is held (${inventory.Victory ?? 0})`, (inventory.Victory ?? 0) > 0);
+
+            // The record: every loop played, 1..present, ascending, each act at its start.
+            const rt = runtime();
+            const record = rt.mysteryRecord();
+            const want = expectedRecordOf(watch.loops, payloadOf);
+            t.reportCondition(`at least two loops were played (${rt.loopNumber})`, rt.loopNumber >= 2);
+            t.reportCondition(`the runtime's record has every loop, 1..${rt.loopNumber}, in order (${JSON.stringify(record?.map((r) => r.loop))})`,
+                Array.isArray(record) && record.length === rt.loopNumber && record.every((r, i) => r.loop === i + 1));
+            t.assertEqual('the record is the loops seen on the bus, each act at the time spent before it', JSON.stringify(want), JSON.stringify(record));
+            const outside = (record ?? []).flatMap((r) => r.actions.filter((a) => {
+                const w = payloadOf.get(a.visit)?.window;
+                return w && (a.at < (w.from ?? 0) || (w.until !== undefined && a.at > w.until));
+            }).map((a) => `loop ${r.loop} ${a.visit}@${a.at}`));
+            // ⛔ The typed day is the world's: no act starts at or after its end, and no item received (a `Solved:`
+            // event included) lengthens it — the loop's starting mana stays the day (AN-REC-3, the AN-MYST-3 fix).
+            const day = block.mystery?.present?.day;
+            const late = want.flatMap((r) => r.actions.filter((a) => !(a.at < day)).map((a) => `loop ${r.loop} ${a.visit}@${a.at}`));
+            t.reportCondition(`⛔ no act began at or after the end of the ${day}-unit day${late.length ? `: ${late.join(', ')}` : ''}`, late.length === 0);
+            const pools = watch.loops.map((steps) => steps.filter((st) => st.act).map((st) => st.maxMana));
+            t.reportCondition(`⛔ the loop's starting mana stayed ${block.loop?.mana} at every act (${pools.map((l) => `[${l.join(',')}]`).join(' ')})`,
+                pools.flat().length > 0 && pools.flat().every((m) => m === block.loop?.mana));
+            t.reportCondition(`⛔ every act began inside its window${outside.length ? `: ${outside.join(', ')}` : ''}`, outside.length === 0);
+            // Not vacuous: some act began after the loop's first unit (the bot orders its acts into their windows, and
+            // waits only when it must; a wait is pinned in actionNoonBell.test.js).
+            t.reportCondition(`some act began after the first unit (waits seen: ${JSON.stringify(watch.loops.flat().filter((st) => st.wait))})`,
+                (record ?? []).some((r) => r.actions.some((a) => a.at > 0)));
+            const sent = last(seen.states)?.record;
+            t.assertEqual('the last state sent the page that record', JSON.stringify(record), JSON.stringify(sent));
+
+            // The page: its record is the host's; its tabs; its observations' first loops.
+            const pageRecord = await t.pollForValue(() => {
+                const w = pageWindow();
+                const got = w?.__loops?.record?.();
+                return got && JSON.stringify(got) === JSON.stringify(record) ? got : null;
+            }, 'the page\'s __loops.record() is the record sent', TIMEOUT_MS, POLL_MS);
+            t.reportCondition(`the page's __loops.record() is the record sent (${JSON.stringify(pageWindow()?.__loops?.record?.())})`, !!pageRecord);
+            const w = pageWindow();
+            const kept = w?.__loops?.kept?.() ?? [];
+            const firsts = new Map();
+            for (const r of record ?? []) for (const a of r.actions) if (!firsts.has(a.visit)) firsts.set(a.visit, r.loop);
+            const firstLoops = [...new Set([...firsts.values()].filter((l) => l < rt.loopNumber))];
+            t.reportCondition(`the page's tabs ${JSON.stringify(kept)}: ascending, end at the present loop ${rt.loopNumber}, and hold each loop a visit was first made in ${JSON.stringify(firstLoops)}`,
+                kept.length >= 1 && kept.every((l, i) => i === 0 || l > kept[i - 1]) && last(kept) === rt.loopNumber
+                && firstLoops.every((l) => kept.includes(l)));
+            const tabs = [...(w?.document?.querySelectorAll('.loop-tabs [data-loop]') ?? [])].map((b) => Number(b.dataset.loop));
+            t.assertEqual('the loop tabs drawn are the kept loops', JSON.stringify(kept.length >= 2 ? kept : []), JSON.stringify(tabs));
+            const obs = w?.__loops?.observations?.() ?? {};
+            const placed = Object.entries(obs).filter(([, l]) => l != null);
+            t.reportCondition(`the page places observations in a loop (${placed.length} of ${Object.keys(obs).length}: ${placed.map(([id, l]) => `${id}@${l}`).join(' ')})`,
+                placed.length > 0 && placed.every(([, l]) => Number.isInteger(l) && l >= 1 && l <= rt.loopNumber));
+            const hourOf = (at) => {
+                const [h, m] = String(block.clock?.start ?? '00:00').split(':').map(Number);
+                const mins = h * 60 + m + at * (block.clock?.minutesPerUnit ?? 60);
+                return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+            };
+            t.log(`record: ${(record ?? []).map((r) => `L${r.loop}[${r.actions.map((a) => `${a.visit}@${hourOf(a.at)}`).join(' ')}]`).join(' ')}; tabs ${JSON.stringify(kept)}; story ${mystery.story}`);
+        });
+    } finally {
+        watch.stop();
+    }
+}
+
 registerTest({
     id: 'an-mystery-bridge-papers-loop',
     name: 'ActionNodes mystery bridge: The Same Monday\'s page gets the papers held and the loop',
@@ -616,6 +747,19 @@ registerTest({
         + 'requires, each non-goal question brings its pool item, the gated visit is never made before its "Solved:" event, '
         + 'and Victory comes only through the page.',
     testFunction: pollByPage,
+    category: 'Playback Bot',
+    enabled: false,
+});
+
+registerTest({
+    id: 'an-mystery-noon-bell-record',
+    name: 'ActionNodes mystery record: the Playback Bot plays The Noon Bell, and the page holds the record of every loop',
+    description: 'AN-REC-3: the committed The Noon Bell preset (a case with a typed present: mystery.present). With the '
+        + 'real Mystery Game page framed, the Playback Bot plays it in Loop mode to Victory (botSolvePace instant). The record '
+        + 'the host sends holds every loop played, in order; each act\'s `at` is the time spent before it that loop (waits '
+        + 'included, as seen on the bus) and lies in its window; the page\'s __loops.record() is that record; its loop tabs '
+        + 'are the loops a visit was first made in and the present one; it places its observations in a loop.',
+    testFunction: noonBellRecordByPage,
     category: 'Playback Bot',
     enabled: false,
 });
