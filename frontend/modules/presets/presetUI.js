@@ -1086,12 +1086,15 @@ export function apworldEditorButtonHtml(button = APWORLD_EDITOR_BUTTON) {
 }
 
 /**
- * ⛓⛓ F3 — **THE LAB SETS VERSION WHOSE RULES ARE LOADED NOW**: `{lineage_id, entry_id, rules, levelSets}`, or null.
+ * ⛓⛓ F3 — **THE LAB SETS VERSION WHOSE RULES ARE LOADED NOW**: `{lineage_id, entry_id, rulesRef, levelSets}`, or null.
  * Runtime only, never persisted (a reload has no Lab sets load in force). `rules` is the very object the intake
  * handed to `files:jsonLoaded`, which `stateManager` keeps as `lastRawJsonPayload.rawJsonData` (no copy). Any other
  * load (a preset, the original game, a bundle, a rules file, a restore) publishes ANOTHER object, so `labOriginOf`
  * stops answering without that path having to clear anything. ⛔ A bundle with the same content is NOT "from Lab
  * sets" (⚖ Robert 2026-12-03): it is another object.
+ * The rules are held WEAKLY (`rulesRef`, a WeakRef): after a later load the Lab sets document is not kept alive for
+ * the page's life by this record (a collected object can never be `===` the current one, so the answer is the same),
+ * and `levelSets` keeps only `{set_id, content_hash}` copies, never set documents.
  */
 let labOrigin = null;
 
@@ -1178,7 +1181,10 @@ export function intakeLibraryVersion(host, { docs, sourceName, origin = null }) 
   const put = intakeBundleMembers(host, { members, notes: [], sourceName });
   const rules = byKind.get('rules')?.doc ?? null;
   if (origin?.lineage_id && origin?.entry_id && rules) {
-    labOrigin = { lineage_id: origin.lineage_id, entry_id: origin.entry_id, rules, levelSets: put?.levelSets ?? [] };
+    labOrigin = {
+      lineage_id: origin.lineage_id, entry_id: origin.entry_id, rulesRef: new WeakRef(rules),
+      levelSets: (put?.levelSets ?? []).map((r) => ({ set_id: r?.set_id, content_hash: r?.content_hash })),
+    };
   }
   return put;
 }
@@ -1193,7 +1199,7 @@ export function intakeLibraryVersion(host, { docs, sourceName, origin = null }) 
 export function labOriginOf({ set_id: setId, content_hash: contentHash, rules } = {}) {
   const o = labOrigin;
   if (!o) return { origin: null, why: 'the game was not loaded from Lab sets' };
-  if (!rules || o.rules !== rules) return { origin: null, why: 'another load has replaced the Lab sets version' };
+  if (!rules || o.rulesRef?.deref() !== rules) return { origin: null, why: 'another load has replaced the Lab sets version' };
   if (!(o.levelSets ?? []).some((r) => r?.set_id === setId && r?.content_hash === contentHash)) {
     return { origin: null, why: `the set being played (${setId}) is not that Lab sets version's set` };
   }

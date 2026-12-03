@@ -365,4 +365,24 @@ describe('F3: a Lab sets Load records the version it loaded; any other load is n
         expect(() => labOriginOf()).not.toThrow();
         expect(labOriginOf()).toMatchObject({ origin: null });
     });
+    it('the record holds the rules only WEAKLY and the set refs as copies; a collected rules object answers "replaced"', async () => {
+        const { labOriginOf, intakeLibraryVersion } = await import('./presetUI.js');
+        const Real = globalThis.WeakRef;
+        const made = [];
+        class SpyRef { constructor(t) { this.t = t; this.gone = false; made.push(this); } deref() { return this.gone ? undefined : this.t; } }
+        globalThis.WeakRef = SpyRef;
+        try {
+            const host = { eventBus: { publish() {} }, displayLoadedJsonFileDetails() {} };
+            const rules = structuredClone(SMALL_RULES);
+            const set = structuredClone(VANILLA_SET);
+            const put = intakeLibraryVersion(host, { docs: [{ role: 'rules', doc: rules }, { role: 'set', doc: set }],
+                sourceName: 'weak', origin: { lineage_id: 'L', entry_id: 'E' } });
+            expect(made.map((r) => r.t)).toEqual([rules]);
+            const ref = put.levelSets[0];
+            expect(Object.keys(ref).sort()).toEqual(['content_hash', 'set_id']);
+            expect(labOriginOf({ ...ref, rules })).toEqual({ origin: { lineage_id: 'L', entry_id: 'E' }, why: null });
+            made[0].gone = true; // what a collection looks like to the record
+            expect(labOriginOf({ ...ref, rules })).toEqual({ origin: null, why: 'another load has replaced the Lab sets version' });
+        } finally { globalThis.WeakRef = Real; }
+    });
 });
