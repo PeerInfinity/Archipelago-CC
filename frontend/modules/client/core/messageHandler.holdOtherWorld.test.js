@@ -1,7 +1,7 @@
 /**
  * sdc-frame-cover-input (D, design accepted by planning-11 2026-12-03): a game check made while this slot's rules
  * are pending is held ONLY if it was not made in another world. Measured live at main
- * (NewDocs/server-data-evidence/sdc-frame-cover-input-evidence): the Text Adventure, playing Baker2's offline world
+ * (the slice sdc-frame-cover-input's live evidence): the Text Adventure, playing Baker2's offline world
  * under the cover, had its pickups held and SENT as Baker1's; a Bounce game reported a pickup by itself, with no
  * input, and it was sent as the other slot's. Refused only on positive evidence:
  *   (a) the loaded game is not the slot's game (the boot placeholder during a build / an overlay);

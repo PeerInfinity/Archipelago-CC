@@ -1,6 +1,6 @@
 /**
  * sdc-frame-cover-input (A): a covered game takes no keys while this slot's rules are pending.
- * Measured live at main (NewDocs/server-data-evidence/sdc-frame-cover-input-evidence): a `visibility: hidden` game
+ * Measured live at main (the slice sdc-frame-cover-input's evidence): a `visibility: hidden` game
  * frame keeps its focus and keystrokes (Text Adventure 84 keydowns, Bounce 7, JtA 7), a tab re-show refocuses it
  * (flashPanel 5, TA 73), and `inert` stops neither (inert_probe.json). So `showRulesPendingNotice(host, { block })`:
  * focus inside a blocked element moves to the notice; keydown/keypress are swallowed at each blocked frame's window
