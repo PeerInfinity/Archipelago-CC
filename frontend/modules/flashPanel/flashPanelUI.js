@@ -523,7 +523,12 @@ export class FlashPanelUI {
     const stage = this.stageElement;
     if (!stage) return;
     if (getSlotRulesPending()) {
-      showRulesPendingNotice(stage, { cover: [this.swfContainer] });
+      // ⛓ sdc-frame-cover-input — and the game takes no keys: focus leaves it, and the box's frames (and, for a
+      // runtime in this document, the box itself) swallow keys while pending. A frame embedded later is guarded by
+      // the re-apply in `_embedWasmIframe` / `_embedSwf`. At the clear the canvas gets focus back (focusGame).
+      showRulesPendingNotice(stage, {
+        cover: [this.swfContainer], block: [this.swfContainer], refocus: () => this.focusGame('rules loaded'),
+      });
     } else {
       clearRulesPendingNotice(stage);
     }
@@ -1987,6 +1992,7 @@ export class FlashPanelUI {
     `;
     this._stageSize = [Number(width), Number(height)];
     this._fitStage();
+    if (getSlotRulesPending()) this._applyRulesPending();
   }
 
   _embedWasmIframe(width, height) {
@@ -1998,6 +2004,8 @@ export class FlashPanelUI {
     `;
     this._stageSize = [Number(width), Number(height)];
     this._fitStage();
+    // ⛓ sdc-frame-cover-input — a frame embedded while pending is blocked like the one it replaced.
+    if (getSlotRulesPending()) this._applyRulesPending();
   }
 
   /**
@@ -3388,6 +3396,12 @@ export class FlashPanelUI {
    */
   focusGame(reason = '') {
     if (this._focusTimer) { clearTimeout(this._focusTimer); this._focusTimer = null; }
+    // ⛓ sdc-frame-cover-input — never while this slot's rules are pending: the game is covered and must not take
+    // keys (measured live: a tab re-show refocused the hidden canvas). The clear calls focusGame itself.
+    if (getSlotRulesPending()) {
+      this._lastFocus = { focused: false, why: "this slot's rules are pending", reason, attempt: 0 };
+      return;
+    }
     const delays = [0, 50, 150, 400, 1000];
     const attempt = (i) => {
       this._focusTimer = null;
