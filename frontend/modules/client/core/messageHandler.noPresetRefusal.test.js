@@ -57,6 +57,7 @@ import messageHandlerSingleton, {
   isHeldCheckRoom,
   heldCheckFitsSlot,
   roomSeedPhrase,
+  overlayPresetsElsewhereMessage,
 } from './messageHandler.js';
 import { goalMet } from './goalCheck.js';
 
@@ -800,10 +801,39 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
       await play({ ...room(), roomInfo: { ...room().roomInfo, seed_name: '' } }, { chosen: BAKING });
       expect(handler.getAwaitedRulesGame()).toBe(BAKING);
       expect(text().some((m) => /\(seed \)|seed \)|seed ,/.test(m))).toBe(false);
-      expect(text().some((m) => m.includes(`This ${BAKING} room (the server has no seed) has no preset here`))).toBe(true);
-      expect(text().some((m) => m.startsWith(`This ${BAKING} room's server has no seed`))).toBe(true);
+      // sdc-seedless-wording: the overlay-connect warning names no "other seeds" for a seedless room.
+      const presets = handler._serverBuild?.presetsAtOtherSeeds;
+      expect(presets?.length).toBeGreaterThan(0);
+      const warnings = lines().filter((l) => l.type === 'warning').map((l) => l.message);
+      expect(warnings).toContain(overlayPresetsElsewhereMessage(BAKING, '', presets));
+      expect(text().some((m) => m.includes('other seeds'))).toBe(false);
+      expect(text().some((m) => m.startsWith(`This ${BAKING} room's server has no seed, so none of`))).toBe(true);
       handler._cancelServerBuild();
       handler._cancelRulesWait();
+    });
+  });
+
+  // sdc-seedless-wording: the overlay-connect warning (_connectWithOverlay, presets only at other seeds).
+  describe('overlayPresetsElsewhereMessage (sdc-seedless-wording)', () => {
+    const presets = [
+      { gameKey: 'baking', folderName: 'AP_1' },
+      { gameKey: 'baking', folderName: 'AP_2' },
+    ];
+    it('a seeded room: the text is unchanged', () => {
+      expect(overlayPresetsElsewhereMessage(BAKING, ROOM_SEED, presets)).toBe(
+        `This ${BAKING} room (seed ${ROOM_SEED}) has no preset here: the ${BAKING} presets on hand are for other ` +
+          `seeds (baking/AP_1, baking/AP_2), and their placements are not this room's. ` +
+          'Connecting to see whether the server sends its rules…'
+      );
+    });
+    it.each(['', null, undefined])('a seedless room (seed %j): says the server has no seed, never "other seeds"', (seed) => {
+      const m = overlayPresetsElsewhereMessage(BAKING, seed, presets);
+      expect(m).toBe(
+        `This ${BAKING} room's server has no seed, so no ${BAKING} preset here can be known to be this room's: ` +
+          'the ones on hand (baking/AP_1, baking/AP_2) are for seeded rooms, and their placements are not used. ' +
+          'Connecting to see whether the server sends its rules…'
+      );
+      expect(m).not.toMatch(/other seeds|seed \)|seed undefined|seed null|seed unknown/);
     });
   });
 });
