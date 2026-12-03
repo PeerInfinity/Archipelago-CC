@@ -247,6 +247,22 @@ export function slotLocationIdSet(connected) {
   return new Set([...(missing || []), ...(checked || [])].map(Number));
 }
 
+/** A check the GAME made (system:, or reportedByGame), not a player's click. */
+function isGameMadeCheck(eventData, eventName) {
+  return eventName === 'system:locationCheck' || eventData?.[GAME_REPORTED_FIELD] === true;
+}
+
+/** Held checks split by why they were held (pending rules first, then the login gap), each group in order. */
+function heldGroups(held) {
+  const groups = new Map();
+  for (const h of held) {
+    const key = h.atLogin === true;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(h);
+  }
+  return [...groups.entries()].sort(([a], [b]) => Number(a) - Number(b));
+}
+
 /** Why a held check that does not fit the connected slot is not sent (_replayHeldGameChecks). */
 export function heldCheckSlotDropReason(held, slotName, game) {
   const now = `the slot is ${slotName} (${game}) now`;
@@ -1312,11 +1328,13 @@ export class MessageHandler {
     if (this._heldGameChecks.length === 0) return;
     const held = this._heldGameChecks;
     this._heldGameChecks = [];
-    this._printToConsole(
-      `Sending ${held.length} check(s) the game made while this room's rules were loading: ` +
-        `${held.map((h) => `"${h.eventData.locationName}"`).join(', ')}.`,
-      'info'
-    );
+    for (const [atLogin, group] of heldGroups(held)) {
+      this._printToConsole(
+        `Sending ${group.length} check(s) ${atLogin ? 'made while the client was logging in to this room' : "the game made while this room's rules were loading"}: ` +
+          `${group.map((h) => `"${h.eventData.locationName}"`).join(', ')}.`,
+        'info'
+      );
+    }
     for (const { eventData, eventName } of held) {
       await handleUserLocationCheckForClient(eventData, eventName);
     }
@@ -1332,11 +1350,18 @@ export class MessageHandler {
     const dropped = this._heldGameChecks.filter(which);
     if (dropped.length === 0) return;
     this._heldGameChecks = this._heldGameChecks.filter((h) => !which(h));
-    const message =
-      `Not sent: ${dropped.length} check(s) the game made while this room's rules were pending ` +
-      `(${dropped.map((h) => `"${h.eventData.locationName}"`).join(', ')}); ${why}.`;
-    log('warn', `[MessageHandler] ${message}`);
-    this._printToConsole(message, 'warning');
+    for (const [atLogin, group] of heldGroups(dropped)) {
+      const message =
+        `Not sent: ${group.length} check(s) ${atLogin ? 'made while the client was logging in to this room' : "the game made while this room's rules were pending"} ` +
+        `(${group.map((h) => `"${h.eventData.locationName}"`).join(', ')}); ${why}.`;
+      log('warn', `[MessageHandler] ${message}`);
+      this._printToConsole(message, 'warning');
+    }
+  }
+
+  /** Whether the server has logged this slot in on this socket (a Connected applied, or a build's / verify's in hand). */
+  _isLoggedIn() {
+    return this.clientSlot !== null && this.clientSlot !== undefined;
   }
 
   // ---- Offline progress (offlineProgress.js; sdc-offline-progress-op1, ⚖ Robert 2026-11-21) ----
@@ -3176,10 +3201,13 @@ Location was force-checked to maintain server sync.`;
   }
 
   /** A game's check while this slot's rules are pending: held for _replayHeldGameChecks. */
-  _holdGameCheck(eventData, eventName) {
+  _holdGameCheck(eventData, eventName, { atLogin = false } = {}) {
     this._heldGameChecks.push({
       eventData,
       eventName,
+      // Held because the slot was not logged in yet (sdc-seeded-gap-hold), not because its rules were pending:
+      // a game's check or a player's click.
+      atLogin,
       seedName: this.roomInfo?.seed_name ?? null,
       // A seedless server's room is these (isHeldCheckRoom); the slot and game are checked at the replay
       // for every room (heldCheckFitsSlot). The server's name for the slot once logged in, else the typed one.
@@ -3190,6 +3218,15 @@ Location was force-checked to maintain server sync.`;
       // room lists).
       game: this._serverBuild?.game ?? (this._serverBuild ? null : this._pendingSlot().game) ?? this.clientGameName ?? null,
     });
+    if (atLogin) {
+      const what = isGameMadeCheck(eventData, eventName) ? 'made by the game' : 'your click';
+      log('info', `[MessageHandler] Holding "${eventData.locationName}" (${what}) until the slot is logged in.`);
+      this._printToConsole(
+        `Holding "${eventData.locationName}" (${what}) until the client is logged in to this room; it is sent then.`,
+        'info'
+      );
+      return;
+    }
     log('info', `[MessageHandler] Holding the game's check "${eventData.locationName}" until the rules load.`);
     this._printToConsole(
       this._seedlessVerify && !this._serverBuild
@@ -3343,6 +3380,18 @@ export async function handleUserLocationCheckForClient(
       } else {
         messageHandlerSingleton._refuseCheckWhileRulesPending(eventData);
       }
+      return;
+    }
+    // sdc-seeded-gap-hold: the socket is open but the server has not logged this slot in yet (RoomInfo → Connected,
+    // on a reconnect or a first connect). A check there had no slot and was LOST ("Client slot not defined" in
+    // _internalSendLocationChecks; measured live, seeded, s1 + s2). The rules here are the ones the client chose to
+    // connect with (anything else is pending, above), so the game's check AND the player's click are held with the
+    // same record and sent once after Connected, the click through the logic gate then (⚖ Robert 2026-12-03:
+    // "Hold and send it", "Yes, cover both").
+    if (eventData.locationName && !messageHandlerSingleton._isLoggedIn()) {
+      const otherWorld = messageHandlerSingleton._gameCheckOtherWorld();
+      if (otherWorld) messageHandlerSingleton._refuseGameCheckOtherWorld(eventData, otherWorld);
+      else messageHandlerSingleton._holdGameCheck(eventData, eventName, { atLogin: true });
       return;
     }
     if (eventData.locationName) {
