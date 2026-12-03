@@ -28,6 +28,12 @@
 // whose slot is played in numbered loops (an ActionNodes world: its runtime's `loopNumber`), and absent
 // for any other. The page marks what it first met on an earlier day.
 //
+// `record` is every loop played, `[{loop, actions: [{visit, at}]}]` (each visit the looper made, by its visits.json
+// id, and the whole unit of the day it began at; ascending, the present loop last, an empty one as `actions: []`):
+// present only for a world whose case has a typed present (the ActionNodes runtime's `mysteryRecord()`, null for any
+// other world), whole every time like the rest. Every loop is kept, none pruned (⚖ Robert 2026-12-03: "For now, let's
+// just keep every loop"). The page draws the looper's visits on its timeline from it.
+//
 // `mystery:state` always carries the WHOLE set of papers held and questions checked, so the page
 // replaces what it has and never adds; a reload or a reconnect is then safe. It is sent when the
 // page asks and whenever its content changes.
@@ -216,7 +222,7 @@ export function inOfficeNow(block, activeRegionId, livePlay = null) {
  * The whole `mystery:state` payload for a block, a state snapshot and the connection.
  * Both lists are sorted, so two equal states are equal as JSON.
  */
-export function mysteryStateOf(block, snapshot, connection, activeRegionId = null, livePlay = null, loop = null) {
+export function mysteryStateOf(block, snapshot, connection, activeRegionId = null, livePlay = null, loop = null, record = null) {
   const inventory = isObject(snapshot?.inventory) ? snapshot.inventory : {};
   const papers = [];
   for (const [itemName, paperId] of Object.entries(block.paperOfItem)) {
@@ -239,6 +245,8 @@ export function mysteryStateOf(block, snapshot, connection, activeRegionId = nul
     ...(block.regionId ? { inOffice: inOfficeNow(block, activeRegionId, livePlay) } : {}),
     // Only for a world played in numbered loops (`getLoopNumber`): the day, an int of at least 1.
     ...(Number.isInteger(loop) && loop >= 1 ? { loop } : {}),
+    // Only for a world whose case has a typed present (`getLoopRecord`): every loop played, whole.
+    ...(Array.isArray(record) ? { record } : {}),
   };
 }
 
@@ -259,11 +267,14 @@ export class MysteryArchipelagoLogic {
    *   region the Loops queue is parked on for live play (see `inOfficeNow`)
    * @param {() => number|null} [deps.getLoopNumber] - the loop the loaded world is on (1 the first),
    *   or null for a world not played in numbered loops; sent as `loop`
+   * @param {() => Array<{loop: number, actions: Array<{visit: string, at: number}>}>|null} [deps.getLoopRecord] - every
+   *   loop played, for a world whose case has a typed present, else null; sent as `record`
    * @param {(level: string, message: string, ...data: any[]) => void} [deps.log]
    */
   constructor({
     eventBus, dispatcher, getStaticData, getSnapshot, getConnection,
-    getCaseRegions = () => [], getActiveRegionId = () => null, getLivePlay = () => null, getLoopNumber = () => null, log = () => {},
+    getCaseRegions = () => [], getActiveRegionId = () => null, getLivePlay = () => null, getLoopNumber = () => null,
+    getLoopRecord = () => null, log = () => {},
   }) {
     this._eventBus = eventBus;
     this._dispatcher = dispatcher;
@@ -275,6 +286,7 @@ export class MysteryArchipelagoLogic {
     this._getActiveRegionId = getActiveRegionId;
     this._getLivePlay = getLivePlay;
     this._getLoopNumber = getLoopNumber;
+    this._getLoopRecord = getLoopRecord;
     // The story the page last asked about: with several cases in one world, the one it is answered about.
     this._pageStory = undefined;
     // The page has asked at least once; until then nothing is sent (no page, nobody to tell).
@@ -303,7 +315,7 @@ export class MysteryArchipelagoLogic {
     sub('procgen:activeSubstrateChanged', () => this.sendStateIfChanged());
     // Loop mode, or the queue's park, changed: so may `inOffice`.
     for (const event of LIVE_PLAY_EVENTS) sub(event, () => this.sendStateIfChanged());
-    // The loop runtime changed (a new loop): so may `loop`.
+    // The loop runtime changed (a new loop, or an act): so may `loop` and `record`.
     for (const event of LOOP_NUMBER_EVENTS) sub(event, () => this.sendStateIfChanged());
   }
 
@@ -344,7 +356,7 @@ export class MysteryArchipelagoLogic {
 
   _state(block) {
     return mysteryStateOf(block, this._getSnapshot(), this._getConnection(), this._getActiveRegionId(), this._getLivePlay(),
-      this._getLoopNumber());
+      this._getLoopNumber(), this._getLoopRecord());
   }
 
   /** Why the page's `{story, version}` is refused, or null. A missing `version` is not checked. */
