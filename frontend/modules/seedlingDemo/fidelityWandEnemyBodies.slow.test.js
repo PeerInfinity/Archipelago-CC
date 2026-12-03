@@ -20,7 +20,7 @@ import { replayOnce } from '../../../scripts/procgen/replay-seedling-solve-reque
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, 'fixtures');
-const EVIDENCE = join(HERE, '..', '..', '..', 'CC', 'docs', 'cloud-reports', 'seedling-whole-game-wasm-remeasure-10-evidence');
+const EVIDENCE = join(HERE, 'fixtures', 'whole-game-wasm-remeasure-10-evidence');
 const VANILLA = atlasLevelSource();
 const KEY = 'wandShotEnemyBodies';
 const LAST_EIGHT = { plainPickupInFreeze: true, chestCoverFencepost: true, presserRecursionHang: true,
