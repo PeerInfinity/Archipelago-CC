@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 32,
         "headings": 1376,
         "indexHeadings": 2,
-        "lines": 37551,
+        "lines": 37552,
         "pages": 4,
-        "words": 589974
+        "words": 590056
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -529,13 +529,13 @@ export const DOCS_INDEX = frz({
             "file": "mystery.md",
             "h1": "Mystery Substrate",
             "headings": 13,
-            "lines": 130,
+            "lines": 131,
             "links": [
                 "action-nodes.md",
                 "architecture.md"
             ],
             "path": "docs/json/developer/procgen/mystery.md",
-            "words": 2496
+            "words": 2578
         }
     ],
     "indexIn": "docs/json/developer/procgen/README.md",
