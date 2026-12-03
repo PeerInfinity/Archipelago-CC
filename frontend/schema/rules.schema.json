@@ -675,7 +675,7 @@
             "resources": { "type": "object", "description": "Resource id -> {name}. Resources go up or down, and reset with the loop." },
             "boosts": {
               "type": "object",
-              "description": "Archipelago item name -> what holding one gives, at once and at the start of every loop: {boon_id, stats, resources, mana}. `mana` is the PER-ITEM starting-mana boost (⚖ user 2026-11-15: configurable per item, default 10); while an ActionNodes world is loaded the runtime takes each item's mana from here instead of the global flat per-item term.",
+              "description": "Archipelago item name -> what holding one gives, at once and at the start of every loop: {boon_id, stats, resources, mana}. `mana` is the PER-ITEM starting-mana boost (⚖ user 2026-11-15: configurable per item, default 10); while an ActionNodes world is loaded the runtime takes each item's mana from here instead of the global flat per-item term. Every item but the goal item has a row; an event item (`Knows:`, `Solved:`) has `{boon_id: <its name>, stats: {}, resources: {}, mana: 0}` (AN-REC-3).",
               "additionalProperties": {
                 "type": "object",
                 "properties": {
@@ -730,6 +730,20 @@
                 "required": ["name", "item"],
                 "additionalProperties": false
               }
+            },
+            "mystery": {
+              "type": "object",
+              "description": "AN-REC-1, only for a world whose mystery case has a typed present (the graph's `mystery.present: true`, checked against the case export): `present.day` is the day's length in units, which the runtime takes to keep every loop's visits and give the page its `record` (AN-REC-3: The Noon Bell is the first such preset).",
+              "properties": {
+                "present": {
+                  "type": "object",
+                  "properties": { "day": { "type": "integer", "minimum": 1 } },
+                  "required": ["day"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["present"],
+              "additionalProperties": false
             }
           },
           "required": ["schema_version", "graph_id", "loop", "stats", "resources", "boosts", "mana_per_item_default", "start", "goal", "action"],
