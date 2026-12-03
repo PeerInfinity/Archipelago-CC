@@ -250,7 +250,7 @@ export class EventCoordinator {
       // After delay, scroll to the specific location
       setTimeout(() => {
         const locationElement = document.querySelector(
-          `li.location-item[data-location-name="${eventPayload.locationName}"]`
+          `li.location-item[data-location-name="${CSS.escape(eventPayload.locationName)}"]`
         );
         if (locationElement) {
           locationElement.scrollIntoView({

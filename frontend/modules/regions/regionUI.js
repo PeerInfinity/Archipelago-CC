@@ -973,7 +973,7 @@ export class RegionUI {
     if (
       forceRender ||
       !this.regionsContainer.querySelector(
-        `.region-block[data-region="${regionName}"].expanded`
+        `.region-block[data-region="${CSS.escape(regionName)}"].expanded`
       )
     ) {
       this.renderAllRegions();
@@ -993,7 +993,7 @@ export class RegionUI {
   _scrollToRegionBlock(regionName, attempt) {
     setTimeout(() => {
       const regionBlock = this.regionsContainer?.querySelector(
-        `.region-block[data-region="${regionName}"]`
+        `.region-block[data-region="${CSS.escape(regionName)}"]`
       );
 
       if (regionBlock) {
@@ -1021,7 +1021,7 @@ export class RegionUI {
    */
   navigateToLocation(locationName, regionName) {
     const regionBlock = this.regionsContainer.querySelector(
-      `.region-block[data-region="${regionName}"]`
+      `.region-block[data-region="${CSS.escape(regionName)}"]`
     );
 
     if (!regionBlock) {
@@ -1047,7 +1047,7 @@ export class RegionUI {
     // Now try to find and scroll to the location within the visible region block
     // Use a more specific selector targeting the location link within the wrapper
     const locationElement = regionBlock.querySelector(
-      `.location-wrapper .location-link[data-location="${locationName}"]`
+      `.location-wrapper .location-link[data-location="${CSS.escape(locationName)}"]`
     );
     if (locationElement) {
       locationElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
