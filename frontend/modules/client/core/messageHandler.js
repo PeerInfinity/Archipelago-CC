@@ -180,6 +180,17 @@ export function heldCheckFitsSlot(held, slotName, game) {
   return !held.game || !game || held.game === game;
 }
 
+/**
+ * The connected slot's location ids (missing_locations ∪ checked_locations) as numbers, or null when the
+ * Connected carried neither list (nothing to filter by: lookups stay as they were).
+ */
+export function slotLocationIdSet(connected) {
+  const missing = connected?.missing_locations;
+  const checked = connected?.checked_locations;
+  if (!Array.isArray(missing) && !Array.isArray(checked)) return null;
+  return new Set([...(missing || []), ...(checked || [])].map(Number));
+}
+
 /** Why a held check that does not fit the connected slot is not sent (_replayHeldGameChecks). */
 export function heldCheckSlotDropReason(held, slotName, game) {
   const now = `the slot is ${slotName} (${game}) now`;
@@ -275,6 +286,12 @@ export class MessageHandler {
     this._offlineOffer = null;
     this._offlineInFlight = new Set();
     this._roomCheckedIds = new Set();
+    // The ids of the connected slot's locations, as the server listed them in Connected (missing_locations ∪
+    // checked_locations; sdc-multiclient-osrs); null before a Connected, or when the server sent neither list.
+    // A world may name a location in its DataPackage and still create it as an ID-less event in a seed (OSRS's
+    // "Quest: Dragon Slayer", which holds Victory): the server drops such an id silently (MultiServer
+    // register_location_checks), so _serverLocationIdFor treats an id outside this set as none.
+    this._slotLocationIds = null;
     this._offlinePassChain = Promise.resolve();
     this._offlinePassWaiting = false;
     // A step of a pass that has not finished after this long is left behind (tried again next pass): measured
@@ -329,6 +346,7 @@ export class MessageHandler {
       this.clientSlot = null;
       this.clientTeam = null;
       this._serverGoalStatus = null;
+      this._slotLocationIds = null;
       this._resetScouts();
       // A RoomInfo follows at once on this socket, and the lookup it starts is async: a pending state is
       // carried across it instead of cleared, so the panels don't flash the loaded rules (sdc-waiting-screen-3 (d)).
@@ -345,6 +363,7 @@ export class MessageHandler {
       this.clientTeam = null;
       this.players = [];
       this._serverGoalStatus = null;
+      this._slotLocationIds = null;
       this._resetScouts();
       this._cancelServerBuild();
       this._cancelRulesWait();
@@ -527,6 +546,7 @@ export class MessageHandler {
     this._captureOfflineProgress();
     this.roomInfo = data;
     this._serverGoalStatus = null;
+    this._slotLocationIds = null;
     this._dropHeldGameChecks(
       'the server is another room now',
       (held) => !isHeldCheckRoom(held, data, connection.serverAddress)
@@ -1091,6 +1111,7 @@ export class MessageHandler {
     this.slotInfo = data.slot_info || {};
     this.missingLocationIds = data.missing_locations || [];
     this.checkedLocationIds = data.checked_locations || [];
+    this._slotLocationIds = slotLocationIdSet(data);
 
     // Build reverse mapping: location name -> server protocol ID
     this.serverLocationNameToId = new Map();
@@ -1528,6 +1549,7 @@ export class MessageHandler {
     this.slotInfo = data.slot_info || {};
     this.missingLocationIds = data.missing_locations || [];
     this.checkedLocationIds = data.checked_locations || [];
+    this._slotLocationIds = slotLocationIdSet(data);
     // Logged in, but game:connected waits for the rules: the Console's status line says so (sdc-waiting-screen-2 (b)).
     this.eventBus?.publish('client:slotLoggedIn', { slot: this.clientSlot, team: this.clientTeam, game: build.game ?? null });
     let message;
@@ -2869,7 +2891,8 @@ Location was force-checked to maintain server sync.`;
 
   /**
    * The server's ID for a location name, or null when it has none (an event, or a location only this client
-   * knows): the room's DataPackage first, else the loaded rules. A rules ID of null reads as 0 through
+   * knows): the room's DataPackage first, else the loaded rules; and, once Connected, only an id the server
+   * listed for this slot (_slotLocationIds). A rules ID of null reads as 0 through
    * getServerLocationId, so 0 is "none" too, as the send filter has always treated it.
    */
   async _serverLocationIdFor(locationName) {
@@ -2879,7 +2902,10 @@ Location was force-checked to maintain server sync.`;
     } else {
       id = await getServerLocationId(locationName, stateManagerProxySingleton);
     }
-    return id === null || id === undefined || id === 0 || Number.isNaN(Number(id)) ? null : id;
+    if (id === null || id === undefined || id === 0 || Number.isNaN(Number(id))) return null;
+    // An id the server did not list for this slot is not a location there (see _slotLocationIds): an event.
+    if (this._slotLocationIds && !this._slotLocationIds.has(Number(id))) return null;
+    return id;
   }
 
   /**
