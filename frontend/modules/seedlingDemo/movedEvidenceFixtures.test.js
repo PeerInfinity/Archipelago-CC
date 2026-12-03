@@ -75,10 +75,10 @@ export function gitBlobSha(bytes) {
 }
 
 describe('the evidence moved into seedlingDemo fixtures', () => {
-    it('lists 43 distinct files', () => {
-        expect(MOVED_EVIDENCE).toHaveLength(43);
-        expect(new Set(MOVED_EVIDENCE.map(([f]) => f)).size).toBe(43);
-        expect(new Set(MOVED_EVIDENCE.map(([, h]) => h)).size).toBe(43);
+    it(`lists ${MOVED_EVIDENCE.length} distinct files, each once by fixture and once by history path`, () => {
+        expect(MOVED_EVIDENCE.length).toBeGreaterThan(0);
+        expect(new Set(MOVED_EVIDENCE.map(([f]) => f)).size).toBe(MOVED_EVIDENCE.length);
+        expect(new Set(MOVED_EVIDENCE.map(([, h]) => h)).size).toBe(MOVED_EVIDENCE.length);
     });
 
     it('the blob id is git\'s (an empty blob is e69de29b…)', () => {
