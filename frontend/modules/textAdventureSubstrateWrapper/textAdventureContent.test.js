@@ -400,9 +400,10 @@ describe('⛓ the concept trial world with a fixture theme: presentation moves, 
 /**
  * ⛓ TAPICK-1 — **THE PLACE AND THE THINGS ARE PICKED BY `hashIndex`, NOT `hash32 % n`.** The keys of one room differ
  * only in their tail (`<state>:<region>`, `…:holder`, `…:info`), and FNV-1a's low bits follow the last characters'
- * low bits: at even counts the place fixed the holder's parity, and grid-neighbour rooms never shared a place or a
- * holder. Measured on the committed theme (12 places × 2 holders × 3 infos): `% n` dealt 12 of 24 place × holder
- * pairs, `hashIndex` 24. The set is the first committed pack that offers ≥ 2 of each, read off `packs.json`.
+ * low bits: at even counts the place fixed the holder's parity. Measured on the committed theme (12 places ×
+ * 2 holders × 3 infos) over 2000 seeds × 25 rooms, each room at its own rng state: `% n` dealt 12 of 24 place × holder
+ * pairs, `hashIndex` 24. At one fixed rng state (state 0: an rng without `getState`) grid-neighbour rooms also never
+ * shared a place or a holder. The set is the first committed pack that offers ≥ 2 of each, read off `packs.json`.
  */
 describe('⛓ TAPICK-1 — the place and things picks use hashIndex', async () => {
     const roles = TEXT_ADVENTURE_CONTENT_ROLES;
@@ -464,7 +465,7 @@ describe('⛓ TAPICK-1 — the place and things picks use hashIndex', async () =
         }
         expect(pairs.size).toBe(4);
     });
-    it('grid-neighbour rooms share a place and a holder at about the chance rate (`% n` never did)', () => {
+    it('at one rng state, grid-neighbour rooms share a place and a holder at about the chance rate (`% n` never did)', () => {
         const nPlace = resolveRole(roles, 'place', set).length;
         const nHolder = holdersOf(set).length;
         let samePlace = 0; let sameHolder = 0; let n = 0;

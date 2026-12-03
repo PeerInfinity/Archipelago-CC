@@ -120,9 +120,12 @@ function proseFor(input, regionId, roleId, conceptId) {
  * draw. An rng without `getState` reads as state 0 (the pick then follows the
  * region id alone). Two rooms may get one place: nothing here deduplicates.
  * ⛓ TAPICK-1: it was `hash32(key) mod (count)`, whose index parity follows the
- * key's last character at every even count — with the meta pack's 12 places,
- * grid-neighbour rooms NEVER shared a place, and the place fixed the holder's
- * index parity (12 of 24 place × holder pairs reachable; `hashIndex`: 24).
+ * key's last characters at every even count. A room's place and holder keys
+ * differ only in their tail, so with the meta pack's 12 places the place fixed
+ * the holder's index parity: 12 of 24 place × holder pairs ever dealt
+ * (`hashIndex`: 24), measured over 2000 seeds × 25 rooms, each room at its own
+ * rng state. At one fixed state (state 0: an rng without `getState`)
+ * grid-neighbour rooms also never shared a place.
  */
 export function roomPlace(contentSet, regionId, rng) {
     if (!contentSet) return null;
@@ -157,7 +160,7 @@ export const THING_KINDS = Object.freeze(['character', 'object', 'info']);
  * — the rng's state is READ, never drawn from (⛓ TAPICK-1: not `hash32 mod
  * (count)`, under which two keys differing only in their tail agree mod 2^k:
  * at even counts of both, half the holder × information pairs were never
- * dealt, and the holder alternated strictly between grid neighbours). With both, the holder carries
+ * dealt; at one fixed state the holder also alternated between grid neighbours). With both, the holder carries
  * the information; with only one, it stands alone (a thing of kind `info` when
  * it is the information). None ⇒ `[]` and nothing is read. ⛔ No default pack
  * offers a character, object or information that does not present a mechanic,
