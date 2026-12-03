@@ -25,12 +25,12 @@
 import { registerTest as registerRow } from '../testRegistry.js';
 // ⛓ RE2 — every row here starts with no Seedling JS save and leaves the saves as it found them (`jsSaveIsolation.js`).
 import { isolatesJsSaves } from '../jsSaveIsolation.js';
-// ⚖ Q1 (Robert 2026-12-03): the Seedling JS rows play at 4× game speed (`seedlingJsTestSpeed.js`); `atTestSpeed` marks them.
+// ⚖ Q1 (Robert 2026-12-03) as ruled by js-31 after W0: two solver rows play at 4× (`seedlingJsTestSpeed.js`); `atTestSpeed` marks them.
 import { atSeedlingJsTestSpeed } from '../seedlingJsTestSpeed.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
 /** A row played at the test game speed (⚖ Q1, 4×). */
-export const atTestSpeed = (fn) => atSeedlingJsTestSpeed(fn);
+const atTestSpeed = (fn) => atSeedlingJsTestSpeed(fn);
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
@@ -429,7 +429,7 @@ registerTest({
         + 'check through the real dispatcher), then routes through a generated door and a parking door into a '
         + 'maze region and back into the start room — every crossing witnessed by gameState\'s path, '
         + 'no error: status ever.',
-    testFunction: atTestSpeed(seedlingJsRuntimeBotCompletesGeneratedRoom),
+    testFunction: seedlingJsRuntimeBotCompletesGeneratedRoom,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -1262,7 +1262,7 @@ registerTest({
     description: 'seedling_atlas on the JS runtime, discovery mode on (walk-to-reveal), the bot\'s target source '
         + '"discovery": it plays its first five goals from only what it has found (no sphere log), each entered '
         + 'region revealed with its locations and exits; no error: status.',
-    testFunction: atTestSpeed(seedlingJsRuntimeBotDiscoveryFirstGoals),
+    testFunction: seedlingJsRuntimeBotDiscoveryFirstGoals,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -3136,8 +3136,7 @@ for (const [id, name, fn] of [
 ]) {
     registerTest({
         id, name, description: LOOP_GEN_DESCRIPTION(id.startsWith('seedling-js') ? 'js' : 'wasm'),
-        // the js row at the test game speed (⚖ Q1); the wasm game has no speed setting
-        testFunction: restoresSavedQueues(id.startsWith('seedling-js') ? atTestSpeed(fn) : fn),
+        testFunction: restoresSavedQueues(fn),
         category: seedlingRuntimeCategory(id),
         enabled: false, // off by default — runs only in the test-substrates mode
     });
@@ -4783,10 +4782,11 @@ const touchControlsRow = (runtime) => async (tc) => {
             try {
                 // a press and hold on the d-pad moves the player; its release stops it
                 let moved = null;
-                // ⚖ Q2 (Robert 2026-12-03): LEFT first. From the spawn (136, 40) a wall stops `right` after 5.5 px, under
-                // the 8 px bar, so `right` first waited out its whole poll on every run (CI 47180060775: js and wasm alike).
-                // The rest stay as the fallback.
-                for (const dir of ['left', 'right', 'down', 'up']) {
+                // ⚖ Q2 (Robert 2026-12-03): DOWN first. The spawn (136, 40) stands in a one-tile-wide vertical shaft of
+                // region_0_0 (column 8, open from row 1 to row 6), so `right` and `left` each stop at 5.5 px, under the
+                // 8 px bar: `right` first waited out its whole poll on every run (CI 47180060775, js and wasm alike), and
+                // so did `left` first (measured locally). The rest stay as the fallback.
+                for (const dir of ['down', 'right', 'left', 'up']) {
                     const p0 = pos();
                     finger('pointerdown', pad, 1, DIR_AT[dir]);
                     // eslint-disable-next-line no-await-in-loop

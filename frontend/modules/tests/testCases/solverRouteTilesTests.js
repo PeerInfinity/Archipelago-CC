@@ -14,7 +14,7 @@
  */
 import { registerTest as registerRow } from '../testRegistry.js';
 import { isolatesJsSaves } from '../jsSaveIsolation.js';
-import { PLAYTHROUGH_PATH, PLAYTHROUGH_ROUTE_ROOMS, atTestSpeed, solverRoutesOnTiles } from './seedlingJsRuntimeTests.js';
+import { PLAYTHROUGH_PATH, PLAYTHROUGH_ROUTE_ROOMS, solverRoutesOnTiles } from './seedlingJsRuntimeTests.js';
 
 registerRow({
     id: 'seedling-js-solver-routes-on-tiles-playthrough',
@@ -23,8 +23,7 @@ registerRow({
         + 'the Region Map shown; the solver walks three real rooms. The route store keeps one FINAL route per room on '
         + 'the room\'s own level (= the payload level); the Region Map draws them on exactly those rooms\' cells; the '
         + 'hidden Region Graph draws them on show; each toggle OFF draws none, and with both off the tap is closed.',
-    // ⚖ Q1 (Robert 2026-12-03): at the test game speed, 4× (`seedlingJsTestSpeed.js`)
-    testFunction: isolatesJsSaves(atTestSpeed(solverRoutesOnTiles({ presetPath: PLAYTHROUGH_PATH, rooms: PLAYTHROUGH_ROUTE_ROOMS, label: 'playthrough', sword: true }))),
+    testFunction: isolatesJsSaves(solverRoutesOnTiles({ presetPath: PLAYTHROUGH_PATH, rooms: PLAYTHROUGH_ROUTE_ROOMS, label: 'playthrough', sword: true })),
     category: 'Seedling solver walks: on request',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

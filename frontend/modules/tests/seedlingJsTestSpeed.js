@@ -1,19 +1,21 @@
 /**
  * Play a Seedling JS test row at a faster GAME SPEED, and put the setting back after.
  *
- * ⚖ (Robert, 2026-12-03, the test-audit questions, Q1 "Yes"): the Seedling JS test rows run at 4× game speed. ONE row
- * stays at 1× as the real-time control (`seedling-js-runtime-generated-room`: it steers by KEYS on a wall-clock walker,
- * so it is the row that plays the page the way a person does), and the frame-clock rows stay at 1× (they count frames
- * or hold solves on wall time: `solver-keeps-the-frame-clock`, `graphics-one-fade-per-crossing`, `solver-stop-button`).
+ * ⚖ (Robert, 2026-12-03, the test-audit questions, Q1 "Yes"), NARROWED by measurement (slice test-audit-seedling-pace,
+ * W0; ruled by seedling-js-planning-31): only rows whose page EVENTS are identical at 1× and 4× play at 4× —
+ * `seedling-js-runtime-solver-limits-off` and `seedling-js-runtime-solver-fights-bob-encounter`. Rows that wait on the
+ * host by WALL time (the bot's legs, deliveries, the Loops play clock) took different events at 4× and stay at 1×:
+ * they are also the real-time control. The frame-clock rows stay at 1× too.
  *
- * The speed is `flashPanel.seedlingJsSpeed` (`seedlingGameSpeedSettings.js`), which is PRESENTATION ONLY: the run is the
- * same tick sequence at every speed (`jsRuntimeClock.js`). It is set as a SESSION override before the row mounts the
- * page (so the page boots at `?speed=4`) and the panel applies a change live. The person's saved speed is never
+ * The speed is `flashPanel.seedlingJsSpeed` (`seedlingGameSpeedSettings.js`): the page's clock runs the same model
+ * faster, but a host that answers on its own wall clock lands on different ticks (`jsRuntimeClock.js` says so). It is
+ * set as a SESSION override before the row mounts the page (so the page boots at `?speed=4`) and the panel applies a
+ * change live. The person's saved speed is never
  * written: a session override that was there before is put back; otherwise the override is cleared.
  *
- * `runtimeDigest(rt)` is the premise's witness (slice test-audit-seedling-pace, W0): the page's tick-stamped events
- * (type, tick and the tick-exact fields; never a message, which can carry wall-clock times) — equal at 1× and 4× when
- * the speed is presentation only. The wrapper logs it for every page the row ran, so any run is a sample.
+ * `runtimeDigest(rt)` is the premise's witness (W0): the page's tick-stamped events (type, tick and the tick-exact
+ * fields; never a message, which can carry wall-clock times), hashed with and without the ticks. A sped row's
+ * events-only hash must equal its 1× one. The wrapper logs it for every page the row ran, so any run is a sample.
  */
 import settingsManager from '../../app/core/settingsManager.js';
 import { SPEED_SETTING_KEY } from '../flashPanel/seedlingGameSpeedSettings.js';
