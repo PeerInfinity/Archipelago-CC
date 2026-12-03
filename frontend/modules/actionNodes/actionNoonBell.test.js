@@ -1,0 +1,185 @@
+/**
+ * AN-REC-3: The Noon Bell, the first committed TYPED mystery world (`mystery.present: true`; ⚖ Robert 2026-12-03 Q1
+ * "Use noon-bell"). The graph is held to the case's export at the pinned game, field by field, so a game bump that
+ * changes a visit, a window, the day or the questions turns this red by name; the compile is byte-identical; the other
+ * committed worlds stay untyped.
+ *
+ * The mapping (the graph's provenance says it too):
+ *   - node id = visit id, plus the start; `time` = `cost`; an empty `after` = the start, else the case's own sets;
+ *   - `needs.read` = holding that paper (`requires.stats {<paper>: 1}`); `needs.solved` = `requires.solved`;
+ *   - a window `{from, to}` (the case's "from <= u < to") = `{from, until: to - 1}` (AN's "starts at most at until");
+ *   - `loop.mana` = the export's `day`; `clock.start` = the hour of `clock[0]`, READ BY HAND (the export gives a time id
+ *     and its prose, no hour: AN-REC-1), pinned here as the pair it was read from.
+ */
+import { describe, it, expect } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { ActionNodesRuntime } from './actionNodesRuntime.js';
+import { createHistoryStore } from './historyStore.js';
+import { committedActionPresets } from '../../../scripts/procgen/action-nodes-compile.mjs';
+import { GAME_SUBMODULE_PATH } from '../mysteryArchipelago/mysteryPage.js';
+import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
+import { GameState } from '../gameState/state.js';
+import { WAIT_ACTION, ACT_ACTION } from '../shared/procgen/loopCustomActions.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = join(HERE, '../../..');
+const read = (rel) => JSON.parse(readFileSync(join(REPO, rel), 'utf8'));
+const P = '1';
+
+const GRAPH_PATH = 'frontend/modules/actionNodes/graphs/noon-bell.json';
+const GRAPH = read(GRAPH_PATH);
+const CASE_DIR = join(GAME_SUBMODULE_PATH, GRAPH.mystery.case);
+const EXPORT = read(join(CASE_DIR, 'visits.json'));
+const STRUCTURE = read(join(CASE_DIR, 'structure.json'));
+const PRESET = committedActionPresets().find((r) => r.graph === GRAPH_PATH);
+
+/** The one hand reading: the export's first time, and the hour it says. */
+const FIRST_TIME_READ = { id: 't.sat_eight', label: 'Saturday, eight o\'clock', start: '08:00' };
+
+const visitNodes = () => Object.entries(GRAPH.nodes).filter(([id]) => id !== GRAPH.start);
+
+describe('The Noon Bell graph is its case\'s export (pinned game)', () => {
+    it('is a committed preset, and names the export it was read from', () => {
+        expect(PRESET, 'action_nodes_noon_bell registered in preset_files.json').toBeTruthy();
+        expect(GRAPH.mystery.story).toBe(EXPORT.story);
+        expect(GRAPH.mystery.version).toBe(EXPORT.version);
+        expect(GRAPH.mystery.case).toBe(EXPORT.case);
+    });
+    it('is typed: mystery.present, a clock, the day in hours', () => {
+        expect(GRAPH.mystery.present).toBe(true);
+        expect(EXPORT.unit).toBe('hour');
+        expect(GRAPH.clock.minutesPerUnit).toBe(60);
+        expect(GRAPH.loop.mana).toBe(EXPORT.day);
+        expect(EXPORT.clock).toHaveLength(EXPORT.day + 1);
+    });
+    it('the clock starts at the hour read by hand from the export\'s first time', () => {
+        expect({ id: EXPORT.clock[0].id, label: EXPORT.clock[0].label }).toEqual({ id: FIRST_TIME_READ.id, label: FIRST_TIME_READ.label });
+        expect(GRAPH.clock.start).toBe(FIRST_TIME_READ.start);
+        expect(GRAPH.nodes[GRAPH.start].name).toBe(EXPORT.clock[0].label);
+    });
+    it('one node per visit (node id = visit id), plus the start', () => {
+        expect(visitNodes().map(([id]) => id).sort()).toEqual(EXPORT.visits.map((v) => v.id).sort());
+        expect(GRAPH.nodes[GRAPH.start].kind).toBe('start');
+    });
+    it.each(EXPORT.visits.map((v) => [v.id, v]))('%s: label, cost, after, needs and window as the case has them', (id, v) => {
+        const n = GRAPH.nodes[id];
+        expect(n.name).toBe(v.label);
+        expect(n.kind).toBe('check');
+        expect(n.time).toBe(v.cost);
+        expect(n.limit).toBe(1);
+        expect(n.after).toEqual(v.after.length ? v.after : [[GRAPH.start]]);
+        expect(n.requires?.stats ?? {}).toEqual(Object.fromEntries(v.needs.read.map((p) => [p, 1])));
+        expect(n.requires?.solved ?? []).toEqual(v.needs.solved);
+        if (v.window === undefined) {
+            expect(n.window).toBeUndefined();
+        } else {
+            // The case's window is "from <= u < to"; AN's starts at most at `until`.
+            const want = {};
+            if (v.window.from !== undefined) want.from = v.window.from;
+            if (v.window.to !== undefined) want.until = v.window.to - 1;
+            expect(n.window).toEqual(want);
+        }
+    });
+    it('the case has windows to hold (the pin is not vacuous)', () => {
+        expect(EXPORT.visits.filter((v) => v.window).length).toBeGreaterThan(0);
+    });
+    it('the questions are the case\'s, named by its own `asks`; the goal is the case\'s', () => {
+        expect(Object.keys(GRAPH.mystery.questions).sort()).toEqual(EXPORT.questions.map((q) => q.id).sort());
+        const asks = Object.fromEntries(STRUCTURE.questions.map((q) => [q.id, q.asks]));
+        for (const [id, q] of Object.entries(GRAPH.mystery.questions)) expect(q.name, id).toBe(asks[id]);
+        expect(GRAPH.mystery.goal).toBe(EXPORT.goal.question);
+    });
+    it('one paper boon per visit\'s paper, titled as the case titles it', () => {
+        const titles = Object.fromEntries(EXPORT.visits.map((v) => [v.paper.id, v.paper.title]));
+        expect(Object.values(GRAPH.mystery.papers).sort()).toEqual(Object.keys(titles).sort());
+        for (const [boon, paper] of Object.entries(GRAPH.mystery.papers)) {
+            expect(GRAPH.boons[boon].name).toBe(titles[paper]);
+            expect(GRAPH.boons[boon].gives.stats).toEqual({ [paper]: 1 });
+        }
+    });
+});
+
+describe('the compiled preset', () => {
+    it('is byte-identical to the compile of the graph (the CLI, at its recorded seed)', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'an-rec3-'));
+        try {
+            const out = join(dir, 'rules.json');
+            const run = spawnSync(process.execPath, [join(REPO, 'scripts/procgen/action-nodes-compile.mjs'), GRAPH_PATH, '-o', out,
+                '--seed', String(PRESET.seed), '--quiet'], { cwd: REPO, encoding: 'utf8', timeout: 60_000 });
+            expect(run.status, run.stderr).toBe(0);
+            expect(readFileSync(out, 'utf8')).toBe(readFileSync(join(REPO, PRESET.out), 'utf8'));
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    it('carries the typed day for the runtime; every other committed world stays untyped', () => {
+        for (const r of committedActionPresets()) {
+            const typed = read(r.graph).mystery?.present === true;
+            const block = read(r.out).action_nodes[P];
+            if (typed) expect(block.mystery?.present, r.out).toEqual({ day: read(r.graph).loop.mana });
+            else expect(block.mystery?.present, r.out).toBeUndefined();
+        }
+        expect(read(PRESET.out).action_nodes[P].mystery.present).toEqual({ day: EXPORT.day });
+    });
+});
+
+describe('the runtime keeps The Noon Bell\'s record: every loop, each act at its start hour', () => {
+    function memoryStorage() {
+        const m = new Map();
+        return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
+    }
+    const rules = read(PRESET.out);
+    const payloads = new Map(Object.values(rules.preset_sidecars[P]).map((sc) => sc.playable_payload)
+        .filter((pl) => pl?.node_id).map((pl) => [pl.node_id, pl]));
+    // Every paper held and every question solved, so the order below is the only thing that decides an act.
+    const allHeld = Object.fromEntries(Object.keys(rules.items[P]).map((name) => [name, 1]));
+
+    /** The record the world says a list of loops makes: each act at the time spent before it that loop. */
+    const expectedOf = (loops) => loops.map((steps, i) => {
+        let spent = 0;
+        const actions = [];
+        for (const st of steps) {
+            if (st.wait !== undefined) { spent += st.wait; continue; }
+            actions.push({ visit: st.act, at: spent });
+            spent += payloads.get(st.act).time;
+        }
+        return { loop: i + 1, actions };
+    });
+
+    it('two loops, one with a wait for a window: the record is every loop, in order, at the start hours', () => {
+        const gs = new GameState({ publish() {}, subscribe: () => () => {} });
+        const ledger = new ResourceLedger();
+        const rt = new ActionNodesRuntime({
+            publish: () => {}, dispatch: () => {}, revealExits: () => {}, gameState: () => gs, ledger: () => ledger,
+            gainMana: () => {}, xpAdjustedCost: (base) => base, collectEvent: () => {}, historyStore: createHistoryStore(memoryStorage()),
+        });
+        expect(rt.loadWorld(rules, P)).toBe(true);
+        rt.onSnapshot({ inventory: allHeld, checkedLocations: [] });
+        // A window that opens after the first hour: wait for it (world data, not a literal hour).
+        const late = [...payloads.values()].find((pl) => (pl.window?.from ?? 0) > 0);
+        expect(late, 'a visit whose window opens after the first hour').toBeTruthy();
+        const loops = [
+            [{ act: 'counting' }, { act: 'lodge' }],
+            [{ wait: late.window.from }, { act: late.node_id }],
+        ];
+        loops.forEach((steps, i) => {
+            if (i > 0) rt.onLoopReset('loopState:loopReset');
+            for (const st of steps) {
+                const nodeId = st.act ?? late.node_id;
+                const res = st.wait !== undefined
+                    ? rt.onActionCompleted({ actionName: WAIT_ACTION, regionName: nodeId, params: { nodeId, units: st.wait } })
+                    : rt.onActionCompleted({ actionName: ACT_ACTION, regionName: nodeId, params: { nodeId } });
+                expect(res?.ok, `${nodeId}: ${res?.text ?? ''}`).toBe(true);
+            }
+        });
+        const record = rt.mysteryRecord();
+        expect(record).toEqual(expectedOf(loops));
+        expect(record.map((r) => r.loop)).toEqual([1, 2]);
+        expect(record[1].actions[0].at).toBe(late.window.from);
+    });
+});

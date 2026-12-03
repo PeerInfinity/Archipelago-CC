@@ -2795,6 +2795,12 @@
             "_comment": "AN-MYST-4 (⚖ Robert 2026-11-30 'Yes, ask mystery-template-forms'): the committed Before the Poll preset, a real visits case with three questions in a requires chain and a visit gated on the first being solved (requires.solved). The real page solves each question, each asked and checked only after the questions it requires; each non-goal question brings its pool item; the gated visit is never made before its 'Solved:' event; Victory only through the page."
         },
         {
+            "id": "an-mystery-noon-bell-record",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "AN-REC-3 (⚖ Robert 2026-12-03 Q1 'Use noon-bell', Q2 keep every loop): the committed The Noon Bell preset, the first typed mystery world (mystery.present). The bot plays it to Victory through the real page; the record sent holds every loop in order, each act at its start (waits included, inside its window), the page's __loops.record() is that record, its tabs and its observations' first loops follow from it."
+        },
+        {
             "id": "playback-bot-loop-mode-maze",
             "enabled": true,
             "category": "Playback Bot",

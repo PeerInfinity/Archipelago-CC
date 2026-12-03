@@ -185,9 +185,11 @@ describe('an untyped world: null, and its save is what it was', () => {
     it('the compiled block carries `mystery.present` only for a typed graph', () => {
         expect(UNTYPED_RULES.action_nodes[P].mystery).toBeUndefined();
         expect(TYPED_RULES.action_nodes[P].mystery).toEqual({ present: { day: EXPORT.day } });
-        // Every committed preset: none is typed today, so none carries it.
+        // Every committed preset: only a typed graph's carries it (AN-REC-3: The Noon Bell is the first typed one).
         for (const r of committedActionPresets()) {
-            expect(read(r.out).action_nodes[P].mystery, r.out).toBeUndefined();
+            const typed = read(r.graph).mystery?.present === true;
+            const want = typed ? { present: { day: read(r.graph).loop.mana } } : undefined;
+            expect(read(r.out).action_nodes[P].mystery, r.out).toEqual(want);
         }
     });
 });
@@ -202,7 +204,7 @@ describe('the typed flag: `mystery.present`, validated and held to the export', 
         expect(codes({ ...TYPED, settings: { xpEffect: 'cost' } })).toEqual([`${B} settings.xpEffect`]);
         expect(codes({ ...SAME_MONDAY, settings: { xpEffect: 'cost' } })).toEqual([]);
     });
-    it('every committed typed world has xpEffect none (none is typed today: the rule is the validator\'s)', () => {
+    it('every committed typed world has xpEffect none', () => {
         for (const r of committedActionPresets()) {
             const graph = read(r.graph);
             if (graph.mystery?.present) expect(read(r.out).action_nodes[P].settings.xpEffect, r.graph).toBe('none');
