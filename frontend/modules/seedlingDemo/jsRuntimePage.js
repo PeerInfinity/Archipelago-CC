@@ -874,7 +874,7 @@ export function mountJsRuntimePage(win = window) {
         const cam = roomMode ? cameraView('follow', world, state, runtime.run) : view;
         // ⛓ seedling-js-inventory-menu: the V menu (`Inventory.render`), in `screenOps`' own slot of `Game.render()`'s order
         // ⚖ seedling-js-hud-fixed (user, 2026-11-30): in room mode the hearts stay at the CANVAS's top right (`hudTo`)
-        const overlays = fv ? screenOps(fv, art, { skin: graphics.effectSkin, cam, fitTo: roomMode ? world.world : null, hudTo: roomMode ? world.world : null,
+        const overlays = fv ? screenOps(fv, art, { skin: graphics.effectSkin, cam, fitTo: roomMode ? world.world : null, hudTo: roomMode ? world.world : null, canvas,
             inventory: inventoryView(runtime.run, runtime.inventoryMenu) }) : [];
         graphics.effects = fv
             ? { explosions: graphics.effectSkin.explosions.length, slashes: graphics.effectSkin.slashes.length, droplets: graphics.effectSkin.droplets.length,

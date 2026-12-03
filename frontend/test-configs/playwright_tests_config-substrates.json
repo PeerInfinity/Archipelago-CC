@@ -882,7 +882,13 @@
             "id": "seedling-js-runtime-hud-fixed-in-room-mode",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-js-hud-fixed (user, 2026-11-30). jsRuntime.html?graphics=seedling&camera=room mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to Game(12, 160, 256) (640 x 960); ArrowRight is held until the model's follow camera moves 40 px, and every paint's hearts are the same canvas boxes, heart 0 at the room picture's top right. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
+            "_comment": "seedling-js-hud-fixed (user, 2026-11-30). jsRuntime.html?graphics=seedling&camera=room mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to Game(12, 160, 256) (640 x 960); ArrowRight is held until the model's follow camera moves 40 px, and every paint's hearts are the same canvas boxes; seedling-js-larger-hearts (user, 2026-12-03, option D): heart 0 is 36 px at the canvas's (480, 0), drawn in the side margin. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
+        },
+        {
+            "id": "seedling-js-runtime-hud-hearts-original-size",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-js-larger-hearts (user, 2026-12-03, option D). jsRuntime.html?graphics=seedling&camera=room mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to Game(87, 448, 272) (480 x 320, 1x): every heart is 36 px at drawHealth's offsets x 3 from the canvas's (480, 0), drawn (heart-green pixels) in the band above the room; switched to follow mode, the same canvas boxes. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
         },
         {
             "id": "seedling-js-runtime-graphics-hazards",
