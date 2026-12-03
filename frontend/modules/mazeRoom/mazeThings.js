@@ -46,6 +46,30 @@ const FLOOR = 0;
 export const hash32 = (str) => parseInt(fnv1a32(str), 16);
 
 /**
+ * murmur3's 32-bit finaliser (`fmix32`): every input bit reaches every output bit. FNV-1a alone does not avalanche
+ * its LAST character: a key's final char only enters the final multiply, so its low k bits follow the char's low k
+ * bits (a fixed cycle as a trailing digit counts) and its high bits barely move (a digit step shifts h by ~Δ·2²⁴).
+ */
+export function fmix32(h) {
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35);
+    h ^= h >>> 16;
+    return h >>> 0;
+}
+
+/**
+ * ⛓ KPICK-1 — **AN INDEX IN [0, n) FROM A KEY**: `floor(fmix32(hash32(key)) × n / 2³²)`, the high bits of the
+ * finalised hash. ⚠ Not `hash32(key) % n` (keys that differ in a trailing counter, `…:kind:<i>`, cycle: measured
+ * P(slot i+1 = slot i) 0.000 at n=2 and 4) nor the plain high bits (the same keys barely move them: 0.94/0.92/0.90 at
+ * n=2/3/4). With the finaliser: 0.50/0.33/0.25.
+ */
+export function hashIndex(key, n) {
+    return Math.floor((fmix32(hash32(key)) * n) / 2 ** 32);
+}
+
+/**
  * ⛓ **WHAT A REGION HOLDS** — the thing records of one maze region, with NO position, or `[]`. One HOLDER from the
  * `character` and `object` roles (characters first, then objects, each latest pack first, through the contract's
  * `resolveRole`) and one piece of INFORMATION from the `info` role, each by hash; with both, the holder carries it.

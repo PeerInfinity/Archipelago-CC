@@ -1062,6 +1062,127 @@
             0,
             0,
             0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
             1,
             0,
             0,
@@ -1090,127 +1211,6 @@
             0,
             0,
             0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
             0,
             0,
             0,
@@ -1457,8 +1457,7 @@
             {
               "x": 5,
               "y": 2,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
+              "kind": "furniture:terrain/rug"
             },
             {
               "x": 1,
@@ -1472,25 +1471,19 @@
             {
               "x": 11,
               "y": 7,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "W"
-              ]
+              "kind": "furniture:terrain/rug"
             },
             {
               "x": 3,
               "y": 9,
-              "kind": "furniture:terrain/rug"
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "S"
+              ]
             },
             {
               "x": 7,
-              "y": 9,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
-            },
-            {
-              "x": 14,
               "y": 9,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
@@ -1499,34 +1492,65 @@
               ]
             },
             {
+              "x": 14,
+              "y": 9,
+              "kind": "furniture:terrain/pillar",
+              "pass": "blocked"
+            },
+            {
               "x": 4,
               "y": 10,
-              "kind": "furniture:terrain/rug"
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "E"
+              ]
             },
             {
               "x": 9,
               "y": 11,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "E"
+              ]
             }
           ],
           "entry_gates": [
             {
-              "x": 11,
-              "y": 7,
+              "x": 3,
+              "y": 9,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 11,
-              "y": 7,
+              "x": 3,
+              "y": 9,
+              "dir": "E",
+              "gate": null
+            },
+            {
+              "x": 3,
+              "y": 9,
+              "dir": "W",
+              "gate": null
+            },
+            {
+              "x": 7,
+              "y": 9,
               "dir": "S",
               "gate": null
             },
             {
-              "x": 11,
-              "y": 7,
+              "x": 7,
+              "y": 9,
               "dir": "E",
+              "gate": null
+            },
+            {
+              "x": 7,
+              "y": 9,
+              "dir": "W",
               "gate": null
             },
             {
@@ -1548,20 +1572,38 @@
               "gate": null
             },
             {
-              "x": 14,
-              "y": 9,
+              "x": 9,
+              "y": 11,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 9,
+              "y": 11,
               "dir": "S",
               "gate": null
             },
             {
-              "x": 14,
-              "y": 9,
-              "dir": "E",
+              "x": 9,
+              "y": 11,
+              "dir": "W",
               "gate": null
             },
             {
-              "x": 14,
-              "y": 9,
+              "x": 4,
+              "y": 10,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 4,
+              "y": 10,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 4,
+              "y": 10,
               "dir": "W",
               "gate": null
             }
@@ -2004,7 +2046,7 @@
             0,
             0,
             0,
-            0,
+            1,
             0,
             0,
             0,
@@ -2034,7 +2076,7 @@
             0,
             0,
             0,
-            0,
+            1,
             0,
             0,
             0,
@@ -2177,7 +2219,11 @@
             {
               "x": 11,
               "y": 0,
-              "kind": "furniture:terrain/rug"
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "W"
+              ]
             },
             {
               "x": 5,
@@ -2199,11 +2245,8 @@
             {
               "x": 0,
               "y": 8,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "W"
-              ]
+              "kind": "furniture:terrain/pillar",
+              "pass": "blocked"
             },
             {
               "x": 2,
@@ -2214,75 +2257,32 @@
             {
               "x": 14,
               "y": 9,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "N"
-              ]
+              "kind": "furniture:terrain/pillar",
+              "pass": "blocked"
             },
             {
               "x": 4,
-              "y": 11,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "W"
-              ]
+              "y": 10,
+              "kind": "furniture:terrain/rug"
             }
           ],
           "entry_gates": [
             {
-              "x": 0,
-              "y": 8,
+              "x": 11,
+              "y": 0,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 0,
-              "y": 8,
+              "x": 11,
+              "y": 0,
               "dir": "S",
               "gate": null
             },
             {
-              "x": 0,
-              "y": 8,
+              "x": 11,
+              "y": 0,
               "dir": "E",
-              "gate": null
-            },
-            {
-              "x": 4,
-              "y": 11,
-              "dir": "N",
-              "gate": null
-            },
-            {
-              "x": 4,
-              "y": 11,
-              "dir": "S",
-              "gate": null
-            },
-            {
-              "x": 4,
-              "y": 11,
-              "dir": "E",
-              "gate": null
-            },
-            {
-              "x": 14,
-              "y": 9,
-              "dir": "S",
-              "gate": null
-            },
-            {
-              "x": 14,
-              "y": 9,
-              "dir": "E",
-              "gate": null
-            },
-            {
-              "x": 14,
-              "y": 9,
-              "dir": "W",
               "gate": null
             }
           ],
@@ -2416,64 +2416,6 @@
             0,
             0,
             0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
             0,
             0,
             0,
@@ -2500,6 +2442,64 @@
             0,
             0,
             1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
             0,
             0,
             0,
@@ -2617,14 +2617,8 @@
           "longestShortestPath": 16,
           "tileKinds": [
             {
-              "x": 6,
-              "y": 6,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
-            },
-            {
-              "x": 12,
-              "y": 7,
+              "x": 15,
+              "y": 0,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
@@ -2640,14 +2634,11 @@
             {
               "x": 5,
               "y": 8,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "N"
-              ]
+              "kind": "furniture:terrain/pillar",
+              "pass": "blocked"
             },
             {
-              "x": 15,
+              "x": 1,
               "y": 9,
               "kind": "furniture:terrain/rug"
             },
@@ -2657,14 +2648,22 @@
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "E"
+                "N"
               ]
             },
             {
               "x": 9,
               "y": 11,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "E"
+              ]
+            },
+            {
+              "x": 11,
+              "y": 11,
+              "kind": "furniture:terrain/rug"
             },
             {
               "x": 13,
@@ -2674,51 +2673,51 @@
           ],
           "entry_gates": [
             {
-              "x": 5,
-              "y": 8,
+              "x": 9,
+              "y": 11,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 9,
+              "y": 11,
               "dir": "S",
               "gate": null
             },
             {
-              "x": 5,
-              "y": 8,
+              "x": 9,
+              "y": 11,
+              "dir": "W",
+              "gate": null
+            },
+            {
+              "x": 15,
+              "y": 0,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 15,
+              "y": 0,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 15,
+              "y": 0,
+              "dir": "W",
+              "gate": null
+            },
+            {
+              "x": 11,
+              "y": 10,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 11,
+              "y": 10,
               "dir": "E",
-              "gate": null
-            },
-            {
-              "x": 5,
-              "y": 8,
-              "dir": "W",
-              "gate": null
-            },
-            {
-              "x": 12,
-              "y": 7,
-              "dir": "N",
-              "gate": null
-            },
-            {
-              "x": 12,
-              "y": 7,
-              "dir": "S",
-              "gate": null
-            },
-            {
-              "x": 12,
-              "y": 7,
-              "dir": "W",
-              "gate": null
-            },
-            {
-              "x": 11,
-              "y": 10,
-              "dir": "N",
-              "gate": null
-            },
-            {
-              "x": 11,
-              "y": 10,
-              "dir": "S",
               "gate": null
             },
             {
@@ -3042,7 +3041,6 @@
           "tiles": [
             0,
             0,
-            1,
             0,
             0,
             0,
@@ -3170,7 +3168,6 @@
             0,
             0,
             0,
-            1,
             0,
             0,
             0,
@@ -3212,7 +3209,9 @@
             0,
             0,
             0,
-            1,
+            0,
+            0,
+            0,
             0,
             0,
             0,
@@ -3298,11 +3297,10 @@
             {
               "x": 2,
               "y": 0,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
+              "kind": "furniture:terrain/rug"
             },
             {
-              "x": 10,
+              "x": 13,
               "y": 4,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
@@ -3320,72 +3318,92 @@
               ]
             },
             {
-              "x": 4,
-              "y": 6,
+              "x": 0,
+              "y": 7,
               "kind": "furniture:terrain/rug"
             },
             {
               "x": 8,
               "y": 7,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "S"
-              ]
+              "kind": "furniture:terrain/rug"
             },
             {
               "x": 2,
               "y": 8,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
-            },
-            {
-              "x": 12,
-              "y": 10,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
-            },
-            {
-              "x": 11,
-              "y": 11,
               "kind": "furniture:terrain/rug"
+            },
+            {
+              "x": 13,
+              "y": 8,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "E"
+              ]
+            },
+            {
+              "x": 15,
+              "y": 8,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "E"
+              ]
             }
           ],
           "entry_gates": [
             {
-              "x": 8,
-              "y": 7,
-              "dir": "N",
-              "gate": null
-            },
-            {
-              "x": 8,
-              "y": 7,
-              "dir": "E",
-              "gate": null
-            },
-            {
-              "x": 8,
-              "y": 7,
-              "dir": "W",
-              "gate": null
-            },
-            {
-              "x": 10,
+              "x": 13,
               "y": 4,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 10,
+              "x": 13,
               "y": 4,
               "dir": "S",
               "gate": null
             },
             {
-              "x": 10,
+              "x": 13,
               "y": 4,
               "dir": "E",
+              "gate": null
+            },
+            {
+              "x": 15,
+              "y": 8,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 15,
+              "y": 8,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 15,
+              "y": 8,
+              "dir": "W",
+              "gate": null
+            },
+            {
+              "x": 13,
+              "y": 8,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 13,
+              "y": 8,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 13,
+              "y": 8,
+              "dir": "W",
               "gate": null
             },
             {
@@ -3550,7 +3568,6 @@
             0,
             0,
             0,
-            1,
             0,
             0,
             0,
@@ -3588,7 +3605,8 @@
             0,
             0,
             0,
-            1,
+            0,
+            0,
             0,
             0,
             0,
@@ -3660,37 +3678,39 @@
           "tileKinds": [
             {
               "x": 1,
-              "y": 2,
+              "y": 4,
               "kind": "furniture:terrain/rug"
             },
             {
               "x": 3,
               "y": 7,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
-            },
-            {
-              "x": 11,
-              "y": 8,
               "kind": "furniture:terrain/rug"
             },
             {
-              "x": 9,
-              "y": 9,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
+              "x": 7,
+              "y": 10,
+              "kind": "furniture:terrain/rug"
             },
             {
-              "x": 10,
+              "x": 12,
               "y": 10,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
               "dirs": [
-                "N"
+                "E"
               ]
             },
             {
               "x": 13,
+              "y": 10,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "E"
+              ]
+            },
+            {
+              "x": 14,
               "y": 10,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
@@ -3705,7 +3725,7 @@
               "pass": "blocked"
             },
             {
-              "x": 11,
+              "x": 9,
               "y": 11,
               "kind": "ledges:terrain/ledge",
               "pass": "one-way",
@@ -3716,55 +3736,73 @@
           ],
           "entry_gates": [
             {
-              "x": 11,
+              "x": 9,
               "y": 11,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 11,
+              "x": 9,
               "y": 11,
               "dir": "S",
               "gate": null
             },
             {
-              "x": 11,
+              "x": 9,
               "y": 11,
               "dir": "E",
               "gate": null
             },
             {
-              "x": 10,
+              "x": 13,
+              "y": 10,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 13,
               "y": 10,
               "dir": "S",
               "gate": null
             },
             {
-              "x": 10,
-              "y": 10,
-              "dir": "E",
-              "gate": null
-            },
-            {
-              "x": 10,
+              "x": 13,
               "y": 10,
               "dir": "W",
               "gate": null
             },
             {
-              "x": 13,
+              "x": 14,
               "y": 10,
               "dir": "N",
               "gate": null
             },
             {
-              "x": 13,
+              "x": 14,
               "y": 10,
               "dir": "S",
               "gate": null
             },
             {
-              "x": 13,
+              "x": 14,
+              "y": 10,
+              "dir": "W",
+              "gate": null
+            },
+            {
+              "x": 12,
+              "y": 10,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 12,
+              "y": 10,
+              "dir": "S",
+              "gate": null
+            },
+            {
+              "x": 12,
               "y": 10,
               "dir": "W",
               "gate": null
@@ -4127,27 +4165,7 @@
             0,
             0,
             0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
+            1,
             0,
             0,
             0,
@@ -4216,11 +4234,31 @@
             0,
             0,
             0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
             1,
-            0,
-            0,
-            0,
-            0,
             0,
             0,
             0,
@@ -4272,40 +4310,45 @@
           "longestShortestPath": 1,
           "tileKinds": [
             {
-              "x": 4,
-              "y": 1,
-              "kind": "ledges:terrain/ledge",
-              "pass": "one-way",
-              "dirs": [
-                "N"
-              ]
-            },
-            {
               "x": 13,
               "y": 1,
               "kind": "furniture:terrain/rug"
             },
             {
-              "x": 15,
-              "y": 6,
-              "kind": "furniture:terrain/rug"
+              "x": 5,
+              "y": 3,
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "S"
+              ]
             },
             {
-              "x": 3,
-              "y": 8,
+              "x": 15,
+              "y": 4,
+              "kind": "furniture:terrain/pillar",
+              "pass": "blocked"
+            },
+            {
+              "x": 15,
+              "y": 6,
+              "kind": "furniture:terrain/pillar",
+              "pass": "blocked"
+            },
+            {
+              "x": 1,
+              "y": 7,
               "kind": "furniture:terrain/pillar",
               "pass": "blocked"
             },
             {
               "x": 5,
               "y": 8,
-              "kind": "furniture:terrain/pillar",
-              "pass": "blocked"
-            },
-            {
-              "x": 3,
-              "y": 9,
-              "kind": "furniture:terrain/rug"
+              "kind": "ledges:terrain/ledge",
+              "pass": "one-way",
+              "dirs": [
+                "S"
+              ]
             },
             {
               "x": 4,
@@ -4317,7 +4360,7 @@
               ]
             },
             {
-              "x": 8,
+              "x": 12,
               "y": 10,
               "kind": "furniture:terrain/pillar",
               "pass": "blocked"
@@ -4325,20 +4368,20 @@
           ],
           "entry_gates": [
             {
-              "x": 4,
-              "y": 1,
-              "dir": "S",
+              "x": 5,
+              "y": 8,
+              "dir": "N",
               "gate": null
             },
             {
-              "x": 4,
-              "y": 1,
+              "x": 5,
+              "y": 8,
               "dir": "E",
               "gate": null
             },
             {
-              "x": 4,
-              "y": 1,
+              "x": 5,
+              "y": 8,
               "dir": "W",
               "gate": null
             },
@@ -4358,6 +4401,24 @@
               "x": 4,
               "y": 9,
               "dir": "E",
+              "gate": null
+            },
+            {
+              "x": 5,
+              "y": 3,
+              "dir": "N",
+              "gate": null
+            },
+            {
+              "x": 5,
+              "y": 3,
+              "dir": "E",
+              "gate": null
+            },
+            {
+              "x": 5,
+              "y": 3,
+              "dir": "W",
               "gate": null
             }
           ],
