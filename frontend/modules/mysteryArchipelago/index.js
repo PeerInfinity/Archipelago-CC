@@ -154,6 +154,18 @@ export function loopNumberNow() {
   return Number.isInteger(runtime.loopNumber) ? runtime.loopNumber : null;
 }
 
+/**
+ * Every loop the loaded world has played, for the page's timeline: the ActionNodes runtime's `mysteryRecord()`
+ * (`[{loop, actions: [{visit, at}]}]`, null unless the world's case has a typed present) while it holds a world,
+ * else null (no `record` is sent).
+ */
+export function loopRecordNow() {
+  const runtime = centralRegistry.getPublicFunction?.('actionNodes', 'getRuntime')?.();
+  if (!runtime?.isLoaded?.()) return null;
+  const record = runtime.mysteryRecord?.() ?? null;
+  return Array.isArray(record) ? record : null;
+}
+
 export async function register(registrationApi) {
   registrationApi.registerPanelComponent('mysteryPanel', MysteryPanelUI);
   // The substrate entry (also registered when its library is imported; guarded both ways).
@@ -230,6 +242,7 @@ export async function initialize(mId, priorityIndex, initializationApi) {
     getActiveRegionId: activeRegionIdNow,
     getLivePlay: livePlayNow,
     getLoopNumber: loopNumberNow,
+    getLoopRecord: loopRecordNow,
     log,
   });
   logicInstance.initialize();

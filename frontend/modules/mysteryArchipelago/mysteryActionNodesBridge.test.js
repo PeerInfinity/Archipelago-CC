@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  LOOP_NUMBER_EVENTS, MYSTERY_EVENTS, MysteryArchipelagoLogic, mysteryBlockOf,
+  LOOP_NUMBER_EVENTS, MYSTERY_EVENTS, MysteryArchipelagoLogic, mysteryBlockOf, mysteryStateOf,
 } from './mysteryArchipelagoLogic.js';
 import { ACTION_NODES_STATE_EVENT } from '../actionNodes/actionNodesRuntime.js';
 
@@ -19,7 +19,7 @@ const goalLocation = Object.values(rules.regions['1']).flatMap((r) => r.location
 
 function setup() {
   const env = {
-    snapshot: { inventory: {}, checkedLocations: [] }, loop: 1, published: [], dispatched: [], handlers: new Map(),
+    snapshot: { inventory: {}, checkedLocations: [] }, loop: 1, record: null, published: [], dispatched: [], handlers: new Map(),
   };
   const logic = new MysteryArchipelagoLogic({
     eventBus: {
@@ -31,6 +31,7 @@ function setup() {
     getSnapshot: () => env.snapshot,
     getConnection: () => ({ connected: true, slot: 1, team: 0 }),
     getLoopNumber: () => env.loop,
+    getLoopRecord: () => env.record,
   });
   logic.initialize();
   env.fire = (event, payload) => env.handlers.get(event)(payload);
@@ -107,6 +108,56 @@ describe('The Same Monday as a mystery world (its committed slot_data)', () => {
     for (const st of env.states()) {
       expect(st).not.toHaveProperty('lock');
       expect(st).not.toHaveProperty('inOffice');
+    }
+  });
+});
+
+// ⚖ Robert 2026-12-03 (Mystery loop records, Q2): "For now, let's just keep every loop." The runtime's
+// `mysteryRecord()` gives every loop played for a world whose case has a typed present, null for any other.
+describe('`record`: every loop played, for a case with a typed present', () => {
+  const twoLoops = () => [
+    { loop: 1, actions: [{ visit: 'lodge', at: 0 }, { visit: 'market', at: 1 }] },
+    { loop: 2, actions: [] },
+  ];
+
+  it('a world with no record (an untyped case, or none loaded) sends no `record`', () => {
+    const env = setup();
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: block.story, version: block.version });
+    expect(env.states().at(-1)).not.toHaveProperty('record');
+  });
+
+  it('the whole record rides in every state, beside `loop`', () => {
+    const env = setup();
+    env.loop = 2;
+    env.record = twoLoops();
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: block.story, version: block.version });
+    expect(env.states().at(-1)).toMatchObject({ loop: 2, record: twoLoops() });
+    // Another reason to send (a paper): the record goes again, whole.
+    const [item] = Object.keys(block.items);
+    env.snapshot = { inventory: { [item]: 1 }, checkedLocations: [] };
+    env.fire('stateManager:snapshotUpdated');
+    expect(env.states().at(-1).record).toEqual(twoLoops());
+  });
+
+  it('an act in the present loop resends on the runtime\'s own event; an unchanged record sends nothing', () => {
+    const env = setup();
+    env.loop = 2;
+    env.record = twoLoops();
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: block.story, version: block.version });
+    const sent = env.states().length;
+    env.fire(ACTION_NODES_STATE_EVENT, { source: 'act', loaded: true });
+    expect(env.states()).toHaveLength(sent);
+    env.record = twoLoops();
+    env.record[1].actions.push({ visit: 'dace', at: 2 });
+    env.fire(ACTION_NODES_STATE_EVENT, { source: 'act', loaded: true });
+    expect(env.states()).toHaveLength(sent + 1);
+    expect(env.states().at(-1).record[1]).toEqual({ loop: 2, actions: [{ visit: 'dace', at: 2 }] });
+  });
+
+  it('anything but an array is no record', () => {
+    const b = mysteryBlockOf(staticData);
+    for (const record of [null, undefined, {}, 'x']) {
+      expect(mysteryStateOf(b, { inventory: {}, checkedLocations: [] }, null, null, null, 1, record)).not.toHaveProperty('record');
     }
   });
 });

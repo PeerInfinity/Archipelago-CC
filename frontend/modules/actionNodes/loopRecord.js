@@ -141,3 +141,55 @@ export function prefixLines(prefix, { nameOf, clock, amount }) {
     });
     return lines;
 }
+
+// ── The mystery record (AN-REC-1) ────────────────────────────────────────
+
+/**
+ * ⚖ Robert 2026-12-03 (Q2): **EVERY LOOP IS KEPT** for a world whose case has a typed present (`mystery.present`):
+ * the visits of each loop played, as `{<loop>: [[visit, at], …]}` (a visit is a node id, which is the case's visit id;
+ * `at` the step's `start`, the unit of the day it began at). Separate from the step logs above, which keep their prune
+ * and cap: nothing here is pruned. The agreed later pruning, if the list's growth becomes a problem, is the design's
+ * option B (keep the first loop of each visit and of each (visit, unit), plus the present one); it is NOT built.
+ * Size, measured for a noon-bell-sized day (4 visits a loop): 58–67 bytes a loop, ~0.67 MB for 10,000 loops.
+ */
+
+/** Note visit `nodeId`, begun at `start`, in loop `loop`. Mutates and returns `visits`. */
+export function appendMysteryVisit(visits, loop, nodeId, start) {
+    (visits[loop] ??= []).push([nodeId, start]);
+    return visits;
+}
+
+/**
+ * Read a saved visit list (`mysteryVisits` of a v2 save), keeping only well-formed pairs naming a node of this world.
+ * @param {object|null} saved
+ * @param {Set<string>} nodeIds
+ */
+export function parseMysteryVisits(saved, nodeIds) {
+    const visits = {};
+    for (const [loop, pairs] of Object.entries(saved ?? {})) {
+        if (!/^[1-9]\d*$/.test(loop) || !Array.isArray(pairs)) continue;
+        const kept = pairs.filter((p) => Array.isArray(p) && p.length === 2 && nodeIds.has(p[0]) && Number.isFinite(p[1]));
+        if (kept.length) visits[loop] = kept;
+    }
+    return visits;
+}
+
+/**
+ * The record a typed mystery page takes (`mystery:state.record`): `[{loop, actions: [{visit, at}]}]`, one entry for
+ * EVERY loop from 1 to `currentLoop` in ascending order, the present loop included; a loop with no visit is sent as
+ * `actions: []`. An `at` that is not a whole unit of the day (`0 ≤ at < day`) is dropped: the page cannot date it.
+ * Pure: fresh objects every call.
+ * @param {object} visits - `{<loop>: [[visit, at], …]}`
+ * @param {number} currentLoop
+ * @param {{day: number}} opts - the day's length in units
+ */
+export function mysteryRecordOf(visits, currentLoop, { day }) {
+    const record = [];
+    for (let loop = 1; loop <= currentLoop; loop++) {
+        const actions = (visits?.[loop] ?? [])
+            .filter(([, at]) => Number.isInteger(at) && at >= 0 && at < day)
+            .map(([visit, at]) => ({ visit, at }));
+        record.push({ loop, actions });
+    }
+    return record;
+}

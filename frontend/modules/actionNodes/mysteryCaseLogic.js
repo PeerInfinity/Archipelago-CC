@@ -18,6 +18,9 @@
  * real check holding a pool item, and a question another one `requires` gets an automatic "Solved: <question>" event
  * under its own rule, which is what the `requires` tests (actionGraphCompiler.js). `solvedRequiredOf` names them.
  *
+ * AN-REC-1: `presentOf(visits)` reads the export's typed present (`clock`, `day`, the visit ids), and
+ * `checkTypedPresent(graph, present)` holds a graph's `mystery.present: true` to it.
+ *
  * Pure: no I/O. The compile CLI (`scripts/procgen/action-nodes-compile.mjs`) reads the export and passes it in.
  */
 
@@ -32,6 +35,10 @@ export const MYSTERY_CASE_REFUSALS = Object.freeze({
     // A `requires` chain that comes back to a question: the case could never be solved (the page's validator refuses
     // one too; held here so a hand-made logic cannot loop the fill).
     REQUIRES_LOOP: 'mystery-requires-loop',
+    // AN-REC-1: a graph's `mystery.present` checked against the export (`checkTypedPresent`).
+    NOT_TYPED: 'mystery-present-not-typed',
+    DAY_MISMATCH: 'mystery-present-day-mismatch',
+    VISIT_NODE_MISMATCH: 'mystery-present-visit-node-mismatch',
 });
 
 export class MysteryCaseError extends Error {
@@ -131,4 +138,52 @@ export function questionsOf(graph, logic) {
  */
 export function solvedRequiredOf(questions) {
     return new Set((questions ?? []).flatMap((q) => q.ways.flatMap((w) => w.requires)));
+}
+
+/**
+ * AN-REC-1: the case's TYPED PRESENT from its export: `{day, clock: [<time id>…], visits: [<visit id>…]}`, or null
+ * when the export has none (no `clock`: the case plays without a typed present, "The present, typed" in the game's
+ * case-format.md).
+ * @param {object} visits - the parsed export
+ */
+export function presentOf(visits) {
+    if (!isObject(visits) || !Array.isArray(visits.clock)) return null;
+    return {
+        day: visits.day,
+        clock: visits.clock.map((t) => String(isObject(t) ? t.id : t)),
+        visits: (visits.visits ?? []).map((v) => String(v?.id)),
+    };
+}
+
+/**
+ * AN-REC-1: hold a graph whose `mystery.present` is true to its case's typed present (`presentOf`). Throws a
+ * `MysteryCaseError` by name when they do not fit; returns the day (units) the runtime takes for a whole `at`.
+ *   - the export has a typed present (its `clock`), of `day + 1` times (unit u runs from `clock[u]` to `clock[u + 1]`);
+ *   - the graph's day is the case's: `loop.mana` equals the export's `day` (the graph's unit is the case's unit, and
+ *     both start the day at unit 0, so an act step's `start` IS the page's `at`);
+ *   - the node ids are the visit ids, plus the start node (never performed): a step's node IS the page's visit.
+ * The graph's `clock.start` (an "HH:MM" for AN's display) cannot be compared with `clock[0]`: the export gives a
+ * time id and its prose label, no hour. A typed world's pin compares them by hand.
+ * @param {object} graph
+ * @param {{day: number, clock: string[], visits: string[]}|null} present
+ */
+export function checkTypedPresent(graph, present) {
+    const R = MYSTERY_CASE_REFUSALS;
+    const where = `graph '${graph.graph_id}' (case '${graph.mystery?.case}')`;
+    if (!present) throw new MysteryCaseError(R.NOT_TYPED, `${where} says mystery.present, but the case export has no typed present (no \`clock\`)`);
+    if (!Number.isInteger(present.day) || present.day < 1 || present.clock.length !== present.day + 1) {
+        throw new MysteryCaseError(R.DAY_MISMATCH, `${where}: the export's clock has ${present.clock.length} times for a day of ${present.day} units (want day + 1)`);
+    }
+    if (graph.loop?.mana !== present.day) {
+        throw new MysteryCaseError(R.DAY_MISMATCH, `${where}: loop.mana ${graph.loop?.mana} is not the case's day (${present.day} units)`);
+    }
+    const nodes = Object.keys(graph.nodes ?? {}).filter((id) => id !== graph.start).sort();
+    const visits = [...present.visits].sort();
+    if (nodes.length !== visits.length || nodes.some((id, i) => id !== visits[i])) {
+        const missing = visits.filter((v) => !nodes.includes(v));
+        const extra = nodes.filter((n) => !visits.includes(n));
+        throw new MysteryCaseError(R.VISIT_NODE_MISMATCH, `${where}: the node ids (but the start) are not the case's visit ids`
+            + `${missing.length ? `; no node for ${missing.join(', ')}` : ''}${extra.length ? `; no visit for ${extra.join(', ')}` : ''}`);
+    }
+    return present.day;
 }

@@ -132,7 +132,7 @@ const WINDOW_FIELDS = Object.freeze(['from', 'until']);
 const CLOCK_FIELDS = Object.freeze(['start', 'minutesPerUnit']);
 const KNOWLEDGE_FIELDS = Object.freeze(['name', 'src']);
 /** The mystery link (AN-MYST-1): the case the graph is the visits of, for the mystery page's bridge. */
-const MYSTERY_FIELDS = Object.freeze(['story', 'version', 'case', 'questions', 'goal', 'papers']);
+const MYSTERY_FIELDS = Object.freeze(['story', 'version', 'case', 'questions', 'goal', 'papers', 'present']);
 const MYSTERY_QUESTION_FIELDS = Object.freeze(['name']);
 
 /** The region of a compiled world that holds the mystery case's question locations (AN-MYST-2): not a node. */
@@ -535,12 +535,22 @@ export function validateActionGraph(graph) {
  * read from the export (`mysteryCaseLogic.js`). AN-MYST-3 (⚖ Robert 2026-11-28, "Real item + hidden marker"): every
  * other declared question is a real check holding a pool item, so it counts toward the pool like a check node.
  * The compiler turns the block into `slot_data.mystery` (actionGraphCompiler.js `mysterySlotDataOf`).
+ * AN-REC-1: `present: true` marks a case with a typed present; the compiler checks it against the export
+ * (`mysteryCaseLogic.js` `checkTypedPresent`) and writes `action_nodes[p].mystery.present` for the runtime.
  */
 function validateMysteryLink(graph, err) {
     const R = ACTION_GRAPH_REFUSALS;
     const m = graph.mystery;
     const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
     if (!isPlainObject(m)) { err(R.BAD_MYSTERY, 'mystery', 'must be an object'); return; }
+    // AN-REC-1: `present: true` says the case has a typed present (its export's `clock`), so the runtime keeps every
+    // loop's visits and gives the page its `record`. Absent means untyped; `false` is refused (absent says it). A typed
+    // world is a timed one, with region XP off (an `at` must be a whole unit of the day).
+    if (m.present !== undefined) {
+        if (m.present !== true) err(R.BAD_MYSTERY, 'mystery.present', '`true`, or absent for a case with no typed present');
+        else if (!isTimedGraph(graph)) err(R.BAD_MYSTERY, 'mystery.present', 'a typed present needs the graph\'s `clock`');
+        else if (resolvedSettingsOf(graph).xpEffect !== 'none') err(R.BAD_MYSTERY, 'settings.xpEffect', 'a typed present needs `none`: a visit begins at a whole unit');
+    }
     for (const key of Object.keys(m)) if (!MYSTERY_FIELDS.includes(key)) err(R.UNKNOWN_FIELD, `mystery.${key}`, 'not a mystery field');
     for (const key of ['story', 'version', 'case']) if (!nonEmpty(m[key])) err(R.BAD_MYSTERY, `mystery.${key}`, 'must be a non-empty string');
     const questions = m.questions;

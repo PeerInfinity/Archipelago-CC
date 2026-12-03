@@ -3,7 +3,8 @@
  *
  * The runtime keeps, per world, the loop each node was first performed in, the current loop number and (v2,
  * AN-TIME-3) what led to each completion (`loopRecord.js`: `{records, logs}`), saved by
- * `ActionNodesRuntime._saveHistory`: `{version: 2, loop, progressed, completed: {<node id>: <loop>}, records, logs}`.
+ * `ActionNodesRuntime._saveHistory`: `{version: 2, loop, progressed, completed: {<node id>: <loop>}, records, logs}`,
+ * plus (AN-REC-1) `mysteryVisits: {<loop>: [[visit, at], …]}` for a world whose case has a typed present only.
  * This is the `env.historyStore` index.js injects: one localStorage key per world,
  * `actionNodesHistory_v2_<graph>:<seed>:<slot>` (`historyKeyOf`), declared in `moduleInfo.storage`.
  *

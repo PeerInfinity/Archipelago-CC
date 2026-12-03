@@ -1277,6 +1277,22 @@ describe('PlaybackBotUI — an unresolvable walkTo is a NAMED failure, not a sta
         expect(bot.getStatus()).toContain('not reached within 1800 ticks');
     });
 
+    it('sdc-maze-cover-input: the Maze Room\'s rules-pending refusal shows as the named error status', () => {
+        const controller = makeFakeController();
+        const bot = new PlaybackBotUI({
+            getSphereData: () => sphereData,
+            getStaticData: () => staticData,
+            getActiveController: () => controller,
+        });
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        bot.play();
+        // The maze publishes exactly this payload (mazeRoomUI `_handleWalkToCommand` / `_haltInputDrivers`).
+        bot.onWalkFailed({ substrate: 'maze', target: { kind: 'location', name: 'Loc A' },
+            reason: "This room's rules are not loaded yet." });
+        expect(bot.getStatus()).toBe('error: region_a: the bot cannot walk to location "Loc A" — '
+            + "This room's rules are not loaded yet.");
+    });
+
     it('⛓ S2 — a live walk\'s note (playback:walkNote → onWalkNote) rides after the status and clears', () => {
         const controller = makeFakeController();
         const bot = new PlaybackBotUI({
