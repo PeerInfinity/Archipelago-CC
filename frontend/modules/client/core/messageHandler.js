@@ -94,6 +94,29 @@ export function rulesNeededMessage(game, seedName, presetsAtOtherSeeds = null, {
   return `No rules for ${game} are loaded, and the server did not send them${addon}. Load its rules.json (${where})${tail}`;
 }
 
+/**
+ * The console warning when the connect goes on without a local document
+ * because the game's presets on hand are not this room's (_connectWithOverlay).
+ * A seedless server (seed_name "" or missing) has no seed to match, so no
+ * preset can be known to be its; the line says that rather than "other
+ * seeds" (sdc-seedless-wording). The seeded line is unchanged.
+ */
+export function overlayPresetsElsewhereMessage(game, seedName, presetsAtOtherSeeds) {
+  const folders = describePresetFolders(presetsAtOtherSeeds);
+  const connecting = 'Connecting to see whether the server sends its rules…';
+  if (!hasSeed(seedName)) {
+    return (
+      `This ${game} room's server has no seed, so no ${game} preset here can be known to be this room's: ` +
+      `the ones on hand (${folders}) are for seeded rooms, and their placements are not used. ${connecting}`
+    );
+  }
+  return (
+    `This ${game} room (${roomSeedPhrase(seedName)}) has no preset here: ` +
+    `the ${game} presets on hand are for other seeds ` +
+    `(${folders}), and their placements are not this room's. ${connecting}`
+  );
+}
+
 /** How long one check of an offline-progress pass may take before the pass goes on without it. */
 export const OFFLINE_STEP_TIMEOUT_MS = 10_000;
 
@@ -893,13 +916,7 @@ export class MessageHandler {
         'info'
       );
     } else if (presetsAtOtherSeeds) {
-      this._printToConsole(
-        `This ${game} room (${roomSeedPhrase(this.roomInfo?.seed_name)}) has no preset here: ` +
-          `the ${game} presets on hand are for other seeds ` +
-          `(${describePresetFolders(presetsAtOtherSeeds)}), and their placements are not this room's. ` +
-          'Connecting to see whether the server sends its rules…',
-        'warning'
-      );
+      this._printToConsole(overlayPresetsElsewhereMessage(game, this.roomInfo?.seed_name, presetsAtOtherSeeds), 'warning');
     } else {
       this._printToConsole(`No ${game} rules are loaded; connecting to see whether the server sends them…`, 'info');
     }
