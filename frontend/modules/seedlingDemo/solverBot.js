@@ -74,6 +74,8 @@ import {
     runSpear, livePerVisitOpts,
 } from './botDriverV2.js';
 import { resolvePresser } from './botDriverV2.js';
+// ⛓⛓ hammer-phase 24:3 TENTACLE HIT: the Tentacled Beast's grid search (behind `TENTACLE_HITLESS_GRID`, OFF).
+import { tentacleHitlessGridChoice } from './tentacleHitlessGrid.js';
 // ⛓⛓⛓ hammer-phase GHOSTROPE: the PULL rung's and the `rope` verb's ghost swing (behind `GHOST_ROPE_CUT`, OFF).
 import { GHOST_ROPE_STRAY_ARMS, ropeSwingFor } from './ghostRopeCut.js';
 // ⛓ SEEDLING FIDELITY CRUSHER — the `bait` verb (behind `CRUSHER_BAIT`).
@@ -201,6 +203,7 @@ import {
 import { STRIKE_SLOT, STRIKE_SLOT_COUNTS, pressIsBlade } from './strikeSlot.js';
 // ⛓ hammer-phase SPEAR-ARM: a spear-only slot's strike policy (`spearStrikePolicyFor`; a family file).
 import { SPEAR_ARM_COUNTS, spearArmSlot, spearStrikeGeometry } from './spearArm.js';
+import { tentacleWeaponArm } from './tbWeaponArms.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
 import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence } from './oppPressFallback.js';
 import { auditOppFallbackRedo, oppFallbackHitsAudits, oppFallbackHitsSentence, playerHitsSince } from './oppFallbackHits.js';
@@ -6742,9 +6745,22 @@ function senseContacts(run) {
     // ⛓ fidelity CHESTSEAL: a chest `checkBySeal()` removed has no probe line to avoid — the static world still
     // carries its `proximity-hazard` volume (the build does not read the save), so the walk exempts it. OFF: unchanged.
     if (CONTACT_FIDELITY.chestSealRemoval && run.chestsSealRemoved === true) {
-        for (const c of run.world.chests ?? []) contacts.add(`proximity-hazard:${c.tag}@${c.x},${c.y}`);
+        for (const c of run.world.chests ?? []) {
+            if (chestSealRemovedFor(run, c)) contacts.add(`proximity-hazard:${c.tag}@${c.x},${c.y}`);
+        }
     }
     return contacts;
+}
+
+/**
+ * ⛓ W58 AP-CHEST — **IS THIS CHEST ONE `checkBySeal()` REMOVED?** The CHESTSEAL arm's question, asked per chest:
+ * the save holds all sixteen seal parts (`run.chestsSealRemoved`, a property of the SAVE) AND the chest is a vanilla
+ * `Chest`. A `Pickups/APChest` (`apChest: true`) has no `checkBySeal()` (`APChest.as`; the model's `stepChests` skips
+ * it and `openChestIdsNow` keeps it shut), so it stays a Solid with a probe line whatever the save holds. Without an
+ * `apChest` row this is exactly the old `chestSealRemoval && chestsSealRemoved === true`.
+ */
+export function chestSealRemovedFor(run, chest) {
+    return CONTACT_FIDELITY.chestSealRemoval && run.chestsSealRemoved === true && chest?.apChest !== true;
 }
 
 /**
@@ -8307,6 +8323,43 @@ export function withDashCertSight(enabled, fn) {
 let dashCertSightDepth = 0;
 
 /**
+ * ⛓ hammer-phase PKSW-HITS — **A STAND-TAILED DASH IS CERTIFIED WITH THE SWING'S LINE OF SIGHT TOO**
+ * (`DASH_STAND_SIGHT`, OFF; `SEEDLING_DASH_STAND_SIGHT=1` / `withDashStandSight(enabled, fn)`).
+ *
+ * `DASH_CERT_SIGHT` gives the run's own line test (`slash()`'s, masks included) to the previews `spinnerDashWhole`
+ * makes. A corridor with a `stand` tail (a hold, a keylock, the collect approach) does not reach `spinnerDashWhole`
+ * while `DASH_STAND_WHOLE` is OFF: `walkTo` plans it window by window with `planSwordDash`, whose previews ask NO line,
+ * so a planned swing lands on a chaser the run's swing cannot reach. MEASURED (seed 1, survey step 149 with
+ * `PRESS_KILL_START_WAIT`): the walk to the Totem's stance at t1883 is certified clean; its preview's swing at t1897
+ * knocks `chaser:bob@288,80` back one tick before the run's does (t1900 against t1901), the two bodies part, the run's
+ * swing at t1923 misses where the preview's lands, and the drive is hit at t1930 (2149 t, 1 h). The same preview asked
+ * with the line matches the run tick for tick, and its probe names that hit. ON, the stand-tailed `planSwordDash` asks
+ * the line as `spinnerDashWhole` does (the same depth counter, so `DASH_CERT_SIGHT.counts.refused` hears it); the
+ * chain planned is the chain that certifies against the run's swing: step 149 solves 2128 t, 0 h. Nothing else moves:
+ * a corridor without a tail, and every preview outside the dash certificate, read exactly as OFF. Worker thread.
+ */
+export const DASH_STAND_SIGHT = { enabled: globalThis.process?.env?.SEEDLING_DASH_STAND_SIGHT === '1',
+    counts: { asks: 0 } };
+export const DASH_STAND_SIGHT_DEFAULT = false;
+
+/** Run `fn` with `DASH_STAND_SIGHT` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashStandSight(enabled, fn) {
+    return withSwitch(DASH_STAND_SIGHT, enabled, fn);
+}
+
+/** `fn()` — under `DASH_STAND_SIGHT` with a `stand` tail, inside the dash certificate's line-of-sight depth. */
+function standDashSighted(stand, fn) {
+    if (!DASH_STAND_SIGHT.enabled || !stand) return fn();
+    DASH_STAND_SIGHT.counts.asks += 1;
+    dashCertSightDepth += 1;
+    try {
+        return fn();
+    } finally {
+        dashCertSightDepth -= 1;
+    }
+}
+
+/**
  * ⛓⛓⛓ SEEDLING HAMMER-PHASE L28-BOBSOLDIER — **THE CHASER ARM'S STANCE SCAN SEES THE SWING'S LINE OF SIGHT**
  * (`KILL_STANCE_SIGHT`, ON by default since the L28 flip; `SEEDLING_KILL_STANCE_SIGHT=0` opts out).
  *
@@ -9336,7 +9389,32 @@ export function assertGoal(goal, i) {
  * SAME goal shape selects differently in different rooms, which is what a
  * selector is for.
  */
-function resolveCollectStrategy(run, placement) {
+/**
+ * ⛓ W58 AP-CHEST (planner follow-up) — **THE GOAL AP CHEST'S OWN VOLUME IS THE STANCE'S, NOT A HAZARD.**
+ *
+ * `levelWorld`'s `chest` row prices a `line-below` proximity volume ([x, x+16) x [y, y+18)) for `Chest.open()`'s
+ * effects: a special SealPiece (150 frozen frames) and an unbounded `Math.random()` loop. A `Pickups/APChest` has
+ * neither (`chest.js` `AP_CHEST`: no SealPiece, no draws on open); its open is the AP take, which is what a
+ * `collect-placement` at it ASKS for. The stance (`chestStanceBand`) touches the probe line, so it is inside that
+ * volume, and a walk that does not come to rest within the arrival tolerance before the box overlaps it was refused
+ * (*"the route entered a proximity-hazard — chest at (64,48) …"*, END survey steps 18/48/214/230). The key, for the
+ * collect goal's OWN AP chest only, or null (a vanilla chest: its volume is a real hazard and unchanged).
+ */
+export function apChestOwnVolumeKey(chest) {
+    return chest?.apChest === true ? `proximity-hazard:${chest.tag}@${chest.x},${chest.y}` : null;
+}
+
+/**
+ * ⛓ W58 AP-CHEST — `resolveCollectStrategy`'s `collect` rejection for a `Pickups/APChest` row: the same Solid with
+ * the same probe line, but its open SPAWNS NOTHING — `APChest.open()`'s `setPersistence(tag, false)` is the AP take.
+ */
+export function apChestCollectRejection(placement, chest) {
+    return `placement (${placement.x},${placement.y}) resolves to ${chest.id} in \`world.chests\` — an AP chest `
+        + `(${chest.apItemId}) is a Solid with a probe line, not a pickup volume, and \`APChest.open()\` IS the `
+        + 'collect: its `setPersistence(tag, false)` is the AP check, and it spawns nothing to pick up';
+}
+
+export function resolveCollectStrategy(run, placement) {
     const world = run.world;
     const chest = (world.chests ?? []).find((c) => c.x === placement.x && c.y === placement.y);
     if (chest) {
@@ -9345,7 +9423,8 @@ function resolveCollectStrategy(run, placement) {
             target: chest,
             rejected: [{
                 option: 'collect',
-                why: `placement (${placement.x},${placement.y}) resolves to ${chest.id} in `
+                why: chest.apChest === true ? apChestCollectRejection(placement, chest)
+                    : `placement (${placement.x},${placement.y}) resolves to ${chest.id} in `
                     + '`world.chests` — a chest is a Solid with a probe line, not a pickup '
                     + 'volume, and `Chest.open()` is what spawns the thing to collect',
             }],
@@ -11811,8 +11890,17 @@ function execHold(run, perTick, resolved, ctx) {
         }
     }
     // ⛓ seedling-fidelity-movingwait D2: `null` unless MOVING_WAIT is ON and the still wait prices a bomb.
-    const pace = pacedHoldPlan(run, resolved, ctx.what);
-    if (pace === null) lobberHoldRefusal(run, resolved.hold.ticks, ctx.what);
+    let pace;
+    try {
+        pace = pacedHoldPlan(run, resolved, ctx.what);
+        if (pace === null) lobberHoldRefusal(run, resolved.hold.ticks, ctx.what);
+    } catch (e) {
+        // ⛓ hammer-phase LATCHED-HOLD (`LATCHED_HOLD_MOVE`, OFF): only where the still and paced waits both refuse
+        const moved = LATCHED_HOLD_MOVE.enabled && e instanceof SolverRefusal
+            ? latchedHoldMove(run, perTick, resolved, ctx, e) : null;
+        if (moved === null) throw e;
+        return moved;
+    }
     if (resolved.latched === true && resolved.stance === null) {
         return runLatchedWait(run, perTick, resolved, ctx.what, pace);
     }
@@ -12129,6 +12217,243 @@ function pacedHoldPlan(run, resolved, what) {
         + `the wait may pace, and no pacing is clean (MOVING_WAIT, ${out.tried.length} tried): `
         + `${out.tried.slice(0, 4).join('; ')}${out.tried.length > 4 ? ' …' : ''}.`,
     { obstacle: { kind: 'danger', id: lobber } });
+}
+
+/**
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE LATCHED-HOLD — **A HOLD WHOSE LATCH HAS FIRED WAITS WHERE NO BOMB LANDS**
+ * (`LATCHED_HOLD_MOVE`, ON since the LHM flip — `SEEDLING_LATCHED_HOLD_MOVE=0` opts out / `withLatchedHoldMove(enabled, fn)`; a behaviour switch).
+ *
+ * A `room = -1` ButtonRoom's setter only ever writes `true` (*"Can't be reset to false!!"*, `ButtonRoom.as:67-98`), and
+ * it sets every responder of its group then; a `Lock`'s fade runs from `activate`, whoever stands where. So once the
+ * live run reports the presser's group LATCHED (`latchedGroups`), standing on the presser keeps nothing open: the rest
+ * of the hold is a wait that may be spent anywhere in the room. OFF, a presser hold stands on its stance (or paces it,
+ * `MOVING_WAIT`, each cycle back on the stance bit-for-bit); where a lobber's bomb lands on that stance and no pacing is
+ * clean, the hold refuses (`lobberHoldRefusal` / `pacedHoldPlan`). MEASURED (the whole-game walk's captured request
+ * A1 32:12, L40's Totem Part from the south): the stance is a 16 px pocket 36 px from the lobber, every pacing meets a
+ * wall, the blast or a spinner, and the group is already latched when the hold begins (the stance walk's arrival).
+ *
+ * ON, asked ONLY where OFF refuses one of those two refusals, for a presser hold with an observed `until` whose group the
+ * live run reports latched:
+ *   1. the CELLS: free, plannable cells on a `TILE_SIZE` lattice round the player (within `radius`), none touching
+ *      another presser, whose previewed walk and stand (`latchedHoldPreview`, the run's own `previewStepper` and walk
+ *      forecasts, no fork) meet no bomb and arrive inside the hold's bound;
+ *   2. the ORDER: the shortest planned route on from the cell to the caller's aim (`ctx.aim`, FADE_MOVE's) with the
+ *      group's responders discharged — the user's FADE-MOVE ruling, wait towards where the walk goes next (MEASURED on
+ *      A1 32:12: the nearest hitless cell, behind a spinner shaft from the route, leaves the goal walk a bomb hit at
+ *      t1690; the route-nearest cells solve hitless); then nearest the player;
+ *   3. the CERT: in that order, at most `maxForks` cells are played on the segment's FORK — the walk (`forkWalkTo`) then
+ *      the empty-input stand until the hold's own `until`, inside the bound — and the first with no player hit or
+ *      death, no level crossing, no group newly latched on the way (a side effect the plan never chose) and an open
+ *      inside the bound is kept. Each fork replays the segment, so the pass's budget pays for it: MEASURED on the
+ *      committed leg376 / leg371 fixtures, 4–12 unscreened forks tripped the anytime deadline of solves OFF finishes.
+ * The kept keys are replayed on the live run, which must agree (no new hit, `until` true), or the executor refuses by
+ * name. Nothing kept: OFF's refusal stands, unchanged. No level, coordinate or entity id is read.
+ * `LATCHED_HOLD_MOVE_COUNTS` records each asking (measurement; no decision reads it).
+ */
+// ⚖ ON in the LHM flip (⚖ the user 2026-11-26: "4 OFF + flip LHM ON (Recommended)"): `SEEDLING_LATCHED_HOLD_MOVE=0` opts out.
+export const LATCHED_HOLD_MOVE = {
+    enabled: globalThis.process?.env?.SEEDLING_LATCHED_HOLD_MOVE !== '0',
+    /** The cells asked: within this many px of the player, centre to centre. */
+    radius: 96,
+    /** At most this many forks per asking (each replays the segment: the pass's budget pays for every one). */
+    maxForks: 2,
+};
+export const LATCHED_HOLD_MOVE_DEFAULT = true;
+export const LATCHED_HOLD_MOVE_COUNTS = { asked: 0, moves: [], declined: [] };
+
+/** Clear `LATCHED_HOLD_MOVE_COUNTS` (an instrument; nothing that decides reads it). */
+export function resetLatchedHoldMoveCounts() {
+    LATCHED_HOLD_MOVE_COUNTS.asked = 0;
+    LATCHED_HOLD_MOVE_COUNTS.moves = [];
+    LATCHED_HOLD_MOVE_COUNTS.declined = [];
+}
+
+/** Run `fn` with `LATCHED_HOLD_MOVE` set to `enabled`, restoring the previous value. */
+export function withLatchedHoldMove(enabled, fn) {
+    return withSwitch(LATCHED_HOLD_MOVE, enabled, fn);
+}
+
+/**
+ * The cells `latchedHoldMove` asks, in its order: `{x, y, d, route}` — free, not on another presser, planned from the
+ * player in the live world. `route` is the planned length (px) on from the cell to `aim` with the group's own
+ * responders discharged (`bagWithDischarged`: the world the wait ends in); the shortest route first (no aim or no plan:
+ * last), then nearest the player, then `y`, then `x`.
+ */
+function latchedHoldCells(run, presser, opts, aim, contacts, standTo, bound) {
+    const geo = run.liveGeometryOpts();
+    const others = (run.world.pressers ?? []).filter((p) => p !== presser);
+    const x0 = run.state.x;
+    const y0 = run.state.y;
+    const n = Math.floor(LATCHED_HOLD_MOVE.radius / TILE_SIZE);
+    const out = [];
+    for (let j = -n; j <= n; j += 1) {
+        for (let i = -n; i <= n; i += 1) {
+            const p = { x: Math.round(x0 + i * TILE_SIZE), y: Math.round(y0 + j * TILE_SIZE) };
+            const d = Math.hypot(p.x - x0, p.y - y0);
+            if (d < TILE_SIZE / 2 || d > LATCHED_HOLD_MOVE.radius) continue;
+            const box = playerBoxAt(p.x, p.y);
+            if (run.world.collidesSolid(box, geo)) continue;
+            if (plannerObstacleAt(run.world, p.x, p.y, null, opts) !== null) continue;
+            if (others.some((q) => q.rect && rectsOverlap(box, q.rect))) continue;
+            const wps = planWaypointsOrNull(run.world, run.state, p, null, opts);
+            if (wps === null) continue;
+            if (latchedHoldPreview(run, wps, p, standTo, bound, others) !== null) continue;
+            out.push({ ...p, d });
+        }
+    }
+    const opened = (run.world.activators ?? []).filter((a) => a.t === presser.t)
+        .map((a) => ({ kind: 'activator', id: a.id }));
+    const openOpts = aim ? solverPlanOpts(run, contacts, { liveBag: bagWithDischarged(run, run.liveGeometryOpts(), opened) })
+        : null;
+    for (const c of out) c.route = aim ? latchedHoldRoute(run.world, { x: c.x, y: c.y }, aim, openOpts) : Infinity;
+    const rank = (c) => (Number.isFinite(c.route) ? c.route : Infinity);
+    return out.sort((a, b) => rank(a) - rank(b) || a.d - b.d || a.y - b.y || a.x - b.x);
+}
+
+/**
+ * `LATCHED_HOLD_MOVE`'s decision and drive (see the switch). `refusal` is OFF's; `null` = it stands (no tick spent),
+ * else the hold's record, the player where the accepted cell's stand left it.
+ */
+function latchedHoldMove(run, perTick, resolved, ctx, refusal) {
+    const hold = resolved.hold;
+    if (refusal?.obstacle?.kind !== 'danger' || !resolved.stance || !resolved.target || !hold?.until) return null;
+    if (hold.latched !== true && resolved.latched !== true) return null;
+    const presser = (run.world.pressers ?? []).find((p) => p.x === resolved.target.x && p.y === resolved.target.y);
+    if (!presser) return null;
+    LATCHED_HOLD_MOVE_COUNTS.asked += 1;
+    const row = { level: run.level, t: perTick.length, presser: `${presser.tag}@${presser.x},${presser.y}`,
+        group: presser.t, what: String(ctx.what ?? '').slice(0, 160) };
+    const decline = (why) => {
+        LATCHED_HOLD_MOVE_COUNTS.declined.push({ ...row, why: String(why).slice(0, 1200) });
+        return null;
+    };
+    const latchedNow = () => [...(run.entities('latchedGroups') ?? [])].sort().join(',');
+    if (!(run.entities('latchedGroups') ?? new Set()).has(presser.t)) return decline('the group is not latched yet');
+    if (typeof ctx?.fork !== 'function') return decline('no fork (the segment has no `forkRun`)');
+    if (hold.until.test(run)) return decline('already open');
+    const level = run.level;
+    const bound = hold.ticks;
+    const hits0 = (run.ledger('playerHits') ?? []).length;
+    const deaths0 = (run.ledger('playerDeaths') ?? []).length;
+    const latched0 = latchedNow();
+    const contacts = new Set([...senseContacts(run)]);
+    const opts = solverPlanOpts(run, contacts);
+    const open = (r) => hold.until.test(r);
+    const tried = [];
+    let forks = 0;
+    let best = null;
+    // the preview's stand: to the fade's own count (the bound less `HOLD_SLACK`; the latch has already fired)
+    const standTo = Math.max(1, bound - HOLD_SLACK);
+    for (const c of latchedHoldCells(run, presser, opts, ctx.aim ?? null, contacts, standTo, bound)) {
+        if (forks >= LATCHED_HOLD_MOVE.maxForks) { tried.push(`the ${LATCHED_HOLD_MOVE.maxForks}-fork bound`); break; }
+        const f = ctx.fork();
+        if (!f) { tried.push('the fork tripped the deadline'); break; }
+        forks += 1;
+        const keys = [];
+        let w;
+        let st;
+        try {
+            w = forkWalkTo(f, keys, c, opts, null, hits0, deaths0);
+            st = w.why || keys.length > bound ? null : fadeForkStand(f, keys, open, bound - keys.length + 1, hits0, deaths0);
+        } catch (e) {
+            // ⛔ the run's own refusal of a bomb blast on an "Enemy" body (`drainBombBlastsNow`), as `runPace` names it
+            if (!/is not staged on a bomb's blast/.test(String(e?.message))) throw e;
+            tried.push(`(${c.x},${c.y}): ${String(e.message).slice(0, 160)}`);
+            continue;
+        }
+        if (w.why) { tried.push(`(${c.x},${c.y}): ${w.why}`); continue; }
+        if (keys.length > bound) { tried.push(`(${c.x},${c.y}): the walk (${keys.length} t) outlasts the bound`); continue; }
+        if (!st.opened) { tried.push(`(${c.x},${c.y}): ${st.why}`); continue; }
+        if (f.level !== level) { tried.push(`(${c.x},${c.y}): left level ${level}`); continue; }
+        const latchedF = [...(f.entities('latchedGroups') ?? [])].sort().join(',');
+        if (latchedF !== latched0) { tried.push(`(${c.x},${c.y}): latched [${latchedF}], not [${latched0}]`); continue; }
+        best = { c, keys, stand: st.ticks, route: c.route };
+        break;
+    }
+    if (best === null) return decline(`no hitless wait (${forks} fork(s)): ${tried.slice(0, 16).join(' | ')}`);
+    const { c, keys } = best;
+    // ── the live replay, key for key; `until` read only ──
+    const from = perTick.length;
+    for (const k of keys) {
+        perTick.push(k);
+        const { transition } = run.advance(k);
+        if (transition) fail(`${ctx.what}: LATCHED_HOLD_MOVE's replay crossed to level ${transition.to_level}`);
+    }
+    if ((run.ledger('playerHits') ?? []).length !== hits0 || !open(run)) {
+        throw new SolverRefusal(`${ctx.what}: LATCHED_HOLD_MOVE's wait at (${c.x},${c.y}) (${keys.length} t) did not `
+            + `replay on the live run — ${open(run) ? 'a player hit' : hold.until.why} (the fork is not this run).`,
+        { obstacle: { kind: 'solid', id: row.presser } });
+    }
+    const openNow = run.entities('openActivators');
+    const openBefore = ctx.before?.open ?? null;
+    const moved = { target: { x: c.x, y: c.y }, from, ticks: keys.length, walk: keys.length - best.stand, forks,
+        route: Number.isFinite(best.route) ? Math.round(best.route) : null,
+        refused: String(refusal.message).slice(0, 240) };
+    LATCHED_HOLD_MOVE_COUNTS.moves.push({ ...row, ...moved });
+    return {
+        presser: { tag: presser.tag, x: presser.x, y: presser.y, t: presser.t },
+        latched: true, ticks: bound, heldFor: keys.length, stoppedOn: hold.until.why, at: { ...run.state },
+        opened: (run.world.activators ?? []).filter((a) => a.t === presser.t && openNow.has(a.id)
+            && (openBefore === null || !openBefore.has(a.id))).map((a) => a.id),
+        armed: [], traps: [], volleys: 0, wrote: [], latchedMove: moved,
+    };
+}
+
+/**
+ * The screen before a fork: the walk to `to` along `wps` and then the stand, on the run's own `previewStepper`, until
+ * `standTo` ticks in all, every sample priced as `planPacedWait` prices one (`dangerDuringTransit` against the walk
+ * forecasts stepped with the previewed player). `null` = clean; else why (a danger, another presser touched, a fall
+ * or crossing, a previewed death, or a walk that does not arrive inside `standTo`). The preview freezes the world (the
+ * fading lock is still a wall to it), which is the world the wait walks in.
+ */
+function latchedHoldPreview(run, wps, to, standTo, bound, others) {
+    const step = previewOrDeath(run.previewStepper());
+    const NONE = new Set();
+    const t0 = run.ticksCompleted;
+    const arrowsF = run.arrowForecast?.() ?? null;
+    const chasersF = run.chaserForecast?.() ?? null;
+    const spitsF = run.spitForecast?.() ?? null;
+    const grenF = run.grenadeForecast?.() ?? null;
+    const aims = [...wps.map((w) => ({ x: w.x, y: w.y })), { x: to.x, y: to.y }];
+    let st = { ...run.state };
+    let i = 0;
+    for (let k = 0; k < bound; k += 1) {
+        while (i < aims.length - 1 && hasArrived(st, aims[i], DEFAULT_TOLERANCE)) i += 1;
+        const arrived = i === aims.length - 1 && hasArrived(st, aims[i], DEFAULT_TOLERANCE);
+        if (arrived && k >= standTo) return null;
+        const held = arrived ? NONE : chooseHeld(st, aims[i], DEFAULT_TOLERANCE);
+        const arrows = arrowsF ? arrowsF.step(st) : null;
+        const bodies = chasersF ? chasersF.step(st, { slashing: false }) : null;
+        const spits = spitsF ? spitsF.step(st, { slashing: false }) : null;
+        const grenades = grenF ? grenF.step(st) : null;
+        const box = playerBoxAt(st.x, st.y);
+        // only the danger the still wait refused on (the lobber's bombs): a spinner or a chaser is the fork's to judge
+        // (measured on A1 32:12: the preview prices `spinner@192,128` on every walk out of the pocket, and the forks
+        // walk the same cells hitless)
+        const d = dangerDuringTransit(run, t0 + k + 1, box, arrows, bodies, spits, grenades);
+        const bomb = d.danger ? d.sources.find((src) => src.kind === 'bomb') : null;
+        if (bomb) return `${bomb.kind}:${bomb.id} at previewed tick ${k + 1}`;
+        if (others.some((p) => p.rect && rectsOverlap(box, p.rect))) return `touches another presser at tick ${k + 1}`;
+        const next = step(st, held);
+        if (next === null) return `dies at previewed tick ${k + 1}`;
+        st = next;
+        if (st.transition || st.fall) return `leaves the floor at previewed tick ${k + 1}`;
+    }
+    return i === aims.length - 1 && hasArrived(st, aims[i], DEFAULT_TOLERANCE) ? null
+        : `the walk does not arrive inside the bound (${bound} tick(s))`;
+}
+
+/** The planned route length (px) from `from` to `aim` in `world` under `opts`, or `Infinity` (no plan). */
+function latchedHoldRoute(world, from, aim, opts) {
+    const wps = planWaypointsOrNull(world, from, aim, null, opts);
+    if (wps === null) return Infinity;
+    let len = 0;
+    let at = { x: from.x, y: from.y };
+    for (const p of [...wps, aim]) {
+        len += Math.hypot(p.x - at.x, p.y - at.y);
+        at = p;
+    }
+    return len;
 }
 
 /**
@@ -14704,7 +15029,9 @@ export function deriveRefuge(run, contacts, untilIndex, { strikeFor = null } = {
     clear.sort((a, b) => a.d - b.d || b.clearance - a.clearance);
     let best = null;
     // ⛓ hammer-phase BW — the lobber's forecast, asked of each previewed refuge (`PRESS_KILL_BOMBS`, ON since PKB)
-    const bombs = PRESS_KILL_BOMBS.enabled && bombsInPlay(run);
+    // ⛓ hammer-phase PKSW-HITS — or its refuge half alone (`PRESS_KILL_REFUGE_BOMBS`, OFF)
+    const bombs = refugeAsksBombs(run);
+    const counts = PRESS_KILL_BOMBS.enabled ? null : PRESS_KILL_REFUGE_BOMBS_COUNTS;
     // ⛓ hammer-phase RE — the best-ETA cut (`REFUGE_ETA_CUT`, ON by default): a later candidate's preview stops once it cannot win
     const cut = REFUGE_ETA_CUT.enabled;
     for (const c of clear.slice(0, REFUGE_CANDIDATES)) {
@@ -14738,9 +15065,9 @@ export function deriveRefuge(run, contacts, untilIndex, { strikeFor = null } = {
         if (walk.truncated) continue;
         const eta = walk.samples.length;
         if (bombs) {
-            PRESS_KILL_BOMBS_COUNTS.refugeAsked += 1;
+            if (counts) counts.asked += 1; else PRESS_KILL_BOMBS_COUNTS.refugeAsked += 1;
             if (refugeBlast(run, walk, c, untilIndex) !== null) {
-                PRESS_KILL_BOMBS_COUNTS.refugeRefused += 1;
+                if (counts) counts.refused += 1; else PRESS_KILL_BOMBS_COUNTS.refugeRefused += 1;
                 continue;
             }
         }
@@ -15489,8 +15816,11 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
      * player who walks there and stands, to the horizon's train end. A window whose train ends at or after it is the
      * hit 381 took.
      */
-    const bombs = PRESS_KILL_BOMBS.enabled && bombsInPlay(run);
+    // ⛓ hammer-phase CHASER-STAND (`PRESS_KILL_STRIKE_BOMBS`, OFF ⇒ `PRESS_KILL_BOMBS` alone): the stand half on its own
+    const bombs = (PRESS_KILL_BOMBS.enabled || PRESS_KILL_STRIKE_BOMBS.enabled) && bombsInPlay(run);
     let bombed = 0;
+    // ⛓ hammer-phase F1-REFUSAL (`REFUSAL_STAND_BOMBS`, OFF ⇒ never armed): would the stand question read a lobber here?
+    if (STRIKE_STAND_LOBBER.watch && bombsInPlay(run)) STRIKE_STAND_LOBBER.seen += 1;
     const standBlastAt = (c, walk, i) => {
         const known = walks.get(c);
         if (known.stand === undefined) {
@@ -16562,6 +16892,58 @@ function landsClearOfChasers(run, keys) {
         return true;
     }
     return chaserDanger(run, playerBoxAt(next.x, next.y), 0, rows, { perTick: true }).length === 0;
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE CHASER-STAND — **THE PRESS KILL'S OPPORTUNISTIC AIM LANDS CLEAR OF THE CHASERS**
+ * (`OPP_AIM_CHASERS`, OFF; `SEEDLING_OPP_AIM_CHASERS=1`, `withOppAimChasers(enabled, fn)`). ⚖ The user, 2026-11-26:
+ * *"Chaser-stand fix (Recommended)"* (`CC/docs/cloud-reports/seedling-hammer-chaser-stand.md`).
+ *
+ * MEASURED (re-measure-9's F1 32:10, `PRESS_KILL_REFUGE_BOMBS` ON): in the second press kill's walk to its strike cell,
+ * PKC (`safeStep` → `landsClearOfChasers`) refuses the walk key five ticks running (a chaser `HIT` each time) and stands
+ * the player clear of `bob@272,112`. On the next tick the OPP policy AIMS at that same bob (it is within the sword's
+ * reach); an opportunistic aim skips `safeStep` (the drive's *"offered only where it lands clear"*), and
+ * `oppStrikeLandsClear` asks the hammers only, so nothing asks the chaser. The aim's one step (`up`, 0.8 px) walks the
+ * player into the bob's contact and the plan ships the billed hit (t1799; `modelHits` 1).
+ *
+ * ⇒ ON, the drive offers the policy an in-reach body for an AIM only when that aim's own landing is clear of every
+ * chaser one tick on, by PKC's own predicate (`landsClearOfChasers`, the same key `oppStrikeLandsClear` prices). A
+ * withheld body is not struck this tick; the walk's key then goes through `safeStep` (PKC) as any walk tick does. A
+ * press already owed (`policy.aimed`) is never withheld, and bodies out of reach are offered as before. Drive only: the
+ * strike and refuge previews already price their walked samples against the chaser forecast (`dangerDuringTransit`).
+ * Asked only where the room has a chaser forecast. Reads nothing level-specific. OFF: never read — byte-identical.
+ * ⛓ THE THREAD: the press kill runs inside `solveSegment`, i.e. the page's SOLVE WORKER (and node).
+ */
+export const OPP_AIM_CHASERS = { enabled: globalThis.process?.env?.SEEDLING_OPP_AIM_CHASERS === '1' };
+export const OPP_AIM_CHASERS_DEFAULT = false;
+/** ON only: in-reach aims asked / withheld for a chaser contact (an instrument; nothing that decides reads it). */
+export const OPP_AIM_CHASERS_COUNTS = { asked: 0, withheld: 0 };
+
+/** Run `fn` with `OPP_AIM_CHASERS` set to `enabled`, restoring the previous value. */
+export function withOppAimChasers(enabled, fn) {
+    return withSwitch(OPP_AIM_CHASERS, enabled, fn);
+}
+
+/** Clear `OPP_AIM_CHASERS_COUNTS`. */
+export function resetOppAimChasersCounts() {
+    OPP_AIM_CHASERS_COUNTS.asked = 0;
+    OPP_AIM_CHASERS_COUNTS.withheld = 0;
+}
+
+/**
+ * ⛓ `OPP_AIM_CHASERS` — the drive's offer `bodies` with every in-reach body whose AIM would land the player on a chaser
+ * removed (`landsClearOfChasers` of the aim's facing key, `oppStrikeLandsClear`'s key). OFF, a press owed, or no chaser
+ * forecast ⇒ `bodies` unchanged.
+ */
+export function oppAimClearOfChasers(run, policy, bodies) {
+    if (!OPP_AIM_CHASERS.enabled || policy?.aimed !== null || !run.chaserForecast?.()) return bodies;
+    return bodies.filter((b) => {
+        if (distanceRectPoint(run.state.x, run.state.y, b.rect) > SLASH_REACH) return true;
+        OPP_AIM_CHASERS_COUNTS.asked += 1;
+        if (landsClearOfChasers(run, new Set([FACING_KEYS[facingToward(run.state, b.rect)]]))) return true;
+        OPP_AIM_CHASERS_COUNTS.withheld += 1;
+        return false;
+    });
 }
 
 /**
@@ -20905,6 +21287,248 @@ function killLockLineStanceTurn(run, perTick, resolved, ctx, { live, whys }) {
 }
 
 /**
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE STEP-189 — **A PINNED CHASER IS SPEARED THROUGH THE SOLID THAT PINS IT**
+ * (`KILLLOCK_PINNED_SPEAR`, OFF). ⚖ The user, 2026-11-26: *"Step-189 lavarunner"* (approved, measure first, OFF).
+ *
+ * `Player.spear()` (`Player.as:954-990`) collides its 32x5 rect with every hitable and calls `genericHit` with NO
+ * `collideLine("Solid")` gate, where `slash()` has one (`Player.as:917`, waived only for the Ghost Sword). A chaser's
+ * impulse is the straight line to the player (Bob's chase, no path-finding), swept one axis at a time, so a counted
+ * body whose line to the player crosses one of its Solids stops ON that Solid and slides along it toward the player's
+ * other coordinate. MEASURED (survey step 189, re-measure-11 P1 38:6 / 39:1): L71's kill-lock waits on five
+ * lavarunners in a pocket every side of which is Dark Stone (`Tile.as` type 15, "Solid"); the arm's fallback dwell
+ * stands where the walk arrived and the body stays pinned 69.7 px off. Hand-driven on the model from the request's own
+ * prefix (evidence `l71-hand-spear-38-6.txt`): the player in the pocket across one tile of Dark Stone, spear selected,
+ * facing the wall, kills four of the five with 0 hits; the fifth sits 7 px off the thrust's 5 px band.
+ *
+ * ⇒ ON (inside `killLockChaserRewindTurn`, after its own stances — and the line stances when that switch is on — are
+ * spent; a spear held in a slot and a caller that can select one): each live counted body, nearest first, is asked
+ * for SPEAR STANCES (`pinnedSpearStances`): the lattice cells
+ *   · inside the body's own leash of where it stands (`ENEMY_CLASSES[tag].aggro.range`: it chases),
+ *   · that are plannable floor for the player under the walk's own bag,
+ *   · to which the body's own box, swept along the straight line from where it stands, MEETS one of its own Solids
+ *     (`chaserPinPoint`: the last clear point is where it stops — a body that reaches the cell is not this arm's),
+ *   · and from which the thrust (`spearHitRect`, one of the four facings) touches the body's box at that stop, or at
+ *     the stop slid along the free axis to the cell's own coordinate when that slide is clear of its Solids;
+ * nearest the player first. Each is one attempt (`killLockPinnedSpearAttempt`): the ladder's walk to the cell, the
+ * spear selected (`ctx.equip`), then per tick a facing tap and a press at `KILL_PRESS_CADENCE` while a counted body
+ * touches the thrust, else one step along the free axis toward the target (never more than half a tile off the
+ * cell), else no keys — until the target is dying, bounded; the prior slot restored. A hit, a death or a crossing
+ * refuses by name, and a refused attempt is rewound and the next one tried, up to `KILLLOCK_PINNED_SPEAR_PER_BODY` a
+ * body and `KILLLOCK_PINNED_SPEAR_TRIES` in all. ⚖ No-hit logic: a kill that tanks a hit is a refusal. ⚖ 30(c): the
+ * attempt kept is the one the run drove. Nothing reads a level, a coordinate or a body name. OFF: nothing here is read.
+ * `SEEDLING_KILLLOCK_PINNED_SPEAR=1` / `withKillLockPinnedSpear(enabled, fn)`. Decided in the solver (worker thread).
+ */
+export const KILLLOCK_PINNED_SPEAR = { enabled: globalThis.process?.env?.SEEDLING_KILLLOCK_PINNED_SPEAR === '1' };
+export const KILLLOCK_PINNED_SPEAR_DEFAULT = false;
+/** The spear attempts one turn may drive, and the cells one body may offer. */
+export const KILLLOCK_PINNED_SPEAR_TRIES = 6;
+export const KILLLOCK_PINNED_SPEAR_PER_BODY = 3;
+/** Thrusts one attempt may press before it refuses. */
+export const KILLLOCK_PINNED_SPEAR_PRESSES = 12;
+
+/** Run `fn` with `KILLLOCK_PINNED_SPEAR` set to `enabled`, restoring the previous value. */
+export function withKillLockPinnedSpear(enabled, fn) {
+    return withSwitch(KILLLOCK_PINNED_SPEAR, enabled, fn);
+}
+
+/**
+ * The switch's instrument, written only with it ON and read by nothing that decides: `asked` turns that reached the
+ * arm; one row per attempt (`{id, t, stance, dir, cells, verdict, presses?, why?}`; verdict `killed` | `refused` |
+ * `deadline`); `noSpear` turns that found no spear slot or no equip.
+ */
+export const KILLLOCK_PINNED_SPEAR_COUNTS = { asked: 0, noSpear: 0, rows: [] };
+export function resetKillLockPinnedSpearCounts() {
+    KILLLOCK_PINNED_SPEAR_COUNTS.asked = 0;
+    KILLLOCK_PINNED_SPEAR_COUNTS.noSpear = 0;
+    KILLLOCK_PINNED_SPEAR_COUNTS.rows = [];
+}
+
+/** ⛓ STEP-189: the last point at which `body`'s box, swept straight from where it stands to `to`, is clear of `solids`; null when the whole line is clear (it reaches `to`). */
+function chaserPinPoint(body, solids, to) {
+    const n = Math.max(1, Math.ceil(Math.hypot(to.x - body.x, to.y - body.y) / KILLLOCK_LINE_STANCE_SWEEP));
+    let prev = { x: body.x, y: body.y };
+    for (let i = 1; i <= n; i += 1) {
+        const p = { x: body.x + (to.x - body.x) * (i / n), y: body.y + (to.y - body.y) * (i / n) };
+        const box = chaserBoxAt(body.tag, p.x, p.y);
+        if (solids.some((b) => rectsOverlap(box, b.rect ?? b))) return prev;
+        prev = p;
+    }
+    return null;
+}
+
+/** The facing keys by `Player.direction` (`SPEAR_THRUSTS`' numbering): 0/2 thrust along x, 1/3 along y. */
+const PINNED_SPEAR_ALONG_X = (dir) => dir === 0 || dir === 2;
+
+/**
+ * ⛓ STEP-189: the lattice cells from which a thrust reaches live chaser `body` where its straight chase line to that
+ * cell pins it (see `KILLLOCK_PINNED_SPEAR`), nearest the player first (then y, x, facing). Reads the live run only;
+ * spends no tick.
+ */
+export function pinnedSpearStances(run, body, contacts) {
+    const leash = ENEMY_CLASSES[body.tag]?.aggro?.range ?? null;
+    if (leash === null || !ENEMY_CLASSES[body.tag]?.hitbox) return [];
+    const opts = solverPlanOpts(run, contacts);
+    const solids = run.world.solidBoxesForMover(run.liveGeometryOpts(), body.id);
+    const cells = [];
+    const half = DEFAULT_LATTICE / 2;
+    for (let y = half; y < run.world.height * TILE_SIZE; y += DEFAULT_LATTICE) {
+        for (let x = half; x < run.world.width * TILE_SIZE; x += DEFAULT_LATTICE) {
+            if (Math.hypot(x - body.x, y - body.y) > leash) continue;
+            if (plannerObstacleAt(run.world, x, y, null, opts) !== null) continue;
+            const pin = chaserPinPoint(body, solids, { x, y });
+            if (pin === null) continue;
+            for (const th of SPEAR_THRUSTS) {
+                const sr = spearHitRect(x, y, th.dir);
+                const slid = PINNED_SPEAR_ALONG_X(th.dir) ? { x: pin.x, y } : { x, y: pin.y };
+                const at = [pin];
+                if (chaserPinPoint({ tag: body.tag, x: pin.x, y: pin.y }, solids, slid) === null) at.push(slid);
+                if (!at.some((p) => pressRectTouches(sr, chaserBoxAt(body.tag, p.x, p.y)))) continue;
+                cells.push({ x, y, dir: th.dir, key: th.key, back: th.back,
+                    d: Math.hypot(x - run.state.x, y - run.state.y) });
+                break;
+            }
+        }
+    }
+    cells.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x || a.dir - b.dir);
+    return cells.map(({ d, ...c }) => c);
+}
+
+/**
+ * ⛓ STEP-189 (`KILLLOCK_PINNED_SPEAR` ON): one attempt — walk to `stance`, select the spear, thrust at the pinned
+ * `body` until it is dying. Returns the phase; throws a `SolverRefusal` naming why (the caller rewinds).
+ */
+function killLockPinnedSpearAttempt(run, perTick, resolved, ctx, body, stance, slot) {
+    const from = perTick.length;
+    const what = `${ctx.what} -> pinned spear kill (${body.id})`;
+    const refuse = (why) => {
+        throw new SolverRefusal(`${what}: ${why} (KILLLOCK_PINNED_SPEAR)`,
+            { goal: ctx.goal, obstacle: { kind: 'kill-lock', id: resolved.lock?.id ?? null }, perTick: [...perTick] });
+    };
+    const hits0 = run.ledger('playerHits').length;
+    const deaths0 = (run.ledger('playerDeaths') ?? []).length;
+    if (!hasArrived(run.state, stance, DEFAULT_TOLERANCE)) {
+        ctx.walkTo(ctx.goal, { x: stance.x, y: stance.y }, { what: `${what} stance (${stance.key} at ${stance.x},${stance.y})` });
+    }
+    if (run.ledger('playerHits').length !== hits0) refuse('the stance walk was HIT');
+    const counted = () => {
+        const ids = new Set(countedBodiesLeft(run).map((b) => `${b.tag}@${b.x},${b.y}`));
+        const dying = new Set((run.entities('chasers') ?? []).filter((c) => c.dying || c.destroy).map((c) => c.id));
+        return (run.entities('strikeBodies') ?? []).filter((b) => ids.has(b.id) && !dying.has(b.id));
+    };
+    const target = () => counted().find((b) => b.id === body.id) ?? null;
+    if (!target()) {
+        return { phase: 'chaser-kill', target: body.id, stance: { x: stance.x, y: stance.y }, ticks: perTick.length - from,
+            killedOnApproach: true, weapon: 'spear', pinned: true };
+    }
+    const step = (keys) => {
+        perTick.push(keys);
+        const { transition } = run.advance(keys);
+        if (transition) refuse('the spear dwell crossed a door');
+        const h = run.ledger('playerHits')[hits0];
+        if (h) {
+            refuse(`the player was HIT at run tick ${run.ticksCompleted} (source ${h.source ?? '?'}${h.id ? ` ${h.id}` : ''}) `
+                + `from (${run.state.x.toFixed(1)},${run.state.y.toFixed(1)})`);
+        }
+        if ((run.ledger('playerDeaths') ?? []).length !== deaths0) refuse('the player died');
+    };
+    const prior = run.progress('primary');
+    if (prior !== slot) ctx.equip(slot);
+    const FACE = new Set([stance.key]);
+    const PRESS = new Set(['primary']);
+    const NO_KEYS = new Set();
+    const alongX = PINNED_SPEAR_ALONG_X(stance.dir);
+    const drift = () => (stance.dir === 0 ? run.state.x - stance.x : stance.dir === 2 ? stance.x - run.state.x
+        : stance.dir === 1 ? stance.y - run.state.y : run.state.y - stance.y);
+    const bound = chaserKillCeiling(run, body) + KILLLOCK_PINNED_SPEAR_PRESSES * KILL_PRESS_CADENCE;
+    let presses = 0;
+    let lastPress = -Infinity;
+    for (let n = 0; n < bound && target(); n += 1) {
+        const tb = target();
+        const touching = counted().some((b) => b.rect && pressRectTouches(spearHitRect(run.state.x, run.state.y, stance.dir), b.rect));
+        if (touching && perTick.length - lastPress >= KILL_PRESS_CADENCE) {
+            if (presses >= KILLLOCK_PINNED_SPEAR_PRESSES) break;
+            for (let b = 0; b < 4 && drift() > 0.5; b += 1) step(new Set([stance.back]));
+            step(FACE);
+            lastPress = perTick.length;
+            step(PRESS);
+            presses += 1;
+            continue;
+        }
+        // the free axis: one step toward the target's coordinate, never more than half a tile off the cell
+        const off = alongX ? tb.y - run.state.y : tb.x - run.state.x;
+        const fromCell = alongX ? run.state.y - stance.y : run.state.x - stance.x;
+        if (!touching && Math.abs(off) > 1 && Math.abs(fromCell + Math.sign(off)) <= TILE_SIZE / 2) {
+            step(new Set([alongX ? (off < 0 ? 'up' : 'down') : (off < 0 ? 'left' : 'right')]));
+            continue;
+        }
+        step(NO_KEYS);
+    }
+    if (target()) refuse(`${presses} thrust(s) from (${stance.x},${stance.y}) facing ${stance.key} and ${body.id} is not dying`);
+    if (run.progress('primary') !== prior) ctx.equip(prior);
+    return { phase: 'chaser-kill', target: body.id, stance: { x: stance.x, y: stance.y }, ticks: perTick.length - from,
+        presses, weapon: 'spear', pinned: true };
+}
+
+/**
+ * ⛓ STEP-189 (`KILLLOCK_PINNED_SPEAR` ON, inside `killLockChaserRewindTurn`): the spear attempts of one turn, each
+ * rewound to the turn's first tick when refused. Returns `{run, phase, tries}` — `phase` null when none kills (its
+ * whys appended to `whys`); a refusal raised after the deadline tripped is passed on unrewound, as the turn's.
+ */
+function killLockPinnedSpearTurn(run, perTick, resolved, ctx, { whys }) {
+    KILLLOCK_PINNED_SPEAR_COUNTS.asked += 1;
+    const slot = (run.progress('inventorySlots') ?? []).indexOf(INVENTORY_ITEM_IDS.spear);
+    if (!run.progress('inventory')?.hasSpear || slot < 0 || typeof ctx.equip !== 'function' || !ctx.rewind) {
+        // no why: a run that holds no spear refuses in the arm's own words, as OFF does
+        KILLLOCK_PINNED_SPEAR_COUNTS.noSpear += 1;
+        return { run, phase: null, tries: 0 };
+    }
+    const contacts = resolved.contacts ?? new Set();
+    const t0 = perTick.length;
+    const ids = new Set(countedBodiesLeft(run).map((b) => `${b.tag}@${b.x},${b.y}`));
+    const dying = new Set((run.entities('chasers') ?? []).filter((c) => c.dying || c.destroy).map((c) => c.id));
+    const live = (run.entities('strikeBodies') ?? []).filter((b) => ids.has(b.id) && !dying.has(b.id))
+        .sort((a, b) => Math.hypot(a.x - run.state.x, a.y - run.state.y) - Math.hypot(b.x - run.state.x, b.y - run.state.y)
+            || (a.id < b.id ? -1 : 1));
+    const queue = [];
+    for (const b of live) {
+        const cells = pinnedSpearStances(run, b, contacts);
+        if (cells.length === 0) whys.push(`${b.id}: no cell a thrust reaches it pinned from (KILLLOCK_PINNED_SPEAR)`);
+        for (const s of cells.slice(0, KILLLOCK_PINNED_SPEAR_PER_BODY)) queue.push({ body: b, stance: s, cells: cells.length });
+    }
+    let tries = 0;
+    for (const { body, stance, cells } of queue) {
+        if (tries >= KILLLOCK_PINNED_SPEAR_TRIES) break;
+        const row = { id: body.id, t: t0, stance: { x: stance.x, y: stance.y }, dir: stance.dir, cells, verdict: null };
+        KILLLOCK_PINNED_SPEAR_COUNTS.rows.push(row);
+        if (deadlineReached('kill-chaser')) {
+            row.verdict = 'deadline';
+            whys.push('the caller\'s anytime deadline was reached');
+            break;
+        }
+        tries += 1;
+        try {
+            const phase = killLockPinnedSpearAttempt(run, perTick, resolved, ctx, body, stance, slot);
+            const standOut = killLockStandOutRefusal(run, perTick, resolved, ctx);
+            if (standOut !== null) throw new SolverRefusal(standOut, { goal: ctx.goal, perTick: [...perTick] });
+            row.verdict = 'killed';
+            row.presses = phase.presses ?? 0;
+            return { run, phase: { ...phase, tries }, tries };
+        } catch (e) {
+            if (!(e instanceof SolverRefusal) || e instanceof PendingDeclaration || e?.undeclaredKillLock) throw e;
+            if (activeDeadline !== null && activeDeadline.tripped.size > 0) {
+                row.verdict = 'deadline';
+                throw e;
+            }
+            row.verdict = 'refused';
+            row.why = String(e.message).split('\n')[0].slice(-240);
+            whys.push(`${body.id} at spear stance (${stance.x},${stance.y}) ${stance.key}: ${row.why}`);
+            run = ctx.rewind.to(t0).run;
+        }
+    }
+    return { run, phase: null, tries };
+}
+
+/**
  * ⛓⛓⛓ SEEDLING HAMMER-PHASE L98-L99 — **THE LAST KILL'S STAND-OUT IS PART OF THE ATTEMPT** (`KILLLOCK_STANDOUT_GUARD`,
  * ON by default since the L28 flip's guard (⚖ the user, 2026-11-20: *"Add the guard flip (Recommended)"*) —
  * `SEEDLING_KILLLOCK_STANDOUT_GUARD=0` / `withKillLockStandOutGuard(enabled, fn)`). MEASURED (step 227, the survey's own
@@ -21049,6 +21673,13 @@ function killLockChaserRewindTurn(run, perTick, resolved, ctx, { live, hunted, h
     // ⛓ NEW-LOCKS (`KILLLOCK_LINE_STANCE`, OFF): the arm's stances are spent — a cell each body has a clear line to
     if (KILLLOCK_LINE_STANCE.enabled) {
         const out = killLockLineStanceTurn(run, perTick, resolved, ctx, { live, whys });
+        run = out.run;
+        if (out.phase) return { run, phase: { ...out.phase, tries: tries + out.phase.tries } };
+        tries += out.tries;
+    }
+    // ⛓ STEP-189 (`KILLLOCK_PINNED_SPEAR`, OFF): a pinned counted body is speared through the solid that pins it
+    if (KILLLOCK_PINNED_SPEAR.enabled) {
+        const out = killLockPinnedSpearTurn(run, perTick, resolved, ctx, { whys });
         run = out.run;
         if (out.phase) return { run, phase: { ...out.phase, tries: tries + out.phase.tries } };
         tries += out.tries;
@@ -21404,7 +22035,7 @@ function preLockStance(run, lock, contacts) {
  * can build a fresh run re-solves the whole segment instead (`twoPassSolve`, `procgenOracle.solve`).
  */
 /**
- * ⛓ hammer-phase KILL880 (`PRESS_KILL_HOLD`, OFF) — **A PRESS KILL CORNERED ON ITS WAY OUT OF A STAND IS REDONE AFTER A
+ * ⛓ hammer-phase KILL880 (`PRESS_KILL_HOLD`, ON since the PKH+MU flip) — **A PRESS KILL CORNERED ON ITS WAY OUT OF A STAND IS REDONE AFTER A
  * LONGER STAND.**
  *
  * The HAMMER-PHASE rung (F1c) holds the kill's approach walk only near the corner it previews (walk-offsets `c − 1 … 0`,
@@ -21425,12 +22056,13 @@ function preLockStance(run, lock, contacts) {
  * kills with no player hit since the rewind is kept. An idle tick that is hit, dies or crosses a door ends the search
  * (a longer idle contains it); a redo that refuses or is hit is UNDONE. All refused → the original refusal is thrown,
  * plus one sentence. Nothing reads a level, a coordinate or an entity id. OFF: never asked.
- * `SEEDLING_PRESS_KILL_HOLD=1` / `withPressKillHold(enabled, fn)`. Worker thread (the solve).
+ * `SEEDLING_PRESS_KILL_HOLD=0` opts out / `withPressKillHold(enabled, fn)`. Worker thread (the solve).
  */
-export const PRESS_KILL_HOLD = { enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_HOLD === '1',
+// ⚖ PKH+MU flip (user 2026-11-27, "PKH+MU flip prep"): ON by default; `SEEDLING_PRESS_KILL_HOLD=0` opts out.
+export const PRESS_KILL_HOLD = { enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_HOLD !== '0',
     /** The idles tried at the stand, in whole hammer periods: 1 … maxPeriods. */
     maxPeriods: 4 };
-export const PRESS_KILL_HOLD_DEFAULT = false;
+export const PRESS_KILL_HOLD_DEFAULT = true;
 /** Per-run rows (ON only): one per refusal answered, `{t, stand, refusedAt, tries: [{wait, verdict, why}], verdict}`. */
 export const PRESS_KILL_HOLD_COUNTS = { rows: [] };
 
@@ -21470,7 +22102,10 @@ function execKillByPressHold(run, perTick, resolved, ctx, dispatch) {
             let idleWhy = null;
             for (let i = 0; i < wait && idleWhy === null; i += 1) {
                 perTick.push(NO_HELD_PREVIEW);
-                if (fresh.advance(NO_HELD_PREVIEW).transition) idleWhy = 'the idle crossed a door';
+                // ⛓ hammer-phase L40-CHEST-CORNER (`PRESS_KILL_HOLD_MODEL_UNDO`, ON since the PKH+MU flip): an idle the model refuses ends the search
+                const idled = advanceHoldIdle(fresh);
+                if (idled.modelRefused) idleWhy = `the model refused the idle at its tick ${i + 1}`;
+                else if (idled.transition) idleWhy = 'the idle crossed a door';
                 else if ((fresh.ledger('playerHits') ?? []).length > h0
                     || (fresh.ledger('playerDeaths') ?? []).length > d0) idleWhy = `the idle is hit at its tick ${i + 1}`;
             }
@@ -21501,7 +22136,8 @@ function execKillByPressHold(run, perTick, resolved, ctx, dispatch) {
                     throw e2;
                 }
                 undo();
-                if (!(e2 instanceof SolverBotError) && !(e2 instanceof SolverRefusal)) throw e2;
+                // ⛓ hammer-phase L40-CHEST-CORNER (`PRESS_KILL_HOLD_MODEL_UNDO`, ON since the PKH+MU flip): a redo the model refuses is a refused try
+                if (!(e2 instanceof SolverBotError) && !(e2 instanceof SolverRefusal) && !holdRedoModelRefusal(e2)) throw e2;
                 row.tries.push({ wait, verdict: 'refused', why: String(e2?.message ?? e2).split('\n')[0].slice(0, 200) });
             }
         }
@@ -21511,6 +22147,56 @@ function execKillByPressHold(run, perTick, resolved, ctx, dispatch) {
         for (const k of ['fightFallback', 'oppPressFallback']) if (e[k]) out[k] = e[k];
         out.pressKillHold = row;
         throw out;
+    }
+}
+
+/**
+ * ⛓ hammer-phase L40-CHEST-CORNER (`PRESS_KILL_HOLD_MODEL_UNDO`, ON since the PKH+MU flip) — **A HOLD REDO THAT THE MODEL REFUSES TO PRICE IS A
+ * REFUSED TRY, NOT THE ANSWER.**
+ *
+ * `PRESS_KILL_HOLD`'s contract is that a redo which refuses is UNDONE and, when every redo refused, the ORIGINAL refusal
+ * is thrown plus one sentence. Its catch honours that for `SolverBotError` and `SolverRefusal` only; any other throw is
+ * re-raised after the undo. The run model's own refusals are plain `Error`s whose message starts `levelRun: ` (a
+ * contact the run cannot price, e.g. a walk inside a spinner's hammer reach on a tape whose `Game.time` it cannot
+ * count), and the solver's other retry sites already read those as refusals (`/^levelRun: /`). So a hold redo that
+ * idles or walks into one replaces the press kill's own refusal with the model's sentence. MEASURED
+ * (`procgenPostSword.test.js`, the clockless spinner kill-lock re-probe, under `PRESS_KILL_HOLD=1`): the verdict stays
+ * not-solved, but the hold's IDLE at the stand (inside the all-phases disc) throws `levelRun: at tick 266 … HAMMER
+ * REACH`, and that escapes in place of the kill's "13 px hammer's union over all 45 phases".
+ *
+ * ON: such a throw on a hold's idle tick ends the search the way a hit idle does (`verdict: 'idle'`: a longer idle
+ * contains it), and on a hold's redo it is that try's refusal (`verdict: 'refused'`, its first line as `why`); both are
+ * undone, and when nothing solved the ORIGINAL refusal is thrown plus PKH's sentence. Anything else (a `TypeError`, a
+ * bug) is still re-raised. OFF: as before. Asked only inside `PRESS_KILL_HOLD`, so it is inert unless PKH is ON. Nothing reads a level, a
+ * coordinate or an entity id. `SEEDLING_PRESS_KILL_HOLD_MODEL_UNDO=1` / `withPressKillHoldModelUndo(enabled, fn)`.
+ * Worker thread (the solve).
+ */
+// ⚖ PKH+MU flip: ON by default with PKH; `SEEDLING_PRESS_KILL_HOLD_MODEL_UNDO=0` opts out.
+export const PRESS_KILL_HOLD_MODEL_UNDO = { enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_HOLD_MODEL_UNDO !== '0' };
+export const PRESS_KILL_HOLD_MODEL_UNDO_DEFAULT = true;
+/** Per-run count (ON only): hold redos whose model throw was read as a refused try. */
+export const PRESS_KILL_HOLD_MODEL_UNDO_COUNTS = { undone: 0 };
+
+/** Run `fn` with `PRESS_KILL_HOLD_MODEL_UNDO` set to `enabled`, restoring the previous value. */
+export function withPressKillHoldModelUndo(enabled, fn) {
+    return withSwitch(PRESS_KILL_HOLD_MODEL_UNDO, enabled, fn);
+}
+
+/** True (ON only) when `e` is the run model's own refusal (`levelRun: …`); a hold redo then counts it as refused. */
+export function holdRedoModelRefusal(e) {
+    if (!PRESS_KILL_HOLD_MODEL_UNDO.enabled || !/^levelRun: /.test(e?.message ?? '')) return false;
+    PRESS_KILL_HOLD_MODEL_UNDO_COUNTS.undone += 1;
+    return true;
+}
+
+/** One idle tick of a hold (`PRESS_KILL_HOLD`): the run's own advance, or (ON only) `{ modelRefused: true }` when the
+ *  model refuses to price it. Any other throw, and every throw OFF, is re-raised unchanged. */
+function advanceHoldIdle(run) {
+    try {
+        return run.advance(NO_HELD_PREVIEW);
+    } catch (e) {
+        if (!holdRedoModelRefusal(e)) throw e;
+        return { modelRefused: true };
     }
 }
 
@@ -21561,6 +22247,84 @@ export function withPressKillStartWait(enabled, fn) {
 /** Clear `PRESS_KILL_START_WAIT_COUNTS` (an instrument; nothing that decides reads it). */
 export function resetPressKillStartWaitCounts() {
     PRESS_KILL_START_WAIT_COUNTS.rows = [];
+}
+
+/**
+ * ⛓ hammer-phase PKSW-HITS — **THE PRESS KILL'S REFUGE ASKS THE LOBBER, ON ITS OWN** (`PRESS_KILL_REFUGE_BOMBS`, OFF).
+ *
+ * `deriveRefuge` prices a refuge's walk and wait against the hammers, and against a forecast Bomb's Explosion only
+ * under `PRESS_KILL_BOMBS` (BW), whose two halves — the refuge and the strike's stand — were switched OFF together
+ * (PKB-OFF, measured over both). MEASURED (seed 1, L40 Totem 64,144, re-measure-8 A1 32:10 with `PRESS_KILL_START_WAIT`):
+ * after the press kill that PKSW redoes, a SECOND press kill's tick loop holds a refuge at the player's own cell (eta 0)
+ * for the seven ticks its dead body fades; the lobber's forecast names the blast on that cell from twelve ticks out,
+ * nothing asks it, and the plan ships `bomb:…#9`'s hit (797 t, 1 h). ON, that one question is asked — the refuge's half
+ * of `PRESS_KILL_BOMBS`, the same `refugeBlast` over the same window — and nothing else of BW is: A1 32:10 solves 651 t,
+ * 0 h. A refuge the forecast blasts is not a candidate, so every refuge refused ⇒ the kill's own "nowhere to be"
+ * (`HAMMER_SAFETY`): a refusal, never a hit. Reads nothing level-specific. OFF: never read (`PRESS_KILL_BOMBS` alone
+ * decides, as before). `SEEDLING_PRESS_KILL_REFUGE_BOMBS=1` / `withPressKillRefugeBombs(enabled, fn)`. Worker thread.
+ */
+export const PRESS_KILL_REFUGE_BOMBS = {
+    enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_REFUGE_BOMBS === '1' };
+export const PRESS_KILL_REFUGE_BOMBS_DEFAULT = false;
+/** ON only, and only where `PRESS_KILL_BOMBS` is OFF: refuges asked / refused for a forecast blast (an instrument). */
+export const PRESS_KILL_REFUGE_BOMBS_COUNTS = { asked: 0, refused: 0 };
+
+/** Run `fn` with `PRESS_KILL_REFUGE_BOMBS` set to `enabled`, restoring the previous value. */
+export function withPressKillRefugeBombs(enabled, fn) {
+    return withSwitch(PRESS_KILL_REFUGE_BOMBS, enabled, fn);
+}
+
+/**
+ * ⛓ hammer-phase CHASER-STAND — **THE STRIKE'S STAND ASKS THE LOBBER, ON ITS OWN** (`PRESS_KILL_STRIKE_BOMBS`, OFF):
+ * `PRESS_KILL_BOMBS`' other half, as `PRESS_KILL_REFUGE_BOMBS` is its refuge half. ⚖ The user, 2026-11-26:
+ * *"Chaser-stand fix (Recommended)"* (`CC/docs/cloud-reports/seedling-hammer-chaser-stand.md`).
+ *
+ * MEASURED (PKSW-HITS §9 item 1; re-measure-8's P1 32:10 at seam +7, under every switch set): a press kill's strike
+ * cell is priced against the hammers and its walk against the lobber's bombs (`dangerDuringTransit`), but the STAND that
+ * follows the walk — the dwell to the press and its train — is asked of the bombs only under `PRESS_KILL_BOMBS`
+ * (`strikeStandBlast`), which PKB-OFF switched off with its refuge half. The plan ships `bomb:bombpusher@112,128#8`
+ * (t1644), aimed at the arriving player. ON, that one question is asked again, exactly as `PRESS_KILL_BOMBS` asks it
+ * (`standBlastAt`, the same horizon); nothing else of BW is. A strike whose stand a forecast blast lands on is not a
+ * candidate, so every strike refused ⇒ the kill's refuge or its own refusal, never a hit. Reads nothing
+ * level-specific. OFF: never read. `SEEDLING_PRESS_KILL_STRIKE_BOMBS=1` / `withPressKillStrikeBombs(enabled, fn)`.
+ * Worker thread.
+ */
+export const PRESS_KILL_STRIKE_BOMBS = {
+    enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_STRIKE_BOMBS === '1' };
+export const PRESS_KILL_STRIKE_BOMBS_DEFAULT = false;
+
+/** Run `fn` with `PRESS_KILL_STRIKE_BOMBS` set to `enabled`, restoring the previous value. */
+export function withPressKillStrikeBombs(enabled, fn) {
+    return withSwitch(PRESS_KILL_STRIKE_BOMBS, enabled, fn);
+}
+
+/**
+ * ⛓ hammer-phase F1-REFUSAL — **DID A STRIKE'S STAND HAVE A LOBBER TO ASK?** The decision input of `jsRuntimeSolver`'s
+ * `REFUSAL_STAND_BOMBS` (OFF ⇒ never armed, never read). While `watch` is set, every `deriveStrike` that finds bombs in
+ * play (`bombsInPlay`: a lobber or a live bomb) adds one to `seen` — whether or not `PRESS_KILL_STRIKE_BOMBS` asks them.
+ * `seen > 0` after a ladder ⇒ a press kill of that attempt derived a strike the stand question would have priced; `0` ⇒
+ * a rerun under `PRESS_KILL_STRIKE_BOMBS` reads nothing new and repeats the pass. Reads nothing level-specific.
+ * `armStrikeStandLobber()` returns the previous state; `disarmStrikeStandLobber(prev)` restores it and answers `seen`.
+ */
+export const STRIKE_STAND_LOBBER = { watch: false, seen: 0 };
+
+export function armStrikeStandLobber() {
+    const prev = { ...STRIKE_STAND_LOBBER };
+    STRIKE_STAND_LOBBER.watch = true;
+    STRIKE_STAND_LOBBER.seen = 0;
+    return prev;
+}
+
+export function disarmStrikeStandLobber(prev) {
+    const seen = STRIKE_STAND_LOBBER.seen;
+    STRIKE_STAND_LOBBER.watch = prev?.watch === true;
+    STRIKE_STAND_LOBBER.seen = Number(prev?.seen ?? 0);
+    return seen;
+}
+
+/** Does `deriveRefuge` ask the lobber's forecast (BW's own switch, or this slice's refuge half alone)? */
+function refugeAsksBombs(run) {
+    return (PRESS_KILL_BOMBS.enabled || PRESS_KILL_REFUGE_BOMBS.enabled) && bombsInPlay(run);
 }
 
 /** `PRESS_KILL_START_WAIT`'s retry around the whole press kill (see the switch). */
@@ -21652,7 +22416,7 @@ function execKillByPress(run, perTick, resolved, ctx) {
         const t = perTick.length;
         REWIND_PROBE.sink({ t, kind: 'kill-start', live: run, rewound: () => ctx.rewind.replay(t) });
     }
-    // ⛓ hammer-phase KILL880 (`PRESS_KILL_HOLD`, OFF): the dispatch below, retried after a longer stand
+    // ⛓ hammer-phase KILL880 (`PRESS_KILL_HOLD`, ON since the PKH+MU flip): the dispatch below, retried after a longer stand
     if (PRESS_KILL_HOLD.enabled && ctx.rewind) {
         return execKillByPressHold(run, perTick, resolved, ctx, (r, res) => (OPP_PRESS_FALLBACK.enabled
             && OPPORTUNISTIC_STRIKE.enabled ? execKillByPressOppFallback : execKillByPressFightFallback)(r, perTick, res, ctx));
@@ -22215,7 +22979,7 @@ function execKillByPressOnce(run, perTick, resolved, ctx) {
                                 + `and no strike on ${plan.id} is derivable. The room has `
                                 + 'nowhere to be.'
                                 // ⛓ hammer-phase BW — and under `PRESS_KILL_BOMBS` a refuge a forecast blast lands on is none
-                                + (PRESS_KILL_BOMBS.enabled && bombsInPlay(run)
+                                + (refugeAsksBombs(run)
                                     ? ' (PRESS_KILL_BOMBS: a refuge whose walk or wait a forecast Bomb\'s Explosion '
                                         + 'lands on is not counted.)' : '')
                                 /**
@@ -22333,7 +23097,9 @@ function execKillByPressOnce(run, perTick, resolved, ctx) {
             if (opp !== null && !run.state.fall && (oppPending
                 || (fightKeys === null && following === null && !aimed && !held.has('primary')))) {
                 OPPORTUNISTIC_STRIKE_COUNTS.asked += 1;
-                const offered = oppOffer(opp, run.state, run.entities('strikeBodies') ?? [], run.ticksCompleted);
+                const offered0 = oppOffer(opp, run.state, run.entities('strikeBodies') ?? [], run.ticksCompleted);
+                // ⛓ hammer-phase CHASER-STAND (`OPP_AIM_CHASERS`, OFF ⇒ `offered0` unchanged): an aim lands chaser-clear
+                const offered = OPP_AIM_CHASERS.enabled ? oppAimClearOfChasers(run, opp, offered0) : offered0;
                 const d = opp.decide(run.state, offered, run.ticksCompleted, held, { slash: run.progress('slashInfo') });
                 if (d.decision !== STRIKE_NONE) {
                     held = d.held;
@@ -23152,8 +23918,11 @@ function resolveTentacleBeastStrategy(run, obstacle) {
     }
     if (fight.beast.dead) return refuse(`fight ${obstacle.id}`, `${obstacle.id} is already dead`);
     const inv = run.progress('inventory') ?? {};
-    if (!inv.hasSword) {
-        return refuse(`fight ${obstacle.id}`, 'a tentacle dies to one sword hit while it sits; this run holds no sword');
+    // ⛓ TB-WEAPONS (`tbWeaponArms.TB_WEAPON_ARMS`, OFF: null, and the sword-only refusal below stands word for word).
+    const arm = inv.hasSword ? null : tentacleWeaponArm(inv, run.progress('inventorySlots'));
+    if (!inv.hasSword && (arm === null || arm.refusal)) {
+        return refuse(`fight ${obstacle.id}`, arm?.refusal
+            ?? 'a tentacle dies to one sword hit while it sits; this run holds no sword');
     }
     if (fight.streamRefusal) {
         return refuse(`fight ${obstacle.id}`, `the tentacles' placements are \`Math.random()\` draws, and the run's `
@@ -23164,6 +23933,7 @@ function resolveTentacleBeastStrategy(run, obstacle) {
         postCondition: 'mouth',
         target: { x: fight.beast.x, y: fight.beast.y },
         boss: obstacle.id,
+        ...(arm !== null ? { weapon: arm.weapon, slot: arm.slot, row: arm.row } : {}),
         rejected: [{
             option: 'route around the beast',
             why: `L57's only way on is ${obstacle.id}'s mouth, which the game adds only at the end of "dying", after `
@@ -23196,8 +23966,8 @@ function tentacleDeathWhy(r, at) {
     const d = CONTACT_FIDELITY.whirlpoolDrown ? (r.ledger('playerDeaths') ?? []).at(-1) : null;
     return d?.source === 'whirlpool' ? `the player drowned in ${d.id} ${at}` : `the player died ${at}`;
 }
-function playTentacleBeastPolicy(r, perTick, params, ctx, { settle = false } = {}) {
-    const mem = createTentacleBeastPolicy(params);
+function playTentacleBeastPolicy(r, perTick, params, ctx, { settle = false, row = null } = {}) {
+    const mem = createTentacleBeastPolicy(params, row);
     const deathsBefore = tentacleDeaths(r);
     // ⛓ fidelity HITLESS: the landed `Player.hit`s of this play (read by the ranking under `tentacleHitlessFirst`).
     const hitsBefore = (r.ledger('playerHits') ?? []).length;
@@ -23275,6 +24045,17 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
     const tried = [];
     let params = TENTACLE_BEAST_POLICY_VARIANTS[0];
     let choice = null;
+    // ⛓ TB-WEAPONS (OFF: `resolved.row` is absent and nothing below reads it): the arm's slot is `Main.primary` before
+    // the first fork (a fork replays the equips), and its row is every play's.
+    const row = resolved.row ?? null;
+    const prior = row !== null ? run.progress('primary') : null;
+    if (row !== null) {
+        if (typeof ctx.fork !== 'function' || !CONTACT_FIDELITY.tentacleHitlessFirst) {
+            throw new SolverRefusal(`${ctx.what}: tentaclebeast ${resolved.boss}: the ${row.weapon} arm is chosen on forks `
+                + 'under `tentacleHitlessFirst`, and this solve has no fork or the switch is off', { obstacle });
+        }
+        if (prior !== resolved.slot) ctx.equip(resolved.slot);
+    }
     if (typeof ctx.fork === 'function' && CONTACT_FIDELITY.tentacleHitlessFirst) {
         /**
          * ⛓⛓ fidelity HITLESS (`CONTACT_FIDELITY.tentacleHitlessFirst`; OFF the first-without-a-death loop below,
@@ -23289,7 +24070,7 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
             if (!f) break;
             let r;
             try {
-                r = playTentacleBeastPolicy(f, null, v, ctx, { settle: true });
+                r = playTentacleBeastPolicy(f, null, v, ctx, { settle: true, row });
             } catch (e) {
                 // A whirlpool's drown (`Player.drown()` from outside the player) is a DEATH the run refuses by name
                 // rather than steps (`levelRun.stepTentacleRuntimeNow`, bosskills D3): on a fork it rejects that
@@ -23301,12 +24082,31 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
             tried.push({ params: { ...v }, ok: r.ok, spent: r.spent, why: r.why ?? null, hits: r.hits ?? null });
         }
         choice = chooseTentacleVariant(tried);
+        if (row !== null && choice !== null && choice.hits > 0) {
+            // ⛓ TB-WEAPONS: a new arm ships no plan that tanks a hit — the fewest-hits rule is the sword's alone.
+            throw new SolverRefusal(`${ctx.what}: no Tentacled Beast policy variant opens the mouth of ${resolved.boss} `
+                + `with the ${row.weapon} and no hit on a fork of this run — the best takes ${choice.hits} hit(s); `
+                + `${tried.map((t) => `${JSON.stringify(t.params)}: ${t.ok ? `${t.hits} hit(s), ${t.spent} t` : t.why}`).join('; ')}`,
+            { obstacle });
+        }
         if (choice === null) {
             throw new SolverRefusal(`${ctx.what}: no Tentacled Beast policy variant opens the mouth of ${resolved.boss} `
                 + `without a death on a fork of this run — ${tried.map((t) => `${JSON.stringify(t.params)}: ${t.why}`).join('; ')}`,
             { obstacle });
         }
         params = TENTACLE_BEAST_POLICY_VARIANTS[choice.variant];
+        // ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, OFF): no variant hitless → the grid's first hitless one.
+        const gridPick = tentacleHitlessGridChoice(choice, (v) => {
+            const f = ctx.fork();
+            if (!f) return null;
+            try {
+                return playTentacleBeastPolicy(f, null, v, ctx, { settle: true });
+            } catch (e) {
+                if (!/calls `Player\.drown\(\)` from outside the player/.test(String(e?.message))) throw e;
+                return { ok: false, hits: null, spent: null };
+            }
+        });
+        if (gridPick !== null) ({ params, choice } = gridPick);
     } else if (typeof ctx.fork === 'function') {
         params = null;
         for (const v of TENTACLE_BEAST_POLICY_VARIANTS) {
@@ -23322,7 +24122,7 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
             { obstacle });
         }
     }
-    const r = playTentacleBeastPolicy(run, perTick, params, ctx, { settle: choice !== null });
+    const r = playTentacleBeastPolicy(run, perTick, params, ctx, { settle: choice !== null, row });
     if (!r.ok) {
         throw new SolverRefusal(`${ctx.what}: the Tentacled Beast policy ${JSON.stringify(params)} did not open the `
             + `mouth of ${resolved.boss}: ${r.why}`, { obstacle });
@@ -23332,8 +24132,9 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
         throw new SolverRefusal(`${ctx.what}: the Tentacled Beast policy ${JSON.stringify(params)} took ${r.hits} hit(s) on `
             + `the run where its fork took ${choice.hits}`, { obstacle });
     }
+    if (row !== null && run.progress('primary') !== prior) ctx.equip(prior);
     return { verb: 'tentaclebeast', target: resolved.boss, from, ticks: perTick.length - from, params: { ...params },
-        tried, report: r.report, ...(choice !== null ? { choice } : {}) };
+        tried, report: r.report, ...(choice !== null ? { choice } : {}), ...(row !== null ? { weapon: row.weapon } : {}) };
 }
 
 function execFight(run, perTick, resolved, ctx) {
@@ -35393,9 +36194,10 @@ function solveSegmentUnder({
                     : (!narrow && corridorDashCertified?.wps === wps) ? corridorDashCertified.d
                         : (wholeAsk && (!stand || DASH_STAND_WHOLE.enabled))
                             ? spinnerDashWhole(wps, except, stand)
-                            : planSwordDash(run, wps, { tolerance, dashMode,
+                            // ⛓ hammer-phase PKSW-HITS (`DASH_STAND_SIGHT`, OFF ⇒ `fn()`): a stand tail certifies with the line
+                            : standDashSighted(stand, () => planSwordDash(run, wps, { tolerance, dashMode,
                                 certify: (samples) => probeSamples(samples, except),
-                                ...(stand ? { stand } : {}), ...(narrow ? { iframeLapse: false } : {}) });
+                                ...(stand ? { stand } : {}), ...(narrow ? { iframeLapse: false } : {}) }));
             // ⛓ hammer DASH: a measurement's row per corridor whose `stand` tail decided which dash ask it got.
             if (DASH_STAND_WHOLE.audit && dash && stand && wholeAsk && !dashFirst && corridorDashCertified?.wps !== wps) {
                 DASH_STAND_WHOLE.audit.push({ tick: perTick.length, what, standTicks: stand.ticks,
@@ -37143,7 +37945,7 @@ function solveSegmentUnder({
          * update. So the goal is satisfied by entering the level, with no verb to bind (OFF: the `chest` verb, which
          * refused *"NEVER OPENED"*). The flag is in `bankedClears` from the visit's first tick.
          */
-        if (CONTACT_FIDELITY.chestSealRemoval && resolved.strategy === 'chest' && run.chestsSealRemoved === true) {
+        if (resolved.strategy === 'chest' && chestSealRemovedFor(run, resolved.target)) {
             const c = resolved.target;
             records.push({
                 goal: 'collect-placement', strategy: 'chest', arm: 'seal-removed',
@@ -37267,6 +38069,9 @@ function solveSegmentUnder({
          * never in at the stance.
          */
         const before = resolved.strategy === 'chest' ? { chests: run.entities('openChests') } : null;
+        // ⛓ W58 AP-CHEST (follow-up): the stance walk consents the goal AP chest's own line-below volume.
+        const apOwn = resolved.strategy === 'chest' ? apChestOwnVolumeKey(resolved.target) : null;
+        if (apOwn !== null) exemptions.add(apOwn);
         /**
          * ⛓ PROCGEN PoC SLICE 3 — THE SAME WALK, EITHER WAY. `deriveStance`
          * now hands back a stance it could not plan a corridor to (flagged

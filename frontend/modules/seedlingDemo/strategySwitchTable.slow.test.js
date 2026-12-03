@@ -141,16 +141,22 @@ describe('strategy switch — the bounded needs-it table (L4 shove, L24 burn, L5
         expect(pulse38[L38].disabled.hits.pulse).toBeGreaterThan(0);
     }, 900000);
 
-    it('L38 with the DELIVERED apitem (`apChestItem` ON, L25APITEM): the chest is reached through buttonroom@144,128 — `hold` off REFUSES at the gate (hold hits > 0); the control solves', async () => {
+    it('L38 with the DELIVERED apitem (`apChestItem` ON, L25APITEM) on p4h: both covers open through LATCHING ButtonRooms, so `hold` off still SOLVES (0 hold hits), at the control\'s ticks', async () => {
         const { L38 } = STEP;
+        // ⚖ user 2026-12-01 ("Re-pin to p4h", hammer planner's session): the default build is p4h (P2), where the L38
+        // chest is an AP chest (W58) whose open is the AP take. Measured (step 50, hammer W58 AP-chest slice, follow-up 2):
+        // the walk latches cover@208,224 via buttonroom@144,128 (t58), then the chest's cover@144,112 via
+        // buttonroom@208,224 (t167); the AP chest opens at t240; 323 ticks, 0 hits, both arms. `coverOverChest` → `pulse`
+        // never selects `hold`. The earlier pin (hold off REFUSES at buttonroom@144,128, hold hits > 0) was a p4g fact; the
+        // survey CLI has no capabilities door to name p4g.
         const [control, hold38] = await Promise.all([
             survey('control-38-ap', L38, null, '1', { SEEDLING_AP_CHEST_ITEM: '1' }),
             survey('hold38-ap', L38, 'hold', '1', { SEEDLING_AP_CHEST_ITEM: '1' }),
         ]);
         expect(control[L38].verdict).toBe('SOLVED');
-        expect(hold38[L38].verdict).toBe('REFUSED');
-        expect(hold38[L38].disabled.hits.hold).toBeGreaterThan(0);
-        expect(hold38[L38].refusal).toMatch(/buttonroom@144,128/);
+        expect(hold38[L38].verdict).toBe('SOLVED');
+        expect(hold38[L38].ticks).toBe(control[L38].ticks);
+        expect(hold38[L38].disabled.hits.hold ?? 0).toBe(0);
     }, 900000);
 
     it('the flag OFF refuses the same request by name, with 0 hits ("rule not established", never STRONG)', async () => {

@@ -7,12 +7,13 @@ This document describes the GitHub Actions workflows used for testing and CI/CD 
 | Workflow | Trigger | Purpose | Results Branch |
 |----------|---------|---------|----------------|
 | [Test ALTTP Spoiler](#test-alttp-spoiler) | Push/PR/Manual | ALTTP spoiler and regression tests | N/A |
+| [Multiclient — nightly full sweep](#multiclient-on-push-adventure--nightly-full-sweep) | Schedule/Manual | Every default template generated at seed 1 and played by two clients on one slot; a drift signal at `main` | N/A (pushes nothing) |
 | [Test All Sequential](#test-all-sequential) | Manual | Comprehensive sequential testing | `test-results-original` / `test-results-worldgen` / `test-results-apworld` |
 | [Test Spoiler Fuzz](#test-spoiler-fuzz) | Manual | Fuzz testing for spoiler generation | `test-results-spoiler-fuzz` / `test-results-spoiler-fuzz-apworlds` |
 | [Test UT Fuzz](#test-ut-fuzz) | Manual | Universal Tracker fuzz testing | `test-results-ut-fuzz-{mode}` / `test-results-ut-fuzz-apworlds-{mode}` |
 | [Test Multiworld UT Fuzz](#test-multiworld-ut-fuzz) | Manual | Multiworld assembly UT testing | `test-results-multiworld-ut-fuzz` |
 | [Test World Generator](#test-world-generator) | Manual | World generator consistency testing | `test-results-world-generator` / `test-results-world-generator-canonical` / `test-results-world-generator-random` |
-| [Cloudberry end-to-end](#cloudberry-end-to-end) | Push (Cloudberry paths only)/Manual | The Cloudberry substrate's generation and play gates against the live Cloudberry site | N/A |
+| [Cloudberry end-to-end](#cloudberry-end-to-end) | None — LOCAL only (workflow deleted 2026-12-01) | The Cloudberry substrate's gates, run on your machine with your own build ZIP | N/A |
 | [Upstream Rules Add-on](#upstream-rules-add-on) | Push (add-on/exporter paths only)/Manual | The packed add-on generates rooms on PRISTINE upstream Archipelago (0.6.8 tag, 0.6.9 main) and each slot's slot_data is checked | N/A |
 | [Upstream Rules Add-on spoiler row](#upstream-rules-add-on) | Manual | Spoiler tests of nine presets after the add-on's strips, with controls | N/A |
 
@@ -93,6 +94,25 @@ All test workflows can be triggered manually from the GitHub Actions tab:
 - ALTTP template generation and spoiler test
 - Regression tests (the ES-module boot, then the bundled boot)
 - Substrate tests: one parallel matrix job per ON-PUSH batch of `frontend/modules/tests/testBatches.js` (every batch not marked `manual: true`, listed by `scripts/test/list-test-batches.js --on-push`; a batch with `pushPaths` — `apworld` — only when a pushed path hits its filter), each followed by its budget-headroom check (`scripts/test/check-batch-headroom.js`)
+- The multiclient spec for Adventure seed 1 (job `Multiclient — Adventure seed 1 (two clients)`; § Multiclient below)
+
+---
+
+### Multiclient: on push (Adventure) + nightly full sweep
+
+⚖ Robert 2026-12-02 (slice sdc-multiclient-guard, "On push + nightly"). The multiclient spec (`test_json/e2e/multiclient.spec.js`) starts a real MultiServer and opens two pages on one slot: client 1 checks every location, and client 2 must receive each one from the server. Until this slice it ran only in `test-all-sequential.yml`'s dispatch, which tests `origin/main` via `test-results-original`, never the dispatched branch. So the 2026-11-18 break (an ID-less goal that client 2 waited for forever; fixed by sdc-multiclient-stall) went unseen until a hand run.
+
+- **On push — `test-templates.yml` job `multiclient-adventure`.** Adventure seed 1 alone, off the committed preset (nothing generated). It has the workflow's triggers and path filters (push to `main`, PRs, dispatch; a TT dispatch at a slice tip runs it). The job is red when either client fails, and uploads `multiclient-adventure-logs` on failure. It writes no branch. The step prints its own seconds to the job summary: measured 2026-12-02, 17 s for the test and about 1 min for the job, so it never sets TT's wall-clock (the substrate batches run 3–7 min).
+- **Nightly — `test-multiclient-nightly.yml`.** `schedule` `23 11 * * *` (03:23 PST / 04:23 PDT, after the substrate nightly) and `workflow_dispatch` (at the ref dispatched on; only a run at `main` is the nightly). `test-all-templates.py --multiclient --test-only --exclude-pattern WorldGen` with the default exclude list: every template plays its COMMITTED seed-1 preset (so it measures the client and server, not `Generate.py`), sharded 4 ways (`--every-nth 4 --skip-first k`, the same split as test-all-sequential's leg). Each shard uploads `multiclient-split-<k>` (its results JSON) and `multiclient-output-split-<k>` (`test_results/multiclient/`: every game's client 1 and client 2 result JSON, with their logs and a stall's named missing locations; sdc-multiclient-osrs), so a red is diagnosable from the run. The `Nightly summary` job (`scripts/test/multiclient-sweep-summary.js`) writes one row per game to the job summary and uploads `multiclient-nightly-summary` (30 days: `{runId, sha, ref, red, shards, games: [{template, game, pass, reason, client1, client2, seconds, shard}]}`). A game whose preset has no committed `.archipelago` is a SKIP, listed, not red (one on 2026-12-02, `celeste_open_world`). Measured 2026-12-02: 76 games, each shard 6.7–7.6 min against its 60 min cap. The `*_worldgen` templates are excluded: they are test-all-sequential's separate `worldgen` roster and drive the same client path. A missing shard file is red by name. `contents: read`: it pushes nothing and never touches `test-results-original`.
+- **Slot name** (sdc-client-cleanups). Both pages connect to `TEST_PLAYER_NAME`, else the preset rules doc's `player_names["1"]`, else `Player1` (`scripts/test/multiclientSlotName.js`; the spec logs the name and its source). Until 2026-12-02 the spec hardcoded `Player1`, so a preset with another slot name got InvalidSlot. Of the committed seed-1 presets only `alttp_vanilla` (`VanillaPlando`) has one, and it has no template, so it is off both rosters. Run it by hand with `TEST_GAME=alttp_vanilla npx playwright test test_json/e2e/multiclient.spec.js -g "multiclient timer test"`, with the dev server up.
+
+**⛔ The nightly is a SIGNAL, NEVER EVIDENCE**, the same as the substrate nightly: a result at `main` is not landing evidence for any SHA. A per-game red is a note to that game's owner. The on-push job IS a gate (it runs in TT at the tip).
+
+**Morning pickup:**
+
+```bash
+id=$(gh run list -R PeerInfinity/Archipelago-CC -w test-multiclient-nightly.yml -b main -e schedule -L 1 --json databaseId -q '.[0].databaseId'); d=$(mktemp -d); gh run download "$id" -R PeerInfinity/Archipelago-CC -n multiclient-nightly-summary -D "$d" && jq '{runId, sha, red, shards, red_games: [.games[] | select(.pass|not) | {template, reason}]}' "$d/multiclient-nightly-summary.json"
+```
 
 ---
 
@@ -102,7 +122,7 @@ All test workflows can be triggered manually from the GitHub Actions tab:
 
 **Triggers:** Manual (`workflow_dispatch`; the user ruled the bot walks manual-only on 2026-09-27, and the noiz2sa and runner rows on 2026-10-09), plus `workflow_call` from the nightly below. Never push or pull_request.
 
-**Purpose:** The MANUAL batches of `npm test -- --mode=test-substrates` (`manual: true` in `frontend/modules/tests/testBatches.js`), which `test-templates.yml` never runs. The `batch` input names one manual batch or a path-filtered on-push batch (`apworld`), or `all` (the default) runs every manual batch as parallel jobs; any other on-push batch name is refused. One smoke row per manual substrate still runs on push (its config `batch` field).
+**Purpose:** The MANUAL batches of `npm test -- --mode=test-substrates` (`manual: true` in `frontend/modules/tests/testBatches.js`), which `test-templates.yml` never runs. The `batch` input names one manual batch or a path-filtered on-push batch (`apworld`), or `all` (the default) runs every manual batch as parallel jobs; any other on-push batch name is refused. One smoke row per manual substrate still runs on push (its config `batch` field). The LOCAL-ONLY `cloudberry` and `cloudberry-walks` batches (they play your own build: § Cloudberry end-to-end) are neither in `all` nor accepted by name (`list-test-batches.js --ci-manual` / `--dispatchable`).
 
 ### Substrate tests — nightly manual batches
 
@@ -132,23 +152,25 @@ Bulk harvests and exploratory sweeps (divergence-sweep harvests, multi-arm A/B s
 
 ### Cloudberry end-to-end
 
-**File:** `cloudberry-e2e.yml`
+**No workflow** — `cloudberry-e2e.yml` was DELETED on 2026-12-01 (slice cloudberry-drag-in-zip; ⚖ Robert, Q3 "C: e2e
+manual-only, run locally with your own ZIP"). It downloaded the hosted Cloudberry site at test time; the panel now
+plays the build the user gives it (a ZIP from the fork's `scripts/build_wasm_zip.sh`), nothing assumes a hosted
+site, and nothing of the game may enter the repository or CI. So the Cloudberry gates run on your machine, with
+your own build:
 
-Runs on a push that changes a Cloudberry file (the `cloudberryDemo` module, the flash bridge, the demo pack, the
-committed `cloudberry_sphere_worldgen`, `cloudberry_maze_mix_worldgen`, `cloudberry_double_jump_worldgen` and `cloudberry_hero_physics_worldgen` worlds and presets, `scripts/procgen/*cloudberry*`, the site fetcher, the
-in-app rows and tutorial, this workflow), and by hand: `gh workflow run cloudberry-e2e.yml -R PeerInfinity/Archipelago-CC --ref <branch>`.
+```
+npm test -- --mode=test-substrates --batch=cloudberry --cloudberry-zip=<your build ZIP>         # the rows
+npm test -- --mode=test-substrates --batch=cloudberry-walks --cloudberry-zip=<your build ZIP>   # the tutorial walks
+node scripts/setup/fetch-cloudberry-site.mjs --zip <your build ZIP>                        # unpack it for the instruments
+node scripts/procgen/check-cloudberry-sphere.mjs --port <port>        # (+ --check, --double-jump, --physics)
+node scripts/procgen/check-cloudberry-embed.mjs --port <port>
+```
 
-It downloads the LIVE Cloudberry site into the gitignored `frontend/external/cloudberry/`
-(`scripts/setup/fetch-cloudberry-site.mjs`; nothing of Cloudberry is committed here), starts a dev server, and runs
-`check-cloudberry-sphere.mjs` (a sphere world generated by the game's own generator, a mixed world, `Generate.py`,
-played to Victory), its `--check` against the committed presets, the same with `--double-jump` (a Double-hero level behind
-the Double Jump gate, played to Victory; it needs a live page with `features.doubleJump`), the same with `--physics` (P5b: that
-world with the hero's physics as world settings and per-region variation, played to Victory), `check-cloudberry-embed.mjs` (the demo pack in a
-spiral world, played; a sphere world from it, played to Victory by the Playback Bot), and the manual in-app batch
-`cloudberry` (`npm test -- --mode=test-substrates --batch=cloudberry`: the substrate's rows and its tutorial walks)
-with its budget headroom. `test-substrates-manual.yml` also takes `-f batch=cloudberry` (it fetches the site for
-that batch). ⚠ The live site moves when the Cloudberry repo deploys, so a red right after a Cloudberry deploy can be the
-generator having changed rather than this repository.
+Without `--cloudberry-zip` either batch is REFUSED by name before it starts (`scripts/test/cloudberryTestZip.js`).
+Both are LOCAL-ONLY: `test-substrates-manual.yml` does not run it (not in `all`, not by name) and the nightly
+does not grade it (`list-test-batches.js --ci-manual`). On push, only its no-build smoke row
+(`cloudberry-no-build-state`, in `fast`) runs. The Cloudberry deploy rule's "main's Cloudberry e2e passes first" is
+therefore a manual local run at main with a ZIP: `docs/json/developer/procgen/cloudberry.md` § Deploying.
 
 ### Test All Sequential
 

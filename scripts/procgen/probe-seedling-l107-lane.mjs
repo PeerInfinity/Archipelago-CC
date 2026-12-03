@@ -24,7 +24,7 @@
  * rows instead record whether each side is knocked, and require the two to AGREE.
  *
  *   --seams=a,b,..   arrival clocks (seam.time); default a sample in and out of 5600..5611
- *   --capture=<p>    the captured requests (default CC/docs/cloud-reports/seedling-js-l107-evidence/d2/cap785.jsonl.gz)
+ *   --capture=<p>    the captured requests (default frontend/modules/seedlingDemo/fixtures/js-l107-evidence/d2/cap785.jsonl.gz)
  *   --request=<i>    which captured request's staging (default 1, the held 2,560 retry)
  *   --fixed=<y>      the control arm (see above)
  *   --model-only     no browser
@@ -44,7 +44,7 @@ argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
-export const DEFAULT_CAPTURE = join(REPO, 'CC/docs/cloud-reports/seedling-js-l107-evidence/d2/cap785.jsonl.gz');
+export const DEFAULT_CAPTURE = join(REPO, 'frontend/modules/seedlingDemo/fixtures/js-l107-evidence/d2/cap785.jsonl.gz');
 export const DEFAULT_SEAMS = Object.freeze([5564, 5580, 5594, 5599, 5600, 5605, 5611, 5612, 5622, 5640, 5653]);
 const T1 = 'beamtower@208,120';
 const T2 = 'beamtower@208,136';
@@ -185,7 +185,7 @@ async function main() {
         process.exit(failed ? 1 : 0);
     }
 
-    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
+    const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE_NAME, 'game.html'))) {
         console.log(`SKIP: seedling wasm build ${PAGE_NAME} not staged`);
         process.exit(0);

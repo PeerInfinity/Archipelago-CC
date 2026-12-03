@@ -83,6 +83,8 @@ import { outOfBandFlagForWriter } from './outOfBandLedger.js';
 import { CONTACT_FIDELITY } from './contactFidelity.js';
 import { reportSlotsReadBy } from './apReportBosses.js';
 import { lightsWorldRows } from './lightBossWorld.js';
+import { declaresApChest } from './apChestRoster.js';
+import { resolveModelCapabilities } from './modelBuild.js';
 
 /**
  * The player hitbox origin, for recovering the entity position from a box.
@@ -4288,6 +4290,28 @@ export function withRuntimeTeleporters(world, rows) {
     return o;
 }
 
+/**
+ * ⛓⛓ seedling-fidelity-apchest — the element a build declaring `apchest` builds as `Pickups/APChest`
+ * (`Game.as:2333-2337`: `String(o.@kind) == "chest"`), read as the `chest` row it shares its rule with (`chest.js`
+ * `AP_CHEST`). Any other element, or any other build, is returned as it came (the same object).
+ */
+export function apChestAsChest(e, apChests) {
+    if (!apChests || e?.type !== 'apitem' || String(e.attrs?.kind ?? '') !== 'chest') return e;
+    return { type: 'chest', x: e.x, y: e.y, attrs: { tag: e.attrs.tag }, apChest: { id: `apitem@${e.x},${e.y}` } };
+}
+
+/**
+ * ⛓⛓ seedling-fidelity-apchest — the level record a build with these `capabilities` (`modelBuild.js`; null = the
+ * default build's) constructs: on `apchest`, each `<apitem kind="chest">` read as `apChestAsChest`. The SAME object
+ * when nothing converts (every p4g record), so `buildLevelWorld` stays a function of its record alone.
+ */
+export function apChestRecord(levelRecord, capabilities = null) {
+    if (!declaresApChest(resolveModelCapabilities(capabilities))) return levelRecord;
+    const entities = levelRecord?.entities ?? [];
+    if (!entities.some((e) => apChestAsChest(e, true) !== e)) return levelRecord;
+    return { ...levelRecord, entities: entities.map((e) => apChestAsChest(e, true)) };
+}
+
 export function buildLevelWorld(levelRecord, {
     roles = PRE_R5_ROLES, cleared = null, inventory = null, nextLevelRecord = null,
 } = {}) {
@@ -4485,6 +4509,9 @@ export function buildLevelWorld(levelRecord, {
         // because it is per-tick state and this module builds static
         // geometry.
         if (o.openActivators && s.activatorId && o.openActivators.has(s.activatorId)) return null;
+        // ⛓ seedling-fidelity-p4hfix: a `RockLock` an `activateAll` faded out (`RockLock.as:56-67`). It is no
+        // `ACTIVATOR_RESPONDERS` member (nothing presses it); the run's activator state carries the row by this id.
+        if (o.openActivators && s.tag === 'rocklock' && o.openActivators.has(`rocklock@${s.x},${s.y}`)) return null;
         // ⛔ R6 slice 2: a `MagicalLock` whose destroy animation has WRAPPED.
         // Like a broken rock and unlike a lock-with-a-tSet, it leaves the
         // list entirely (`animEnd` is a bare `FP.world.remove`). ⚠ AND IT
@@ -5720,6 +5747,8 @@ export function buildLevelWorld(levelRecord, {
                     // out-of-band family if the attribute is absent, and
                     // L38's carries tag 1.
                     persistTag: tagOf(e.type, e.attrs),
+                    // ⛓ apchest: a `Pickups/APChest` — its open is the AP location's take (`apItemId`).
+                    ...(e.apChest ? { apChest: true, apItemId: e.apChest.id } : {}),
                 });
             }
             if (cls.as3 === 'Pulser') {

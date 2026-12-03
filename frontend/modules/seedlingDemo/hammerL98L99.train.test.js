@@ -34,6 +34,7 @@ import {
     resetKillLockStandOutGuardCounts, withDriveDeathRefused, withKillLockLineStance, withKillLockStandOutGuard,
     withKillStanceSight,
 } from './solverBot.js';
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import { patchedMapDocument } from './seedlingSetPatches.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
@@ -44,6 +45,8 @@ const boot = (step) => readFileSync(join(HERE, 'fixtures', 'hammer-l98-l99', `su
 const MAP = patchedMapDocument(JSON.parse(readFileSync(join(HERE, '..', 'flashPanel', 'atlases', 'seedling-map.json'), 'utf8')));
 /** The survey's MODEL rooms: the AP chest delivered as its `apitem` while `apChestItem` is on (its default). */
 const SOURCE = levelSourceFromAtlas(CONTACT_FIDELITY.apChestItem ? deliveredChestDocument(MAP) : MAP);
+// ⛓ the pins below are p4g facts (measured before P2 made p4h the default); the build is named so the W58 AP chest (p4h)
+// does not move them. p4h moves step 227 (520 -> 512 t, 483 -> 559 t): the AP chest opens as an AP take, no SealPiece.
 const STEPS = {
     227: [{ kind: 'collect-placement', placement: { x: 160, y: 32 } }, { kind: 'reach-exit', exit: { x: 112, y: 112 } }],
     228: [{ kind: 'reach-exit', exit: { x: 48, y: 96 } }],
@@ -52,7 +55,7 @@ const STEPS = {
 /** One survey step solved as the survey does, under the three switches; the plan replayed on a fresh run. */
 async function solveStep(step, { line = false, standOut = false, death = false } = {}) {
     const staging = solveStaging(stagingFromTape(parseTape(boot(step))));
-    const makeRun = (persistence) => createRunForStaging({ ...staging, persistence }, SOURCE);
+    const makeRun = (persistence) => createRunForStaging({ ...staging, persistence }, SOURCE, { capabilities: P4G_CAPABILITIES });
     resetKillLockStandOutGuardCounts();
     resetDriveDeathRefusedCounts();
     const solve = () => twoPassSolve({ makeRun, goals: STEPS[step], name: `hammer-l98-l99-step-${step}`,
@@ -110,7 +113,7 @@ describe('hammer-phase L98-L99 — survey step 227 at the shipped defaults (the 
     it('KILL_STANCE_SIGHT re-times the kill into the axe\'s sweep; the stand-out guard refuses that stance and the '
         + 'next one kills clear — solved hitless', async () => {
         const staging = solveStaging(stagingFromTape(parseTape(boot(227))));
-        const makeRun = (persistence) => createRunForStaging({ ...staging, persistence }, SOURCE);
+        const makeRun = (persistence) => createRunForStaging({ ...staging, persistence }, SOURCE, { capabilities: P4G_CAPABILITIES });
         const solve = (guard) => withKillLockStandOutGuard(guard, () => twoPassSolve({ makeRun, goals: STEPS[227],
             name: 'hammer-l98-l99-step-227-defaults', boot: staging.boot, persistence: staging.persistence, log: () => {} }));
         const replay = (solved) => {

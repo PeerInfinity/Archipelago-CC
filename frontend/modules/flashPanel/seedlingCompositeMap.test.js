@@ -15,6 +15,8 @@
  *    region of `seedling_playthrough` and a generated room) and `remoteLocationTiles` (exactly the events
  *    `unplacedSeedlingLocations` leaves out, placed in the level of their object); `locationTiles` with no
  *    `ctx.atlases` answers as before.
+ * 7. ⛓ SOLVE AHEAD — the painter's `drawRoute` with an ahead route: drawn (dotted, `ROUTE_STYLE.ahead`) only for a room
+ *    with no live or final route; a store without `aheadFor` draws nothing.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -23,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 
 import { COLORS, TILE_PX } from '../procgenCore/compositeMapRenderer.js';
 import {
-    OUTSIDE_SUB_REGION_DIM, createSeedlingCompositePainter, drawSeedlingCompositeRegion, resolveSeedlingLevel,
+    OUTSIDE_SUB_REGION_DIM, ROUTE_STYLE, createSeedlingCompositePainter, drawSeedlingCompositeRegion, resolveSeedlingLevel,
     seedlingDisplayRegionOf, seedlingLevelSourceOf, seedlingLocationTiles, subRegionTiles, unplacedSeedlingLocations,
     seedlingRegionExtent, seedlingRemoteLocationTiles, seedlingEdgeTransitionOf, seedlingLayoutGraph, EDGE_ARRIVAL_TILES,
 } from './seedlingCompositeMap.js';
@@ -132,7 +134,9 @@ describe('2. the hooks for steps 2–3', () => {
             residue = residue.concat(unplacedSeedlingLocations(region, ctx));
         }
         // ⛓ rules-l99-sided-killlock: event 37 -> 38, L99's kill-lock event (its lock@80,96 stands in its own level)
-        expect(kinds).toEqual({ item: 48, event: 38 });
+        // ⛓ rules-ap-chest-solid: event 38 -> 41, the three chest latch events (L11 flag 0: chest@32,48, L25 flag 0: chest@96,96,
+        //   L38 flag 1: chest@144,112 cleared; each chest stands in its own level, so none is residue)
+        expect(kinds).toEqual({ item: 48, event: 41 });
         // ⛓ the three events whose obstacle is in ANOTHER level than the region listing them (a remote effect)
         expect(residue.sort()).toEqual(['L39 flag 8: wandlock@144,592 cleared', 'L62 flag 0: lightpole@120,200 cleared',
             'L63 flag 1: lightpole@64,88 cleared'].sort());
@@ -417,5 +421,71 @@ describe('6. region-map placement (A) — only an EDGE TRANSITION is a `join`', 
         // ⛓ without level sizes nothing can be judged: every non-vertical link stays `join` (UNCLASSIFIABLE)
         const blind = seedlingLayoutGraph({ sidecars: sc, atlases: {} });
         expect(blind.links.some((l) => l.kind === 'warp')).toBe(false);
+    });
+});
+
+/* ── 7. ⛓ SOLVE AHEAD — how drawRoute draws a solved-ahead route (⚖ user 2026-12-03T03:32:05.290Z) ── */
+
+/** A ctx that records each stroke's colour and dash (the line dash in force when it was stroked). */
+function strokeRecorder() {
+    const strokes = [];
+    let dash = [];
+    const ctx = {
+        strokeStyle: null, fillStyle: null, lineWidth: null, lineCap: null, lineJoin: null,
+        save: () => {}, restore: () => {}, beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {}, fill: () => {},
+        setLineDash: (d) => { dash = [...d]; },
+        stroke: () => strokes.push({ style: ctx.strokeStyle, dash }),
+    };
+    return { ctx, strokes };
+}
+
+describe('7. ⛓ SOLVE AHEAD — drawRoute draws an ahead route only where the room has no live or final route', () => {
+    const ROUTE = Object.freeze({ level: 12, cells: Object.freeze([[1, 5], [2, 5], [3, 6], [4, 6]]), dashes: Object.freeze([]) });
+    const AHEAD = Object.freeze({ level: 12, cells: Object.freeze([[5, 6], [6, 6], [7, 6]]), dashes: Object.freeze([]) });
+    const region = cellOf(PLAYTHROUGH, ([, sc]) => sc.playable_payload.level === 12);
+    const geomOf = (routes) => ({ offX: 0, offY: 0, regionSize: { width: 40, height: 15 }, tilePx: TILE_PX, colors: COLORS,
+        source: srcOf(PLAYTHROUGH), routes });
+    const ready = async () => {
+        const s = seams();
+        s.painter.drawRegion(recorder().ctx, region, geomOf(null));
+        await s.settle();
+        expect(s.painter.levelFrameOf(region, geomOf(null))).not.toBe(null);
+        return s;
+    };
+
+    it('an ahead route alone → \'ahead\', stroked in ROUTE_STYLE.ahead with a non-empty line dash', async () => {
+        const s = await ready();
+        const asked = [];
+        const store = { liveFor: () => null, finalFor: () => null, aheadFor: (l) => { asked.push(l); return AHEAD; } };
+        const r = strokeRecorder();
+        expect(s.painter.drawRoute(r.ctx, region, geomOf(store))).toBe('ahead');
+        expect(asked).toEqual([12]);
+        const line = r.strokes.find((o) => o.style === ROUTE_STYLE.ahead);
+        expect(line).toBeTruthy();
+        expect(line.dash.length).toBeGreaterThan(0);
+        expect(line.dash.every((d) => d > 0)).toBe(true);
+        expect(r.strokes.some((o) => o.style === ROUTE_STYLE.route)).toBe(false);
+    });
+
+    it('a live or a final route wins over a held ahead route: the ahead colour is never stroked', async () => {
+        const s = await ready();
+        for (const [kind, store] of [
+            ['live', { liveFor: () => ROUTE, finalFor: () => null }],
+            ['final', { liveFor: () => null, finalFor: () => ROUTE }],
+        ]) {
+            const asked = [];
+            const r = strokeRecorder();
+            expect(s.painter.drawRoute(r.ctx, region, geomOf({ ...store, aheadFor: (l) => { asked.push(l); return AHEAD; } })), kind).toBe(kind);
+            expect(r.strokes.some((o) => o.style === ROUTE_STYLE.route), kind).toBe(true);
+            expect(r.strokes.some((o) => o.style === ROUTE_STYLE.ahead), kind).toBe(false);
+            expect(asked, kind).toEqual([]);
+        }
+    });
+
+    it('a store without aheadFor (no live, no final) → null, nothing stroked', async () => {
+        const s = await ready();
+        const r = strokeRecorder();
+        expect(s.painter.drawRoute(r.ctx, region, geomOf({ liveFor: () => null, finalFor: () => null }))).toBe(null);
+        expect(r.strokes).toEqual([]);
     });
 });

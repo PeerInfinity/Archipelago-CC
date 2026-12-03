@@ -12,7 +12,18 @@ import { canonicalModel, customSetRules } from '../../../scripts/dev/region-map-
 import { loadJSZipNode } from '../../../scripts/procgen/loadJSZipNode.mjs';
 import { writeBundle } from '../presets/documentBundle.js';
 import { PresetUI } from '../presets/presetUI.js';
-import { atlasCache } from '../procgenCore/atlasCache.js';
+import { atlasCache, atlasFallbackWhy } from '../procgenCore/atlasCache.js';
+import { ATLAS_DOCUMENT_KEY } from '../procgenCore/carriedAtlas.js';
+import { loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
+import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
+import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
+import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
+import { TILE_SIZE } from '../seedlingDemo/levelWorld.js';
+import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
+import { createSeedlingSetAdapter, createSetSession, setRecord } from '../seedlingDemo/seedlingSetAdapter.js';
+import { emptyOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
+import { editorVanillaSet, reportOf } from '../seedlingDemo/watchSetEditor.js';
+import { WATCH_SET_ATLAS, labSetIdentity } from '../seedlingDemo/watchSetIdentity.js';
 import { regionsOf } from '../procgenCore/rulesGraph.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import '../flashPanel/flashSeedlingLibrary.js';
@@ -128,5 +139,58 @@ describe('seedling_playthrough is UNCHANGED', () => {
         expect(ctx).toEqual({});
         expect(JSON.stringify(canonicalModel(model(PLAYTHROUGH, ctx))))
             .toBe(JSON.stringify(canonicalModel(model(PLAYTHROUGH, {}))));
+    });
+});
+
+/**
+ * ⛓⛓ SC2 (lab-seedling-map-self-contained) — a lab rules.json ALONE (no bundle, empty cache) draws the set's room
+ * shapes: the lab compile (the one writer every door takes `rep.rules` from) carries the stamped atlas in
+ * `region_atlas[p].atlas_document`, and `_hookCtx` → `hookCtxFor` serves it on the cache miss. Counts are derived.
+ */
+describe('SC2 — a lab rules.json alone: the Region Map reads the atlas the rules carry', () => {
+    let LAB;
+    beforeAll(() => {
+        const MAP = read('../flashPanel/atlases/seedling-map.json');
+        const VAN = read('../seedlingDemo/fixtures/seedling-vanilla-set.json');
+        const deps = { parseOel: parseOelLevel, tileSize: TILE_SIZE, tileTypeForPlacement, rulesSchema: loadRulesSchema(),
+            atlas: WATCH_SET_ATLAS };
+        const set = editorVanillaSet(VAN, MAP).set;
+        const lab = labSetIdentity({ compileRegionAtlas, stampAtlasIdentity });
+        const session = createSetSession(createSeedlingSetAdapter(deps), setRecord(set, emptyOverlay()),
+            { base: { kind: 'set', set_id: set.set_id } });
+        const rep = reportOf(session, deps, { compileRegionAtlas: lab.compileRegionAtlas, validateRegionAtlas });
+        LAB = { rules: rep.rules, door: lab.atlasAtDoor(rep.atlas, rep.rules) };
+    });
+    const sized = (m) => [...m.cells.values()].filter((c) => c.extent !== null).length;
+
+    it('rules ALONE with an atlas_document → every cell sized (extents = cells), the cache stays EMPTY', () => {
+        atlasCache.clear();
+        const id = LAB.rules.region_atlas['1'].atlas_id;
+        expect(LAB.rules.region_atlas['1'][ATLAS_DOCUMENT_KEY]).toEqual(LAB.door);
+        const ctx = readerCtx(LAB.rules);
+        expect(Object.keys(ctx.atlases)).toEqual([id]);
+        expect(atlasFallbackWhy(LAB.rules, '1')).toBe('embedded');
+        const m = model(LAB.rules, ctx);
+        expect(m.cells.size).toBeGreaterThan(0);
+        expect(sized(m)).toBe(m.cells.size);
+        expect(atlasCache.size).toBe(0);
+    });
+    it('…and draws EXACTLY what the bundle path draws (the same atlas put through the cache): canonical models equal', async () => {
+        atlasCache.clear();
+        const alone = canonicalModel(model(LAB.rules, readerCtx(LAB.rules)));
+        const seen = await loadBundle([{ kind: 'rules', doc: LAB.rules }, { kind: 'region-atlas', doc: LAB.door }]);
+        expect(atlasCache.size).toBe(1);
+        expect(atlasFallbackWhy(seen.rules, '1')).toBe('cache');
+        expect(JSON.stringify(canonicalModel(model(seen.rules, readerCtx(seen.rules))))).toBe(JSON.stringify(alone));
+    });
+    it('REFERENCE-ONLY rules (no atlas_document: a file written before SC) alone → {} → no extents, as before', () => {
+        atlasCache.clear();
+        const ref = structuredClone(LAB.rules);
+        delete ref.region_atlas['1'][ATLAS_DOCUMENT_KEY];
+        expect(readerCtx(ref)).toEqual({});
+        expect(atlasFallbackWhy(ref, '1')).toBe('no-document');
+        const m = model(ref, readerCtx(ref));
+        expect(m.cells.size).toBeGreaterThan(0);
+        expect(sized(m)).toBe(0);
     });
 });

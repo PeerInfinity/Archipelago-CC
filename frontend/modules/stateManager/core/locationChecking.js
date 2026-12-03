@@ -142,7 +142,7 @@ export function checkLocation(sm, locationName, addItems = true, forceCheck = fa
           } else {
             // In spoiler test mode, determine whether to add non-advancement items
             // Most games: only add advancement items (Python's state.count() behavior)
-            // Some games (e.g., Super Metroid): need non-advancement items for logic (Missiles open red doors)
+            // Some games need non-advancement items for logic (the exporter sets the flag below)
             // Check game setting 'count_non_advancement_items' to determine behavior
             const countNonAdvancement = sm.rules?.world?.[currentPlayerId]?.count_non_advancement_items ?? false;
             const shouldAddItem = !sm.spoilerTestMode || location.item.advancement !== false || countNonAdvancement;

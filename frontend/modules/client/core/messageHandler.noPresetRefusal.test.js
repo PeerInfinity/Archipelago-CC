@@ -54,6 +54,10 @@ import messageHandlerSingleton, {
   MessageHandler,
   rulesNeededMessage,
   handleUserLocationCheckForClient,
+  isHeldCheckRoom,
+  heldCheckFitsSlot,
+  roomSeedPhrase,
+  overlayPresetsElsewhereMessage,
 } from './messageHandler.js';
 import { goalMet } from './goalCheck.js';
 
@@ -493,6 +497,218 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
     });
   });
 
+  // sdc-waiting-screen item 2: a seedless server's room is its address (+ the slot and game at the replay).
+  describe('held game checks on a SEEDLESS server (sdc-waiting-screen)', () => {
+    const ADDRESS = 'ws://localhost:38281';
+    const seedless = (r) => ({ ...r, roomInfo: { ...r.roomInfo, seed_name: '' } });
+    const heldB = (over = {}) => ({
+      eventData: { locationName: 'B' }, eventName: 'user:locationCheck',
+      seedName: '', serverAddress: ADDRESS, slotName: 'Baker', game: BAKING, ...over,
+    });
+    afterEach(() => { delete connectionMock.serverAddress; });
+
+    it('a socket-drop reconnect to the same room keeps them; replayed ONCE when the rules load (the singleton, end to end)', async () => {
+      const h = messageHandlerSingleton;
+      h.setEventBus(bus);
+      h._requestDataPackage = vi.fn();
+      h._heldGameChecks = [];
+      h.dispatcher = { publishToNextModule: vi.fn() };
+      handler = h;
+      connectionMock.serverAddress = ADDRESS;
+      const r = seedless(room());
+      await play(r, { chosen: BAKING });
+      await handleUserLocationCheckForClient({ locationName: 'B', originator: 'FlashPanel', reportedByGame: true });
+      expect(h._heldGameChecks).toHaveLength(1);
+      expect(h._heldGameChecks[0]).toMatchObject({ seedName: '', serverAddress: ADDRESS, slotName: 'Baker', game: BAKING });
+
+      // The socket drops; apClient reconnects to the same address; the same seedless room answers.
+      bus.publish('connection:close', { requested: false });
+      await play(r, { chosen: BAKING });
+      expect(h._heldGameChecks).toHaveLength(1);
+      expect(text().some((m) => m.startsWith('Not sent:'))).toBe(false);
+      expect(sent('LocationChecks')).toEqual([]);
+
+      const doc = { ...readPreset(BAKING_SEED1_PATH), seed_name: '' };
+      loadInApp(doc, '1', 'userLoadedFile');
+      bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
+      await flush(12);
+      expect(sent('LocationChecks')).toEqual([{ cmd: 'LocationChecks', locations: [9002] }]);
+      expect(h._heldGameChecks).toEqual([]);
+      h._cancelServerBuild();
+      h._cancelRulesWait();
+    });
+
+    it('a RoomInfo from another server address drops them with the warning', async () => {
+      connectionMock.serverAddress = 'ws://elsewhere:38281';
+      handler._heldGameChecks = [heldB()];
+      handler.clientSlotName = 'Baker';
+      handler.processMessage(seedless(room()).roomInfo);
+      await flush();
+      expect(handler._heldGameChecks).toEqual([]);
+      expect(text().some((m) => m.endsWith('("B"); the server is another room now.'))).toBe(true);
+    });
+
+    it("a seedless RoomInfo at the same address that no longer lists the held check's game drops them", async () => {
+      connectionMock.serverAddress = ADDRESS;
+      handler._heldGameChecks = [heldB()];
+      handler.processMessage({ ...seedless(room()).roomInfo, games: ['Archipelago', CODING] });
+      await flush();
+      expect(handler._heldGameChecks).toEqual([]);
+      expect(text().some((m) => m.endsWith('("B"); the server is another room now.'))).toBe(true);
+    });
+
+    it('a seeded room and a seedless one are never the same room, either way', async () => {
+      connectionMock.serverAddress = ADDRESS;
+      handler._heldGameChecks = [heldB()];
+      handler.processMessage(room().roomInfo); // seeded
+      await flush();
+      expect(handler._heldGameChecks).toEqual([]);
+      handler._heldGameChecks = [heldB({ seedName: ROOM_SEED })];
+      handler.processMessage(seedless(room()).roomInfo);
+      await flush();
+      expect(handler._heldGameChecks).toEqual([]);
+    });
+
+    it('the same address but ANOTHER slot at the Connected: dropped with the warning, nothing sent', async () => {
+      connectionMock.serverAddress = ADDRESS;
+      handler._heldGameChecks = [heldB()];
+      // Coder at slot 2 of the same seedless room; the wait is then ended by hand so the replay runs.
+      await play(seedless(room({ slot: 2, game: CODING, name: 'Coder' })), { chosen: CODING, name: 'Coder' });
+      handler._serverBuild = null;
+      await handler._replayHeldGameChecks();
+      expect(handler._heldGameChecks).toEqual([]);
+      expect(sent('LocationChecks')).toEqual([]);
+      expect(text().some((m) => m.includes('("B"); this server has no seed, and the slot is Coder'))).toBe(true);
+      handler._cancelRulesWait();
+    });
+
+    it('seeded: the same seed keeps them whatever the address (the RoomInfo is unchanged)', async () => {
+      connectionMock.serverAddress = 'ws://elsewhere:38281';
+      const held = heldB({ seedName: ROOM_SEED });
+      handler._heldGameChecks = [held];
+      handler.clientSlotName = 'Baker';
+      handler.processMessage(room().roomInfo);
+      await flush();
+      expect(handler._heldGameChecks).toEqual([held]);
+      handler._serverBuild = null;
+      handler._cancelRulesWait();
+    });
+
+    it('isHeldCheckRoom / heldCheckFitsSlot', () => {
+      const ri = { games: ['Archipelago', BAKING], seed_name: '' };
+      expect(isHeldCheckRoom(heldB(), ri, ADDRESS)).toBe(true);
+      expect(isHeldCheckRoom(heldB(), { ...ri, seed_name: undefined }, ADDRESS)).toBe(true);
+      expect(isHeldCheckRoom(heldB({ seedName: null }), ri, ADDRESS)).toBe(true);
+      expect(isHeldCheckRoom(heldB(), { ...ri, games: undefined }, ADDRESS)).toBe(true);
+      expect(isHeldCheckRoom(heldB(), ri, 'ws://other:1')).toBe(false);
+      expect(isHeldCheckRoom(heldB(), ri, null)).toBe(false);
+      expect(isHeldCheckRoom(heldB({ serverAddress: null }), ri, ADDRESS)).toBe(false);
+      expect(isHeldCheckRoom(heldB({ seedName: 'S' }), { ...ri, seed_name: 'S' }, null)).toBe(true);
+      expect(isHeldCheckRoom(heldB({ seedName: 'S' }), { ...ri, seed_name: 'T' }, ADDRESS)).toBe(false);
+      expect(heldCheckFitsSlot(heldB(), 'Baker', BAKING)).toBe(true);
+      expect(heldCheckFitsSlot(heldB(), 'Coder', BAKING)).toBe(false);
+      expect(heldCheckFitsSlot(heldB(), 'Baker', CODING)).toBe(false);
+      // Seeded too (sdc-waiting-screen-2 (c)): the slot is its name, and the game must match.
+      expect(heldCheckFitsSlot(heldB({ seedName: 'S' }), 'Baker', BAKING)).toBe(true);
+      expect(heldCheckFitsSlot(heldB({ seedName: 'S' }), 'Coder', CODING)).toBe(false);
+      expect(heldCheckFitsSlot(heldB({ seedName: 'S' }), 'Coder', BAKING)).toBe(false);
+      expect(heldCheckFitsSlot(heldB({ seedName: 'S' }), 'Baker', CODING)).toBe(false);
+      // No recorded name or game: it still fits (the seed already named the room).
+      expect(heldCheckFitsSlot(heldB({ seedName: 'S', slotName: null, game: null }), 'Coder', CODING)).toBe(true);
+    });
+  });
+
+  // sdc-waiting-screen-2 (c): in a SEEDED room the replay checks the slot too (slot name + game).
+  describe('held game checks in a SEEDED room: the slot is re-checked at the replay (sdc-waiting-screen-2)', () => {
+    const heldSeeded = (over = {}) => ({
+      eventData: { locationName: 'B' }, eventName: 'user:locationCheck',
+      seedName: ROOM_SEED, serverAddress: null, slotName: 'Baker', game: BAKING, ...over,
+    });
+
+    it('a socket-drop reconnect as the SAME slot keeps them; replayed ONCE when the rules load (the singleton, end to end)', async () => {
+      const h = messageHandlerSingleton;
+      h.setEventBus(bus);
+      h._requestDataPackage = vi.fn();
+      h._heldGameChecks = [];
+      h.dispatcher = { publishToNextModule: vi.fn() };
+      handler = h;
+      const r = room();
+      await play(r, { chosen: BAKING });
+      await handleUserLocationCheckForClient({ locationName: 'B', originator: 'FlashPanel', reportedByGame: true });
+      expect(h._heldGameChecks).toHaveLength(1);
+      // Held after Connected: the server's name for the slot.
+      expect(h._heldGameChecks[0]).toMatchObject({ seedName: ROOM_SEED, slotName: 'Baker', game: BAKING });
+
+      bus.publish('connection:close', { requested: false });
+      await play(r, { chosen: BAKING });
+      expect(h._heldGameChecks).toHaveLength(1);
+      expect(text().some((m) => m.startsWith('Not sent:'))).toBe(false);
+
+      const doc = { ...readPreset(BAKING_SEED1_PATH), seed_name: ROOM_SEED };
+      loadInApp(doc, '1', 'userLoadedFile');
+      bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
+      await flush(12);
+      expect(sent('LocationChecks')).toEqual([{ cmd: 'LocationChecks', locations: [9002] }]);
+      expect(h._heldGameChecks).toEqual([]);
+      // Once: a later replay has nothing left to send.
+      await h._replayHeldGameChecks();
+      expect(sent('LocationChecks')).toHaveLength(1);
+      h._cancelServerBuild();
+      h._cancelRulesWait();
+    });
+
+    it('the same seed but ANOTHER slot at the Connected: dropped with the warning, nothing sent', async () => {
+      handler._heldGameChecks = [heldSeeded()];
+      await play(room({ slot: 2, game: CODING, name: 'Coder' }), { chosen: CODING, name: 'Coder' });
+      expect(handler._heldGameChecks).toHaveLength(1); // the same seed: the RoomInfo kept it
+      handler._serverBuild = null;
+      await handler._replayHeldGameChecks();
+      expect(handler._heldGameChecks).toEqual([]);
+      expect(sent('LocationChecks')).toEqual([]);
+      expect(text()).toContain(
+        'Not sent: 1 check(s) the game made while this room\'s rules were pending ("B"); ' +
+          `the slot is Coder (${CODING}) now, not Baker.`
+      );
+      handler._cancelRulesWait();
+    });
+
+    it('the same slot name but another game: dropped, naming the game it was held for', async () => {
+      handler._heldGameChecks = [heldSeeded({ slotName: 'Coder' })];
+      await play(room({ slot: 2, game: CODING, name: 'Coder' }), { chosen: CODING, name: 'Coder' });
+      handler._serverBuild = null;
+      await handler._replayHeldGameChecks();
+      expect(sent('LocationChecks')).toEqual([]);
+      expect(text().some((m) => m.endsWith(`("B"); the slot is Coder (${CODING}) now, not ${BAKING}.`))).toBe(true);
+      handler._cancelRulesWait();
+    });
+
+    it('the Connected during the wait publishes client:slotLoggedIn (the Console status line, (b)) before game:connected', async () => {
+      await play(room({ slot: 2, game: CODING, name: 'Coder' }), { chosen: CODING, name: 'Coder' });
+      const events = bus.published.map((p) => p.event);
+      expect(bus.published.filter((p) => p.event === 'client:slotLoggedIn').map((p) => p.data)).toEqual([
+        { slot: 2, team: 0, game: CODING },
+      ]);
+      expect(events).not.toContain('game:connected'); // still waiting for the rules
+      handler._cancelServerBuild();
+      handler._cancelRulesWait();
+    });
+
+    it('the slot name a hold records: the typed one before Connected, the server\'s after', () => {
+      handler._serverBuild = { game: BAKING };
+      handler.roomInfo = { seed_name: ROOM_SEED };
+      handler.clientSlot = null;
+      handler.clientSlotName = 'Baker';
+      handler._holdGameCheck({ locationName: 'B' }, 'user:locationCheck');
+      expect(handler._heldGameChecks.at(-1)).toMatchObject({ slotName: 'Baker', game: BAKING, seedName: ROOM_SEED });
+      handler.clientSlot = 1;
+      handler.slotInfo = { 1: { name: 'Baker the Server', game: BAKING } };
+      handler._holdGameCheck({ locationName: 'C' }, 'user:locationCheck');
+      expect(handler._heldGameChecks.at(-1)).toMatchObject({ slotName: 'Baker the Server' });
+      handler._serverBuild = null;
+      handler._heldGameChecks = [];
+    });
+  });
+
   // sdc-addon-u3: the server's note says why no rules came; every reason still ends in the refusal.
   describe('the server sent a worldgen_rules_omitted note: the line reads its reason, then the refusal', () => {
     const ADDON = 'upstream_rules_addon';
@@ -562,6 +778,62 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
           `The ${game} presets here are for other seeds. Load this room's rules.json (the Files panel); the client ` +
           "is logged in, sends no checks until then, and applies the server's data when they load."
       );
+    });
+  });
+
+  // sdc-waiting-screen-2 (e): a seedless room's lines never print "(seed )".
+  describe('a seedless room: no empty "seed " in the wait lines (sdc-waiting-screen-2)', () => {
+    it.each(['', null, undefined])('rulesNeededMessage, presets at other seeds, seed %j', (seed) => {
+      const m = rulesNeededMessage(BAKING, seed, [{ gameKey: 'x', folderName: 'y' }]);
+      expect(m).toBe(
+        `This ${BAKING} room's server has no seed, so none of the ${BAKING} presets here can be this room's, and the ` +
+          "server did not send its rules. Load this room's rules.json (the Files panel); the client is logged in, " +
+          "sends no checks until then, and applies the server's data when they load."
+      );
+      expect(m).not.toMatch(/seed \)|seed undefined|seed null|seed unknown/);
+    });
+    it('roomSeedPhrase', () => {
+      expect(roomSeedPhrase(ROOM_SEED)).toBe(`seed ${ROOM_SEED}`);
+      expect(roomSeedPhrase(ROOM_SEED, 'room seed')).toBe(`room seed ${ROOM_SEED}`);
+      for (const seed of ['', null, undefined]) expect(roomSeedPhrase(seed)).toBe('the server has no seed');
+    });
+    it('the wait for a seedless room, end to end: no "(seed )" in any console line', async () => {
+      await play({ ...room(), roomInfo: { ...room().roomInfo, seed_name: '' } }, { chosen: BAKING });
+      expect(handler.getAwaitedRulesGame()).toBe(BAKING);
+      expect(text().some((m) => /\(seed \)|seed \)|seed ,/.test(m))).toBe(false);
+      // sdc-seedless-wording: the overlay-connect warning names no "other seeds" for a seedless room.
+      const presets = handler._serverBuild?.presetsAtOtherSeeds;
+      expect(presets?.length).toBeGreaterThan(0);
+      const warnings = lines().filter((l) => l.type === 'warning').map((l) => l.message);
+      expect(warnings).toContain(overlayPresetsElsewhereMessage(BAKING, '', presets));
+      expect(text().some((m) => m.includes('other seeds'))).toBe(false);
+      expect(text().some((m) => m.startsWith(`This ${BAKING} room's server has no seed, so none of`))).toBe(true);
+      handler._cancelServerBuild();
+      handler._cancelRulesWait();
+    });
+  });
+
+  // sdc-seedless-wording: the overlay-connect warning (_connectWithOverlay, presets only at other seeds).
+  describe('overlayPresetsElsewhereMessage (sdc-seedless-wording)', () => {
+    const presets = [
+      { gameKey: 'baking', folderName: 'AP_1' },
+      { gameKey: 'baking', folderName: 'AP_2' },
+    ];
+    it('a seeded room: the text is unchanged', () => {
+      expect(overlayPresetsElsewhereMessage(BAKING, ROOM_SEED, presets)).toBe(
+        `This ${BAKING} room (seed ${ROOM_SEED}) has no preset here: the ${BAKING} presets on hand are for other ` +
+          `seeds (baking/AP_1, baking/AP_2), and their placements are not this room's. ` +
+          'Connecting to see whether the server sends its rules…'
+      );
+    });
+    it.each(['', null, undefined])('a seedless room (seed %j): says the server has no seed, never "other seeds"', (seed) => {
+      const m = overlayPresetsElsewhereMessage(BAKING, seed, presets);
+      expect(m).toBe(
+        `This ${BAKING} room's server has no seed, so no ${BAKING} preset here can be known to be this room's: ` +
+          'the ones on hand (baking/AP_1, baking/AP_2) are for seeded rooms, and their placements are not used. ' +
+          'Connecting to see whether the server sends its rules…'
+      );
+      expect(m).not.toMatch(/other seeds|seed \)|seed undefined|seed null|seed unknown/);
     });
   });
 });

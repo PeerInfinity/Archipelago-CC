@@ -42,6 +42,7 @@
  */
 import { KEY_PATTERN } from '../contentPacks/contentPacks.js';
 import { DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, TERRAIN_DIRS } from '../packConcepts/packConcepts.js';
+import { dirsTurnings } from '../packStructure/packStructure.js';
 import { CONCEPTS, itemIdOfNeed } from '../procgenCore/concepts.js';
 import { ruleFor } from '../procgenPipeline/conceptSelection.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
@@ -96,6 +97,9 @@ export const TILE_KIND_REFUSALS = Object.freeze({
         + 'realises no mechanic concept (one Has of an unparameterised concept item)',
     gateUnowned: (x, y, kind, id) => `tileKinds: "${kind}" at (${x},${y}) is walkable, but the cell holds its derived `
         + `obstacle "${id}" (that obstacle belongs to a needs kind)`,
+    // ⛓ LEDGE-1 — a placement's own dirs
+    dirsNotATurn: (kind, dirs, allowed) => `tile kind "${kind}": dirs ${JSON.stringify(dirs)} is not one of the turns its `
+        + `pack allows (${allowed.length ? allowed.map((a) => JSON.stringify(a)).join(', ') : 'none: it is not a one-way kind'})`,
     occupied: (x, y) => `cell (${x},${y}) already holds something (an entity, an exit, the entrance or a thing): `
         + 'a tile kind goes on an empty floor cell',
 });
@@ -309,6 +313,22 @@ export function liftTileKind(world, x, y) {
 export const canonicalDirs = (dirs) => TERRAIN_DIRS.filter((d) => dirs.includes(d));
 
 /**
+ * ⛓ LEDGE-1 — **THE SETS A DECLARED ONE-WAY KIND MAY BE PLACED WITH**: `packStructure.dirsTurnings(d.dirs, d.rotate)`,
+ * `[{ dirs, turn }]` in turn order, the base `dirs` first (turn 0). A kind with no `rotate` has one. Not a one-way kind:
+ * `[]`. The generator tries them, drift accepts any of them, the editor keeps one, and the art turns by `turn`.
+ */
+export function kindRotations(d) {
+    if (declaredPassOf(d) !== ONE_WAY_PASS || !Array.isArray(d?.dirs)) return [];
+    return dirsTurnings(d.dirs, d.rotate);
+}
+
+/** ⛓ LEDGE-1 — the allowed turning of declared kind `d` whose set is `dirs`, `{ dirs, turn }`, or null (none is). */
+export function kindTurningOf(d, dirs) {
+    const want = canonicalDirs(dirs ?? []).join();
+    return kindRotations(d).find((r) => r.dirs.join() === want) ?? null;
+}
+
+/**
  * ⛓ PASS-3 — THE OWNERSHIP CHECK of (x, y)'s entry gates. A one-way kind (baked `dirs`) owns exactly a `gate: null`
  * entry for every direction not in `dirs`, and nothing else on its cell; any other kind's cell holds no entry gate at
  * all. Returns the refusal's sentence, or null.
@@ -332,7 +352,8 @@ export function declaredPassOf(d) {
 
 /**
  * ⛓⛓ PASS-1 — **DRIFT**: every placed kind whose BAKED pass (the world's copy) differs from what the loaded packs
- * declare for its kind now: `[{ x, y, kind, baked, declared, reason: 'tile-kind-pass-drift', description }]`, row
+ * declare for its kind now (⛓ LEDGE-1: a one-way kind's baked `dirs` is drift only when it is none of the kind's
+ * allowed turns, `kindRotations`): `[{ x, y, kind, baked, declared, reason: 'tile-kind-pass-drift', description }]`, row
  * order. ⛔ Reported by name, never acted on: the saved world is authoritative, so nothing re-lowers the cell and the
  * load is not refused. A kind the packs do not declare (or whose pass is unreadable) is `placedTileKindRefusals`'.
  */
@@ -351,6 +372,8 @@ export function placedTileKindDrift(world, declared) {
         const ownGates = ownedEntryGatesRefusal(world, x, y, kind, pass, dirs);
         if (ownGates) return [{ x, y, kind, reason: 'tile-kind-gate-mismatch', description: ownGates }];
         const baked = passLabel(pass, needs, dirs);
+        // ⛓ LEDGE-1 — a one-way kind placed at any turn its declaration allows is not drift (the generator's pick).
+        if (pass === ONE_WAY_PASS && declaredPassOf(d) === ONE_WAY_PASS && kindTurningOf(d, dirs)) return [];
         const now = passLabel(declaredPassOf(d), d.needs, d.dirs);
         return now === baked ? [] : [{
             x, y, kind, baked, declared: now, reason: 'tile-kind-pass-drift', description: TILE_KIND_REFUSALS.drift(x, y, kind, baked, now),

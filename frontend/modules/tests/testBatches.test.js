@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     TEST_BATCHES, assertRowOverrides, batchNeedsWebgpu, batchOfTest, categoryInBatch, getDefaultBatchName,
-    listBatchNames, listManualBatches, listOnPushBatches, listPathFilteredBatches, testInBatch,
+    listBatchNames, listCiManualBatches, listManualBatches, listOnPushBatches, listPathFilteredBatches, testInBatch,
 } from './testBatches.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -129,6 +129,34 @@ describe('testBatches', () => {
             .toEqual(rows.filter((r) => jsCategories.has(r.category)).map((r) => r.id).sort());
     });
 
+    it('seedling-wasm-solve-ahead claims the two wasm solve-ahead rows, MANUAL + WebGPU, in the CI manual list (⚖ Robert 2026-12-02, nightly)', () => {
+        expect(categoryInBatch('Seedling wasm solve ahead', 'seedling-wasm-solve-ahead')).toBe(true);
+        expect(categoryInBatch('Seedling wasm solve ahead', 'seedling-wasm')).toBe(false);
+        expect(categoryInBatch('Seedling wasm solve ahead', 'fast')).toBe(false);
+        expect(listManualBatches()).toContain('seedling-wasm-solve-ahead');
+        expect(listCiManualBatches()).toContain('seedling-wasm-solve-ahead');
+        expect(batchNeedsWebgpu('seedling-wasm-solve-ahead')).toBe(true);
+        const rows = substrateRows();
+        expect(rows.filter((r) => testInBatch(r, 'seedling-wasm-solve-ahead')).map((r) => r.id).sort())
+            .toEqual(['seedling-wasm-solve-ahead-adopt', 'seedling-wasm-solve-ahead-mismatch']);
+        // only the wasm rows moved: the JS twins stay on push, and seedling-wasm holds no solve-ahead row
+        expect(rows.filter((r) => testInBatch(r, 'seedling-js-solver') && /solve-ahead/.test(r.id)).map((r) => r.id).sort())
+            .toEqual(['seedling-js-solve-ahead-adopt', 'seedling-js-solve-ahead-mismatch']);
+        expect(rows.filter((r) => testInBatch(r, 'seedling-wasm') && /solve-ahead/.test(r.id))).toEqual([]);
+    });
+
+    it('incremental claims the omsi, JtA and mana-depletion-flag rows, on push, no WebGPU (split from fast, 2026-12-01)', () => {
+        for (const category of ['Omsi substrate', 'Mana depletion flag', 'JtA substrate']) {
+            expect(categoryInBatch(category, 'incremental'), category).toBe(true);
+            expect(categoryInBatch(category, 'fast'), category).toBe(false);
+        }
+        // The real-time omsi walks stay manual.
+        expect(categoryInBatch('Omsi bot walks', 'bot-walks')).toBe(true);
+        expect(listOnPushBatches()).toContain('incremental');
+        expect(batchNeedsWebgpu('incremental')).toBe(false);
+        expect(substrateRows().some((r) => testInBatch(r, 'incremental'))).toBe(true);
+    });
+
     it('the Region Map: its Seedling rows in playback-bot (on push), its one classic-world smoke row in fast (js-19 e2)', () => {
         expect(categoryInBatch('Region Map: Seedling', 'playback-bot')).toBe(true);
         expect(categoryInBatch('Region Map: Seedling', 'fast')).toBe(false);
@@ -207,7 +235,7 @@ describe('testBatches', () => {
 
     describe('manual vs on push', () => {
         it('the user\'s manual batches are manual (rulings 2026-09-27, 2026-10-09, 2026-10-10)', () => {
-            expect(listManualBatches()).toEqual(expect.arrayContaining(['bot-walks', 'noiz2sa', 'cloudberry', 'tutorials', 'tutorials-procgen', 'tutorials-procgen-loops', 'tutorials-tracker', 'tutorials-seedling', 'tutorials-seedling-whole-game', 'feature-checks']));
+            expect(listManualBatches()).toEqual(expect.arrayContaining(['bot-walks', 'noiz2sa', 'cloudberry', 'tutorials', 'tutorials-procgen', 'tutorials-procgen-loops', 'tutorials-tracker', 'tutorials-seedling', 'tutorials-seedling-whole-game', 'feature-checks', 'seedling-wasm-solve-ahead']));
         });
 
         it('on push = every batch not marked manual, the default among them', () => {
@@ -262,7 +290,8 @@ describe('testBatches', () => {
         it('two smoke rows for one manual batch are refused', () => {
             expect(() => assertRowOverrides([
                 { id: 'a', category: 'cloudberrySubstrate', batch: 'fast' },
-                { id: 'b', category: 'Tutorial walks: cloudberry', batch: 'seedling-js' },
+                // (both cloudberrySubstrate: its tutorial walks are in cloudberry-walks since 2026-12-01)
+                { id: 'b', category: 'cloudberrySubstrate', batch: 'seedling-js' },
             ])).toThrow(/'cloudberry' has two smoke rows, 'a' and 'b'/);
         });
     });

@@ -62,7 +62,8 @@ import {
 import {
     getBlock, getButton, getItem, getObstacle, getTile, isEntrance,
 } from './mazeRoomEngine.js';
-import { tileKindGateId } from './mazeSerializer.js';
+import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer.js';
+import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 
 /**
@@ -88,7 +89,7 @@ const NAME_OF_TILE = Object.freeze(Object.fromEntries(
  * reported as `flag` and not as `item` — `indexOfFlagId` is what tells them
  * apart, by searching the allocator.
  */
-export function readMazeCell(world, x, y) {
+export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
     const parts = {};
     if (isEntrance(world, x, y)) parts.entrance = true;
     const item = getItem(world, x, y);
@@ -106,12 +107,24 @@ export function readMazeCell(world, x, y) {
     // ⛓ CONTENT SETS TILE-3 — a placed tile kind is a part of the cell like any entity (it never shares one).
     const tileKind = world.tileKinds?.get(`${x},${y}`);
     if (tileKind) parts.tileKind = tileKind;
+    // ⛓ LEDGE-1 — a one-way kind placed at a turn other than its base carries that turn's dirs, so a paste keeps it
+    //   (⚖ Robert 2026-12-01, Q2). Only with the declared kinds in hand, and only for an allowed turn: every other
+    //   descriptor is unchanged.
+    const turned = tileKind ? placedTurnDirs(world, x, y, tileKinds?.[tileKind]) : null;
+    if (turned) parts.tileKindDirs = turned;
     return {
         // ⛓ CONTENT SETS PASS-1 — a placed kind OWNS the tile under it (a blocked one lowered it to a wall), so the
         //   cell's own tile is the floor the kind took: a paste writes floor, then `setTileKind` lowers it again.
         tile: tileKind ? 'floor' : (NAME_OF_TILE[getTile(world, x, y)] ?? null),
         entity: Object.keys(parts).length === 0 ? null : parts,
     };
+}
+
+/** ⛓ LEDGE-1 — (x, y)'s baked one-way dirs when they are an allowed turn of `declared` other than its base, else null. */
+function placedTurnDirs(world, x, y, declared) {
+    if (!declared || tileKindPassAt(world, x, y) !== ONE_WAY_PASS) return null;
+    const turning = kindTurningOf(declared, tileKindDirsAt(world, x, y));
+    return turning && turning.turn !== 0 ? turning.dirs : null;
 }
 
 /**
@@ -145,7 +158,9 @@ export function mazeWriteOps(desc, x, y) {
         if (e.obstacle !== undefined) out.push({ op: 'setObstacle', x, y, id: e.obstacle });
         if (e.block) out.push({ op: 'setBlock', x, y });
         if (e.button !== undefined) out.push({ op: 'setButton', x, y, index: e.button });
-        if (e.tileKind !== undefined) out.push({ op: 'setTileKind', x, y, kind: e.tileKind });
+        if (e.tileKind !== undefined) {
+            out.push({ op: 'setTileKind', x, y, kind: e.tileKind, ...(e.tileKindDirs ? { dirs: e.tileKindDirs } : {}) });
+        }
         if (e.entrance) out.push({ op: 'setEntrance', x, y });
     }
     return out;
@@ -232,7 +247,8 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
         },
         equal: worldsEqual,
         bounds: (record) => ({ w: record.width, h: record.height }),
-        readCell: readMazeCell,
+        // ⛓ LEDGE-1 — with the declared kinds, so a turned one-way kind's dirs ride the descriptor (`readMazeCell`).
+        readCell: (record, x, y) => readMazeCell(record, x, y, { tileKinds: optsNow().tileKinds ?? null }),
         writeOps: mazeWriteOps,
         clearOps: mazeClearOps,
     });

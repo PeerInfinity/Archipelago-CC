@@ -24,6 +24,7 @@ import { PathFinder } from '../shared/pathfinder.js';
 // constructor runs before the module's initialize() has wired up
 // PlaybackBotPanel.moduleApis. Mirrors the workaround in mazeRoomUI.
 import eventBus from '../../app/core/eventBus.js';
+import { PLAN_UPDATED_EVENT } from './botPlan.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -32,7 +33,11 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { blockKeyOf, resolveQueueBlocks } from '../loops/blockIdentity.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateLoopPlannerOf } from './substrateLoopPlanner.js';
+import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
+import {
+    getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
+} from '../commonUI/rulesPendingNotice.js';
 
 export class PlaybackBotPanel {
     static moduleApis = null;
@@ -113,7 +118,8 @@ export class PlaybackBotPanel {
         // preset (and vice-versa on dataCleared), and the bot's
         // internal status line picks up the current sphere count.
         const onChange = () => this._render();
-        for (const ev of ['sphereState:dataLoaded', 'sphereState:dataCleared']) {
+        // + the waiting state set / cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3)
+        for (const ev of ['sphereState:dataLoaded', 'sphereState:dataCleared', ...RULES_PENDING_EVENTS]) {
             eventBus.subscribe(ev, onChange, 'playbackBot');
             this._sphereDataSubscriptions.push(() => {
                 eventBus.unsubscribe?.(ev, onChange, 'playbackBot');
@@ -283,8 +289,12 @@ export class PlaybackBotPanel {
             isLoopModeActive: () => !!centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.(),
             loopRunnerDeps: this._loopRunnerDeps(),
             timer: this._timerDeps(),
+            // ⛓ DISCOVERY — the discovery target source's reads (playbackBotUI._discoveryView): no placements.
+            discovery: this._discoveryDeps(),
             // ⛓ CONNECTED CHECKS — a connected check lands on the server's echo, not at the flush.
             isConnected: () => !!centralRegistry.getPublicFunction?.('client', 'isConnected')?.(),
+            // ⛓ BOT PLAN — the plan the bot holds, for the Region Graph (display only).
+            publishPlan: (payload) => eventBus.publish(PLAN_UPDATED_EVENT, payload, 'playbackBot'),
         });
     }
 
@@ -373,6 +383,11 @@ export class PlaybackBotPanel {
             // the loaded world is one of its regions; null for every other world.
             substrateLoopPlanner: () => substrateLoopPlannerOf(this._cachedRulesJson, this._cachedPlayerId ?? '1', substrateRegistry),
             getSnapshot: () => stateManager?.getLatestStateSnapshot?.() ?? null,
+            // AN-MYST-3: a loop run that ENDED as failed (a substrate's terminal `failed` plan), by name, for the rows.
+            onFailed: (plan) => eventBus.publish(LOOP_RUN_FAILED_EVENT, {
+                reason: plan?.reason ?? null, substrate: plan?.substrate ?? null, loops: this._bot?.getLoopRunner?.()?.getLoopCount?.() ?? null,
+                ...(plan?.pageFailure ? { pageFailure: { ...plan.pageFailure } } : {}),
+            }, 'playbackBot'),
             subscribe: (eventName, handler) => {
                 eventBus.subscribe(eventName, handler, 'playbackBot');
                 return () => eventBus.unsubscribe?.(eventName, handler, 'playbackBot');
@@ -380,8 +395,61 @@ export class PlaybackBotPanel {
         };
     }
 
+    /**
+     * ⛓ DISCOVERY (slice bot-discovery-mode) — what the bot's discovery source reads: is discovery mode on, the
+     * discovery state, an access rule evaluated on the latest snapshot (the bot's own inventory), and the two
+     * settings that make entering a region reveal its contents. Kept live from the discovery module's events.
+     */
+    _discoveryDeps() {
+        let active = false;
+        const content = { autoDiscoverLocations: null, autoDiscoverExits: null };
+        const read = (key, assign) => settingsManager.getSetting?.(`moduleSettings.discovery.${key}`, null)
+            ?.then?.((v) => { assign(v); this._bot?.refresh?.(); })?.catch?.(() => {});
+        read('enableDiscoveryMode', (v) => { active = v === true; });
+        read('autoDiscoverLocations', (v) => { content.autoDiscoverLocations = typeof v === 'boolean' ? v : null; });
+        read('autoDiscoverExits', (v) => { content.autoDiscoverExits = typeof v === 'boolean' ? v : null; });
+        const onMode = (data) => {
+            if (typeof data?.active === 'boolean') active = data.active;
+            this._bot?.refresh?.();
+        };
+        const onSettings = (data) => {
+            const st = data?.settings;
+            if (st) {
+                if (typeof st.enableDiscoveryMode === 'boolean') active = st.enableDiscoveryMode;
+                if (typeof st.autoDiscoverLocations === 'boolean') content.autoDiscoverLocations = st.autoDiscoverLocations;
+                if (typeof st.autoDiscoverExits === 'boolean') content.autoDiscoverExits = st.autoDiscoverExits;
+            }
+            this._bot?.refresh?.();
+        };
+        eventBus.subscribe('discovery:modeChanged', onMode, 'playbackBot');
+        eventBus.subscribe('discovery:settingsChanged', onSettings, 'playbackBot');
+        this._sphereDataSubscriptions.push(() => {
+            eventBus.unsubscribe?.('discovery:modeChanged', onMode, 'playbackBot');
+            eventBus.unsubscribe?.('discovery:settingsChanged', onSettings, 'playbackBot');
+        });
+        return {
+            isActive: () => active,
+            state: () => discoveryStateSingleton,
+            ruleHolds: (rule) => {
+                const staticData = stateManager?.getStaticData?.();
+                const snapshot = stateManager?.getLatestStateSnapshot?.();
+                if (!staticData || !snapshot) return false;
+                return evaluateRule(rule, createSnapshotInterface(snapshot, staticData)) === true;
+            },
+            contentSettings: () => (content.autoDiscoverLocations === null && content.autoDiscoverExits === null
+                ? null : { ...content }),
+        };
+    }
+
     _render() {
         if (!this.rootElement) return;
+        // While this slot's rules are pending (sdc-waiting-screen-3) the bot's targets, regions and Play/Step act on
+        // the LOADED rules, not this slot's: everything in the panel is hidden under the notice.
+        if (getSlotRulesPending()) {
+            showRulesPendingNotice(this.rootElement, { hide: [...this.rootElement.children] });
+            return;
+        }
+        clearRulesPendingNotice(this.rootElement);
         // Bot's internal status line caches "No sphere log loaded."
         // text from when it was constructed against empty sphere data;
         // poke it to refresh against current sphereState.

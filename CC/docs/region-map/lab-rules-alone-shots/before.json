@@ -1,0 +1,19 @@
+{
+  "tag": "before",
+  "load": {
+    "atlasId": "seedling-lab-aaed28da",
+    "bytes": 6172950,
+    "carriesAtlas": true
+  },
+  "regionGraph": {
+    "cells": 115,
+    "sized": 0,
+    "modelBuilds": 1
+  },
+  "regionMap": {
+    "cells": 115,
+    "sized": 0,
+    "atlasCache": 0,
+    "why": "(no atlasFallbackWhy in this build)"
+  }
+}

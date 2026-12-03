@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "tilt",
+  "title": "A test fixture: one-way tile kinds placed at a turn of their dirs (content sets LEDGE-1)",
+  "licence": "test fixture",
+  "layers": {
+    "structure": "structure/manifest.json",
+    "concepts": "concepts/manifest.json"
+  }
+}

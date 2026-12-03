@@ -1543,7 +1543,7 @@ export function setRecord(set, overlay = emptyOverlay()) {
  *
  * @returns {{set, overlay, apMapping, report}}
  */
-const stampedSetOf = (record) => stampLevelSetIdentity({
+export const stampedSetOf = (record) => stampLevelSetIdentity({
     ...record.set,
     schema_version: LEVEL_SET_SCHEMA_VERSION,
     provenance: { ...(record.set.provenance ?? {}) },

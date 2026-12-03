@@ -16,12 +16,13 @@ import {
     FALLBACK_POLICY, MAX_RECOVERIES, MID_ROOM_POLICY, SHIPPED_RNG, TAPE_KEY_RELEASES, WasmPlaybackError, divergenceAction, divergenceFailure, divergenceRepeatFailure, isExactRepeat,
     exactDeclarationRefusal, firstDivergence, foldDrain, goalAction, keysHeldAtReset, shippedTape, wasmGoalRefusal,
     arrivalHoldBlocker, queuedSwapPush, endsHeld, liveDeclarations, primarySplitRefusal, shadowMismatch,
-    ADOPT_CLAUSES, INERT_MOBILES, adoptionRefusal, inertMobilesRefusal, talkCircleGuard, talkCirclesAt,
+    ADOPT_CLAUSES, INERT_MOBILES, INERT_CHESTS, adoptionRefusal, inertMobilesRefusal, talkCircleGuard, talkCirclesAt,
     newGameBeginEntry, newGameCeremony, TUTORIAL_DISMISS_KEY,
 } from './wasmPlayback.js';
 import { stagingFromWasmArrival } from './wasmArrival.js';
 import { parseTape } from './tapeFormat.js';
 import { indexLevels } from './atlasSource.js';
+import { apItemAttrs } from './apPlacementRewriter.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
@@ -362,7 +363,8 @@ describe('⛓ W8b — level 0\'s inert NPC Mobiles (introchar, statue2) are ADMI
         expect(L0.entities.filter((e) => Object.values(INERT_MOBILES).some((s) => s.types.includes(e.type))).map((e) => e.type).sort())
             .toEqual(['introchar', 'statue2']);
         expect(ADOPT_CLAUSES.slice(ADOPT_CLAUSES.indexOf('mobiles'), ADOPT_CLAUSES.indexOf('timed')))
-            .toEqual(['mobiles', 'inert-velocity', 'inert-position', 'inert-idle', 'inert-talk']);
+            .toEqual(['mobiles', 'inert-velocity', 'inert-position', 'inert-idle', 'inert-talk',
+                'inert-chest-position', 'inert-chest-open', 'inert-chest-line']);
     });
     it('untouched: ADOPTED (no clause refuses)', () => {
         expect(refusal([STATUE, INTRO, PLAYER])).toBeNull();
@@ -406,6 +408,77 @@ describe('⛓ W8b — level 0\'s inert NPC Mobiles (introchar, statue2) are ADMI
         expect(clauseOf([STATUE, { ...INTRO, anim: 'talk' }, { ...PLAYER, x: 168, y: 296 }], at)).toBe('inert-idle');
         expect(talkCirclesAt([STATUE, INTRO, PLAYER], { x: 168, y: 296 })).toEqual([{ cls: 'NPCs::IntroCharacter', x: 152, y: 296, talkRange: 24 }]);
         expect(talkCirclesAt([STATUE, INTRO, PLAYER], { x: 80, y: 128 })).toEqual([]);
+    });
+});
+
+describe('⛓ wasm-adopt-apchest — an UNOPENED AP chest (Pickups::APChest, chest A\'s kind="chest") is ADMITTED by the adoption', () => {
+    // L86 (the house) as chest A delivers it: its vanilla chest@48,16 (tag 0) rewritten to `<apitem kind="chest">`.
+    const vanilla = RECORDS.get(HOUSE);
+    const L86 = { ...vanilla, entities: vanilla.entities.map((e) => (e.type === 'chest'
+        ? { type: 'apitem', x: e.x, y: e.y, attrs: apItemAttrs(e.attrs.tag, 'ap', 'chest') } : e)) };
+    // The `botActivators().chests` row p4h reports for it (the half-tile centre, Bot.as:2830-2837), joined by
+    // `withApChestRows`; the player row at the recorded house spawn (fixture A, (56, 56)).
+    const CHEST = { cls: 'Pickups::APChest', x: 56, y: 24, type: 'Solid', frame: 0, alpha: 1, tag: 0 };
+    const PLAYER = { cls: 'Player', x: 56, y: 56, vx: 0, vy: 0, anim: 'down-stand' };
+    const at = (x, y) => ({ x, y, direction: 3 });
+    const inert = (rows, { record = L86, shadow = at(56, 56) } = {}) => inertMobilesRefusal({ rows, record, shadow });
+    const clauseOf = (rows, o) => inert(rows, o)?.clause ?? null;
+
+    it('the delivered record holds the AP chest, and the two NPC rows are unchanged (pin)', () => {
+        expect(L86.entities.filter((e) => e.type === 'apitem')).toEqual([{ type: 'apitem', x: 48, y: 16, attrs: { tag: '0', look: 'ap', kind: 'chest' } }]);
+        expect(Object.keys(INERT_CHESTS)).toEqual(['Pickups::APChest']);
+        expect(Object.keys(INERT_MOBILES)).toEqual(['NPCs::IntroCharacter', 'NPCs::Statue']);
+        expect(INERT_MOBILES['NPCs::IntroCharacter']).toMatchObject({ types: ['introchar'], talkRange: 24, talkAnim: 'talk', idleAnims: ['', null] });
+        expect(INERT_MOBILES['NPCs::Statue']).toMatchObject({ types: ['statue1', 'statue2'], talkRange: 32, talkAnim: null, idleAnims: ['', null] });
+    });
+    it('untouched, at the house spawn: ADMITTED (the run-46601721980 refusal "not admitted inert: Pickups::APChest" is gone)', () => {
+        expect(inert([CHEST, PLAYER])).toBeNull();
+    });
+    it('MOBILES — on the VANILLA record (no kind="chest") the row is still admitted by class, then refused by position', () => {
+        expect(clauseOf([CHEST, PLAYER], { record: vanilla })).toBe('inert-chest-position');
+    });
+    it('INERT-CHEST-POSITION — moved 1 px, the wrong tag, or a second row on the one entity', () => {
+        expect(clauseOf([{ ...CHEST, x: 57 }, PLAYER])).toBe('inert-chest-position');
+        expect(clauseOf([{ ...CHEST, y: 25 }, PLAYER])).toBe('inert-chest-position');
+        expect(clauseOf([{ ...CHEST, tag: 1 }, PLAYER])).toBe('inert-chest-position');
+        expect(clauseOf([CHEST, { ...CHEST }, PLAYER])).toBe('inert-chest-position');
+    });
+    it('INERT-CHEST-OPEN — opened (type "", frame 1) or mid-fade (alpha < 1)', () => {
+        expect(clauseOf([{ ...CHEST, type: '', frame: 1 }, PLAYER])).toBe('inert-chest-open');
+        expect(clauseOf([{ ...CHEST, frame: 1 }, PLAYER])).toBe('inert-chest-open');
+        expect(clauseOf([{ ...CHEST, type: '' }, PLAYER])).toBe('inert-chest-open');
+        expect(clauseOf([{ ...CHEST, alpha: 0.5 }, PLAYER])).toBe('inert-chest-open');
+        expect(inert([{ ...CHEST, type: '', frame: 1 }, PLAYER]).why).toMatch(/not unopened/);
+    });
+    it('INERT-CHEST-LINE — the player on the opening line y = 33, x in [50, 59] (APChest.as:74-75: 2 px in left, 4 right)', () => {
+        // The 4x5 player box (origin 2,2) holds row 33 for y in (30, 35]; its x span [x-2, x+2) meets [50, 59].
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(56, 34) })).toBe('inert-chest-line');
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(56, 35) })).toBe('inert-chest-line');
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(51, 31) })).toBe('inert-chest-line');
+        expect(inert([CHEST, PLAYER], { shadow: at(56, 34) }).why).toMatch(/opening line/);
+        // Off the row: below (35.5 → box top 33.5) and above (30 → box bottom 33, exclusive).
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(56, 35.5) })).toBeNull();
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(56, 30) })).toBeNull();
+    });
+    it('INERT-CHEST-LINE — the RIGHT inset is 4 and toX is never probed (not "2 each side"): x 61.5 and 62 are OFF the line', () => {
+        // box [59.5, 63.5) first integer 60 > x1 59: off (a line to px+12 = 60, toX probed, would touch it);
+        // box [60, 64): off (a symmetric line to px+14 = 62 would touch it). The left end is 2 in: x 49.5 → [47.5, 51.5) touches 50.
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(61.5, 34) })).toBeNull();
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(62, 34) })).toBeNull();
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(61, 34) })).toBe('inert-chest-line');
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(49.5, 34) })).toBe('inert-chest-line');
+        expect(clauseOf([CHEST, PLAYER], { shadow: at(48, 34) })).toBeNull();
+    });
+    it('through adoptionRefusal: the chest clauses sit in the inert block, and the NPC rows keep theirs beside a chest', () => {
+        const BEGIN = { 'begin.level': HOUSE, 'save.time': 100 };
+        const STATUS = { level: HOUSE, game_time: 400, x: 56, y: 56, inventory_slots: [], hits: 0, hits_timer: 0, drown_timer: 0,
+            frozen_timer: 0, receive_input: true, menu: false, cutscene: [] };
+        const r = (rows, shadow = at(56, 56)) => adoptionRefusal({ beginEntry: BEGIN, status: { ...STATUS, x: shadow.x, y: shadow.y },
+            mobiles: { mobiles: rows }, record: L86, shadow, state: { freezeObjects: false } });
+        expect(r([CHEST, PLAYER])).toBeNull();
+        expect(r([{ ...CHEST, frame: 1 }, PLAYER])?.clause).toBe('inert-chest-open');
+        expect(r([CHEST, { cls: 'NPCs::Statue', x: 0, y: 0, vx: 0, vy: 0, type: 'Solid', destroy: false, collidable: true, anim: '' }, PLAYER])?.clause)
+            .toBe('inert-position');
     });
 });
 

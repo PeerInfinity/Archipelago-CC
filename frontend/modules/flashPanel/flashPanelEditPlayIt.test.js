@@ -1,0 +1,261 @@
+/**
+ * ⛓⛓ B7 — **EDIT ▸ CLOSE → "saved as version N — Play it"** (⚖ Robert 2026-12-02 "Just the 'Play it' button"). Driven
+ * on a bare panel (`flashPanelHeldSet.test.js`'s pattern). The library is the LAB'S OWN WRITER (`watchLibraryEngine`,
+ * the B3 member builder) over the memory backend, so "the version this close saved" is found exactly as the app
+ * finds it: by the content hash of the lab's ONE stamp (`stampedSetOf`) against the set member the writer filed.
+ * The press is a stand-in for `presets.loadLabVersion` (its own rows: `presets/labSetsSection.test.js`).
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const state = { payload: null, staticData: null };
+vi.mock('../stateManager/index.js', async (importOriginal) => ({
+    ...(await importOriginal()),
+    getLastRawJsonData: () => state.payload,
+    stateManagerProxySingleton: { getStaticData: () => state.staticData },
+}));
+
+const { FlashPanelUI } = await import('./flashPanelUI.js');
+const closeVersion = await import('../procgenCore/labCloseVersion.js');
+const { createDocumentLibrary } = await import('../procgenCore/documentLibrary.js');
+const { createMemoryBackend } = await import('../procgenCore/documentLibraryMemory.js');
+const { loadAtlasSchema, loadRulesSchema } = await import('../procgenCore/jsonSchemaFiles.js');
+const { levelSetCache } = await import('../procgenCore/levelSetCache.js');
+const { putLevelSets } = await import('../procgenCore/levelSetReference.js');
+const { buildLevelSet } = await import('../seedlingDemo/levelSetExporter.js');
+const { emptyLevel } = await import('../seedlingDemo/procgenLevel.js');
+const { emptyOverlay } = await import('../seedlingDemo/seedlingSetOverlay.js');
+const { setRecord, stampedSetOf } = await import('../seedlingDemo/seedlingSetAdapter.js');
+const { createLibraryEngine } = await import('../seedlingDemo/watchLibraryEngine.js');
+
+const SOURCE = Object.freeze({ page: 'seedlingDemo/watch.html', tab_id: 'tab-lab' });
+const ZERO = Object.freeze([0, 0, 0, 0, 0, 0]);
+
+/** A small set as the lab holds it, and the same set with one tile changed in room 1 (the reader's edit). */
+const baseSet = () => buildLevelSet(Array.from({ length: 3 }, (_, level) => emptyLevel({ level })),
+    { setId: 'play-it-test', link: true }).set;
+const PLAYING = stampedSetOf(setRecord(baseSet(), emptyOverlay()));
+const REF = () => ({ set_id: PLAYING.set_id, content_hash: PLAYING.provenance.content_hash });
+function editedRecord(tile = 1) {
+    const set = structuredClone(PLAYING);
+    const tiles = set.rooms[1].source.record.layers[0].tiles; // [x, y, tile, flags] — one tile changed
+    tiles[0] = [tiles[0][0], tiles[0][1], tiles[0][2] + tile, tiles[0][3]];
+    return setRecord(set, emptyOverlay());
+}
+
+function world() {
+    const backend = createMemoryBackend();
+    const engine = createLibraryEngine({ backend, schemas: { rulesSchema: loadRulesSchema(), atlasSchema: loadAtlasSchema() }, source: SOURCE });
+    const lib = createDocumentLibrary({ backend });
+    const reads = { n: 0 };
+    const counted = new Proxy(lib, { get: (t, k) => (k === 'inventory' ? (...a) => { reads.n += 1; return t.inventory(...a); } : t[k]) });
+    return { backend, engine, lib, counted, reads };
+}
+
+/** Timers the row steps by hand: `pending()` is what the look-up has armed. */
+function handTimers() {
+    let id = 0;
+    const armed = new Map();
+    return {
+        setTimeout: (fn) => { id += 1; armed.set(id, fn); return id; },
+        clearTimeout: (h) => { armed.delete(h); },
+        pending: () => armed.size,
+        async fireAll() {
+            for (let i = 0; i < 50 && armed.size; i += 1) {
+                const [[h, fn]] = armed;
+                armed.delete(h);
+                fn();
+                await new Promise((r) => setTimeout(r, 0));
+            }
+        },
+    };
+}
+
+function barePanel({ library, loader = vi.fn(async () => ({ ok: true, why: null, name: 'Seedling v1' })), timers = null } = {}) {
+    const panel = Object.create(FlashPanelUI.prototype);
+    const logs = [];
+    const line = { text: null, button: false, disabled: false };
+    Object.assign(panel, {
+        _panelLog: (m) => logs.push(m),
+        editRoomButton: { style: { display: 'none' } },
+        adapter: { bot: (name) => (name === 'botStatus' ? JSON.stringify({ level: 1 }) : null) },
+        _levelSetLibrary: async () => library,
+        _levelSetHolder: () => ({ hold: (ref) => ({ ref, state: () => ({ front: 'held', library: 'pending' }), release: async () => {}, ready: Promise.resolve() }) }),
+        _playItModules: async () => ({ closeVersion, stampedSetOf }),
+        _playItLoader: () => loader,
+        _playItDelays: ZERO,
+        _apLoadKey: 'load-1',
+    });
+    if (timers) panel._playItTimers = timers;
+    panel._showPlayIt = (text, { button = false, disabled = false } = {}) => Object.assign(line, { text, button, disabled });
+    panel._setHeldSetEdit(REF());
+    return { panel, logs, line, loader };
+}
+
+afterEach(() => { levelSetCache.clear(); });
+
+describe('B7 — the offer: "saved as version N — Play it"', () => {
+    it('Edit ▸ → the lab closes → the room-close version is OFFERED with its N, and NOTHING is loaded', async () => {
+        const w = world();
+        putLevelSets([PLAYING]);
+        const { panel, line, loader, logs } = barePanel({ library: w.counted });
+        let onSave = null;
+        const answer = await panel._editHeldSetRoom({ open: async (_s, session) => { onSave = session.onSave; return { ok: true }; } });
+        expect(answer.ok).toBe(true);
+        const record = editedRecord();
+        const saved = await w.engine.save({ record, kind: 'version', savedBecause: 'room-close' });
+        expect(saved).toMatchObject({ status: 'saved', seq: 1 });
+        // ⛓ the pin under the design: the writer's set member IS the lab stamp's hash
+        expect(saved.members.find((m) => m.role === 'set').content_hash).toBe(stampedSetOf(record).provenance.content_hash);
+        const out = await onSave(record);
+        expect(out).toMatchObject({ status: 'offered', found: { entry_id: saved.entry_id, seq: 1, lineage_id: saved.lineage_id } });
+        expect(line).toMatchObject({ button: true, text: expect.stringMatching(/^Edit ▸ the lab closed room 1 of play-it-test.*: saved as version 1 of ".*" —$/) });
+        expect(logs.at(-1)).toMatch(/saved as version 1 of .* — press Play it beside Edit ▸ to play it\.$/);
+        expect(loader).not.toHaveBeenCalled(); // ⛔ never an automatic load
+    });
+
+    it('the press loads EXACTLY the offered version (by entry id), even when a newer version of the set exists', async () => {
+        const w = world();
+        const { panel, line, loader } = barePanel({ library: w.counted });
+        const since = Date.now();
+        const record = editedRecord();
+        const v1 = await w.engine.save({ record, kind: 'version', savedBecause: 'room-close' });
+        const v2 = await w.engine.save({ record: editedRecord(2), kind: 'version', savedBecause: 'report' });
+        expect(v2).toMatchObject({ seq: 2, lineage_id: v1.lineage_id });
+        await panel._offerEditedVersion({ record, room: 1, ref: REF(), loadKey: 'load-1', since });
+        const r = await panel._playEditedVersion();
+        expect(r).toEqual({ ok: true, why: null });
+        expect(loader).toHaveBeenCalledTimes(1);
+        expect(loader).toHaveBeenCalledWith({ lineage_id: v1.lineage_id, entry_id: v1.entry_id });
+        expect(line.text).toBe('Loaded Seedling v1.');
+    });
+
+    it('the version lands AFTER the close (the lab\'s worker): the look-up reads again until it is there', async () => {
+        const w = world();
+        let answers = 0;
+        const empty = { inventory: async () => ({ status: 'ok', lineages: [] }) };
+        const { panel, line } = barePanel({ library: w.lib });
+        // read 1: no database yet; read 2: an empty library; read 3: the version is there
+        panel._levelSetLibrary = async () => { answers += 1; return [{ status: 'absent', why: 'no db yet' }, empty][answers - 1] ?? w.lib; };
+        const since = Date.now();
+        const record = editedRecord();
+        const saved = await w.engine.save({ record, kind: 'version', savedBecause: 'room-close' });
+        const out = await panel._offerEditedVersion({ record, room: 1, ref: REF(), loadKey: 'load-1', since });
+        expect(out).toMatchObject({ status: 'offered', found: { entry_id: saved.entry_id } });
+        expect(answers).toBe(3);
+        expect(line.button).toBe(true);
+    });
+});
+
+describe('B7 — no offer, and each time it SAYS why (never a silent no-op, never another version)', () => {
+    it('stale at onSave (another load moved the mount key): the stale line, no library read at all', async () => {
+        const w = world();
+        const { panel, line, loader } = barePanel({ library: w.counted });
+        panel._apLoadKey = 'load-2';
+        const out = await panel._offerEditedVersion({ record: editedRecord(), room: 1, ref: REF(), loadKey: 'load-1', since: 0 });
+        expect(out.status).toBe('stale');
+        expect(w.reads.n).toBe(0);
+        expect(line).toMatchObject({ button: false, text: expect.stringMatching(/NOT offered — another load replaced this game/) });
+        expect(loader).not.toHaveBeenCalled();
+    });
+
+    it('stale at the press: refused by name, nothing loaded', async () => {
+        const w = world();
+        const { panel, line, loader } = barePanel({ library: w.counted });
+        const since = Date.now();
+        const record = editedRecord();
+        await w.engine.save({ record, kind: 'version', savedBecause: 'room-close' });
+        expect((await panel._offerEditedVersion({ record, room: 1, ref: REF(), loadKey: 'load-1', since })).status).toBe('offered');
+        panel._apLoadKey = 'load-2';
+        const r = await panel._playEditedVersion();
+        expect(r.ok).toBe(false);
+        expect(loader).not.toHaveBeenCalled();
+        expect(line.text).toBe('NOT loaded — another load replaced this game since this version was offered');
+    });
+
+    it('an older version of the SAME content (saved before the hand-over) is not offered', async () => {
+        const w = world();
+        const record = editedRecord();
+        await w.engine.save({ record, kind: 'version', savedBecause: 'room-close' });
+        const { panel, line } = barePanel({ library: w.counted });
+        const out = await panel._offerEditedVersion({ record, room: 1, ref: REF(), loadKey: 'load-1', since: Date.now() + 60_000 });
+        expect(out.status).toBe('not-found');
+        expect(line).toMatchObject({ button: false, text: expect.stringMatching(/NOT offered — saved, but its version isn't in the library yet \(looked for 0 s\): open Presets ▸ Lab sets/) });
+    });
+
+    it('nothing saved (storage full in the lab): after the whole look-up, the named line and no button', async () => {
+        const w = world();
+        const { panel, line, loader } = barePanel({ library: w.counted });
+        const out = await panel._offerEditedVersion({ record: editedRecord(), room: 1, ref: REF(), loadKey: 'load-1', since: Date.now() });
+        expect(out.status).toBe('not-found');
+        expect(w.reads.n).toBe(6);
+        expect(line.button).toBe(false);
+        expect(loader).not.toHaveBeenCalled();
+    });
+
+    it('the close saved only a WON\'T-PLAY draft: said with its reason, no button', async () => {
+        const w = world();
+        const { panel, line, loader } = barePanel({ library: w.counted });
+        const since = Date.now();
+        const record = editedRecord();
+        const bad = setRecord({ ...record.set, rooms: record.set.rooms.map((r) => ({ ...r, name: 'same' })) }, record.overlay);
+        const saved = await w.engine.save({ record: bad, kind: 'version', savedBecause: 'room-close' });
+        expect(saved).toMatchObject({ status: 'saved', draft: true });
+        const out = await panel._offerEditedVersion({ record: bad, room: 1, ref: REF(), loadKey: 'load-1', since });
+        expect(out.status).toBe('wont-play');
+        expect(line).toMatchObject({ button: false, text: expect.stringMatching(/NOT offered — the lab saved this edit only as a draft that won't play: /) });
+        expect(loader).not.toHaveBeenCalled();
+    });
+
+    it('the library unavailable: named, no button', async () => {
+        const { panel, line } = barePanel({ library: { status: 'unavailable', why: 'blocked by the browser' } });
+        const out = await panel._offerEditedVersion({ record: editedRecord(), room: 1, ref: REF(), loadKey: 'load-1', since: 0 });
+        expect(out.status).toBe('unavailable');
+        expect(line).toMatchObject({ button: false, text: expect.stringMatching(/NOT offered — the library is unavailable \(blocked by the browser\)/) });
+    });
+
+    it('the Presets module absent at the press: NOT loaded, by name', async () => {
+        const w = world();
+        const { panel, line } = barePanel({ library: w.counted, loader: null });
+        const since = Date.now();
+        const record = editedRecord();
+        await w.engine.save({ record, kind: 'version', savedBecause: 'room-close' });
+        await panel._offerEditedVersion({ record, room: 1, ref: REF(), loadKey: 'load-1', since });
+        expect(await panel._playEditedVersion()).toMatchObject({ ok: false });
+        expect(line.text).toMatch(/^NOT loaded — the Presets module is not loaded/);
+    });
+});
+
+describe('B7 — ONE look-up per Edit ▸, ended by another set, a new Edit ▸ or a teardown', () => {
+    it('another set held: the pending timer is cleared, the chain ends at once, no further read', async () => {
+        const w = world();
+        const timers = handTimers();
+        const { panel, line } = barePanel({ library: w.counted, timers });
+        panel._playItDelays = [250, 500];
+        const pending = panel._offerEditedVersion({ record: editedRecord(), room: 1, ref: REF(), loadKey: 'load-1', since: Date.now() });
+        await vi.waitFor(() => expect(timers.pending()).toBe(1));
+        panel._setHeldSetEdit({ set_id: 'another', content_hash: 'h2' });
+        expect(timers.pending()).toBe(0);
+        await expect(pending).resolves.toEqual({ status: 'cancelled' });
+        expect(w.reads.n).toBe(0);
+        expect(line.text).toBe(null);
+    });
+
+    it('a new Edit ▸ (and a teardown) end the previous chain the same way', async () => {
+        const w = world();
+        const timers = handTimers();
+        const { panel } = barePanel({ library: w.counted, timers });
+        panel._playItDelays = [250];
+        const first = panel._offerEditedVersion({ record: editedRecord(), room: 1, ref: REF(), loadKey: 'load-1', since: 0 });
+        await vi.waitFor(() => expect(timers.pending()).toBe(1));
+        putLevelSets([PLAYING]);
+        await panel._editHeldSetRoom({ open: async () => ({ ok: true }) });
+        expect(timers.pending()).toBe(0);
+        await expect(first).resolves.toEqual({ status: 'cancelled' });
+        const second = panel._offerEditedVersion({ record: editedRecord(), room: 1, ref: REF(), loadKey: 'load-1', since: 0 });
+        await vi.waitFor(() => expect(timers.pending()).toBe(1));
+        panel._setHeldSetEdit(null); // the teardown's own call
+        expect(timers.pending()).toBe(0);
+        await expect(second).resolves.toEqual({ status: 'cancelled' });
+        expect(w.reads.n).toBe(0);
+    });
+});

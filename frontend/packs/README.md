@@ -76,7 +76,9 @@ Details are in `docs/json/developer/procgen/concepts.md` § Provenance.
   the stack; the payload field `tileKinds`), and both views draw it. (PASS-1) A kind's passability is declared in the
   pack's `structure` layer (a `terrain` entry, `pass` walkable, blocked, needs or one-way, that the concept presents);
   the editor bakes it per placed kind and lowers `blocked` to a wall, (PASS-2) `needs: <mechanic concept>` to a rule
-  obstacle on the cell and (PASS-3) `one-way` with `dirs` to the engine's `entry_gates`. (GEN-1) A `terrain` entry
+  obstacle on the cell and (PASS-3) `one-way` with `dirs` to the engine's `entry_gates`. (LEDGE-1) A `one-way` entry
+  may add `rotate: "quarter"` (turns 0–3, clockwise) or `"half"` (turns 0 and 2): the generator then places each such
+  kind at a turn of its `dirs` picked per cell, and the art turns with it; absent, `dirs` is fixed. (GEN-1) A `terrain` entry
   with `generate: true` lets the generator place the kind in a room of the "Randomly placed tiles" maze biome, when
   the world names the pack under "what exists" (never from a theme), and only where the room's logic stays exactly
   as it was. The art is
@@ -102,6 +104,15 @@ Details are in `docs/json/developer/procgen/concepts.md` § Provenance.
   `pack.json`). `mazeRoom/mazeFurniturePack.test.js` pins the pack; an edit to its `structure` or `concepts` layer
   owes `make-seedling-spiral-room-preset.mjs --state=tile-kinds-demo` (the placed kinds are baked into the world),
   an edit to its art none.
+- `ledges/` (content sets GEN-5) is the first committed "what exists" pack with a **`one-way`** kind the generator
+  places: a ledge (`ledges:terrain/ledge`), `pass: one-way` with base `dirs: ["S"]` (you can jump down onto it moving
+  south, and climb onto it from no other side) and (LEDGE-2) `rotate: "quarter"`, so each placement faces S, W, N or E, `generate: true`, presented by a concept with base `marker` (the cell
+  stays floor) and an `art` shape recipe whose rock lip sits on the north edge and whose chevron points south (turned with the
+  placement), so the way in reads at a glance. A new pack rather than a ledge added to `furniture`, so furniture's pins do not move. The
+  demo world `tile-kinds-demo` names it after `furniture`. HAND-MADE for this repository, MIT (see `pack.json`).
+  `mazeRoom/mazeLedgesPack.test.js` pins the pack (the art's chevron tip is checked against `dirs`); an edit to its
+  `structure` or `concepts` layer owes `make-seedling-spiral-room-preset.mjs --state=tile-kinds-demo`, an edit to its
+  art none.
 
 ⛔ **The seedling and archipelago packs are GENERATED. Do not edit them.** Regenerate with
 `node scripts/procgen/extract-seedling-art-packs.mjs`, and check with the same command plus `--check`. The sheets

@@ -14,6 +14,14 @@
  *   5. **THE ISSUES** — removing a button names the responder it orphans; a rope with no node refuses the OEL download
  *      and ▶ load by the same sentence; a cross-room button is named as something SOLVE cannot see.
  *   6. **SOLVE** — a link edit leaves the room uncertified.
+ *   7. **THE GROUP PICKER** (lab slice `lab-group-picker`) — on L38, typing a button shows the group menu equal to node's
+ *      `groupChoices` (new group first, the freezing groups marked); group 0 is refused at the click with the
+ *      sentence naming both buttons and nothing is edited; the default (new group) places, and the MODEL with
+ *      `presserRecursionHang` ON builds the edited room (its first frame runs) where it refuses the group-0 one.
+ *   8. **THE SET EDITOR'S ROOMS** — a room opened from a loaded one-room set goes through the same chokepoint: a
+ *      button placed in the new group is allowed, a second one in that group is refused.
+ *   9. **THE OLD LINK SUBJECT IS REFUSED** — L16's LINK of rope@32,16 into the group of lock@320,112 (which holds
+ *      button@272,48) freezes the game on its first frame; it is refused by name and edits nothing.
  *
  * `--shots=<dir>` writes one screenshot per tool. Brings its own server (`serveRepoRoot`) unless `--host=`.
  *
@@ -48,6 +56,11 @@ async function main() {
     const { levelSourceFromAtlas } = await M('seedlingDemo/atlasSource.js');
     const { parseOelLevel } = await M('seedlingDemo/procgenLevelOel.js');
     const { bindOps, groupMembers, linksOf, ropeEndOp } = await M('seedlingDemo/entityLinks.js');
+    const { freezeRefusal, freezingGroups, groupChoices } = await M('seedlingDemo/groupFreeze.js');
+    const { buildLevelWorld } = await M('seedlingDemo/levelWorld.js');
+    const { withContactFidelity } = await M('seedlingDemo/contactFidelity.js');
+    const { buildLevelSet } = await M('seedlingDemo/levelSetExporter.js');
+    const { validateLevelSet } = await M('seedlingDemo/levelSetValidator.js');
     const read = (p) => JSON.parse(readFileSync(join(REPO, 'frontend/modules', p), 'utf8'));
     const ATLAS = read('flashPanel/atlases/seedling-map.json');
     const VANILLA = read('seedlingDemo/fixtures/seedling-vanilla-set.json');
@@ -64,12 +77,19 @@ async function main() {
         return a.tx === b.tx && a.ty === b.ty;
     }).length === 1;
 
-    /** ⛓ Derived from the rooms: a level with a wired publisher and a responder of ANOTHER group, each alone in its cell. */
+    /**
+     * ⛓ Derived from the rooms: a level with a wired publisher and a responder of ANOTHER group, each alone in its cell,
+     * ⚖ (Robert 2026-11-29, lab-group-picker) whose LINK does not freeze the game: the editor now refuses one that does
+     * (`groupFreeze`), so a subject that froze would make claims 2 and 6 about the refusal. L16, the old pick, froze
+     * (rope@32,16 into group 1 with button@272,48); its refusal is claim 9.
+     */
+    const linkFreezes = (l, a, b) => freezeRefusal(l, fold(l, [bindOps(l, a.index, b.index, O)]),
+        { buildWorld: buildLevelWorld }) !== null;
     const pickLevel = () => {
         for (const l of ATLAS.levels) {
             const ms = groupMembers(l, O).filter((m) => m.t >= 0 && m.role !== 'cross-room' && aloneInCell(l, m));
             for (const a of ms.filter((m) => m.role === 'publisher' && linksOf(l, O).some((k) => k.from?.index === m.index))) {
-                const b = ms.find((m) => m.role === 'responder' && m.t !== a.t);
+                const b = ms.find((m) => m.role === 'responder' && m.t !== a.t && !linkFreezes(l, a, m));
                 if (b) return { l, a, b };
             }
         }
@@ -278,6 +298,139 @@ async function main() {
         await clickCell(cellOf(OTHER));
         await settled(1, 'a LINK before SOLVE');
         check((await edit()).certified !== true, '⛓ a link edit leaves the room uncertified, as any edit does');
+
+        /* ══ 7. THE GROUP PICKER (lab-group-picker) ══════════════════ */
+        const PICK_LEVEL = 38;
+        const PICK_ROOM = ATLAS.levels.find((l) => l.level === PICK_LEVEL);
+        const W = { schema, adapter, buildWorld: buildLevelWorld };
+        const menuOf = () => page.$$eval('#genEditGroup option', (os) => os.map((o) => ({
+            value: o.value, label: o.textContent, freezes: o.dataset.freezes === '1',
+        })));
+        const nodeMenu = (record, attrs) => groupChoices(record, { ...W, type: 'button', attrs })
+            .map((r) => ({ value: r.value, label: r.label, freezes: Boolean(r.refusal) }));
+        const freeCell = (record) => {
+            const has = new Set(record.entities.map((e) => `${Math.floor(e.x / 16)},${Math.floor(e.y / 16)}`));
+            for (let y = 1; y < record.height - 1; y += 1) {
+                for (let x = 1; x < record.width - 1; x += 1) if (!has.has(`${x},${y}`)) return { tx: x, ty: y };
+            }
+            return null;
+        };
+        const typeButton = async () => {
+            await page.selectOption('#genEditTool', 'place');
+            await page.fill('#genEditType', 'button');
+            await page.$eval('#genEditType', (el) => el.dispatchEvent(new Event('change')));
+        };
+        const boxTset = async () => JSON.parse(await page.inputValue('#genEditAttrs')).tset;
+        /** ⛓ Place a group-0 button in the room on screen: refused by name, nothing edited. */
+        const refusesGroup0 = async (record, where) => {
+            await page.selectOption('#genEditGroup', '0');
+            check(await boxTset() === '0', `⛓ ${where}: picking group 0 writes tset=0 into the attrs box`);
+            const at = freeCell(record);
+            await clickCell(at);
+            const said = await status();
+            const id = `button@${at.tx * 16},${at.ty * 16}`;
+            check((await edit()).edits === 0 && /^⛔ not applied: group 0 would freeze the game/.test(said)
+                && said.includes('button@80,192') && said.includes(id),
+                `⛓⛓ ${where}: a PLACE in group 0 is REFUSED, naming group 0, button@80,192 and ${id}, and edits nothing`,
+                said.slice(0, 220));
+            return at;
+        };
+
+        await openLevel(PICK_LEVEL);
+        check(await page.$eval('#genEditGroup', (el) => el.hidden), '⛓ no group menu before a type that takes a group');
+        await typeButton();
+        const freshG = groupChoices(PICK_ROOM, { ...W, type: 'button' })[0];
+        check(await boxTset() === String(freshG.t) && !(await page.$eval('#genEditGroup', (el) => el.hidden)),
+            `⛓ typing a button shows the menu and puts the new group (${freshG.t}) in the attrs box`, await boxTset());
+        const menu = await menuOf();
+        check(json(menu) === json(nodeMenu(PICK_ROOM, JSON.parse(await page.inputValue('#genEditAttrs'))))
+            && menu[0].value === 'new' && menu.filter((o) => o.freezes).map((o) => o.value).join() === '0,1,2',
+            "⛓⛓ the menu is node's `groupChoices`: new group first, then the room's groups, 0/1/2 marked as freezing",
+            json(menu.map((o) => `${o.value}${o.freezes ? '⛔' : ''}`)));
+        if (SHOTS) {
+            // ⛓ a <select>'s popup is native and never in a screenshot: show the list in place for the shot only.
+            await page.$eval('#genEditGroup', (el) => { el.size = el.options.length; });
+            await page.$eval('#genEditGroup', (el) => el.scrollIntoView({ block: 'center' }));
+            await page.screenshot({ path: join(SHOTS, '7-group-menu.png'), fullPage: false });
+            await page.$eval('#genEditGroup', (el) => { el.size = 0; });
+        }
+        const at = await refusesGroup0(PICK_ROOM, `L${PICK_LEVEL}`);
+        if (SHOTS) {
+            await page.$eval('#status', (el) => el.scrollIntoView({ block: 'center' }));
+            await page.screenshot({ path: join(SHOTS, '7-group-refused.png'), fullPage: false });
+        }
+        await page.selectOption('#genEditGroup', 'new');
+        await clickCell(at);
+        await settled(1, 'a PLACE in the default new group');
+        const placed = (await edit()).level;
+        const added = placed.entities.find((e) => e.type === 'button' && e.x === at.tx * 16 && e.y === at.ty * 16);
+        check(added?.attrs?.tset === String(freshG.t) && json(freezingGroups(placed, W).groups) === '[]',
+            `⛓⛓ the default places the button in group ${freshG.t}, and node's census of the room finds no freezing group`,
+            json(added?.attrs));
+        check(json((await edit()).links.freezes) === '[]', '⛓ …and the page warns of no freeze');
+        // ⛓ PLAY: the model's own hang adjudication (`presserRecursionHang` ON refuses a room whose first frame
+        //   recurses). ⛔ The JS runtime is that model with the key OFF, so it cannot show the stack error itself.
+        const hangOf = (record) => {
+            try {
+                withContactFidelity({ presserRecursionHang: true }, () => buildLevelWorld(record));
+                return null;
+            } catch (e) { return e.message; }
+        };
+        const group0 = fold(PICK_ROOM, [{ op: 'place', ...at, type: 'button', attrs: { tset: '0' } }]);
+        check(hangOf(placed) === null && /PRESSER RECURSION HANG/.test(hangOf(group0) ?? ''),
+            `⛓⛓ the edited L${PICK_LEVEL} runs its first frame in the model with the hang key ON, where the refused `
+            + 'group-0 room does not',
+            `${hangOf(placed)} · ${(hangOf(group0) ?? 'null').slice(0, 90)}`);
+
+        /* ══ 8. A ROOM OF A LOADED SET goes through the same chokepoint ═ */
+        // ⛓ A one-room set must validate on its own (an `@to` outside 0..0 refuses it), as in check-seedling-editor-arm.
+        const one = (level) => buildLevelSet([{ seed: 0, record: levelSourceFromAtlas(ATLAS)(level), summary: null,
+            name: `L${level}` }], { setId: 'e2-group-probe', generator: 'check-seedling-editor-e2.mjs' }).set;
+        const SET_LEVEL = ATLAS.levels.map((l) => l.level).find((n) => validateLevelSet(one(n)).ok);
+        await openLevel(1);
+        await page.fill('#editLoad', JSON.stringify(one(SET_LEVEL)));
+        await page.click('#editLoadGo');
+        await page.waitForFunction(() => window.__editorEdit?.set?.rooms === 1, null, { timeout: 60000 }).catch(() => {});
+        await page.selectOption('#editSetRoom', '0');
+        await page.click('#editSetOpen');
+        await page.waitForFunction(() => window.__editorEdit?.baseKind === 'set-room', null, { timeout: 60000 })
+            .catch(() => {});
+        const setRoom = (await edit()).level;
+        check((await edit()).baseKind === 'set-room', `⛓ a one-room set (L${SET_LEVEL}) opens its room in the room editor`,
+            json((await edit()).base));
+        await typeButton();
+        const firstAt = freeCell(setRoom);
+        const t = await boxTset();
+        await clickCell(firstAt);
+        await settled(1, `set room: a button in the new group ${t}`);
+        const after = (await edit()).level;
+        const secondAt = freeCell(after);
+        const marked = (await menuOf()).find((o) => o.value === t);
+        await clickCell(secondAt);
+        const said = await status();
+        check(marked?.freezes === true && (await edit()).edits === 1
+            && said.startsWith(`⛔ not applied: group ${t} would freeze the game`)
+            && said.includes(`button@${firstAt.tx * 16},${firstAt.ty * 16}`)
+            && said.includes(`button@${secondAt.tx * 16},${secondAt.ty * 16}`),
+            `⛓⛓ set room: the menu marks group ${t} once it holds a button, and a second button there is REFUSED by name`,
+            said.slice(0, 200));
+
+        /* ══ 9. THE OLD LINK SUBJECT (L16) IS REFUSED ═══════════════════ */
+        const L16 = ATLAS.levels.find((l) => l.level === 16);
+        const at16 = (type, x, y) => L16.entities.findIndex((e) => e.type === type && e.x === x && e.y === y);
+        const rope16 = at16('rope', 32, 16);
+        const lock16 = at16('lock', 320, 112);
+        await openLevel(16);
+        await key('k');
+        await clickCell(cellOf(L16.entities[rope16]));
+        await clickCell(cellOf(L16.entities[lock16]));
+        const said16 = await status();
+        check(rope16 >= 0 && lock16 >= 0 && (await edit()).edits === 0
+            && said16.startsWith('⛔ not applied: group 1 would freeze the game')
+            && said16.includes('button@272,48') && said16.includes('rope@32,16'),
+            '⛓⛓ L16: LINK of rope@32,16 into group 1 (button@272,48) is REFUSED by name and edits nothing',
+            said16.slice(0, 200));
+        await key('Escape');
 
         check(errors.length === 0, '⛓ the page threw nothing', errors.join(' | '));
     } finally {

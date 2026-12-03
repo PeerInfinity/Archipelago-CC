@@ -31,7 +31,7 @@ import { BR_SHAPES, HANG_GROUP, brShape, brTape, hangRecord, hangReplay } from '
 const KEY = 'publishedButtonRoomSetter';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const WITNESS = JSON.parse(readFileSync(join(ROOT, 'CC/docs/cloud-reports/seedling-fidelity-buttonroomclear-evidence/d3/witness-p4g.json'), 'utf8'));
+const WITNESS = JSON.parse(readFileSync(join(ROOT, 'frontend/modules/seedlingDemo/fixtures/buttonroomclear-evidence/d3/witness-p4g.json'), 'utf8'));
 const VANILLA = atlasLevelSource();
 const SETS = l25Sets(ROOT);
 /** The base's last four OFF keys (waves 57 to 62), for the composition rows. */

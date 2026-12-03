@@ -26,6 +26,8 @@ import { LoopModeRunner } from './loopModeRunner.js';
 import { DEFAULT_MANA_STRATEGY, MANA_STRATEGIES, MANA_STRATEGY_LABELS } from './loopDriver.js';
 import { WALK_ORDERS, WALK_ORDER_LABELS, chooseWalkTarget, frozenFindPath, hypotheticalFindPath, parseWalkOrder, rowMetaOf } from './walkOrder.js';
 import { routeEventsPlan } from './routeEvents.js';
+import { planDiscoveryGoal } from './discoveryPlanner.js';
+import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
 const DEFAULT_RATE_HZ = 4;
 // LS key for the click-intercept toggle. Persisted separately from
@@ -47,10 +49,14 @@ const LS_MANA_STRATEGY_KEY = 'playbackBot_manaStrategy';
 // ⛓ TARGET SOURCE — what the bot checks next: the sphere log's order (default), or ANY reachable location, the
 // old Timer panel's behaviour (the `timer` module's TimerLogic does the picking and pacing; see `timer` below).
 const LS_TARGET_SOURCE_KEY = 'playbackBot_targetSource';
-export const TARGET_SOURCES = Object.freeze({ sphere: 'sphere', reachable: 'reachable' });
+// ⛓ DISCOVERY (slice bot-discovery-mode; ⚖ the user 2026-11-30T02:26:21Z / 02:39:23Z) — `discovery` plays a world in
+// discovery mode from ONLY what the bot has found: the logic of discovered locations and exits, and its inventory. It
+// never reads the sphere log, the spoiler or an item placement (`discoveryPlanner.js` chooses; `_discoveryView` reads).
+export const TARGET_SOURCES = Object.freeze({ sphere: 'sphere', reachable: 'reachable', discovery: 'discovery' });
 const TARGET_SOURCE_LABELS = Object.freeze({
     sphere: 'Sphere log, in order',
     reachable: 'Any reachable location (timer)',
+    discovery: 'Discovery: only what it has found',
 });
 // ⛓ WALK ORDER (bot-route-chooser) — which sphere-log row the WALK loop goes to next (walkOrder.js): the listed order
 // (default — the walk loop's old code path, untouched), or the cheapest route by Restarts then region transitions.
@@ -199,7 +205,22 @@ export class PlaybackBotUI {
         loopRunnerDeps = null,
         timer = null,
         isConnected = null,
+        discovery = null,
+        publishPlan = null,
     } = {}) {
+        // ⛓ BOT PLAN (botPlan.js) — the plan the bot holds for its current goal (null = none), and the sink that
+        // publishes it (`playbackBot:planUpdated`; the panel wires the eventBus). Display only: never read by a choice.
+        this._plan = null;
+        this._publishPlan = publishPlan;
+        // ⛓ DISCOVERY — `discovery` is `{ isActive(), state(), ruleHolds(rule), contentSettings() }` (the panel builds
+        // it): discovery mode on?, the discovery state (isRegionDiscovered / isLocationDiscovered / isExitDiscovered),
+        // an access rule evaluated on the bot's own snapshot, and the two settings that make entering a region reveal
+        // its contents. `_takenExits` ("region\0exit" → the region it led to) are the exits the bot traversed this run
+        // (a landed move under the discovery source); reset() clears them, and a new world resets the bot.
+        this._discovery = discovery;
+        this._takenExits = new Map();
+        this._discoveryGoals = [];
+        this._discoveryPlan = null;
         // ⛓ CONNECTED CHECKS (sdc-bot-connected-check) — `isConnected()` says the client is connected to a server. Then
         // a check is marked locally only when the server's RoomUpdate echoes it (measured, upstream 0.6.9: the bot's
         // flush answered 7 ms after the send, the echo arrived at +71 ms and the snapshot held it at +177 ms), so a
@@ -385,6 +406,7 @@ export class PlaybackBotUI {
     async play(rateHz = this._rate) {
         this._rate = rateHz;
         if (this._usesTimer()) return this._timerBegin();
+        if (this._usesDiscovery()) return this._playDiscovery('play');
         if (this._inLoopMode()) return this._playLoops();
         this._instantMode = false;
         this._syncCurrentRegion();
@@ -417,12 +439,14 @@ export class PlaybackBotUI {
         this._directOnce = false;
         this._loopRunner?.stop();
         if (this._timer?.isRunning?.()) this._timer.stop();
+        this._setPlan(null);
         this._dispatch('stop');
         this._syncControlBar();
     }
 
     async step() {
         if (this._usesTimer()) return this._timerQuickCheck();
+        if (this._usesDiscovery()) return this._playDiscovery('step');
         if (this._inLoopMode()) return this._playLoops({ once: true });
         this._syncCurrentRegion();
         this._ensureQueueBuilt();
@@ -445,6 +469,7 @@ export class PlaybackBotUI {
     async instant() {
         // The timer keeps its own check delay: Instant there is Play.
         if (this._usesTimer()) return this._timerBegin();
+        if (this._usesDiscovery()) return this._playDiscovery('instant');
         // Loop mode keeps the user's Loops speed settings (⚖): Instant there is Play.
         if (this._inLoopMode()) return this._playLoops();
         this._instantMode = true;
@@ -490,6 +515,10 @@ export class PlaybackBotUI {
         this._routeEventSkips = new Set();
         this._routeEventSteps = [];
         this._routeEventTarget = null;
+        this._takenExits = new Map();
+        this._discoveryGoals = [];
+        this._discoveryPlan = null;
+        this._setPlan(null);
         this._dispatcherLog = [];       // dispatcher event log is run-scoped
         this._cancelDirectTimer();
         this._directOnce = false;
@@ -845,6 +874,9 @@ export class PlaybackBotUI {
         if (this._pendingManualTarget?.name === name) {
             this._pendingManualTarget = null;
         }
+        // ⛓ BOT PLAN — the goal's check landed: the plan is done. A walk replans below (replacing it); else it clears.
+        const head = this._plan?.path?.[0];
+        if (head?.type === 'locationCheck' && head.locationName === name && !this._walking()) this._setPlan(null);
         if (this._walking()) this._publishNextWalkTo();
         this._render();
     }
@@ -873,7 +905,19 @@ export class PlaybackBotUI {
             // out so the only running clock is the active substrate's.
             const prevSubstrate = this._resolveSubstrateId(this._currentRegion);
             if (this._walking() && this._currentRegion && target !== this._currentRegion) this._routeStats.transitions += 1;
+            // ⛓ DISCOVERY — a landed move through a named exit: the bot has now TAKEN it, and knows where it leads.
+            if (this._usesDiscovery() && typeof data?.exitName === 'string' && data.exitName && data?.sourceRegion) {
+                this._takenExits.set(`${data.sourceRegion}\0${data.exitName}`, target);
+            }
+            const fromRegion = this._currentRegion;
             this._currentRegion = target;
+            // ⛓ BOT PLAN — a landed hop leaves the plan (the replan that follows replaces it).
+            if (this._plan) {
+                this._setPlan(shrinkPlan(this._plan, {
+                    sourceRegion: data?.sourceRegion ?? fromRegion, targetRegion: target,
+                    exitName: typeof data?.exitName === 'string' && data.exitName ? data.exitName : null,
+                }));
+            }
             this._lastArrivalExit = typeof data?.exitName === 'string' && data.exitName ? data.exitName : null;
             const newSubstrate = this._resolveSubstrateId(target);
             if (prevSubstrate && prevSubstrate !== newSubstrate) {
@@ -954,7 +998,9 @@ export class PlaybackBotUI {
     setTargetSource(source) {
         if (!Object.values(TARGET_SOURCES).includes(source) || source === this._targetSource) return;
         if (source === TARGET_SOURCES.reachable && !this._timer) return;     // no timer module loaded
+        if (source === TARGET_SOURCES.discovery && !this._discovery) return; // the panel wired no discovery state
         if (this._isActive || this._loopRunner?.isActive() || this._timerRunning()) this.stop();
+        this._setPlan(null);
         this._targetSource = source;
         saveTargetSourceToLS(source);
         if (this._targetSourceSelect) this._targetSourceSelect.value = source;
@@ -1165,6 +1211,191 @@ export class PlaybackBotUI {
         return this._targetSource === TARGET_SOURCES.reachable && !!this._timer;
     }
 
+    // --- ⛓ DISCOVERY target source (discoveryPlanner.js) ---
+
+    /** The 'discovery' source, and the panel wired the discovery state. */
+    _usesDiscovery() {
+        return this._targetSource === TARGET_SOURCES.discovery && !!this._discovery;
+    }
+
+    /** Discovery mode is on (the source plays nothing without it, and never falls back to the sphere log). */
+    _discoveryActive() {
+        try { return this._discovery?.isActive?.() === true; } catch { return false; }
+    }
+
+    /** The goals the discovery source chose this run, in order (plain data; consecutive repeats folded). */
+    getDiscoveryGoals() { return this._discoveryGoals.map((g) => ({ ...g })); }
+
+    /** The latest discovery plan: the goal and the hop list that reaches it (the bot-plan-path slice's input). */
+    getDiscoveryPlan() { return this._discoveryPlan ? JSON.parse(JSON.stringify(this._discoveryPlan)) : null; }
+
+    /** The exits taken this run, as `[region, exit, ledTo]`. */
+    getTakenExits() { return [...this._takenExits].map(([key, to]) => [...key.split('\0'), to]); }
+
+    /**
+     * Why a discovered area may look empty: a discovery setting that keeps entering a region from revealing what is
+     * in it is off. null when both are on (or the panel cannot say).
+     */
+    _discoveryHint() {
+        let settings = null;
+        try { settings = this._discovery?.contentSettings?.() ?? null; } catch { settings = null; }
+        if (!settings) return null;
+        const off = [];
+        if (settings.autoDiscoverLocations === false) off.push('locations');
+        if (settings.autoDiscoverExits === false) off.push('exits');
+        if (!off.length) return null;
+        return `entering a region does not reveal its ${off.join(' or ')}: turn on the Discovery settings `
+            + `${off.map((w) => `"Auto-discover ${w}"`).join(' and ')}`;
+    }
+
+    /** What the planner sees: discovered state, the logic on the bot's own snapshot, the exits it took. Never items. */
+    _discoveryView() {
+        const state = this._discovery.state?.() ?? null;
+        const regions = this._getStaticData?.()?.regions ?? null;
+        const regionOf = (r) => regions?.get?.(r) ?? null;
+        const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
+        const checked = new Set([...(snapshot?.checkedLocations ?? []), ...this._checkedSoFar]);
+        const holds = (rule) => {
+            if (rule === undefined || rule === null) return true;
+            try { return this._discovery.ruleHolds(rule) === true; } catch { return false; }
+        };
+        const isRegionDiscovered = (r) => !!state?.isRegionDiscovered?.(r);
+        // A location's access rule by NAME (name and access_rule are the only fields read).
+        const locationRules = new Map();
+        let regionsFound = 0;
+        if (regions && typeof regions.entries === 'function') {
+            for (const [name, region] of regions.entries()) {
+                if (isRegionDiscovered(name)) regionsFound += 1;
+                for (const loc of region?.locations ?? []) if (loc?.name) locationRules.set(loc.name, loc.access_rule ?? null);
+            }
+        }
+        return {
+            here: this._currentRegion,
+            exitsOf: (r) => (regionOf(r)?.exits ?? []).filter((e) => e?.name).map((e) => {
+                const discovered = !!state?.isExitDiscovered?.(r, e.name);
+                const taken = this._takenExits.get(`${r}\0${e.name}`) ?? null;
+                // The Regions panel's rule: the destination is SHOWN when the exit and its region are discovered.
+                const shown = discovered && isRegionDiscovered(e.connected_region) ? e.connected_region : null;
+                return { name: e.name, discovered, accessible: holds(e.access_rule), to: taken ?? shown };
+            }),
+            locationsOf: (r) => (regionOf(r)?.locations ?? []).map((l) => l?.name).filter(Boolean),
+            isLocationDiscovered: (n) => !!state?.isLocationDiscovered?.(n),
+            isLocationCheckable: (n) => !checked.has(n) && holds(locationRules.get(n)),
+            isTaken: (r, e) => this._takenExits.has(`${r}\0${e}`),
+            checkedCount: checked.size,
+            regionsFound,
+            hint: this._discoveryHint(),
+        };
+    }
+
+    /** Play / Step / Instant under the discovery source. */
+    async _playDiscovery(kind) {
+        if (!this._discoveryActive()) {
+            this._setStatus('discovery mode is off: the discovery source plays only what discovery mode reveals '
+                + '(it never falls back to the sphere log) — turn Discovery mode on');
+            this._render();
+            return;
+        }
+        if (this._isLoopModeActive?.()) {
+            this._setStatus('the discovery source does not play Loop mode: choose "Sphere log, in order" for Loop mode');
+            this._render();
+            return;
+        }
+        this._instantMode = kind === 'instant';
+        this._syncCurrentRegion();
+        this._seedCheckedFromSnapshot();
+        if (kind === 'step') {
+            // As the sphere walk's step: a direct-play step performs exactly one action.
+            if (this._isPlainRegion()) {
+                this._directOnce = true;
+                this._lastPublishedTarget = null;
+            }
+            await this._publishNextDiscoveryGoal();
+            this._dispatch('step');
+            return;
+        }
+        this._isActive = true;
+        await this._publishNextDiscoveryGoal();
+        if (!this._isActive) return;
+        this._dispatch(kind === 'instant' ? 'instant' : 'play', kind === 'instant' ? [] : [this._rate]);
+    }
+
+    /** Choose the next goal from what the bot has found, and publish its first step. */
+    async _publishNextDiscoveryGoal() {
+        const flush = this._flushSnapshot();
+        if (flush) await flush;
+        if (!this._usesDiscovery()) return;
+        if (!this._discoveryActive()) {
+            this._setStatus('stopped: discovery mode was turned off');
+            this._isActive = false;
+            this._lastPublishedTarget = null;
+            this._setPlan(null);
+            this._dispatch('stop');
+            this._render();
+            return;
+        }
+        if (!this._currentRegion) {
+            this._setStatus('discovery: waiting for region');
+            this._render();
+            return;
+        }
+        const plan = planDiscoveryGoal(this._discoveryView());
+        this._discoveryPlan = plan;
+        this._noteDiscoveryGoal(plan);
+        this._setPlan(planFromDiscoveryGoal(plan, this._currentRegion));
+        if (plan.kind === 'stop') {
+            this._setStatus(`finished — ${plan.reason}`);
+            this._isActive = false;
+            this._lastPublishedTarget = null;
+            this._dispatch('stop');
+            this._render();
+            return;
+        }
+        if (plan.kind === 'location' && plan.hops.length === 0) {
+            this._setStatus(`discovery: walking to "${plan.locationName}"`);
+            this._publishWalkTo({ kind: 'location', name: plan.locationName });
+        } else {
+            const hop = plan.hops[0];
+            this._setStatus(`discovery: ${plan.reason}${plan.hops.length > 1 ? ` — via "${hop.exit}"` : ''}`);
+            this._publishWalkTo({ kind: 'exit', name: hop.exit });
+        }
+        this._render();
+    }
+
+    // --- ⛓ BOT PLAN (botPlan.js) ---
+
+    /** The bot's current plan (plain data, a copy), or null. Read-only. */
+    getPlan() { return this._plan ? JSON.parse(JSON.stringify(this._plan)) : null; }
+
+    /** Replace the plan; publish `playbackBot:planUpdated` only when it changed. */
+    _setPlan(plan) {
+        const next = plan ?? null;
+        if (samePlan(next, this._plan)) return;
+        this._plan = next;
+        if (!this._publishPlan) return;
+        try {
+            this._publishPlan(next ? this.getPlan() : emptyPlanPayload(this._targetSource, this._currentRegion));
+        } catch (_e) { /* a subscriber's failure never stops the bot */ }
+    }
+
+    /** The sphere walk's plan toward `head` along the route it already chose (`route` null = same region). */
+    _sphereRoutePlan(head, route) {
+        return planFromRoute({
+            source: this._targetSource, currentRegion: this._currentRegion, route,
+            location: head.locationName, locationRegion: head.regionName,
+            reason: `check "${head.locationName}" in ${head.regionName}`,
+        });
+    }
+
+    _noteDiscoveryGoal(plan) {
+        const goal = plan.kind === 'location' ? { kind: 'location', region: plan.regionName, location: plan.locationName }
+            : plan.kind === 'exit' ? { kind: 'exit', region: plan.regionName, exit: plan.exitName, toKnown: plan.toKnown }
+                : { kind: 'stop', checked: plan.checked, regionsFound: plan.regionsFound };
+        const last = this._discoveryGoals[this._discoveryGoals.length - 1];
+        if (last && JSON.stringify(last) === JSON.stringify(goal)) return;
+        this._discoveryGoals.push(goal);
+    }
+
     _timerRunning() {
         return !!this._timer?.isRunning?.();
     }
@@ -1207,6 +1438,13 @@ export class PlaybackBotUI {
                 onStatus: (text) => { this._setStatus(text); this._render(); },
                 onReasoning: (lines) => this._onReasoning(lines),
                 onFinished: () => { this._isActive = false; this._render(); },
+                // AN-MYST-3: a terminal `failed` plan — the status already names it; the bot is no longer active, and
+                // the panel's dep reports it (`playbackBot:loopRunFailed`).
+                onFailed: (plan) => {
+                    this._isActive = false;
+                    this._render();
+                    try { this._loopRunnerDeps?.onFailed?.(plan); } catch { /* a reporter's own defect */ }
+                },
             });
         }
         return this._loopRunner;
@@ -1408,6 +1646,7 @@ export class PlaybackBotUI {
      * circuit into a stop + status message.
      */
     async _publishNextWalkTo() {
+        if (this._usesDiscovery()) return this._publishNextDiscoveryGoal();
         if (!this._queue) return;
         // Flush any pending worker snapshot FIRST, before any branch decides.
         // Every branch reads it: the cross-region one through PathFinder (a
@@ -1446,6 +1685,7 @@ export class PlaybackBotUI {
             this._setStatus(`finished — ${visited} location${visited === 1 ? '' : 's'} visited`);
             this._isActive = false;
             this._lastPublishedTarget = null;
+            this._setPlan(null);
             this._dispatch('stop');
             this._render();
             return;
@@ -1482,6 +1722,7 @@ export class PlaybackBotUI {
             return;
         }
         if (head.regionName === this._currentRegion) {
+            this._setPlan(this._sphereRoutePlan(head, null));
             this._setStatus(`${sphereTag}walking to "${head.locationName}" ${progress}`);
             this._publishWalkTo({ kind: 'location', name: head.locationName });
             this._render();
@@ -1495,10 +1736,13 @@ export class PlaybackBotUI {
             this._setStatus(`error: ${why}`);
             this._isActive = false;
             this._lastPublishedTarget = null;
+            this._setPlan(null);
             this._dispatch('stop');
             this._render();
             return;
         }
+        // ⛓ BOT PLAN — display only: the route just computed, as the plan (no new pathfinding, no change to the choice).
+        this._setPlan(this._sphereRoutePlan(head, path));
         if (isRestartStep(path.steps[1])) {
             // ⛓ RETURN TO MENU — no walk from here, one from the start: Restart, then route on from the arrival.
             const halt = () => { this._isActive = false; this._dispatch('stop'); };
@@ -1884,6 +2128,10 @@ export class PlaybackBotUI {
             );
             return;
         }
+        // The pace, BEFORE the target, to the controller that takes it (each region has its own): a controller
+        // whose walk is a request to its game (the mystery page's careful reader) must know it when the request
+        // goes out, and the clock commands (`instant`, `step`) only follow. Optional; no other controller has it.
+        this._dispatch('setInstant', [this._instantMode === true]);
         // A controller that cannot RESOLVE the target reports false. That
         // happens when the router picks an exit the substrate has no tile for
         // — e.g. a region-atlas crossing the maze projection deliberately
@@ -2090,6 +2338,12 @@ export class PlaybackBotUI {
         // is consulted by the dispatcher receivers in
         // playbackBot/index.js via isInterceptEnabled().
         root.appendChild(this._mountTargetSource());
+        // ⛓ DISCOVERY — one plain line, shown under the discovery source when a setting hides region contents.
+        const hintEl = document.createElement('div');
+        hintEl.className = 'playback-bot-discovery-hint';
+        hintEl.textContent = '';
+        root.appendChild(hintEl);
+        this._discoveryHintEl = hintEl;
         root.appendChild(this._mountWalkOrder());
         root.appendChild(this._mountRouteEvents());
         root.appendChild(this._mountLogReasoning());
@@ -2169,7 +2423,15 @@ export class PlaybackBotUI {
             select.appendChild(opt);
         }
         select.value = this._targetSource;
-        select.disabled = !this._timer;
+        // ⛓ DISCOVERY — the select opens when ANY other source is available; each option says whether it is.
+        select.disabled = !this._timer && !this._discovery;
+        for (const opt of select.children) {
+            if (opt.value === TARGET_SOURCES.reachable) opt.disabled = !this._timer;
+            if (opt.value === TARGET_SOURCES.discovery) {
+                opt.disabled = !this._discovery;
+                this._discoveryOption = opt;
+            }
+        }
         select.addEventListener('change', () => this.setTargetSource(select.value));
         wrap.appendChild(select);
         this._targetSourceSelect = select;
@@ -2377,6 +2639,11 @@ export class PlaybackBotUI {
                 this._statusEl.textContent = this._walkNote ? `${this._status} — ${this._walkNote}` : this._status;
             } else if (this._usesTimer()) {
                 this._statusEl.textContent = 'Any reachable location: Play checks them on the timer, Step checks one now.';
+            } else if (this._usesDiscovery()) {
+                // ⛓ DISCOVERY — never reads the sphere log, not even for the idle line.
+                this._statusEl.textContent = this._discoveryActive()
+                    ? 'Discovery: Play checks what it has found, then takes exits it has not taken yet.'
+                    : 'Discovery: turn Discovery mode on first — this source plays only what discovery mode reveals.';
             } else {
                 const data = this._getSphereData?.() ?? [];
                 const total = Array.isArray(data) ? data.length : 0;
@@ -2386,11 +2653,22 @@ export class PlaybackBotUI {
             }
             this._statusEl.title = this._statusEl.textContent;   // the mini view cuts the line short
         }
+        if (this._discoveryOption) this._discoveryOption.disabled = !this._discovery || !this._discoveryActive();
+        if (this._discoveryHintEl) {
+            const hint = this._usesDiscovery() ? this._discoveryHint() : null;
+            this._discoveryHintEl.textContent = hint ? `Discovery: ${hint}.` : '';
+            if (this._discoveryHintEl.style) this._discoveryHintEl.style.display = hint ? '' : 'none';
+        }
 
         // Phase 2 — current target line.
         if (this._targetEl) {
-            const head = this.getCurrentHead();
-            if (head) {
+            const head = this._usesDiscovery() ? null : this.getCurrentHead();
+            const goal = this._usesDiscovery() ? this._discoveryPlan : null;
+            if (goal && goal.kind !== 'stop') {
+                this._targetEl.textContent = goal.kind === 'location'
+                    ? `Target: location "${goal.locationName}" in ${goal.regionName}`
+                    : `Target: exit "${goal.exitName}" in ${goal.regionName} → ${goal.toKnown ? goal.to : '???'}`;
+            } else if (head) {
                 this._targetEl.textContent = `Target: location "${head.locationName}" in ${head.regionName}`;
             } else if (this._lastPublishedTarget) {
                 this._targetEl.textContent = `Target: ${this._lastPublishedTarget}`;
@@ -2399,7 +2677,11 @@ export class PlaybackBotUI {
             }
         }
 
-        if (this._routeStatsEl) {
+        if (this._routeStatsEl && this._usesDiscovery()) {
+            // ⛓ DISCOVERY — no walk order applies: the line counts the run's goals and taken exits instead.
+            this._routeStatsEl.textContent = `Discovery: ${this._discoveryGoals.length} goal${this._discoveryGoals.length === 1 ? '' : 's'}, `
+                + `${this._takenExits.size} exit${this._takenExits.size === 1 ? '' : 's'} taken`;
+        } else if (this._routeStatsEl) {
             const st = this._routeStats;
             this._routeStatsEl.textContent = `Walk order: ${WALK_ORDER_LABELS[this._walkOrder]}`
                 + (this._inLoopMode() ? ' (loop mode: sphere order)' : '')
@@ -2428,8 +2710,9 @@ export class PlaybackBotUI {
         if (this._manualWalkToErrEl && manualDisabled) {
             // Replace any prior error with the disabled-reason hint
             // so the user knows why the controls are inert.
-            this._manualWalkToErrEl.textContent = '(disabled while sphere queue is active)';
-        } else if (this._manualWalkToErrEl && this._manualWalkToErrEl.textContent === '(disabled while sphere queue is active)') {
+            this._manualWalkToErrEl.textContent = this._usesDiscovery()
+                ? '(disabled while the discovery walk is active)' : '(disabled while sphere queue is active)';
+        } else if (this._manualWalkToErrEl && /^\(disabled while (sphere queue|the discovery walk) is active\)$/.test(this._manualWalkToErrEl.textContent)) {
             this._manualWalkToErrEl.textContent = '';
         }
 

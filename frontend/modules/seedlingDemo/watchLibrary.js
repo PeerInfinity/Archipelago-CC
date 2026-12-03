@@ -20,12 +20,33 @@
  *     by name, never a fallback. It loads through the page's own LOAD door (`takeLevelSet`). It creates
  *     no database: with none (`libraryDatabaseExists` false) it says "nothing saved yet".
  *
- * ⛔ No `navigator.storage.persist()` (js-22 L2): unruled, and Firefox prompts. B5 asks Robert.
+ *   · B5 ⚖ Q2 "Warn only if unsaved": the browser's "Leave site?" box is armed only while a draft waits
+ *     out its debounce or a save is on its way (`out.draftPending || out.inFlight > 0`), and disarmed
+ *     the moment it lands (`createLeaveGuard`). `__labLibrary.leaveArmed` says which.
+ *   · B5 ⚖ Q3 "Ask once, at first save": `navigator.storage.persist()` once per page load, at the first
+ *     save that lands (`createPersistOnce`); the answer is the line under the status
+ *     (`#editLibraryPersist`) and `__labLibrary.persist`. A refusal or a throw changes nothing else.
  */
 import {
-    classifyWhy, createDraftScheduler, libraryDbNameOf, LIBRARY_PAGE, newTabId, openPlanOf,
-    readRefusalOf, recentRowsOf, statusLineOf,
+    classifyWhy, createDraftScheduler, createLeaveGuard, createPersistOnce, libraryDbNameOf, LIBRARY_PAGE, newTabId,
+    openPlanOf, readRefusalOf, recentRowsOf, statusLineOf,
 } from './watchLibraryCore.js';
+
+/**
+ * ⛓ B4 — WHICH LAB THIS PAGE IS (`profile`). The writer is lab-neutral; a lab names its page, its substrate word,
+ * the banner's owner, its worker and its in-process engine. The Seedling lab's are the defaults, so `watch.html`
+ * passes nothing and writes exactly what it wrote before. One profile per page load (one lab per page), fixed by
+ * the first `createLabLibrary`. `banner` (optional): `() => Promise<[storageQuota module, quotaNotice module]>`,
+ * the app's storage banner, which the PAGE names (`watchViewer.js` passes it; the maze lab has none).
+ */
+export const SEEDLING_LIBRARY_PROFILE = Object.freeze({
+    page: LIBRARY_PAGE,
+    owner: 'Seedling lab',
+    workerUrl: () => new URL('./watchLibraryWorker.js', import.meta.url),
+    workerName: 'seedling-lab-library',
+    engine: () => import('./watchLibraryEngine.js'),
+});
+let profile = SEEDLING_LIBRARY_PROFILE;
 
 /** Per page load (study §4): every save of this page carries it. */
 const TAB_ID = newTabId();
@@ -39,16 +60,42 @@ export function libraryDbName() {
     });
     return dbName;
 }
-const source = () => ({ page: LIBRARY_PAGE, tab_id: TAB_ID });
+const source = () => ({ page: profile.page, tab_id: TAB_ID });
 
 /** The readout a driver reads (`window.__labLibrary`). */
 const readout = () => {
     globalThis.__labLibrary ??= {
         dbName: libraryDbName(), tabId: TAB_ID, transport: null, status: null, saves: [], inFlight: 0,
-        draftPending: false, recent: null, opened: null,
+        draftPending: false, recent: null, opened: null, leaveArmed: false, persist: null,
     };
     return globalThis.__labLibrary;
 };
+
+/* ── B5: the leave warning (⚖ Q2) and the one persistence request (⚖ Q3), per page load ── */
+
+const leave = createLeaveGuard({ win: globalThis });
+/** Re-arm or disarm "Leave site?" from what is unsaved NOW (call after every change to it). */
+function syncLeave() {
+    const out = readout();
+    out.leaveArmed = leave.update(out.draftPending === true || out.inFlight > 0);
+}
+const persistOnce = createPersistOnce({ storage: globalThis.navigator?.storage });
+async function askPersist(statusEl) {
+    const first = !persistOnce.asked;
+    const answer = await persistOnce.ask();
+    if (!first) return;
+    readout().persist = answer;
+    const doc = globalThis.document;
+    if (!doc || !statusEl?.parentNode) return;
+    let line = doc.getElementById('editLibraryPersist');
+    if (!line) {
+        line = doc.createElement('div');
+        line.id = 'editLibraryPersist';
+        statusEl.insertAdjacentElement('afterend', line);
+    }
+    line.className = answer.status === 'granted' || answer.status === 'already' ? 'note' : 'note bad';
+    line.textContent = answer.line;
+}
 
 /* ── the transport: one worker per page ─────────────────────────────── */
 
@@ -58,8 +105,7 @@ function makeTransport(schemas) {
     if (transport) return transport;
     if (typeof globalThis.Worker === 'function') {
         try {
-            const w = new globalThis.Worker(new URL('./watchLibraryWorker.js', import.meta.url),
-                { type: 'module', name: 'seedling-lab-library' });
+            const w = new globalThis.Worker(profile.workerUrl(), { type: 'module', name: profile.workerName });
             let next = 1;
             let dead = null;
             const waiting = new Map();
@@ -98,7 +144,7 @@ function makeTransport(schemas) {
             return transport;
         } catch { /* no module worker here: in-process below */ }
     }
-    const engine = import('./watchLibraryEngine.js')
+    const engine = profile.engine()
         .then((m) => m.createLibraryEngine({ dbName: libraryDbName(), schemas, source: source() }));
     transport = {
         kind: 'in-process',
@@ -126,10 +172,11 @@ async function reportFailure(answer) {
     }
 }
 async function raiseBanner(answer) {
-    quotaModules ??= Promise.all([
-        import('../../app/core/storageQuota.js'),
-        import('../storagePanel/quotaNotice.js'),
-    ]).then(([q, n]) => {
+    // ⛔ B4: the banner's modules are the PAGE's to name (`profile.banner`), never this writer's: a literal import of
+    // `frontend/app/` here would sit in the import graph of every lab that loads the writer, and the maze lab's gate
+    // holds that graph to ZERO app modules (`check-maze-lab.mjs`). No banner → the status line alone says it.
+    if (typeof profile.banner !== 'function') throw new Error('this lab shows no storage banner');
+    quotaModules ??= profile.banner().then(([q, n]) => {
         q.onStorageWriteFailure((notice) => n.showQuotaNotice(notice, {
             onOpen: () => {
                 const el = globalThis.document?.getElementById('editLibraryStatus');
@@ -140,7 +187,7 @@ async function raiseBanner(answer) {
     });
     const q = await quotaModules;
     return q.reportLibraryWriteFailure({
-        why: answer.why, owner: 'Seedling lab', database: libraryDbName(),
+        why: answer.why, owner: profile.owner, database: libraryDbName(),
     }) !== null;
 }
 
@@ -153,8 +200,10 @@ async function raiseBanner(answer) {
  * @param {Function} o.getRecord  `() => record|null` — the set session's record NOW
  * @param {object} o.statusEl   where the status sentence goes (`#editLibraryStatus`)
  * @param {object} [o.session]  `{lineageId, parent}` of the session already open
+ * @param {object} [o.profile]  B4: the lab (`SEEDLING_LIBRARY_PROFILE` by default); fixed by the first call per page
  */
-export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, session = {} }) {
+export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, session = {}, profile: lab = null }) {
+    if (lab && transport === null) profile = lab;
     const out = readout();
     const send = (msg) => makeTransport(schemas).send(msg);
     out.transport = makeTransport(schemas).kind;
@@ -175,6 +224,7 @@ export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, sessi
         const failNext = globalThis.__labLibraryFailNext ?? null;
         globalThis.__labLibraryFailNext = null;
         out.inFlight += 1;
+        syncLeave();
         let answer;
         // ⛓ L3: what the PAGE pays is the clone into the message; the save itself is the worker's.
         const t0 = globalThis.performance.now();
@@ -184,10 +234,13 @@ export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, sessi
             answer = await pending;
         } finally {
             out.inFlight -= 1;
+            syncLeave();
         }
         const quota = answer.status === 'failed' ? await reportFailure(answer) : false;
         out.saves.push({ why, kind, ...answer, quota, status_line: statusLineOf(answer, { quota }), main_ms: mainMs });
         show(answer, quota);
+        // ⚖ Q3 — the first save that LANDS asks once; its answer never changes this save's.
+        if (answer.status === 'saved') void askPersist(statusEl);
         return answer;
     };
 
@@ -197,6 +250,7 @@ export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, sessi
         write: () => {
             out.draftPending = false;
             save('draft', null, 'op');
+            syncLeave();
         },
     });
     const flush = () => drafts.flush();
@@ -217,11 +271,14 @@ export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, sessi
             if (c.kind === 'draft') {
                 drafts.edited();
                 out.draftPending = true;
+                syncLeave();
                 return null;
             }
             drafts.savePoint();
             out.draftPending = false;
-            return save('version', c.savedBecause, why, at);
+            const saving = save('version', c.savedBecause, why, at);
+            syncLeave();
+            return saving;
         },
         /** A new set was loaded: the old session's pending draft is written first, then the new lineage. */
         startSession({ lineageId = null, parent = null } = {}, getRec = record) {
@@ -338,12 +395,32 @@ async function openEntry(entry, lineageId, say, onOpen) {
             }
             overlay = o.doc;
         }
-        const ok = onOpen({ set: set.doc, overlay, lineageId: plan.lineageId, parent: plan.parent, draft: plan.draft }) !== false;
+        /**
+         * ⛓ B4 — any OTHER document member (a maze WORLD's part documents, named by their bundle kind) is read the
+         * same way, by fingerprint, and handed over beside the set. A Seedling version has none (its members are
+         * set / overlay / rules / atlas), so its Open reads exactly what it read before.
+         */
+        const others = [];
+        for (const m of entry.members ?? []) {
+            if (['set', 'overlay', 'rules', 'atlas'].includes(m.role)) continue;
+            const ref = { idKey: m.id_key ?? null, docId: m.doc_id ?? null, contentHash: m.content_hash };
+            const got = await lib.get(ref);
+            if (got.status !== 'held') {
+                out.opened = { entry_id: entry.entry_id, refused: readRefusalOf(m.role, ref, got) };
+                say(out.opened.refused, true);
+                return false;
+            }
+            others.push({ role: m.role, doc: got.doc });
+        }
+        const ok = onOpen({
+            set: set.doc, overlay, lineageId: plan.lineageId, parent: plan.parent, draft: plan.draft,
+            ...(others.length ? { others } : {}),
+        }) !== false;
         out.opened = ok
             ? { entry_id: entry.entry_id, lineage_id: plan.lineageId, parent: plan.parent, draft: plan.draft,
-                set_id: set.doc.set_id, content_hash: plan.set.contentHash }
+                set_id: plan.set.docId, content_hash: plan.set.contentHash }
             : { entry_id: entry.entry_id, refused: 'the LOAD door refused it (see the status line)' };
-        if (ok) say(`OPENED ${plan.draft ? 'DRAFT' : 'version'} ${entry.seq ?? ''} of this set from the library (${set.doc.set_id})`.replace('  ', ' '));
+        if (ok) say(`OPENED ${plan.draft ? 'DRAFT' : 'version'} ${entry.seq ?? ''} of this set from the library (${plan.set.docId})`.replace('  ', ' '));
         return ok;
     } finally {
         await backend.close();

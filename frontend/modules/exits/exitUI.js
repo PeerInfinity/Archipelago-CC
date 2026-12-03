@@ -14,6 +14,7 @@ import discoveryStateSingleton from '../discovery/singleton.js';
 // loopStateSingleton import removed - exit click handling moved to Loops module
 import { getModuleEventBus } from './index.js';
 import settingsManager from '../../app/core/settingsManager.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 
 // Helper function for logging with fallback
@@ -187,6 +188,8 @@ export class ExitUI {
 
     // Subscribe to state changes that affect exit display
     subscribe('stateManager:snapshotUpdated', debouncedUpdate);
+    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules.
+    for (const eventName of RULES_PENDING_EVENTS) subscribe(eventName, debouncedUpdate);
 
     // Subscribe to loop state changes if relevant
     subscribe('loop:stateChanged', debouncedUpdate);
@@ -496,6 +499,13 @@ export class ExitUI {
       );
       return;
     }
+
+    // sdc-waiting-screen: while this slot's rules are pending, the loaded rules are not this slot's: no list.
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.exitsGrid, { empty: [this.exitsGrid] });
+      return;
+    }
+    clearRulesPendingNotice(this.exitsGrid);
 
     const snapshot = stateManager.getLatestStateSnapshot();
     const staticData = stateManager.getStaticData();

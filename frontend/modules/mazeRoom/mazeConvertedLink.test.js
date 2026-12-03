@@ -76,9 +76,15 @@ describe('maze converted link — the resolver over the real preset', () => {
         //   regions; holders 55 -> 56, L77's world gains its first room-less regions (r12c6, r15c6 open via r2c0),
         //   L78's already had a holder.
         // ⛓ rules-k-pursuit-resume: 306 = 116 + 190 — rule K + (b) (a lavarunner that outruns the player gates its leash cut at its kill-lock arm) splits L72 (+9 sub-regions), L74 (+4), L75 (+9) and re-cuts L73 (+3), L78 (+4), L80 (+3), L99 (+3): +32 room-less regions.
-        expect(counts).toEqual({ self: 116, viaHolder: 190 });
+        // ⛓ rules-k-exempt-fix: +8 room-less regions of a shared level world (the doorway members K's step off an exempt cell
+        //   splits off: L72 r16c0/r2c10, L73 r1c6/r2c3/r2c5, L74 r8c1, L75 r2c5, L77 r18c6).
+        // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions): viaHolder 198 -> 197.
+        // ⛓ rules-ap-chest-solid: the AP chest is a one-sided Solid — L11 and L38 split in two, L25 gains its chest sub-region, L63 loses its chest one-tile sub-region (190 -> 191)
+        // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): viaHolder 197 -> 198, the same chest delta (+1) on main's count.
+        expect(counts).toEqual({ self: 116, viaHolder: 198 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
-        expect(holders.size).toBe(59);
+        // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
+        expect(holders.size).toBe(61);
     });
 
     it('a trap room opens BY LINK with its traps, the same level LOAD gives the sidecar', async () => {

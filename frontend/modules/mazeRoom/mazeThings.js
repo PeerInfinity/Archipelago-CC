@@ -21,10 +21,14 @@
  *   · `thingsDeserializer(deserialize)` — copies `things` back onto the world, which the engine's deserializer
  *     (a copier of named fields) would drop.
  *
- * ⛔ NO RNG DRAW anywhere here. Every choice is a hash (`hash32`, FNV-1a): the holder and the information by
- * `<rng state>:<region id>:holder|info` (the rng's state is READ, never advanced — the text adventure's
- * `roomThings` rule), the cell by `<region id>:<concept key>` over the free cells in row order. A draw would shift
- * the region's later draws, and the world's logic would no longer be the control's.
+ * ⛔ NO RNG DRAW anywhere here. Every choice is a hash: the holder and the information each by
+ * `hashIndex("<rng state>:<region id>:holder|info", n)` (the rng's state is READ, never advanced — the text
+ * adventure's `roomThings` rule), the cell by `hashIndex("<region id>:<concept key>", free count)` over the free
+ * cells in row order. A draw would shift the region's later draws, and the world's logic would no longer be the
+ * control's. ⛓ TPICK-1: the holder and information were `hash32(key) % n`, and the two keys differ only in their
+ * constant tail, so `% 2^k` of the two agreed up to a constant (FNV-1a's low k bits follow the characters' low k
+ * bits): with an even count of each, half the holder × information pairs could never be dealt (measured 2 of 4 at
+ * 2 × 2, 4 of 16 at 4 × 4; `hashIndex` deals all of them). The cell was `% (free count)` too (see `placeThings`).
  */
 
 import { fnv1a32 } from '../procgenCore/contentIdentity.js';
@@ -44,6 +48,30 @@ const FLOOR = 0;
 
 /** FNV-1a, 32-bit, as an unsigned integer (the text adventure's `hash32`; `contentIdentity.fnv1a32`'s hex). */
 export const hash32 = (str) => parseInt(fnv1a32(str), 16);
+
+/**
+ * murmur3's 32-bit finaliser (`fmix32`): every input bit reaches every output bit. FNV-1a alone does not avalanche
+ * its LAST character: a key's final char only enters the final multiply, so its low k bits follow the char's low k
+ * bits (a fixed cycle as a trailing digit counts) and its high bits barely move (a digit step shifts h by ~Δ·2²⁴).
+ */
+export function fmix32(h) {
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35);
+    h ^= h >>> 16;
+    return h >>> 0;
+}
+
+/**
+ * ⛓ KPICK-1 — **AN INDEX IN [0, n) FROM A KEY**: `floor(fmix32(hash32(key)) × n / 2³²)`, the high bits of the
+ * finalised hash. ⚠ Not `hash32(key) % n` (keys that differ in a trailing counter, `…:kind:<i>`, cycle: measured
+ * P(slot i+1 = slot i) 0.000 at n=2 and 4) nor the plain high bits (the same keys barely move them: 0.94/0.92/0.90 at
+ * n=2/3/4). With the finaliser: 0.50/0.33/0.25.
+ */
+export function hashIndex(key, n) {
+    return Math.floor((fmix32(hash32(key)) * n) / 2 ** 32);
+}
 
 /**
  * ⛓ **WHAT A REGION HOLDS** — the thing records of one maze region, with NO position, or `[]`. One HOLDER from the
@@ -68,7 +96,7 @@ export function regionThings(contentSet, regionId, rngState = 0) {
     const holders = [...resolveRole(roles, 'character', contentSet, opts), ...resolveRole(roles, 'object', contentSet, opts)];
     const infos = resolveRole(roles, 'info', contentSet, opts);
     if (!holders.length && !infos.length) return [];
-    const pick = (list, what) => (list.length ? list[hash32(`${rngState}:${regionId}:${what}`) % list.length] : null);
+    const pick = (list, what) => (list.length ? list[hashIndex(`${rngState}:${regionId}:${what}`, list.length)] : null);
     const bake = (t) => fillTemplate(t, { regionId });
     const holder = pick(holders, 'holder');
     const info = pick(infos, 'info');
@@ -128,8 +156,9 @@ export function freeFloorCells(payload) {
 
 /**
  * ⛓ **EACH THING ITS CELL.** A thing that already has a position (a rebuilt or re-derived world) keeps it while
- * that cell is still free floor; any other takes the free cell `hash32("<region id>:<concept key>") mod (free
- * count)`, and that cell is then taken. A region with no free cell gets no thing — not a refusal. Returns the
+ * that cell is still free floor; any other takes the free cell `hashIndex("<region id>:<concept key>", free
+ * count)`, and that cell is then taken (⛓ TPICK-1: not `hash32 mod (free count)`, whose index PARITY strictly
+ * alternated between grid-neighbour region ids at an even free count). A region with no free cell gets no thing — not a refusal. Returns the
  * placed records, `{id, x, y, …the rest in its own order}`.
  *
  * @param {object} payload the serialized payload (the cells are read off it)
@@ -148,7 +177,7 @@ export function placeThings(payload, things, regionId) {
     }
     for (const t of pending) {
         if (!free.length) continue;
-        const [cell] = free.splice(hash32(`${regionId ?? ''}:${t.concept}`) % free.length, 1);
+        const [cell] = free.splice(hashIndex(`${regionId ?? ''}:${t.concept}`, free.length), 1);
         const { id, x: _x, y: _y, ...rest } = t;
         placed.push({ id, x: cell.x, y: cell.y, ...rest });
     }

@@ -16,6 +16,7 @@ import {
     tileKindLawRefusal, tileKindSlotCount, tileKindWalk, tileKindWalkLength, tileKindsRegionCore, tileKindsSerializer,
 } from './mazeTileKindsGen.js';
 import { computeLongestShortestPath } from './mazeGeometry.js';
+import { hash32, hashIndex } from './mazeThings.js';
 import { deserializeMazeWorldWithKinds, lowerTileKind } from './mazeTileKinds.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { createState, deserializeMazeWorld, extractPathsAndObstacles, getTile, step, TILE_WALL } from './mazeRoomEngine.js';
@@ -414,8 +415,10 @@ describe('GEN-4 — which one-way kinds qualify, and the row', () => {
         expect(generatedTileKinds(await groundSet())).toEqual([RUG, PILLAR]);
     });
 
-    it('the row is data: lowers, byte-equal rules (it adds no requirement), law (d) from every arrival', () => {
-        expect(TILE_KIND_PASS_LAWS['one-way']).toEqual({ lowers: true, rules: RULES_COMPARE.bytes, fromArrivals: true });
+    it('the row is data: lowers, byte-equal rules (it adds no requirement), law (d) from every arrival; ⛓ CROSS-1 on routes', () => {
+        expect(TILE_KIND_PASS_LAWS['one-way']).toEqual({ lowers: true, rules: RULES_COMPARE.bytes, fromArrivals: true, onRoutes: true });
+        // ⛓ CROSS-1 — the route preference is the one-way row's alone: every other pass ranks its cells as before.
+        for (const [pass, law] of Object.entries(TILE_KIND_PASS_LAWS)) if (pass !== 'one-way') expect(law.onRoutes, pass).toBeUndefined();
     });
 });
 
@@ -526,5 +529,26 @@ describe('GEN-4 — the law for a one-way kind', () => {
             extractPathsAndObstacles(at ? { ...x, entrance: at } : x, { regionId: 'ring' }), { obstacleLib: x.obstacleLib })));
         expect(from(back)).toEqual(from(deserializeMazeWorld(plain)));
         expect(tileKindWalkLength(back)).toBe(2);
+    });
+});
+
+describe('⛓ KPICK-1 — the kind pick', () => {
+    // three walkable kinds: each holds the law by construction, so slot i keeps its FIRST kind and the placed sequence
+    // (Map insertion order = slot order) is the pick itself
+    const KINDS = ['a', 'b', 'c'].map((k) => ({ kind: `ground:terrain/${k}`, pass: 'walkable' }));
+    const plan = { seedKey: 7, kinds: KINDS, numbers: { percent: 5, cap: 8, min: 1 } };
+    const pickBy = (f) => Array.from({ length: 8 }, (_, i) => KINDS[f(`7:${LIGHT_WORLD[1]}:kind:${i}`, KINDS.length)].kind);
+    const place = () => {
+        const w = deserializeMazeWorld(sidecarOf(...LIGHT_WORLD).playable_payload);
+        placeTileKinds(w, plan, LIGHT_WORLD[1]);
+        return [...w.tileKinds.values()];
+    };
+
+    it('slot i takes hashIndex("<seed>:kind:<i>", n), not `% n` nor the plain high bits (MUTANTS → red)', () => {
+        const placed = place();
+        expect(placed).toEqual(pickBy(hashIndex));
+        expect(placed).not.toEqual(pickBy((k, n) => hash32(k) % n));
+        expect(placed).not.toEqual(pickBy((k, n) => Math.floor((hash32(k) * n) / 2 ** 32)));
+        expect(place()).toEqual(placed); // deterministic
     });
 });

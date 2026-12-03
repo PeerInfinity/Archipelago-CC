@@ -24,6 +24,9 @@ import { loadTape } from './fixtures/index.js';
 import { heldKeysAt } from './tapeFormat.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
+// ⛓ P2: these rows read p4g GAME witnesses (and stagings measured on p4g), so the model is asked as p4g BY NAME
+// (the default is p4h since P2, whose `bossdraws` move the boss RNG). `P4G_CAPABILITIES` at every construction below.
+import { P4G_CAPABILITIES } from './modelBuild.js';
 import { bridgedChaserTags, chaserSolids } from './chasers.js';
 
 describe('R4-swim D1: the Owl\'s stream opens only in the boot room, on its first build', () => {
@@ -31,7 +34,7 @@ describe('R4-swim D1: the Owl\'s stream opens only in the boot room, on its firs
     // so the premise refusal passes and the boot-room guard is what answers.
     const drive = (rng) => {
         const tape = loadTape('r2-two-teleporters');
-        const run = createRunForStaging({ ...stagingFromTape(tape), rng }, atlasLevelSource());
+        const run = createRunForStaging({ ...stagingFromTape(tape), rng }, atlasLevelSource(), { capabilities: P4G_CAPABILITIES });
         const keys = [...Array(30).fill('down'), ...Array(35).fill('right'), ...Array(100).fill('down')];
         let t = 0;
         try {
@@ -76,7 +79,7 @@ describe('R4-swim D2: the IceTurret\'s flip is invisible to every bridged chaser
 
     it('L40 with damage on builds and steps both families from boot', () => {
         const tape = loadTape('r4-iceturret-bobs');
-        const run = createRunForStaging(stagingFromTape(tape), atlasLevelSource());
+        const run = createRunForStaging(stagingFromTape(tape), atlasLevelSource(), { capabilities: P4G_CAPABILITIES });
         for (let t = 0; t < tape.tick_count; t += 1) run.advance(heldKeysAt(tape, t));
         expect(run.chaserTerrainDeaths.map((d) => `${d.id}:${d.cause}@${d.t}`))
             .toEqual(['bob@352,448:pit@53', 'bob@352,416:pit@67']);
@@ -89,7 +92,7 @@ describe('R4-swim D3: a preview started inside an i-frame is the drive', () => {
     const AHEAD = 30;
     const mid = () => {
         const tape = loadTape('u11-facing-knockback');
-        const run = createRunForStaging(stagingFromTape(tape), atlasLevelSource());
+        const run = createRunForStaging(stagingFromTape(tape), atlasLevelSource(), { capabilities: P4G_CAPABILITIES });
         for (let t = 0; t < HIT_AFTER; t += 1) run.advance(heldKeysAt(tape, t));
         return run;
     };
@@ -125,7 +128,7 @@ describe('R4-swim D3: a preview started inside an i-frame is the drive', () => {
 
     it('a preview OUTSIDE an i-frame carries no damage key — the 12c closure, unchanged', () => {
         const tape = loadTape('u11-facing-knockback');
-        const run = createRunForStaging(stagingFromTape(tape), atlasLevelSource());
+        const run = createRunForStaging(stagingFromTape(tape), atlasLevelSource(), { capabilities: P4G_CAPABILITIES });
         for (let t = 0; t < 5; t += 1) run.advance(heldKeysAt(tape, t));
         const next = run.previewStepper()(run.state, new Set(['down']));
         expect(Object.getOwnPropertySymbols(next)).toEqual([]);

@@ -25,7 +25,8 @@ import {
 } from './activators.js';
 import { buildLevelWorld, rectsOverlap } from './levelWorld.js';
 import { atlasLevelSource } from './levelSource.js';
-import { runTape } from './tapeRunner.js';
+import { createRunForStaging, runTape, stagingFromTape } from './tapeRunner.js';
+import { heldKeysAt } from './tapeFormat.js';
 import { loadTape } from './fixtures/index.js';
 import { cutTape } from './fidelityL25ApItem.js';
 import {
@@ -35,7 +36,7 @@ import {
 const KEY = 'chestCoverFencepost';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const EVIDENCE = 'CC/docs/cloud-reports/seedling-fidelity-chestcover-evidence';
+const EVIDENCE = 'frontend/modules/seedlingDemo/fixtures/chestcover-evidence';
 const VANILLA = atlasLevelSource();
 const STAGED = (n) => coverButtonRecord(VANILLA(n));
 /** The base's last four OFF keys (wave 55 to 59), for the composition row. */
@@ -58,16 +59,42 @@ const effects = (r) => ({
 const tapeResult = (name, over) => withContactFidelity(over, () => JSON.stringify(runTape(loadTape(name), { levelSource: VANILLA })));
 
 describe('CHESTCOVER — the key', () => {
-    it('ships OFF, appended last, with a worker env name', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+    it('ships ON (flipped 2026-11-27), with a worker env name; later keys appended after it', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         // ⛓ wave 62 (PRESSERLOOP) appended `presserRecursionHang` after it.
         expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_CHEST_COVER_FENCEPOST');
     });
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_CHEST_COVER_FENCEPOST)(
-        'is OFF in this process', () => {
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+        'is ON in this process', () => {
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
         });
+});
+
+describe('CHESTCOVER — `state.openBefore` is bookkeeping: it never reaches a save or the `persist` part', () => {
+    // ⛓ the PPF+CCF flip (2026-11-27): ON, `stepActivators` writes `state.openBefore` every step, and the run-state
+    // `visit` part hashes it (jsRuntimeTape's NO_TAPE_CHAIN re-pin). js-23's co-sign condition: show it never reaches a
+    // persisted save or the `persist` part. Over a committed chest tape that ON does not move, every tick's `persist`
+    // part and `saveState` are equal ON and OFF, while `visit` differs (so the row has teeth).
+    const perTick = (over) => withContactFidelity(over, () => {
+        const tape = loadTape('prox-l38-chest');
+        const run = createRunForStaging(stagingFromTape(tape), VANILLA, { scratchPersistence: true });
+        const ticks = [];
+        for (let t = 0; t < tape.tick_count; t++) {
+            run.advance(heldKeysAt(tape, t));
+            const { parts } = run.stateDigest({ parts: true });
+            ticks.push({ persist: parts.persist, visit: parts.visit, save: JSON.stringify(run.saveState) });
+        }
+        return ticks;
+    });
+    it('ON and OFF agree on `persist` and `saveState` at every tick; `visit` is where they differ', () => {
+        const off = perTick({ [KEY]: false });
+        const on = perTick({ [KEY]: true });
+        expect(on.length).toBe(off.length);
+        expect(on.map((r) => r.persist)).toEqual(off.map((r) => r.persist));
+        expect(on.map((r) => r.save)).toEqual(off.map((r) => r.save));
+        expect(on.some((r, i) => r.visit !== off[i].visit)).toBe(true);
+    });
 });
 
 describe('CHESTCOVER — the snapshot (`stepActivators` → `openActivatorIdsBeforeStep`)', () => {

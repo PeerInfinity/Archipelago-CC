@@ -1,3 +1,9 @@
+**This file is the agents' manual.** It is the instruction file for the Claude Code sessions that develop this
+repository: workflow rules, test commands and the traps they keep hitting. It is written for those sessions, not as
+project documentation. For people, start with the [README](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[glossary](docs/GLOSSARY.md). Paths outside the repository (the maintainer's machine) are listed in CONTRIBUTING.md
+§ *Paths outside this repository*.
+
 # Quick Reference
 
 ## Prerequisites
@@ -42,23 +48,20 @@ source .venv/bin/activate
     until ! pgrep -f "[b]ench.mjs" && ! pgrep -f "checkout -q HEAD"; do sleep 10; done
     ```
     Checking "did I bracket it?" is not enough; the check is "did I bracket **all of them**?"
-  - **⛔ `pkill`/`killall` ARE REFUSED OUTRIGHT — bracketing is not the answer any more.** A `PreToolUse(Bash)` hook (`~/.claude/hooks/block-pattern-kill.sh`) denies every pattern kill, every `xargs … kill`, and any `kill` fed from a `ps`/`pgrep` harvest — brackets included, because a bracketed pattern still matches by pattern. It exists because pattern kills SIGTERMed live Claude sessions twice (seven sessions on 2026-08-11; a live session at rc=143 plus batches of siblings inside 30 ms on 2026-08-16).
+  - **⛔ `pkill`/`killall` ARE REFUSED OUTRIGHT — bracketing is not the answer any more.** A `PreToolUse(Bash)` hook on the maintainer's machine (path: CONTRIBUTING.md § *Paths outside this repository*) denies every pattern kill, every `xargs … kill`, and any `kill` fed from a `ps`/`pgrep` harvest — brackets included, because a bracketed pattern still matches by pattern. It exists because pattern kills SIGTERMed live Claude sessions twice (seven sessions on 2026-08-11; a live session at rc=143 plus batches of siblings inside 30 ms on 2026-08-16).
     **Kill by a PID you can point at instead:**
     ```bash
     p=$(ss -ltnp | grep ":8000" | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2)
     kill "$p"                      # a literal PID: allowed, and it cannot hit a sibling
     ```
     ⛑ The old advice here was *"bracket it, and restart in two commands because a restart one-liner kills itself"* — measured then and true then (plain form → exit **144**, the rest of the line never running). It is now moot: the pattern form does not run at all, and the PID form has no wrapper to SIGTERM, so a restart one-liner is fine again. **What survives is the `pgrep` half above** — that is a miscount, not a kill, and it is still live.
-    If you genuinely have no PID to point at, append `# PATTERN-KILL-OK` to override the guard; if it fired on the word as *text* (an `echo`, a `grep`, a comment, a heredoc) that is a bug in the guard — its regression net is `~/.claude/hooks/test-block-pattern-kill.py`.
+    If you genuinely have no PID to point at, append `# PATTERN-KILL-OK` to override the guard; if it fired on the word as *text* (an `echo`, a `grep`, a comment, a heredoc) that is a bug in the guard — its regression net is the hook's test file (path: CONTRIBUTING.md § *Paths outside this repository*).
   - For a listing, `ps -eo pid,cmd | grep -v eval` and read the output rather than counting it.
 - **Killing a wrapper does NOT kill its children.** `kill <wrapper-pid>` leaves the `sleep`/`node`/`npx` it spawned running (exit **143/144** = the wrapper died, not the job). After any kill: **list** the strays — `pgrep -af "^sleep"`, or `ps -eo pid,ppid,cmd | awk '$2==<wrapper-pid>'` — then **read the PIDs off that output and `kill <pid> <pid>`**. Both listings pass the guard, and so does the whole thing on one line (`pgrep -af "^sleep"; kill 111 222` — measured). ⛔ **Do NOT discharge the "and kill those too" step by piping the listing into `xargs kill` or wrapping it in `$(…)`** — `kill $(pgrep …)`, `pgrep … | xargs kill` and `for p in $(pgrep …); do kill $p; done` are all denied by the guard above, and they are the whole reason it exists: the match set is whatever happened to contain the string, siblings included.
 - **In `rm`/`rmdir`, guard every variable (`"${S:?}"/"${p:?}"`) or use a literal path:** an unguarded variable path stops the session on a permission prompt (Claude Code's built-in check, not a classifier; ⚖ Robert 2026-11-09).
 
-- **⛔ `grep` SILENTLY SKIPS NUL-BEARING FILES — use `grep -a` (NOT `LC_ALL=C`).** **Four** tracked sources carry stray NUL bytes (measured 2026-09-15 at `a2468a0c03` over every tracked `.js/.mjs/.cjs/.py/.html/.ts/.json/.md/.yaml/.yml`, submodules excluded): `frontend/modules/regionMarkingTool/regionMarkingToolUI.js` (3), `frontend/modules/procgenPipeline/regionAtlasAnalyzer.js` (2), `scripts/procgen/check-procgen-docs.mjs` (2), `scripts/procgen/probe-seedling-killlock-span1.mjs` (2). The list MOVES (the 2026-09-04 list named `procgenPipelineUI.js`, which has none now, and missed both `scripts/` files), so re-measure rather than trust it:
-  ```bash
-  git ls-files -z | python3 -c "import sys,os; [print(p, n) for p in sys.stdin.read().split('\0') if p.endswith(('.js','.mjs','.cjs','.py','.html','.ts','.json','.md','.yaml','.yml')) and os.path.isfile(p) and not os.path.islink(p) and (n := open(p,'rb').read().count(b'\0'))]"
-  ```
-  grep classifies those files as binary and suppresses its output: the match is there, you get no output, no error, and **exit 1** — a silent false negative that reads exactly like "not found". Measured 2026-09-15 on `frontend/modules/regionMarkingTool/regionMarkingToolUI.js`, searching a string that IS present on line 59:
+- **⛔ `grep` SILENTLY SKIPS NUL-BEARING FILES — use `grep -a` (NOT `LC_ALL=C`).** The outer repo's TRACKED text is now NUL-free and guarded: slice `n-ap1-nul-strip` (2026-11-29) replaced the nine stray NULs in four sources (each a string-literal separator) with the `'\0'` escape, and `scripts/test/noNulBytesInTrackedText.test.js` (default vitest tier, nothing allow-listed) fails naming any tracked `.js/.mjs/.cjs/.py/.html/.ts/.json/.md/.yaml/.yml/.css/.sh/.txt` file that gains one. **`grep -a` / `rg -a` stays the rule for everything else**: submodule contents, untracked files, CI artifacts and downloads are outside that guard and can still carry NULs.
+  grep classifies those files as binary and suppresses its output: the match is there, you get no output, no error, and **exit 1** — a silent false negative that reads exactly like "not found". Measured 2026-09-15 on `frontend/modules/regionMarkingTool/regionMarkingToolUI.js` (then NUL-bearing; since the strip it no longer reproduces there, but the behaviour is the same on any NUL-bearing file), searching a string that IS present on line 59:
   ```bash
   grep -c "export class" frontend/modules/regionMarkingTool/regionMarkingToolUI.js           # no output, exit 1
   LC_ALL=C grep -c "export class" frontend/modules/regionMarkingTool/regionMarkingToolUI.js  # no output, exit 1  ⛔ does NOT help
@@ -68,7 +71,7 @@ source .venv/bin/activate
   ```
   ⚠ **`LC_ALL=C` is a folk remedy that does not work** — it was the advice in `CC/docs/cleanup-backlog.md` until 2026-09-04, and it was measured failing. The cause is NUL bytes, not emoji or multibyte UTF-8 (that same file has 1,375 non-ASCII bytes, which are harmless on their own). ⚠ **`rg` over a DIRECTORY skips the file too** (naming the file explicitly does match) — and its exit stays 0 when other files matched, so the omission hides inside a green result. **Use `grep -a` or `rg -a`.** A sweep that reports "zero hits" (or a count) over these trees without `-a` has not measured anything.
 
-- **Submodule paths**: there are TEN git submodules (authoritative list: `.gitmodules`): `frontend/modules/shared/`, `frontend/modules/textAdventureEngine/`, `frontend/modules/journey-to-ascension/`, `frontend/modules/omsi-loops/`, `frontend/modules/cavernous-ii/`, `frontend/modules/mystery-clue-game/` (the mystery clue game, `PeerInfinity/mystery-clue-game`, branch `main`, framed by the Mystery Game panel — `mysteryArchipelago/mysteryPin.test.js` holds its `cases/custom-house-fire/rules.json` equal to the committed mystery world's `slot_data.mystery`, so moving it past a case-version change is a world rebuild, not a pointer bump), `frontend/modules/bulletml-dodge/` (Noiz2sa, `PeerInfinity/bulletml-dodge`, for the `noiz2sa` substrate), `frontend/modules/flashPanel/wasm/` (the SWFRecomp Seedling builds, `PeerInfinity/seedling-wasm`), `frontend/modules/swfRecompilerPanel/browser/` (SWFRecomp-CC's built in-browser recompiler page, `PeerInfinity/swfrecomp-browser`, latest release only, ~5 MB — driven by the SWF Recompiler panel; `check-seedling-source-pin.mjs` row (iv) holds its `release.json` `source.commit` equal to the default build's `source.recompiler`, so moving it is a re-release or a re-pin, not a pointer bump) and `vendor/seedling/` (the Seedling AS3 source, `PeerInfinity/Seedling`, pinned at the default build's source commit — `check-seedling-source-pin.mjs` holds the two together; a pin move there is a rebuild question, not a pointer bump). Edits to files under these paths land in the *submodule*, not the outer repo — the outer `git status` only flags them as "modified content." To verify which side a change lives on, run `git -C <path> status`. To land such a change: commit inside the submodule (using the outer repo's git identity), then bump the submodule pointer in a separate outer-repo commit.
+- **Submodule paths**: there are TEN git submodules (authoritative list: `.gitmodules`): `frontend/modules/shared/`, `frontend/modules/textAdventureEngine/`, `frontend/modules/journey-to-ascension/`, `frontend/modules/omsi-loops/`, `frontend/modules/cavernous-ii/`, `frontend/modules/mystery-clue-game/` (the mystery clue game, `PeerInfinity/mystery-clue-game`, branch `main`, framed by the Mystery Game panel — `mysteryArchipelago/mysteryPin.test.js` holds its `cases/custom-house-fire/rules.json` equal to the committed mystery world's `slot_data.mystery`, so moving it past a case-version change is a world rebuild, not a pointer bump), `frontend/modules/bulletml-dodge/` (Noiz2sa, `PeerInfinity/bulletml-dodge`, for the `noiz2sa` substrate), `frontend/modules/flashPanel/wasm/` (the SWFRecomp Seedling builds, `PeerInfinity/seedling-wasm`), `frontend/modules/swfRecompilerPanel/browser/` (SWFRecomp-CC's built in-browser recompiler page, `PeerInfinity/swfrecomp-browser`, latest release only, ~5 MB — driven by the SWF Recompiler panel; `check-seedling-source-pin.mjs` row (iv) holds only that its `release.json` `source.commit` names the full SWFRecomp-CC commit the release was built from; it need NOT equal the wasm builds' `source.recompiler`, which each build names in `builds.json` (row (iv-r)) — ⚖ Robert 2026-11-30, slice pin-row-iv-relax: so moving it to another stamped release is a pointer bump, and moving the wasm build forces no re-release) and `vendor/seedling/` (the Seedling AS3 source, `PeerInfinity/Seedling`, pinned at the default build's source commit — `check-seedling-source-pin.mjs` holds the two together; a pin move there is a rebuild question, not a pointer bump). Edits to files under these paths land in the *submodule*, not the outer repo — the outer `git status` only flags them as "modified content." To verify which side a change lives on, run `git -C <path> status`. To land such a change: commit inside the submodule (using the outer repo's git identity), then bump the submodule pointer in a separate outer-repo commit.
 
 ---
 
@@ -208,10 +211,12 @@ npm test -- --mode=test-substrates --batch=seedling-js   # the Seedling JS runti
 npm test -- --mode=test-substrates --batch=seedling-js-solver  # the Seedling JS solver rows (split from seedling-js)
 npm test -- --mode=test-substrates --batch=seedling-wasm # the Seedling wasm (and Flash) runtime rows (WebGPU)
 npm test -- --mode=test-substrates --batch=playback-bot  # the Playback Bot rows (generated worlds played to the end, Loop mode too)
+npm test -- --mode=test-substrates --batch=incremental   # the omsi, JtA and mana-depletion-flag rows (split from fast; bundled on push too)
 npm test -- --mode=test-substrates --batch=apworld       # the apworld editor rows only (on push only when its pushPaths hit)
 npm test -- --mode=test-substrates --batch=bot-walks     # MANUAL: the real-time bot legs only
 npm test -- --mode=test-substrates --batch=noiz2sa       # MANUAL: the noiz2sa substrate rows
-npm test -- --mode=test-substrates --batch=cloudberry    # MANUAL: the Cloudberry rows + its tutorial walks (needs frontend/external/cloudberry/ — scripts/setup/fetch-cloudberry-site.mjs; on push via cloudberry-e2e.yml)
+npm test -- --mode=test-substrates --batch=cloudberry --cloudberry-zip=<your build ZIP>    # MANUAL, LOCAL ONLY: the Cloudberry rows, playing YOUR build (the fork's scripts/build_wasm_zip.sh); refused by name without the flag; no CI job runs it
+npm test -- --mode=test-substrates --batch=cloudberry-walks --cloudberry-zip=<your build ZIP>    # MANUAL, LOCAL ONLY: the two Cloudberry tutorial walks, same build, same refusal
 npm test -- --mode=test-substrates --batch=tutorials     # MANUAL: the Tutorial panel rows + one walk row per tutorial (but procgen's, the tracker's and Seedling's)
 npm test -- --mode=test-substrates --batch=tutorials-procgen  # MANUAL: the procgen tutorials' walk rows
 npm test -- --mode=test-substrates --batch=tutorials-procgen-loops  # MANUAL: the procgen loop-mode tutorials' walk rows (WebGPU)
@@ -219,6 +224,7 @@ npm test -- --mode=test-substrates --batch=tutorials-tracker  # MANUAL: the trac
 npm test -- --mode=test-substrates --batch=tutorials-seedling  # MANUAL: the Seedling tutorials' walk rows (WebGPU)
 npm test -- --mode=test-substrates --batch=tutorials-seedling-whole-game  # MANUAL: the Seedling whole-game tutorial's walk row alone (WebGPU)
 npm test -- --mode=test-substrates --batch=feature-checks  # MANUAL: the feature checks' walk rows (Tutorial panel walks that test a feature, not tutorials)
+npm test -- --mode=test-substrates --batch=seedling-wasm-solve-ahead  # MANUAL: the two wasm solve-ahead rows (WebGPU; the nightly runs them)
 ```
 ⛔ **No roster counts or durations are quoted here on purpose** — they go stale
 silently and then get trusted. To derive today's numbers, read
@@ -254,6 +260,17 @@ convention, bulk harvests and exploratory sweeps are dispatched 20:00–21:30 Pa
 2026-11-21: the laptop is in standby from ~21:30, so a later dispatch never goes out; the runs go on overnight in CI).
 Exempt: anything a landing train dispatches; gate runs at a slice tip (`train_only`,
 `full_matrix`, TT); a re-measure that a queued packet is waiting on.
+
+**Multiclient (⚖ Robert 2026-12-02, "On push + nightly").** The multiclient spec
+(`test_json/e2e/multiclient.spec.js`: a real MultiServer, two pages on one slot; client 2
+must receive every check client 1 sends) runs in two places. (1) **Gate:** `test-templates.yml`
+job `multiclient-adventure`, Adventure seed 1 off the committed preset, on that workflow's
+triggers (so a TT dispatch at a slice tip runs it). (2) **Signal:** `test-multiclient-nightly.yml`
+(cron `23 11 * * *`), the full `test-all-templates.py --multiclient --test-only` sweep at `main` (the
+committed presets) in 4 shards, with a per-game job summary and a `multiclient-nightly-summary` artifact. It pushes
+nothing and is never landing evidence. ⛔ `test-all-sequential.yml`'s multiclient leg
+tests `origin/main` (it force-syncs `test-results-original`), never the dispatched branch.
+Detail: `.github/workflows/README.md` § *Multiclient*.
 
 **Budget headroom.** After each CI batch, `node scripts/test/check-batch-headroom.js
 --mode=test-substrates --batch=<b>` grades the newest results file of that batch:

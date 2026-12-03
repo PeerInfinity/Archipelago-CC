@@ -1,0 +1,231 @@
+name: Multiclient — nightly full sweep
+
+# ⛓ ONE NIGHTLY RUN OF THE FULL MULTICLIENT SWEEP, AT main.
+#
+# ⚖ Robert 2026-12-02 (slice sdc-multiclient-guard, "On push + nightly"): "A
+# nightly run of the full multiclient sweep on main that pushes nothing, as a
+# drift signal like the existing nightly manual-batch run." Every template
+# test-all-templates.py takes by default (its `main` exclude list) is played at
+# seed 1 by two pages on one slot against a real MultiServer: client 1 checks
+# every location, client 2 must receive each from the server. Its on-push half
+# is test-templates.yml's `multiclient-adventure` job (Adventure seed 1 alone).
+#
+# `--test-only`: it plays the COMMITTED presets (rules + .archipelago), so it
+# measures the client and the server against what main ships, not Generate.py
+# (generation drift is the spoiler tests' to catch). A game whose preset has
+# no committed .archipelago cannot be served; the summary lists it as SKIP,
+# not red (one in the roster on 2026-12-02: celeste_open_world).
+# `--exclude-pattern WorldGen`: the *_worldgen templates are generated copies of
+# original worlds that drive the same client path, and they are their own
+# roster in test-all-sequential.yml (template_type=worldgen); this is the
+# `original` roster, the one the committed scripts/output/multiclient/ results
+# grade.
+#
+# It is a SIGNAL only — NEVER landing evidence for any SHA, main's own next head
+# included (.github/workflows/README.md § Multiclient). A red is read by the
+# planners in the morning off this run's summary and its
+# `multiclient-nightly-summary` artifact; nothing is posted outside CI (the repo
+# is public).
+#
+# ⛔ Writes NO branch. test-all-sequential.yml's multiclient leg force-syncs and
+# pushes `test-results-original`; this file does not touch it, or any ref:
+# `contents: read`, and every result stays in the runner and its artifacts.
+#
+# Sharded like test-all-sequential.yml's leg (--every-nth / --skip-first), 4
+# ways. Measured 2026-12-02 (run 46806699787, 76 games): each shard job took
+# 6.7–7.6 min wall-clock (327–363 s of it in the multiclient tests; slowest
+# game 71 s), so the 60 min cap leaves ~8× headroom.
+
+on:
+  schedule:
+    # 11:23 UTC = 03:23 PST (winter, UTC−8); 04:23 PDT in summer. Deep in the
+    # night like test-substrates-nightly.yml (after the 20:00–21:30 Pacific B1
+    # dispatch window, before the day's push gates), 46 min after its 10:37 so
+    # the two do not start together. Not shifted for DST.
+    # Odd minute: GitHub delays crons most at :00.
+    - cron: '23 11 * * *'
+  # The same run on demand. A dispatch runs at the ref it is dispatched on
+  # (`gh workflow run` defaults to main); only a run at main is the nightly.
+  workflow_dispatch:
+
+# Its own group: a second nightly waits behind the first, never stacks on it.
+concurrency:
+  group: test-multiclient-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Multiclient sweep — shard ${{ matrix.split_num }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # ⛔ The summary job's --shards must equal this list's length.
+        split_num: [1, 2, 3, 4]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v6.2.0
+        with:
+          python-version: '~3.12.7'
+          check-latest: true
+
+      - name: Cache Python virtual environment
+        uses: actions/cache@v6.1.0
+        id: cache-venv
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-py3.12-${{ hashFiles('requirements.txt') }}
+
+      - name: Create virtual environment and install dependencies
+        if: steps.cache-venv.outputs.cache-hit != 'true'
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # The root-pin constraint is test-templates.yml's (see its comment there).
+      - name: Run ModuleUpdate
+        run: |
+          source .venv/bin/activate
+          grep -E '^[A-Za-z0-9_.-]+==[^ #]+' requirements.txt | sed 's/[[:space:]]*#.*//' > "$RUNNER_TEMP/root-pins.txt"
+          echo "PIP_CONSTRAINT=$RUNNER_TEMP/root-pins.txt" >> "$GITHUB_ENV"
+          PIP_CONSTRAINT="$RUNNER_TEMP/root-pins.txt" python ModuleUpdate.py --yes
+
+      - name: Generate template files
+        run: |
+          source .venv/bin/activate
+          python -c "from Options import generate_yaml_templates; generate_yaml_templates('Players/Templates')"
+
+      - name: Configure host settings
+        run: |
+          source .venv/bin/activate
+          python Launcher.py --update_settings
+          python scripts/setup/update_host_settings.py minimal-spoilers
+
+      - name: Cache Node.js dependencies
+        uses: actions/cache@v6.1.0
+        id: cache-node
+        with:
+          path: node_modules
+          key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Node.js dependencies
+        if: steps.cache-node.outputs.cache-hit != 'true'
+        run: npm install
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        id: cache-playwright
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install chromium
+
+      - name: Start HTTP server
+        run: |
+          python -m http.server 8000 &
+          sleep 2
+
+      # Its exit code is not the verdict (a game's red is in the results file);
+      # the summary job grades the file. -p (post-processing) is off: it rewrites
+      # tracked docs, which nothing here would keep. The template files are
+      # still generated above: test-all-templates.py walks Players/Templates.
+      - name: Multiclient sweep (shard ${{ matrix.split_num }}/4)
+        env:
+          PYTHONUNBUFFERED: "1"
+          SPLIT: ${{ matrix.split_num }}
+        run: |
+          source .venv/bin/activate
+          python scripts/test/test-all-templates.py \
+            --multiclient \
+            --test-only \
+            --exclude-pattern WorldGen \
+            --every-nth 4 \
+            --skip-first $(( SPLIT - 1 )) \
+            --output-file "scripts/output/multiclient/test-results-split-$SPLIT.json" \
+            --no-backup
+
+      - name: Upload shard results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: multiclient-split-${{ matrix.split_num }}
+          path: scripts/output/multiclient/test-results-split-${{ matrix.split_num }}.json
+          retention-days: 30
+
+      # Each game's own client output (client1-timer-send-*.json, client2-timer-receive-*.json: conditions, logs, and
+      # a stall's named missing locations), so a red is diagnosable from the run (sdc-multiclient-osrs). Its name
+      # must NOT match the summary's `multiclient-split-*` download pattern.
+      - name: Upload shard client output
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: multiclient-output-split-${{ matrix.split_num }}
+          path: test_results/multiclient/
+          if-no-files-found: warn
+          retention-days: 30
+
+  summary:
+    name: Nightly summary
+    needs: sweep
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The presets decide SKIP vs FAIL (is the .archipelago committed?).
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6.4.0
+        with:
+          node-version: '22'
+
+      - name: Download the shard results
+        uses: actions/download-artifact@v8.0.1
+        with:
+          pattern: multiclient-split-*
+          path: nightly-artifacts
+
+      - name: Summarize
+        id: summary
+        env:
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref_name }}
+        run: |
+          set +e
+          node scripts/test/multiclient-sweep-summary.js --artifacts=nightly-artifacts --shards=4 \
+            --root=. --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" \
+            --out=multiclient-nightly-summary.json --md="$GITHUB_STEP_SUMMARY"
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Upload multiclient-nightly-summary.json
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: multiclient-nightly-summary
+          path: multiclient-nightly-summary.json
+          retention-days: 30
+
+      # Last, so the artifact is up before the run reads red.
+      - name: Red if any game (not a SKIP) or shard is red
+        if: ${{ steps.summary.outputs.rc != '0' }}
+        run: |
+          echo "::error::multiclient nightly RED — see the job summary / multiclient-nightly-summary.json"
+          exit 1

@@ -52,6 +52,7 @@ export const TEST_CASE_FILES = [
   './testCases/flashSubstrateTests.js',
   './testCases/cloudberrySubstrateTests.js',
   './testCases/cloudberryLoopModeTests.js',
+  './testCases/cloudberryBuildTests.js',
   './testCases/noiz2saSubstrateTests.js',
   './testCases/jtaSubstrateWrapperTests.js',
   './testCases/omsiSubstrateWrapperTests.js',
@@ -70,6 +71,7 @@ export const TEST_CASE_FILES = [
   './testCases/seedlingJsRuntimeTests.js',
   './testCases/taswBlockModeTests.js',
   './testCases/actionNodesTests.js',
+  './testCases/actionNodesMysteryTests.js',
   './testCases/apworldEditorTests.js',
   './testCases/substrateRegistryPanelTests.js',
   './testCases/procgenPipelineTests.js',
@@ -79,11 +81,27 @@ export const TEST_CASE_FILES = [
   './testCases/storagePanelTests.js',
   './testCases/ruleConverterTests.js',
   './testCases/mysteryBridgeTests.js',
+  './testCases/mysteryPlaybackBotTests.js',
   './testCases/documentLibraryTests.js',
   // ⛓ lab-apworld-door-map: LAST on purpose. Its play rows leave a Flash game running (the held set), and a row
   // registered after them inherited that panel (CI 44950948937: seedling-js-runtime-generated-room). Last in the list
   // = last in every batch it shares, so it cannot change the state an existing row starts from.
   './testCases/labApworldDoorTests.js',
+  // ⛓ document library B5: after the door rows, LAST for the same reason (its rows start games, and close them, J4).
+  './testCases/labLibraryPlayTests.js',
+  // ⛓ document library B6: the Lab sets list row, after B5's, LAST for the same reason (it starts a game and closes it, J4).
+  './testCases/labSetsListTests.js',
+  // ⛓ SC (the self-contained lab set): one lab rules.json alone plays, after B6's for the same reason (it starts a game and closes it, J4),
+  //   and BEFORE the playthrough routes row, which stays LAST (it leaves a JS page on the vanilla map).
+  './testCases/labSelfContainedTests.js',
+  // ⛓ lab-editor-fold-documents: the Editor opens a lab rules.json folded (no game started), before the routes row.
+  './testCases/labEditorFoldTests.js',
+  // document library B4: the maze lab's writer, through the app's Lab sets list (after the lab door-set rows)
+  './testCases/labMazeLibraryTests.js',
+  // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.
+  './testCases/labEditPlayItTests.js',
+  // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
+  './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',
 ];
 

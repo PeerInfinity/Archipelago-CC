@@ -16,7 +16,10 @@
 //
 // Each row SETS its own state (⚖): both host caches cleared first and after, the runtime setting restored, the world
 // loaded before reloaded. ⛔ No preset-derived hard pins: every count is derived from the handed rules at run time.
-import { registerTest } from '../testRegistry.js';
+import { registerTest as registerRow } from '../testRegistry.js';
+import { isolatesJsSaves } from '../jsSaveIsolation.js';
+// ⛓ RE3 (i) — these rows boot the wasm (and JS) Seedling: each starts with no per-room save and leaves none behind.
+const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import panelManager from '../../../app/core/panelManager.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -28,6 +31,7 @@ import { seedlingMountKey } from '../../flashPanel/seedlingMountKey.js';
 import { writeBundle } from '../../presets/documentBundle.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
 import { levelSetCache } from '../../procgenCore/levelSetCache.js';
+import { referenceOnlyRules } from '../../procgenCore/levelSetReference.testkit.js';
 import { LAB_EVENTS } from '../../procgenCore/labProtocol.js';
 import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
 
@@ -36,7 +40,7 @@ const RUNTIME_KEY = 'moduleSettings.flashPanel.runtime';
 const SOURCE = 'the Seedling watch page (SET arm)';
 const REGION_MAP = 'regionMapPanel';
 /** ⛓ The S4 row's own marker: room 10 of the vanilla 116 gains one tree, so "the delivered rooms are the held set's" is visible. */
-const HELD_TREE = Object.freeze({ type: 'tree', x: 16, y: 80 });
+export const HELD_TREE = Object.freeze({ type: 'tree', x: 16, y: 80 });
 
 const appUrl = (rel) => new URL(rel, document.baseURI).href;
 const fetchJson = async (rel) => {
@@ -44,7 +48,7 @@ const fetchJson = async (rel) => {
   if (!res.ok) throw new Error(`${rel}: HTTP ${res.status}`);
   return res.json();
 };
-const hasHeldTree = (record) => (record?.entities ?? [])
+export const hasHeldTree = (record) => (record?.entities ?? [])
   .some((e) => e.type === HELD_TREE.type && e.x === HELD_TREE.x && e.y === HELD_TREE.y);
 const rawRules = () => getLastRawJsonData()?.rawJsonData ?? null;
 const regionMap = () => getPanelInstances()[0] ?? null;
@@ -57,7 +61,7 @@ const clearCaches = () => { atlasCache.clear(); levelSetCache.clear(); };
  * otherwise the vanilla 116 + the vanilla overlay (the Region Map row — the bundle door's `region-map-watch-set-bundle`).
  * ⛔ Pipeline modules are imported dynamically: a static import here would put them in the bundle's boot.
  */
-async function buildWatchSet({ withTree = false } = {}) {
+export async function buildWatchSet({ withTree = false } = {}) {
   const [{ tileTypeForPlacement, SEEDLING_TILE_SIZE }, { compileRegionAtlas }, { stampAtlasIdentity, validateRegionAtlas },
     { parseOelLevel }, SA, { editorVanillaSet, reportOf }, ID, { emptyOverlay }] = await Promise.all([
     import(appUrl('./modules/flashPanel/seedlingSemantics.js')),
@@ -91,7 +95,7 @@ async function buildWatchSet({ withTree = false } = {}) {
  * Seedling lab panel (the same handler a frame's postMessage reaches), then the APWorld Editor's own Apply. Resolves
  * true once the app's rules ARE the handed ones (the stateManager's rulesLoaded for this load).
  */
-async function handOverAndApply(tc, rules, atlases, levelSets) {
+export async function handOverAndApply(tc, rules, atlases, levelSets) {
   const lab = labPanelInstances().find((p) => p.substrate === 'seedling') ?? null;
   tc.reportCondition('the Seedling lab panel is mounted in the app (the host half of door A)', !!lab);
   if (!lab) return false;
@@ -124,7 +128,7 @@ async function handOverAndApply(tc, rules, atlases, levelSets) {
 }
 
 /** The Region Map, opened if it is not, rebuilt on the app's CURRENT rules. Returns `{opened, stats}` or null. */
-async function regionMapStats(tc) {
+export async function regionMapStats(tc) {
   const opened = getPanelInstances().length === 0;
   if (opened) await panelManager.createPanelForComponent(REGION_MAP, 'Region Map', 2);
   tc.eventBus.publish('ui:activatePanel', { panelId: REGION_MAP }, 'tests');
@@ -149,12 +153,12 @@ async function regionMapStats(tc) {
   };
 }
 
-async function closeRegionMap(tc, opened) {
+export async function closeRegionMap(tc, opened) {
   if (!opened) return;
   try { await panelManager.destroyPanelByComponentType(REGION_MAP); } catch (e) { tc.log(`close Region Map: ${e.message}`); }
 }
 
-async function restoreWorld(tc, ctx, before) {
+export async function restoreWorld(tc, ctx, before) {
   if (typeof before === 'string' && before.startsWith('./presets/') && ctx.rulesSource() !== before) {
     try { await ctx.loadRulesPath(before); } catch (e) { tc.log(`could not reload ${before}: ${e.message}`); }
   }
@@ -179,8 +183,13 @@ export async function testRegionMapLabApworldDoorSeedlingSet(tc) {
     tc.reportCondition(`the page's door atlas is the one its rules name (${id})`, built.atlas.atlas_id === id);
     const want = Object.values(built.rules.regions['1']).reduce((n, r) => n + (r.locations?.length ?? 0), 0);
 
+    // ⛓ SC2: since SC1 the lab's rules carry the atlas themselves (`atlas_document`), and since SC2 the Region Map
+    // reads that copy on a cache miss. This row's claim is about what the DOOR files, so both legs hand over the
+    // REFERENCE-ONLY rules (an old file; `referenceOnlyRules`): the atlas reaches the map only through the door.
+    const refRules = referenceOnlyRules(built.rules);
+
     // ── the control: no atlas over the door (today's payload) ──
-    if (!await handOverAndApply(tc, built.rules, [])) return tc.getOverallResult();
+    if (!await handOverAndApply(tc, refRules, [])) return tc.getOverallResult();
     tc.reportCondition('with no atlas handed over, the host cache holds none', !atlasCache.has(id));
     const off = await regionMapStats(tc);
     opened = off.opened;
@@ -190,7 +199,7 @@ export async function testRegionMapLabApworldDoorSeedlingSet(tc) {
       off.stats.sized === 0);
 
     // ── the slice: the atlas over the door ──
-    if (!await handOverAndApply(tc, built.rules, [built.atlas])) return tc.getOverallResult();
+    if (!await handOverAndApply(tc, refRules, [built.atlas])) return tc.getOverallResult();
     tc.reportCondition(`the lab panel filed the door's atlas in the host cache under ${id}`, atlasCache.get(id) === built.atlas);
     const on = await regionMapStats(tc);
     const s = on.stats;
@@ -217,7 +226,7 @@ export async function testRegionMapLabApworldDoorSeedlingSet(tc) {
  * Raise the Flash panel, OPENING it when no instance is mounted (an earlier door row closes the one it used, J4; a
  * panel built now reads the rules already loaded). Returns whether one is mounted.
  */
-async function raiseFlashPanel(tc) {
+export async function raiseFlashPanel(tc) {
   if (!getActivePanelInstance()) {
     try { await panelManager.createPanelForComponent('flashPanel', 'Flash Panel', 2); } catch (e) { tc.log(`open Flash panel: ${e.message}`, 'error'); }
   }
@@ -228,7 +237,7 @@ async function raiseFlashPanel(tc) {
 }
 
 /** Raise the Flash panel and wait for THIS load's answer: G's refusal box (a new one) or an AP load. */
-async function flashOutcome(tc, runtime, stale, ms = runtime === 'wasm' ? 120000 : 40000) {
+export async function flashOutcome(tc, runtime, stale, ms = runtime === 'wasm' ? 120000 : 40000) {
   await raiseFlashPanel(tc);
   return tc.pollForValue(() => {
     const panel = getActivePanelInstance();
@@ -241,13 +250,13 @@ async function flashOutcome(tc, runtime, stale, ms = runtime === 'wasm' ? 120000
   }, `[${runtime}] the Flash panel answered this load`, ms, 200);
 }
 
-const staleFlash = () => ({
+export const staleFlash = () => ({
   box: document.querySelector('.flash-panel-custom-set-refusal'),
   load: getActivePanelInstance()?._apLoadResult ?? null,
 });
 
 /** A world that is not the door's, so the Flash panel decides on the NEXT door-A load from scratch. */
-async function loadOtherWorld(tc, ctx, before) {
+export async function loadOtherWorld(tc, ctx, before) {
   const other = typeof before === 'string' && before.startsWith('./presets/') && !before.includes('seedling') ? before : null;
   if (other) await ctx.loadRulesPath(other);
   else await ctx.loadPreset('adventure', 1);
@@ -258,7 +267,7 @@ async function loadOtherWorld(tc, ctx, before) {
  * ⛓ (J4) STOP THE GAME AND CLOSE THE FLASH PANEL, then MEASURE that none is left running: no active instance, no
  * adapter, no runtime iframe/embed on any stage. Returns the measurement line.
  */
-async function closeFlashPanel(tc) {
+export async function closeFlashPanel(tc) {
   try { await panelManager.destroyPanelByComponentType('flashPanel'); } catch (e) { tc.log(`close Flash panel: ${e.message}`); }
   await new Promise((r) => setTimeout(r, 250));
   const panel = getActivePanelInstance();
@@ -269,7 +278,7 @@ async function closeFlashPanel(tc) {
 }
 
 /** G's refusal for THIS load, asserted whole on `runtime` (box, status, nothing started). */
-async function assertRefused(tc, runtime, leg, stale) {
+export async function assertRefused(tc, runtime, leg, stale) {
   const out = await flashOutcome(tc, runtime, stale);
   tc.assertEqual(`[${runtime}] [${leg}] the Flash panel REFUSED (G), it did not load`, 'refused', out?.kind ?? null);
   tc.assertEqual(`[${runtime}] [${leg}] the status reads G's message`, CUSTOM_SET_NOT_PLAYABLE,
@@ -298,18 +307,24 @@ const doorASetStartsNoGame = (runtime) => async (tc) => {
   let previous = 'auto';
   try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
   try {
+    // ⛓ SC — the app's CURRENT rules may be an earlier row's lab rules, which now carry their own set: a panel that
+    // reads them late would fill the front this row asserts empty. So the row starts from a world without one.
+    await loadOtherWorld(tc, ctx, before);
     clearCaches();
     await settingsManager.updateSetting(RUNTIME_KEY, runtime, { persist: false });
     const built = await buildWatchSet({ withTree: true });
+    // ⛓ SC — both legs are about rules that carry NO usable set, so door A hands over an OLD rules file (the reference
+    // only): a lab rules.json carries its own set since SC1 and plays (`labSelfContainedTests.js`).
+    const oldFile = referenceOnlyRules(built.rules);
     const id = built.rules.region_atlas['1'].atlas_id;
     const ref = built.rules.region_atlas['1'].level_set;
     tc.reportCondition(`[${runtime}] the handed rules carry the Seedling flash_panel and name a level set`,
-      !!built.rules.flash_panel && !!ref);
+      !!oldFile.flash_panel && !!ref);
     tc.assertEqual(`[${runtime}] the host holds NO level set (the row's own state)`, 0, levelSetCache.size);
 
     // ── (i) no set carried ──
     let stale = staleFlash();
-    let lab = await handOverAndApply(tc, built.rules, [built.atlas]);
+    let lab = await handOverAndApply(tc, oldFile, [built.atlas]);
     if (!lab) return tc.getOverallResult();
     tc.reportCondition(`[${runtime}] [no set] …the door's atlas IS in the host cache (${id})`, atlasCache.has(id));
     tc.assertEqual(`[${runtime}] [no set] the host holds no set, and names the player uncarried`,
@@ -324,7 +339,7 @@ const doorASetStartsNoGame = (runtime) => async (tc) => {
     const tree = tampered.rooms[10].source.record.entities.find((e) => e.type === HELD_TREE.type && e.x === HELD_TREE.x);
     tree.x += 16;
     stale = staleFlash();
-    lab = await handOverAndApply(tc, built.rules, [built.atlas], [tampered]);
+    lab = await handOverAndApply(tc, oldFile, [built.atlas], [tampered]);
     if (!lab) return tc.getOverallResult();
     const handed = lab.lastLevelSetHandover ?? {};
     tc.reportCondition(`[${runtime}] [tampered] the host REFUSED the set by name (${handed.refused?.[0]?.why ?? 'no refusal'})`,
@@ -490,6 +505,11 @@ const doorASetPlays = (runtime) => async (tc) => {
       hasHeldTree(delivered?.rooms?.[10]?.source?.record));
     tc.assertEqual(`[${runtime}] STOP-check: the host serves it only under the hash the rules name`, 'held',
       levelSetCache.get(ref.set_id, ref.content_hash).status);
+    // ⛓ document library B5 (js-23 (3)): door A's carried body has no library version → held in the FRONT only
+    const hold = await tc.pollForValue(() => (panel._levelSetHoldState && panel._levelSetHoldState.library !== 'pending'
+      ? panel._levelSetHoldState : null), `[${runtime}] the game's level-set hold settled`, 10000, 100);
+    tc.assertEqual(`[${runtime}] B5: door A's set is held in the FRONT only (no library version names it)`,
+      'held/front-only', `${hold?.front ?? null}/${hold?.library ?? null}`);
     let ls = null;
     try { ls = JSON.parse(panel.adapter.bot('botLevelSet')); } catch { ls = null; }
     tc.assertEqual(`[${runtime}] the RUNTIME mounted the delivered set (botLevelSet.active, its rooms)`,
@@ -546,7 +566,8 @@ const doorASetPlays = (runtime) => async (tc) => {
 registerTest({
   id: 'region-map-lab-apworld-door-seedling-set',
   name: 'Region Map: a lab set handed over "Open in APWorld Editor" draws its real map',
-  description: 'lab-apworld-door-map: the watch page\'s compile of the vanilla rooms + overlay handed over door A '
+  description: 'lab-apworld-door-map: the watch page\'s compile of the vanilla rooms + overlay (reference-only rules, '
+    + 'so the atlas comes only through the door) handed over door A '
     + '(procgenLab:openInApworldEditor to the Seedling lab panel) and applied in the APWorld Editor; without its atlas '
     + '(the control) no cell is sized, with it the Region Map uses the hook layout, every cell sized, N/N squares on tiles.',
   testFunction: testRegionMapLabApworldDoorSeedlingSet,

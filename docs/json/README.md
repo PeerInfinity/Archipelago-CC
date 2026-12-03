@@ -1,6 +1,6 @@
-# Archipelago JSON Export Tools - Documentation
+# Archipelago JSON Tools - Documentation
 
-This is the documentation for the Archipelago JSON Export Tools and its web client, for both users of the application and developers who want to contribute or understand its architecture.
+This is the documentation for the Archipelago JSON Tools and its web client, for both users of the application and developers who want to contribute or understand its architecture.
 
 This project is a fork of the main Archipelago project that focuses on three areas:
 
@@ -67,7 +67,7 @@ This section is for developers who want to understand, modify, or contribute to 
 - **[Developer Guides](./developer/guides/README.md)**: In-depth guides on specific architectural components like the State Manager, Module System, and Event System.
 - **[Reference](./developer/reference/README.md)**: Detailed reference material, such as the Logging System guide.
 - **[Diffs from Upstream](./developer/diffs/README.md)**: Line-by-line changes from the upstream Archipelago repository.
-- **[Upstream Bugs](./upstream-bugs/README.md)**: Bugs discovered in the upstream Archipelago codebase during testing.
+- **[Upstream Bugs](./upstream-bugs/README.md)**: Bugs found in the upstream Archipelago codebase during testing. None has been reported upstream; each page says whether the bug is still live there.
 - **[Test Results](./developer/test-results/)**: Automated test results for all game templates:
   - [Test Results Summary](./developer/test-results/test-results-summary.md): Combined overview of all test types
   - [Minimal Spoiler Test Results](./developer/test-results/test-results-spoilers-minimal.md): Tests with advancement items only
