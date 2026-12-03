@@ -2855,15 +2855,42 @@ export class FlashPanelUI {
     // ⛓ B7 — the lab files the close as a library version AFTER it announces it; the offer names the version saved
     // since THIS hand-over, by the edited set's content (`_offerEditedVersion`). ⛔ It never loads anything itself.
     const since = Date.now();
+    // ⛓ F3 — a Lab sets version continues its lineage in the lab (which checks it first); anything else is a new entry
+    const { lineage, why: newWhy } = this._labLineageOf(ref);
     const handle = await open('flash_seedling', {
       room,
       record: structuredClone(got.set),
+      ...(lineage ? { library: lineage } : {}),
       onSave: (record) => this._offerEditedVersion({ record, room, ref, loadKey, since }),
     });
     this._heldSetEditHandle = handle ?? null;
     if (handle && handle.ok === false) return say(false, handle.why ?? 'the lab door refused');
-    return say(true, `room ${room} of ${ref.set_id} (content hash ${ref.content_hash}) handed to the Seedling lab`,
-      { room, set_id: ref.set_id });
+    return say(true, `room ${room} of ${ref.set_id} (content hash ${ref.content_hash}) handed to the Seedling lab`
+      + (lineage ? ` as the next version of lab set ${lineage.lineageId} (after ${lineage.parent})`
+        : ` as a new lab set (${newWhy})`),
+      { room, set_id: ref.set_id, lineage });
+  }
+
+  /** ⛓ F3 — the Presets panel's "which Lab sets version is this game?" (`presets.labOriginOf`), or null when absent. */
+  _labOriginReader() { return centralRegistry.getPublicFunction('presets', 'labOriginOf'); }
+
+  /**
+   * ⛓⛓ F3 — **THE LINEAGE AN EDIT ▸ CONTINUES** (⚖ Robert 2026-12-03 "Versions, then maze fix"): `{lineage:
+   * {lineageId, parent}, why: null}` when the held set is the Lab sets version these very rules came from (the
+   * Presets module's record, judged by the rules OBJECT, so any other load, even a same-content bundle, is not),
+   * else `{lineage: null, why}`. Synchronous, no DOM; the lab checks the entry in its own library before using it.
+   */
+  _labLineageOf(ref) {
+    const ask = this._labOriginReader();
+    if (typeof ask !== 'function') return { lineage: null, why: 'the Presets module is not loaded' };
+    let a = null;
+    try {
+      a = ask({ set_id: ref.set_id, content_hash: ref.content_hash, rules: rulesOfRawPayload(getLastRawJsonData?.()) });
+    } catch (e) {
+      a = { origin: null, why: e?.message ?? String(e) };
+    }
+    return a?.origin ? { lineage: { lineageId: a.origin.lineage_id, parent: a.origin.entry_id }, why: null }
+      : { lineage: null, why: a?.why ?? 'the Presets module gave no answer' };
   }
 
   /** ⛓ B7 — the modules "Play it" needs (a test's bare panel hands its own). */

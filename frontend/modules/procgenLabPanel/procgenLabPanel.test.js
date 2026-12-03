@@ -353,6 +353,20 @@ describe('procgenLabPanel — a send before the frame connects', () => {
         expect(order).toEqual(['navigate', 'load']);
     });
 
+    /** ⛓ F3 — `library` rides the load message only when given (queued with it), and a bad one refuses at the send. */
+    it('⛓ F3: load(payload, {library}) carries `library` beside the payload; without it the message is as before', () => {
+        const panel = mountPanel('seedling');
+        const seen = [];
+        eventBus.subscribe(LAB_EVENTS.load, (d) => seen.push(d), 'test-observer');
+        panel.load({ seed: 5 }, { library: { lineageId: 'L', parent: 'E' } });
+        publishAs('iframe:appReady', { iframeId: panel.iframeId }, 'iframeAdapter');
+        expect(seen).toEqual([{ substrate: 'seedling', iframeId: panel.iframeId, payload: { seed: 5 },
+            library: { lineageId: 'L', parent: 'E' } }]);
+        panel.load({ seed: 6 });
+        expect(seen[1]).toEqual({ substrate: 'seedling', iframeId: panel.iframeId, payload: { seed: 6 } });
+        expect(() => panel.load({ seed: 7 }, { library: { lineageId: 'L' } })).toThrow(/library\.parent/);
+    });
+
     it('publishes straight through once connected', () => {
         const panel = mountPanel('maze');
         const seen = [];

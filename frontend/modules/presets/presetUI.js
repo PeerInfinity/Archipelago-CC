@@ -1086,6 +1086,19 @@ export function apworldEditorButtonHtml(button = APWORLD_EDITOR_BUTTON) {
 }
 
 /**
+ * ⛓⛓ F3 — **THE LAB SETS VERSION WHOSE RULES ARE LOADED NOW**: `{lineage_id, entry_id, rulesRef, levelSets}`, or null.
+ * Runtime only, never persisted (a reload has no Lab sets load in force). `rules` is the very object the intake
+ * handed to `files:jsonLoaded`, which `stateManager` keeps as `lastRawJsonPayload.rawJsonData` (no copy). Any other
+ * load (a preset, the original game, a bundle, a rules file, a restore) publishes ANOTHER object, so `labOriginOf`
+ * stops answering without that path having to clear anything. ⛔ A bundle with the same content is NOT "from Lab
+ * sets" (⚖ Robert 2026-12-03): it is another object.
+ * The rules are held WEAKLY (`rulesRef`, a WeakRef): after a later load the Lab sets document is not kept alive for
+ * the page's life by this record (a collected object can never be `===` the current one, so the answer is the same),
+ * and `levelSets` keeps only `{set_id, content_hash}` copies, never set documents.
+ */
+let labOrigin = null;
+
+/**
  * ⛓⛓ **THE BUNDLE DOOR'S MEMBER INTAKE — ONE FUNCTION, TWO CALLERS** (document library B6).
  *
  * What a bundle's members do once read: region atlases → `putAtlases` (the Region Map's `atlasCache`), level sets
@@ -1104,6 +1117,8 @@ export function apworldEditorButtonHtml(button = APWORLD_EDITOR_BUTTON) {
 export function intakeBundleMembers(host, { members, notes = [], sourceName }) {
   const rules = members.find((m) => m.kind === 'rules');
   if (!rules) throw new Error(`${sourceName} carries no rules member — nothing loaded`);
+  // ⛓ F3 — every intake starts unrecorded; only a Lab sets Load records its version, AFTER its intake
+  labOrigin = null;
   /**
    * ⛓ region-map atlas-cache — **THE BUNDLE'S REGION ATLAS GOES TO THE HOST CACHE**, keyed by its own
    * `atlas_id`, BEFORE the rules are published: the rules name that id in `region_atlas[p]` and carry no
@@ -1150,7 +1165,7 @@ export function intakeBundleMembers(host, { members, notes = [], sourceName }) {
  * @param {object} host  the panel
  * @param {{docs: Array<{role: string, doc: object}>, sourceName: string}} version
  */
-export function intakeLibraryVersion(host, { docs, sourceName }) {
+export function intakeLibraryVersion(host, { docs, sourceName, origin = null }) {
   const byKind = new Map();
   for (const { role, doc } of docs) {
     const kind = classifyDocument(doc);
@@ -1163,7 +1178,32 @@ export function intakeLibraryVersion(host, { docs, sourceName }) {
     byKind.set(kind, { kind, name: role, doc });
   }
   const members = BUNDLE_KINDS.filter((k) => byKind.has(k)).map((k) => byKind.get(k));
-  return intakeBundleMembers(host, { members, notes: [], sourceName });
+  const put = intakeBundleMembers(host, { members, notes: [], sourceName });
+  const rules = byKind.get('rules')?.doc ?? null;
+  if (origin?.lineage_id && origin?.entry_id && rules) {
+    labOrigin = {
+      lineage_id: origin.lineage_id, entry_id: origin.entry_id, rulesRef: new WeakRef(rules),
+      levelSets: (put?.levelSets ?? []).map((r) => ({ set_id: r?.set_id, content_hash: r?.content_hash })),
+    };
+  }
+  return put;
+}
+
+/**
+ * ⛓⛓ F3 — **WHICH LAB SETS VERSION IS THE GAME PLAYING?** (the Flash panel's Edit ▸; the `presets.labOriginOf` public
+ * function). `{origin: {lineage_id, entry_id}, why: null}` only when `rules` IS the rules object the last Lab sets
+ * Load handed over AND `{set_id, content_hash}` is a level set that Load cached; otherwise `{origin: null, why}`.
+ * Never throws.
+ * @param {{set_id?: string, content_hash?: string, rules?: object}} ask
+ */
+export function labOriginOf({ set_id: setId, content_hash: contentHash, rules } = {}) {
+  const o = labOrigin;
+  if (!o) return { origin: null, why: 'the game was not loaded from Lab sets' };
+  if (!rules || o.rulesRef?.deref() !== rules) return { origin: null, why: 'another load has replaced the Lab sets version' };
+  if (!(o.levelSets ?? []).some((r) => r?.set_id === setId && r?.content_hash === contentHash)) {
+    return { origin: null, why: `the set being played (${setId}) is not that Lab sets version's set` };
+  }
+  return { origin: { lineage_id: o.lineage_id, entry_id: o.entry_id }, why: null };
 }
 
 /** The "Lab sets" section's module, fetched raw on either boot at its first open (a boot that never opens it fetches nothing). */

@@ -197,6 +197,43 @@ export function createSaveQueue({ library, membersOf, substrate = LIBRARY_SUBSTR
 }
 
 /**
+ * ⛓⛓ F3 — **MAY A HAND-OVER'S NAMED VERSION BE CONTINUED HERE?** The app names the Lab sets version the game is
+ * playing (`library: {lineageId, parent}` on `procgenLab:load`); this lab continues that lineage only when ITS OWN
+ * library holds that entry, in that lineage, as a numbered version whose `set` member is the handed set (same content
+ * hash). Anything else is a new entry, and `why` says so in words.
+ * @param {object} entryAnswer  `library.getEntry(parent)`'s answer (`{status: 'held', entry}` | `{status, why?}`)
+ * @param {{lineageId: string, parent: string, setHash: string|null}} handed
+ * @returns {{ok: true, lineageId: string, parent: string, seq: number|null, label: string|null}
+ *   | {ok: false, why: string}}
+ */
+export function handedLineageVerdict(entryAnswer, { lineageId, parent, setHash }) {
+    const name = `version ${parent}`;
+    if (entryAnswer?.status === 'unavailable' || entryAnswer?.status === 'failed') {
+        return { ok: false, why: `the library is unavailable here (${entryAnswer.why ?? entryAnswer.status})` };
+    }
+    if (entryAnswer?.status !== 'held' || !entryAnswer.entry) {
+        return { ok: false, why: `${name} is not in this browser's library (it was cleared, or the lab is using another library)` };
+    }
+    const e = entryAnswer.entry;
+    if (e.lineage_id !== lineageId) return { ok: false, why: `${name} belongs to another lab set` };
+    if (e.draft) return { ok: false, why: `${name} is a draft` };
+    const set = (e.members ?? []).find((m) => m.role === 'set');
+    if (!set || !setHash || set.content_hash !== setHash) {
+        return { ok: false, why: `the set handed over is not that version's set (its hash ${setHash ?? 'none'} ≠ ${set?.content_hash ?? 'none'})` };
+    }
+    return { ok: true, lineageId, parent, seq: Number.isInteger(e.seq) ? e.seq : null, label: e.label ?? null };
+}
+
+/** ⛓ F3 — the lab's line at a hand-over that named a version: continued, or a new set and why. */
+export function handedLineageLineOf(verdict) {
+    if (verdict.ok) {
+        const after = verdict.seq !== null ? `version ${verdict.seq}` : `version ${verdict.parent}`;
+        return `Edits here save as the next version of "${verdict.label ?? 'this set'}" (after ${after}, the version the game is playing).`;
+    }
+    return `Edits here save as a NEW lab set — ${verdict.why}.`;
+}
+
+/**
  * The status line for one save answer. `quota` is whether the failure was a full storage (the caller
  * asked `reportLibraryWriteFailure`, which raises the banner for exactly that case).
  */

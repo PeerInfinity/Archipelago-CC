@@ -217,7 +217,7 @@ async function editCloseOffersPlayIt(tc) {
  * `procgenLab:ready` (the panel stays "connected" across a reload, so its queue alone would not wait): a fresh page
  * whose library writer has not started. Answers the new window, or null.
  */
-async function freshLabPage(tc, lab, when) {
+export async function freshLabPage(tc, lab, when) {
   const l = lab();
   const old = l?.iframe?.contentWindow ?? null;
   if (!l || !old) return null;
@@ -239,7 +239,7 @@ async function freshLabPage(tc, lab, when) {
  * CLOSE, whether its set member is the edited set's hash), read again for up to 45 s, and the lab's save line. A
  * diagnosis for the log only: it reports no condition.
  */
-async function explainNoOffer(tc, dbName, setHash, tCloseWall, doc) {
+export async function explainNoOffer(tc, dbName, setHash, tCloseWall, doc) {
   const describe = async () => withLibrary(dbName, async (lib) => {
     const inv = await lib.inventory();
     const out = [];
