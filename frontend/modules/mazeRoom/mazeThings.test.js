@@ -309,7 +309,7 @@ describe('⛓ TPICK-1 — the holder, the information and the cell are each pick
     // The measurement that made TPICK-1: the two keys differ only in a constant tail, so under `% n` FNV-1a's low
     // bits of the two agree up to a constant, and with an even count of each half the pairs are never dealt
     // (measured 2 of 4 at 2 × 2, 4 of 16 at 4 × 4). Under hashIndex every pair occurs, near evenly.
-    it('with 2 holders × 2 informations, every pair is dealt, each near a quarter of the regions', async () => {
+    it(`with ${HOLDERS.length} holders × ${INFOS.length} informations, all ${HOLDERS.length * INFOS.length} pairs are dealt, each near 1/${HOLDERS.length * INFOS.length} of the regions`, async () => {
         const set = await themeSet();
         const counts = new Map();
         const N = 400;
@@ -322,7 +322,7 @@ describe('⛓ TPICK-1 — the holder, the information and the cell are each pick
         expect(counts.size).toBe(HOLDERS.length * INFOS.length);
         // ⚖ tolerance MEASURED: hashIndex max |dev| 0.005 here, `% n` 0.258 (and only 2 pairs); one sd at N = 400
         // is 0.022, so 0.07 is ~3 sd
-        for (const [k, c] of counts) expect(Math.abs(c / N - 0.25), `${k}: ${c}/${N}`).toBeLessThan(0.07);
+        for (const [k, c] of counts) expect(Math.abs(c / N - 1 / (HOLDERS.length * INFOS.length)), `${k}: ${c}/${N}`).toBeLessThan(0.07);
     });
 
     it('the cell: placeThings takes free[hashIndex("<region>:<concept>", count)], not `% count`', () => {
