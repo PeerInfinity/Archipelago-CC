@@ -2,7 +2,7 @@
  * ⛓ SEEDLING FIDELITY DEADFRAME (wave 66) — the responders step on the dead frames (`deadFrameResponderStep`), and a
  * spinner or wallflyer on a FallRock's Button drops the rock (`enemyPressesFallRockButton`); both OFF, byte-identical.
  *
- * The game witnesses are the staged L38 shapes of `CC/docs/cloud-reports/seedling-fidelity-deadframe-evidence/`
+ * The game witnesses are the staged L38 shapes of `frontend/modules/seedlingDemo/fixtures/deadframe-evidence/`
  * (`d2/witness-all.json`, `d2/witness-edges.json`; p4g, a fresh page per shape), ported in `fidelityDeadFrame.js`:
  * - gap 1, the dead frames: L (latched from the boot, open on frame 102) keeps fading through a text-less pickup's
  *   150 dead frames (`d-key`), a texted one's 149 (`d-health`) and a button rock's 167-frame span (`d-span`), and the
@@ -29,9 +29,9 @@ const ENEMY = 'enemyPressesFallRockButton';
 const RSAR = 'responderStepAfterReaders';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const W66 = 'CC/docs/cloud-reports/seedling-fidelity-deadframe-evidence';
-const W65 = 'CC/docs/cloud-reports/seedling-fidelity-responderorder-evidence';
-const W64 = 'CC/docs/cloud-reports/seedling-fidelity-readerorder-evidence';
+const W66 = 'frontend/modules/seedlingDemo/fixtures/deadframe-evidence';
+const W65 = 'frontend/modules/seedlingDemo/fixtures/responderorder-evidence';
+const W64 = 'frontend/modules/seedlingDemo/fixtures/readerorder-evidence';
 const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
 const WITNESS = new Map([...readJson(`${W66}/d2/witness-all.json`).shapes, ...readJson(`${W66}/d2/witness-edges.json`).shapes]
     .map((w) => [w.shape, w]));

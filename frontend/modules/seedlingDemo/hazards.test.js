@@ -237,7 +237,7 @@ describe('the volumes', () => {
 /**
  * ⛓⛓⛓ SEEDLING FIDELITY AXE, D1 — the spinning axe at its own update count,
  * against the GAME. Each row is one arm of `probe-seedling-axe-phase.mjs`
- * (`CC/docs/cloud-reports/seedling-fidelity-axe-evidence/axe-phase-oracle.json`):
+ * (`frontend/modules/seedlingDemo/fixtures/axe-evidence/axe-phase-oracle.json`):
  * the player stands still at `stood`, the arrival observation is `V`, and the
  * game first knocks it on frame `f`. The claim: the first update `u` whose blade
  * or hub reaches the box is `f − V` (the box of observation f − 1, tested by the

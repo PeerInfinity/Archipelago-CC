@@ -60,7 +60,7 @@ import {
 import { PROGRESS_TILE } from './solveProgress.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const EVIDENCE = 'CC/docs/cloud-reports/seedling-hammer-d1-evidence';
+const EVIDENCE = 'frontend/modules/seedlingDemo/fixtures/hammer-d1';
 /** A real stream (hammer D1's probe): `{call, site, snapshot}` rows, every one peeked. */
 const stream = (name) => readFileSync(join(ROOT, EVIDENCE, name), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
