@@ -96,8 +96,8 @@ const LOCATION_INFO_B = {
 };
 const CHECKSUM = 'c0ffee';
 
-function connected({ slotData = {}, dropLast = false, slotGame = GAME } = {}) {
-  const ids = locations.map((l) => l.id);
+function connected({ slotData = {}, dropLast = false, slotGame = GAME, extraLocation = false } = {}) {
+  const ids = [...locations.map((l) => l.id), ...(extraLocation ? [4242] : [])];
   return {
     cmd: 'Connected',
     slot: 2,
@@ -315,6 +315,8 @@ describe('MessageHandler: a reconnect to the same SEEDLESS room (overlay)', () =
     handler.processMessage(LOCATION_INFO_B);
     await flush(10);
     expect(loads(bus)).toHaveLength(1);
+    // The Connected and the ReceivedItems held during the verify are applied after the rebuild's load.
+    expect(calls.map(([k]) => k)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData', 'applyRuntimeStateData']);
     const doc = loads(bus)[0].data.jsonData;
     const itemAt = (id) => Object.values(doc.regions['2']).flatMap((r) => r.locations).find((l) => l.id === id).item.name;
     expect([itemAt(1001), itemAt(1002)]).toEqual(['Confetti Cannon', 'Health Upgrade']);
@@ -339,6 +341,22 @@ describe('MessageHandler: a reconnect to the same SEEDLESS room (overlay)', () =
     expect(handler._serverBuild?.mode).toBe('overlay');
     expect(handler._serverBuild?.local?.doc).toBe(LOCAL); // the recorded local file, not the overlaid copy
     expect(consoleLines(bus).some((m) => /\(the slot's locations differ\)/.test(m))).toBe(true);
+  });
+
+  it('a rebuild that fails (the file does not fit the changed room) leaves no record: the next reconnect is today\'s', async () => {
+    await firstConnect();
+    drop();
+    await connectTo({
+      packet: connected({ extraLocation: true }),
+      locationInfo: { ...LOCATION_INFO, locations: [...LOCATION_INFO.locations, { item: 1, location: 4242, player: 2, flags: 1 }] },
+    });
+    expect(kinds(bus)).toEqual(['overlay']);
+    expect(consoleLines(bus).some((m) => /Could not use the local .* rules for this room/.test(m))).toBe(true);
+    expect(handler._seedlessRoom).toBe(null);
+    drop();
+    handler.processMessage(roomInfo());
+    await flush();
+    expect(handler._seedlessVerify).toBe(null);
   });
 
   it("the slot's game differs: SET at Connected", async () => {
