@@ -2203,6 +2203,34 @@ describe('play clock tail — a polled clock\'s visit is charged in full at its 
     }
   });
 
+  it('NO-OP without the hook: a live summary park (Noiz2sa / Cloudberry shape) leaving with reported, unticked play is charged as before', () => {
+    ({ loopState, gs, bus } = wire());
+    registerSummarySubstrate({ regions: ['A', 'B'], playClock: true }); // summary, no settlePlayClock
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: RATE } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, 'manual');
+    gs.setLoopModeActive(true);
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    makeTicker()(loopState);
+    expect(loopState.livePlayRegion()).toBe('A');
+    const settle = vi.spyOn(loopState, '_playClockSettler');
+    bus.publish('substrate:playClock', { region: 'A', running: true, stats: { gameSeconds: 0 } }, 'test');
+    vi.advanceTimersByTime(1000);
+    bus.publish('substrate:playClock', { region: 'A', running: true, stats: { gameSeconds: 2.5 } }, 'test');
+    const before = gs.getCurrentMana();
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+    // The 2 reported-but-unticked seconds are dropped exactly as before this change: no hook, no settle.
+    expect(gs.getCurrentMana()).toBe(before);
+    expect(settle).toHaveBeenCalledWith('A');
+    expect(settle.mock.results.every((r) => r.value === null)).toBe(true);
+  });
+
   it('the control: without the settle hook the tail is dropped (the measured under-charge)', () => {
     // The drain ticks 5 ms BEFORE each poll: every report waits a whole wall second for its charge.
     const r1 = walk({ speed: 1, frames: 550, phaseMs: 5, settle: false });
