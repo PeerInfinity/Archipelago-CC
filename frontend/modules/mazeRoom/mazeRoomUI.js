@@ -145,6 +145,12 @@ function checkedLocationsFromSnapshot(snapshot) {
 }
 
 const LS_KEY = 'mazeRoom_params';
+
+/**
+ * sdc-maze-cover-input: the refusal every game-input path gives while this slot's rules are pending (the notice's
+ * own wording family). Shown under the queue's icon row (`_queueRefusal`) and on the message line.
+ */
+export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
 // Display / view settings stored separately from generation params,
 // so existing saved params don't need a shape migration. Currently
 // just the fog-of-war toggle.
@@ -699,6 +705,8 @@ export class MazeRoomUI {
     }
 
     _applyRulesPending() {
+        if (getSlotRulesPending()) this._haltInputDrivers();
+        else this._forgetRulesPendingRefusal();
         const host = this.outerWrapper;
         if (!host) return;
         if (getSlotRulesPending()) {
@@ -706,6 +714,81 @@ export class MazeRoomUI {
             showRulesPendingNotice(host, { cover: [canvas], overlay: true });
         } else {
             clearRulesPendingNotice(host);
+        }
+    }
+
+    /**
+     * sdc-maze-cover-input: while this slot's rules are pending the covered maze takes NO game input — no key, no
+     * on-screen control, no bot or loops walk — so the hidden maze cannot be walked and nothing is picked up (and held
+     * as a game check). Read LIVE at every entry point (the flag is module state), so a panel mounted mid-wait is
+     * blocked too, and the first input after the clear works with no reload. `_executeQueueAction` is the backstop.
+     */
+    _inputBlockedByRulesPending() {
+        return getSlotRulesPending() != null;
+    }
+
+    /**
+     * The visualizer's walking commands (`play` / `step` / `instant`), shared by the panel's Playback bar and the
+     * Playback Bot's controller: refused while this slot's rules are pending.
+     */
+    _visualizerWalk(cmd, ...args) {
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return undefined; }
+        return this._visualizer?.[cmd]?.(...args);
+    }
+
+    /** Say why an input did nothing: under the queue's icon row, and on the message line. */
+    _refuseForRulesPending() {
+        const changed = this._queueRefusal !== RULES_PENDING_REFUSAL || this.message !== RULES_PENDING_REFUSAL;
+        this._queueRefusal = RULES_PENDING_REFUSAL;
+        this.message = RULES_PENDING_REFUSAL;
+        if (changed) this.render?.();
+    }
+
+    /** At the clear: the refusal text goes (only ours). Nothing resumes — the next input starts afresh. */
+    _forgetRulesPendingRefusal() {
+        if (this._queueRefusal === RULES_PENDING_REFUSAL) this._queueRefusal = null;
+        if (this.message === RULES_PENDING_REFUSAL) this.message = '';
+    }
+
+    /**
+     * At SET (and idempotently on each render while pending): stop whatever was moving the player when the wait
+     * began, so a walk started a tick earlier does not go on stepping and picking up under the cover. A replay
+     * driver stops; a direct Explore ends; the visualizer's clock stops; a loops-driven walk answers
+     * `completed: false` (the loop queue stops at that action — it is not advanced); a Playback Bot walk is
+     * reported failed, by name. Nothing auto-resumes after the clear: the rules that load may be another world's.
+     */
+    _haltInputDrivers() {
+        let halted = false;
+        if (this._replayDriver) {
+            this._stopReplay();
+            halted = true;
+        }
+        if (this._directExploreActive) {
+            this._directExploreActive = false;
+            halted = true;
+        }
+        const v = this._visualizer;
+        if (typeof v?.isRunning === 'function' && v.isRunning()) {
+            v.stop();
+            halted = true;
+        }
+        if (this._loopsDrivenAction) {
+            this._clearPendingEntries();
+            this._clearLoopsDrivenTracking();
+            this._publishLoopsCompleted(false);
+            halted = true;
+        }
+        if (this._botWalkTarget) {
+            const target = this._botWalkTarget;
+            this._botWalkTarget = null;
+            eventBus?.publish?.(PLAYBACK_WALK_FAILED_EVENT, {
+                substrate: 'maze', target, reason: RULES_PENDING_REFUSAL,
+            }, 'mazeRoom');
+            halted = true;
+        }
+        if (halted) {
+            this._queueRefusal = RULES_PENDING_REFUSAL;
+            this.message = RULES_PENDING_REFUSAL;
         }
     }
 
@@ -948,6 +1031,13 @@ export class MazeRoomUI {
         // Only the panel currently showing the action's region handles
         // it. Other instances ignore.
         if (action.sourceRegion !== this.currentRegionId) return;
+        // sdc-maze-cover-input: no walk under the cover. `completed: false` stops the loop queue AT this action (not
+        // advanced; loopState._handleSubstrateActionCompleted), the same answer as an unresolvable target below.
+        if (this._inputBlockedByRulesPending()) {
+            this._refuseForRulesPending();
+            this._publishLoopsCompleted(false);
+            return;
+        }
 
         const target = this._resolveLoopsActionTarget(action);
         if (!target) {
@@ -2068,6 +2158,17 @@ export class MazeRoomUI {
     _handleWalkToCommand(target) {
         if (!this._visualizer) return;
         if (!target || typeof target !== 'object') return;
+        if (this._inputBlockedByRulesPending()) {
+            // sdc-maze-cover-input: refused LATE (the controller contract's `playback:walkFailed`), not by `false`:
+            // a `false` from a plain region sends the bot to play the region itself (`_directAct`). Published after
+            // this call returns, so the bot's own post-dispatch status does not overwrite the named error.
+            this._refuseForRulesPending();
+            const refused = { ...target };
+            Promise.resolve().then(() => eventBus?.publish?.(PLAYBACK_WALK_FAILED_EVENT, {
+                substrate: 'maze', target: refused, reason: RULES_PENDING_REFUSAL,
+            }, 'mazeRoom'));
+            return true;
+        }
         const world = this.world;
         if (!world) {
             console.warn('[mazeRoom] walkTo received before world loaded; ignoring');
@@ -2131,10 +2232,11 @@ export class MazeRoomUI {
     getPlaybackController() {
         if (!this._playbackController) {
             this._playbackController = {
-                play:    (rateHz) => this._visualizer?.play(rateHz),
+                // sdc-maze-cover-input: the clock commands move the player, so they do nothing while pending.
+                play:    (rateHz) => this._visualizerWalk('play', rateHz),
                 stop:    () => this._visualizer?.stop(),
-                step:    () => this._visualizer?.step(),
-                instant: () => this._visualizer?.instant(),
+                step:    () => this._visualizerWalk('step'),
+                instant: () => this._visualizerWalk('instant'),
                 reset:   () => this._visualizer?.freshStart(),
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
@@ -2185,6 +2287,8 @@ export class MazeRoomUI {
         const hasActions = Array.isArray(actions) && actions.length > 0;
         // Nothing to replay AND no exit to cross — genuinely a no-op.
         if (!hasActions && !departureExitId) return false;
+        // sdc-maze-cover-input: "not started" — the loops block stays PARKED (the R-b shape), with the reason shown.
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return false; }
         // ⛓ R-b: the RECORDING (loops passes the whole envelope) is asked before
         // anything is queued. A caller that passes only actions — a pre-R-b
         // recording, or a test — is unaffected: absent fields answer `null`.
@@ -2835,9 +2939,11 @@ export class MazeRoomUI {
             this._playbackBar = new PlaybackControlBar({
                 label: 'Playback',
                 actions: {
-                    instant: () => this._visualizer?.instant(),
-                    step:    () => this._visualizer?.step(),
-                    play:    (rateHz) => this._visualizer?.play(rateHz),
+                    // sdc-maze-cover-input: the bar's walk buttons are refused while pending (the visualizer walks
+                    // the region and picks things up).
+                    instant: () => this._visualizerWalk('instant'),
+                    step:    () => this._visualizerWalk('step'),
+                    play:    (rateHz) => this._visualizerWalk('play', rateHz),
                     stop:    () => this._visualizer?.stop(),
                     reset:   () => this._visualizer?.reset(),
                     setRate: (rateHz) => this._visualizer?.setRate(rateHz),
@@ -3292,6 +3398,7 @@ export class MazeRoomUI {
             resetPlayerBtn.className = 'maze-room-btn';
             resetPlayerBtn.textContent = 'Reset Player';
             resetPlayerBtn.addEventListener('click', () => {
+                if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
                 this.state = createState(this.world);
                 this.message = '';
                 this.render();
@@ -3987,6 +4094,7 @@ export class MazeRoomUI {
      */
     _onExploreButtonClick() {
         if (!this.world) return;
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         // Don't double-fire on top of an in-progress explore (direct or
         // queue-driven).
         if (this._directExploreActive || this._loopsDrivenAction) return;
@@ -4371,6 +4479,15 @@ export class MazeRoomUI {
 
     _handleKeydown(e) {
         if (!this.world || !this.state) return;
+        // sdc-maze-cover-input: the covered maze takes no key. The GAME keys are still swallowed (the root has focus
+        // here by construction), so an arrow does not scroll the panel under the notice instead.
+        if (this._inputBlockedByRulesPending()) {
+            if (e.key === 'Backspace' || keyToMazeEntry(e, this.world.actionLib)) {
+                e.preventDefault?.();
+                this._refuseForRulesPending();
+            }
+            return;
+        }
         // While loops is driving, the queue mirrors the visualizer.
         // Direct input would race the visualizer's execution. Swallow
         // the keystroke so default browser behavior (e.g. spacebar
@@ -4407,6 +4524,7 @@ export class MazeRoomUI {
      */
     _pressEntry(spec) {
         if (!this.world || !this.state || this._loopsDrivenAction) return;
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         this._batchRenders(() => this._pressEntryNow(spec));
     }
 
@@ -4480,6 +4598,7 @@ export class MazeRoomUI {
      *   timestamp, used as the picker's stable identity per visit.
      */
     _replayBestPath(recordedAtKey) {
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         const queue = this._lookupSavedQueueByRecordedAt(recordedAtKey);
         if (!queue || !Array.isArray(queue.actions) || queue.actions.length === 0) return;
         // ⛓ R-b: the picker offers a stale recording LABELLED rather than hidden
@@ -4668,6 +4787,9 @@ export class MazeRoomUI {
      * reason, or null when the entry ran.
      */
     _executeQueueAction(entry) {
+        // sdc-maze-cover-input BACKSTOP: whatever drives the queue (a replay tick, a press), no entry runs while this
+        // slot's rules are pending. A replay driver stops here by name (`_abortReplay`).
+        if (this._inputBlockedByRulesPending()) return RULES_PENDING_REFUSAL;
         if (entry?.actionType === ACTION_MOVE) {
             // ⛓ SHARED LEVEL WORLD: a move whose arrival cell another AP region
             // owns IS a crossing. It is PROMOTED in place to the `cross` entry

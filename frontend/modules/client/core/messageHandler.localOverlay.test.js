@@ -272,6 +272,53 @@ describe('MessageHandler: local generated-world rules + server placements', () =
     expect(consoleLines(bus).some((m) => /Warning: the server's seed/.test(m))).toBe(false);
   });
 
+  // sdc-maze-cover-input (planning-11 (a)): the Maze Room stops a walk / a bot / a loops action when the waiting
+  // state is SET, so a socket-drop reconnect of a room whose rules are ALREADY loaded must not set it.
+  it('a socket-drop reconnect of the loaded room (same seed, same slot) never sets the waiting state', async () => {
+    loadInApp(LOCAL);
+    await roomInfoThenLogIn();
+    handler.processMessage(LOCATION_INFO);
+    await flush(10);
+    const load = calls[0][1];
+    expect(getSlotRulesPending()).toBe(null);
+    // The app now holds the overlaid document for slot 2 (what files:jsonLoaded loads).
+    loadInApp(load.jsonData, '2', load.sourceName);
+    bus.published.length = 0;
+    connectionMock.send.mockClear();
+    bus.publish('connection:close', {});
+    bus.publish('connection:open', {});
+    await roomInfoThenLogIn();
+    expect(getSlotRulesPending()).toBe(null);
+    expect(bus.published.filter((p) => p.event === 'client:slotRulesPending')).toEqual([]);
+    expect(handler._serverBuild).toBe(null);
+    expect(sent('Connect')).toHaveLength(1);
+    expect(loads(bus)).toHaveLength(0);
+  });
+
+  it('MEASURE: a socket-drop reconnect of a SEEDLESS room re-applies the overlay (sets the waiting state)', async () => {
+    loadInApp(LOCAL);
+    const seedless = async () => {
+      handler.processMessage({ cmd: 'RoomInfo', games: ['Archipelago', 'APQuest', GAME], seed_name: '' });
+      handler.processMessage({ cmd: 'DataPackage', data: DATA_PACKAGE });
+      await flush();
+      handler.processMessage(connected());
+      handler.processMessage({ cmd: 'ReceivedItems', index: 0, items: [] });
+      await flush();
+    };
+    await seedless();
+    handler.processMessage(LOCATION_INFO);
+    await flush(10);
+    const load = calls[0][1];
+    expect(load.jsonData.seed_name).toBe('');
+    loadInApp(load.jsonData, '2', load.sourceName);
+    bus.published.length = 0;
+    bus.publish('connection:close', {});
+    bus.publish('connection:open', {});
+    await seedless();
+    expect(bus.published.filter((p) => p.event === 'client:slotRulesPending').map((p) => p.data.kind)).toEqual(['overlay']);
+    setSlotRulesPending(null);
+  });
+
   it("the local file's groups give way to the server's (slot 2), with ONE console line", async () => {
     answerWithGroups(() => handler);
     loadInApp(LOCAL);
