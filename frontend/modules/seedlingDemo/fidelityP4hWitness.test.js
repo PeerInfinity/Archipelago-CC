@@ -2,9 +2,9 @@
  * ⛓⛓⛓ seedling-fidelity-p4hfix — THE p4h GAME WITNESSES, AGAINST THE MODEL ASKED AS p4h.
  *
  * The evidence is the planner's local measure pass (`seedling-fidelity-planning-23`), recorded on the p4h GAME
- * (`seedling_bot_ap_p4h`, headless logic-only, a fresh page per tape) and committed as evidence, NOT as fixtures:
- * `CC/docs/cloud-reports/seedling-fidelity-p4h-witness-evidence/`. This file reads it IN PLACE (re-recording it into
- * `fixtures/` needs Robert's own OK). The model is asked as p4h by passing the build's `capabilities` to
+ * (`seedling_bot_ap_p4h`, headless logic-only, a fresh page per tape), first committed as session evidence and moved
+ * byte-identical into `frontend/modules/seedlingDemo/fixtures/p4h-witness-evidence/` (⚖ Robert 2026-12-02; the
+ * recordings are unchanged, not re-recorded). The model is asked as p4h by passing the build's `capabilities` to
  * `createRunForStaging` / `createLevelRun`: no `setModelBuildDefault`, so nothing here moves the default.
  *
  *   1. `tb-recordings/*.json`: the TentacleBeast witnesses (the `fixtures/tentaclebeast-witness/` shape: a tape and
@@ -39,7 +39,7 @@ import { declaresBossDraws } from './modelBuild.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const EVIDENCE = join(ROOT, 'CC/docs/cloud-reports/seedling-fidelity-p4h-witness-evidence');
+const EVIDENCE = join(ROOT, 'frontend/modules/seedlingDemo/fixtures/p4h-witness-evidence');
 const MANIFEST = JSON.parse(readFileSync(join(ROOT, 'frontend/modules/flashPanel/wasm/builds.json'), 'utf8'));
 const P4H_CAPS = MANIFEST.builds.find((b) => b.name === 'seedling_bot_ap_p4h').capabilities;
 const SRC = atlasLevelSource();
