@@ -3,8 +3,9 @@
  * (`freezeFramesStepResponders`), the Pulsers run through every dead span (`pulserDeadFrameUpdate`), and a block on a
  * FallRock's Button drops it in its own frame (`blockPressesFallRockButtonSameFrame`); all three OFF, byte-identical.
  *
- * The game witnesses are the staged L38 shapes of `CC/docs/cloud-reports/seedling-fidelity-deadframe2-evidence/`
- * (`d2/witness-all.json`; p4g, a fresh page per shape), ported in `fidelityDeadFrame2.js`:
+ * The game witnesses are the staged L38 shapes of the wave's D2 (`fixtures/deadframe2-witness/witness-all.json`; p4g,
+ * a fresh page per shape; the report and the rest of its evidence are in Archipelago-CC-history at
+ * `CC/docs/cloud-reports/seedling-fidelity-deadframe2-evidence/`), ported in `fidelityDeadFrame2.js`:
  * - the Pulser: latched from the boot, through a text-less pickup's lump (`p-key`), a button rock's span (`p-span`) and
  *   a texted pickup whose dialogue the tape dismisses (`p-health-x`: 150 Pulser frames, none on the dialogue's ticks);
  *   `p-ctl` (no dead frames) and `p-health` (the dialogue never dismissed) agree OFF;
@@ -31,9 +32,9 @@ const DEAD = 'deadFrameResponderStep';
 const RSAR = 'responderStepAfterReaders';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
-const W69 = 'CC/docs/cloud-reports/seedling-fidelity-deadframe2-evidence';
+const W69 = 'frontend/modules/seedlingDemo/fixtures/deadframe2-witness';
 const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
-const WITNESS = new Map(readJson(`${W69}/d2/witness-all.json`).shapes.map((w) => [w.shape, w]));
+const WITNESS = new Map(readJson(`${W69}/witness-all.json`).shapes.map((w) => [w.shape, w]));
 const VANILLA = atlasLevelSource();
 /** The base's last eight OFF keys (waves 61 to 68), and the brief's `plainPickupInFreeze`, for the composition rows. */
 const LAST_OFF = { chestCoverFencepost: true, presserRecursionHang: true, publishedButtonRoomSetter: true, [RSAR]: true,
@@ -179,7 +180,7 @@ describe('DEADFRAME2 — the committed tapes the Pulser moves', () => {
         }
     });
     it('r5-shaft-control: the spinner\'s pulse kill — the game writes (39,4) at 1643; OFF 1397, ON 1207 (both off: the spinner\'s pulse-kill path)', () => {
-        const g = readJson(`${W69}/d2/witness-shaft-control.json`).shapes[0].whole.ledger.find((l) => l.newCleared.includes('39:4'));
+        const g = readJson(`${W69}/witness-shaft-control.json`).shapes[0].whole.ledger.find((l) => l.newCleared.includes('39:4'));
         const t = (over) => go('fixtures/tapes/r5-shaft-control.json', over).spinnerWrites.map((w) => [w.t, w.flag.tag]);
         expect([g.tick, t(OFF3), t({ ...OFF3, [PULSE]: true })]).toEqual([1643, [[1397, 4]], [[1207, 4]]]);
     });
