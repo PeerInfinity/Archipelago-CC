@@ -15,6 +15,12 @@
  *      right (a room ≥ 160 px), or flush to it at the overlays' own scale (a narrower room);
  *   2. a MUTANT that draws the hearts in world space (on the camera's screen — the base behaviour) goes red on row 1;
  *   3. follow mode is the base's ops, line for line; room mode's other overlays are the base's too.
+ *
+ * ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D, verbatim): "36 px, at the canvas's top-right corner, exactly
+ * as Flash and the follow camera show them. In letterboxed rooms (36 of 116) they sit in the black margin, off the
+ * map". Row 1's expectation is now ON THE CANVAS (`paintOps`' own mapping, `viewFit`): heart i at `drawHealth`'s
+ * offsets × 3 (`Main.as:54` `FP.screen.scale = 3`) from the canvas's (480, 0), 36 px, at every room scale. New rows pin
+ * the size at 0.5× and 1×, the cull exemption (with a mutant that draws zero hearts) and follow == room on the canvas.
  */
 import { describe, expect, it, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -24,6 +30,7 @@ import { loadPackStack } from '../contentPacks/contentPacks.js';
 import { createArtLibrary } from '../artLibrary/artLibrary.js';
 import { createJsRuntime } from './jsRuntimeCore.js';
 import { loadAtlas } from './levelSource.js';
+import { cameraView, paintOps, viewFit } from './seedlingSkinRenderer.js';
 import { KEYS, effectSkinView, formatEffectOp, holdEffectSkin, holdOwed, hudRect, overlayRect, screenOps, stepEffectSkin } from './seedlingEffectSkin.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -36,6 +43,9 @@ const BASE = JSON.parse(readFileSync(join(HERE, 'fixtures/seedling-js-hud-fixed-
 const AS3 = readFileSync(join(ROOT, 'vendor/seedling/src/Game.as'), 'utf8');
 const ATLAS = loadAtlas();
 const HEART = 12;
+/** `Main.as:54` `FP.screen.scale = 3`: the original's heart on its 480 px page. */
+const ORIGINAL = 3;
+const CANVAS = Object.freeze({ width: 480, height: 480 });
 
 let art;
 beforeAll(async () => {
@@ -71,6 +81,19 @@ function box(op) {
     return { x: op.dx + op.pivotX - op.pivotX * sx, y: op.dy + op.pivotY - op.pivotY * sy, w: op.sw * sx, h: op.sh * sy };
 }
 
+/** An op's drawn box on the canvas, through `paintOps`' own mapping (`viewFit`, whole-pixel rounding). */
+function onCanvas(op, view, canvas = CANVAS) {
+    const { scale, offX, offY } = viewFit(view, canvas);
+    const X = (x) => offX + Math.round((x - view.x) * scale);
+    const Y = (y) => offY + Math.round((y - view.y) * scale);
+    const b = box(op);
+    return { x: X(b.x), y: Y(b.y), w: X(b.x + b.w) - X(b.x), h: Y(b.y + b.h) - Y(b.y) };
+}
+/** `drawHealth`'s heart i on the original's 480 px page: (480 − (12 + (i % 2)·11)·3, int(i/2)·11·3), 36 px. */
+const originalHeart = (i, canvas = CANVAS) => ({ x: canvas.width - (HEART + (i % 2) * (HEART - 1)) * ORIGINAL,
+    y: Math.trunc(i / 2) * (HEART - 1) * ORIGINAL, w: HEART * ORIGINAL, h: HEART * ORIGINAL });
+const roomView = (room) => ({ x: 0, y: 0, w: room.width, h: room.height });
+
 /** The cameras a room can show: the boot's, the corners and a sweep through the middle. */
 function camsFor(room, boot) {
     const span = (size) => [-Math.max(160 - size, 0) / 2, Math.max(size - 160, 0)];
@@ -82,9 +105,9 @@ function camsFor(room, boot) {
 }
 
 /** Row 1's check, over any `draw(view, skin, cam, room)`: the violations (empty = the meter is pinned). */
-function pinnedViolations(draw) {
+function pinnedViolations(draw, rooms = ROOMS) {
     const bad = [];
-    for (const [level, at] of ROOMS) {
+    for (const [level, at] of rooms) {
         const { view, skin, room } = roomWithTalk(level, at);
         const n = skin.hearts.hitsMax;
         let first = null;
@@ -94,13 +117,12 @@ function pinnedViolations(draw) {
             const lines = hs.map(formatEffectOp);
             if (first === null) first = lines;
             else if (lines.join('\n') !== first.join('\n')) bad.push(`L${level} cam ${cam.x},${cam.y}: the hearts MOVED (${lines[0]} vs ${first[0]})`);
-            // `drawHealth`'s offsets from the CANVAS's top right, at the overlays' scale k
-            const k = Math.min(overlayRect(cam, room).w, overlayRect(cam, room).h) / 160;
+            // ⚖ option D: `drawHealth`'s offsets × 3 from the CANVAS's top right, 36 px, painted with the whole room as the view
             hs.forEach((op, i) => {
-                const b = box(op);
-                const want = { x: room.width - (HEART + (i % 2) * (HEART - 1)) * k, y: Math.trunc(i / 2) * (HEART - 1) * k };
-                if (Math.abs(b.x - want.x) > 1e-9 || Math.abs(b.y - want.y) > 1e-9 || Math.abs(b.w - HEART * k) > 1e-9) {
-                    bad.push(`L${level} cam ${cam.x},${cam.y} heart ${i}: at ${b.x},${b.y} w ${b.w}, want ${want.x},${want.y} w ${HEART * k}`);
+                const got = onCanvas(op, roomView(room));
+                const want = originalHeart(i);
+                if (JSON.stringify(got) !== JSON.stringify(want)) {
+                    bad.push(`L${level} cam ${cam.x},${cam.y} heart ${i}: on the canvas ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
                 }
             });
         }
@@ -117,7 +139,9 @@ describe('⚖ seedling-js-hud-fixed — in room mode the health meter stays at t
         expect(body).toContain('new Point(FP.screen.width - sprHealth.width - int(i % cols) * (sprHealth.width-1), int(i/2) * (sprHealth.height-1))');
     });
 
-    it('room mode (`hudTo`): the hearts are the SAME ops for every camera, at `drawHealth`\'s offsets from the canvas\'s top right', () => {
+    it('room mode (`hudTo`): the hearts are the SAME ops for every camera, at `drawHealth`\'s offsets × 3 from the canvas\'s top right, 36 px (⚖ D)', () => {
+        expect(pinnedViolations((view, skin, cam, room) => screenOps(view, art, { skin, cam, fitTo: room, hudTo: room, canvas: CANVAS }))).toEqual([]);
+        // the default canvas is the original's 480 px page
         expect(pinnedViolations((view, skin, cam, room) => screenOps(view, art, { skin, cam, fitTo: room, hudTo: room }))).toEqual([]);
     });
 
@@ -127,9 +151,16 @@ describe('⚖ seedling-js-hud-fixed — in room mode the health meter stays at t
         expect(bad.some((b) => b.includes('MOVED'))).toBe(true);
     });
 
-    it('`hudRect`: a room ≥ 160 px on both axes is the screen at { x: width − 160, y: 0 } itself (op for op)', () => {
-        expect(hudRect(overlayRect({ x: 300, y: 200 }, { width: 960, height: 928 }), { width: 960, height: 928 })).toEqual({ x: 800, y: 0, w: 160, h: 160 });
-        expect(hudRect(overlayRect({ x: -24, y: -24 }, { width: 112, height: 112 }), { width: 112, height: 112 })).toEqual({ x: 0, y: 0, w: 112, h: 112 });
+    it('`hudRect` (⚖ D): the room-pixel square that `paintOps` puts on the canvas as 480 px, flush with the canvas\'s top right', () => {
+        const near = (r, want) => Object.keys(want).forEach((k) => expect(r[k], k).toBeCloseTo(want[k], 9));
+        // L40, 960 × 928 at 0.5×: an 8 px band above the room, so the square starts 16 room px above it
+        near(hudRect({ width: 960, height: 928 }, CANVAS), { x: 0, y: -16, w: 960, h: 960 });
+        // L12, 640 × 960 at 0.5×: an 80 px margin each side; the square's right edge is the canvas's, 160 room px past the room
+        near(hudRect({ width: 640, height: 960 }, CANVAS), { x: -160, y: 0, w: 960, h: 960 });
+        // L87, 480 × 320 at 1×: an 80 px band above; the square IS the canvas
+        near(hudRect({ width: 480, height: 320 }, CANVAS), { x: 0, y: -80, w: 480, h: 480 });
+        // a 112 px room (4.29×): the canvas again
+        near(hudRect({ width: 112, height: 112 }, CANVAS), { x: 0, y: 0, w: 112, h: 112 });
     });
 
     it('⛓ follow mode is the BASE\'s ops, line for line (no `hudTo`, no `fitTo`: the camera\'s screen, as before)', () => {
@@ -161,10 +192,73 @@ describe('⚖ seedling-js-hud-fixed — in room mode the health meter stays at t
     it('the RECT fallback (a stack without the heart picture) is pinned too', () => {
         const noHeart = { ...art, has: (k) => k !== KEYS.heart && art.has(k) };
         const { view, skin, room } = roomWithTalk(40, [64, 64]);
-        const rects = (cam) => screenOps(view, noHeart, { skin, cam, fitTo: room, hudTo: room }).filter((o) => !o.sheetRef && o.rect.w === HEART && o.rect.h === HEART);
+        const rects = (cam) => screenOps(view, noHeart, { skin, cam, fitTo: room, hudTo: room, canvas: CANVAS }).filter((o) => !o.sheetRef && o.canvasAnchored);
         const a = rects({ x: 0, y: 0 });
         expect(a).toHaveLength(skin.hearts.hitsMax);
-        expect(a[0].rect).toMatchObject({ x: room.width - HEART, y: 0 });
+        a.forEach((op, i) => expect(onCanvas(op, roomView(room)), `heart ${i}`).toEqual(originalHeart(i)));
         expect(rects({ x: 800, y: 768 }).map(formatEffectOp)).toEqual(a.map(formatEffectOp));
+    });
+    // ⚖ seedling-js-larger-hearts: the rooms of the size pins — L12 (640 × 960) and L40 (960 × 928) at 0.5×, L87
+    // (480 × 320) at 1×, L9 (176 × 48, the thin room) at 2.73×.
+    const SIZE_ROOMS = [[12, [160, 256]], [40, [64, 64]], [87, [64, 64]], [9, [16, 16]]];
+
+    it('⚖ D — the size pin: every heart is 36 × 36 canvas px at 0.5× (L12, L40), at 1× (L87) and in the thin L9', () => {
+        const scales = {};
+        for (const [level, at] of SIZE_ROOMS) {
+            const { view, skin, room } = roomWithTalk(level, at);
+            scales[level] = viewFit(roomView(room), CANVAS).scale;
+            const hs = hearts(screenOps(view, art, { skin, cam: skin.cam, fitTo: room, hudTo: room, canvas: CANVAS }));
+            expect(hs, `L${level}`).toHaveLength(skin.hearts.hitsMax);
+            hs.forEach((op, i) => expect(onCanvas(op, roomView(room)), `L${level} heart ${i}`).toEqual(originalHeart(i)));
+        }
+        expect(scales).toEqual({ 12: 0.5, 40: 0.5, 87: 1, 9: 480 / 176 });
+        // and row 1's camera-independence over these rooms too
+        expect(pinnedViolations((view, skin, cam, room) => screenOps(view, art, { skin, cam, fitTo: room, hudTo: room, canvas: CANVAS }), SIZE_ROOMS)).toEqual([]);
+    });
+
+    /** The heart draws `paintOps` makes for `ops` on a recording ctx (the heart sheet's `drawImage` calls). */
+    function paintedHearts(ops, view) {
+        const calls = [];
+        const ctx = new Proxy({}, { get: (t, k) => (...a) => calls.push([k, ...a]), set: () => true });
+        const images = new Map(ops.filter((o) => o.sheetRef).map((o) => [o.sheetRef, { name: o.sheetRef }]));
+        paintOps(ctx, ops, images, view, CANVAS);
+        const sheets = new Set(ops.filter(isHeart).map((o) => o.sheetRef));
+        return calls.filter((c) => c[0] === 'drawImage' && sheets.has(c[1].name));
+    }
+
+    it('⚖ D — the CULL EXEMPTION: in a letterboxed room the hearts lie outside the view and are drawn (`canvasAnchored`)', () => {
+        for (const level of [12, 87]) {
+            const [, at] = SIZE_ROOMS.find(([l]) => l === level);
+            const { view, skin, room } = roomWithTalk(level, at);
+            const ops = hearts(screenOps(view, art, { skin, cam: skin.cam, fitTo: room, hudTo: room, canvas: CANVAS }));
+            // every heart lies outside the room (the view) — the margin, right of L12, above L87
+            ops.forEach((op) => {
+                const b = box(op);
+                expect(b.x >= room.width || b.y + b.h <= 0, `L${level} outside the room`).toBe(true);
+                expect(op.canvasAnchored).toBe(true);
+            });
+            expect(paintedHearts(ops, cameraView('room', { world: room }, { x: 0, y: 0 })), `L${level} drawn`).toHaveLength(skin.hearts.hitsMax);
+        }
+    });
+
+    it('⛔ MUTANT — the cull exemption dropped (no `canvasAnchored`): ZERO hearts drawn in a letterboxed room', () => {
+        for (const level of [12, 87]) {
+            const [, at] = SIZE_ROOMS.find(([l]) => l === level);
+            const { view, skin, room } = roomWithTalk(level, at);
+            const ops = hearts(screenOps(view, art, { skin, cam: skin.cam, fitTo: room, hudTo: room, canvas: CANVAS }))
+                .map(({ canvasAnchored, ...o }) => o);
+            expect(ops).toHaveLength(skin.hearts.hitsMax);
+            expect(paintedHearts(ops, roomView(room)), `L${level}`).toHaveLength(0);
+        }
+    });
+
+    it('⚖ D — follow mode\'s hearts == room mode\'s hearts, on the canvas (place, size, frame), in every size room', () => {
+        for (const [level, at] of [...ROOMS, ...SIZE_ROOMS]) {
+            const { view, skin, room } = roomWithTalk(level, at);
+            const follow = (cam) => hearts(screenOps(view, art, { skin, cam })).map((op) => ({ ...onCanvas(op, { ...cam, w: 160, h: 160 }), frame: op.sx }));
+            const roomHearts = hearts(screenOps(view, art, { skin, cam: skin.cam, fitTo: room, hudTo: room, canvas: CANVAS }))
+                .map((op) => ({ ...onCanvas(op, roomView(room)), frame: op.sx }));
+            for (const cam of camsFor(room, skin.cam)) expect(follow(cam), `L${level} cam ${cam.x},${cam.y}`).toEqual(roomHearts);
+        }
     });
 });

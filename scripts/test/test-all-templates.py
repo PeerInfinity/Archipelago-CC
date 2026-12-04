@@ -84,6 +84,21 @@ def run_post_processing_scripts(project_root: str, results_file: str, multiclien
     print("\n=== Post-Processing Complete ===")
 
 
+def apply_exclude_patterns(yaml_files: List[str], patterns) -> tuple:
+    """Drop every file whose name contains ANY of `patterns` (substring match).
+
+    `patterns` is what argparse gives for the repeatable --exclude-pattern: None
+    when the flag is absent (nothing is dropped), else a list of one or more
+    strings. Returns (kept files in their original order, [(pattern, count of
+    files it alone would drop)]) so the caller can report each pattern.
+    """
+    if not patterns:
+        return list(yaml_files), []
+    kept = [f for f in yaml_files if not any(p in f for p in patterns)]
+    counts = [(p, sum(1 for f in yaml_files if p in f)) for p in patterns]
+    return kept, counts
+
+
 def main():
     # Load default exclude lists
     # - 'permanent' for only permanent exclusions (non-game templates)
@@ -131,7 +146,10 @@ def main():
     parser.add_argument(
         '--exclude-pattern',
         type=str,
-        help='Exclude template files matching this pattern (e.g., "WorldGen" to exclude WorldGen templates)'
+        action='append',
+        help='Exclude template files whose name contains this substring (e.g., "WorldGen" to exclude WorldGen '
+             'templates). Repeatable: a file matching ANY given pattern is excluded. A full filename '
+             '("Seedling Playthrough.yaml") excludes that one template.'
     )
     parser.add_argument(
         '--include-vanilla',
@@ -835,15 +853,14 @@ def main():
             print(f"Error: No testable YAML files found after pattern filtering (no files match '{args.include_pattern}')")
             sys.exit(1)
 
-    # Apply --exclude-pattern filtering if specified
+    # Apply --exclude-pattern filtering if specified (repeatable: a file matching ANY pattern is dropped)
     if args.exclude_pattern:
-        before_pattern_filter = len(yaml_files)
-        yaml_files = [f for f in yaml_files if args.exclude_pattern not in f]
-        pattern_excluded = before_pattern_filter - len(yaml_files)
-        if pattern_excluded > 0:
-            print(f"Pattern filter: excluded {pattern_excluded} templates matching '{args.exclude_pattern}' ({len(yaml_files)} remaining)")
+        yaml_files, pattern_counts = apply_exclude_patterns(yaml_files, args.exclude_pattern)
+        for pattern, pattern_excluded in pattern_counts:
+            print(f"Pattern filter: excluded {pattern_excluded} templates matching '{pattern}'")
+        print(f"Pattern filter: {len(yaml_files)} templates remaining")
         if not yaml_files:
-            print(f"Error: No testable YAML files found after pattern filtering (all files match '{args.exclude_pattern}')")
+            print(f"Error: No testable YAML files found after pattern filtering (all files match {args.exclude_pattern})")
             sys.exit(1)
 
     # In WorldGen mode, exclude Vanilla and WorldGen2 templates unless explicitly included

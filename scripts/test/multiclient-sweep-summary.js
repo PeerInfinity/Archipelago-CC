@@ -17,6 +17,12 @@
  * A game whose preset has no committed .archipelago is a SKIP (listed, not
  * red): the sweep is `--test-only` off the committed presets.
  *
+ * A template the nightly deliberately leaves out (`--excluded=<template>::<reason>`,
+ * fed from the workflow's NIGHTLY_EXCLUDED_* env; slice sdc-nightly-skip-seedling)
+ * is an EXCLUDED row with its reason — visible, never red, `pass: null`. If an
+ * excluded template shows up in a shard's results anyway, the exclusion did not
+ * take: that is red by name, so a broken exclusion cannot pass silently.
+ *
  * A shard whose results file is missing (the job died before writing it) is
  * red by name: a summary that silently graded the shards that did report would
  * read green with a quarter of the roster absent.
@@ -27,6 +33,7 @@
  * Usage:
  *   node scripts/test/multiclient-sweep-summary.js --artifacts=<dir> --shards=<n> \
  *     [--root=<checkout, default cwd>] [--run-id=<id>] [--sha=<sha>] [--ref=<ref>] \
+ *     [--excluded=<Template>.yaml::<reason>]... \
  *     [--out=multiclient-nightly-summary.json] [--md=<file>]
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from 'node:fs';
@@ -83,11 +90,23 @@ export function gradeGame(template, r, { hasPreset = true } = {}) {
     };
 }
 
+/** `--excluded` values (`<Template>.yaml::<reason>`) → [{template, reason}]. */
+export function parseExcluded(values = []) {
+    return values.filter((v) => v && v.trim()).map((v) => {
+        const i = v.indexOf('::');
+        const template = (i < 0 ? v : v.slice(0, i)).trim();
+        const reason = i < 0 ? null : v.slice(i + 2).trim() || null;
+        return { template, reason };
+    });
+}
+
 /**
- * Grade every shard: { red, shards: [{k, present, games}], games: [...] }.
+ * Grade every shard: { red, shards: [{k, present, games}], games: [...], leaked: [...] }.
  * `root` (default: none) is the checkout whose presets decide SKIP vs FAIL.
+ * `excluded` ([{template, reason}]) become EXCLUDED rows; one that appears in
+ * a shard's results anyway is listed in `leaked` and makes the run red.
  */
-export function summarize(artifactsDir, shardCount, { root = null } = {}) {
+export function summarize(artifactsDir, shardCount, { root = null, excluded = [] } = {}) {
     const shards = [];
     const games = [];
     for (let k = 1; k <= shardCount; k++) {
@@ -103,21 +122,32 @@ export function summarize(artifactsDir, shardCount, { root = null } = {}) {
         shards.push({ k, present: true, games: rows.length });
         games.push(...rows);
     }
+    const graded = new Set(games.map((g) => g.template));
+    const leaked = excluded.filter((e) => graded.has(e.template)).map((e) => e.template);
+    for (const e of excluded) {
+        if (graded.has(e.template)) continue;
+        games.push({
+            template: e.template, game: null, pass: null, verdict: 'EXCLUDED',
+            reason: e.reason || 'excluded from the nightly', client1: null, client2: null, seconds: 0, shard: null,
+        });
+    }
     games.sort((a, b) => a.template.localeCompare(b.template));
     const red = shards.some((s) => !s.present) || games.some((g) => g.verdict === 'FAIL')
-        || !games.some((g) => g.verdict === 'PASS');
-    return { red, shards, games };
+        || !games.some((g) => g.verdict === 'PASS') || leaked.length > 0;
+    return { red, shards, games, leaked };
 }
 
 export function toMarkdown(s, { runId, sha, ref } = {}) {
     const passed = s.games.filter((g) => g.verdict === 'PASS').length;
     const skipped = s.games.filter((g) => g.verdict === 'SKIP');
+    const excluded = s.games.filter((g) => g.verdict === 'EXCLUDED');
     const lines = [];
     lines.push(`## Multiclient nightly sweep — ${s.red ? '🔴 RED' : '🟢 green'}`);
     lines.push('');
     lines.push(`A drift SIGNAL at \`${ref || '?'}\` ${sha ? `\`${sha.slice(0, 10)}\`` : ''} (run ${runId || '?'}), never landing evidence for any SHA.`);
     lines.push('');
-    lines.push(`**${passed}/${s.games.length - skipped.length}** games passed${skipped.length ? `; ${skipped.length} skipped (no committed .archipelago): ${skipped.map((g) => g.game).join(', ')}` : ''}.`);
+    lines.push(`**${passed}/${s.games.length - skipped.length - excluded.length}** games passed${skipped.length ? `; ${skipped.length} skipped (no committed .archipelago): ${skipped.map((g) => g.game).join(', ')}` : ''}${excluded.length ? `; ${excluded.length} excluded from this sweep: ${excluded.map((g) => `${g.template.replace(/\.yaml$/, '')} (${g.reason})`).join(', ')}` : ''}.`);
+    if (s.leaked?.length) lines.push(`**Excluded template(s) were played anyway — the exclusion did not take: ${s.leaked.join(', ')}**`);
     const missing = s.shards.filter((sh) => !sh.present).map((sh) => sh.k);
     if (missing.length) lines.push(`**Shard(s) with no results file: ${missing.join(', ')}** — their games were not graded.`);
     const red = s.games.filter((g) => g.verdict === 'FAIL');
@@ -130,16 +160,20 @@ export function toMarkdown(s, { runId, sha, ref } = {}) {
     lines.push('| Game | Client 1 checked | Client 2 received | s | Verdict |');
     lines.push('|---|---|---|---|---|');
     for (const g of s.games) {
-        lines.push(`| ${g.template.replace(/\.yaml$/, '')} | ${g.client1 ?? '—'} | ${g.client2 ?? '—'} | ${g.seconds.toFixed(0)} | ${g.verdict} |`);
+        const verdict = g.verdict === 'EXCLUDED' ? `EXCLUDED — ${g.reason}` : g.verdict;
+        lines.push(`| ${g.template.replace(/\.yaml$/, '')} | ${g.client1 ?? '—'} | ${g.client2 ?? '—'} | ${g.seconds.toFixed(0)} | ${verdict} |`);
     }
     return lines.join('\n') + '\n';
 }
 
-function parseArgs(argv) {
-    const a = {};
+/** `--k=v` flags; the repeatable `--excluded` collects into an array. */
+export function parseArgs(argv) {
+    const a = { excluded: [] };
     for (const arg of argv) {
-        const m = /^--([^=]+)=(.*)$/.exec(arg);
-        if (m) a[m[1]] = m[2];
+        const m = /^--([^=]+)=(.*)$/s.exec(arg);
+        if (!m) continue;
+        if (m[1] === 'excluded') a.excluded.push(m[2]);
+        else a[m[1]] = m[2];
     }
     return a;
 }
@@ -150,7 +184,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
         console.error('usage: multiclient-sweep-summary.js --artifacts=<dir> --shards=<n> [--out=…] [--md=…]');
         process.exit(2);
     }
-    const s = summarize(a.artifacts, Number(a.shards), { root: a.root || process.cwd() });
+    const s = summarize(a.artifacts, Number(a.shards), { root: a.root || process.cwd(), excluded: parseExcluded(a.excluded) });
     const meta = { runId: a['run-id'] || null, sha: a.sha || null, ref: a.ref || null };
     const md = toMarkdown(s, meta);
     process.stdout.write(md);
