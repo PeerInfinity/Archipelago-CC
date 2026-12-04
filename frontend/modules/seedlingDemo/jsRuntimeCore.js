@@ -713,7 +713,8 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             : goal.encounter ? encounterServed(goal)
             : collected.has(`${goal.level}:${goal.tag}`) || reportedClears.has(`${goal.level}:${goal.tag}`)),
         onEvent: (e) => {
-            note({ type: 'walk', state: e.state, message: `[js runtime] ${walker.describe()}` });
+            // ⛓ SHOW THE HOLD — a held solve's once-a-second tick (`holdTick`) is not logged again (its first note was)
+            if (!e.holdTick) note({ type: 'walk', state: e.state, message: `[js runtime] ${walker.describe()}` });
             for (const fn of walkListeners) { try { fn(e); } catch (err) { log(`[js runtime] a walk listener threw: ${err.message}`); } }
         },
     });

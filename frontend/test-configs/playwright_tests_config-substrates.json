@@ -928,6 +928,12 @@
             "_comment": "SOLVER LIMIT OFF (the user 2026-11-10: a manual stop button). Runtime js + the solver mode ON on seedling_atlas, both limits at their defaults: level 12's door, the solve held in flight by the ROW (a wrapped page worker that starts and never answers). The Flash panel's Solver-section Stop is disabled, then enabled while the solve runs; pressed, it terminates the worker and the goal FAILS BY NAME (\"the solve was stopped by the player …\"); the game steps again and Stop greys out; the next walk solves in a FRESH worker and is done."
         },
         {
+            "id": "seedling-js-runtime-held-solve-readout",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "SHOW THE HOLD (Robert 2026-12-04: show the hold). Runtime js + the solver mode ON on seedling_atlas, both limits at their defaults; the ROW holds the solve in flight (a wrapped page worker that starts and never answers) and the Playback Bot walks the Starting House chest. The bot's status reads 'solving… m:ss · limit 5:00 · budget N work units' with a Stop beside it; the elapsed time advances 2 s on the page's clock and the hold is logged once; the bot's Stop (the controller's stopSolve, the panel's Stop) terminates the worker, the goal FAILS BY NAME and Stop goes."
+        },
+        {
             "id": "seedling-js-runtime-solver-limits-off",
             "enabled": true,
             "category": "Seedling JS solver",

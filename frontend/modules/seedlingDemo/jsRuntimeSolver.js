@@ -1812,6 +1812,19 @@ export function createRuntimeSolver({
         /** ⛓ S2 — true while a solve is in flight (the page holds the model). */
         // ⛓ W7 — and while a forced re-arrival is pending (the room is held until the page re-boots it).
         get solving() { return (pending !== null && !pending.stopped) || awaiting !== null; },
+        /**
+         * ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`) — READ-ONLY, for the status: while the room is held,
+         * `{elapsedMs, limitMs}` — the time since the solve in flight STARTED on this solver's clock (its worker's
+         * start, the backstop's own origin; its ask until the worker has started; null while a W7 re-arrival is
+         * awaited, no solve in flight) and the effective backstop (`backstopMs`; 0 = off). null = not held. It
+         * decides nothing: `take` still reads the clock and the backstop itself.
+         */
+        get hold() {
+            if (pending !== null && !pending.stopped) {
+                return { elapsedMs: Math.max(0, clock() - (pending.startedAt ?? pending.askedAt)), limitMs: backstopMs };
+            }
+            return awaiting !== null ? { elapsedMs: null, limitMs: backstopMs } : null;
+        },
         /** Planned keys not yet played. */
         get remaining() { return plan ? plan.solution.length - plan.i : 0; },
         /**

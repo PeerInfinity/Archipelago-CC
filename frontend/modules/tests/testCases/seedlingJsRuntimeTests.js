@@ -2427,6 +2427,110 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`, ⚖ Robert 2026-12-04 "Show the hold"): while a room is held for
+// a solve, the Playback Bot's status reads `solving… m:ss · limit m:ss · budget N work units`, the elapsed time ticking
+// once a second on the page's clock, with a Stop beside it that is the panel's Stop (`controller.stopSolve`).
+
+/** The bot status's held readout: `[elapsed seconds, the limit's words]`, or null. */
+const HELD_READOUT = /solving… (\d+):(\d\d) · (limit \d+:\d\d|no limit) · budget \d+ work units$/;
+const heldReadout = (text) => {
+    const m = HELD_READOUT.exec(text ?? '');
+    return m ? { seconds: Number(m[1]) * 60 + Number(m[2]), limit: m[3] } : null;
+};
+
+export async function seedlingJsRuntimeHeldSolveReadout(tc) {
+    let previousRuntime = 'auto';
+    let previousSolver = false;
+    try { previousRuntime = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
+    const previousLimits = await readSolverLimits();
+    let rt = null;
+    let hold = null;
+    let bot = null;
+    try {
+        // ⛔ The row's own initial state: both limits at their defaults (640 work, 300 s backstop), the solver mode ON.
+        await writeSolverLimits(SOLVER_LIMIT_DEFAULTS);
+        await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        ({ bot } = ready);
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        ({ rt } = up);
+        const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true,
+            'the setting reached the JS page (playback.solverWalk)', 5000, 100);
+        tc.reportCondition('the page is in solver mode', !!pushed);
+        const start = await tc.pollForCondition(() => bot.getCurrentRegion?.() === 'overworld_start__r8c0' && rt.run?.level === 0,
+            'the bot and the page are in the start region (overworld_start__r8c0, level 0)', 15000, 200);
+        tc.reportCondition('the bot starts in overworld_start__r8c0 on level 0', !!start);
+        if (!start) return tc.getOverallResult();
+        const stopEl = bot.getElement()?.querySelector?.('.playback-bot-solve-stop') ?? null;
+        const statusEl = bot.getElement()?.querySelector?.('.playback-bot-status') ?? null;
+        tc.reportCondition('the bot\'s status has its Stop button, hidden while nothing is held', !!stopEl && stopEl.hidden === true);
+        if (!stopEl || !statusEl) return tc.getOverallResult();
+
+        // ⛓ IN-APP TIMING CONTROLS — the ROW keeps the solve in flight (a real worker that starts and never answers).
+        hold = holdSolveWorker(up.win, rt.playback.solveService, { answer: false });
+        const logBefore = bot.getLog().length;
+        bot.walkToLocation(CHEST_LOCATION);
+        const held = await tc.pollForCondition(() => rt.playback.solving && !!heldReadout(statusEl.textContent) && !stopEl.hidden,
+            'the room is held: the bot\'s status reads the held readout and shows Stop', 20000, 50);
+        tc.log(`held: "${statusEl.textContent}"; walk: ${rt.playback.describe()}; hold ${JSON.stringify(bot.getWalkHold?.())}`);
+        tc.reportCondition('the bot shows the held readout and Stop while the solve runs', !!held);
+        if (!held) return tc.getOverallResult();
+        const first = heldReadout(statusEl.textContent);
+        tc.assertEqual('the limit is the setting\'s (the default backstop, 300 s)', 'limit 5:00', first.limit);
+        // the elapsed readout ADVANCES with the page's clock, nothing else moving: two whole seconds on
+        const advanced = await tc.pollForCondition(() => (heldReadout(statusEl.textContent)?.seconds ?? -1) >= first.seconds + 2,
+            'the elapsed readout advanced by 2 s while the room stayed held', 8000, 100);
+        const later = heldReadout(statusEl.textContent);
+        tc.log(`elapsed ${first.seconds} s → ${later?.seconds} s: "${statusEl.textContent}"`);
+        tc.reportCondition('the elapsed readout advances while the room is held', !!advanced && rt.playback.solving);
+        // the hold's ticks are not logged: one log line carries the held readout (its first note)
+        const heldLines = bot.getLog().slice(logBefore).filter((l) => typeof l === 'string' && l.includes('solving…'));
+        tc.assertEqual('the bot logged the hold ONCE (its ticks are not logged)', 1, heldLines.length);
+
+        // ── Stop: the bot's button, the existing stop (the controller's `stopSolve`) ──
+        stopEl.click();
+        const failed = await tc.pollForCondition(() => rt.playback.state === 'failed', 'the bot\'s Stop failed the goal', 5000, 50);
+        tc.log(`after Stop: ${rt.playback.reason}; bot "${bot.getStatus()}"; service ${JSON.stringify(rt.playback.solveService.stats)}`);
+        tc.reportCondition('the goal FAILED after the bot\'s Stop', !!failed);
+        tc.assertEqual('the failure NAMES the stop', true, /^the solve was stopped by the player /.test(rt.playback.reason ?? ''));
+        tc.assertEqual('the worker was TERMINATED (the service\'s stop count)', 1, rt.playback.solveService.stats.stopped);
+        tc.assertEqual('one stop; no solve, decline, backstop or play', '1/0/0/0/0',
+            (({ stops, solves, declines, backstops, played }) => `${stops}/${solves}/${declines}/${backstops}/${played}`)(rt.playback.solverStats));
+        tc.assertEqual('the room is no longer held', false, rt.playback.solving);
+        const gone = await tc.pollForCondition(() => stopEl.hidden, 'the bot\'s Stop is hidden once the walk failed', 5000, 50);
+        tc.reportCondition('the bot\'s Stop goes when the hold ends', !!gone);
+        tc.assertEqual('the bot names the stopped walk in an error status', true,
+            /^error: .*the solve was stopped by the player/.test(bot.getStatus() ?? ''));
+        tc.assertEqual('0 HALT', null, rt.halted ? rt.halted.message : null);
+    } finally {
+        try { bot?.stop?.(); } catch { /* best effort */ }
+        try { rt?.playback.reset(); } catch { /* best effort */ }
+        try { hold?.restore(); } catch { /* best effort */ }
+        await writeSolverLimits(previousLimits);
+        try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previousRuntime, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-held-solve-readout',
+    name: 'Seedling JS runtime: while a room is held for a solve, the Playback Bot shows the elapsed time, the limit and a Stop that ends it',
+    description: 'With flashPanel.runtime = js and the solver mode ON on seedling_atlas, both solver limits at their defaults: '
+        + 'the ROW keeps the solve in flight (the page\'s next worker starts and never answers) and the Playback Bot walks '
+        + `"${CHEST_LOCATION}". While the room is held the bot's status reads "solving… m:ss · limit 5:00 · budget N work `
+        + 'units" with a Stop beside it; the elapsed time advances (2 s) on the page\'s clock and the hold is logged once. '
+        + 'The bot\'s Stop is the panel\'s (the controller\'s stopSolve): the worker is terminated, the goal FAILS with '
+        + '"the solve was stopped by the player …", the room is released and Stop goes.',
+    testFunction: seedlingJsRuntimeHeldSolveReadout,
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 export async function seedlingJsRuntimeSolverLimitsOff(tc) {
     let previousRuntime = 'auto';
     let previousSolver = false;
