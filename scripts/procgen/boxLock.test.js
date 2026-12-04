@@ -694,7 +694,9 @@ describe('who takes the box', () => {
             // seedling-fidelity-apchest: the p4h AP chest witness (import door: `isEntryPoint` → main())
             'probe-seedling-apchest.mjs',
             // fidelity WANDTRAPBODIES: a wand shot at a darktrap or a placed grenade, on the game (import door: `isEntryPoint` → main())
-            'probe-seedling-wandtrapbodies.mjs'];
+            'probe-seedling-wandtrapbodies.mjs',
+            // fidelity WANDENEMYBODIES: a wand shot at the six Enemy classes, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandenemybodies.mjs'];
         const isGuarded = (f) => {
             const text = readFileSync(join(HERE, f), 'utf8');
             return text.includes('takeBoxLockOrExit(')
