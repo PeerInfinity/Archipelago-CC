@@ -1,0 +1,314 @@
+{
+ "generator": "scripts/procgen/survey-seedling-route.mjs",
+ "row": {
+  "step": 195,
+  "level": 74,
+  "boot": {
+   "kind": "staged",
+   "source": "r8-solve-11",
+   "note": "r8-solve-11's committed v8 block (the campaign's own post-sword latch) re-pointed at L74@288,128 \u2014 R8 slice 8's construction for r8-solve-18",
+   "block": {
+    "level": 74,
+    "x": 288,
+    "y": 128
+   },
+   "check": null,
+   "strippedTimedClears": [],
+   "saveGrant": {
+    "keys": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "items": [
+     "canSwim",
+     "hasDarkSword",
+     "hasFeather",
+     "hasFire",
+     "hasShield",
+     "hasSpear",
+     "hasTorch",
+     "hasWand"
+    ],
+    "latched": [
+     "hasSword"
+    ],
+    "from": [
+     {
+      "step": 10,
+      "item": "Progressive Sword",
+      "grants": "latched hasSword"
+     },
+     {
+      "step": 11,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d71"
+     },
+     {
+      "step": 15,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d72"
+     },
+     {
+      "step": 18,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d73"
+     },
+     {
+      "step": 25,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d74"
+     },
+     {
+      "step": 28,
+      "item": "Red Key",
+      "grants": "save.keys[0]"
+     },
+     {
+      "step": 28,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d75"
+     },
+     {
+      "step": 29,
+      "item": "Progressive Shield",
+      "grants": "seam.items.hasShield"
+     },
+     {
+      "step": 37,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d76"
+     },
+     {
+      "step": 39,
+      "item": "Green Key",
+      "grants": "save.keys[1]"
+     },
+     {
+      "step": 41,
+      "item": "Light",
+      "grants": "seam.items.hasTorch"
+     },
+     {
+      "step": 42,
+      "item": "Fire",
+      "grants": "seam.items.hasFire"
+     },
+     {
+      "step": 42,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d77"
+     },
+     {
+      "step": 48,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d78"
+     },
+     {
+      "step": 50,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d79"
+     },
+     {
+      "step": 57,
+      "item": "Progressive Swim",
+      "grants": "seam.items.canSwim"
+     },
+     {
+      "step": 61,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d710"
+     },
+     {
+      "step": 68,
+      "item": "Totem Shard",
+      "grants": "save.totem_parts \u00d71"
+     },
+     {
+      "step": 69,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d711"
+     },
+     {
+      "step": 69,
+      "item": "Totem Shard",
+      "grants": "save.totem_parts \u00d72"
+     },
+     {
+      "step": 75,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d712"
+     },
+     {
+      "step": 77,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d713"
+     },
+     {
+      "step": 84,
+      "item": "Blue Key",
+      "grants": "save.keys[3]"
+     },
+     {
+      "step": 91,
+      "item": "Progressive Swim",
+      "grants": "seam.items.hasFeather"
+     },
+     {
+      "step": 92,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d714"
+     },
+     {
+      "step": 99,
+      "item": "Purple Key",
+      "grants": "save.keys[2]"
+     },
+     {
+      "step": 113,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d715"
+     },
+     {
+      "step": 127,
+      "item": "Ghost Spear",
+      "grants": "seam.items.hasSpear"
+     },
+     {
+      "step": 138,
+      "item": "Totem Shard",
+      "grants": "save.totem_parts \u00d73"
+     },
+     {
+      "step": 140,
+      "item": "Totem Shard",
+      "grants": "save.totem_parts \u00d74"
+     },
+     {
+      "step": 145,
+      "item": "Yellow Key",
+      "grants": "save.keys[4]"
+     },
+     {
+      "step": 152,
+      "item": "Totem Shard",
+      "grants": "save.totem_parts \u00d75"
+     },
+     {
+      "step": 163,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d716"
+     },
+     {
+      "step": 170,
+      "item": "Wand",
+      "grants": "seam.items.hasWand"
+     },
+     {
+      "step": 172,
+      "item": "Progressive Sword",
+      "grants": "seam.items.hasDarkSword"
+     },
+     {
+      "step": 177,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d717"
+     },
+     {
+      "step": 192,
+      "item": "Seal",
+      "grants": "save.seal_parts \u00d718"
+     }
+    ],
+    "saveCounts": {
+     "seal_parts": 18,
+     "totem_parts": 5
+    },
+    "unpresentable": [
+     {
+      "step": 186,
+      "item": "Health",
+      "why": "'health' \u2192 hitsMax is not a boolean grant ({\"flash_name\":\"health\",\"class\":\"main\",\"property\":\"hitsMax\",\"op\":\"add\",\"value\":1,\"base\":3}) \u2014 a boot presentation declares a flag, it cannot add."
+     }
+    ]
+   },
+   "stagedSave": {
+    "totem_parts": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "keys": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "seal_parts": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  "withCommittedDeclarations": null,
+  "goals": [
+   {
+    "kind": "collect-placement",
+    "placement": {
+     "x": 48,
+     "y": 32
+    },
+    "why": "Level 074 - Darkshield (sphere 11.5) \u2192 Progressive Shield",
+    "location": "Level 074 - Darkshield"
+   },
+   {
+    "kind": "reach-exit",
+    "exit": {
+     "x": 16,
+     "y": 144
+    },
+    "why": "teleporter@16,144 \u2192 L75"
+   }
+  ],
+  "views": {
+   "boot": ".cache/seedling-survey/through-end/views/step-195-boot.json"
+  },
+  "clock": {
+   "gameTime": 8607,
+   "refusal": null
+  },
+  "verdict": "REFUSED",
+  "refusal": "solverBot(survey-step-195): no corridor for goal reach-exit toward (24,136) in level 74. Obstacle: pickup:darkshield (darkshield@48,32). Strategy 'collect' failed to apply. Planner said: no walkable tile path in level 74 from tile (4,6) to (1,8). The two are in different connected components of the tiles the player box fits in \u2014 which at the v2 rung includes being separated by water, a pixelmask or a teleporter volume, none of which is a wall in the game.",
+  "ticks": null,
+  "traceRows": null,
+  "replans": null,
+  "passes": null,
+  "declarations": null,
+  "replay": null,
+  "ms": 3281,
+  "knownAnswer": null,
+  "knownTicks": null,
+  "agreesWithKnown": null,
+  "visit": 1,
+  "family": "VERB-APPLY \u2014 the 'collect' strategy IS registered and did not apply here"
+ }
+}

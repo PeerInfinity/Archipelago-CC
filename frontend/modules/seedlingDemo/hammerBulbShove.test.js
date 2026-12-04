@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { levelSourceFromAtlas } from './atlasSource.js';
+import { l25Sets } from './fidelityL25ApItem.js';
 import {
     BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_DEFAULT, PROGRAMS, resetBulbShoveCounts, shoveInapplicable,
     withBulbShove,
@@ -37,12 +38,14 @@ const GOALS = [
     { kind: 'reach-exit', exit: { x: 16, y: 144 } },
 ];
 const BULB = 'bulb@48,112';
+/** The GAME page's own level set (the delivered AP set: the Darkshield is an AP item, so the run keeps Shield ×1). */
+const DELIVERED = l25Sets(join(HERE, '..', '..', '..')).deliveredSource;
 
 /** Solve step 195; `items` overrides the staged seam items (the control). Returns the replayed walk's facts. */
-async function solveStep195(items = null) {
+async function solveStep195(items = null, source = SOURCE) {
     const staging = solveStaging(stagingFromTape(parseTape(BOOT)));
     if (items) staging.seam = { ...staging.seam, items: { ...staging.seam.items, ...items } };
-    const makeRun = (persistence) => createRunForStaging({ ...staging, persistence }, SOURCE);
+    const makeRun = (persistence) => createRunForStaging({ ...staging, persistence }, source);
     const solved = await twoPassSolve({ makeRun, goals: GOALS, name: 'bulb-shove-step-195', boot: staging.boot,
         persistence: staging.persistence, log: () => {} });
     const run = makeRun(solved.persistence);
@@ -116,6 +119,18 @@ describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then 
         expect(BULB_SHOVE_COUNTS.driven).toBe(1);
         expect(BULB_SHOVE_COUNTS.rows.at(-1)).toMatchObject({ id: BULB, program: 'left+down',
             stance: { x: 72, y: 104 }, ticks: 80, outcome: 'drowned, nothing written' });
+    });
+
+    it('ON, on the game page\'s delivered set (Shield ×1 only): the same shove from (72,88), 368 t hitless — GAME YES ×2 (report §6)', async () => {
+        await expect(withBulbShove(false, () => solveStep195(null, DELIVERED)))
+            .rejects.toThrow(/no walkable tile path in level 74 from tile \(4,6\) to \(1,9\)/);
+        resetBulbShoveCounts();
+        const out = await withBulbShove(true, () => solveStep195(null, DELIVERED));
+        expect(out).toMatchObject({ ticks: 368, hits: 0, deaths: 0, level: 75, bulbKills: [], bulbEvents: [] });
+        // the game drowns it at (37.0,133.0) on both pages (`botMobiles`, one decimal)
+        expect([out.last.x.toFixed(1), out.last.y.toFixed(1), out.last.destroy]).toEqual(['37.0', '133.0', true]);
+        expect(BULB_SHOVE_COUNTS.rows.at(-1)).toMatchObject({ id: BULB, program: 'left+down',
+            stance: { x: 72, y: 88 }, ticks: 94, outcome: 'drowned, nothing written' });
     });
 
     it('control: with no shield staged (the pickup then grants Shield ×1) every shove is hit, nothing is kept, and the step refuses as OFF', async () => {

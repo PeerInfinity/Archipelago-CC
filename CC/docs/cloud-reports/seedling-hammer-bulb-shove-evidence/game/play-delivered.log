@@ -1,0 +1,4 @@
+# box lock: TAKEN by rules-bulb-knockback-witness (browser, pid 5443) — head 83e19c731, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW {"tape":"step-195-delivered-on","rep":1,"page":"seedling_bot_ap_p4h","finished":true,"obs":369,"tick_count":368,"end":{"level":75,"x":72,"y":24},"hits":0,"maxHits":0,"contactTicks":0,"firstContact":null,"deaths":null,"slots":[0,1,2,3],"bulbLast":"t329 Bulb(37.0,133.0)X","verdict":"GAME YES"}
+ROW {"tape":"step-195-delivered-on","rep":2,"page":"seedling_bot_ap_p4h","finished":true,"obs":369,"tick_count":368,"end":{"level":75,"x":72,"y":24},"hits":0,"maxHits":0,"contactTicks":0,"firstContact":null,"deaths":null,"slots":[0,1,2,3],"bulbLast":"t327 Bulb(37.0,133.0)X","verdict":"GAME YES"}

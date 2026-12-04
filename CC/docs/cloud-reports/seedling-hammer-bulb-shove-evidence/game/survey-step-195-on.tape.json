@@ -1,0 +1,865 @@
+{
+    "game": "seedling",
+    "name": "survey-step-195",
+    "boot": {
+        "level": 74,
+        "x": 288,
+        "y": 128
+    },
+    "noclip": false,
+    "noDamage": false,
+    "noHazards": [],
+    "grants": [],
+    "persistence": [
+        {
+            "level": 5,
+            "tag": 0,
+            "note": ""
+        },
+        {
+            "level": 8,
+            "tag": 0,
+            "note": ""
+        },
+        {
+            "level": 8,
+            "tag": 1,
+            "note": ""
+        },
+        {
+            "level": 10,
+            "tag": 0,
+            "note": ""
+        },
+        {
+            "level": 11,
+            "tag": 0
+        },
+        {
+            "level": 0,
+            "tag": 1
+        },
+        {
+            "level": 16,
+            "tag": 0
+        },
+        {
+            "level": 18,
+            "tag": 0
+        },
+        {
+            "level": 19,
+            "tag": 1
+        },
+        {
+            "level": 26,
+            "tag": 0
+        },
+        {
+            "level": 25,
+            "tag": 0
+        },
+        {
+            "level": 31,
+            "tag": 0
+        },
+        {
+            "level": 30,
+            "tag": 2
+        },
+        {
+            "level": 30,
+            "tag": 0
+        },
+        {
+            "level": 12,
+            "tag": 3
+        },
+        {
+            "level": 38,
+            "tag": 1
+        },
+        {
+            "level": 39,
+            "tag": 8
+        },
+        {
+            "level": 53,
+            "tag": 2
+        },
+        {
+            "level": 40,
+            "tag": 12
+        },
+        {
+            "level": 58,
+            "tag": 1
+        },
+        {
+            "level": 60,
+            "tag": 0
+        },
+        {
+            "level": 62,
+            "tag": 0
+        },
+        {
+            "level": 40,
+            "tag": 8
+        },
+        {
+            "level": 40,
+            "tag": 7
+        },
+        {
+            "level": 68,
+            "tag": 0
+        }
+    ],
+    "equips": [],
+    "pins": [
+        "sound",
+        "dead_frames"
+    ],
+    "save": {
+        "totem_parts": [
+            0,
+            1,
+            2,
+            3,
+            4
+        ],
+        "keys": [
+            0,
+            1,
+            2,
+            3,
+            4
+        ],
+        "seal_parts": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+        ]
+    },
+    "rng": {
+        "seed": 418414780,
+        "split": true,
+        "cosmetic": 0,
+        "fp": 1763053598
+    },
+    "seam": {
+        "items": {
+            "hasSword": true,
+            "hasGhostSword": false,
+            "hasShield": true,
+            "hasFire": true,
+            "hasWand": true,
+            "hasFireWand": false,
+            "canSwim": true,
+            "hasSpear": true,
+            "hasDarkShield": false,
+            "hasDarkSuit": false,
+            "hasDarkSword": true,
+            "hasFeather": true,
+            "hasTorch": true
+        },
+        "beam": false,
+        "rock_set": false,
+        "hits_max": 3,
+        "first_use": false,
+        "extended": false,
+        "time": 8586,
+        "primary": 0,
+        "secondary": 0,
+        "grass_cut": 0,
+        "cutscene": [
+            false,
+            false,
+            false,
+            false
+        ],
+        "menu_state": 0,
+        "music": {
+            "set": "Room",
+            "index": 1
+        }
+    },
+    "tick_count": 403,
+    "inputs": [
+        {
+            "key": "primary",
+            "from": 0,
+            "to": 1
+        },
+        {
+            "key": "up",
+            "from": 0,
+            "to": 3
+        },
+        {
+            "key": "primary",
+            "from": 2,
+            "to": 3
+        },
+        {
+            "key": "down",
+            "from": 3,
+            "to": 4
+        },
+        {
+            "key": "up",
+            "from": 4,
+            "to": 9
+        },
+        {
+            "key": "down",
+            "from": 9,
+            "to": 10
+        },
+        {
+            "key": "primary",
+            "from": 20,
+            "to": 21
+        },
+        {
+            "key": "primary",
+            "from": 22,
+            "to": 23
+        },
+        {
+            "key": "primary",
+            "from": 28,
+            "to": 29
+        },
+        {
+            "key": "left",
+            "from": 12,
+            "to": 42
+        },
+        {
+            "key": "right",
+            "from": 42,
+            "to": 43
+        },
+        {
+            "key": "left",
+            "from": 43,
+            "to": 44
+        },
+        {
+            "key": "right",
+            "from": 46,
+            "to": 47
+        },
+        {
+            "key": "primary",
+            "from": 47,
+            "to": 48
+        },
+        {
+            "key": "primary",
+            "from": 49,
+            "to": 50
+        },
+        {
+            "key": "up",
+            "from": 49,
+            "to": 68
+        },
+        {
+            "key": "down",
+            "from": 68,
+            "to": 69
+        },
+        {
+            "key": "up",
+            "from": 69,
+            "to": 71
+        },
+        {
+            "key": "down",
+            "from": 73,
+            "to": 75
+        },
+        {
+            "key": "primary",
+            "from": 78,
+            "to": 79
+        },
+        {
+            "key": "left",
+            "from": 79,
+            "to": 81
+        },
+        {
+            "key": "primary",
+            "from": 80,
+            "to": 81
+        },
+        {
+            "key": "right",
+            "from": 81,
+            "to": 83
+        },
+        {
+            "key": "left",
+            "from": 83,
+            "to": 88
+        },
+        {
+            "key": "right",
+            "from": 88,
+            "to": 89
+        },
+        {
+            "key": "primary",
+            "from": 98,
+            "to": 99
+        },
+        {
+            "key": "primary",
+            "from": 100,
+            "to": 101
+        },
+        {
+            "key": "primary",
+            "from": 106,
+            "to": 107
+        },
+        {
+            "key": "up",
+            "from": 91,
+            "to": 113
+        },
+        {
+            "key": "primary",
+            "from": 112,
+            "to": 113
+        },
+        {
+            "key": "down",
+            "from": 113,
+            "to": 115
+        },
+        {
+            "key": "up",
+            "from": 115,
+            "to": 118
+        },
+        {
+            "key": "down",
+            "from": 118,
+            "to": 119
+        },
+        {
+            "key": "primary",
+            "from": 118,
+            "to": 119
+        },
+        {
+            "key": "up",
+            "from": 119,
+            "to": 120
+        },
+        {
+            "key": "down",
+            "from": 120,
+            "to": 121
+        },
+        {
+            "key": "primary",
+            "from": 120,
+            "to": 121
+        },
+        {
+            "key": "up",
+            "from": 121,
+            "to": 122
+        },
+        {
+            "key": "down",
+            "from": 122,
+            "to": 123
+        },
+        {
+            "key": "up",
+            "from": 123,
+            "to": 124
+        },
+        {
+            "key": "primary",
+            "from": 126,
+            "to": 127
+        },
+        {
+            "key": "down",
+            "from": 126,
+            "to": 128
+        },
+        {
+            "key": "up",
+            "from": 130,
+            "to": 132
+        },
+        {
+            "key": "down",
+            "from": 134,
+            "to": 136
+        },
+        {
+            "key": "primary",
+            "from": 138,
+            "to": 139
+        },
+        {
+            "key": "up",
+            "from": 138,
+            "to": 140
+        },
+        {
+            "key": "primary",
+            "from": 140,
+            "to": 141
+        },
+        {
+            "key": "down",
+            "from": 141,
+            "to": 144
+        },
+        {
+            "key": "up",
+            "from": 144,
+            "to": 145
+        },
+        {
+            "key": "down",
+            "from": 145,
+            "to": 146
+        },
+        {
+            "key": "left",
+            "from": 91,
+            "to": 147
+        },
+        {
+            "key": "up",
+            "from": 146,
+            "to": 147
+        },
+        {
+            "key": "primary",
+            "from": 146,
+            "to": 147
+        },
+        {
+            "key": "down",
+            "from": 147,
+            "to": 148
+        },
+        {
+            "key": "right",
+            "from": 147,
+            "to": 149
+        },
+        {
+            "key": "up",
+            "from": 148,
+            "to": 149
+        },
+        {
+            "key": "down",
+            "from": 149,
+            "to": 151
+        },
+        {
+            "key": "left",
+            "from": 149,
+            "to": 152
+        },
+        {
+            "key": "primary",
+            "from": 152,
+            "to": 153
+        },
+        {
+            "key": "right",
+            "from": 152,
+            "to": 154
+        },
+        {
+            "key": "up",
+            "from": 152,
+            "to": 154
+        },
+        {
+            "key": "right",
+            "from": 156,
+            "to": 158
+        },
+        {
+            "key": "down",
+            "from": 158,
+            "to": 159
+        },
+        {
+            "key": "primary",
+            "from": 160,
+            "to": 161
+        },
+        {
+            "key": "primary",
+            "from": 162,
+            "to": 163
+        },
+        {
+            "key": "down",
+            "from": 163,
+            "to": 169
+        },
+        {
+            "key": "primary",
+            "from": 168,
+            "to": 169
+        },
+        {
+            "key": "up",
+            "from": 169,
+            "to": 171
+        },
+        {
+            "key": "down",
+            "from": 171,
+            "to": 173
+        },
+        {
+            "key": "up",
+            "from": 173,
+            "to": 174
+        },
+        {
+            "key": "down",
+            "from": 174,
+            "to": 175
+        },
+        {
+            "key": "primary",
+            "from": 180,
+            "to": 181
+        },
+        {
+            "key": "primary",
+            "from": 182,
+            "to": 183
+        },
+        {
+            "key": "primary",
+            "from": 188,
+            "to": 189
+        },
+        {
+            "key": "left",
+            "from": 179,
+            "to": 195
+        },
+        {
+            "key": "primary",
+            "from": 194,
+            "to": 195
+        },
+        {
+            "key": "right",
+            "from": 195,
+            "to": 197
+        },
+        {
+            "key": "left",
+            "from": 197,
+            "to": 201
+        },
+        {
+            "key": "right",
+            "from": 201,
+            "to": 202
+        },
+        {
+            "key": "primary",
+            "from": 201,
+            "to": 202
+        },
+        {
+            "key": "left",
+            "from": 202,
+            "to": 203
+        },
+        {
+            "key": "primary",
+            "from": 203,
+            "to": 204
+        },
+        {
+            "key": "right",
+            "from": 204,
+            "to": 209
+        },
+        {
+            "key": "left",
+            "from": 209,
+            "to": 210
+        },
+        {
+            "key": "primary",
+            "from": 209,
+            "to": 210
+        },
+        {
+            "key": "left",
+            "from": 211,
+            "to": 215
+        },
+        {
+            "key": "right",
+            "from": 215,
+            "to": 216
+        },
+        {
+            "key": "primary",
+            "from": 215,
+            "to": 216
+        },
+        {
+            "key": "right",
+            "from": 217,
+            "to": 221
+        },
+        {
+            "key": "left",
+            "from": 221,
+            "to": 222
+        },
+        {
+            "key": "right",
+            "from": 222,
+            "to": 223
+        },
+        {
+            "key": "up",
+            "from": 227,
+            "to": 241
+        },
+        {
+            "key": "down",
+            "from": 242,
+            "to": 244
+        },
+        {
+            "key": "up",
+            "from": 248,
+            "to": 249
+        },
+        {
+            "key": "down",
+            "from": 249,
+            "to": 250
+        },
+        {
+            "key": "up",
+            "from": 250,
+            "to": 251
+        },
+        {
+            "key": "down",
+            "from": 251,
+            "to": 252
+        },
+        {
+            "key": "up",
+            "from": 252,
+            "to": 253
+        },
+        {
+            "key": "down",
+            "from": 253,
+            "to": 254
+        },
+        {
+            "key": "up",
+            "from": 254,
+            "to": 255
+        },
+        {
+            "key": "right",
+            "from": 248,
+            "to": 257
+        },
+        {
+            "key": "down",
+            "from": 255,
+            "to": 257
+        },
+        {
+            "key": "primary",
+            "from": 257,
+            "to": 258
+        },
+        {
+            "key": "primary",
+            "from": 266,
+            "to": 267
+        },
+        {
+            "key": "primary",
+            "from": 275,
+            "to": 276
+        },
+        {
+            "key": "primary",
+            "from": 284,
+            "to": 285
+        },
+        {
+            "key": "right",
+            "from": 286,
+            "to": 303
+        },
+        {
+            "key": "left",
+            "from": 303,
+            "to": 305
+        },
+        {
+            "key": "right",
+            "from": 305,
+            "to": 306
+        },
+        {
+            "key": "left",
+            "from": 313,
+            "to": 314
+        },
+        {
+            "key": "right",
+            "from": 317,
+            "to": 318
+        },
+        {
+            "key": "down",
+            "from": 286,
+            "to": 339
+        },
+        {
+            "key": "up",
+            "from": 339,
+            "to": 340
+        },
+        {
+            "key": "left",
+            "from": 342,
+            "to": 356
+        },
+        {
+            "key": "down",
+            "from": 342,
+            "to": 356
+        },
+        {
+            "key": "up",
+            "from": 366,
+            "to": 367
+        },
+        {
+            "key": "primary",
+            "from": 366,
+            "to": 367
+        },
+        {
+            "key": "primary",
+            "from": 368,
+            "to": 369
+        },
+        {
+            "key": "down",
+            "from": 370,
+            "to": 371
+        },
+        {
+            "key": "left",
+            "from": 366,
+            "to": 375
+        },
+        {
+            "key": "primary",
+            "from": 374,
+            "to": 375
+        },
+        {
+            "key": "right",
+            "from": 375,
+            "to": 376
+        },
+        {
+            "key": "up",
+            "from": 379,
+            "to": 380
+        },
+        {
+            "key": "left",
+            "from": 376,
+            "to": 383
+        },
+        {
+            "key": "right",
+            "from": 383,
+            "to": 384
+        },
+        {
+            "key": "down",
+            "from": 383,
+            "to": 384
+        },
+        {
+            "key": "left",
+            "from": 384,
+            "to": 385
+        },
+        {
+            "key": "right",
+            "from": 387,
+            "to": 388
+        },
+        {
+            "key": "primary",
+            "from": 387,
+            "to": 388
+        },
+        {
+            "key": "primary",
+            "from": 389,
+            "to": 390
+        },
+        {
+            "key": "primary",
+            "from": 395,
+            "to": 396
+        },
+        {
+            "key": "down",
+            "from": 390,
+            "to": 403
+        }
+    ],
+    "tape_version": 8
+}

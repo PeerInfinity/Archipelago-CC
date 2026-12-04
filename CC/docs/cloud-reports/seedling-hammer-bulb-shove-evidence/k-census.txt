@@ -1,0 +1,36 @@
+| level | K | body | bump moves class | killing tiles within reach | rung applies |
+|---|---|---|---|---|---|
+| 12 | dropped | puncher@416,256 | false | 0 | no |
+| 26 | dropped | puncher@32,208 | false | 0 | no |
+| 26 | dropped | puncher@80,168 | false | 0 | no |
+| 28 | dropped | drill@80,96 | untranscribed | 0 | no |
+| 28 | dropped | drill@128,96 | untranscribed | 0 | no |
+| 40 | dropped | puncher@128,624 | false | 5 (6,40):Water (6,39):Water (6,38):Water (6,37):Water | no |
+| 40 | dropped | puncher@816,128 | false | 0 | no |
+| 53 | dropped | puncher@136,96 | false | 0 | no |
+| 72 | guard | lavarunner@80,216 | true | 0 | no |
+| 72 | guard | lavarunner@136,88 | true | 0 | no |
+| 72 | guard | lavarunner@216,240 | true | 0 | no |
+| 73 | guard | lavarunner@32,24 | true | 0 | no |
+| 74 | guard | lavarunner@24,56 | true | 0 | no |
+| 74 | guard | lavarunner@208,96 | true | 0 | no |
+| 75 | guard | lavarunner@8,112 | true | 0 | no |
+| 75 | guard | lavarunner@104,64 | true | 0 | no |
+| 77 | guard | lavarunner@80,272 | true | 0 | no |
+| 77 | guard | lavarunner@112,256 | true | 0 | no |
+| 78 | guard | lavarunner@192,144 | true | 0 | no |
+| 78 | guard | lavarunner@144,72 | true | 0 | no |
+| 78 | guard | lavarunner@96,32 | true | 0 | no |
+| 78 | guard | lavarunner@56,120 | true | 0 | no |
+| 78 | guard | lavarunner@112,136 | true | 0 | no |
+| 80 | guard | lavarunner@80,32 | true | 0 | no |
+| 80 | guard | lavarunner@0,96 | true | 0 | no |
+| 80 | guard | lavarunner@120,208 | true | 0 | no |
+| 80 | guard | lavarunner@0,144 | true | 0 | no |
+| 88 | dropped | drill@128,160 | untranscribed | 0 | no |
+| 91 | dropped | drill@64,80 | untranscribed | 1 (2,7):Water | no |
+| 99 | guard | lavarunner@192,64 | true | 0 | no |
+| 99 | guard | lavarunner@160,32 | true | 0 | no |
+| 99 | guard | lavarunner@176,64 | true | 0 | no |
+
+terrain rows: {"lavarunner":true,"puncher":false,"drill":null,"bulb":true}
