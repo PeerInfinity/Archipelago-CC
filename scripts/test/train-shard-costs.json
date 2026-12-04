@@ -81,6 +81,10 @@
       "frontend/modules/seedlingDemo/walkBladeArm.train.test.js": {
         "by": "seedling-hammer-l65-l68-hit, cloud box (4 cores, under four concurrent route surveys), 2026-11-27",
         "ms": 32000
+      },
+      "frontend/modules/seedlingDemo/phasePartialPrefix.train.test.js": {
+        "by": "seedling-hammer-lavachain-l72, cloud box (4 cores, idle), 2026-12-04",
+        "ms": 39584
       }
     }
   },
@@ -112,6 +116,7 @@
     "frontend/modules/seedlingDemo/hammerFlipblockWitness.train.test.js": 40,
     "frontend/modules/seedlingDemo/hammerKeylockTurret.train.test.js": 35,
     "frontend/modules/seedlingDemo/walkBladeArm.train.test.js": 32,
+    "frontend/modules/seedlingDemo/phasePartialPrefix.train.test.js": 40,
     "frontend/modules/seedlingDemo/hammerNewLocks.train.test.js": 15,
     "scripts/procgen/extract-seedling-map.train.test.js": 1,
     "frontend/modules/seedlingDemo/hammerPkswHits.train.test.js": 176,
