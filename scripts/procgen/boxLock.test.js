@@ -694,7 +694,9 @@ describe('who takes the box', () => {
             // seedling-fidelity-apchest: the p4h AP chest witness (import door: `isEntryPoint` → main())
             'probe-seedling-apchest.mjs',
             // fidelity WANDTRAPBODIES: a wand shot at a darktrap or a placed grenade, on the game (import door: `isEntryPoint` → main())
-            'probe-seedling-wandtrapbodies.mjs'];
+            'probe-seedling-wandtrapbodies.mjs',
+            // tile-l80-armed-start: L80's LavaTrap armed on a fresh start at (4,8), on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-l80-armed-start.mjs'];
         const isGuarded = (f) => {
             const text = readFileSync(join(HERE, f), 'utf8');
             return text.includes('takeBoxLockOrExit(')
