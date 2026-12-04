@@ -1,0 +1,109 @@
+total ms 500728
+--- SELF
+   64109  12.8% solidCandidates levelWorld.js:4159
+   58515  11.7% collidesSolid levelWorld.js:6543
+   53137  10.6% (garbage collector) :0
+   48095   9.6% liveRectOf levelWorld.js:4505
+   33374   6.7% step playerPhysicsV2.js:870
+   31099   6.2% nearestTileScanIndexed levelWorld.js:4044
+   27255   5.4% (anon) playerPhysicsV2.js:581
+   25361   5.1% assertNormalizedLiveOpts levelWorld.js:3958
+   19647   3.9% rectsOverlap levelWorld.js:3607
+    9601   1.9% step playerPhysicsV1.js:464
+    9336   1.9% (anon) levelWorld.js:4184
+    8043   1.6% clearOfHammersAt solverBot.js:14934
+    7637   1.5% step levelRun.js:20342
+    6318   1.3% updateTeleporters playerPhysicsV2.js:577
+    5924   1.2% step levelRun.js:9795
+    5232   1.0% survives solverBot.js:16205
+    5174   1.0% collideLineSolid crusher.js:155
+    4105   0.8% stepToward solverBot.js:16171
+    3905   0.8% previewWalk solverBot.js:7228
+    3853   0.8% gameTimeAt solverBot.js:17100
+    3408   0.7% stepV1.collides playerPhysicsV2.js:1526
+    2878   0.6% plannerObstacleAt botDriverV2.js:319
+    2564   0.5% resolveTerrainState playerPhysicsV2.js:187
+    2356   0.5% (anon) levelRun.js:10079
+    2230   0.4% get jsRuntimeSolver.js:1249
+    2069   0.4% blocked levelRun.js:9855
+    1909   0.4% strikeCandidates strikePolicy.js:315
+    1769   0.4% applyInput playerPhysicsV1.js:239
+    1749   0.3% (anon) playerPhysicsV1.js:672
+    1694   0.3% stepSpinner spinner.js:370
+    1566   0.3% previewPressApproach solverBot.js:17129
+    1548   0.3% (anon) playerPhysicsV1.js:675
+    1507   0.3% solidGridFor levelWorld.js:4122
+    1439   0.3% nearestTileScan levelWorld.js:3982
+    1425   0.3% assertModelledTerrain levelWorld.js:6985
+    1388   0.3% hammerLine spinner.js:545
+    1148   0.2% deriveRefuge solverBot.js:15013
+    1134   0.2% (anon) levelRun.js:10146
+    1071   0.2% gameTimeAt levelRun.js:21714
+    1051   0.2% playerBoxAt playerPhysicsV2.js:134
+--- INCLUSIVE
+  500728 100.0% (root) :0
+  447323  89.3% replayOnce replay-seedling-solve-request.mjs:41
+  447313  89.3% solveAnytime jsRuntimeSolver.js:675
+  447313  89.3% (anon) replay-seedling-solve-request.mjs:56
+  447313  89.3% withSolveProgress solveProgress.js:89
+  447311  89.3% (anon) jsRuntimeSolver.js:785
+  447311  89.3% settleSolve jsRuntimeSolver.js:1426
+  447311  89.3% solvePass jsRuntimeSolver.js:785
+  447311  89.3% withGoalStartWaitLaterPass solverBot.js:3155
+  447310  89.3% solveFromTape jsRuntimeSolver.js:1295
+  447288  89.3% progressSegment solveProgress.js:625
+  447288  89.3% solveSegment solverBot.js:30749
+  447286  89.3% (anon) solverBot.js:30842
+  447286  89.3% refusingByName solverBot.js:526
+  447286  89.3% withSolveDeadline solverBot.js:30861
+  447286  89.3% solveSegmentDeadlined solverBot.js:30830
+  447286  89.3% (anon) solverBot.js:30760
+  447280  89.3% solveSegmentUnder solverBot.js:30892
+  447260  89.3% (anon) solverBot.js:36576
+  447260  89.3% progressRun solveProgress.js:419
+  447260  89.3% (anon) solverBot.js:36575
+  447260  89.3% withCrossingFrame solverBot.js:3243
+  447260  89.3% walkToRun solverBot.js:36575
+  447260  89.3% walkTo solverBot.js:36669
+  447258  89.3% walkToUnder solverBot.js:35773
+  445905  89.1% (anon) solverBot.js:35601
+  445905  89.1% climbLadder solverBot.js:35600
+  445898  89.0% climbLadderUnder solverBot.js:32714
+  432210  86.3% execute solverBot.js:34580
+  432208  86.3% execKillByPressOppFallback solverBot.js:22456
+  432208  86.3% (anon) solverBot.js:22440
+  432208  86.3% execKillByPressHold solverBot.js:22100
+  432208  86.3% execKillByPress solverBot.js:22428
+  432206  86.3% execKillByPressFightFallback solverBot.js:22535
+  432169  86.3% execKillByPressOnce solverBot.js:22589
+  346672  69.2% hammerPhaseRung solverBot.js:17245
+  346223  69.1% previewPressApproach solverBot.js:17129
+  329762  65.9% stepToward solverBot.js:16171
+  321720  64.3% step levelRun.js:20342
+  312583  62.4% step playerPhysicsV2.js:870
+--- CHILDREN of hammerPhaseRung
+  327459 previewPressApproach solverBot.js:17129 > stepToward solverBot.js:16171
+    8171 previewPressApproach solverBot.js:17129 > (anon) solverBot.js:17157
+    4697 previewPressApproach solverBot.js:17129 > step levelRun.js:20342
+    1591 clearAhead solverBot.js:17178 > previewPressApproach solverBot.js:17129
+    1544 previewPressApproach solverBot.js:17129
+     989 previewPressApproach solverBot.js:17129 > previewStepper levelRun.js:22852
+     525 previewPressApproach solverBot.js:17129 > previewViewAt solverBot.js:17079
+     355 previewPressApproach solverBot.js:17129 > strikePressOf solverBot.js:15362
+     273 (self)
+     180 previewPressApproach solverBot.js:17129 > clearOfHammersAt solverBot.js:14934
+     141 previewPressApproach solverBot.js:17129 > (anon) solverBot.js:16674
+     125 previewPressApproach solverBot.js:17129 > entities levelRun.js:20838
+     108 previewPressApproach solverBot.js:17129 > sameKeys solverBot.js:16188
+      84 previewPressApproach solverBot.js:17129 > chooseHeld botDriverV1.js:85
+      62 previewPressApproach solverBot.js:17129 > survives solverBot.js:16205
+      39 previewPressApproach solverBot.js:17129 > entities solverBot.js:17088
+      34 previewPressApproach solverBot.js:17129 > get jsRuntimeSolver.js:1249
+      34 progress levelRun.js:20853
+      31 step levelRun.js:20342
+      25 landsClearOfHammers solverBot.js:16773
+      23 clearAhead solverBot.js:17178
+      22 stepToward solverBot.js:16171
+      17 previewPressApproach solverBot.js:17129 > openActivatorIds activators.js:1184
+      17 previewPressApproach solverBot.js:17129 > playerBoxAt playerPhysicsV2.js:134
+      13 previewPressApproach solverBot.js:17129 > spinnerForecast solverBot.js:17097

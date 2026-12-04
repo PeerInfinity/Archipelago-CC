@@ -1,0 +1,106 @@
+total ms 137328
+--- SELF
+   23286  17.0% (garbage collector) :0
+   13893  10.1% solidCandidates levelWorld.js:4159
+   13077   9.5% collidesSolid levelWorld.js:6543
+    9668   7.0% liveRectOf levelWorld.js:4505
+    6707   4.9% nearestTileScanIndexed levelWorld.js:4044
+    5749   4.2% step levelRun.js:9795
+    5210   3.8% assertNormalizedLiveOpts levelWorld.js:3958
+    3821   2.8% previewWalk solverBot.js:7230
+    3224   2.3% plannerObstacleAt botDriverV2.js:319
+    3054   2.2% step playerPhysicsV2.js:870
+    2257   1.6% clearOfHammersAt solverBot.js:14936
+    2202   1.6% (anon) playerPhysicsV2.js:581
+    2097   1.5% (anon) levelRun.js:10079
+    1939   1.4% (anon) levelWorld.js:4184
+    1843   1.3% strikeCandidates strikePolicy.js:315
+    1816   1.3% blocked levelRun.js:9855
+    1630   1.2% rectsOverlap levelWorld.js:3607
+    1621   1.2% stepSpinner spinner.js:370
+    1491   1.1% updateTeleporters playerPhysicsV2.js:577
+    1115   0.8% deriveRefuge solverBot.js:15015
+    1082   0.8% chaserStep chasers.js:706
+     955   0.7% solidBoxesForMover levelWorld.js:6634
+     916   0.7% advance levelRun.js:21484
+     900   0.7% stepSpinners spinner.js:714
+     884   0.6% collideLineSolid levelRun.js:12667
+     812   0.6% shieldBumpTouches bobBossFight.js:389
+     811   0.6% (anon) levelRun.js:10146
+     713   0.5% step playerPhysicsV1.js:464
+     671   0.5% spinRow solverBot.js:7364
+     664   0.5% sweep levelRun.js:9877
+     632   0.5% chaserBoxAt chasers.js:604
+     622   0.5% get jsRuntimeSolver.js:1249
+     618   0.5% chaserDanger dangerMap.js:1057
+     610   0.4% collides levelRun.js:7065
+     551   0.4% dangerAt dangerMap.js:2150
+     501   0.4% bodies levelRun.js:10142
+     479   0.3% combatBefore solverBot.js:7473
+     466   0.3% decide strikePolicy.js:1084
+     370   0.3% presserDown activators.js:846
+     367   0.3% collideLineSolid crusher.js:155
+--- INCLUSIVE
+  137328 100.0% (root) :0
+  113816  82.9% replayOnce replay-seedling-solve-request.mjs:41
+  113808  82.9% withSolveProgress solveProgress.js:89
+  113807  82.9% solveAnytime jsRuntimeSolver.js:675
+  113807  82.9% (anon) replay-seedling-solve-request.mjs:56
+  113806  82.9% solveFromTape jsRuntimeSolver.js:1295
+  113806  82.9% (anon) jsRuntimeSolver.js:785
+  113806  82.9% settleSolve jsRuntimeSolver.js:1426
+  113806  82.9% solvePass jsRuntimeSolver.js:785
+  113806  82.9% withGoalStartWaitLaterPass solverBot.js:3157
+  113783  82.9% (anon) solverBot.js:30852
+  113783  82.9% refusingByName solverBot.js:528
+  113783  82.9% withSolveDeadline solverBot.js:30871
+  113783  82.9% solveSegmentDeadlined solverBot.js:30840
+  113783  82.9% (anon) solverBot.js:30770
+  113783  82.9% progressSegment solveProgress.js:625
+  113783  82.9% solveSegment solverBot.js:30759
+  113775  82.8% solveSegmentUnder solverBot.js:30902
+  113760  82.8% walkTo solverBot.js:36679
+  113759  82.8% walkToUnder solverBot.js:35783
+  113759  82.8% (anon) solverBot.js:36586
+  113759  82.8% progressRun solveProgress.js:419
+  113759  82.8% (anon) solverBot.js:36585
+  113759  82.8% withCrossingFrame solverBot.js:3245
+  113759  82.8% walkToRun solverBot.js:36585
+  112322  81.8% (anon) solverBot.js:35611
+  112322  81.8% climbLadder solverBot.js:35610
+  112317  81.8% climbLadderUnder solverBot.js:32724
+   98747  71.9% execute solverBot.js:34590
+   98746  71.9% execKillByPress solverBot.js:22438
+   98741  71.9% (anon) solverBot.js:22450
+   98741  71.9% execKillByPressHold solverBot.js:22110
+   98740  71.9% execKillByPressFightFallback solverBot.js:22545
+   98740  71.9% execKillByPressOppFallback solverBot.js:22466
+   98719  71.9% execKillByPressOnce solverBot.js:22599
+   78976  57.5% previewWalk solverBot.js:7230
+   78150  56.9% deriveStrike solverBot.js:15641
+   77286  56.3% nextNow solverBot.js:22814
+   75619  55.1% walkTo solverBot.js:15738
+   62141  45.2% measuredPair solverBot.js:15814
+--- CHILDREN of hammerPhaseRung
+   12720 stallShareSearch hammerRungStallShare.js:148 > walk solverBot.js:17257
+    1642 clearAhead solverBot.js:17183 > previewPressApproach solverBot.js:17131
+      27 clearAhead solverBot.js:17183
+      24 clearAhead solverBot.js:17183 > sameState solverBot.js:17212
+      15 stallShareSearch hammerRungStallShare.js:148
+       7 (self)
+       2 clearAhead solverBot.js:17183 > get jsRuntimeSolver.js:1249
+       2 ledger levelRun.js:20867
+       2 clearAhead solverBot.js:17183 > spinnerPressHitsNow levelRun.js:20437
+       1 clearAhead solverBot.js:17183 > spinnerForecast levelRun.js:21137
+       1 clearAhead solverBot.js:17183 > step levelRun.js:20342
+       1 previewPressApproach solverBot.js:17131
+--- CHILDREN of stallShareSearch
+   12689 walk solverBot.js:17257 > previewPressApproach solverBot.js:17131
+      25 walk solverBot.js:17257
+      15 (self)
+       2 walk solverBot.js:17257 > exactStateKey hammerRungStallShare.js:117
+       1 walk solverBot.js:17257 > spinnerForecast levelRun.js:21137
+       1 walk solverBot.js:17257 > entities levelRun.js:20838
+       1 walk solverBot.js:17257 > previewViewAt solverBot.js:17081
+       1 walk solverBot.js:17257 > step levelRun.js:20342
+       0 walk solverBot.js:17257 > keyAt hammerRungStallShare.js:154

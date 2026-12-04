@@ -1,0 +1,10 @@
+const R = '/home/user/Archipelago-CC/scripts/procgen/replay-seedling-solve-request.mjs';
+import { readFileSync } from 'node:fs';
+const { replayOnce } = await import(R);
+const { restoreRequest } = await import('/home/user/Archipelago-CC/scripts/procgen/seedlingSolveRequestCodec.js');
+const [f, id, i] = process.argv.slice(2);
+const leg = readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((l) => l.id === Number(id));
+const c = leg.requests.find((r) => r.i === Number(i));
+const r = await replayOnce(c.request);
+const { HAMMER_RUNG_STALL_SHARE_COUNTS } = await import('/home/user/Archipelago-CC/frontend/modules/seedlingDemo/hammerRungStallShare.js');
+console.log(JSON.stringify({ answer: r.answer, work: r.work, ms: r.ms, trace: r.trace }), JSON.stringify(HAMMER_RUNG_STALL_SHARE_COUNTS), JSON.stringify(globalThis.__RSP));
