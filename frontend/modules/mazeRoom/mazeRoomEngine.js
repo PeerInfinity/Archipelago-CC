@@ -1658,9 +1658,11 @@ export function createState(world) {
     // only a spawn: a reel releases the player only on the trap's own tile (`:56-68`, 7 px from its centre), so a player
     // standing at that cell's centre is, on that very frame, out of range and not attached — the trap is armed whatever
     // route led there. Any other fresh state (outside every disc, or in a disc cell whose centre is in range) holds none.
-    // ⚠ The WAIT that then reels (`armedWaitTakers`) stands for the game's IN-TILE move toward the trap, into the cell's
-    // in-range part (L80 (4,8): the east press is reeled while still inside the tile), never for standing still at the
-    // centre: the centre is out of range, and there the game does not reel.
+    // ⚠ The WAIT that then reels (`armedWaitTakers`) stands for the game's MOVE toward the trap, into range (the cell's
+    // in-range part, or on into the next cell), never for standing still at the centre: the centre is out of range, and
+    // there the game does not reel. (L80 (4,8), `probe-seedling-l80-armed-start.mjs --dump`: pressing east, the origin
+    // crosses into (5,8) and the tongue grabs at x 87.5; the maze, which gates the full step into (5,8) on an arm, reaches
+    // the same reel with the suit alone by this WAIT.)
     if (hasPullPasses(world)) {
         const here = posKey(state.player_pos.x, state.player_pos.y);
         state.pullArmed = world.pulls.filter((p) => p.armedStart?.has(here)).map((p) => posKey(p.x, p.y)).sort();

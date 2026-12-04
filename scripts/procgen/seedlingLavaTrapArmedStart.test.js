@@ -103,11 +103,12 @@ describe('armed on a fresh start: a start at a centre-out PARTIAL disc cell is a
         const at = { ...world, entrance: { x: 4, y: 8 } };
         const s = startAt(world, { x: 4, y: 8 }, ['Dark Suit']);
         expect(s.pullArmed).toEqual(['5,6']);
-        // the maze's WAIT here STANDS FOR the game's IN-TILE move toward the trap: the east press is reeled while the
-        // player is still inside (4,8) (its far edge is in range). Standing still at the centre (35.8 px) does NOT reel in
-        // the game; "WAIT reels" is "a move within the cell into range reels", never "standing still reels".
+        // the maze's WAIT here STANDS FOR the game's MOVE toward the trap, into range: in the tape (`--dump`) the east press
+        // carries the origin into (5,8) (x 81.0 at t8) and the tongue grabs at x 87.5 (t15), releasing on (5,6) at t19.
+        // Standing still at the centre (35.8 px) does NOT reel in the game; "WAIT reels" never means "standing still reels".
         expect(step(at, s, INPUT_WAIT).player_pos).toEqual({ x: 5, y: 6 });
-        // the full step east into (5,8) wants an arm (its own gate): the reel comes first in the game
+        // the full step east into (5,8) wants an arm (its own gate, rule T's tongue cell): the maze's route to the same
+        // verdict (the Dark Suit alone reaches (5,6)) is the armed WAIT above
         expect(step(at, s, INPUT_E)).toBeNull();
         // north does not move into the disc: (4,7) is a wall
         expect(step(at, s, INPUT_N)).toBeNull();
