@@ -210,6 +210,8 @@ import { WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, walkBladeArmSlot } from './walkB
 import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.js';
 // ⛓ hammer-phase ENTRY-38 STEP 2: a push chain's glide wait leans toward the next stance (`PRESS_GLIDE_FOLLOW`, a family file, OFF).
 import { PRESS_GLIDE_FOLLOW, blockSettledOn, pressGlideFollowHook } from './pressGlideFollow.js';
+// ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, OFF).
+import { HAMMER_RUNG_STALL_SHARE, stallShareSearch } from './hammerRungStallShare.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
 import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence } from './oppPressFallback.js';
 import { auditOppFallbackRedo, oppFallbackHitsAudits, oppFallbackHitsSentence, playerHitsSince } from './oppFallbackHits.js';
@@ -17127,7 +17129,7 @@ function pressReadyAt(view, state, rect, hitsTimer, lastPressAt, press) {
 }
 
 function previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, stall = null,
-    limit, alternatives, from = 0, st0 = null, trail = null }) {
+    limit, alternatives, from = 0, st0 = null, trail = null, known = null }) {
     const n = run.ticksCompleted;
     const live = run.entities('spinnerBodies') ?? [];
     const rows = run.spinnerForecast(limit + STEP_LOOKAHEAD + 2);
@@ -17136,6 +17138,9 @@ function previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, stal
     let hold = null;
     for (let o = from; o < limit; o += 1) {
         if (trail) trail[o] = st;
+        // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE` ON only; OFF `known` is null): a state this tick
+        // that an earlier walk of the same rung ask walked into a corner from
+        if (known) { const c = known(o, st); if (c !== null) return { end: 'corner', at: c }; }
         const bodies = o === 0 ? live.map((b) => b.rect) : rows[o - 1];
         if (!bodies || bodies.length !== live.length || !rows[o + 1]) return { end: 'unknown', at: o };
         const view = previewViewAt(run, o, st, live, step);
@@ -17246,6 +17251,11 @@ function hammerPhaseRung(run, { index, hitsTimer, lastPressAt, strike, alternati
     const ahead = clearAhead(run, { index, hitsTimer, lastPressAt, strike, alternatives }, cache);
     if (ahead.end !== 'corner') return { fired: false };
     const corner = ahead.at;
+    // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE`, OFF ⇒ not reached): the same search, the stall walked once
+    if (HAMMER_RUNG_STALL_SHARE.enabled) {
+        return stallShareSearch({ corner, rung: HAMMER_PHASE_RUNG, start: (at) => cache.last.trail[at],
+            walk: (w) => previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, alternatives, ...w }) });
+    }
     let tried = 0;
     for (let at = corner - 1; at >= 0; at -= HAMMER_PHASE_RUNG.step) {
         for (let ticks = 1; ticks <= HAMMER_PHASE_RUNG.maxTicks; ticks += 1) {
