@@ -198,6 +198,8 @@ import {
     YETI_PORTAL_TAG,
     // ⛓ hammer-phase ICEST: the turret's attack range bounds the arm's staging point (`killIceTurretOnWalk`).
     ICE_TURRET,
+    // ⛓ hammer-phase MODEL-LIMIT REFUSAL: `levelRun`'s honest "cannot place / cannot model" class.
+    ModelLimit,
 } from './solverView.js';
 // ⛓ hammer-phase STRIKE-SLOT: the policy's selected-slot gate (a family file, OFF).
 import { STRIKE_SLOT, STRIKE_SLOT_COUNTS, pressIsBlade } from './strikeSlot.js';
@@ -507,7 +509,41 @@ function nameRefusal(e, obstacle, clause = '') {
 function nameRefusalByCode(e) {
     const kind = typeof e?.code === 'string' && Object.hasOwn(REFUSAL_BY_NAME.codes, e.code)
         ? REFUSAL_BY_NAME.codes[e.code] : null;
-    return kind === null ? e : nameRefusal(e, { kind, code: e.code });
+    if (kind === null) return nameModelLimit(e);
+    return nameRefusal(e, { kind, code: e.code });
+}
+
+/**
+ * ⛓ hammer-phase MODEL-LIMIT REFUSAL (`MODEL_LIMIT_REFUSAL`, OFF; joint with fidelity-31) — **AN HONEST "THIS RUN
+ * CANNOT PLACE / CANNOT MODEL THIS" IS A REFUSAL WITH ITS REASON, NOT A CRASH.**
+ *
+ * `levelRun` throws a `ModelLimit` (`modelLimit.js`; the message unchanged, only the class) where it knowingly does not
+ * represent a room or a step: the measured case is the user's solve #149 (`js-runtime-L63-exit`), "a WandShot in level
+ * 63 would collide with 5 Enemy-typed bod(ies) this run cannot place: …", which ended `threw — final` with refusals
+ * `error 1`. ON, it travels the housekeep D1 by-name path (`nameRefusal`): NAMED where the solve's own advance first
+ * sees it (`advanceNamingRefusals`, so every progress frame it unwinds through reads the kind `model-limit`), and a
+ * `SolverRefusal` only at the OUTERMOST `solveSegment` (`refusingByName`) — never inside the ladder, for D1's reason
+ * (the throw lands mid-tick, after the tick began mutating the run). The refusal's `obstacle` is
+ * `{kind: 'model-limit', limit, level, bodies}` (the class's own fields, never parsed from words); its words are the
+ * limit's, verbatim; `cause` is the `ModelLimit`.
+ *
+ * OFF: never asked — a `ModelLimit` is the plain throw it was (`'threw'`, kind `error`). `SEEDLING_MODEL_LIMIT_REFUSAL=1`
+ * / `withModelLimitRefusal(enabled, fn)`. Worker thread (the solve; `solveProgress` only reads the obstacle's kind).
+ */
+export const MODEL_LIMIT_REFUSAL = { enabled: globalThis.process?.env?.SEEDLING_MODEL_LIMIT_REFUSAL === '1' };
+export const MODEL_LIMIT_REFUSAL_DEFAULT = false;
+/** The obstacle kind a named `ModelLimit` carries (`solveProgress.progressKind` reads it as the kind `model-limit`). */
+export const MODEL_LIMIT_KIND = 'model-limit';
+
+/** Run `fn` with `MODEL_LIMIT_REFUSAL` set to `enabled`, restoring the previous value. */
+export function withModelLimitRefusal(enabled, fn) {
+    return withSwitch(MODEL_LIMIT_REFUSAL, enabled, fn);
+}
+
+/** `MODEL_LIMIT_REFUSAL` ON: a `ModelLimit` named (`obstacle` = its fields); anything else returned untouched. */
+function nameModelLimit(e) {
+    if (!MODEL_LIMIT_REFUSAL.enabled || !(e instanceof ModelLimit)) return e;
+    return nameRefusal(e, { kind: MODEL_LIMIT_KIND, limit: e.limit, level: e.level, bodies: [...e.bodies] });
 }
 
 /** `run.advance(held)`, a coded throw named on its way out (the solve's own advance: `solveSegment`'s view). */
