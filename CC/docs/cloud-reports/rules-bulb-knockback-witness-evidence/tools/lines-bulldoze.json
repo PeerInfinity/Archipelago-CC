@@ -1,0 +1,416 @@
+{
+ "b-bulldoze-w.route-prefix": {
+  "hold": "route",
+  "prefix": "route",
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      56,
+      72
+     ],
+     [
+      56,
+      88
+     ],
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.route": {
+  "hold": "route",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.shield2": {
+  "hold": "shield2",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.sword": {
+  "hold": "sword",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.sword1": {
+  "hold": "sword1",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.spear": {
+  "hold": "spear",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.wand": {
+  "hold": "wand",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.none": {
+  "hold": "none",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.shieldonly": {
+  "hold": "shieldonly",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ },
+ "b-bulldoze-w.b44.naked": {
+  "hold": "naked",
+  "boot": {
+   "level": 74,
+   "x": 64,
+   "y": 64
+  },
+  "family": "b",
+  "steps": [
+   {
+    "path": [
+     [
+      72,
+      88
+     ]
+    ]
+   },
+   {
+    "until": "pY>119",
+    "keys": [
+     "down",
+     "left"
+    ],
+    "max": 200
+   },
+   {
+    "until": "pX<24",
+    "keys": [
+     "left"
+    ],
+    "max": 300
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 200
+   }
+  ]
+ }
+}

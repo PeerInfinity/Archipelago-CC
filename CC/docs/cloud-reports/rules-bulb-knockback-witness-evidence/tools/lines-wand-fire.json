@@ -1,0 +1,389 @@
+{
+ "w1a.wand-pass.route-noshield": {
+  "hold": "route-noshield",
+  "prefix": "route",
+  "family": "wand",
+  "steps": [
+   {
+    "path": [
+     [
+      56,
+      56
+     ],
+     [
+      56,
+      72
+     ],
+     [
+      72,
+      72
+     ],
+     [
+      72,
+      88
+     ],
+     [
+      77,
+      88
+     ],
+     [
+      77,
+      100
+     ]
+    ]
+   },
+   {
+    "equip": "wand"
+   },
+   {
+    "until": "bulbX>69",
+    "max": 250
+   },
+   {
+    "blind": [
+     [
+      [
+       "down",
+       "primary"
+      ],
+      1
+     ],
+     [
+      [],
+      8
+     ],
+     [
+      [
+       "down"
+      ],
+      24
+     ],
+     [
+      [
+       "left"
+      ],
+      70
+     ],
+     [
+      [
+       "down"
+      ],
+      80
+     ]
+    ]
+   }
+  ]
+ },
+ "w1b.wand-pass.route-noshield": {
+  "hold": "route-noshield",
+  "prefix": "route",
+  "family": "wand",
+  "steps": [
+   {
+    "path": [
+     [
+      56,
+      56
+     ],
+     [
+      56,
+      72
+     ],
+     [
+      72,
+      72
+     ],
+     [
+      72,
+      88
+     ],
+     [
+      77,
+      88
+     ],
+     [
+      77,
+      100
+     ]
+    ]
+   },
+   {
+    "equip": "wand"
+   },
+   {
+    "until": "bulbX>69",
+    "max": 250
+   },
+   {
+    "until": "bulbY<116",
+    "max": 60
+   },
+   {
+    "blind": [
+     [
+      [
+       "down",
+       "primary"
+      ],
+      1
+     ],
+     [
+      [],
+      4
+     ],
+     [
+      [
+       "down"
+      ],
+      24
+     ],
+     [
+      [
+       "left"
+      ],
+      70
+     ],
+     [
+      [
+       "down"
+      ],
+      80
+     ]
+    ]
+   }
+  ]
+ },
+ "w1c.wand-pass.route-noshield": {
+  "hold": "route-noshield",
+  "prefix": "route",
+  "family": "wand",
+  "steps": [
+   {
+    "path": [
+     [
+      56,
+      56
+     ],
+     [
+      56,
+      72
+     ],
+     [
+      72,
+      72
+     ],
+     [
+      72,
+      88
+     ],
+     [
+      77,
+      88
+     ],
+     [
+      77,
+      100
+     ]
+    ]
+   },
+   {
+    "equip": "wand"
+   },
+   {
+    "until": "bulbX>69",
+    "max": 250
+   },
+   {
+    "until": "bulbY<114",
+    "max": 60
+   },
+   {
+    "blind": [
+     [
+      [
+       "down",
+       "primary"
+      ],
+      1
+     ],
+     [
+      [
+       "down"
+      ],
+      2
+     ],
+     [
+      [
+       "down"
+      ],
+      24
+     ],
+     [
+      [
+       "left"
+      ],
+      70
+     ],
+     [
+      [
+       "down"
+      ],
+      80
+     ]
+    ]
+   }
+  ]
+ },
+ "f1.fire.route-noshield": {
+  "hold": "route-noshield",
+  "prefix": "route",
+  "family": "fire",
+  "steps": [
+   {
+    "path": [
+     [
+      56,
+      56
+     ],
+     [
+      56,
+      72
+     ],
+     [
+      72,
+      72
+     ],
+     [
+      72,
+      88
+     ],
+     [
+      77,
+      88
+     ],
+     [
+      77,
+      100
+     ]
+    ]
+   },
+   {
+    "equip": "fire"
+   },
+   {
+    "until": "bulbX>69",
+    "max": 250
+   },
+   {
+    "keys": [
+     "down",
+     "primary"
+    ],
+    "n": 1
+   },
+   {
+    "keys": [
+     "primary"
+    ],
+    "n": 20
+   },
+   {
+    "keys": [
+     "down"
+    ],
+    "n": 24
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 70
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 100
+   }
+  ]
+ },
+ "f2.fire.route-noshield": {
+  "hold": "route-noshield",
+  "prefix": "route",
+  "family": "fire",
+  "steps": [
+   {
+    "path": [
+     [
+      56,
+      56
+     ],
+     [
+      56,
+      72
+     ],
+     [
+      72,
+      72
+     ],
+     [
+      72,
+      88
+     ],
+     [
+      77,
+      88
+     ],
+     [
+      77,
+      100
+     ]
+    ]
+   },
+   {
+    "equip": "fire"
+   },
+   {
+    "until": "bulbX>69",
+    "max": 250
+   },
+   {
+    "until": "bulbNear:16",
+    "max": 60
+   },
+   {
+    "keys": [
+     "down",
+     "primary"
+    ],
+    "n": 1
+   },
+   {
+    "keys": [
+     "primary"
+    ],
+    "n": 30
+   },
+   {
+    "keys": [
+     "down"
+    ],
+    "n": 24
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 70
+   },
+   {
+    "until": "level75",
+    "keys": [
+     "down"
+    ],
+    "max": 100
+   }
+  ]
+ }
+}
