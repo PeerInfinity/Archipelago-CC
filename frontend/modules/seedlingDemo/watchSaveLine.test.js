@@ -5,12 +5,11 @@
  * version shows its lineage line instead; the next save writes the line as always.
  * Mutants: the clear never runs (a no-library hand-over or a plain load keeps the line), the lineage line is erased
  * (→ ''): each reds a row here. "The clear also runs on an arm switch" is the browser gate's
- * (`check-seedling-lab-library.mjs` part 8), with every load path measured in the hosted lab.
+ * (`check-seedling-lab-library.mjs` part 8), with every load path measured in the hosted lab. "The save after a cleared
+ * start writes the line as always" is `watchLibraryCore.test.js`'s (it needs the library, whose importers are a census).
  */
 import { describe, expect, it } from 'vitest';
-import { createDocumentLibrary } from '../procgenCore/documentLibrary.js';
-import { createMemoryBackend } from '../procgenCore/documentLibraryMemory.js';
-import { createSaveQueue, handedLineageLineOf, LIBRARY_PAGE, statusLineOf } from './watchLibraryCore.js';
+import { handedLineageLineOf } from './watchLibraryCore.js';
 import { statusLineAtTake } from './watchSaveLine.js';
 
 const LINEAGE = 'Edits here save as the next version of "a set" (after version 1, the version the game is playing).';
@@ -32,19 +31,4 @@ describe('the save line when a new set session starts', () => {
         expect(statusLineAtTake({ fromHost: true, hostLine: refused })).toBe(refused);
     });
 
-    it('the save after a cleared start writes the line as always', async () => {
-        const library = createDocumentLibrary({ backend: createMemoryBackend() });
-        const membersOf = (record, kind) => ({
-            draft: kind === 'draft', wontPlay: null, label: 'a set',
-            members: [{ role: 'set', idKey: 'set_id', doc: { set_id: `s-${record.n}`, n: record.n } }],
-        });
-        const lab = createSaveQueue({ library, membersOf, source: { page: LIBRARY_PAGE, tab_id: 'tab-a' } });
-        const v1 = await lab.save({ record: { n: 1 }, kind: 'version', savedBecause: 'report' });
-        expect(statusLineOf(v1)).toBe('Saved: version 1 of a set');
-        expect(statusLineAtTake({ fromHost: false })).toBe('');
-        await lab.start({ lineageId: null, parent: null });
-        const next = await lab.save({ record: { n: 2 }, kind: 'version', savedBecause: 'room-close' });
-        expect(statusLineOf(next)).toBe('Saved: version 1 of a set');
-        expect(next.lineage_id).not.toBe(v1.lineage_id);
-    });
 });
