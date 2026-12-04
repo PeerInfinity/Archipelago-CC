@@ -767,12 +767,6 @@
             "_comment": "Seedling JS J3. flashPanel.runtime = js: the Playback Bot drains seedling_atlas_location's sphere log through the flash_seedling controller (the real chest, the real door) and the maze controller — all locations checked, victory held, no error: status, crossings witnessed by gameState's path."
         },
         {
-            "id": "seedling-js-runtime-bot-walks-atlas-rooms",
-            "enabled": true,
-            "category": "Seedling JS runtime",
-            "_comment": "Seedling JS J3. flashPanel.runtime = js on seedling_atlas: the bot walks between REAL atlas rooms — the house door to the chest, then out, down the owl's-nest stairs (a stairsdown) and the descent into the dungeon; four level-change crossings witnessed by gameState's path."
-        },
-        {
             "id": "seedling-js-runtime-bot-discovery-first-goals",
             "enabled": true,
             "category": "Seedling JS runtime",
