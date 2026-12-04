@@ -76,6 +76,12 @@ export function l80Tapes() {
         // `east` under noDamage witnesses the reel but not that the Dark Suit alone takes it HITLESS. These two do.
         'east-damage': tape('east-damage', [4, 8], 'right', HOLD, { noDamage: false }),
         'east-damage-arm': tape('east-damage-arm', [4, 8], 'right', HOLD, { noDamage: false, items: ['darksuit', 'spear'] }),
+        // CALIBRATION (side branch only): up `u` ticks against the (4,7) wall, then right `r` ticks, then stand; damage on
+        ...Object.fromEntries([1, 2, 3, 6].flatMap((u) => [5, 6, 7, 8, 9].map((r) => {
+            const t = tape(`sliver-u${u}-r${r}`, [4, 8], 'up', u, { noDamage: false });
+            t.inputs = [{ key: 'up', from: 0, to: u }, { key: 'right', from: u, to: u + r }];
+            return [`sliver-u${u}-r${r}`, t];
+        }))),
     };
 }
 
@@ -239,7 +245,7 @@ async function main() {
                 'control-unarmed': 'from (5,5), inside the disc, a walk that stays in range is NOT reeled (the trap waits)',
                 'east-damage': 'DAMAGE ON, the Dark Suit alone: the step east into (5,8) is reeled onto (5,6) with 0 hits',
                 'east-damage-arm': 'DAMAGE ON, the Dark Suit and the Spear (control): reeled onto (5,6) with 0 hits',
-            }[name];
+            }[name] ?? 'calibration: reported only';
             check(`${name}: ${what}`, expectL80(name, read),
                 JSON.stringify({ start: read.start, releasedOn: read.releasedOn, grabAt: read.grabAt, final: read.final, hits: read.hits,
                     maxHits: read.maxHits, respawned: read.respawned }));
