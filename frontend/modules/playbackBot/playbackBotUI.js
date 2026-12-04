@@ -30,6 +30,10 @@ import { planDiscoveryGoal } from './discoveryPlanner.js';
 import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
 const DEFAULT_RATE_HZ = 4;
+// ⚖ (Robert 2026-12-04, 1e5b59ad / 9566248d) The bot's Step button: the shared bar's ⏯ read as play/pause, so the
+// bot relabels its own button (the shared bar, and the Maze Room's, keep ⏯).
+export const BOT_STEP_GLYPH = '▶|';
+export const BOT_STEP_TITLE = 'Step: advance one move';
 // LS key for the click-intercept toggle. Persisted separately from
 // any per-session bot state because it's a settings-level switch
 // (off by default; matches the behaviour the plan specifies).
@@ -2339,9 +2343,17 @@ export class PlaybackBotUI {
         const barEl = this._controlBar.getElement();
         if (barEl) {
             root.appendChild(barEl);
-            // ⚖ The ☑ Instant box takes ⏭'s place in the button row (⏭ is hidden for the bot in playbackBot.css).
+            // ⚖ The ☑ Instant box takes ⏭'s place in the button row (⏭ and ↺ are hidden for the bot in
+            // playbackBot.css; `reset()` stays the bot's API). The Step button is relabelled here, bot-side: the shared
+            // bar sets a button's glyph and title once, at mount, and never rewrites them.
             const buttonsRow = [...(barEl.children ?? [])].find((el) => el.className === 'playback-control-bar-buttons');
             (buttonsRow ?? barEl).appendChild(this._mountInstantToggle());
+            const stepButton = [...(buttonsRow?.children ?? [])]
+                .find((el) => String(el.className).split(' ').includes('playback-control-bar-button-step'));
+            if (stepButton) {
+                stepButton.textContent = BOT_STEP_GLYPH;
+                stepButton.title = BOT_STEP_TITLE;
+            }
         }
 
         // Phase 2 — click-intercept toggle. When on, real user clicks

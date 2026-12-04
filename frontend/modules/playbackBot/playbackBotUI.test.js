@@ -64,7 +64,8 @@ const fakeDocument = {
 beforeEach(() => { globalThis.document = fakeDocument; });
 afterEach(() => { delete globalThis.document; });
 
-import { PlaybackBotUI, buildLocationIndex, buildSphereQueue, formatSphereTag } from './playbackBotUI.js';
+import { PlaybackBotUI, BOT_STEP_GLYPH, BOT_STEP_TITLE, buildLocationIndex, buildSphereQueue, formatSphereTag } from './playbackBotUI.js';
+import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { regionScopeOf, routeCollectionRows, routeEventsBefore, routeEventsPlan, scopeReads } from './routeEvents.js';
 import { gameStateEventsOf } from '../procgenCore/eventRoute.js';
@@ -2694,9 +2695,35 @@ describe('PlaybackBotUI — Instant keeps every leg instant', () => {
         expect(cb.checked).toBe(false);
     });
 
-    it('⏭ is hidden for the bot by its own stylesheet only (the shared bar keeps it for the Maze Room)', () => {
+    it('⏭ and ↺ are hidden for the bot by its own stylesheet only, scoped to .playback-bot', () => {
         const css = readFileSync(new URL('./playbackBot.css', import.meta.url), 'utf8');
-        expect(css).toMatch(/\.playback-bot \.playback-control-bar-button-instant\s*\{\s*display:\s*none;/);
+        const rule = css.match(/([^{}]*)\{\s*display:\s*none;\s*\}/g)?.find((r) => r.includes('button-reset')) ?? '';
+        expect(rule).toMatch(/\.playback-bot \.playback-control-bar-button-instant\s*,/);
+        expect(rule).toMatch(/\.playback-bot \.playback-control-bar-button-reset\s*\{/);
+        // Scoped: no bare selector that would reach the Maze Room's bar.
+        expect(css).not.toMatch(/(^|[},]\s*)\.playback-control-bar-button-(instant|reset)\b/m);
+    });
+
+    it("⚖ the bot's Step button reads ▶| with the tooltip 'Step: advance one move' (one constant each)", () => {
+        const bot = makeThreeLegBot(makeInstantFlagController());
+        const row = bot.getElement().queryAll((el) => el.className === 'playback-control-bar-buttons')[0];
+        const step = row.children.find((el) => String(el.className).split(' ').includes('playback-control-bar-button-step'));
+        expect(BOT_STEP_GLYPH).toBe('▶|');
+        expect(BOT_STEP_TITLE).toBe('Step: advance one move');
+        expect(step.textContent).toBe(BOT_STEP_GLYPH);
+        expect(step.title).toBe(BOT_STEP_TITLE);
+        // The other buttons keep the shared bar's glyphs: ▶ Play and ⏹ Stop (⏭ and ↺ are in the DOM, hidden by css).
+        const byTitle = (t) => row.children.find((el) => el.title === t);
+        expect(byTitle('Play').textContent).toBe('▶');
+        expect(byTitle('Stop').textContent).toBe('⏹');
+    });
+
+    it('the shared bar is unchanged for its other users (the Maze Room): ⏭ ⏯ ▶ ⏹ ↺, Step titled "Step"', () => {
+        const bar = new PlaybackControlBar({ label: 'Maze', actions: {} });
+        const row = bar.getElement().children.find((el) => el.className === 'playback-control-bar-buttons');
+        expect(row.children.map((el) => el.textContent)).toEqual(['⏭', '⏯', '▶', '⏹', '↺']);
+        expect(row.children.map((el) => el.title)).toEqual(['Instant', 'Step', 'Play', 'Stop', 'Reset']);
+        expect(row.children.some((el) => el.className === 'playback-bot-instant-toggle')).toBe(false);
     });
 
     it('with Instant off, every leg is kicked with play at the rate (unchanged)', async () => {

@@ -384,8 +384,10 @@
 }
 
 /* ⚖ (Robert 2026-12-04) The bot has no ⏭: Instant is the ☑ Instant box in the same row (playbackBotUI.js
-   _mountInstantToggle), which only the box turns off. The shared bar keeps ⏭ for its other users (the Maze Room). */
-.playback-bot .playback-control-bar-button-instant {
+   _mountInstantToggle), which only the box turns off. ⚖ (0753093c) Nor ↺ Reset: the button goes, `reset()` stays the
+   bot's API. The shared bar keeps both for its other users (the Maze Room). */
+.playback-bot .playback-control-bar-button-instant,
+.playback-bot .playback-control-bar-button-reset {
     display: none;
 }
 .playback-bot-instant-toggle {
