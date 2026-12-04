@@ -178,6 +178,11 @@
             "category": "textAdventureSubstrateWrapper"
         },
         {
+            "id": "tasw-resync-prints-arrival-once",
+            "enabled": true,
+            "category": "textAdventureSubstrateWrapper"
+        },
+        {
             "id": "tasw-exit-label-by-place",
             "enabled": true,
             "category": "textAdventureSubstrateWrapper"
