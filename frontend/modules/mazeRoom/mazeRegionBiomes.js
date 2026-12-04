@@ -19,7 +19,8 @@
  * THE WORLD SETTING (`params.mazeBiome`, carried by the maze's `buildRegionParams` hook only when not the default):
  *   · one biome id — every procedural maze region whose spec names no biome gets it;
  *   · or a weighted list `[{id, weight}]` — each such region picks one by HASH of (world seed, region id)
- *     (`pickMazeBiome`; FNV-1a, no rng draw), stamped in its sidecar `biome`, so a regenerate reproduces it.
+ *     (`pickMazeBiome`; `procgenCore/hashIndex`, no rng draw), stamped in its sidecar `biome`, so a regenerate
+ *     reproduces it.
  * A one-element list IS the single id (normalised to it). `classic` alone is the default and records nothing.
  * `params.tileKinds` (`{percent, cap, min}`) overrides a tile-placing biome's numbers.
  *
@@ -28,7 +29,7 @@
  * regions. That is those biomes' existing behaviour, chosen on purpose. A mix of `classic` and `scattered` only keeps
  * the compiled logic byte-equal to all-classic (pinned in `mazeTileKindsGen.test.js`).
  */
-import { fnv1a32 } from '../procgenCore/contentIdentity.js';
+import { hashIndex } from '../procgenCore/hashIndex.js';
 import { DEFAULT_BIOME_ID, kindsOffered } from '../procgenCore/skeletonKinds.js';
 
 /** The world-setting keys, in `params`, `regionParams` and `procgen_metadata[p]` (each only when not the default). */
@@ -156,14 +157,18 @@ export const settingIds = (setting) => (setting === null ? [DEFAULT_BIOME_ID]
 
 /**
  * ⛓ **THE REGION'S BIOME, PICKED BY HASH** — `{id}` for a region whose spec names no biome, or null (the engine's
- * default, `classic`). A list picks `hash32("<seed>:<region id>") mod (total weight)` over the rows in order: no rng
- * draw, so no other roll moves.
+ * default, `classic`). A list walks its rows in order to position `hashIndex("<seed>:<region id>", total weight)`:
+ * the key's FNV-1a (`hash32`) through murmur3's finaliser (`fmix32`), its high bits scaled to [0, total). No rng draw,
+ * so no other roll moves; a pure function of (seed, region id, the list), so a regenerate reproduces it.
+ * ⛓ HFIX-1: it was `hash32(key) % total`. Every region's key shares the `<seed>:` head, so at any EVEN total two
+ * regions of one world were always, or never, the same biome whatever the seed (measured P(eq) exactly 0 or 1 at
+ * totals 2 and 4; HSWEEP-1 row 1). With `hashIndex`, P(eq) ≈ 1/total per pair (pinned in `mazeRegionBiomes.test.js`).
  */
 export function pickMazeBiome(setting, seed, regionId) {
     if (setting === null || setting === undefined) return null;
     if (typeof setting === 'string') return { id: setting };
     const total = setting.reduce((n, r) => n + r.weight, 0);
-    let at = parseInt(fnv1a32(`${seed ?? 0}:${regionId ?? ''}`), 16) % total;
+    let at = hashIndex(`${seed ?? 0}:${regionId ?? ''}`, total);
     for (const r of setting) {
         if (at < r.weight) return r.id === DEFAULT_BIOME_ID ? null : { id: r.id };
         at -= r.weight;
