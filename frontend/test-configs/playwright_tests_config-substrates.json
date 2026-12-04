@@ -178,6 +178,11 @@
             "category": "textAdventureSubstrateWrapper"
         },
         {
+            "id": "tasw-resync-prints-arrival-once",
+            "enabled": true,
+            "category": "textAdventureSubstrateWrapper"
+        },
+        {
             "id": "tasw-exit-label-by-place",
             "enabled": true,
             "category": "textAdventureSubstrateWrapper"
@@ -2782,7 +2787,7 @@
             "id": "an-mystery-noon-bell-record",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-REC-3 (⚖ Robert 2026-12-03 Q1 'Use noon-bell', Q2 keep every loop): the committed The Noon Bell preset, the first typed mystery world (mystery.present). The bot plays it to Victory through the real page; the record sent holds every loop in order, each act at its start (waits included, inside its window), the page's __loops.record() is that record, its tabs and its observations' first loops follow from it."
+            "_comment": "AN-REC-3 (⚖ Robert 2026-12-03 Q1 'Use noon-bell', Q2 keep every loop): the committed The Noon Bell preset, the first typed mystery world (mystery.present). The bot plays it to Victory through the real page; the record sent holds every loop in order, each act at its start (waits included, inside its window), the page's __loops.record() is that record, its tabs and its observations' first loops follow from it. AN-REC-4 (⚖ Robert 2026-12-04 'Noon-bell 18/18 test'): every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present."
         },
         {
             "id": "playback-bot-loop-mode-maze",

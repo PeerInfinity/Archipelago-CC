@@ -678,6 +678,16 @@ async function noonBellRecordByPage(tc) {
             const placed = Object.entries(obs).filter(([, l]) => l != null);
             t.reportCondition(`the page places observations in a loop (${placed.length} of ${Object.keys(obs).length}: ${placed.map(([id, l]) => `${id}@${l}`).join(' ')})`,
                 placed.length > 0 && placed.every(([, l]) => Number.isInteger(l) && l >= 1 && l <= rt.loopNumber));
+            // AN-REC-4: EVERY observation the case declares is placed once the run is over (the count is the case's
+            // world/observations.json, read here apart from the page; a doubted statement's observation takes the loop
+            // the statement was heard in — game pin ≥ 94bbfca, Robert's finding 185: trust decisions carry no loop).
+            const declared = await fetch(`./modules/mystery-clue-game/${mystery?.case}/world/observations.json`, { cache: 'no-store' })
+                .then((r) => (r.ok ? r.json() : null)).then((x) => (x?.observations ?? []).map((o) => o.id)).catch(() => []);
+            t.reportCondition(`the case declares observations (${declared.length} in ${mystery?.case}/world/observations.json)`, declared.length > 0);
+            t.assertEqual('the page\'s observations are the case\'s, by id', JSON.stringify([...declared].sort()), JSON.stringify(Object.keys(obs).sort()));
+            const unplaced = declared.filter((id) => !(Number.isInteger(obs[id]) && obs[id] >= 1 && obs[id] <= rt.loopNumber));
+            t.reportCondition(`⛔ every observation the case declares is placed in 1..${rt.loopNumber} (${declared.length - unplaced.length} of ${declared.length}${unplaced.length ? `; not: ${unplaced.map((id) => `${id}=${obs[id]}`).join(', ')}` : ''})`,
+                declared.length > 0 && unplaced.length === 0);
             const hourOf = (at) => {
                 const [h, m] = String(block.clock?.start ?? '00:00').split(':').map(Number);
                 const mins = h * 60 + m + at * (block.clock?.minutesPerUnit ?? 60);
@@ -758,7 +768,8 @@ registerTest({
         + 'real Mystery Game page framed, the Playback Bot plays it in Loop mode to Victory (botSolvePace instant). The record '
         + 'the host sends holds every loop played, in order; each act\'s `at` is the time spent before it that loop (waits '
         + 'included, as seen on the bus) and lies in its window; the page\'s __loops.record() is that record; its loop tabs '
-        + 'are the loops a visit was first made in and the present one; it places its observations in a loop.',
+        + 'are the loops a visit was first made in and the present one; it places its observations in a loop, and (AN-REC-4) '
+        + 'every observation the case declares (its world/observations.json) is placed, in 1..present.',
     testFunction: noonBellRecordByPage,
     category: 'Playback Bot',
     enabled: false,
