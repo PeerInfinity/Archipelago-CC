@@ -78,6 +78,9 @@ export const USE_PREFIX = 'USE:';
 // as before (an ALWAYS cell always is). A WAIT while ARMED in a cell of that trap's disc is reeled (`LavaTrap.as:81-97`
 // re-tests the launch every frame; standing still lets the tongue come). Only on a world whose pulls carry `passes`
 // (`hasPullPasses`), where WAIT also becomes a searched input (`worldInputs`).
+// ⛓ ARMED START (slice tile-l80-armed-start-model, ⚖ Robert 2026-12-04 "Launch stage B"): a fresh state on such a world
+// starts ARMED for every trap that names its cell in `armed_start` (a PARTIAL disc cell whose centre is out of the
+// trap's range, `createState`), as the game is for a player standing at that centre (`LavaTrap.as:99-102`).
 /** True iff a pull of this world names a passable step (the switch for `state.pullArmed` and the searched WAIT). */
 export function hasPullPasses(world) {
     return !!world?.pulls?.some((p) => p.passes?.size > 0);
@@ -917,7 +920,8 @@ export function checkBlockSinks(sinks, width, height, who) {
  * into its disc this trap does NOT take because another trap's disc is entered first on the way (the producer measures
  * that; L78's (6,5) yields (8,4) → (8,5) to (9,6), `probe-seedling-l78-pull-order.mjs`). Each is one move, `from`
  * outside the disc and `to` inside it; a step every trap it enters yields is refused.
- * Returns `[{x, y, gate, disc: Set<posKey>, yields: Set<"from>to">}]` (the disc INCLUDES the trap's cell).
+ * Returns `[{x, y, gate, disc: Set<posKey>, yields: Set<"from>to">, passes, range, armedStart: Set<posKey>}]` (the disc
+ * INCLUDES the trap's cell).
  */
 export function checkPulls(pulls, world, who) {
     const bad = (why) => new Error(`${who}: "pulls" ${why}`);
@@ -977,7 +981,17 @@ export function checkPulls(pulls, world, who) {
             }
             for (const key of disc) if (!range.has(key)) throw bad(`trap at (${p.x},${p.y}) grabs from ${key}, which its range does not hold`);
         }
-        return { x: p.x, y: p.y, gate: p.gate, disc, yields, passes, range };
+        // ⛓ ARMED START: `armed_start` [{x, y}] — the cells of the disc (never the trap's own) whose CENTRE is out of the
+        // trap's range (the producer measures it, `int(FP.distance) > chompRange`, `LavaTrap.as:81`): a fresh state there
+        // starts with this trap ARMED (`createState`). Absent = none.
+        if (p.armed_start !== undefined && !Array.isArray(p.armed_start)) throw bad(`trap at (${p.x},${p.y}) "armed_start" must be a list`);
+        const armedStart = new Set();
+        for (const c of p.armed_start ?? []) {
+            const key = inGrid(c) ? posKey(c.x, c.y) : null;
+            if (key === null || !disc.has(key) || key === at) throw bad(`trap at (${p.x},${p.y}) arms a start at ${JSON.stringify(c)}, which is not a cell of its disc`);
+            armedStart.add(key);
+        }
+        return { x: p.x, y: p.y, gate: p.gate, disc, yields, passes, range, armedStart };
     });
     for (const a of out) {
         for (const b of out) {
@@ -1510,6 +1524,7 @@ export function serializeMazeEntities(world) {
                     .sort((a, b) => rowMajor(a.to, b.to) || rowMajor(a.from, b.from)),
             } : {}),
             ...(p.range ? { range: [...p.range].filter((k) => k !== posKey(p.x, p.y)).map(unposKey).sort(rowMajor) } : {}),
+            ...(p.armedStart?.size > 0 ? { armed_start: [...p.armedStart].map(unposKey).sort(rowMajor) } : {}),
         }));
     }
     if (world.pulsers?.length) {
@@ -1634,10 +1649,22 @@ export function createState(world) {
     // ⛓ LATCHING BUTTONS — the same "absence is the switch" rule: `latched` (a SORTED array of the posKeys of the
     // latching buttons pressed THIS VISIT) exists only on a world that places one.
     if (hasLatches(world)) state.latched = [];
-    // ⛓ PULL PASSES: `pullArmed` (SORTED posKeys of the traps that are ARMED: a pass entered their disc and no reel or range
-    // exit has followed) exists only on a world with passes. A fresh state holds none: a trap's `wait` starts TRUE
-    // (`LavaTrap.as:26`), so an arrival inside a disc is not reeled until the player has left the range and come back.
-    if (hasPullPasses(world)) state.pullArmed = [];
+    // ⛓ PULL PASSES: `pullArmed` (SORTED posKeys of the traps that are ARMED: a pass entered their disc, or the state
+    // started in one of its `armed_start` cells, and no reel or range exit has followed) exists only on a world with passes.
+    // ⛓ ARMED START (slice tile-l80-armed-start-model, ⚖ Robert 2026-12-04 "Launch stage B"): a fresh state is ARMED for
+    // exactly the traps whose `armed_start` names its cell — a PARTIAL disc cell whose CENTRE is out of the trap's range.
+    // A trap's `wait` starts TRUE (`LavaTrap.as:26`) but clears on ANY frame the player is out of range (`:99-102`), and
+    // the game spawns the player at the tile's centre (`Player.as:375`). This holds for EVERY arrival at such a cell, not
+    // only a spawn: a reel releases the player only on the trap's own tile (`:56-68`, 7 px from its centre), so a player
+    // standing at that cell's centre is, on that very frame, out of range and not attached — the trap is armed whatever
+    // route led there. Any other fresh state (outside every disc, or in a disc cell whose centre is in range) holds none.
+    // ⚠ The WAIT that then reels (`armedWaitTakers`) stands for the game's IN-TILE move toward the trap, into the cell's
+    // in-range part (L80 (4,8): the east press is reeled while still inside the tile), never for standing still at the
+    // centre: the centre is out of range, and there the game does not reel.
+    if (hasPullPasses(world)) {
+        const here = posKey(state.player_pos.x, state.player_pos.y);
+        state.pullArmed = world.pulls.filter((p) => p.armedStart?.has(here)).map((p) => posKey(p.x, p.y)).sort();
+    }
     // ⛓ PULSERS (designer review, session tile-mechanisms-m1): the START is settled too — a world entered with a token
     // already held and a pulsed block on its reach is shoved before the first step, so a WAIT from the start is a
     // self-loop like every other (the searches never branch on one). Asked with the fresh state's own (empty) carried

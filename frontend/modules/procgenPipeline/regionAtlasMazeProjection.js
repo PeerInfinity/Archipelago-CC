@@ -1523,6 +1523,7 @@ export function projectLevelWorld(region, grid, ctx, entities) {
                 yields: (e.yields ?? []).map((st) => ({ from: local(st.from), to: local(st.to) })).filter((st) => inGrid(st.from) && inGrid(st.to)),
                 passes: (e.passes ?? []).map((st) => ({ from: local(st.from), to: local(st.to) })).filter((st) => inGrid(st.from) && inGrid(st.to)),
                 ...(e.range ? { range: e.range.map(local).filter(inGrid) } : {}),
+                ...(e.armedStart ? { armedStart: e.armedStart.map(local).filter(inGrid) } : {}),
             });
             continue;
         }
@@ -1910,7 +1911,7 @@ export function projectLevelWorld(region, grid, ctx, entities) {
     // floor, and a disc cell no exit stands on (refused by name otherwise — the engine's `checkPulls` says why).
     // ⛓ ... and its `yields` (session tile-primitives-sphere-order-10, ⚖ 2026-10-30 "First range entered") keep the steps the
     // world walks: floor to floor, into the kept disc (the producer measures every step of the level, the lava's included).
-    const pullRows = pulls.map(({ x, y, from, gate, label, yields, passes = [], range = null }) => {
+    const pullRows = pulls.map(({ x, y, from, gate, label, yields, passes = [], range = null, armedStart = [] }) => {
         if (!builder.isFloor(x, y)) throw new Error(`atlas region "${regionId}": ${label} stands on a cell the level world walls`);
         const disc = from.filter(([fx, fy]) => builder.isFloor(fx, fy));
         const onExit = disc.find(([fx, fy]) => exitAt.has(keyOf(fx, fy)));
@@ -1922,6 +1923,10 @@ export function projectLevelWorld(region, grid, ctx, entities) {
         const kept = new Set(disc.map(String));
         const passed = passes.filter((st) => builder.isFloor(...st.from) && builder.isFloor(...st.to) && kept.has(String(st.to)))
             .map((st) => ({ from: { x: st.from[0], y: st.from[1] }, to: { x: st.to[0], y: st.to[1] } }));
+        // ⛓ ARMED START (slice tile-l80-armed-start-model): the kept disc's cells whose centre is out of the trap's range
+        // (the producer's `armedStart`): a fresh state there starts with the trap ARMED (the engine's `createState`).
+        const armedAt = armedStart.filter(([fx, fy]) => kept.has(String([fx, fy])) && !(fx === x && fy === y))
+            .map(([fx, fy]) => ({ x: fx, y: fy })).sort((a, b) => (a.y - b.y) || (a.x - b.x));
         return {
             x, y, from: disc.map(([fx, fy]) => ({ x: fx, y: fy })).sort((a, b) => (a.y - b.y) || (a.x - b.x)), gate,
             ...(walked.length > 0 ? { yields: walked } : {}),
@@ -1930,6 +1935,7 @@ export function projectLevelWorld(region, grid, ctx, entities) {
                 range: [...new Set([...range.filter(([fx, fy]) => builder.isFloor(fx, fy)), ...disc].map(String))]
                     .map((k) => k.split(',').map(Number)).map(([fx, fy]) => ({ x: fx, y: fy })).sort((a, b) => (a.y - b.y) || (a.x - b.x)),
             } : {}),
+            ...(passed.length > 0 && armedAt.length > 0 ? { armed_start: armedAt } : {}),
         };
     });
     // ⛓ ONE step into two discs from outside both that no yield settles (an exact tie of the producer's first-entered

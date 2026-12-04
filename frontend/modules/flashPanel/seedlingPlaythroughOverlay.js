@@ -1616,7 +1616,13 @@ export function lavaTrapPulls(level, tileSize = 16, options = {}) {
                 if (c.width > 0) passes.push({ from: n, to: [...t], width: c.width, of: c.of });
             }
         }
-        out.push({ tile: [tx, ty], from, always, partial, range, yields: [], passes });
+        // ⛓ ARMED START (slice tile-l80-armed-start-model, ⚖ Robert 2026-12-04 "Launch stage B"): the PARTIAL tiles whose
+        // CENTRE is out of range, `int(FP.distance) > chompRange` (`LavaTrap.as:81,99-102`, distance only, no line). A
+        // player standing at such a tile's centre has had a frame out of range, so the trap is ARMED there (`wait` false):
+        // the maze's `createState` arms it for a start on that tile (`armedStart`).
+        const armedStart = partial.filter((t) => !solid?.(t[0], t[1])
+            && Math.trunc(Math.hypot(t[0] * tileSize + tileSize / 2 - cx, t[1] * tileSize + tileSize / 2 - cy)) > LAVATRAP_PULL.chompRange);
+        out.push({ tile: [tx, ty], from, always, partial, range, yields: [], passes, armedStart });
     }
     out.sort((a, b) => (a.tile[1] - b.tile[1]) || (a.tile[0] - b.tile[0]));
     lavaTrapStepYields(out, level, tileSize);

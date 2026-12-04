@@ -351,6 +351,18 @@ describe('the LavaTrap lift', () => {
         expect(has(4, 4)).toBe(false);  // the trap's own tile is not a source
     });
 
+    it('armedStart: the PARTIAL tiles whose CENTRE is out of range (int(distance) > chompRange, LavaTrap.as:81,99-102)', () => {
+        const [pull] = lavaTrapPulls({
+            width: 9, height: 9, entities: [{ type: 'lavatrap', x: 64, y: 64 }],
+        }, 16, { solid: null });
+        const key = (ts) => ts.map(String).sort();
+        // the knight's-move ring: 35.8 px centre to centre, each tile's near part within 32 px
+        expect(key(pull.armedStart)).toEqual(key([[3, 2], [5, 2], [2, 3], [6, 3], [2, 5], [6, 5], [3, 6], [5, 6]]));
+        for (const t of pull.armedStart) expect(pull.partial.map(String)).toContain(String(t));
+        // (4,2) is exactly 32 px: its centre is IN range, so a start there is not armed
+        expect(pull.armedStart.map(String)).not.toContain('4,2');
+    });
+
     it('is what crosses L108, and each of the three hops is exactly one pull', () => {
         const pulls = playthroughLavaTrapPulls(level(108));
         expect(pulls.map((p) => p.tile)).toEqual([[8, 5], [8, 8], [8, 11]]);
