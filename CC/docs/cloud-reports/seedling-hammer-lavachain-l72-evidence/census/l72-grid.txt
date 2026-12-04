@@ -1,0 +1,21 @@
+world {"width":320,"height":288}
+teleporters [{"tag":-1,"invert":false,"deactivated":false,"isStairs":false,"x":0,"y":256,"rect":{"x":0,"y":256,"w":16,"h":16,"right":16,"bottom":272},"to":71,"playerx":288,"playery":96,"arrival":{"x":296,"y":104}},{"tag":-1,"invert":false,"deactivated":false,"isStairs":false,"x":176,"y":0,"rect":{"x":176,"y":0,"w":16,"h":16,"right":192,"bottom":16},"to":73,"playerx":32,"playery":128,"arrival":{"x":40,"y":136}}]
+   01234567890123456789
+ 0 llllllllllltllllllll
+ 1 lllllllllll.llllllll
+ 2 llllllllll..llllllll
+ 3 lllllllll...llllllll
+ 4 llll......llllllllll
+ 5 llll.lllllllllllllss
+ 6 llll..llllll..lll..s
+ 7 lllls.............ss
+ 8 lllll...lllllllll..s
+ 9 llllllllslslslssl..l
+10 llllslllslslslssl..l
+11 llllss..........l.ll
+12 llsss.............ll
+13 llsl...ssss..lll.lll
+14 llll..ssllslllllllll
+15 l....llsslllllllllll
+16 t..llllsllllllllllll
+17 lllllllsllllllllllll

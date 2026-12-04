@@ -1,0 +1,16 @@
+587 72 10.1 level_72__r0c11 <- in_L73_32_144 -> exit:out_teleporter_176_0 
+588 72 10.1 level_72__r16c0 <- in_L71_304_96 -> exit:out_teleporter_0_256 
+593 75 10.1 level_75__r0c4 <- in_L74_16_144 -> exit:out_teleporter_64_0 
+594 75 10.1 level_75__r13c3 <- in_L71_96_0 -> exit:out_teleporter_64_224 
+595 76 12.1 level_76 <- in_L71_304_256 -> exit:out_teleporter_0_80 
+596 76 11.7 level_76 <- in_L71_304_256 -> exit:out_teleporter_304_112 
+597 76 12.1 level_76 <- in_L77_0_32 -> exit:out_teleporter_0_80 
+598 76 11.7 level_76 <- in_L77_0_32 -> exit:out_teleporter_304_112 
+601 78 11.7 level_78__r0c2 <- in_L79_64_224 -> exit:out_teleporter_32_0 
+602 78 11.7 level_78__r0c16 <- in_L77_96_304 -> exit:out_teleporter_256_0 
+603 79 12.2 level_79__r0c4 <- in_L80_32_304 -> exit:out_teleporter_64_0 
+604 79 11.7 level_79__r8c4 <- in_L78_32_0 -> exit:out_teleporter_64_224 
+605 79 11.7 level_79__r8c4 <- in_L78_32_0 -> location:Level 079 - Darksuit 
+713 99 12.2 level_99__r2c4 <- in_L100_48_96 -> exit:out_stairsup_48_96 
+714 99 12.2 level_99__r7c5 <- in_L98_112_112 -> exit:out_stairsdown_112_112 
+715 99 12.2 level_99__r7c5 <- in_L98_112_112 -> location:L99 flag 0: lock@80,96 cleared 
