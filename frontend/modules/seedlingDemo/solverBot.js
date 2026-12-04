@@ -3165,6 +3165,105 @@ export function isLadderExhausted(e) {
 }
 
 /**
+ * ⛓ hammer-phase L40 TOTEM (`APITEM_START_WAIT`, OFF) — **AN `apitem` CONTACT WALK THAT REFUSES IS ASKED AGAIN AFTER
+ * THE PLAYER IDLES WHERE THE GOAL BEGAN, AND THE FORCED-HIT PROOF WAITS BEHIND THOSE IDLES.**
+ *
+ * `GOAL_START_WAIT` re-asks a CLEAR-TAG goal after an idle at its first tick; the `apitem` verb's contact walk had no
+ * such re-ask, so an arrival whose bodies are in the wrong phase refuses although the same room a few ticks later
+ * admits a hitless line. And under the anytime budget that walk never reached its EXHAUSTED refusal: rung 6 (FORCED
+ * HIT) proves, over a 36-set input tree stepped on forks, whether a hit is forced — before any idle was ever tried.
+ * MEASURED (seed 1, re-measure-14's L1/A2+ 32:12, `wasm-location-40`, its 2560 held retry; slice
+ * `seedling-hammer-l40-totem` report §3): OFF the dashless pass spends 2561 units, ~1467 crusher-fork points of them
+ * in `proveForcedHit`, and the full pass gets 1 (deadline refusal). With no limit both passes refuse (the dashless
+ * ladder EXHAUSTED on a lobbed bomb at the presser stance; the full pass dies to it while press-killing). The same
+ * request idled 15–45 ticks at its arrival (all but 23) solves hitless, and with rung 6 off the dashless ladder
+ * EXHAUSTS at 1094 units.
+ *
+ * ON: the contact walk's FIRST ask runs with rung 6 DEFERRED (the ladder refuses as it does with `FORCED_HITS`
+ * off). When it refuses (not on a deadline) the segment is REWOUND to the walk's first tick, the player idles
+ * `waits[k]` ticks there (no keys), and the walk is asked again, still deferred — over `waits` in order, the first
+ * that solves is kept. An idle that takes a hit, dies or crosses a level edge ends the schedule. Every wait refused
+ * → the walk is asked once more from the rewound first tick with rung 6 ALLOWED, i.e. exactly the OFF ask (its
+ * answer is the answer). A hitless idle is tried before a proven hit is billed; nothing here admits a hit. The
+ * waits are not deferred to a later anytime pass (`GOAL_START_WAIT_PASS` / FLIPBLOCK): the deferral itself saves
+ * the budget the proof spent. Nothing reads a level, a coordinate or an enemy class. No rewind → OFF's ask.
+ * OFF: never asked (`apitemStartWaitDefersForcedHit` is false). `SEEDLING_APITEM_START_WAIT=1` /
+ * `withApitemStartWait(enabled, fn)`. Worker thread (the solve).
+ */
+export const APITEM_START_WAIT = { enabled: globalThis.process?.env?.SEEDLING_APITEM_START_WAIT === '1',
+    /** The idles tried, in order (ticks): GOAL_START_WAIT's schedule with its half first. */
+    waits: [25, 50, 100, 200, 400, 800] };
+export const APITEM_START_WAIT_DEFAULT = false;
+/** Per-run counts (ON only): `asked` walks, `deferred` rung-6 entries skipped, `tries` `{t, wait, ok, why}`, `fallbacks`. */
+export const APITEM_START_WAIT_COUNTS = { asked: 0, deferred: 0, tries: [], fallbacks: 0 };
+/** Zero `APITEM_START_WAIT_COUNTS`. */
+export function resetApitemStartWaitCounts() {
+    APITEM_START_WAIT_COUNTS.asked = 0;
+    APITEM_START_WAIT_COUNTS.deferred = 0;
+    APITEM_START_WAIT_COUNTS.tries.length = 0;
+    APITEM_START_WAIT_COUNTS.fallbacks = 0;
+}
+
+/** Run `fn` with `APITEM_START_WAIT` set to `enabled`, restoring the previous value. */
+export function withApitemStartWait(enabled, fn) {
+    return withSwitch(APITEM_START_WAIT, enabled, fn);
+}
+
+/** Set (ON only) while a contact walk's deferred asks run: rung 6 is not entered. */
+const APITEM_START_WAIT_ASK = { deferForcedHit: false };
+
+/** Rung 6's entry: is the forced-hit proof deferred behind `APITEM_START_WAIT`'s idles? (OFF: always false.) */
+export function apitemStartWaitDefersForcedHit() {
+    if (!APITEM_START_WAIT_ASK.deferForcedHit) return false;
+    APITEM_START_WAIT_COUNTS.deferred += 1;
+    return true;
+}
+
+/**
+ * `APITEM_START_WAIT`'s schedule around one contact walk. `ask()` runs the walk; `rewindTo(t0)` cuts the segment back to
+ * tick `t0` (the run, the keys and the per-goal state); `idle(wait)` plays `wait` no-key ticks and returns `null` or
+ * why the idle failed; `stopped()` is the anytime deadline's trip. Returns what the kept ask returned.
+ */
+export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canRewind }) {
+    if (!canRewind) return ask();
+    APITEM_START_WAIT_COUNTS.asked += 1;
+    const deferred = (fn) => {
+        const was = APITEM_START_WAIT_ASK.deferForcedHit;
+        APITEM_START_WAIT_ASK.deferForcedHit = true;
+        try { return fn(); } finally { APITEM_START_WAIT_ASK.deferForcedHit = was; }
+    };
+    let last = null;
+    try {
+        return deferred(ask);
+    } catch (e) {
+        if (!(e instanceof SolverRefusal) || stopped()) throw e;
+        last = e;
+    }
+    for (const wait of APITEM_START_WAIT.waits) {
+        if (stopped()) throw last;
+        rewindTo(t0);
+        const why = idle(wait);
+        if (why !== null) {
+            APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: false, why });
+            break;
+        }
+        try {
+            const out = deferred(ask);
+            APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: true, why: null });
+            return out;
+        } catch (e) {
+            APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: false, why: String(e?.message ?? e).slice(0, 200) });
+            if (!(e instanceof SolverRefusal) || stopped()) throw e;
+            last = e;
+        }
+    }
+    if (stopped()) throw last;
+    APITEM_START_WAIT_COUNTS.fallbacks += 1;
+    rewindTo(t0);
+    return ask();
+}
+
+/**
  * ⛓ hammer-phase BAIT-REMOVED (`BAIT_TARGET_GONE`, OFF) — **A BAIT WHOSE BODY THE ROOM REMOVED DURING THE STANCE WALK IS
  * DONE, NOT REFUSED.** The bait arm's whole purpose is that the body leaves the world (the room's own kill region
  * removes it) so the corridor it blocked re-plans. The walk to the stance is an ordinary walk, and the body chases the
@@ -35074,7 +35173,7 @@ function solveSegmentUnder({
             rowFor('forced-hit', { rung: lastOption, why: lastWhy }, { coveredGoal: coveredGoal.id });
             lastOption = 'forced-hit';
         } else if (FORCED_HITS.enabled && fork !== null && Array.isArray(corridor) && corridor.length > 0
-            && !rungGate('forced-hit')) {
+            && !apitemStartWaitDefersForcedHit() && !rungGate('forced-hit')) {
             if (activeProgress !== null) progressRung('forced-hit');
             const lastRefused = { rung: lastOption, why: lastWhy };
             // ⛓ FORCEDHITXC D3: the hitless continuation only for a walk with an exit to cross (`crossTo`)
@@ -37751,6 +37850,51 @@ function solveSegmentUnder({
         throw first;
     };
 
+    /**
+     * ⛓ hammer-phase L40 TOTEM (`APITEM_START_WAIT`, OFF) — the `apitem` contact walk under the switch's schedule
+     * (`apitemStartWaitSchedule`): the rewind and the per-goal cut-back are `execClearTagWaiting`'s.
+     */
+    const execApitemContactWaiting = (walk) => {
+        const t0 = perTick.length;
+        const logs = [rows, records, grazes, dangerQueries, hypothesisLedger, dashWalks, fineLatticeWalks, phaseDriveLeft,
+            lapseNarrowWalks, forcedHits, rewinds];
+        const lengths = logs.map((a) => a.length);
+        const sets = [[exemptions, new Set(exemptions)], [refusedOrders, new Set(refusedOrders)]];
+        const seg = activeProgress?.seg ?? null;
+        const depth = seg?.stack?.length ?? 0;
+        let lastErr = null;
+        const ask = () => {
+            try { return walk(); } catch (e) { lastErr = e; throw e; }
+        };
+        return apitemStartWaitSchedule({
+            t0, ask, canRewind: rewind !== null, stopped: () => Boolean(activeDeadline?.first),
+            rewindTo: (t) => {
+                if (seg !== null && seg === (activeProgress?.seg ?? null) && seg.stack.length > depth) {
+                    progressLeave(seg.stack[depth], lastErr);
+                }
+                rewind.to(t);
+                logs.forEach((a, i) => { a.length = lengths[i]; });
+                for (const [set, was] of sets) { set.clear(); for (const v of was) set.add(v); }
+                applied = [];
+                openerChain = [];
+                goalPlanExtra = {};
+                goalRides = new Set();
+            },
+            idle: (wait) => {
+                const h0 = (run.ledger('playerHits') ?? []).length;
+                const d0 = (run.ledger('playerDeaths') ?? []).length;
+                for (let i = 0; i < wait; i += 1) {
+                    perTick.push(NO_HELD_PREVIEW);
+                    const { transition } = run.advance(NO_HELD_PREVIEW);
+                    if (transition) return `the idle crossed to level ${transition.to_level}`;
+                    if ((run.ledger('playerHits') ?? []).length > h0
+                        || (run.ledger('playerDeaths') ?? []).length > d0) return `the idle is hit at its tick ${i + 1}`;
+                }
+                return null;
+            },
+        });
+    };
+
     // ── the goals, in order ───────────────────────────────────────────
     let dropKillGoal = 0;
     for (const goal of goals) {
@@ -38101,7 +38245,9 @@ function solveSegmentUnder({
                 rejected: resolved.rejected,
                 keys: [],
             });
-            walkTo(goal, centre, { what: `${whatA} contact` });
+            const contactWalk = () => walkTo(goal, centre, { what: `${whatA} contact` });
+            if (APITEM_START_WAIT.enabled) execApitemContactWaiting(contactWalk);
+            else contactWalk();
             const taken = takenRow();
             if (!taken) {
                 refuse(`${whatA}: the walk reached the apitem's centre (${centre.x},${centre.y}) `
