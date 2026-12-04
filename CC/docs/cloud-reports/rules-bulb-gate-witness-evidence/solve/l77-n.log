@@ -1,0 +1,15 @@
+SOLVE {"scn":"l77-n","arm":"route","ok":true,"ticks":217,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":751}
+SOLVE {"scn":"l77-n","arm":"shield2+ds","ok":true,"ticks":262,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":65}
+SOLVE {"scn":"l77-n","arm":"shield2-ds","ok":true,"ticks":225,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":58}
+SOLVE {"scn":"l77-n","arm":"spear+ds","ok":true,"ticks":262,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":56}
+SOLVE {"scn":"l77-n","arm":"spear-ds","ok":true,"ticks":225,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":51}
+SOLVE {"scn":"l77-n","arm":"sword+ds","ok":true,"ticks":245,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":3548}
+SOLVE {"scn":"l77-n","arm":"sword-ds","ok":true,"ticks":217,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":409}
+SOLVE {"scn":"l77-n","arm":"sword1+ds","ok":true,"ticks":245,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":3346}
+SOLVE {"scn":"l77-n","arm":"sword1-ds","ok":true,"ticks":217,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":481}
+SOLVE {"scn":"l77-n","arm":"wand+ds","ok":true,"ticks":262,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":38}
+SOLVE {"scn":"l77-n","arm":"wand-ds","ok":true,"ticks":225,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":43}
+SOLVE {"scn":"l77-n","arm":"none+ds","ok":true,"ticks":262,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":29}
+SOLVE {"scn":"l77-n","arm":"none-ds","ok":true,"ticks":225,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":37}
+SOLVE {"scn":"l77-n","arm":"bare+ds","ok":true,"ticks":262,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":29}
+SOLVE {"scn":"l77-n","arm":"bare-ds","ok":true,"ticks":225,"equips":[],"modelHits":0,"end":{"level":76,"x":296,"y":120},"bulbEnd":"gone","ms":62}

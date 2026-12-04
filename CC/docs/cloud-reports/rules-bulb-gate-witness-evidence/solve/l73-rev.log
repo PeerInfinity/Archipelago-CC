@@ -1,0 +1,15 @@
+SOLVE {"scn":"l73-rev","arm":"route","ok":true,"ticks":165,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":569}
+SOLVE {"scn":"l73-rev","arm":"shield2+ds","ok":true,"ticks":269,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":61}
+SOLVE {"scn":"l73-rev","arm":"shield2-ds","ok":true,"ticks":175,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":44}
+SOLVE {"scn":"l73-rev","arm":"spear+ds","ok":true,"ticks":269,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":45}
+SOLVE {"scn":"l73-rev","arm":"spear-ds","ok":true,"ticks":175,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":35}
+SOLVE {"scn":"l73-rev","arm":"sword+ds","ok":true,"ticks":208,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":1382}
+SOLVE {"scn":"l73-rev","arm":"sword-ds","ok":true,"ticks":165,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":271}
+SOLVE {"scn":"l73-rev","arm":"sword1+ds","ok":true,"ticks":205,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":1337}
+SOLVE {"scn":"l73-rev","arm":"sword1-ds","ok":true,"ticks":173,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":162}
+SOLVE {"scn":"l73-rev","arm":"wand+ds","ok":true,"ticks":269,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":55}
+SOLVE {"scn":"l73-rev","arm":"wand-ds","ok":true,"ticks":175,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":28}
+SOLVE {"scn":"l73-rev","arm":"none+ds","ok":true,"ticks":269,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":38}
+SOLVE {"scn":"l73-rev","arm":"none-ds","ok":true,"ticks":175,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":33}
+SOLVE {"scn":"l73-rev","arm":"bare-ds","ok":false,"ms":38,"refusal":"solverBot(l73-rev-bare-ds) reach-exit (32,144)->L72 -> break: breakablerock@64,48 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no ar
+SOLVE {"scn":"l73-rev","arm":"bare+ds","ok":true,"ticks":269,"equips":[],"modelHits":0,"end":{"level":72,"x":184,"y":24},"bulbEnd":"gone","ms":112}
