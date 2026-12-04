@@ -1145,6 +1145,12 @@
             "_comment": "document library B4 (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7'). The hosted maze lab, reloaded on the row's own database (asserted absent), saves v1 (the demo pack ringed, REPORT) and v2 (one wall of room 0 opened, room CLOSE) in one lineage; the Lab sets list shows both; Load v2 then Load v1: the rules and the maze player's room 0 are v1's, both stamped atlases are cached (different ids, same regions), and the Region Map names v1's atlas with v2's cells and extents. Frame put back; Region Map closed if opened; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-loaded-room-lab-door",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze panel redesign S4 (lab-maze-loaded-room-door). procgen_maze AP_1 loaded, the maze panel in its first room; openLoadedRoomInLab(panel) hands that room to the hosted maze lab (reloaded on the row's own library database, asserted absent), one wall painted, room CLOSE; the panel's world (the same object) has exactly that tile changed, the player unmoved, the Verifier re-run; the lab filed the close in the row's database (⚖ Robert 2026-12-04 (A), 'like every lab door'; a lone room is filed as a won't-play draft under '<region> (from the Maze Room panel)'). Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "seedling-js-runtime-lab-edit-play-it",
             "enabled": true,
             "category": "Seedling JS runtime",

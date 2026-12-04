@@ -301,6 +301,9 @@ describe('⛔ a closed room lands only in the panel\'s current room', () => {
         const res = openLoadedRoomInLab(stubPanel(rules, alias), { bus: lab.bus, transport: lab.transport });
         expect(res.ok, res.why).toBe(true);
         expect(lab.transport.record.entries[0].entry_id).toBe(carrier);
+        // ⛓ the document is the PANEL's, by name and id (the lab files every close under it in Lab sets)
+        expect(lab.transport.record.name).toBe(`${carrier} (from the Maze Room panel)`);
+        expect(lab.transport.record.library_id).toMatch(new RegExp(`^maze-room-${carrier}-[0-9a-f]{8}$`));
         res.close();
     });
 });

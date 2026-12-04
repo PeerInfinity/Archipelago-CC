@@ -306,3 +306,180 @@ registerTest({
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+/* ══════════════════════════════════════════════════════════════════════
+ * maze panel redesign S4 — THE DOOR FOR A LOADED WORLD'S CURRENT ROOM
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * Load `procgen_maze` AP_1; the maze panel stands in its start room; `openLoadedRoomInLab(panel)` (the app path: the
+ * mounted maze lab panel, the app's bus) hands that room to the hosted maze lab, which opens it in its SET arm; one
+ * wall is painted on a free floor cell; CLOSE → the panel's world (the SAME object) has that one tile changed, the
+ * player stands where it stood, the Verifier re-ran. ⛓ The frame runs on the row's OWN library database (asserted
+ * absent, deleted at the end), so the lab writer's room-close save never reaches the reader's library.
+ */
+const DOOR_ROW_ID = 'maze-loaded-room-lab-door';
+// ⛓ ⚖ Robert 2026-12-04 (A): the lab files the close, as at every lab door (a lone room: a won't-play draft, measured);
+//   the row asserts it is, in the row's own database.
+const DOOR_PRESET = './presets/procgen_maze/AP_1/AP_1_rules.json';
+
+/** A floor cell no exit, entrance, item or obstacle of the world stands on (the panel's own world, its own Maps). */
+function freeFloorOf(world) {
+  const taken = new Set([`${world.entrance?.x},${world.entrance?.y}`]);
+  for (const coll of [world.exits, world.items, world.obstacles]) {
+    for (const v of (coll instanceof Map ? coll.values() : (coll ?? []))) taken.add(`${v.x},${v.y}`);
+  }
+  for (let i = 0; i < world.tiles.length; i++) {
+    const x = i % world.width;
+    const y = Math.floor(i / world.width);
+    if (world.tiles[i] === 0 && !taken.has(`${x},${y}`)) return { x, y, at: i };
+  }
+  return null;
+}
+
+async function testMazeLoadedRoomLabDoor(tc) {
+  const dbName = dbNameOf(DOOR_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const S = () => win()?.__mazeLab?.set ?? null;
+  try {
+    const { openLoadedRoomInLab } = await import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeLoadedRoomDoor.js'));
+    clearCaches();
+    await startRowDb(tc, dbName);
+
+    // ── the frame, fresh, on the row's database ──
+    lab.iframe.src = `${bootSrc}&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labSetPalette') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
+    // ── the world, and the maze panel standing in its start room ──
+    await ctx.loadRulesPath(DOOR_PRESET);
+    await tc.stateManager.pingWorker?.('maze-loaded-room-lab-door-load', 5000);
+    const target = Object.keys(rawRules()?.preset_sidecars?.['1'] ?? {})[0] ?? null;
+    tc.reportCondition(`precondition: procgen_maze AP_1 is loaded, its first room ${target}`, !!target);
+    if (!target) return tc.getOverallResult();
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton();
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'tests');
+    window.eventDispatcher?.publish(DOOR_ROW_ID, 'user:regionMove',
+      { sourceRegion: gs.getCurrentRegion?.() ?? null, targetRegion: target, exitName: null }, { initialTarget: 'bottom' });
+    const panel = await tc.pollForValue(() => {
+      const p = mazePanelInstance();
+      return p?.currentRegionId === target && p.world?.tiles?.length > 0 && p.state
+        && p.loadedRoomForLab?.()?.rules?.preset_sidecars ? p : null;
+    }, 'the maze panel stands in a room of procgen_maze AP_1', WAIT, 100);
+    tc.reportCondition('the maze panel stands in a room of procgen_maze AP_1, with its rules', !!panel);
+    if (!panel) return tc.getOverallResult();
+    const region = panel.currentRegionId;
+    const world = panel.world;
+    const cell = freeFloorOf(world);
+    tc.reportCondition(`precondition: room ${region} has a free floor cell`, !!cell);
+    if (!cell) return tc.getOverallResult();
+    const tilesBefore = Array.from(world.tiles);
+    const playerBefore = json(panel.state.player_pos);
+    const verifierBefore = panel._verifierResult ?? null;
+
+    // ── the door ──
+    const results = [];
+    const res = openLoadedRoomInLab(panel, { onDone: (r) => results.push(r) });
+    tc.reportCondition(`the door opened ${region} (${res.why ?? 'ok'})`, res.ok === true && res.regionId === region);
+    if (!res.ok) return tc.getOverallResult();
+    const opened = await tc.pollForCondition(() => S()?.openRoom === 0 && S()?.mounted === true,
+      'the lab holds the room and has it OPEN', WAIT, 100);
+    tc.reportCondition(`the lab opened ${region} in its SET arm (room 0 of the door's one-room library)`, !!opened);
+    if (!opened) return tc.getOverallResult();
+
+    // ⛓ The door's `navigate ?source=set&room=0` is the host's `replaceState`, which drops `libraryDb=`, and the
+    //   writer fixes its database at its FIRST save (this close). So the row puts its database back on the frame's
+    //   address before the close: the close lands in the row's database, never a shared one (asserted below).
+    {
+      const u = new URL(win().location.href);
+      u.searchParams.set('libraryDb', dbName);
+      win().history.replaceState(win().history.state, '', u.href);
+    }
+
+    // ── one wall, on that cell ──
+    doc().querySelector('#labSetPalette button[data-type="wall"]')?.click();
+    const canvas = doc().getElementById('canvas');
+    const r = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new (win().MouseEvent)('click', {
+      bubbles: true,
+      clientX: r.left + ((cell.x + 0.5) * r.width) / world.width,
+      clientY: r.top + ((cell.y + 0.5) * r.height) / world.height,
+    }));
+    const edited = await tc.pollForCondition(() => S()?.openRoomOps === 1, 'the room took ONE edit', WAIT, 50);
+    tc.reportCondition(`one wall painted at (${cell.x}, ${cell.y}) in the lab`, !!edited);
+    if (!edited) return tc.getOverallResult();
+    doc().getElementById('editRoomClose').click();
+
+    // ── the panel's room is the edited one ──
+    const back = await tc.pollForValue(() => (results.length ? results[0] : null), 'the door adopted the close', WAIT, 50);
+    tc.assertEqual('the close came back as ONE change to the room', `true/true/${region}`,
+      `${back?.ok}/${back?.changed}/${back?.regionId}`);
+    const changed = Array.from(world.tiles).map((t, i) => (t !== tilesBefore[i] ? i : -1)).filter((i) => i >= 0);
+    tc.assertEqual('exactly the painted tile changed in the panel\'s room', json([cell.at]), json(changed));
+    tc.assertEqual('…in the SAME world object the panel plays (and procgenPlayer holds)', true, panel.world === world);
+    tc.assertEqual('the player stands where it stood', playerBefore, json(panel.state.player_pos));
+    tc.reportCondition('the Verifier re-ran on the edited room',
+      !!panel._verifierResult && panel._verifierResult !== verifierBefore && !panel._verifierResult.error);
+
+    // ── ⚖ Robert 2026-12-04 (A), "Yes, like every lab door": the lab's writer FILES the close, as at every lab door.
+    //    MEASURED: a lone room (a one-entry library, no links) derives no atlas, so the writer files it as a WON'T-PLAY
+    //    DRAFT (savedBecause 'draft', why 'close'), exactly as it does for the APWorld door's maze room. ──
+    const L = () => win()?.__labLibrary ?? null;
+    const filed = await tc.pollForValue(() => {
+      const lib = L();
+      const v = lib?.saves?.find((x) => x.status === 'saved' && x.why === 'close');
+      return v && lib.inFlight === 0 ? v : null;
+    }, 'the lab filed the close', WAIT, 100);
+    if (!filed) tc.log(`lab writer: ${json({ saves: L()?.saves ?? null, inFlight: L()?.inFlight ?? null })}`, 'error');
+    tc.assertEqual('the lab filed the close under the panel\'s document, as a won\'t-play draft (a lone room compiles no rules)',
+      `close/true/true/${region} (from the Maze Room panel)`,
+      `${filed?.why}/${filed?.draft}/${/atlas does not derive/.test(filed?.wontPlay ?? '')}/${filed?.label}`);
+    tc.assertEqual('the lab\'s writer used the ROW\'s database', dbName, L()?.dbName ?? null);
+    if (filed) {
+      const inDb = await withLibrary(dbName, async (lib) => {
+        const got = await lib.getEntry(filed.entry_id);
+        return got?.entry?.entry_id ?? null;
+      });
+      tc.assertEqual('…an IndexedDB record in the ROW\'s library database (no stored key, not the reader\'s library)',
+        filed.entry_id, inDb);
+    }
+  } catch (e) {
+    tc.reportCondition(`the maze loaded-room door row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: DOOR_ROW_ID,
+  name: 'Maze panel → Maze Lab door: the loaded world\'s current room opens in the lab, and one edit comes back',
+  description: 'maze panel redesign S4: procgen_maze AP_1 loaded, the maze panel in its start room; the door hands '
+    + 'that room to the hosted maze lab (on the row\'s own database), one wall is painted and the room CLOSEd; the '
+    + 'panel\'s world (the same object) has exactly that tile changed, the player unmoved, the Verifier re-run, and the '
+    + 'lab filed the close (a lone room: a won\'t-play draft) in the row\'s database. The frame is put back, the world '
+    + 'reloaded, the database deleted.',
+  testFunction: testMazeLoadedRoomLabDoor,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

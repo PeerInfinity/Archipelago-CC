@@ -44,6 +44,7 @@
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { openLabRoomEditor } from '../procgenLabPanel/labRoomEditor.js';
+import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { closeRoomSession, createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
@@ -66,6 +67,23 @@ export function _lastSavedPayloadOf(world) {
 }
 
 const refuse = (why) => ({ ok: false, why, close() {} });
+
+/**
+ * ⛓ THE DOCUMENT'S OWN NAME. `mazeRegionRoundTrip.open` names its library for the APWorld editor ("… (from the
+ * APWorld editor)"), and the hosted lab's writer files every close under that name in Lab sets (⚖ Robert 2026-12-04
+ * (A): "like every lab door"). So the door re-stamps the same one-entry library as the panel's: same entry, its own
+ * name and `library_id` (`maze-room-<region>-<hash>`). `save` reads `library.entries[0].payload` only, so nothing
+ * about the round trip moves.
+ */
+function asPanelDocument(record, regionId) {
+    const { library_id: _hub, ...rest } = record;
+    return stampLibraryIdentity({
+        ...rest,
+        name: `${regionId} (from the Maze Room panel)`,
+        description: 'One room of a loaded world, opened from the Maze Room panel. Closing it hands the edited room '
+            + 'back to the room being played.',
+    }, `maze-room-${regionId}`);
+}
 const bytes = (o) => JSON.stringify(o);
 
 /**
@@ -196,7 +214,7 @@ export function openLoadedRoomInLab(panel, {
         page: decl.page,
         arm: decl.arm,
         room: opened.session.room,
-        record: opened.session.record,
+        record: asPanelDocument(opened.session.record, carrier.regionId),
         bus,
         transport,
         onSave(saved) {
