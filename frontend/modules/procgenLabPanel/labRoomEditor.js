@@ -178,6 +178,8 @@ const refuse = (why) => ({ ok: false, why, close() {} });
  * @param {number} opts.room       0-based index into the document's rooms
  * @param {object} opts.record     the SET document to hand in
  * @param {(record:object)=>void} opts.onSave  called ONCE, on the close
+ * @param {{lineageId: string, parent: string}} [opts.library]  F3: the library version this edit continues
+ *   (a Lab sets version the game is playing); the page checks it in its own library before using it
  * @param {object} [opts.bus]      the event bus. Absent, the APP's registered one
  *   (`registerAppEventBus`, called by `procgenLabPanelUI` at its import) — ⛔ this
  *   module does not IMPORT it, see the registry docblock
@@ -188,7 +190,7 @@ const refuse = (why) => ({ ok: false, why, close() {} });
  * @returns {{ok:boolean, why?:string, close:()=>void}}
  */
 export function openLabRoomEditor({
-    page, arm, room = 0, record, onSave, bus = null, transport = null,
+    page, arm, room = 0, record, onSave, bus = null, transport = null, library = null,
 } = {}) {
     const theBus = bus ?? APP_BUS;
     if (!SUBSTRATES.includes(page)) {
@@ -245,7 +247,9 @@ export function openLabRoomEditor({
 
     let sent;
     try {
-        sent = panel.load(record);
+        // ⛓ F3 — the library version this edit continues travels BESIDE the document, never inside it (its hash is
+        //   pinned); absent, the call is the one-argument call every host made before
+        sent = library ? panel.load(record, { library }) : panel.load(record);
     } catch (e) {
         return refuse(`labRoomEditor: the ${page} lab refused the document — ${e.message}`);
     }

@@ -1,0 +1,443 @@
+{
+  "kind": "action-graph",
+  "schema_version": 1,
+  "graph_id": "noon-bell",
+  "name": "The Noon Bell",
+  "provenance": {
+    "sources": {
+      "case": {
+        "type": "game",
+        "name": "The Noon Bell (mystery-clue-game miniature)",
+        "repo": "PeerInfinity/mystery-clue-game",
+        "commit": "623de26dda",
+        "files": [
+          "cases/miniatures/noon-bell/visits.json"
+        ],
+        "note": "the ten visits (labels, costs in hours, the `after` set, the `needs.read` and `needs.solved` gates, the windows), the ten paper titles, the day of 4 hours and its first time (\"Saturday, eight o'clock\"), and the four questions (q.how; q.who, which requires q.how; q.where, the goal, which requires q.who; q.morning), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+      },
+      "an-rec3": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-03",
+        "session": "actionnodes-rec3",
+        "note": "The case as a timed, typed ActionNodes world (slice AN-REC-3), in Before the Poll's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the ten papers are the items, shuffled across the ten visits and the three questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `needs.solved` becomes `requires.solved`; `after` is the case's own (an empty one is the start); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'). The clock starts at eight (the case's first time, read by hand). Region XP off (a timed world).",
+        "approved": {
+          "by": "planner concept-library-content-planning-9 (Robert's 2026-12-03 ruling Q1: 'Use noon-bell (Recommended)', which OKs its names)",
+          "date": "2026-12-03",
+          "ruling": "noon-bell built first as the typed mystery world; every loop kept and sent (Q2)"
+        }
+      }
+    },
+    "default": "an-rec3"
+  },
+  "mystery": {
+    "story": "noon-bell",
+    "version": "6c2ede66fbc0",
+    "case": "cases/miniatures/noon-bell",
+    "present": true,
+    "questions": {
+      "q.how": {
+        "name": "How was the counting-house got into?"
+      },
+      "q.who": {
+        "name": "Who took the wages box?"
+      },
+      "q.where": {
+        "name": "Where is the wages box now?"
+      },
+      "q.morning": {
+        "name": "Was Amos Thrale in the weaving shed between eight and nine this morning?"
+      }
+    },
+    "goal": "q.where",
+    "papers": {
+      "paper-counting": "counting",
+      "paper-lodge": "lodge",
+      "paper-engine": "engine",
+      "paper-wheatsheaf": "wheatsheaf",
+      "paper-row": "row",
+      "paper-looms": "looms",
+      "paper-thrale": "thrale",
+      "paper-dace": "dace",
+      "paper-market": "market",
+      "paper-yard": "yard"
+    }
+  },
+  "clock": {
+    "start": "08:00",
+    "minutesPerUnit": 60
+  },
+  "pool": {
+    "name": "Time",
+    "unit": "h"
+  },
+  "loop": {
+    "mana": 4
+  },
+  "stats": {
+    "counting": {
+      "name": "Read: The counting-house",
+      "src": "case"
+    },
+    "lodge": {
+      "name": "Read: The gate lodge",
+      "src": "case"
+    },
+    "engine": {
+      "name": "Read: The engine-house",
+      "src": "case"
+    },
+    "wheatsheaf": {
+      "name": "Read: The Wheatsheaf",
+      "src": "case"
+    },
+    "row": {
+      "name": "Read: The corner of Tanner's Row",
+      "src": "case"
+    },
+    "looms": {
+      "name": "Read: The weaving shed",
+      "src": "case"
+    },
+    "thrale": {
+      "name": "Read: Thrale's desk",
+      "src": "case"
+    },
+    "dace": {
+      "name": "Read: Mrs. Dace's door",
+      "src": "case"
+    },
+    "market": {
+      "name": "Read: The market",
+      "src": "case"
+    },
+    "yard": {
+      "name": "Read: Mrs. Dace's yard",
+      "src": "case"
+    }
+  },
+  "resources": {},
+  "boons": {
+    "paper-counting": {
+      "name": "The counting-house",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "counting": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-lodge": {
+      "name": "The gate lodge",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "lodge": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-engine": {
+      "name": "The engine-house",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "engine": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-wheatsheaf": {
+      "name": "The Wheatsheaf",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "wheatsheaf": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-row": {
+      "name": "The corner of Tanner's Row",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "row": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-looms": {
+      "name": "The weaving shed",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "looms": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-thrale": {
+      "name": "Thrale's desk",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "thrale": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-dace": {
+      "name": "Mrs. Dace's door",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "dace": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-market": {
+      "name": "The market",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "market": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-yard": {
+      "name": "Mrs. Dace's yard",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "yard": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "loose-note": {
+      "name": "A loose note",
+      "count": 1,
+      "gives": {
+        "mana": 0
+      }
+    }
+  },
+  "filler": "loose-note",
+  "start": "morning",
+  "nodes": {
+    "morning": {
+      "name": "Saturday, eight o'clock",
+      "kind": "start",
+      "time": 0,
+      "limit": 1
+    },
+    "counting": {
+      "name": "Look over the counting-house",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "src": "case"
+    },
+    "lodge": {
+      "name": "Ask Tobias Wren at the gate lodge about the second keys",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "counting": 1
+        }
+      },
+      "window": {
+        "from": 0,
+        "until": 1
+      },
+      "src": "case"
+    },
+    "engine": {
+      "name": "Ask Job Harle at the engine-house",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "lodge": 1
+        }
+      },
+      "src": "case"
+    },
+    "wheatsheaf": {
+      "name": "Ask Mrs. Orme at the Wheatsheaf",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "lodge": 1
+        }
+      },
+      "src": "case"
+    },
+    "row": {
+      "name": "Watch Mrs. Dace's yard door from the corner of Tanner's Row",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "requires": {
+        "solved": [
+          "q.who"
+        ]
+      },
+      "window": {
+        "from": 0,
+        "until": 0
+      },
+      "src": "case"
+    },
+    "looms": {
+      "name": "Look for Amos Thrale in the weaving shed",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "requires": {
+        "solved": [
+          "q.who"
+        ]
+      },
+      "window": {
+        "from": 0,
+        "until": 0
+      },
+      "src": "case"
+    },
+    "thrale": {
+      "name": "Ask Amos Thrale at his desk where he has been this morning",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "requires": {
+        "solved": [
+          "q.who"
+        ]
+      },
+      "window": {
+        "from": 1,
+        "until": 3
+      },
+      "src": "case"
+    },
+    "dace": {
+      "name": "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "requires": {
+        "solved": [
+          "q.who"
+        ]
+      },
+      "window": {
+        "from": 2,
+        "until": 3
+      },
+      "src": "case"
+    },
+    "market": {
+      "name": "Find Mrs. Dace at the market, and tell her what waits on her mat",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "morning"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "dace": 1
+        }
+      },
+      "window": {
+        "from": 0,
+        "until": 1
+      },
+      "src": "case"
+    },
+    "yard": {
+      "name": "Bring Mr. Aldous to Mrs. Dace's yard",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "lodge",
+          "market"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "market": 1
+        }
+      },
+      "window": {
+        "from": 2,
+        "until": 3
+      },
+      "src": "case"
+    }
+  }
+}

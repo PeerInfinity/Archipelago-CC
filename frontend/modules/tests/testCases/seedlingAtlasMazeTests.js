@@ -612,7 +612,33 @@ async function generatedSphereWorld(testController) {
  *     identical to a timeout, so the run asserts no error status ever appeared
  *     as well as asserting completion.
  */
+/**
+ * ⚖ Q1 (Robert 2026-12-03): the bot's maze rate for this row. `bot.instant()` makes only the FIRST leg instant; every
+ * later leg walks at the bot's rate (the 4 Hz default, `playbackBotUI.js` DEFAULT_RATE_HZ), which was ~42 s of this
+ * row. The 4 Hz pace stays covered by the playback-bot rows; this row's subject is the route, not the pace. The rate
+ * is put back when the row ends.
+ */
+const SPHERE_ROW_BOT_RATE_HZ = 60;
+
+/** The run's order, as a digest the W0 premise compares (slice test-audit-seedling-pace): legs, checks, statuses. */
+function sphereRunDigest(bot, gs, checked) {
+    const regions = (gs?.getPath?.() ?? []).filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion);
+    const text = JSON.stringify({ regions, checked, statuses: bot.getLog?.() ?? [] });
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return `regions ${regions.length}, checked ${checked.length}, statuses ${(bot.getLog?.() ?? []).length}, digest ${h.toString(16)}`;
+}
+
 async function sphereWorldBotCompletion(testController) {
+    const rate = { bot: null, before: null };
+    try {
+        return await sphereWorldBotCompletionBody(testController, rate);
+    } finally {
+        if (rate.bot && rate.before != null) rate.bot.setRate(rate.before);
+    }
+}
+
+async function sphereWorldBotCompletionBody(testController, rate) {
     // The bot panel must be mounted BEFORE the rules load: procgenPlayer
     // publishes its synthetic initial user:regionMove on rulesLoaded, and a bot
     // that is not listening yet never learns its starting region.
@@ -655,6 +681,9 @@ async function sphereWorldBotCompletion(testController) {
     const errorStatuses = () => (bot.getLog?.() ?? [])
         .filter((line) => typeof line === 'string' && line.startsWith('error:'));
 
+    Object.assign(rate, { bot, before: bot._rate });
+    bot.setRate(SPHERE_ROW_BOT_RATE_HZ);
+    testController.log(`bot rate = ${SPHERE_ROW_BOT_RATE_HZ} Hz for the legs after Instant's first (put back after)`);
     await bot.instant();
     const finished = await testController.pollForCondition(
         () => (bot.getStatus() || '').startsWith('finished'),
@@ -739,6 +768,8 @@ async function sphereWorldBotCompletion(testController) {
     // has to cover this half too.
     testController.assertEqual(
         'no unreachable-target error at any point', '[]', JSON.stringify(errorStatuses()));
+    const checkedOrder = [...(testController.stateManager.getSnapshot()?.checkedLocations ?? [])];
+    testController.log(`W0-DIGEST at ${bot._rate} Hz: ${sphereRunDigest(bot, gs, checkedOrder)}`);
 
     return testController.getOverallResult();
 }

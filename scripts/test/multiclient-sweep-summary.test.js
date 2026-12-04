@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { gradeGame, summarize, toMarkdown, shardFile, presetHasArchipelago } from './multiclient-sweep-summary.js';
+import { gradeGame, summarize, toMarkdown, shardFile, presetHasArchipelago, parseExcluded, parseArgs } from './multiclient-sweep-summary.js';
 
 const ok = (n) => ({
     generation: { success: true, processing_time_seconds: 2 },
@@ -126,5 +126,52 @@ describe('summarize', () => {
         expect(md).toMatch(/\*\*1\/2\*\* games passed/);
         expect(md).toMatch(/\*\*W\.yaml\*\*.*client 1 2\/5/);
         expect(md).toMatch(/never landing evidence/);
+    });
+});
+
+// slice sdc-nightly-skip-seedling: a template the nightly leaves out on purpose stays VISIBLE.
+describe('excluded templates', () => {
+    const SP = 'Seedling Playthrough.yaml';
+    const WHY = "put back once seedling_playthrough's single-client playthrough passes";
+
+    it('parses repeatable --excluded=<template>::<reason> flags', () => {
+        const a = parseArgs(['--artifacts=x', `--excluded=${SP}::${WHY}`, '--excluded=B.yaml', '--shards=4']);
+        expect(a.shards).toBe('4');
+        expect(parseExcluded(a.excluded)).toEqual([{ template: SP, reason: WHY }, { template: 'B.yaml', reason: null }]);
+        expect(parseExcluded(parseArgs([]).excluded)).toEqual([]);
+        expect(parseExcluded([''])).toEqual([]);
+    });
+
+    it('lists an EXCLUDED row with its reason, pass null, and keeps the run green', () => {
+        writeShard(1, { 'A.yaml': ok(3) });
+        const s = summarize(dir, 1, { excluded: [{ template: SP, reason: WHY }] });
+        expect(s.red).toBe(false);
+        expect(s.leaked).toEqual([]);
+        const row = s.games.find((g) => g.template === SP);
+        expect(row).toMatchObject({ verdict: 'EXCLUDED', pass: null, reason: WHY });
+        const md = toMarkdown(s);
+        expect(md).toMatch(/\*\*1\/1\*\* games passed; 1 excluded from this sweep: Seedling Playthrough \(put back once/);
+        expect(md).toMatch(/\| Seedling Playthrough \| — \| — \| 0 \| EXCLUDED — put back once/);
+    });
+
+    it('with no exclusions, adds no row (unchanged behaviour)', () => {
+        writeShard(1, { 'A.yaml': ok(3) });
+        const s = summarize(dir, 1);
+        expect(s.games.map((g) => g.verdict)).toEqual(['PASS']);
+        expect(toMarkdown(s)).not.toMatch(/excluded/);
+    });
+
+    it('is red by name when an excluded template was played anyway', () => {
+        writeShard(1, { 'A.yaml': ok(3), [SP]: ok(92) });
+        const s = summarize(dir, 1, { excluded: [{ template: SP, reason: WHY }] });
+        expect(s.red).toBe(true);
+        expect(s.leaked).toEqual([SP]);
+        expect(s.games.filter((g) => g.template === SP)).toHaveLength(1);
+        expect(toMarkdown(s)).toMatch(/exclusion did not take: Seedling Playthrough\.yaml/);
+    });
+
+    it('an EXCLUDED row alone is not a PASS (zero graded games stays red)', () => {
+        writeShard(1, {});
+        expect(summarize(dir, 1, { excluded: [{ template: SP, reason: WHY }] }).red).toBe(true);
     });
 });

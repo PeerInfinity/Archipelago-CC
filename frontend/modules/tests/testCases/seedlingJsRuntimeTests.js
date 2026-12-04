@@ -25,8 +25,12 @@
 import { registerTest as registerRow } from '../testRegistry.js';
 // ⛓ RE2 — every row here starts with no Seedling JS save and leaves the saves as it found them (`jsSaveIsolation.js`).
 import { isolatesJsSaves } from '../jsSaveIsolation.js';
+// ⚖ Q1 (Robert 2026-12-03) as ruled by js-31 after W0: two solver rows play at 4× (`seedlingJsTestSpeed.js`); `atTestSpeed` marks them.
+import { atSeedlingJsTestSpeed } from '../seedlingJsTestSpeed.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
+/** A row played at the test game speed (⚖ Q1, 4×). */
+const atTestSpeed = (fn) => atSeedlingJsTestSpeed(fn);
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
@@ -809,11 +813,40 @@ registerTest({
  * The JS page mounted STANDALONE in this row's own iframe (`jsRuntime.html?graphics=seedling&camera=room`) and driven
  * through its own `__swfBridge` to `Game(12, 160, 256)` — L12, 640 × 960, wide and tall enough that the model's
  * follow camera scrolls. The row holds ArrowRight until the model's camera has moved ≥ 40 px, reading the hearts of
- * every paint on the way: each paint's hearts are the SAME canvas boxes, and heart 0's top right is the room
- * picture's top right on the canvas (`drawHealth`, `Game.as:1544`: 12 px from the screen's right, y 0). Before this
- * slice the hearts rode the camera's screen and the row fails on the first paint after the camera moves. No panel,
+ * every paint on the way: each paint's hearts are the SAME canvas boxes. Before seedling-js-hud-fixed the hearts rode
+ * the camera's screen and the row fails on the first paint after the camera moves.
+ * ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D): heart 0's top right is the CANVAS's (480, 0) and it is
+ * 36 px (`drawHealth`, `Game.as:1544`, at `Main.as:54`'s scale 3), although L12 is drawn at 0.5× and the hearts sit in
+ * its 80 px side margin, outside the room; heart 0's box has heart-coloured pixels (drawn, not culled). No panel,
  * preset or AP state is touched; the iframe is removed however the row ends.
  */
+/** The hearts of the page's last paint (`g.hud`) as canvas boxes, through `paintOps`' own mapping (the view scaled to fit, centred). */
+function hudHeartsOnCanvas(g) {
+    const hud = g.hud;
+    if (!hud?.hearts.length) return null;
+    const v = hud.view;
+    const scale = Math.min(hud.canvas.width / v.w, hud.canvas.height / v.h);
+    const offX = Math.round((hud.canvas.width - v.w * scale) / 2);
+    const offY = Math.round((hud.canvas.height - v.h * scale) / 2);
+    const X = (x) => offX + Math.round((x - v.x) * scale);
+    const Y = (y) => offY + Math.round((y - v.y) * scale);
+    const boxes = hud.hearts.map((o) => {
+        const x = o.dx + o.pivotX - o.pivotX * o.scaleX;
+        const y = o.dy + o.pivotY - o.pivotY * o.scaleY;
+        return [X(x), Y(y), X(x + o.sw * o.scaleX), Y(y + o.sh * o.scaleY)];
+    });
+    return { key: JSON.stringify(boxes), boxes, roomRight: X(v.x + v.w), roomTop: Y(v.y), view: v, canvas: hud.canvas, scale };
+}
+
+/** How many pixels of `box` on the page's canvas are heart-green (`Health.png`'s 0,255,0 / 192,255,192: g ≥ 128, g > r + 32): the sprite was DRAWN there. */
+function heartPixelsIn(win, [x0, y0, x1, y1]) {
+    const cv = win.document.querySelector('canvas');
+    const data = cv.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] >= 128 && data[i + 1] > data[i] + 32) n += 1;
+    return n;
+}
+
 export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
     const frame = document.createElement('iframe');
     // Visible (a display:none frame gets no animation frames, and the page paints only in rAF), but out of the way.
@@ -838,23 +871,7 @@ export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
             { invocation: 'new_instance', className: 'Game', args: [12, 160, 256] }]);
         const g = win.__seedlingJsGraphics;
         const rt = win.__seedlingJsRuntime;
-        // The hearts of the last paint (`g.hud`), as canvas boxes (`paintOps`' own mapping: the view scaled to fit, centred).
-        const heartsOnCanvas = () => {
-            const hud = g.hud;
-            if (!hud?.hearts.length || rt.run?.level !== 12) return null;
-            const v = hud.view;
-            const scale = Math.min(hud.canvas.width / v.w, hud.canvas.height / v.h);
-            const offX = Math.round((hud.canvas.width - v.w * scale) / 2);
-            const offY = Math.round((hud.canvas.height - v.h * scale) / 2);
-            const X = (x) => offX + Math.round((x - v.x) * scale);
-            const Y = (y) => offY + Math.round((y - v.y) * scale);
-            const boxes = hud.hearts.map((o) => {
-                const x = o.dx + o.pivotX - o.pivotX * o.scaleX;
-                const y = o.dy + o.pivotY - o.pivotY * o.scaleY;
-                return [X(x), Y(y), X(x + o.sw * o.scaleX), Y(y + o.sh * o.scaleY)];
-            });
-            return { key: JSON.stringify(boxes), boxes, roomRight: X(v.x + v.w), roomTop: Y(v.y), view: v };
-        };
+        const heartsOnCanvas = () => (rt.run?.level === 12 ? hudHeartsOnCanvas(g) : null);
         const first = await tc.pollForValue(() => (g.camera === 'room' && rt.run?.cameraNow?.cam ? heartsOnCanvas() : null),
             'the page painted L12 in room mode with the hearts', 15000, 100);
         tc.reportCondition('the room-mode paint drew the hearts', !!first);
@@ -865,8 +882,13 @@ export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
         }
         tc.log(`hearts (canvas px): ${first.key}; room on canvas: right ${first.roomRight}, top ${first.roomTop}; view ${JSON.stringify(first.view)}`);
         tc.assertEqual('the view is the whole room (camera = room)', '0,0,640,960', [first.view.x, first.view.y, first.view.w, first.view.h].join(','));
-        tc.assertEqual('heart 0\'s top right is the room picture\'s top right on the canvas', `${first.roomRight},${first.roomTop}`,
-            `${first.boxes[0][2]},${first.boxes[0][1]}`);
+        tc.assertEqual('the room is drawn at 0.5× with an 80 px side margin (the room\'s right edge is canvas x 400)', '0.5/400', `${first.scale}/${first.roomRight}`);
+        tc.assertEqual('⚖ D: heart 0\'s top right is the CANVAS\'s top right', `${first.canvas.width},0`, `${first.boxes[0][2]},${first.boxes[0][1]}`);
+        tc.assertEqual('⚖ D: heart 0 is 36 × 36 canvas px (the original\'s 12 px heart × 3)', '36x36',
+            `${first.boxes[0][2] - first.boxes[0][0]}x${first.boxes[0][3] - first.boxes[0][1]}`);
+        const red0 = heartPixelsIn(win, first.boxes[0]);
+        tc.log(`heart 0 box ${JSON.stringify(first.boxes[0])}: ${red0} heart-green pixels`);
+        tc.assertEqual('⚖ D: heart 0 is DRAWN in the margin, outside the room (not culled): its box has heart-green pixels', true, red0 > 100);
         const cam0 = { ...rt.run.cameraNow.cam };
         const x0 = rt.run.state?.x ?? null;
         const seen = new Set([first.key]);
@@ -899,9 +921,89 @@ registerTest({
     name: 'Seedling JS runtime: in room mode the health meter stays at the canvas\'s top right',
     description: 'Mounts jsRuntime.html?graphics=seedling&camera=room standalone in its own iframe, drives it to level 12 '
         + '(640 × 960) through its own __swfBridge and holds ArrowRight until the model\'s follow camera has moved 40 px: '
-        + 'every paint draws the hearts at the same canvas boxes, heart 0 hugging the room picture\'s top right (⚖ the user, '
-        + '2026-11-30). Touches no panel, preset or AP state; the iframe is removed however it ends.',
+        + 'every paint draws the hearts at the same canvas boxes (⚖ the user, 2026-11-30), heart 0 36 px at the canvas\'s '
+        + 'top right, drawn in the side margin (⚖ the user, 2026-12-03, option D). Touches no panel, preset or AP state; the iframe is removed however it ends.',
     testFunction: seedlingJsRuntimeHudFixedInRoomMode,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
+ * ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D, verbatim): "36 px, at the canvas's top-right corner, exactly
+ * as Flash and the follow camera show them."
+ *
+ * The JS page mounted STANDALONE in this row's own iframe (`jsRuntime.html?graphics=seedling&camera=room`), driven
+ * through its own `__swfBridge` to `Game(87, 448, 272)` — L87, 480 × 320, drawn at 1× with an 80 px band above it. In
+ * room mode every heart is 36 px at `drawHealth`'s offsets × 3 from the canvas's (480, 0), in the band, outside the
+ * room, and heart 0's box has heart-green pixels (drawn, not culled). Then the camera is switched to `follow` (`g.set`)
+ * and the hearts' canvas boxes are the room mode's, box for box. No panel, preset or AP state is touched; the iframe
+ * is removed however the row ends.
+ */
+export async function seedlingJsRuntimeHudHeartsOriginalSize(tc) {
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '160px', height: '160px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    const errors = [];
+    try {
+        frame.src = './modules/seedlingDemo/jsRuntime.html?graphics=seedling&camera=room';
+        document.body.appendChild(frame);
+        const win = await tc.pollForValue(() => {
+            const w = frame.contentWindow;
+            return w?.__runtimeReady && w.__seedlingJsRuntime?.vanilla && w.__seedlingJsGraphics?.status === 'ready' ? w : null;
+        }, 'the standalone JS page loaded the vanilla map and the seedling pack stack', 20000, 200);
+        tc.reportCondition('the standalone page is up with its pack', !!win);
+        if (!win) return tc.getOverallResult();
+        const origError = win.console.error.bind(win.console);
+        win.console.error = (...a) => { errors.push(a.map(String).join(' ')); origError(...a); };
+        win.addEventListener('error', (e) => errors.push(`uncaught: ${e.message}`));
+        const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
+        win.__swfBridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
+        win.__swfBridge.queueItems([{ class: 'game', property: 'menu', value: false },
+            { invocation: 'new_instance', className: 'Game', args: [87, 448, 272] }]);
+        const g = win.__seedlingJsGraphics;
+        const rt = win.__seedlingJsRuntime;
+        const paintIn = (camera) => tc.pollForValue(() => {
+            if (g.camera !== camera || rt.run?.level !== 87) return null;
+            const h = hudHeartsOnCanvas(g);
+            return h && (camera === 'room') === (h.view.w === 480 && h.view.h === 320) ? h : null;
+        }, `the page painted L87 in ${camera} mode with the hearts`, 15000, 100);
+        const room = await paintIn('room');
+        tc.reportCondition('the room-mode paint drew the hearts', !!room);
+        if (!room) return tc.getOverallResult();
+        tc.log(`room mode: hearts (canvas px) ${room.key}; scale ${room.scale}; room top on canvas ${room.roomTop}`);
+        tc.assertEqual('the room is drawn at 1× with an 80 px band above it', '1/80', `${room.scale}/${room.roomTop}`);
+        const want = room.boxes.map((_, i) => {
+            const x0 = room.canvas.width - (12 + (i % 2) * 11) * 3;
+            const y0 = Math.trunc(i / 2) * 11 * 3;
+            return [x0, y0, x0 + 36, y0 + 36];
+        });
+        tc.assertEqual('⚖ D: every heart is 36 px at drawHealth\'s offsets × 3 from the canvas\'s (480, 0)', JSON.stringify(want), room.key);
+        const red0 = heartPixelsIn(win, room.boxes[0]);
+        tc.log(`heart 0 box ${JSON.stringify(room.boxes[0])}: ${red0} heart-green pixels`);
+        tc.assertEqual('⚖ D: heart 0 is DRAWN in the band above the room (not culled): its box has heart-green pixels', true, red0 > 100);
+        g.set({ camera: 'follow' });
+        const follow = await paintIn('follow');
+        tc.reportCondition('the follow-mode paint drew the hearts', !!follow);
+        if (!follow) return tc.getOverallResult();
+        tc.log(`follow mode: hearts (canvas px) ${follow.key}; view ${JSON.stringify(follow.view)}`);
+        tc.assertEqual('⚖ D: follow mode\'s hearts are room mode\'s, box for box', room.key, follow.key);
+        tc.assertEqual('every sheet decoded (none fell back to rectangles)', '[]', JSON.stringify(g.failedSheets));
+        tc.assertEqual('no console error on the page', '[]', JSON.stringify(errors));
+        tc.assertEqual('the run is in level 87 and did not halt', '87/null', `${rt.run?.level}/${rt.halted ? rt.halted.message : null}`);
+    } finally {
+        frame.remove();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-hud-hearts-original-size',
+    name: 'Seedling JS runtime: the room-mode hearts are the original\'s 36 px at the canvas\'s corner, as in follow mode',
+    description: 'Mounts jsRuntime.html?graphics=seedling&camera=room standalone in its own iframe, drives it to level 87 '
+        + '(480 × 320, drawn at 1×) through its own __swfBridge: every heart is 36 px at drawHealth\'s offsets × 3 from the '
+        + 'canvas\'s top right, drawn in the band above the room; switched to follow mode, the hearts are the same canvas '
+        + 'boxes (⚖ the user, 2026-12-03, option D). Touches no panel, preset or AP state; the iframe is removed however it ends.',
+    testFunction: seedlingJsRuntimeHudHeartsOriginalSize,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -1169,67 +1271,9 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-export async function seedlingJsRuntimeBotWalksAtlasRooms(tc) {
-    let previous = 'auto';
-    try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
-    try {
-        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
-        // seedling_atlas's sphere log (tool-built, `--embed-sphere-log`) holds only
-        // the chest; this walk goes past it, so the bot is driven by its manual
-        // targets, which route region by region, and the log is not awaited.
-        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
-        if (!ready) return tc.getOverallResult();
-        const { bot } = ready;
-        const up = await atlasPanelOnJs(tc, staleAdapter);
-        if (!up) return tc.getOverallResult();
-        const { rt, win } = up;
-        const start = await tc.pollForValue(() => (bot.getCurrentRegion?.() === 'overworld_start__r8c0' && rt.run?.level === 0 ? rt : null),
-            'the bot and the page are in the start region (overworld_start__r8c0, level 0)', 15000, 200);
-        tc.reportCondition('the bot starts in overworld_start__r8c0 on level 0', !!start);
-        if (!start) return tc.getOverallResult();
-
-        // ── leg 1: the chest, through the house door (an atlas → atlas crossing) ──
-        const before = walkedRegions().length;
-        bot.walkToLocation(CHEST_LOCATION);
-        const chest = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(CHEST_LOCATION) || errorStatuses(bot).length > 0,
-            `the bot walked into the starting house and checked "${CHEST_LOCATION}"`, 60000, 250);
-        tc.assertEqual('the chest was checked', true, !!chest && snapshotFacts(tc).checked.has(CHEST_LOCATION));
-        tc.assertEqual('gameState\'s path records the crossing into starting_house', true,
-            walkedRegions().slice(before).includes('starting_house'));
-
-        // ── leg 2: out again, down the owl's-nest STAIRS and the descent into the dungeon ──
-        const mid = walkedRegions().length;
-        const r = bot.walkToTile('dungeon1_room1__r0c4', 4, 3);
-        tc.assertEqual('the bot took a cross-region tile target in the dungeon', true, !!r?.ok);
-        const deep = await tc.pollForCondition(() => walkedRegions().slice(mid).includes('dungeon1_room1__r0c4')
-            || errorStatuses(bot).length > 0, 'the bot routed into dungeon1_room1__r0c4', 60000, 250);
-        const legs = walkedRegions().slice(mid);
-        tc.log(`regions walked on leg 2: ${JSON.stringify(legs)}; bot "${bot.getStatus()}"; walk: ${rt.playback.describe()}`);
-        tc.assertEqual('gameState\'s path: starting_house → overworld_start__r8c0 → owls_nest_entrance → dungeon1_room1__r0c4',
-            JSON.stringify(['overworld_start__r8c0', 'owls_nest_entrance', 'dungeon1_room1__r0c4']), JSON.stringify(legs));
-        tc.reportCondition('the dungeon was reached', !!deep);
-        const types = reportedExits(win).map((e) => `${e.fromLevel}:${e.type}`);
-        tc.assertEqual('the page reported each link with its OWN exitType (a stairsdown among them)',
-            JSON.stringify(['0:teleporter', '86:teleporter', '0:stairsdown', '2:teleporter']), JSON.stringify(types));
-        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(bot)));
-        tc.assertEqual('no death and no halt on the JS runtime', '0/null', `${rt.deaths.length}/${rt.halted ? rt.halted.message : null}`);
-    } finally {
-        try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
-    }
-    return tc.getOverallResult();
-}
-
-registerTest({
-    id: 'seedling-js-runtime-bot-walks-atlas-rooms',
-    name: 'Seedling JS runtime: the Playback Bot walks between REAL atlas rooms',
-    description: 'With flashPanel.runtime = js on seedling_atlas (ten real-room regions), the bot walks to the '
-        + 'starting house\'s chest through the house door, then out and down the owl\'s-nest stairs and the descent '
-        + 'into the dungeon — four atlas → atlas crossings (level changes, one a stairsdown), each witnessed by '
-        + 'gameState\'s path; no error: status, no death, no halt.',
-    testFunction: seedlingJsRuntimeBotWalksAtlasRooms,
-    category: 'Seedling JS runtime',
-    enabled: false, // off by default — runs only in the test-substrates mode
-});
+/* ⛓ b2 (⚖ Robert 2026-12-03, "Merge the atlas walks"): `seedling-js-runtime-bot-walks-atlas-rooms` was MERGED into
+ * `seedling-js-runtime-graphics-one-fade-per-crossing`, which walks the same route (the chest through the house door,
+ * then the tile target in dungeon1_room1__r0c4); its gameState-path and exit-type assertions moved there. */
 
 // ── bot-discovery-mode: the Playback Bot's DISCOVERY source on real atlas rooms (first goals) ──
 
@@ -2460,7 +2504,7 @@ registerTest({
         + 'section\'s "No work limit" and "Backstop off" checkboxes are clicked: they write flashPanel.seedlingSolverNoWorkLimit '
         + 'and seedlingSolverBackstopOff, and the page reads budget 0 and backstop 0. The same walk then solves with BOTH limits '
         + 'off and finds the same plan (keys, verbs, pass, prefix, end). Un-ticked, the page is back on 640 / 300 s.',
-    testFunction: seedlingJsRuntimeSolverLimitsOff,
+    testFunction: atTestSpeed(seedlingJsRuntimeSolverLimitsOff),
     category: 'Seedling JS solver',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -4836,7 +4880,11 @@ const touchControlsRow = (runtime) => async (tc) => {
             try {
                 // a press and hold on the d-pad moves the player; its release stops it
                 let moved = null;
-                for (const dir of ['right', 'left', 'down', 'up']) {
+                // ⚖ Q2 (Robert 2026-12-03): DOWN first. The spawn (136, 40) stands in a one-tile-wide vertical shaft of
+                // region_0_0 (column 8, open from row 1 to row 6), so `right` and `left` each stop at 5.5 px, under the
+                // 8 px bar: `right` first waited out its whole poll on every run (CI 47180060775, js and wasm alike), and
+                // so did `left` first (measured locally). The rest stay as the fallback.
+                for (const dir of ['down', 'right', 'left', 'up']) {
                     const p0 = pos();
                     finger('pointerdown', pad, 1, DIR_AT[dir]);
                     // eslint-disable-next-line no-await-in-loop
@@ -5016,14 +5064,29 @@ export async function seedlingJsRuntimeGraphicsOneFadePerCrossing(tc) {
         const bootTicks = rt.events.filter((e) => e.type === 'boot').map((e) => `${e.t ?? '?'}:${e.why}`);
         tc.log(`the fresh start: boots ${JSON.stringify(bootTicks)} (an arrival at tick 0 landed inside L0's own fade); held ${g.held}`);
 
+        // ── leg 1: the chest, through the house door (an atlas → atlas crossing) ──
+        const before = walkedRegions().length;
         bot.walkToLocation(CHEST_LOCATION);
         const chest = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(CHEST_LOCATION) || errorStatuses(bot).length > 0,
             `the bot walked into the starting house and checked "${CHEST_LOCATION}"`, 60000, 250);
         tc.reportCondition('the chest was checked', !!chest && snapshotFacts(tc).checked.has(CHEST_LOCATION));
-        bot.walkToTile('dungeon1_room1__r0c4', 4, 3);
+        // ⛓ b2 — the merged bot-walks-atlas-rooms row's assertions (each crossing read from gameState's path)
+        tc.assertEqual('gameState\'s path records the crossing into starting_house', true,
+            walkedRegions().slice(before).includes('starting_house'));
+        // ── leg 2: out again, down the owl's-nest STAIRS and the descent into the dungeon ──
+        const mid = walkedRegions().length;
+        const r = bot.walkToTile('dungeon1_room1__r0c4', 4, 3);
+        tc.assertEqual('the bot took a cross-region tile target in the dungeon', true, !!r?.ok);
         const deep = await tc.pollForCondition(() => walkedRegions().includes('dungeon1_room1__r0c4') || errorStatuses(bot).length > 0,
             'the bot routed into dungeon1_room1__r0c4', 60000, 250);
         tc.reportCondition('the dungeon was reached', !!deep);
+        const legs = walkedRegions().slice(mid);
+        tc.log(`regions walked on leg 2: ${JSON.stringify(legs)}; bot "${bot.getStatus()}"; walk: ${rt.playback.describe()}`);
+        tc.assertEqual('gameState\'s path: starting_house → overworld_start__r8c0 → owls_nest_entrance → dungeon1_room1__r0c4',
+            JSON.stringify(['overworld_start__r8c0', 'owls_nest_entrance', 'dungeon1_room1__r0c4']), JSON.stringify(legs));
+        const types = reportedExits(win).map((e) => `${e.fromLevel}:${e.type}`);
+        tc.assertEqual('the page reported each link with its OWN exitType (a stairsdown among them)',
+            JSON.stringify(['0:teleporter', '86:teleporter', '0:stairsdown', '2:teleporter']), JSON.stringify(types));
         // the last crossing's fade has played out
         await tc.pollForCondition(() => !g.effects?.owed && !g.effects?.cover, 'the last fade has played out', 10000, 100);
         stopSampling();
@@ -5065,7 +5128,9 @@ registerTest({
     description: 'flashPanel.runtime = js with the seedling graphics stack on seedling_atlas: the Playback Bot walks four real '
         + 'crossings while a sampler records the black cover each animation frame drew. Each crossing shows exactly one '
         + 'monotone ramp of the game\'s 1 − 0.05k covers over 20 held dead frames, and the host\'s arrival teleport lands '
-        + 'inside it (before the fix every crossing faded in twice). No error: status, death or halt.',
+        + 'inside it (before the fix every crossing faded in twice). No error: status, death or halt. ⛓ b2: it also '
+        + 'carries the merged bot-walks-atlas-rooms row — each crossing read from gameState\'s path (into starting_house; '
+        + 'then overworld → owls_nest_entrance → dungeon1_room1__r0c4) and each link\'s own exitType (a stairsdown among them).',
     testFunction: seedlingJsRuntimeGraphicsOneFadePerCrossing,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
@@ -5332,7 +5397,7 @@ registerTest({
         + 'the Playback Bot asks for "Level 032 - Bob Boss" by name. The page walks the solver\'s encounter executor (it '
         + 'used to refuse every encounter: "walked on the wasm runtime"); the leg completes on the Fire drop\'s report '
         + 'clear {32,4} (one pendingCheck <seq>|32|4|0) and the location is checked. 0 HALT, solved 1/0/0.',
-    testFunction: seedlingJsRuntimeSolverFightsBobEncounter,
+    testFunction: atTestSpeed(seedlingJsRuntimeSolverFightsBobEncounter),
     category: 'Seedling JS solver',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

@@ -4658,6 +4658,19 @@ try {
         + 'are untouched, which is what makes the two buttons two answers and not one',
         json(allMazeReport.substrates));
     /**
+     * ⛓⛓ **AND THE ALL-MAZE rules.json NAMES THE MAZE LAB'S OWN ATLAS ID** (lab-maze-world-door-stamp). The page's
+     * call hands `worldAllMazeRulesJson` the lab's door (`mazeDoor.compileRegionAtlas`), so the rules name
+     * `maze-lab-<8 hex>` like every other door, never the world's own id. The unit rows build the same call in node;
+     * this claim is the only one that sees the PAGE's call site.
+     */
+    const allMazeAtlasId = await page.evaluate(
+        () => globalThis.__editorWorldAllMazeOut?.region_atlas?.['1']?.atlas_id ?? null);
+    check(typeof allMazeAtlasId === 'string' && /^maze-lab-[0-9a-f]{8}$/.test(allMazeAtlasId),
+    '⛓⛓ …and the ALL-MAZE rules.json names the maze lab\'s own atlas id (`maze-lab-<8 hex>`, a hash over the atlas '
+        + 'AND the rooms), not the world\'s id (the raw compile names that), so two versions of one maze world never '
+        + 'share an atlas id',
+    allMazeAtlasId);
+    /**
      * ⛓⛓⛓ **AND THE PROJECTION'S OWN NOTES ARE READ, NOT JUST ITS COUNTS**
      * ([[reference_seedling_arc_traps]] 844). A maze tile IS a crossing, so one
      * tile can only be ONE door, and a generated Seedling set lands each arrival

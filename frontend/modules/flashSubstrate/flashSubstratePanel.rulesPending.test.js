@@ -41,7 +41,7 @@ vi.mock('../shared/substrateInactiveOverlay.js', () => ({
 
 const { FlashSubstratePanel, createSubstrateIframePanelClass } = await import('./flashSubstratePanel.js');
 const { setSlotRulesPending, RULES_PENDING_EVENTS } = await import('../commonUI/rulesPendingNotice.js');
-const { fakeDocument, notices } = await import('../commonUI/rulesPendingNotice.testkit.js');
+const { fakeDocument, notices, withFocusAndFrameWindows, keySwallowed } = await import('../commonUI/rulesPendingNotice.testkit.js');
 
 const PENDING = { game: 'Baking Adventure', kind: 'builder' };
 const [SHOW_EVENT, CLEAR_EVENT] = RULES_PENDING_EVENTS;
@@ -137,5 +137,60 @@ describe("Substrate iframe panels while this slot's rules are pending", () => {
     bus.publish(CLEAR_EVENT, {});
     expect(notices(panel.rootElement)).toHaveLength(0);
     for (const f of iframesOf(panel.rootElement)) expect(f.style.visibility || '').toBe('');
+  });
+});
+
+describe("The iframe factory (flash / bounce / cloudberry / noiz2sa): no keys under the cover (sdc-frame-cover-input)", () => {
+  it('the SET moves focus out of the game frame and its window swallows keydown/keypress; keyup passes', () => {
+    withFocusAndFrameWindows();
+    const panel = mount();
+    globalThis.document.activeElement = panel.iframe;
+    setSlotRulesPending(PENDING);
+    bus.publish(SHOW_EVENT, PENDING);
+    const [notice] = notices(panel.rootElement);
+    expect(globalThis.document.activeElement).toBe(notice);
+    expect(keySwallowed(panel.iframe.contentWindow, 'keydown')).toBe(true);
+    expect(keySwallowed(panel.iframe.contentWindow, 'keypress')).toBe(true);
+    expect(keySwallowed(panel.iframe.contentWindow, 'keyup')).toBe(false);
+  });
+
+  it('the clear lets keys through again and gives the game its focus back, with no reload', () => {
+    withFocusAndFrameWindows();
+    let shown = 0;
+    bus.subscribe('textAdventureSubstrateWrapper:panelShown', () => { shown++; });
+    const panel = mount();
+    const src = panel.iframe.src;
+    globalThis.document.activeElement = panel.iframe;
+    setSlotRulesPending(PENDING);
+    bus.publish(SHOW_EVENT, PENDING);
+    setSlotRulesPending(null);
+    bus.publish(CLEAR_EVENT, {});
+    expect(keySwallowed(panel.iframe.contentWindow, 'keydown')).toBe(false);
+    expect(panel.iframe.contentWindow.ls).toEqual([]);
+    // At the clear the frame gets focus back.
+    expect(globalThis.document.activeElement).toBe(panel.iframe);
+    expect(panel.iframe.src).toBe(src);
+  });
+
+  it('a re-mount while pending is blocked at once; the destroyed mount keeps no guard', () => {
+    withFocusAndFrameWindows();
+    setSlotRulesPending(PENDING);
+    const a = mount();
+    const oldWindow = a.iframe.contentWindow;
+    expect(keySwallowed(oldWindow)).toBe(true);
+    a.destroy();
+    const b = mount();
+    expect(keySwallowed(b.iframe.contentWindow)).toBe(true);
+    expect(oldWindow.ls).toEqual([]);
+  });
+
+  it('a swapped page (the cloudberry reload) is guarded while pending, at once and at its load', () => {
+    withFocusAndFrameWindows();
+    setSlotRulesPending(PENDING);
+    const panel = mount(SwappingPanel);
+    page = 'build.html';
+    panel.iframe.contentWindow = { ls: [], addEventListener(t, f) { this.ls.push([t, f]); }, removeEventListener() {} };
+    bus.publish('swap:siteChanged', {});
+    expect(keySwallowed(panel.iframe.contentWindow)).toBe(true);
   });
 });

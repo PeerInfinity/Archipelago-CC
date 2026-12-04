@@ -29,7 +29,7 @@
  */
 import {
     classifyWhy, createDraftScheduler, createLeaveGuard, createPersistOnce, libraryDbNameOf, LIBRARY_PAGE, newTabId,
-    openPlanOf, readRefusalOf, recentRowsOf, statusLineOf,
+    openPlanOf, readRefusalOf, recentRowsOf, statusLineOf, handedLineageVerdict,
 } from './watchLibraryCore.js';
 
 /**
@@ -366,6 +366,34 @@ export async function showRecentSets({ lifetime, listEl, noteEl, onOpen, doc = g
     } finally {
         await backend.close();
     }
+}
+
+/**
+ * ⛓⛓ F3 — **THE HAND-OVER'S NAMED VERSION, CHECKED IN THIS PAGE'S OWN LIBRARY** (`libraryDbName()`, the database its
+ * writer and "Recent sets" use, read without fixing it). `{ok: true, lineageId, parent, seq, label}` when the entry is here, in that lineage,
+ * numbered, and its set member is the handed set; else `{ok: false, why}` (`handedLineageVerdict`). Never throws.
+ * @param {{lineageId: string, parent: string}} library  `procgenLab:load`'s `library`
+ * @param {string|null} setHash  the handed set's verified `provenance.content_hash`
+ */
+export async function checkHandedLineage({ lineageId, parent }, setHash) {
+    let backend = null;
+    let answer;
+    try {
+        const [{ createDocumentLibrary }, { createIdbBackend }] = await loadLibModules();
+        // ⛔ READ, NOT FIXED: `libraryDbName()` fixes the page's database at its first use, and a hand-over arrives
+        //   BEFORE the room navigate that may carry `?libraryDb=` — fixing it here would send the writer elsewhere.
+        backend = createIdbBackend({ dbName: dbName ?? libraryDbNameOf({
+            search: globalThis.location?.search ?? '',
+            webdriver: globalThis.navigator?.webdriver === true,
+            tabId: TAB_ID,
+        }) });
+        answer = await createDocumentLibrary({ backend }).getEntry(parent);
+    } catch (e) {
+        answer = { status: 'unavailable', why: `${e?.name ?? 'Error'}: ${e?.message ?? e}` };
+    } finally {
+        try { await backend?.close(); } catch { /* the verdict stands */ }
+    }
+    return handedLineageVerdict(answer, { lineageId, parent, setHash });
 }
 
 async function openEntry(entry, lineageId, say, onOpen) {

@@ -238,7 +238,10 @@ export class JtaSubstrateWrapperPanel {
     _applyRulesPending() {
         if (!this.rootElement) return;
         if (getSlotRulesPending()) {
-            const notice = showRulesPendingNotice(this.rootElement, { cover: [this.iframe], overlay: true });
+            // sdc-frame-cover-input: and it takes no keys (focus leaves it; its window swallows keys while pending).
+            const notice = showRulesPendingNotice(this.rootElement, {
+                cover: [this.iframe], overlay: true, block: [this.iframe], refocus: () => this.iframe?.focus?.(),
+            });
             // Over the game only: the dataset toolbar above it stays usable (best effort: 0 while hidden).
             if (notice?.style) notice.style.top = `${this.iframe?.offsetTop || 0}px`;
         } else {

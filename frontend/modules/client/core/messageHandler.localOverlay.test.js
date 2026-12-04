@@ -24,6 +24,7 @@ const connectionMock = vi.hoisted(() => ({
   isConnected: vi.fn(() => true),
   send: vi.fn(() => true),
   getPassword: vi.fn(() => null),
+  serverAddress: 'ws://localhost:38281',
 }));
 vi.mock('./apClient.js', () => ({ default: connectionMock }));
 
@@ -295,7 +296,9 @@ describe('MessageHandler: local generated-world rules + server placements', () =
     expect(loads(bus)).toHaveLength(0);
   });
 
-  it('MEASURE: a socket-drop reconnect of a SEEDLESS room re-applies the overlay (sets the waiting state)', async () => {
+  // CHANGED PIN (sdc-seedless-reconnect): this row was sdc-maze-cover-input's MEASURE "a seedless reconnect re-applies
+  // the overlay (SETs the waiting state, kind overlay)". The same seedless room is now verified, not rebuilt.
+  it('a socket-drop reconnect of the same SEEDLESS room keeps the loaded rules (no waiting state, no load)', async () => {
     loadInApp(LOCAL);
     const seedless = async () => {
       handler.processMessage({ cmd: 'RoomInfo', games: ['Archipelago', 'APQuest', GAME], seed_name: '' });
@@ -315,7 +318,12 @@ describe('MessageHandler: local generated-world rules + server placements', () =
     bus.publish('connection:close', {});
     bus.publish('connection:open', {});
     await seedless();
-    expect(bus.published.filter((p) => p.event === 'client:slotRulesPending').map((p) => p.data.kind)).toEqual(['overlay']);
+    handler.processMessage(LOCATION_INFO);
+    await flush(10);
+    expect(bus.published.filter((p) => p.event === 'client:slotRulesPending').map((p) => p.data.kind)).toEqual([]);
+    expect(getSlotRulesPending()).toBe(null);
+    expect(loads(bus)).toHaveLength(0);
+    expect(handler._serverBuild).toBe(null);
     setSlotRulesPending(null);
   });
 

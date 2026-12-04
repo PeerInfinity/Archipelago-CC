@@ -20,7 +20,8 @@
  *     room mode they are drawn over the MODEL's camera rect (user, 2026-10-21),
  *     ⚖ EXCEPT the hearts, which stay at the CANVAS's top right (user,
  *     2026-11-30: "I don't want the health meter to move along with the
- *     player"): `hudTo`, `hudRect`.
+ *     player"): `hudTo`, `hudRect` — at the original's size, flush with the
+ *     canvas's corner (⚖ user, 2026-12-03, option D: `canvas`).
  *
  * ⛔⛔ THE GETTERS. Every member read here is a ledger copy or a state copy:
  * `bossBlasts`, `bombEvents`, `chaserKills`, `spinnerPressKills`, `playerHits`,
@@ -65,7 +66,7 @@
  * unclear): a 4 × 8 cell, so advance 4 and line height 8 (04B_03's ascent +
  * descent at size 8). `PLACEHOLDER_FONT` remains for a stack without it.
  */
-import { cosmeticRand } from './seedlingSkinRenderer.js';
+import { cosmeticRand, viewFit } from './seedlingSkinRenderer.js';
 import { ANIMS, ENEMY_COLOUR, familyOf, freshSprite, hashId, play, rectOp, spriteOp, updateSprite } from './seedlingEnemySkin.js';
 import { ENEMY_ART } from './seedlingEnemyArt.js';
 import { BOSS_TOTEM_DEATH_BLAST } from './bossTotemFight.js';
@@ -100,6 +101,8 @@ export const EFFECT_COVERAGE = Object.freeze({
 
 /** `Main.as:36` `super(160, 160)`: `FP.screen`. */
 const SCREEN = 160;
+/** `Main.as:54` `FP.screen.scale = 3` (`Preloader.as:12` `[SWF(width = "480", height = "480")]`): the original's screen on the page. */
+const ORIGINAL_CANVAS = Object.freeze({ width: SCREEN * 3, height: SCREEN * 3 });
 /** `Explosion.as:26` `_r` by the model's blast source: `BossTotemShot.as:71` 24, the totem's own (its `max(width,height)`), `Bomb.as:62` 24. */
 export const EXPLOSION_R = Object.freeze({ bossShotBlast: 24, bossDeathBlast: BOSS_TOTEM_DEATH_BLAST.visualRadius, bomb: 24 });
 const EXPLOSION_FW = 128;
@@ -673,7 +676,8 @@ function talkOps(view, art, cam, font, R) {
  * and the black fade (`cover()`). `cam` is the camera rect's top-left in room
  * pixels (⚖ the model's camera in room mode too).
  */
-export function screenOps(view, art, { skin, cam, font = resolveFont(art), rules = EFFECT_RULES, fitTo = null, inventory = null, hudTo = null } = {}) {
+export function screenOps(view, art, { skin, cam, font = resolveFont(art), rules = EFFECT_RULES, fitTo = null, inventory = null, hudTo = null,
+    canvas = ORIGINAL_CANVAS } = {}) {
     // ⚖ seedling-js-hud-fixed (user, 2026-11-30): with `hudTo` (the room, in room mode) the hearts are drawn on a
     // screen whose top right is the CANVAS's top right, not the model camera's: they do not move with the player.
     const hudCam = hudTo && cam ? { x: hudTo.width - SCREEN, y: 0 } : cam;
@@ -682,20 +686,25 @@ export function screenOps(view, art, { skin, cam, font = resolveFont(art), rules
     if (!fitTo && !hudTo) return [...parts.before, ...parts.hearts, ...parts.after];
     const camRect = overlayRect(cam, fitTo ?? hudTo);
     const f = (ops) => (fitTo ? fitOverlayOps(ops, cam, camRect) : ops);
-    const hearts = hudTo ? fitOverlayOps(parts.hearts, hudCam, hudRect(camRect, hudTo)) : f(parts.hearts);
+    // ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D): the original's size at the canvas's corner; flagged so
+    // the renderer draws them in a letterbox margin, outside the view (`paintOps`' cull).
+    const hearts = hudTo ? fitOverlayOps(parts.hearts, hudCam, hudRect(hudTo, canvas)).map((o) => ({ ...o, canvasAnchored: true })) : f(parts.hearts);
     return [...f(parts.before), ...hearts, ...f(parts.after)];
 }
 
 /**
- * ⚖ seedling-js-hud-fixed: the rect the hearts' 160 × 160 screen is fitted into in room mode — the overlays' own
- * scale (`overlayRect`'s min(w, h) / 160, so a heart is the size the other overlays are), pinned to the room's
- * (the canvas's) TOP RIGHT, as `drawHealth` pins it to `FP.screen`'s (`Game.as:1544`). A room 160 px or wider on
- * both axes gives the screen `{ x: width − 160, y: 0 }` itself, so the hearts are `drawHealth`'s offsets from
- * the canvas's top right, op for op.
+ * ⚖ seedling-js-hud-fixed + ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D: "36 px, at the canvas's top-right
+ * corner, exactly as Flash and the follow camera show them"): the rect, in ROOM pixels, that the hearts' 160 × 160
+ * screen is fitted into in room mode — the rect that `paintOps` (`viewFit`, the whole room as the view) puts on the
+ * canvas as a square of min(canvas.width, height) px, flush with the CANVAS's top right. `drawHealth`'s 12 px hearts
+ * (`Game.as:1537-1546`) are then 12 · min / 160 canvas px — 36 on the 480 px canvas, the original's
+ * `FP.screen.scale = 3` — whatever the room's scale. In a letterboxed room the rect reaches into the margin, outside
+ * the room (the ops are `canvasAnchored`, so the renderer does not cull them).
  */
-export function hudRect(camRect, room) {
-    const k = Math.min(camRect.w, camRect.h) / SCREEN;
-    return { x: room.width - SCREEN * k, y: 0, w: SCREEN * k, h: SCREEN * k };
+export function hudRect(room, canvas = ORIGINAL_CANVAS) {
+    const { scale, offX, offY } = viewFit({ w: room.width, h: room.height }, canvas);
+    const side = Math.min(canvas.width, canvas.height) / scale;
+    return { x: (canvas.width - offX) / scale - side, y: -offY / scale, w: side, h: side };
 }
 
 /**

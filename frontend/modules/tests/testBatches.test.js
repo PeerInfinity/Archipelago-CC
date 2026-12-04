@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     TEST_BATCHES, assertRowOverrides, batchNeedsWebgpu, batchOfTest, categoryInBatch, getDefaultBatchName,
-    listBatchNames, listCiManualBatches, listManualBatches, listOnPushBatches, listPathFilteredBatches, testInBatch,
+    listBatchNames, listByNameOnlyBatches, listCiManualBatches, listManualBatches, listOnPushBatches, listPathFilteredBatches, testInBatch,
 } from './testBatches.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -127,6 +127,16 @@ describe('testBatches', () => {
         const jsCategories = new Set(['Seedling JS runtime', 'Seedling JS solver']);
         expect([...js, ...solver].sort())
             .toEqual(rows.filter((r) => jsCategories.has(r.category)).map((r) => r.id).sort());
+    });
+
+    it('tutorials-seedling-whole-game is BY NAME ONLY: out of the CI manual list (`all`, the nightly), still manual (⚖ Robert 2026-12-03, Q3)', () => {
+        expect(listManualBatches()).toContain('tutorials-seedling-whole-game');
+        expect(listCiManualBatches()).not.toContain('tutorials-seedling-whole-game');
+        expect(listByNameOnlyBatches()).toEqual(['tutorials-seedling-whole-game']);
+        // its row still lives in it alone
+        const rows = substrateRows();
+        expect(rows.filter((r) => testInBatch(r, 'tutorials-seedling-whole-game')).map((r) => r.id))
+            .toEqual(['tutorial-walk-seedling-whole-game']);
     });
 
     it('seedling-wasm-solve-ahead claims the two wasm solve-ahead rows, MANUAL + WebGPU, in the CI manual list (⚖ Robert 2026-12-02, nightly)', () => {

@@ -76,6 +76,9 @@ export class TextAdventureSubstrateWrapperPanel {
      * returns.
      */
     onShow() {
+        // sdc-frame-cover-input: not while this slot's rules are pending — the engine would refocus its input under
+        // the cover (measured live: a tab re-show gave the hidden game the keyboard). The clear refocuses instead.
+        if (getSlotRulesPending()) return;
         // ⛓ T4: named, as this file's other publishes are. Unnamed, publish()
         // throws — invisible until T4, because nothing called onShow.
         eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper');
@@ -172,7 +175,12 @@ export class TextAdventureSubstrateWrapperPanel {
     _applyRulesPending() {
         if (!this.rootElement) return;
         if (getSlotRulesPending()) {
-            showRulesPendingNotice(this.rootElement, { cover: [this.iframe], overlay: true });
+            // sdc-frame-cover-input: and it takes no keys (focus leaves it; its window swallows keys while pending).
+            // At the clear the engine's input gets focus back the way a tab re-show gives it (onShow).
+            showRulesPendingNotice(this.rootElement, {
+                cover: [this.iframe], overlay: true, block: [this.iframe],
+                refocus: () => eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper'),
+            });
         } else {
             clearRulesPendingNotice(this.rootElement);
         }
