@@ -99,9 +99,10 @@
  * ── SLICE E1c — MINIFY, AND THE BUNDLE ────────────────────────────────
  *
  * 28. **MINIFY IS `indent: 0` OF THE SAME WRITER** — the bytes are
- *     `stringifyRulesJson`'s at that indent (asked in node over the document
- *     the page wrote), under half the indented size, and UNCHECKING the box
- *     returns the DEFAULT bytes exactly. The default does not move.
+ *     `stringifyLabRulesJson`'s at that indent, which are `stringifyRulesJson`'s
+ *     (asked in node over the document the page wrote), smaller than the
+ *     indented size, and UNCHECKING the box returns the DEFAULT bytes exactly.
+ *     The default does not move.
  * 29. **ONE PRESS, ONE `.zip`, FOUR MEMBERS** — read back in node through the
  *     page's own `readBundle`, classified BY SHAPE; §21.9 holds (the ids inside
  *     the container are the three-blob press's ids — a fourth WAY to press, not
@@ -126,7 +127,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 
 import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 import { takeBoxLockOrExit } from './boxLock.js';
@@ -183,6 +184,8 @@ const { loadRulesSchema } = await import(
     join(REPO, 'frontend/modules/procgenCore/jsonSchemaFiles.js'));
 const { stringifyRulesJson } = await import(
     join(REPO, 'frontend/modules/shared/rulesJsonBuilder.js'));
+const { stringifyLabRulesJson } = await import(
+    join(REPO, 'frontend/modules/procgenCore/labRulesText.js'));
 const { compileRegionAtlas, FLASH_PANEL_WIRING } = await import(
     join(REPO, 'frontend/modules/procgenPipeline/regionAtlasCompiler.js'));
 const { stampAtlasIdentity, validateRegionAtlas } = await import(
@@ -2639,12 +2642,20 @@ try {
      * to what `region-atlas-compile` would have written for that atlas — a page
      * with its own `JSON.stringify` would produce a file that DIFFED against
      * every committed rules.json for reasons nobody meant.
+     * ⛓ lab-rules-tile-rows-compact (⚖ Robert 2026-12-03, "Tile rows on one line, lab side"; lab-14 + js-31
+     * re-pointed this claim): the lab's rules carry their level set and atlas, so the page writes them through
+     * `stringifyLabRulesJson` — the compiler's writer with those documents' arrays on one line. The claim is the
+     * same (the bytes are the writer's, asked in node), and the DATA is the compiler's: it parses equal.
      */
     const pageBytes = await page.evaluate(() => window.__editorSetRulesBytes ?? null);
-    check(pageBytes !== null && pageBytes === stringifyRulesJson(rulesOut),
-        '⛓⛓⛓ **AND THEY ARE THE COMPILER\'S BYTES** — `stringifyRulesJson`, the marking tool\'s '
-        + 'own writer, asked here in node over the very document the page wrote',
+    check(pageBytes !== null && pageBytes === stringifyLabRulesJson(rulesOut),
+        '⛓⛓⛓ **AND THEY ARE THE LAB WRITER\'S BYTES** — `stringifyLabRulesJson` (the marking tool\'s '
+        + '`stringifyRulesJson`, with the carried documents\' arrays on one line), asked here in node over the very '
+        + 'document the page wrote',
         `${(pageBytes ?? '').length} bytes`);
+    check(pageBytes !== null && isDeepStrictEqual(JSON.parse(pageBytes), JSON.parse(stringifyRulesJson(rulesOut))),
+        '⛓⛓ …and they PARSE EQUAL to the compiler\'s own `stringifyRulesJson` text: only the layout differs',
+        `${(pageBytes ?? '').length} vs ${stringifyRulesJson(rulesOut).length} B`);
 
     /* ══ CLAIM 28 (E1c) — MINIFY, AND THE BUNDLE ═════════════════════ */
 
@@ -2663,10 +2674,14 @@ try {
     await pressDownload('#editDownloadRules', '__editorSetRulesPresses',
         { settleOn: '__editorSetRulesBytes' });
     const minBytes = await page.evaluate(() => window.__editorSetRulesBytes ?? null);
-    check(minBytes !== null && minBytes === stringifyRulesJson(rulesOut, { indent: 0 })
-        && !minBytes.includes('\n') && minBytes.length < pageBytes.length / 2,
-        '⛓⛓⛓ **MINIFY IS `indent: 0` OF THE SAME WRITER** — the bytes are `stringifyRulesJson`\'s '
-        + 'at indent 0, they carry no newline, and they are under half the indented size',
+    // ⛓ lab-rules-tile-rows-compact: the indented lab text is ~2× MINIFY now (the 116 set: 1,773,681 vs 879,876 B),
+    // so "under half" became "smaller"; the exact pins carry the claim — the lab writer's indent 0 IS the shared one's.
+    check(minBytes !== null && minBytes === stringifyLabRulesJson(rulesOut, { indent: 0 })
+        && minBytes === stringifyRulesJson(rulesOut, { indent: 0 })
+        && !minBytes.includes('\n') && minBytes.length < pageBytes.length,
+        '⛓⛓⛓ **MINIFY IS `indent: 0` OF THE SAME WRITER** — the bytes are `stringifyLabRulesJson`\'s '
+        + 'at indent 0, which are `stringifyRulesJson`\'s, they carry no newline, and they are smaller than the '
+        + 'indented size',
         `${pageBytes.length} → ${minBytes.length} B `
         + `(${((minBytes.length / pageBytes.length) * 100).toFixed(1)}%)`);
     await page.uncheck('#editMinify');
@@ -2720,10 +2735,14 @@ try {
         '⛓⛓⛓ **§21.9 HOLDS — THE IDS INSIDE THE ZIP ARE THE THREE-BLOB PRESS\'S IDS.** The '
         + 'bundle is a fourth WAY TO PRESS, not a fourth STAMP',
         `${beforeBundle.set_id} · ${beforeBundle.overlay_id}`);
-    check(stringifyRulesJson(rulesMember.doc) === pageBytes,
+    check(stringifyLabRulesJson(rulesMember.doc) === pageBytes,
         '⛓⛓ **AND THE `rules.json` MEMBER IS THE SAME DOCUMENT `#editDownloadRules` WROTE**, '
         + 'byte for byte at the same indent',
         `${pageBytes.length} B`);
+    check(isDeepStrictEqual(rulesMember.doc, JSON.parse(stringifyRulesJson(rulesOut))),
+        '⛓⛓ …and the member PARSES EQUAL to the compiler\'s own `stringifyRulesJson` text of the document '
+        + '`#editDownloadRules` wrote: only the layout differs',
+        `${stringifyRulesJson(rulesOut).length} B`);
     /**
      * ⛓⛓⛓ lab-set-seedling-identity — **THE SET LEAVES AS SEEDLING, WITH ITS OWN
      * FINGERPRINT.** Asked of the bytes the page wrote, read back in node: every room is
