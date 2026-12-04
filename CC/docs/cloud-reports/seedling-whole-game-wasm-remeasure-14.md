@@ -33,9 +33,10 @@ The walk is bimodal, so every number is a sample ("k/N runs").
   - A fresh L71 → L72 ask then solves: `37baaf7bcf9c`, 504 ticks, 0 hits.
   - **L72 → L73 refuses** (the lava chain), so L73 → L74 is never asked.
   - The old L75 axe wall `10274690e672` is gone: no run asks for a L75 exit.
-- **Step 195 (Q3): no run reaches it.** On the solver side, the planner's "different connected components" separator between L74 (4,6) and (1,8) is **exactly one tile, (3,7)**: the tile `bulb@48,112` stands on, once its death has written Lava (type 17) there.
+- **Step 195 (Q3): no run reaches it.** On the solver side, the planner's "different connected components" separator between L74 (4,6) and (1,8) is **exactly one tile, (3,7)**: the tile `bulb@48,112` stands on, once its kill-in-place death has written Lava (type 17) there.
   - Writing that single tile reproduces the refusal word for word, and the Dark Suit removes it.
-  - That agrees with the rules witness, so the planner's follow-up classification applies: a **RULES wall** (`level_74__r2c2 → level_74__r8c1` is looser than the game). But the walk did not reach it this time.
+  - Per follow-up 3 (the game exits hitless without the suit, by a shield-bump shove into lava or a lure), a stop there would be a **SOLVER wall**.
+  - The solver has a lure-into-lava family (BAIT) and a lure-then-kill-elsewhere family (KILL with the drop-kill veto). It has **no shove-into-hazard strategy**, and it explicitly does not place a dark-shield-bump kill.
 - **HPR**: ON on the page's main thread (`expiryAction: retry`); **never exercised** on any walk (no retry follows an OK answer in any capture).
 - **The capture knob on main is broken under solve-ahead.** With `--capture-requests` the walk dies at its first solve (`Maximum call stack size exceeded`, 3/3).
   - I measured with a local, uncommitted, test-only patch: `capture-under-solve-ahead.patch`, which has no effect with capture OFF.
@@ -251,7 +252,7 @@ No run reached an entry past 39.
 
 | entry | request | outcome | work | ticks | hits | R |
 |---|---|---|---|---|---|---|
-| 18 L39 Totem | 18:8 location-39 | SOLVED `86da5b893f1d` (budget cut 642/640) | 642 | see hits table | see hits table | — |
+| 18 L39 Totem | 18:8 location-39 | SOLVED `86da5b893f1d` (budget cut 642/640) | 642 | 2743 | 0 | — |
 | 19 L40 Chest | 19:2 location-40 (retry) | SOLVED `4eba547702ec` (no switch: the same under base) | 1909 | 1609 | 0 | 19:1 `8242a4b12e74` (644, deadline) |
 | 24 L89 Feather | 24:15 location-89 | SOLVED `3292f58f68f9` | 110 | | | 24:6 `7a183280bda8`, 24:13 `3955a8b535dd` (→ 24:14 `54915ffd6edf`, 1455) |
 | 32 L40 Totem | 32:11 continue-location-40 (retry) | SOLVED `eb1337adcf98` (**ALL+; base refuses `704da55057af`**) | 314 | 814 | 0 | 32:6 `bff14518fe9b`, 32:8 `ce350ba73e1d`, 32:10 `38d2be74ce4c` (ladder) |
@@ -287,7 +288,31 @@ No run reached an entry past 39.
   - L72 is 39:3/39:4 (refused).
   - **L73 and L74 are never asked.**
 
-HITS_SECTION_PLACEHOLDER
+### Every answer with a hit
+Method: `hits-all.sh` replays every SOLVED live answer of A5 under ALL+ through `replay-counts.mjs`. It replays the plan's keys on a fresh run after the request's prefix (`hits/A5.all-solved-under-ALLplus.txt`).
+- **196/196** solved A5 answers replay to the page's own hash.
+- **Exactly one bills a hit:**
+
+| run | answer | goal | hash | hits (replayed under ALL+) |
+|---|---|---|---|---|
+| A5 | 5:7 | continue-exit-16 | `4ef7e74de551` | 1, `t273 chaser:bob@96,32` (161 t), as in re-measure-13 |
+
+**Shipped hits per run, outside 5:7:**
+- **A5: 0.** Re-measure-13's A1 had 24:3's arrival-dependent tentacle hit; A5 drew 24:3 = `35b517de2a51`, 1491 t, 0 h.
+- The captured requests of A1, M1, L1, A2+ and P1 before their stops are a prefix of the same walk. Their stop and witness requests were replayed (table above), all at **0 h**. I did not replay their full captures.
+- A2, A3 and A4 had capture OFF.
+
+**The budget-cut answers (HPR's precondition), A5, all 0 hits:**
+- 9:5 `29090a254529` (642/640, 2564 t);
+- 10:1 `6485ba65c223` (609 t);
+- 14:6 `7491ccfdd684` (2625 t);
+- **18:8 `86da5b893f1d` (642/640, 2743 t, 0 h)**: entry 18, the L39 arrival. Re-measure-13's bad L1 arrival billed 1 h here; A5 drew the clean one;
+- 26:6 `2c1899c66695`;
+- 26:12 `535a61951b01` (2561/2560, 4491 t);
+- 29:11 `5f46423586e1`;
+- 38:13 `ae47d3cfa4d6` (2562/2560, 1052 t).
+
+None bills a hit, so **HPR had nothing to retry**.
 
 ## Replay proof (`replay-seedling-solve-request.mjs --n=3 --live`, plus `replay-counts.mjs`)
 Every replay file reads `REPLAY: leg <e> request <i> (budget …): 1 distinct answer(s) over 3, 1 distinct trace(s)`, under both the run's env and base.
@@ -391,8 +416,28 @@ The planner's L74 obstacle map, no suit (`step195/l74grid.txt`; `l` = lethal-ter
 - writing Lava there alone reproduces the refusal word for word;
 - the Dark Suit (`hasDarkSuit`, the lethal arm's exemption) alone removes it.
 
-This **confirms** follow-up 2's account: the Bulb pinned in a one-tile-wide corridor, its death writing Lava (type 17). Per that follow-up, **if the walk stops at 195, it is a RULES wall**: row `level_74__r2c2 → level_74__r8c1` is looser than the game, because the route holds no Dark Suit until step 201 (L79).
-**This walk does not reach it.** It stops two rooms earlier, at L72 → L73.
+**Confirmed: the separator is the Bulb's kill-in-place death-lava.**
+- The Bulb's "drop" death writes Lava under its centre (`bulb.js`).
+- Its drop and die phases run no `Enemy.update`, so *"it does not drown on the lava it just wrote"*.
+- A Bulb that dies where it stands on (3,7) cuts the only corridor.
+
+**Follow-up 3 supersedes follow-up 2's framing.** The rules-arc knockback witness shows the exit leg is **GAME YES, 0 hits, without the Dark Suit**: a Shield ×1 side bump that shoves the Bulb into the (2,8) lava (it drowns and writes no lava), or a lure from the corridor's east edge.
+**So a stop at 195 would be a SOLVER wall ("the bot fails where the game allows"), not a rules wall.** This walk does not reach it: it stops two rooms earlier, at L72 → L73.
+
+**Which strategy families the solver has for the Bulb.** These come from source at `e73fc5cbaf`. Without the step-195 request **I cannot quote the per-family refusal text**: that needs the request, which no run of this slice produced.
+- **AVOID / DODGE / bent-via / TIME** (the combat ladder, §11.8a) route or time around a danger. They do not change terrain, so none can open (3,7) once it is Lava.
+  Against the live Bulb before it dies, they would have to pass a chaser inside a corridor one tile high.
+- **BAIT, the LURE family.** It does exist: `dangerMap.bodyKillRegions` (`:1880–1894`) derives the bait stance so that *"the straight line from body to player crosses a lane"*. The lanes are armed arrow lanes, pits, and **water or lava, where `Enemy.update`'s terrain switch kills a body that walks in**.
+  So the solver can in principle plan *a lure into lava*, which is follow-up 3's mechanism (1) by luring, not by shoving. Whether its stance search finds one for `bulb@48,112` from (4,6) is not measured.
+  ⚠ BAIT moves a body *"along its own straight line"* (the ladder's own wording), and follow-up 3's lure (2) pulls the Bulb *into r2c2*, out of the corridor, not into a hazard. The source names no bait goal of "move the body off the path" without a kill region.
+- **KILL** (the strike policy, `strikePolicy.createStrikePolicy`) with the **drop-kill veto** (`bulbPlacement.dropKillVetoFor`):
+  - a press is **vetoed** whenever the Bulb's candidate drop tiles include a tile a still-owed goal needs;
+  - the KILL rung's stance search keeps only stances *"where the body comes to the player somewhere its lava cuts nothing: the kill is lured off the path"*.
+  So the solver's own kill strategy is **lure-then-kill elsewhere**. It never plans a kill on (3,7).
+- **SHOVE-INTO-HAZARD by the shield's bump: not a planned strategy.** The bump is modelled (`solverBot.js:122` *"the classes a shield's bump moves"*, `shieldBumpTouches`, `pressEscapeExact.shieldBumpFiresAt`) as a contact effect and a hazard.
+  `bulbPlacement.js` names it among the kills the solver **does not place**: *"What this does NOT place, named: a kill the policy does not decide — the dark suit's retaliation, the dark shield's bump, an arrow. A Bulb those kill dies where it stands."*
+  I found no rung or family that chooses a bump direction to push a body into lava. Follow-up 3's mechanism (1), a side bump into (2,8), has no solver counterpart at this base.
+- **The likely solver story at step 195** (inferred from the source and the probe, not measured on a request): the Darkshield pickup puts the dark shield's bump on the player. An unplaced bump kill of the Bulb on (3,7) then writes the lava, and every later plan from (4,6) meets the separated components. That matches survey step 160's measured precedent quoted in `bulbPlacement.js`.
 
 The rules rows at the preset I read (`frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json`):
 - `level_74__r8c18 → level_74__r2c2` = `And(Has Dark Suit, Or(Progressive Sword, Ghost Spear, Wand, Progressive Shield×2))`;
@@ -407,13 +452,13 @@ The rules rows at the preset I read (`frontend/presets/seedling_playthrough/AP_1
 | stop entry | 39 ×4 | 37 | 39 (A2, A4, A5); 19 (A1, A3) | 32 | 19 | 32 | 39 |
 | cause | L75 axe ladder `10274690e672` | WandShot | L72 → L73: lava chain `ef8f6b452631` (A2, A5) / deadline (A4); L40 chest backstop (A1, A3) | L40 totem deadline `4af59f364225` | L40 chest backstop | L40 totem deadline `4af59f364225` | L72 → L73 deadline |
 | wall (row) | 3912–4231 s | 3662 s | 4126–4512 s (38/48); 1625–1656 s (18/48) | 3120 s | 1671 s | 3618 s | 3416 s |
-| entry 18 | 0 h | 1 h | see hits | | | | |
+| entry 18 | 0 h | 1 h | 0 h (A5 18:8, budget cut) | | | | |
 | entry 19 | passed 4/4 (PKH) | passed | passed 3/5; backstop 2/5 | passed (`27951deda098`) | backstop | passed (`313c073d8b95`) | passed |
 | entry 32 | passed | passed (32:12 `a404ddf42e41`) | passed 3/3 reached (A5: 32:11 `eb1337adcf98`, ALL+ only) | **refused** | — | **refused** (another arrival) | passed |
 | entry 37 | solved (WBA) | refused | solved 3/3 (`948269aa1764`, 0 h) | — | — | — | passed |
 | entry 38 | solved (PGF, KPS) | — | solved 3/3 (PGF `3aaff030ee8b`; L61 by dash `661813735933`; KPS `ae47d3cfa4d6`; all 0 h) | — | — | — | passed |
 | entry 39 | refused: L75 axe | — | **re-routed to L72; refused at L72 → L73** | — | — | — | the same |
-| page hits outside 5:7 (captured) | A1: 24:3 | 18:11 | see hits | | | | |
+| page hits outside 5:7 (captured) | A1: 24:3 | 18:11 | **A5: 0** (196 answers replayed) | stop and witness requests 0 h | 0 h | 0 h | — |
 
 **ALL+ is 2/4 at 38/48 (3/5 with A5)**, with 0 hits on every answer replayed at entries 19, 32, 37, 38 and 39. **The next wall is the L72 → L73 exit.**
 
@@ -440,7 +485,8 @@ So the skip probe names only **one refusal** past entry 18: the L40 totem. It th
 - **Per arm:** `<arm>.measure.log` and `<arm>.summary.txt` (the last 40 lines), and `seq.log`.
 - **Setup diagnostics:** `setup/` (the smoke-base, chk-capON, chk-capOFF and diag2 tails, the stack, and the gzipped smoke log).
 - **The patch:** `capture-under-solve-ahead.patch`.
-- **Requests** (gzip): EVIDENCE_REQUESTS_PLACEHOLDER
+- **Requests** (gzip, `requests/`): A5 entries 18, 19, 24 and 32, and A5 entries 37–39 (split under the 5 MB per-file limit); A1 19; M1 19; L1 19 and 32; A2+ 32; P1 32–34.
+  The full captures are 50–130 MB each. **Dropped:** every other entry, the ahead rows outside those entries, and the whole smoke capture. The total is about 14 MB.
 - **Replays:** `replay/` (replays, counts, full refusals, plan dumps) and `hits/` (every A5 solved answer replayed under ALL+).
 - **Step 195:** `step195/` (`l74probe.mjs`/`.txt`, `l74grid.mjs`/`.txt`).
 - **HPR check:** `hpr-page.cjs` / `hpr-page.txt`.
@@ -459,6 +505,7 @@ So the skip probe names only **one refusal** past entry 18: the L40 totem. It th
 - **The other ALL+ runs stop at 18/48 on a wall-clock race.** The L40 chest's retry is a deterministic, hitless 1968-unit solve that does not finish inside the page's 300 s backstop on this 4-core box. L1 got the same solve done on the page.
   That is a box/backstop issue, not a switch or a rule.
 - **Base and ALL++ stop at 31/48 on an L40-totem arrival.** Its held retry refuses on the deadline under every env, while re-measure-13's arrival still solves.
-- **Step 195 is not reached.** The solver's L74 separator is exactly the Bulb's death-lava tile (3,7), consistent with the rules witness (a rules wall when it is reached).
+- **Step 195 is not reached.** The solver's L74 separator is exactly the Bulb's kill-in-place death-lava tile (3,7).
+  The game exits without the suit, so a stop there would be a solver wall. No solver family plans the shield-bump shove that the game witness uses.
 - **HPR was never exercised.**
 - **The capture knob on main recurses under solve-ahead**: it needs the instrument fix in `capture-under-solve-ahead.patch` before the next re-measure.
