@@ -1,0 +1,1444 @@
+
+> archipelago-json@1.0.0 test
+> node scripts/test/run-tests.js --mode=test-substrates --batch=tutorials-seedling-whole-game
+
+# box lock: TAKEN by npm test test-substrates batch=tutorials-seedling-whole-game (browser, pid 9286) — head 105e248ed, 1 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+
+Running 1 test using 1 worker
+
+PW DEBUG: Navigating to application with parameters:
+  - machine: load 1.34 across 4 cpus
+  - mode: test-substrates
+  - flavour: unbundled
+  - in-app budget: 11100000 ms (TEST_AUTO_START_TIMEOUT_MS)
+PW DEBUG: URL: http://localhost:8000/frontend/?mode=test-substrates&testBatch=tutorials-seedling-whole-game&autoStartTimeoutMs=11100000&measureStepTimeoutMs=10800000&measureBotStallMs=300000&seedlingSolverEnv=SEEDLING_PRESS_KILL_START_WAIT%3D1%3BSEEDLING_PRESS_KILL_REFUGE_BOMBS%3D1%3BSEEDLING_DASH_STAND_SIGHT%3D1%3BSEEDLING_OPP_AIM_CHASERS%3D1%3BSEEDLING_HIT_AVOID_STAND_BOMBS%3D1%3BSEEDLING_PRESS_KILL_STRIKE_BOMBS%3D1%3BSEEDLING_REFUSAL_STAND_BOMBS%3D1%3BSEEDLING_HIT_PLAN_RETRY%3D1%3BSEEDLING_KILLLOCK_PINNED_SPEAR%3D1%3BSEEDLING_WAND_SHOT_TRAP_BODIES%3D1%3BSEEDLING_WAND_SHOT_ENEMY_BODIES%3D1&measureCaptureRequests=1
+  - request capture: /home/user/rm14/cap/M1.jsonl (TEST_MEASURE_CAPTURE_REQUESTS)
+BROWSER LOG (log): [Loader] Using unbundled mode (local development)
+PW DEBUG: Page navigation complete (load).
+PW DEBUG: Waiting for tests to start (__playwrightTestsStarted__ flag)...
+BROWSER LOG (info): [Init - INFO] [Init] loadCombinedModeData started
+BROWSER LOG (info): [Init - INFO] [Init] Created stateManager module_config with sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json (source: fallback)
+BROWSER LOG (info): [08:36:57.590] [INFO] [INIT_STEP] Module import and registration phase started
+[MEASURE worker] http://localhost:8000/frontend/modules/stateManager/stateManagerWorker.js
+BROWSER LOG (log): [universalLogger] Worker logger initialized
+BROWSER LOG (info): [08:36:58.513] [INFO] [INIT_STEP] Module import and registration phase completed
+BROWSER LOG (info): [08:36:58.620] [INFO] [INIT_STEP] Golden Layout initialization started
+BROWSER LOG (info): [08:36:58.723] [INFO] [INIT_STEP] Golden Layout initialization completed
+BROWSER LOG (info): [08:36:58.723] [INFO] [INIT_STEP] Module initialization phase started (66 modules)
+BROWSER LOG (info): [08:36:58.759] [INFO] [INIT_STEP] Module initialization phase completed (66 modules)
+BROWSER LOG (info): [08:36:58.759] [INFO] [INIT_STEP] Module post-initialization phase started (5 modules)
+BROWSER LOG (debug): [Init - DEBUG] [Init _postInitializeSingleModule] Original genericModuleSpecificConfig FOR stateManager: {rulesConfig: Object, sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json}
+BROWSER LOG (info): [Init - INFO] [Init _postInitializeSingleModule] Derived sourceName for StateManager: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json (source: fallback)
+BROWSER LOG (info): [Init - INFO] [Init _postInitializeSingleModule] EXACT configForPostInitialize BEING PASSED to stateManager.postInitialize: {rulesConfig: Object, sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json}
+BROWSER LOG (info): [08:36:58.780] [INFO] [INIT_STEP] Module post-initialization phase completed (5 modules)
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (log): [flash-placeholder] page ready; __swfBridge contract exposed
+BROWSER LOG (info): [tasw-bridge] Connected to host
+BROWSER LOG (info): [tasw-bridge] initial rebuildWorld attempt at connect
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (info): [tasw-bridge] world built: 10 rooms, current=Overworld
+BROWSER LOG (log): Loading game from: idleLoops_substrate inChallenge: undefined
+BROWSER LOG (log): Challenge Mode: 0 In Challenge: false
+BROWSER LOG (log): JSHandle@node SVGRect
+BROWSER LOG (warning): Expected element missing or wrong type! rngModeInput [, , ] null
+BROWSER LOG (warning): Expected element missing or wrong type! plannerTargetsInput [, , ] null
+BROWSER LOG (log): Updating prestige values from load
+BROWSER LOG (info): [jta-bridge] JtA in managed mode (loop paused)
+BROWSER LOG (info): [flash-bridge] connected to host; appReady sent; __swfBridge.sendLocation/sendExit wired; loadRegion event: flash:loadRegion
+BROWSER LOG (info): [jta-bridge] connected to host; appReady sent
+BROWSER LOG (info): [flash-bridge] connected to host; appReady sent; __swfBridge.sendLocation/sendExit wired; loadRegion event: cloudberry:loadRegion
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (info): [omsi-bridge] omsi-loops in managed mode (host-driven clock)
+BROWSER LOG (info): [omsi-bridge] connected to host; appReady sent
+BROWSER LOG (info): [flash-bridge] connected to host; appReady sent; __swfBridge.sendLocation/sendExit wired; loadRegion event: noiz2sa:loadRegion
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+BROWSER LOG (info): [mazeLabBridge] procgenLab: maze bridge connected as procgenLab-maze-1
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+BROWSER LOG (info): [watchBridge] procgenLab: seedling bridge connected as procgenLab-seedling-2
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+BROWSER LOG (info): [flash-bridge] connected to host; appReady sent; __swfBridge.sendLocation/sendExit wired; loadRegion event: bounce:loadRegion
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+BROWSER LOG (warning): [08:37:02.073] [WARN] [testRegistry] Test 'seedling-js-runtime-custom-set-without-flash-panel-starts-no-game' registers a function named 'customSetStartsNoGame', which test 'seedling-js-runtime-custom-set-with-flash-panel-starts-no-game' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (error): Failed to load resource: the server responded with a status of 404 (File not found)
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+PW DEBUG: Tests started (or already complete/errored).
+PW DEBUG: Waiting for tests to complete (__playwrightTestsComplete__ flag)...
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (warning): [tasw-bridge] gameState:regionChanged for unknown room level_0__r7c6
+BROWSER LOG (info): [tasw-bridge] stateManager:rulesLoaded — rebuilding world
+BROWSER LOG (debug): [jta-bridge] stateManager:rulesLoaded — re-requesting static data; re-baselining world state
+BROWSER LOG (debug): [omsi-bridge] stateManager:rulesLoaded — re-baselining world state
+BROWSER LOG (debug): [omsi-bridge] cleared the fork reported-row ledger for the new world
+BROWSER LOG (info): [tasw-bridge] world built: 313 rooms, current=level_0__r7c6
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (log): [swfBridge] avm2 shim installed
+BROWSER LOG (log): WASM SWF Runtime Loaded!
+BROWSER LOG (log): This is a recompiled Flash SWF running in WebAssembly.
+BROWSER LOG (log): 
+BROWSER LOG (log): Call runSWF() from JavaScript to execute the SWF.
+BROWSER LOG (log): Starting SWF execution from JavaScript...
+BROWSER LOG (log): === SWF Execution Started (AVM2, NO_GRAPHICS mode) ===
+BROWSER LOG (log): [HEAP] Initialized: 0.5 GB reserved and committed (physical RAM allocated on access)
+BROWSER LOG (log): [render] init: start (480x480, 282 static bitmaps)
+BROWSER LOG (log): [render] init: adapter ok
+BROWSER LOG (log): [render] init: device ok
+BROWSER LOG (log): [render] device limits: maxTextureArrayLayers 256, maxTextureDimension2D 8192
+BROWSER LOG (log): [render] init: surface configured 480x480
+BROWSER LOG (log): [render] init: create_dummy_texture done
+BROWSER LOG (log): [render] buffer vertex_buffer: 4.52 MiB
+BROWSER LOG (log): [render] buffer xform_buffer: 0.27 MiB
+BROWSER LOG (log): [render] buffer color_buffer: 0.07 MiB
+BROWSER LOG (log): [render] buffer uninv_mat_buffer: 0.04 MiB
+BROWSER LOG (log): [render] buffer inv_mat_buffer: 0.04 MiB
+BROWSER LOG (log): [render] buffer bitmap_sizes_buffer: 0.02 MiB
+BROWSER LOG (log): [render] buffer cxform_buffer: 0.04 MiB
+BROWSER LOG (log): [render] buffer stage_to_ndc_uniform: 0.00 MiB
+BROWSER LOG (log): [render] buffer transform_id_uniform: 0.00 MiB
+BROWSER LOG (log): [render] buffer extra_transform_id_uniform: 0.00 MiB
+BROWSER LOG (log): [render] buffer extra_transform_uniform: 0.00 MiB
+BROWSER LOG (log): [render] buffer cxform_id_uniform: 0.00 MiB
+BROWSER LOG (log): [render] buffer cxform_uniform: 0.00 MiB
+BROWSER LOG (log): [render] init: create_buffers_and_upload done
+BROWSER LOG (log): [render] init: create_textures done
+BROWSER LOG (log): [render] init: create_pipelines done
+BROWSER LOG (log): [render] init: create_bind_groups done
+BROWSER LOG (log): [render] init: compute pass done
+BROWSER LOG (log): [swfBridge] callback registered: wireCheck
+BROWSER LOG (log): [swfBridge] callback registered: configure
+BROWSER LOG (log): [swfBridge] callback registered: readState
+BROWSER LOG (log): [BridgeGeneric] Ready for configuration
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    0, 0
+BROWSER LOG (log): Level:    -1
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): -1: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 128
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 0: 111111111111111111111111111111
+BROWSER LOG (log): [render] bitmap pool 8 (bitmap_dynamic_pool): 257x257 x 16 layers = 4.0 MiB
+BROWSER LOG (warning): WebGPU canvas configured with a different format than is preferred by this device ("rgba8unorm"). This requires an extra copy, which may impact performance.
+BROWSER LOG (log): [swfBridge] callback registered: botLoadTape
+BROWSER LOG (log): [swfBridge] callback registered: botStart
+BROWSER LOG (log): [swfBridge] callback registered: botStatus
+BROWSER LOG (log): [swfBridge] callback registered: botDrain
+BROWSER LOG (log): [swfBridge] callback registered: botReset
+BROWSER LOG (log): [swfBridge] callback registered: botHold
+BROWSER LOG (log): [swfBridge] callback registered: botMobiles
+BROWSER LOG (log): [swfBridge] callback registered: botActivators
+BROWSER LOG (log): [swfBridge] callback registered: botRngProbe
+BROWSER LOG (log): [swfBridge] callback registered: botSeam
+BROWSER LOG (log): [swfBridge] callback registered: botLoadLevels
+BROWSER LOG (log): [swfBridge] callback registered: botLevelSet
+BROWSER LOG (log): [swfBridge] callback registered: botForgeSaveStamp
+BROWSER LOG (log): [BridgeGeneric] Resolved: Main
+BROWSER LOG (log): [BridgeGeneric] Resolved: Game
+BROWSER LOG (log): [BridgeGeneric] Configured: 24 properties, 21 path reads, 2 classes (2 resolved)
+BROWSER LOG (warning): A valid external Instance reference no longer exists.
+BROWSER LOG (warning): WebGPU device lost (reason 1): A valid external Instance reference no longer exists. -- rendering stops, the movie keeps running
+BROWSER PAGE ERROR (uncaught): A valid external Instance reference no longer exists.
+BROWSER PAGE ERROR (uncaught): A valid external Instance reference no longer exists.
+BROWSER LOG (log): [BridgeGeneric] Applied: menu = false
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 128
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 0: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(0,80,128)
+BROWSER LOG (log): LEVEL SET RESET: the save was written under "seedling-vanilla-02408e1d" and this is "seedling-ap-record-93f13131" — level, position, inventory and every persistence row are set-relative, so none of them carries over
+BROWSER LOG (log): [MEASURE capture] wrapped the live worker under the solve-ahead Proxy, and its ahead worker (tag ahead)
+[MEASURE worker] http://localhost:8000/frontend/modules/seedlingDemo/jsRuntimeSolveWorker.js?seedlingSolverEnv=SEEDLING_DASH_STAND_SIGHT%3D1%3BSEEDLING_HIT_AVOID_STAND_BOMBS%3D1%3BSEEDLING_HIT_PLAN_RETRY%3D1%3BSEEDLING_KILLLOCK_PINNED_SPEAR%3D1%3BSEEDLING_OPP_AIM_CHASERS%3D1%3BSEEDLING_PRESS_KILL_REFUGE_BOMBS%3D1%3BSEEDLING_PRESS_KILL_START_WAIT%3D1%3BSEEDLING_PRESS_KILL_STRIKE_BOMBS%3D1%3BSEEDLING_REFUSAL_STAND_BOMBS%3D1%3BSEEDLING_WAND_SHOT_ENEMY_BODIES%3D1%3BSEEDLING_WAND_SHOT_TRAP_BODIES%3D1
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 128
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 0: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(0,80,128)
+BROWSER LOG (log): [MEASURE capture] first answer's worker solverEnv="SEEDLING_DASH_STAND_SIGHT=1;SEEDLING_HIT_AVOID_STAND_BOMBS=1;SEEDLING_HIT_PLAN_RETRY=1;SEEDLING_KILLLOCK_PINNED_SPEAR=1;SEEDLING_OPP_AIM_CHASERS=1;SEEDLING_PRESS_KILL_REFUGE_BOMBS=1;SEEDLING_PRESS_KILL_START_WAIT=1;SEEDLING_PRESS_KILL_STRIKE_BOMBS=1;SEEDLING_REFUSAL_STAND_BOMBS=1;SEEDLING_WAND_SHOT_ENEMY_BODIES=1;SEEDLING_WAND_SHOT_TRAP_BODIES=1"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=15s step=bot-plays checked=0 botQueue=48 botCursor=0 botChecked=0 botHead="Level 010 - Sword" botRegion="level_0__r7c6" lastRegionEvent="level_0__r7c6" regionChanges=2 wasmPushes=2 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 0.2 → routing via \"level_0__r7c6 -> level_2\" → level_10 (1/48) — playing tick 166/183"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 32
+BROWSER LOG (log): Level:    2
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 2: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 32
+BROWSER LOG (log): Level:    2
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 2: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(2,48,32)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 16
+BROWSER LOG (log): Level:    3
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 3: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 16
+BROWSER LOG (log): Level:    3
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 3: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(3,64,16)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 16
+BROWSER LOG (log): Level:    4
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 4: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 16
+BROWSER LOG (log): Level:    4
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 4: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(4,16,16)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=30s step=bot-plays checked=0 botQueue=48 botCursor=0 botChecked=0 botHead="Level 010 - Sword" botRegion="level_4" lastRegionEvent="level_4" regionChanges=5 wasmPushes=5 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 0.2 → routing via \"level_4 -> level_5__r1c5\" → level_10 (1/48) — playing tick 20/255"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 32
+BROWSER LOG (log): Level:    5
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 5: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 32
+BROWSER LOG (log): Level:    5
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 5: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(5,80,32)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=45s step=bot-plays checked=0 botQueue=48 botCursor=0 botChecked=0 botHead="Level 010 - Sword" botRegion="level_5__r1c5" lastRegionEvent="level_5__r1c5" regionChanges=6 wasmPushes=6 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 0.2 → routing via \"level_5__r1c5 -> level_6\" → level_10 (1/48) — playing tick 132/403"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 16
+BROWSER LOG (log): Level:    6
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 6: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 16
+BROWSER LOG (log): Level:    6
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 6: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(6,32,16)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=60s step=bot-plays checked=0 botQueue=48 botCursor=0 botChecked=0 botHead="Level 010 - Sword" botRegion="level_6" lastRegionEvent="level_6" regionChanges=7 wasmPushes=7 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 0.2 → routing via \"level_6 -> level_7\" → level_10 (1/48) — playing tick 146/294"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 32
+BROWSER LOG (log): Level:    7
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 7: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 32
+BROWSER LOG (log): Level:    7
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 7: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(7,32,32)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 48
+BROWSER LOG (log): Level:    8
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 8: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 48
+BROWSER LOG (log): Level:    8
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 8: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(8,144,48)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=75s step=bot-plays checked=0 botQueue=48 botCursor=0 botChecked=0 botHead="Level 010 - Sword" botRegion="level_8" lastRegionEvent="level_8" regionChanges=9 wasmPushes=9 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 0.2 → routing via \"level_8 -> level_9\" → level_10 (1/48) — playing tick 90/827"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=90s step=bot-plays checked=0 botQueue=48 botCursor=0 botChecked=0 botHead="Level 010 - Sword" botRegion="level_8" lastRegionEvent="level_8" regionChanges=9 wasmPushes=9 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 0.2 → routing via \"level_8 -> level_9\" → level_10 (1/48) — playing tick 538/827"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 16
+BROWSER LOG (log): Level:    9
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 9: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 16
+BROWSER LOG (log): Level:    9
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 9: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(9,144,16)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 80
+BROWSER LOG (log): Level:    10
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 10: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 80
+BROWSER LOG (log): Level:    10
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 10: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(10,48,80)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=105s step=bot-plays checked=0 botQueue=48 botCursor=0 botChecked=0 botHead="Level 010 - Sword" botRegion="level_10" lastRegionEvent="level_10" regionChanges=11 wasmPushes=11 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 0.2 → walking to \"Level 010 - Sword\" (1/48)"
+BROWSER LOG (log): [MEASURE capture] entry 1 "Level 010 - Sword": 10 request(s) written
+BROWSER LOG (log): [BridgeGeneric] Applied: hasSword = true
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 64
+BROWSER LOG (log): Level:    11
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 11: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 64
+BROWSER LOG (log): Level:    11
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 11: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(11,32,64)
+BROWSER LOG (log): [MEASURE capture] entry 2 "Level 011 - Chest": 2 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(0,0)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 128
+BROWSER LOG (log): Level:    3
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 3: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 128
+BROWSER LOG (log): Level:    3
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 3: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(3,96,128)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 80
+BROWSER LOG (log): Level:    2
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 2: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 80
+BROWSER LOG (log): Level:    2
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 2: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(2,48,80)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    256, 256
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 0: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    256, 256
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:0
+BROWSER LOG (log): 0: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(0,256,256)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=120s step=bot-plays checked=3 botQueue=48 botCursor=2 botChecked=2 botHead="Level 086 - Chest" botRegion="level_0__r7c6" lastRegionEvent="level_0__r7c6" regionChanges=17 wasmPushes=15 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 0.4 → routing via \"level_0__r7c6 -> level_86\" → level_86 (3/48) — playing tick 10/111"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 48
+BROWSER LOG (log): Level:    86
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:57
+BROWSER LOG (log): 86: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 48
+BROWSER LOG (log): Level:    86
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:57
+BROWSER LOG (log): 86: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(86,48,48)
+BROWSER LOG (log): [MEASURE capture] entry 3 "Level 086 - Chest": 5 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(1,1)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    160, 288
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:57
+BROWSER LOG (log): 0: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    160, 288
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:57
+BROWSER LOG (log): 0: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(0,160,288)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 80
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:162
+BROWSER LOG (log): 12: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 80
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:162
+BROWSER LOG (log): 12: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(12,16,80)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=136s step=bot-plays checked=5 botQueue=48 botCursor=3 botChecked=3 botHead="Level 036 - Chest" botRegion="level_12__r0c19" lastRegionEvent="level_12__r0c19" regionChanges=21 wasmPushes=18 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 1.4 → routing via \"level_12__r0c19 -> level_36\" → level_36 (4/48) — playing tick 199/199"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=150s step=bot-plays checked=5 botQueue=48 botCursor=3 botChecked=3 botHead="Level 036 - Chest" botRegion="level_12__r0c19" lastRegionEvent="level_12__r0c19" regionChanges=21 wasmPushes=18 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 1.4 → routing via \"level_12__r0c19 -> level_36\" → level_36 (4/48) — playing tick 317/475"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 112
+BROWSER LOG (log): Level:    36
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:165
+BROWSER LOG (log): 36: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 112
+BROWSER LOG (log): Level:    36
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:165
+BROWSER LOG (log): 36: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(36,32,112)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=165s step=bot-plays checked=5 botQueue=48 botCursor=3 botChecked=3 botHead="Level 036 - Chest" botRegion="level_36" lastRegionEvent="level_36" regionChanges=22 wasmPushes=19 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 1.4 → walking to \"Level 036 - Chest\" (4/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=180s step=bot-plays checked=5 botQueue=48 botCursor=3 botChecked=3 botHead="Level 036 - Chest" botRegion="level_36" lastRegionEvent="level_36" regionChanges=22 wasmPushes=19 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 1.4 → walking to \"Level 036 - Chest\" (4/48) — playing tick 68/231"
+BROWSER LOG (log): [MEASURE capture] entry 4 "Level 036 - Chest": 4 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(2,2)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    168, 384
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:165
+BROWSER LOG (log): 12: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    160, 384
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:165
+BROWSER LOG (log): 12: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(12,160,384)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=195s step=bot-plays checked=6 botQueue=48 botCursor=4 botChecked=4 botHead="Level 017 - Chest" botRegion="level_12__r0c19" lastRegionEvent="level_12__r0c19" regionChanges=23 wasmPushes=20 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.2 → routing via \"level_12__r0c19 -> level_0__r11c19\" → level_17 (5/48) — playing tick 80/371"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    288, 176
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:228
+BROWSER LOG (log): 0: 101111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    288, 176
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:228
+BROWSER LOG (log): 0: 101111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(0,288,176)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=210s step=bot-plays checked=6 botQueue=48 botCursor=4 botChecked=4 botHead="Level 017 - Chest" botRegion="level_0__r7c6" lastRegionEvent="level_0__r7c6" regionChanges=25 wasmPushes=21 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.2 → routing via \"level_0__r7c6 -> level_13\" → level_17 (5/48) — playing tick 96/215"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 128
+BROWSER LOG (log): Level:    13
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 13: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 128
+BROWSER LOG (log): Level:    13
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 13: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(13,64,128)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    160, 64
+BROWSER LOG (log): Level:    14
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 14: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    160, 64
+BROWSER LOG (log): Level:    14
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 14: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(14,160,64)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 64
+BROWSER LOG (log): Level:    15
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 15: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 64
+BROWSER LOG (log): Level:    15
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 15: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(15,48,64)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=225s step=bot-plays checked=6 botQueue=48 botCursor=4 botChecked=4 botHead="Level 017 - Chest" botRegion="level_15__r1c9" lastRegionEvent="level_15__r1c9" regionChanges=29 wasmPushes=24 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.2 → routing via \"level_15__r1c9 -> level_16__r1c1\" → level_17 (5/48) — playing tick 81/456"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 64
+BROWSER LOG (log): Level:    16
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 16: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 64
+BROWSER LOG (log): Level:    16
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 16: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(16,32,64)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=240s step=bot-plays checked=6 botQueue=48 botCursor=4 botChecked=4 botHead="Level 017 - Chest" botRegion="level_16__r1c1" lastRegionEvent="level_16__r1c1" regionChanges=30 wasmPushes=25 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.2 → breaking rope@32,16 first (flag:L16:0) — the route to level_17 (5/48) needs it — playing tick 27/112"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    112, 32
+BROWSER LOG (log): Level:    17
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 17: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    112, 32
+BROWSER LOG (log): Level:    17
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 17: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(17,112,32)
+BROWSER LOG (log): [MEASURE capture] entry 5 "Level 017 - Chest": 9 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(3,3)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    112, 48
+BROWSER LOG (log): Level:    16
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 16: 011001111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    112, 48
+BROWSER LOG (log): Level:    16
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 16: 011001111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(16,112,48)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=255s step=bot-plays checked=8 botQueue=48 botCursor=5 botChecked=5 botHead="Level 019 - Boss Key 0" botRegion="level_16__r4c21" lastRegionEvent="level_16__r4c21" regionChanges=35 wasmPushes=27 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.3 → routing via \"level_16__r4c21 -> level_18__r1c1\" → level_19__r5c5 (6/48) — playing tick 104/544"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 32
+BROWSER LOG (log): Level:    18
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 18: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 32
+BROWSER LOG (log): Level:    18
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 18: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(18,16,32)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=270s step=bot-plays checked=8 botQueue=48 botCursor=5 botChecked=5 botHead="Level 019 - Boss Key 0" botRegion="level_18__r7c10" lastRegionEvent="level_18__r7c10" regionChanges=37 wasmPushes=28 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.3 → routing via \"level_18__r7c10 -> level_19__r5c5\" → level_19__r5c5 (6/48)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=285s step=bot-plays checked=8 botQueue=48 botCursor=5 botChecked=5 botHead="Level 019 - Boss Key 0" botRegion="level_18__r7c10" lastRegionEvent="level_18__r7c10" regionChanges=37 wasmPushes=28 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.3 → routing via \"level_18__r7c10 -> level_19__r5c5\" → level_19__r5c5 (6/48) — playing tick 339/437"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 144
+BROWSER LOG (log): Level:    19
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 19: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 144
+BROWSER LOG (log): Level:    19
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 19: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(19,16,144)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=300s step=bot-plays checked=9 botQueue=48 botCursor=5 botChecked=5 botHead="Level 019 - Boss Key 0" botRegion="level_19__r5c5" lastRegionEvent="level_19__r5c5" regionChanges=38 wasmPushes=29 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.3 → walking to \"Level 019 - Boss Key 0\" (6/48) — playing tick 318/508"
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(4,4)
+BROWSER LOG (log): [MEASURE capture] entry 6 "Level 019 - Boss Key 0": 5 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasKeySet(0,true)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=315s step=bot-plays checked=12 botQueue=48 botCursor=7 botChecked=7 botHead="Level 020 - Shield" botRegion="level_19__r1c1" lastRegionEvent="level_19__r1c1" regionChanges=40 wasmPushes=29 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.7 → routing via \"level_19__r1c1 -> level_20__r1c4\" → level_20__r1c4 (8/48) — playing tick 169/183"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    192, 64
+BROWSER LOG (log): Level:    20
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 20: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    192, 64
+BROWSER LOG (log): Level:    20
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 20: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(20,192,64)
+BROWSER LOG (log): [MEASURE capture] entry 8 "Level 020 - Shield": 2 request(s) written
+BROWSER LOG (log): [BridgeGeneric] Applied: hasShield = true
+BROWSER LOG (warning): [08:42:29.434] [WARN] [flashPanelModule] [wasm playback] level_20__r3c1 -> level_13: the solver declined level_20__r3c1 -> level_13 in level 20 (refusal): solverBot(wasm-continue-exit-20): no corridor for goal reach-exit toward (24,56) in level 20. Obstacle: proximity-hazard:shieldlocknorm (shieldlocknorm@176,16). No strategy row exists for this obstacle. Planner said: no walkable tile path in level 20 from tile (12,1) to (1,3). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water, a pixelmask or a teleporter volume, none of which is a wall in the game. — falling back to a forced re-arrival
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    192, 64
+BROWSER LOG (log): Level:    20
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 20: 010101111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(20,192,64)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=330s step=bot-plays checked=15 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_20__r3c1" lastRegionEvent="level_20__r3c1" regionChanges=44 wasmPushes=31 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_20__r3c1 -> level_13\" → level_25__r7c6 (9/48) — playing tick 60/324"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 48
+BROWSER LOG (log): Level:    13
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 13: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 48
+BROWSER LOG (log): Level:    13
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 13: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(13,96,48)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 192
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 0: 101111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 192
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:332
+BROWSER LOG (log): 0: 101111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(0,48,192)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=345s step=bot-plays checked=15 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_0__r11c19" lastRegionEvent="level_0__r11c19" regionChanges=47 wasmPushes=33 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_0__r11c19 -> level_12__r0c19\" → level_25__r7c6 (9/48) — playing tick 54/229"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 80
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 12: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 80
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 12: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(12,16,80)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=360s step=bot-plays checked=15 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=49 wasmPushes=34 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_12__r0c37 -> level_21\" → level_25__r7c6 (9/48) — playing tick 72/2564"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=375s step=bot-plays checked=15 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=49 wasmPushes=34 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_12__r0c37 -> level_21\" → level_25__r7c6 (9/48) — playing tick 511/2564"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=390s step=bot-plays checked=16 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=49 wasmPushes=34 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_12__r0c37 -> level_21\" → level_25__r7c6 (9/48) — playing tick 943/2564"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=405s step=bot-plays checked=16 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=49 wasmPushes=34 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_12__r0c37 -> level_21\" → level_25__r7c6 (9/48) — playing tick 1383/2564"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=420s step=bot-plays checked=16 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=49 wasmPushes=34 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_12__r0c37 -> level_21\" → level_25__r7c6 (9/48) — playing tick 1826/2564"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=435s step=bot-plays checked=17 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=49 wasmPushes=34 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_12__r0c37 -> level_21\" → level_25__r7c6 (9/48) — playing tick 2247/2564"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 80
+BROWSER LOG (log): Level:    21
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 21: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 80
+BROWSER LOG (log): Level:    21
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 21: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(21,80,80)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 16
+BROWSER LOG (log): Level:    22
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 22: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 16
+BROWSER LOG (log): Level:    22
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 22: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(22,96,16)
+BROWSER LOG (warning): [08:44:31.209] [WARN] [flashPanelModule] [wasm playback] level_22__r8c0 -> level_25__r2c7: the solver ran out of 640 work units in level 22 — asking again with 2560, the room held (retry 1)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=450s step=bot-plays checked=17 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_22__r8c0" lastRegionEvent="level_22__r8c0" regionChanges=52 wasmPushes=36 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_22__r8c0 -> level_25__r2c7\" → level_25__r7c6 (9/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    128, 32
+BROWSER LOG (log): Level:    25
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 25: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    128, 32
+BROWSER LOG (log): Level:    25
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 25: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(25,128,32)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    128, 32
+BROWSER LOG (log): Level:    26
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 26: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    128, 32
+BROWSER LOG (log): Level:    26
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:442
+BROWSER LOG (log): 26: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(26,128,32)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=465s step=bot-plays checked=17 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_26__r13c8" lastRegionEvent="level_26__r13c8" regionChanges=56 wasmPushes=38 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_26__r13c8 -> level_28__r0c6\" → level_25__r7c6 (9/48)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=480s step=bot-plays checked=17 botQueue=48 botCursor=8 botChecked=8 botHead="Level 025 - Chest" botRegion="level_26__r13c8" lastRegionEvent="level_26__r13c8" regionChanges=56 wasmPushes=38 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.8 → routing via \"level_26__r13c8 -> level_28__r0c6\" → level_25__r7c6 (9/48) — playing tick 405/474"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 96
+BROWSER LOG (log): Level:    28
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:447
+BROWSER LOG (log): 28: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 96
+BROWSER LOG (log): Level:    28
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:447
+BROWSER LOG (log): 28: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(28,16,96)
+BROWSER LOG (warning): [08:45:06.569] [WARN] [flashPanelModule] [wasm playback] level_28__r0c6 -> level_25__r7c6: the solver ran out of 640 work units in level 28 — asking again with 2560, the room held (retry 1)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 112
+BROWSER LOG (log): Level:    25
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:447
+BROWSER LOG (log): 25: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 112
+BROWSER LOG (log): Level:    25
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:447
+BROWSER LOG (log): 25: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(25,96,112)
+BROWSER LOG (log): [MEASURE capture] entry 9 "Level 025 - Chest": 14 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(5,5)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 128
+BROWSER LOG (log): Level:    22
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:447
+BROWSER LOG (log): 22: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 128
+BROWSER LOG (log): Level:    22
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:447
+BROWSER LOG (log): 22: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(22,16,128)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=495s step=bot-plays checked=20 botQueue=48 botCursor=9 botChecked=9 botHead="Level 029 - Boss Key 1" botRegion="level_22__r0c6" lastRegionEvent="level_22__r0c6" regionChanges=61 wasmPushes=41 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.9 → routing via \"level_22__r0c6 -> level_29__r2c2\" → level_29__r2c2 (10/48) — playing tick 4/609"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=510s step=bot-plays checked=20 botQueue=48 botCursor=9 botChecked=9 botHead="Level 029 - Boss Key 1" botRegion="level_22__r0c6" lastRegionEvent="level_22__r0c6" regionChanges=61 wasmPushes=41 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 3.9 → routing via \"level_22__r0c6 -> level_29__r2c2\" → level_29__r2c2 (10/48) — playing tick 451/609"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 224
+BROWSER LOG (log): Level:    29
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:447
+BROWSER LOG (log): 29: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 224
+BROWSER LOG (log): Level:    29
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:447
+BROWSER LOG (log): 29: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(29,16,224)
+BROWSER LOG (log): [MEASURE capture] entry 10 "Level 029 - Boss Key 1": 3 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasKeySet(1,true)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    384, 112
+BROWSER LOG (log): Level:    31
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:499
+BROWSER LOG (log): 31: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    384, 112
+BROWSER LOG (log): Level:    31
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:499
+BROWSER LOG (log): 31: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(31,384,112)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=525s step=bot-plays checked=21 botQueue=48 botCursor=10 botChecked=10 botHead="Level 030 - Torchpickup" botRegion="level_31__r24c10" lastRegionEvent="level_31__r24c10" regionChanges=64 wasmPushes=43 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 4.7 → routing via \"level_31__r24c10 -> level_30__r2c10\" → level_30__r2c10 (11/48) — playing tick 15/341"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    176, 48
+BROWSER LOG (log): Level:    30
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:499
+BROWSER LOG (log): 30: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    176, 48
+BROWSER LOG (log): Level:    30
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:499
+BROWSER LOG (log): 30: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(30,176,48)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=540s step=bot-plays checked=22 botQueue=48 botCursor=10 botChecked=10 botHead="Level 030 - Torchpickup" botRegion="level_30__r2c10" lastRegionEvent="level_30__r2c10" regionChanges=65 wasmPushes=44 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 4.7 → walking to \"Level 030 - Torchpickup\" (11/48) — playing tick 80/160"
+BROWSER LOG (log): [MEASURE capture] entry 11 "Level 030 - Torchpickup": 3 request(s) written
+BROWSER LOG (log): [BridgeGeneric] Applied: hasTorch = true
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    72, 120
+BROWSER LOG (log): Level:    32
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 32: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 112
+BROWSER LOG (log): Level:    32
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 32: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(32,64,112)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=555s step=bot-plays checked=24 botQueue=48 botCursor=11 botChecked=11 botHead="Level 032 - Bob Boss" botRegion="level_32" lastRegionEvent="level_32" regionChanges=67 wasmPushes=45 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 4.8 → walking to \"Level 032 - Bob Boss\" (12/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=570s step=bot-plays checked=24 botQueue=48 botCursor=11 botChecked=11 botHead="Level 032 - Bob Boss" botRegion="level_32" lastRegionEvent="level_32" regionChanges=67 wasmPushes=45 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 4.8 → walking to \"Level 032 - Bob Boss\" (12/48) — playing tick 69/818"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=585s step=bot-plays checked=24 botQueue=48 botCursor=11 botChecked=11 botHead="Level 032 - Bob Boss" botRegion="level_32" lastRegionEvent="level_32" regionChanges=67 wasmPushes=45 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 4.8 → walking to \"Level 032 - Bob Boss\" (12/48) — playing tick 517/818"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=600s step=bot-plays checked=25 botQueue=48 botCursor=11 botChecked=12 botHead="Level 032 - Bob Boss" botRegion="level_32" lastRegionEvent="level_32" regionChanges=67 wasmPushes=45 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 4.8 → walking to \"Level 032 - Bob Boss\" (12/48) — playing tick 812/818"
+BROWSER LOG (log): [MEASURE capture] entry 12 "Level 032 - Bob Boss": 2 request(s) written
+BROWSER LOG (log): [BridgeGeneric] Applied: hasFire = true
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(6,6)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    224, 80
+BROWSER LOG (log): Level:    30
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 30: 110101111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    224, 80
+BROWSER LOG (log): Level:    30
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 30: 110101111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(30,224,80)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=615s step=bot-plays checked=26 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_30__r0c4" lastRegionEvent="level_30__r0c4" regionChanges=69 wasmPushes=46 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → routing via \"level_30__r0c4 -> level_22__r8c0\" → level_12__r42c28 (14/48) — playing tick 235/313"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 176
+BROWSER LOG (log): Level:    22
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 22: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 176
+BROWSER LOG (log): Level:    22
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 22: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(22,96,176)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 144
+BROWSER LOG (log): Level:    21
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 21: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 144
+BROWSER LOG (log): Level:    21
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 21: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(21,80,144)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=630s step=bot-plays checked=27 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_21" lastRegionEvent="level_21" regionChanges=72 wasmPushes=48 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → routing via \"level_21 -> level_23\" → level_12__r42c28 (14/48) — playing tick 20/31"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 32
+BROWSER LOG (log): Level:    23
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 23: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 32
+BROWSER LOG (log): Level:    23
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 23: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(23,64,32)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 80
+BROWSER LOG (log): Level:    24
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 24: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    96, 80
+BROWSER LOG (log): Level:    24
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 24: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(24,96,80)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    40, 704
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 12: 111110111101111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 704
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 12: 111110111101111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(12,32,704)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=645s step=bot-plays checked=28 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_12__r42c28" lastRegionEvent="level_12__r42c28" regionChanges=78 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → walking to \"Level 012 - Chest\" (14/48) — solving… (budget 640 work units)"
+BROWSER LOG (warning): [08:47:50.401] [WARN] [flashPanelModule] [wasm playback] Level 012 - Chest: a later pass ran out of 640 work units in level 12 — playing the dashless pass's plan
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=660s step=bot-plays checked=29 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_12__r42c28" lastRegionEvent="level_12__r42c28" regionChanges=78 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → walking to \"Level 012 - Chest\" (14/48) — playing tick 349/2625"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=675s step=bot-plays checked=29 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_12__r42c28" lastRegionEvent="level_12__r42c28" regionChanges=78 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → walking to \"Level 012 - Chest\" (14/48) — playing tick 772/2625"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=690s step=bot-plays checked=29 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_12__r42c28" lastRegionEvent="level_12__r42c28" regionChanges=78 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → walking to \"Level 012 - Chest\" (14/48) — playing tick 1204/2625"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=705s step=bot-plays checked=29 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_12__r42c28" lastRegionEvent="level_12__r42c28" regionChanges=78 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → walking to \"Level 012 - Chest\" (14/48) — playing tick 1640/2625"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=720s step=bot-plays checked=29 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_12__r42c28" lastRegionEvent="level_12__r42c28" regionChanges=78 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → walking to \"Level 012 - Chest\" (14/48) — playing tick 2077/2625"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=735s step=bot-plays checked=29 botQueue=48 botCursor=13 botChecked=13 botHead="Level 012 - Chest" botRegion="level_12__r42c28" lastRegionEvent="level_12__r42c28" regionChanges=78 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.5 → walking to \"Level 012 - Chest\" (14/48) — playing tick 2511/2625"
+BROWSER LOG (log): [MEASURE capture] entry 14 "Level 012 - Chest": 7 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(7,7)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=750s step=bot-plays checked=30 botQueue=48 botCursor=14 botChecked=14 botHead="Level 038 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=79 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.6 → routing via \"level_12__r0c37 -> level_37__r12c6\" → level_38__r8c9 (15/48) — playing tick 236/1415"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=765s step=bot-plays checked=30 botQueue=48 botCursor=14 botChecked=14 botHead="Level 038 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=79 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.6 → routing via \"level_12__r0c37 -> level_37__r12c6\" → level_38__r8c9 (15/48) — playing tick 660/1415"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=780s step=bot-plays checked=30 botQueue=48 botCursor=14 botChecked=14 botHead="Level 038 - Chest" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=79 wasmPushes=51 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.6 → routing via \"level_12__r0c37 -> level_37__r12c6\" → level_38__r8c9 (15/48) — playing tick 1095/1415"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 288
+BROWSER LOG (log): Level:    37
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 37: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 288
+BROWSER LOG (log): Level:    37
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 37: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(37,32,288)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=795s step=bot-plays checked=30 botQueue=48 botCursor=14 botChecked=14 botHead="Level 038 - Chest" botRegion="level_37__r0c18" lastRegionEvent="level_37__r0c18" regionChanges=81 wasmPushes=52 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.6 → routing via \"level_37__r0c18 -> level_38__r8c9\" → level_38__r8c9 (15/48) — playing tick 57/373"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 288
+BROWSER LOG (log): Level:    38
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 38: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 288
+BROWSER LOG (log): Level:    38
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 38: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(38,144,288)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=810s step=bot-plays checked=30 botQueue=48 botCursor=14 botChecked=14 botHead="Level 038 - Chest" botRegion="level_38__r8c9" lastRegionEvent="level_38__r8c9" regionChanges=82 wasmPushes=53 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.6 → walking to \"Level 038 - Chest\" (15/48) — playing tick 83/320"
+BROWSER LOG (log): [MEASURE capture] entry 15 "Level 038 - Chest": 3 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(8,8)
+BROWSER LOG (warning): [08:50:40.968] [WARN] [flashPanelModule] [wasm playback] level_38__r8c9 -> level_37__r0c18: the solver declined level_38__r8c9 -> level_37__r0c18 in level 38 (refusal): solverBot: no REACHABLE stance inside buttonroom@144,288 in level 38 — 1 cell(s) land the player box in the button and none of them plans a corridor from (151.15000000000003,129.54999999999993). A hold that cannot be stood on is not a strategy for this obstacle. ⛔ AND NO PREREQUISITE EXISTS TO RAISE: level 38 holds no walk-family pushable and no hypothesised activator whose own verb moves one, so there is nothing an order could discharge to open this stance (arc 3 slice S1, gap 1 — the bound this sweep ran over is the room's own roster). — falling back to a forced re-arrival
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 288
+BROWSER LOG (log): Level:    38
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 38: 001010111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(38,144,288)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    288, 16
+BROWSER LOG (log): Level:    37
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 37: 101101111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    288, 16
+BROWSER LOG (log): Level:    37
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 37: 101101111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(37,288,16)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=825s step=bot-plays checked=32 botQueue=48 botCursor=15 botChecked=15 botHead="Level 049 - Conch" botRegion="level_37__r12c6" lastRegionEvent="level_37__r12c6" regionChanges=84 wasmPushes=55 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.7 → routing via \"level_37__r12c6 -> level_44__r6c4\" → level_49 (16/48) — playing tick 98/365"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    128, 128
+BROWSER LOG (log): Level:    44
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 44: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    128, 128
+BROWSER LOG (log): Level:    44
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 44: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(44,128,128)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=840s step=bot-plays checked=32 botQueue=48 botCursor=15 botChecked=15 botHead="Level 049 - Conch" botRegion="level_44__r0c4" lastRegionEvent="level_44__r0c4" regionChanges=86 wasmPushes=56 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.7 → routing via \"level_44__r0c4 -> level_45__r0c7\" → level_49 (16/48) — playing tick 143/212"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    112, 288
+BROWSER LOG (log): Level:    45
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 45: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    112, 288
+BROWSER LOG (log): Level:    45
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 45: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(45,112,288)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    240, 448
+BROWSER LOG (log): Level:    46
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 46: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    240, 448
+BROWSER LOG (log): Level:    46
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 46: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(46,240,448)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=855s step=bot-plays checked=32 botQueue=48 botCursor=15 botChecked=15 botHead="Level 049 - Conch" botRegion="level_46__r0c11" lastRegionEvent="level_46__r0c11" regionChanges=88 wasmPushes=58 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.7 → routing via \"level_46__r0c11 -> level_47__r2c9\" → level_49 (16/48) — playing tick 4/222"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    240, 448
+BROWSER LOG (log): Level:    47
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 47: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    240, 448
+BROWSER LOG (log): Level:    47
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 47: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(47,240,448)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=870s step=bot-plays checked=32 botQueue=48 botCursor=15 botChecked=15 botHead="Level 049 - Conch" botRegion="level_47__r2c9" lastRegionEvent="level_47__r2c9" regionChanges=89 wasmPushes=59 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.7 → routing via \"level_47__r2c9 -> level_48__r18c7\" → level_49 (16/48) — playing tick 181/266"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    112, 288
+BROWSER LOG (log): Level:    48
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 48: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    112, 288
+BROWSER LOG (log): Level:    48
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 48: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(48,112,288)
+BROWSER LOG (warning): [08:51:37.287] [WARN] [flashPanelModule] [wasm playback] level_48__r2c10 -> level_49: the solver ran out of 640 work units in level 48 — asking again with 2560, the room held (retry 1)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=885s step=bot-plays checked=32 botQueue=48 botCursor=15 botChecked=15 botHead="Level 049 - Conch" botRegion="level_48__r2c10" lastRegionEvent="level_48__r2c10" regionChanges=91 wasmPushes=60 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 5.7 → routing via \"level_48__r2c10 -> level_49\" → level_49 (16/48) — playing tick 256/430"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 32
+BROWSER LOG (log): Level:    49
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 49: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 32
+BROWSER LOG (log): Level:    49
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 49: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(49,32,32)
+BROWSER LOG (log): [MEASURE capture] entry 16 "Level 049 - Conch": 10 request(s) written
+BROWSER LOG (warning): [tasw-bridge] gameState:regionChanged for unknown room Menu
+BROWSER LOG (log): [BridgeGeneric] Applied: canSwim = true
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    80, 128
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:511
+BROWSER LOG (log): 0: 101111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(0,80,128)
+[MEASURE worker] http://localhost:8000/frontend/modules/seedlingDemo/jsRuntimeSolveWorker.js?seedlingSolverEnv=SEEDLING_DASH_STAND_SIGHT%3D1%3BSEEDLING_HIT_AVOID_STAND_BOMBS%3D1%3BSEEDLING_HIT_PLAN_RETRY%3D1%3BSEEDLING_KILLLOCK_PINNED_SPEAR%3D1%3BSEEDLING_OPP_AIM_CHASERS%3D1%3BSEEDLING_PRESS_KILL_REFUGE_BOMBS%3D1%3BSEEDLING_PRESS_KILL_START_WAIT%3D1%3BSEEDLING_PRESS_KILL_STRIKE_BOMBS%3D1%3BSEEDLING_REFUSAL_STAND_BOMBS%3D1%3BSEEDLING_WAND_SHOT_ENEMY_BODIES%3D1%3BSEEDLING_WAND_SHOT_TRAP_BODIES%3D1
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 128
+BROWSER LOG (log): Level:    13
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 13: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    64, 128
+BROWSER LOG (log): Level:    13
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 13: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(13,64,128)
+BROWSER LOG (log): [MEASURE capture] ahead adopted entry 17 level 13 index 0
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    160, 64
+BROWSER LOG (log): Level:    14
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 14: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    160, 64
+BROWSER LOG (log): Level:    14
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 14: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(14,160,64)
+BROWSER LOG (log): [MEASURE capture] ahead adopted entry 17 level 14 index 0
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=900s step=bot-plays checked=33 botQueue=48 botCursor=16 botChecked=16 botHead="Level 015 - Chest" botRegion="level_14" lastRegionEvent="level_14" regionChanges=96 wasmPushes=64 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.6 → routing via \"level_14 -> level_15__r1c5\" → level_15__r6c8 (17/48) — playing tick 43/117"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 64
+BROWSER LOG (log): Level:    15
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 15: 010011111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 64
+BROWSER LOG (log): Level:    15
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 15: 010011111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(15,48,64)
+BROWSER LOG (log): [MEASURE capture] ahead adopted entry 17 level 15 index 0
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=915s step=bot-plays checked=33 botQueue=48 botCursor=16 botChecked=16 botHead="Level 015 - Chest" botRegion="level_15__r6c8" lastRegionEvent="level_15__r6c8" regionChanges=98 wasmPushes=65 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.6 → walking to \"Level 015 - Chest\" (17/48) — playing tick 340/462"
+BROWSER LOG (log): [MEASURE capture] entry 17 "Level 015 - Chest": 1 request(s) written
+BROWSER LOG (log): [MEASURE capture] entry 1017 "Level 015 - Chest": 3 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasSealPartSet(9,9)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 64
+BROWSER LOG (log): Level:    14
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 14: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 64
+BROWSER LOG (log): Level:    14
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 14: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(14,48,64)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 48
+BROWSER LOG (log): Level:    13
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 13: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 48
+BROWSER LOG (log): Level:    13
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 13: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(13,32,48)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=930s step=bot-plays checked=34 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_13" lastRegionEvent="level_13" regionChanges=101 wasmPushes=67 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → routing via \"level_13 -> level_0__r7c6\" → level_39__r0c9 (18/48) — playing tick 20/48"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 192
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 0: 101111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    48, 192
+BROWSER LOG (log): Level:    0
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:582
+BROWSER LOG (log): 0: 101111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(0,48,192)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 80
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 12: 110010111001111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    16, 80
+BROWSER LOG (log): Level:    12
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 12: 110010111001111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(12,16,80)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=945s step=bot-plays checked=34 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=105 wasmPushes=69 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → routing via \"level_12__r0c37 -> level_37__r12c6\" → level_39__r0c9 (18/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=960s step=bot-plays checked=34 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=105 wasmPushes=69 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → routing via \"level_12__r0c37 -> level_37__r12c6\" → level_39__r0c9 (18/48) — playing tick 426/1790"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=975s step=bot-plays checked=34 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=105 wasmPushes=69 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → routing via \"level_12__r0c37 -> level_37__r12c6\" → level_39__r0c9 (18/48) — playing tick 845/1790"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=990s step=bot-plays checked=34 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=105 wasmPushes=69 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → routing via \"level_12__r0c37 -> level_37__r12c6\" → level_39__r0c9 (18/48) — playing tick 1261/1790"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1005s step=bot-plays checked=34 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_12__r0c37" lastRegionEvent="level_12__r0c37" regionChanges=105 wasmPushes=69 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → routing via \"level_12__r0c37 -> level_37__r12c6\" → level_39__r0c9 (18/48) — playing tick 1674/1790"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 288
+BROWSER LOG (log): Level:    37
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 37: 101101111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    32, 288
+BROWSER LOG (log): Level:    37
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 37: 101101111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(37,32,288)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1020s step=bot-plays checked=34 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_37__r0c18" lastRegionEvent="level_37__r0c18" regionChanges=107 wasmPushes=70 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → routing via \"level_37__r0c18 -> level_38__r8c9\" → level_39__r0c9 (18/48) — playing tick 251/287"
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 288
+BROWSER LOG (log): Level:    38
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 38: 001010111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 288
+BROWSER LOG (log): Level:    38
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 38: 001010111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(38,144,288)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 608
+BROWSER LOG (log): Level:    39
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 39: 111111110111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    144, 608
+BROWSER LOG (log): Level:    39
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 39: 111111110111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(39,144,608)
+BROWSER LOG (warning): [08:54:15.589] [WARN] [flashPanelModule] [wasm playback] Level 039 - Totem Part 72,40: a later pass ran out of 640 work units in level 39 — playing the dashless pass's plan
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1035s step=bot-plays checked=35 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_39__r0c9" lastRegionEvent="level_39__r0c9" regionChanges=112 wasmPushes=72 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → walking to \"Level 039 - Totem Part 72,40\" (18/48) — playing tick 54/2743"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1050s step=bot-plays checked=35 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_39__r0c9" lastRegionEvent="level_39__r0c9" regionChanges=112 wasmPushes=72 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → walking to \"Level 039 - Totem Part 72,40\" (18/48) — playing tick 501/2743"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1065s step=bot-plays checked=35 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_39__r0c9" lastRegionEvent="level_39__r0c9" regionChanges=112 wasmPushes=72 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → walking to \"Level 039 - Totem Part 72,40\" (18/48) — playing tick 944/2743"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1080s step=bot-plays checked=35 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_39__r0c9" lastRegionEvent="level_39__r0c9" regionChanges=112 wasmPushes=72 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → walking to \"Level 039 - Totem Part 72,40\" (18/48) — playing tick 1387/2743"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1095s step=bot-plays checked=35 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_39__r0c9" lastRegionEvent="level_39__r0c9" regionChanges=112 wasmPushes=72 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → walking to \"Level 039 - Totem Part 72,40\" (18/48) — playing tick 1825/2743"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1110s step=bot-plays checked=35 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_39__r0c9" lastRegionEvent="level_39__r0c9" regionChanges=112 wasmPushes=72 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → walking to \"Level 039 - Totem Part 72,40\" (18/48) — playing tick 2267/2743"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1125s step=bot-plays checked=35 botQueue=48 botCursor=17 botChecked=17 botHead="Level 039 - Totem Part 72,40" botRegion="level_39__r0c9" lastRegionEvent="level_39__r0c9" regionChanges=112 wasmPushes=72 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.7 → walking to \"Level 039 - Totem Part 72,40\" (18/48) — playing tick 2712/2743"
+BROWSER LOG (log): [MEASURE capture] entry 18 "Level 039 - Totem Part 72,40": 9 request(s) written
+BROWSER LOG (log): [BridgeGeneric] MethodCall: hasTotemPartSet(0,true)
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    480, 896
+BROWSER LOG (log): Level:    40
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 40: 111111111111111111111111111111
+BROWSER LOG (log): -------------------------
+BROWSER LOG (log): P-Pos:    480, 896
+BROWSER LOG (log): Level:    40
+BROWSER LOG (log): Item <X>: 0
+BROWSER LOG (log): Item <C>: 0
+BROWSER LOG (log): Grass cut:630
+BROWSER LOG (log): 40: 111111111111111111111111111111
+BROWSER LOG (log): [BridgeGeneric] Invoked: new Game(40,480,896)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1140s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1155s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1170s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1185s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1200s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1215s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1230s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): TypeError: Error #1009: Cannot access a property or method of a null object reference. (accessing field: play)
+BROWSER LOG (log): 	at Music$/play()
+BROWSER LOG (log): 	at Music$/playBKGD()
+BROWSER LOG (log): 	at net.flashpunk::Sfx/onComplete()
+BROWSER LOG (warning): AVM2 uncaught error: TypeError: Error #1009: Cannot access a property or method of a null object reference. (accessing field: play)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1245s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1260s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1275s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1290s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1305s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1320s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1335s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1350s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1365s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving… (budget 640 work units)"
+BROWSER LOG (warning): [08:59:49.818] [WARN] [flashPanelModule] [wasm playback] Level 040 - Chest: the solver ran out of 640 work units in level 40 — asking again with 2560, the room held (retry 1)
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1380s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1395s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1410s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1425s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1440s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1455s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1470s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1485s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1500s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1515s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1530s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1545s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1560s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1575s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1590s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1605s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1620s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1635s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1650s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (log): [MEASURE tick] seedling-whole-game t=1665s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 6.8 → walking to \"Level 040 - Chest\" (19/48) — solving again, the room held… (budget 2560 work units, retry 1)"
+BROWSER LOG (warning): [09:04:49.894] [WARN] [flashPanelModule] [wasm playback] the solve exceeded the backstop on this machine (300 s) on location in level 40 (terminated; the solve's own budget is 2560 work units)
+BROWSER LOG (warning): [09:04:49.907] [WARN] [flashPanelModule] [playback] the wasm playback failed: the solve exceeded the backstop on this machine (300 s) on location in level 40 (terminated; the solve's own budget is 2560 work units)
+BROWSER LOG (log): [tutorial-walk-timing] seedling-whole-game: load 3.1s, start-game-clear-save-panel 0.4s, start-game-clear-save 0.8s, start-game-page 0.4s, start-game 1.1s, bot-plays-open 0.3s, bot-plays 1661.8s
+BROWSER LOG (log): [MEASURE end] seedling-whole-game t=1668s step=bot-plays checked=36 botQueue=48 botCursor=18 botChecked=18 botHead="Level 040 - Chest" botRegion="level_40__r26c13" lastRegionEvent="level_40__r26c13" regionChanges=113 wasmPushes=73 transport=wasm wasmMemMB=655 jsHeapMB=150 status="error: level_40__r26c13: the bot cannot walk to location \"Level 040 - Chest\" — the wasm playback failed: the solve exceeded the backstop on this machine (300 s) on location in level 40 (terminated; the solve's own budget is 2560 work units)" walkEnd=failed walkStep=bot-plays why="done check threw: the app shows it cannot finish: the Playback Bot says \"error: level_40__r26c13: the bot cannot walk to location \"Level 040 - Chest\" — the wasm playback failed: the solve exceeded the backstop on this machine (300 s) on location in level 40 (terminated; the solve's own budget is 2560 work units)\""
+BROWSER LOG (log): [MEASURE capture] entry 19 "Level 040 - Chest": 3 request(s) written
+BROWSER LOG (log): [MEASURE capture] stopped: 95 request(s) captured
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 460, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 460, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 460, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 460, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 460, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (warning): [tasw-bridge] gameState:regionChanged for unknown room Menu
+BROWSER LOG (warning): [tasw-bridge] gameState:regionChanged for unknown room Overworld
+BROWSER LOG (info): [tasw-bridge] stateManager:rulesLoaded — rebuilding world
+BROWSER LOG (debug): [jta-bridge] stateManager:rulesLoaded — re-requesting static data; re-baselining world state
+BROWSER LOG (debug): [omsi-bridge] stateManager:rulesLoaded — re-baselining world state
+BROWSER LOG (debug): [omsi-bridge] cleared the fork reported-row ledger for the new world
+[PROGRESS 1/1] tutorial-walk-seedling-whole-game PASSED 1670.9s
+PW DEBUG: __playwrightTestsComplete__ flag detected as true.
+PW DEBUG: __playwrightTestResults__ retrieved from window object.
+PW DEBUG: Test results saved to: /home/user/Archipelago-CC/test-results/in-app-tests/test-results-2026-12-04T09-04-53.json
+PW DEBUG: ===== IN-APP RESULTS: 1 row(s) =====
+  PASSED tutorial-walk-seedling-whole-game 1670.9s
+  totals: 1 run · 1 passed · 0 failed · 1 enabled · 0 not run
+  test files: 0 failed to import
+  page: 1 console error(s) (each printed as a BROWSER LOG line), 2 uncaught exception(s)
+    UNCAUGHT: A valid external Instance reference no longer exists.
+    UNCAUGHT: A valid external Instance reference no longer exists.
+  handler errors (subscribers that threw inside the event bus): 0 in the log, 0 counted by the page's event bus
+  full results (every row's conditions, logs, timestamps): /home/user/Archipelago-CC/test-results/in-app-tests/test-results-2026-12-04T09-04-53.json
+PW DEBUG: =========================================
+PW DEBUG: No detailed spoiler test results found in window.__spoilerTestResults__.
+PW DEBUG: All Playwright assertions passed.
+  ✓  1 test_json/e2e/app.spec.js:110:3 › Application End-to-End Tests › run in-app tests and check results (27.9m)
+
+  Slow test file: test_json/e2e/app.spec.js (27.9m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 passed (27.9m)
+# box lock: ⚠ THE TREE MOVED UNDER THIS RUN — head 105e248ed7 -> b7df309354, tracked 1 -> 1 change(s); the results file records treeMoved: true
