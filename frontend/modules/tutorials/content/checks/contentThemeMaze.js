@@ -66,7 +66,7 @@ function worldViews(w) {
         {
             step: {
                 id: `${w.key}-enter`,
-                text: 'Click the exit (**[s] exit (to …)**), then open the **Maze Room** tab. You are in the world\'s first maze region; the line beside **Reset Player** names it.',
+                text: 'Click the exit (**[s] exit (to …)**), then open the **Maze Room** tab. You are in the world\'s first maze region; the line under the map names it.',
                 actions: [{ click: exitOpen }, { activate: MAZE }],
                 done: (ctx) => ctx.isPanelShowing(MAZE) && ctx.exists(mazeCanvas) && ctx.query(mazeCanvas) !== canvasBefore
                     && (target ? ctx.text(mazeMessage) === `Loaded region: ${target}` : ctx.text(mazeMessage).startsWith('Loaded region: ')),
@@ -76,7 +76,7 @@ function worldViews(w) {
         {
             step: {
                 id: `${w.key}-maze`,
-                text: `Untick **Fog of war** (under the playback controls), so the whole region shows. ${w.look}`,
+                text: `Untick **Fog of war** (under the map), so the whole region shows. ${w.look}`,
                 actions: [{ click: { ...fogBox, selector: `${fogBox.selector}:checked`, optional: true } }],
                 done: (ctx) => ctx.isPanelShowing(MAZE) && ctx.exists(mazeCanvas) && ctx.query(fogBox)?.checked === false,
             },

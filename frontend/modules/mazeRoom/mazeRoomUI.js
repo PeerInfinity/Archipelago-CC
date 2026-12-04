@@ -155,6 +155,22 @@ export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
 // so existing saved params don't need a shape migration. Currently
 // just the fog-of-war toggle.
 const LS_VIEW_KEY = 'mazeRoom_view';
+
+/**
+ * ⛓ maze-panel-s1-relayout — the panel's folding sections, in order, and
+ * whether each is OPEN when the user has never touched it. An id missing
+ * here is folded by default. The user's own choice persists in
+ * `mazeRoom_view`: `collapsedSections` (folded) and `expandedSections`
+ * (opened); an id in neither is at its default.
+ */
+export const MAZE_SECTION_DEFAULT_OPEN = Object.freeze({
+    mana: true,
+    actionQueue: true,
+    play: false,
+    edit: false,
+    rules: false,
+    generator: false,
+});
 /** ⚖ open question B (S1): the maze's markers over the Seedling art. */
 const SEEDLING_MARKER_ALPHA = 0.8;
 
@@ -395,14 +411,13 @@ export class MazeRoomUI {
         // sticks (`_reportBotWalk`).
         this._botWalkTarget = null;
 
-        // Phase 8 panel cleanup. genControlsVisible hides the
-        // generation-only sections (Parameters, Generate / Reset
-        // Player, Stats, Editor, Playback log, Rules) so the panel
-        // can act as a playback-only view during loop-mode play.
-        // collapsedSections holds the IDs of sections the user has
-        // collapsed. Both persisted via LS_VIEW_KEY.
-        this.genControlsVisible = true; // overridden by _loadFromLocalStorage
+        // Section folds (maze-panel-s1-relayout). collapsedSections: ids the
+        // user folded; expandedSections: ids the user opened. An id in
+        // neither is at MAZE_SECTION_DEFAULT_OPEN. Both persisted via
+        // LS_VIEW_KEY. (The old "Show generator controls" toggle,
+        // genControlsVisible, is gone: folding does its job.)
         this.collapsedSections = new Set();
+        this.expandedSections = new Set();
 
         // Guard DOM creation so the panel constructs cleanly in
         // headless test environments (vitest runs under 'node').
@@ -607,6 +622,16 @@ export class MazeRoomUI {
     _activateLoopsPanel() {
         if (eventBus?.publish) {
             eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'mazeRoom');
+        }
+    }
+
+    /**
+     * "Whole world: Playback Bot ▸" — bring the Playback Bot forward (an open
+     * tab; it does not reopen a closed one, as _activateLoopsPanel).
+     */
+    _activatePlaybackBotPanel() {
+        if (eventBus?.publish) {
+            eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' }, 'mazeRoom');
         }
     }
 
@@ -1998,87 +2023,73 @@ export class MazeRoomUI {
     _renderNow() {
         if (!this.rootElement) return;
         this.rootElement.innerHTML = '';
-        // Top toolbar: "Show generator controls" toggle. Always visible
-        // so the user can re-enable the generator sections after
-        // hiding them. Renders before any conditionally-hidden section.
-        this.rootElement.appendChild(this._renderTopToolbar());
-        if (this.genControlsVisible) {
-            this.rootElement.appendChild(this._renderCollapsibleSection(
-                'parameters', 'Generator', this._renderParams(),
-            ));
-            this.rootElement.appendChild(this._renderActions());
-        }
-        this.rootElement.appendChild(this._renderCollapsibleSection(
-            'playback', 'Playback controls', this._renderPlaybackBar(),
-        ));
-        // Maze action queue lives directly under Playback controls.
-        // Always rendered (not gated on genControlsVisible) since
-        // it's part of normal play, not a generator dev tool.
-        this.rootElement.appendChild(this._renderCollapsibleSection(
-            'actionQueue', 'Action queue', this._renderActionQueue(),
-        ));
-        if (this.genControlsVisible) {
-            this.rootElement.appendChild(this._renderStats());
-        }
-        const manaEl = this._renderManaDisplay();
-        if (manaEl) {
-            this.rootElement.appendChild(this._renderCollapsibleSection(
-                'mana', 'Mana', manaEl,
-            ));
-        }
+        // ⛓ maze-panel-s1-relayout — the map first, never folded; under it
+        // the view row, the status line, the thing reading and Mana; then
+        // the folding sections. A folded section's content is NOT built
+        // (its builder runs only when open): render() runs on every
+        // keypress, so the default view builds only what it shows.
         this.rootElement.appendChild(this._renderMaze());
+        this.rootElement.appendChild(this._renderViewToggles());
+        this.rootElement.appendChild(this._renderStatusLine());
         const thingEl = this._renderThingReading();
         if (thingEl) this.rootElement.appendChild(thingEl);
-        if (this.genControlsVisible) {
-            this.rootElement.appendChild(this._renderPlaybackLogSection());
-            this.rootElement.appendChild(this._renderCollapsibleSection(
-                'editor', 'Edit mode', this._renderEditor(),
-            ));
-            this.rootElement.appendChild(this._renderRules());
+        const manaEl = this._renderManaDisplay();
+        if (manaEl) {
+            this.rootElement.appendChild(this._renderCollapsibleSection('mana', 'Mana', manaEl));
         }
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'actionQueue', 'Action queue', () => this._renderActionQueue(),
+        ));
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'play', 'Play this room', () => this._renderPlaySection(),
+        ));
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'edit', this.editMode ? 'Edit this room (editing)' : 'Edit this room', () => this._renderEditSection(),
+        ));
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'rules', 'Rules as data', () => this._renderRules(),
+        ));
+        this.rootElement.appendChild(this._renderCollapsibleSection(
+            'generator', 'Generator', () => this._renderGeneratorSection(),
+        ));
         // The canvas above is a new element: the pending cover follows it.
         this._applyRulesPending();
     }
 
-    /**
-     * Top toolbar with the "Show generator controls" checkbox.
-     * Always rendered (regardless of genControlsVisible) so the user
-     * can flip the toggle back on. Persists to LS_VIEW_KEY via
-     * _saveViewSettings.
-     */
-    _renderTopToolbar() {
-        const bar = document.createElement('div');
-        bar.className = 'maze-room-top-toolbar';
+    /** Is section `sectionId` folded? The user's choice, else its default. */
+    _isSectionCollapsed(sectionId) {
+        if (this.collapsedSections.has(sectionId)) return true;
+        if (this.expandedSections.has(sectionId)) return false;
+        return MAZE_SECTION_DEFAULT_OPEN[sectionId] !== true;
+    }
 
-        const label = document.createElement('label');
-        label.className = 'maze-room-top-toolbar-toggle';
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.checked = !!this.genControlsVisible;
-        input.addEventListener('change', () => {
-            this.genControlsVisible = input.checked;
-            this._saveViewSettings();
-            this.render();
-        });
-        label.appendChild(input);
-        label.appendChild(document.createTextNode(' Show generator controls'));
-        bar.appendChild(label);
-        return bar;
+    /** Fold or open `sectionId`, remembering it (as an explicit choice). */
+    _toggleSection(sectionId) {
+        if (this._isSectionCollapsed(sectionId)) {
+            this.collapsedSections.delete(sectionId);
+            this.expandedSections.add(sectionId);
+        } else {
+            this.expandedSections.delete(sectionId);
+            this.collapsedSections.add(sectionId);
+        }
+        this._saveViewSettings();
+        this.render();
     }
 
     /**
      * Wrap content in an accordion-style section with a clickable
-     * header that toggles between expanded and collapsed. Per-section
-     * collapse state lives in this.collapsedSections (a Set of IDs)
-     * and persists via _saveViewSettings.
+     * header that toggles between expanded and collapsed. Whether it is
+     * folded is `_isSectionCollapsed` (the user's choice, else
+     * MAZE_SECTION_DEFAULT_OPEN), persisted via _saveViewSettings.
      *
-     * @param {string} sectionId - Stable ID for persistence (e.g. 'parameters').
+     * @param {string} sectionId - Stable ID for persistence (e.g. 'generator').
      * @param {string} titleText - Header label.
-     * @param {HTMLElement} contentEl - The section's content node.
+     * @param {HTMLElement|(() => HTMLElement)} content - The section's content
+     *   node, or a builder called ONLY when the section is open.
      * @returns {HTMLElement} The wrapper.
      */
-    _renderCollapsibleSection(sectionId, titleText, contentEl) {
-        const isCollapsed = this.collapsedSections.has(sectionId);
+    _renderCollapsibleSection(sectionId, titleText, content) {
+        const isCollapsed = this._isSectionCollapsed(sectionId);
         const wrap = document.createElement('div');
         wrap.className = `maze-room-collapsible ${isCollapsed ? 'is-collapsed' : 'is-expanded'}`;
         wrap.dataset.sectionId = sectionId;
@@ -2093,23 +2104,129 @@ export class MazeRoomUI {
         title.textContent = titleText;
         header.appendChild(indicator);
         header.appendChild(title);
-        header.addEventListener('click', () => {
-            if (this.collapsedSections.has(sectionId)) {
-                this.collapsedSections.delete(sectionId);
-            } else {
-                this.collapsedSections.add(sectionId);
-            }
-            this._saveViewSettings();
-            this.render();
-        });
+        header.addEventListener('click', () => this._toggleSection(sectionId));
         wrap.appendChild(header);
 
-        if (!isCollapsed && contentEl) {
-            const body = document.createElement('div');
-            body.className = 'maze-room-collapsible-body';
-            body.appendChild(contentEl);
-            wrap.appendChild(body);
+        if (!isCollapsed) {
+            const contentEl = typeof content === 'function' ? content() : content;
+            if (contentEl) {
+                const body = document.createElement('div');
+                body.className = 'maze-room-collapsible-body';
+                body.appendChild(contentEl);
+                wrap.appendChild(body);
+            }
         }
+        return wrap;
+    }
+
+    /**
+     * The status line under the map: the panel's message ("Loaded region:
+     * …"), the item-action buttons with the facing, and the inventory.
+     * Always shown (not folded).
+     */
+    _renderStatusLine() {
+        const line = document.createElement('div');
+        line.className = 'maze-room-status';
+        if (this.message) {
+            const msg = document.createElement('span');
+            msg.className = 'maze-room-message';
+            msg.textContent = this.message;
+            line.appendChild(msg);
+        }
+        // Read-only while the loops queue drives the walk (as the queue).
+        const itemRow = this._renderItemActionButtons(!!this._loopsDrivenAction);
+        if (itemRow) line.appendChild(itemRow);
+        const inv = this._renderInventory();
+        if (inv) line.appendChild(inv);
+        return line;
+    }
+
+    /** "inventory: …" for the current inventory, or null when empty. */
+    _renderInventory() {
+        const currentInv = this._currentInventory();
+        if (!this.state || currentInv.size === 0) return null;
+        const inv = document.createElement('span');
+        inv.className = 'maze-room-inventory';
+        const itemNames = [...currentInv.keys()].map((id) => {
+            const item = (this.world?.itemLib ?? DEFAULT_ITEMS)[id];
+            return item?.name ?? id;
+        });
+        inv.textContent = `inventory: ${itemNames.join(', ')}`;
+        return inv;
+    }
+
+    /**
+     * "Play this room": Explore, the room-only walker bar, its step log,
+     * and a link to the Playback Bot (whole world).
+     */
+    _renderPlaySection() {
+        const wrap = document.createElement('div');
+        wrap.className = 'maze-room-play';
+
+        const row = document.createElement('div');
+        row.className = 'maze-room-play-row';
+        // Direct Explore button — sidesteps the loops queue and the
+        // substrate-handled-completion protocol so the explore mechanic
+        // itself can be tested in isolation. Clicking kicks off the
+        // same _resolveExploreTarget + walkToTile chain the queue would
+        // drive, but completion just clears the local flag instead of
+        // publishing loops:substrateActionCompleted. Disabled when no
+        // world is loaded or when an explore is already running.
+        const exploreBtn = document.createElement('button');
+        exploreBtn.className = 'maze-room-explore-btn';
+        exploreBtn.type = 'button';
+        exploreBtn.textContent = 'Explore';
+        exploreBtn.disabled = !this.world || !!this._directExploreActive || !!this._loopsDrivenAction;
+        exploreBtn.addEventListener('click', () => this._onExploreButtonClick());
+        row.appendChild(exploreBtn);
+
+        const botLink = document.createElement('button');
+        botLink.className = 'maze-room-bot-link';
+        botLink.type = 'button';
+        botLink.textContent = 'Whole world: Playback Bot ▸';
+        botLink.title = 'Open the Playback Bot, which plays the whole world from region to region';
+        botLink.addEventListener('click', () => this._activatePlaybackBotPanel());
+        row.appendChild(botLink);
+        wrap.appendChild(row);
+
+        wrap.appendChild(this._renderPlaybackBar());
+        wrap.appendChild(this._renderPlaybackLogSection());
+        return wrap;
+    }
+
+    /** "Edit this room": the Edit mode checkbox, then the palette + Verifier. */
+    _renderEditSection() {
+        const wrap = document.createElement('div');
+        wrap.className = 'maze-room-edit';
+        const editLabel = document.createElement('label');
+        editLabel.className = 'maze-room-view-toggle';
+        const editInput = document.createElement('input');
+        editInput.type = 'checkbox';
+        editInput.checked = this.editMode;
+        editInput.addEventListener('change', () => {
+            this.editMode = editInput.checked;
+            this._saveViewSettings();
+            if (this.editMode && this.world) {
+                // Auto-run the verifier on entering edit mode so the
+                // initial state is visible without requiring an edit.
+                this._runVerifier();
+            }
+            this.render();
+        });
+        editLabel.appendChild(editInput);
+        editLabel.appendChild(document.createTextNode(' Edit mode'));
+        wrap.appendChild(editLabel);
+        wrap.appendChild(this._renderEditor());
+        return wrap;
+    }
+
+    /** "Generator": params, Generate + Reset Player, and the stats line. */
+    _renderGeneratorSection() {
+        const wrap = document.createElement('div');
+        wrap.className = 'maze-room-generator';
+        wrap.appendChild(this._renderParams());
+        wrap.appendChild(this._renderActions());
+        wrap.appendChild(this._renderStats());
         return wrap;
     }
 
@@ -3071,8 +3188,7 @@ export class MazeRoomUI {
             controls.appendChild(stopBtn);
         }
         wrap.appendChild(controls);
-        const itemRow = this._renderItemActionButtons(readOnly);
-        if (itemRow) wrap.appendChild(itemRow);
+        // The item-action buttons live on the status line (_renderStatusLine).
 
         // Replay buttons for each saved best-queue matching the current
         // (region, arrivedFromExitId). Hidden when nothing's saved or
@@ -3406,14 +3522,7 @@ export class MazeRoomUI {
             });
             section.appendChild(resetPlayerBtn);
         }
-
-        if (this.message) {
-            const msg = document.createElement('span');
-            msg.className = 'maze-room-message';
-            msg.textContent = this.message;
-            section.appendChild(msg);
-        }
-
+        // The message is on the status line (_renderStatusLine).
         return section;
     }
 
@@ -3443,18 +3552,7 @@ export class MazeRoomUI {
         const line = document.createElement('div');
         line.textContent = parts.join(' · ');
         section.appendChild(line);
-
-        const currentInv = this._currentInventory();
-        if (this.state && currentInv.size > 0) {
-            const inv = document.createElement('div');
-            inv.className = 'maze-room-inventory';
-            const itemNames = [...currentInv.keys()].map((id) => {
-                const item = (this.world?.itemLib ?? DEFAULT_ITEMS)[id];
-                return item?.name ?? id;
-            });
-            inv.textContent = `inventory: ${itemNames.join(', ')}`;
-            section.appendChild(inv);
-        }
+        // The inventory is on the status line (_renderInventory).
         return section;
     }
 
@@ -3580,14 +3678,11 @@ export class MazeRoomUI {
         const section = document.createElement('div');
         section.className = 'maze-room-canvas-wrap';
 
-        // Display toggles row — small controls above the canvas that
-        // change rendering without re-running generation.
-        section.appendChild(this._renderViewToggles());
-
+        // The view row (_renderViewToggles) sits UNDER the map, in _renderNow.
         if (!this.world) {
             const hint = document.createElement('div');
             hint.className = 'maze-room-hint';
-            hint.textContent = 'Click Generate to build a maze. Use arrow keys or WASD to play.';
+            hint.textContent = 'Load a world, or open Generator below and press Generate. Use arrow keys or WASD to play.';
             section.appendChild(hint);
             return section;
         }
@@ -3924,39 +4019,7 @@ export class MazeRoomUI {
         fogLabel.appendChild(document.createTextNode(' Fog of war'));
         row.appendChild(fogLabel);
 
-        const editLabel = document.createElement('label');
-        editLabel.className = 'maze-room-view-toggle';
-        const editInput = document.createElement('input');
-        editInput.type = 'checkbox';
-        editInput.checked = this.editMode;
-        editInput.addEventListener('change', () => {
-            this.editMode = editInput.checked;
-            this._saveViewSettings();
-            if (this.editMode && this.world) {
-                // Auto-run the verifier on entering edit mode so the
-                // initial state is visible without requiring an edit.
-                this._runVerifier();
-            }
-            this.render();
-        });
-        editLabel.appendChild(editInput);
-        editLabel.appendChild(document.createTextNode(' Edit mode'));
-        row.appendChild(editLabel);
-
-        // Direct Explore button — sidesteps the loops queue and the
-        // substrate-handled-completion protocol so the explore mechanic
-        // itself can be tested in isolation. Clicking kicks off the
-        // same _resolveExploreTarget + walkToTile chain the queue would
-        // drive, but completion just clears the local flag instead of
-        // publishing loops:substrateActionCompleted. Disabled when no
-        // world is loaded or when an explore is already running.
-        const exploreBtn = document.createElement('button');
-        exploreBtn.className = 'maze-room-explore-btn';
-        exploreBtn.type = 'button';
-        exploreBtn.textContent = 'Explore';
-        exploreBtn.disabled = !this.world || !!this._directExploreActive || !!this._loopsDrivenAction;
-        exploreBtn.addEventListener('click', () => this._onExploreButtonClick());
-        row.appendChild(exploreBtn);
+        // Edit mode lives in "Edit this room", Explore in "Play this room".
 
         // ⛓ SEEDLING ART — shown only for a Seedling-atlas world; every other
         // world's row is unchanged.
@@ -5334,12 +5397,15 @@ export class MazeRoomUI {
                 this.fogEnabled = !!parsed?.fogEnabled;
                 this.editMode = !!parsed?.editMode;
                 if (typeof parsed?.seedlingArt === 'boolean') this.seedlingArtEnabled = parsed.seedlingArt;
-                if (typeof parsed?.genControlsVisible === 'boolean') {
-                    this.genControlsVisible = parsed.genControlsVisible;
-                }
-                if (Array.isArray(parsed?.collapsedSections)) {
-                    this.collapsedSections = new Set(parsed.collapsedSections);
-                }
+                // A stored genControlsVisible (the retired toggle) is ignored
+                // and dropped by the next save. Stored section ids this panel
+                // no longer has (the old 'parameters', 'playback', 'editor')
+                // are dropped: those sections start at their defaults.
+                const known = (ids) => (Array.isArray(ids) ? ids : [])
+                    .filter((id) => Object.hasOwn(MAZE_SECTION_DEFAULT_OPEN, id));
+                this.collapsedSections = new Set(known(parsed?.collapsedSections));
+                this.expandedSections = new Set(known(parsed?.expandedSections)
+                    .filter((id) => !this.collapsedSections.has(id)));
             }
         } catch (e) {
             // ignore
@@ -5352,8 +5418,8 @@ export class MazeRoomUI {
                 fogEnabled: this.fogEnabled,
                 editMode: this.editMode,
                 seedlingArt: this.seedlingArtEnabled,
-                genControlsVisible: this.genControlsVisible,
                 collapsedSections: Array.from(this.collapsedSections),
+                expandedSections: Array.from(this.expandedSections),
             }));
         } catch (e) {
             // ignore

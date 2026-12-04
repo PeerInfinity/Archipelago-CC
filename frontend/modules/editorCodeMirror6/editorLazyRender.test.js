@@ -4,7 +4,8 @@
  * document even while the panel sat in a hidden tab — ~3 s a load for a world that carries its own level set (~6 MB
  * of text). Now:
  *   · editorDataService holds the loaded rules as a value (a snapshot) and makes the text only when it is READ — the
- *     same text the eager path made (stringifyRulesJson of the rules as loaded), at most once per value;
+ *     same text the eager path made (the lab writer's text, stringifyLabRulesJson, of the rules as loaded), at most
+ *     once per value;
  *   · the CodeMirror panel renders only while shown; a change while hidden is a note, rendered once on show; Apply and
  *     the legacy getContent flush first, so a stale document is never applied or written back.
  * Mutants: an eager stringify on load → "a load makes no text" reds; the panel renders while hidden → "hidden: no
@@ -60,7 +61,14 @@ vi.mock('../shared/rulesJsonBuilder.js', async (importOriginal) => {
 });
 
 const { EDITOR_EVENTS } = await import('../editorCore/editorEvents.js');
-const { stringifyRulesJson: realStringify } = await vi.importActual('../shared/rulesJsonBuilder.js');
+// ⛓ lab-rules-tile-rows-compact (lab-14 + js-31 re-pointed this expectation): the service's text is the LAB writer's,
+// `stringifyLabRulesJson` (RULES carries a level_set_document whose `[[1, 2, 3]]` it writes on one line). It calls the
+// (counted) shared writer once, so the expectation's own call is taken back out of the count.
+const { stringifyLabRulesJson } = await import('../procgenCore/labRulesText.js');
+const realStringify = (rules) => {
+    const calls = H.stringifyCalls;
+    try { return stringifyLabRulesJson(rules); } finally { H.stringifyCalls = calls; }
+};
 const { createShownRenderGate } = await import('./shownRenderGate.js');
 
 /** A permissive stand-in for a DOM element: what the panel's controls touch, nothing more. */
@@ -103,7 +111,7 @@ describe('editorDataService — the loaded rules\' text is made only when read',
         expect(svc.isTextPending('rules')).toBe(true);
         expect(svc.getContentSources().rules.loaded).toBe(true);
     });
-    it('reading makes it ONCE, and it is the text the eager path made (stringifyRulesJson of the rules)', () => {
+    it('reading makes it ONCE, and it is the text the eager path made (the lab writer\'s text of the rules)', () => {
         const rules = RULES();
         load(rules);
         const a = svc.getContent().text;

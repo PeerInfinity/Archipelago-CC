@@ -6,7 +6,7 @@ This guide provides a collection of useful tips, advanced interactions, and answ
 
 In the [Playback Bot](modules/playbackBot.md) panel, set **Check next** to **Any reachable location (timer)**. Its buttons then automate location checks, whether you are connected to an Archipelago server or playing offline with a loaded `rules.json` file.
 
-- **⏯ (Step):** Immediately finds one accessible, unchecked location and checks it for you. This is useful for quickly clearing out a known check without having to find it in the list.
+- **▶| (Step):** Immediately finds one accessible, unchecked location and checks it for you. This is useful for quickly clearing out a known check without having to find it in the list.
 
 - **▶ (Play):** Starts a timer that keeps checking accessible locations, with a random delay between checks. **⏹ (Stop)** halts it.
 

@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 122,
+        "fields": 123,
         "fieldsRead": 42,
-        "fieldsUnread": 77,
+        "fieldsUnread": 78,
         "statements": 32,
         "substrates": 11
     },
@@ -6351,6 +6351,7 @@ export const CAPABILITIES = frz({
         "restartWarp",
         "rulesJsonBlocks",
         "serializeWorld",
+        "settlePlayClock",
         "sidecarFields",
         "spiralContentConfigKey",
         "spiralItemCapacity",

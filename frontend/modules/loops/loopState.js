@@ -302,6 +302,9 @@ export class LoopState {
     // `playStats`. Neither is dropped by a region change before the capture
     // reads it (the departure's own wake persists the summary).
     this._gameClockCharged = null;
+    // A play-clock visit tail is being settled (_settlePlayClockTail): its own
+    // report and charge must not settle it again.
+    this._settlingPlayClock = false;
     this._lastPlayStats = null;
     // M5: the performed actions of a summary visit that carried an EXPLICIT
     // loop_costs price. Stored with the recording so Playback can re-price
@@ -486,6 +489,13 @@ export class LoopState {
       // queue whose next region differs — the bundled boot connects the
       // substrate iframes during the first rows (tasw-record-coarse-autoswitch).
       if (data?.resync) return;
+      // ⛓ PLAY CLOCK TAIL — a LIVE park on a play-clock region ends here: its last seconds are charged BEFORE the
+      // wake finalises a Record capture (its duration) and before the clear below drops the report. A Bot park
+      // settles in its own completion/stop (_completeBotExecutedAction, _stopBotExecutedAction).
+      const live = this.livePlayRegion();
+      if (live && live !== data?.newRegion && this._regionDrainsTime(live)) {
+        this._settlePlayClockTail(live, { live: true });
+      }
       this._handleManualWake_regionMove({
         targetRegion: data?.newRegion,
         oldRegion: data?.oldRegion,
@@ -661,6 +671,54 @@ export class LoopState {
       return due;
     }
     return this._playClockStopped(region) ? 0 : 1;
+  }
+
+  /**
+   * ⛓ PLAY CLOCK TAIL (loops-play-clock-tail-charge) — charge what a play-clock visit played since its last charge,
+   * at the moment its park ENDS. The drain ticks once a wall second and the page reports once a wall second, so when a
+   * visit ends up to a wall second of reported play is not charged yet, and up to a wall second more is not reported
+   * yet; at 4× that is up to 8 game seconds (measured on the generated-room Bot walk: 2 short at 1×, 1 at 2×, 0–4 at
+   * 4× depending on where the ticks fell). The region change then drops the report, so neither was ever charged.
+   *
+   * Here: the substrate's `settlePlayClock(region)` reads its clock for the visit still open (Seedling:
+   * `seedlingPlayClock.settleSeedlingPlayClock`), and the whole game seconds due are charged once, on the same
+   * counter as the ticks (`_takeDueDrainSeconds`), so a tick that already took them leaves nothing here and nothing is
+   * charged twice. Only for a substrate that offers `settlePlayClock` — one whose clock Loops polls instead of one
+   * that reports every game second and a stop (Noiz2sa: its stop report settles at once in `notePlayClock`).
+   *
+   * `live`: the park is hand-play, whose seconds are also the Record capture's duration (`_summaryDrainSeconds`).
+   * The charge does not run the depletion reset: the caller is mid-transition, and the next frame's
+   * `_maybeResetForOOM` takes a pool this emptied (as for a Bot completion's own charge).
+   */
+  _settlePlayClockTail(region, { live = false } = {}) {
+    if (this._settlingPlayClock || this._drainIntervalId === null) return;
+    const clock = this._playClock;
+    if (!region || clock?.region !== region || typeof clock.gameSeconds !== 'number') return;
+    const settle = this._playClockSettler(region);
+    if (!settle) return;
+    this._settlingPlayClock = true;
+    try {
+      try { settle(region); } catch { /* the last report stands */ }
+      if (this._playClock?.region !== region || typeof this._playClock.gameSeconds !== 'number') return;
+      const seconds = this._takeDueDrainSeconds(region);
+      if (seconds <= 0) return;
+      if (live) this._summaryDrainSeconds += seconds;
+      this._chargeLiveAction({ type: 'timeDrain', sourceRegion: region }, seconds);
+    } finally {
+      this._settlingPlayClock = false;
+    }
+  }
+
+  /** The region's substrate's `settlePlayClock(region)`, or null (it reports on its own; see above). */
+  _playClockSettler(region) {
+    const substrateId = this._lookupSubstrateId(region);
+    if (!substrateId) return null;
+    try {
+      const fn = substrateRegistry?.get?.(substrateId)?.settlePlayClock;
+      return typeof fn === 'function' ? fn : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Whether a region's substrate opted into play-clock reports (N3b). */
@@ -3160,8 +3218,19 @@ export class LoopState {
     this._botWalkFailedListener = null;
   }
 
+  /**
+   * ⛓ PLAY CLOCK TAIL — the Bot park is about to end (completed, stopped, failed, a reset teleport): charge its region
+   * the play it has not been charged yet (`_settlePlayClockTail`). Read off the park itself, not `botSolverRegion()`:
+   * a pause sets `isPaused` before it stops the walk, and the seconds the bot played before the pause are still owed.
+   */
+  _settleBotPlayClockTail() {
+    const region = this._botExecutedAction?.sourceRegion;
+    if (region && this._regionDrainsTime(region)) this._settlePlayClockTail(region);
+  }
+
   _stopBotExecutedAction() {
     this._dropBotWalkFailedListener();
+    this._settleBotPlayClockTail();
     const action = this._botExecutedAction;
     if (!action) return;
     this._botExecutedAction = null;
@@ -3289,6 +3358,7 @@ export class LoopState {
    */
   _completeBotExecutedAction({ viaRegionMove = false } = {}) {
     this._dropBotWalkFailedListener();
+    this._settleBotPlayClockTail();
     const action = this._botExecutedAction;
     this._botExecutedAction = null;
     if (!action || this.currentAction !== action) return;

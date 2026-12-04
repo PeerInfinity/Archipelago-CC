@@ -8,6 +8,7 @@
 import { registerTest } from '../testRegistry.js';
 import { startAppBotTestSpeed } from '../botTestSpeed.js';
 import { getActivePanel } from '../../playbackBot/index.js';
+import { restoringBotInstant } from '../botInstantRestore.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { _testOnly_getWarehouse } from '../../procgenPlayer/index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
@@ -193,7 +194,7 @@ registerTest({
     'Drives the bot at instant speed through procgen_maze AP_1 (the '
     + 'smallest tier) and asserts it reaches the "finished" status. '
     + 'Exercises the bot → substrate-controller dispatch chain.',
-  testFunction: playbackBotInstantPlaybackTest,
+  testFunction: restoringBotInstant(playbackBotInstantPlaybackTest),
   category: 'Playback Bot',
   enabled: false,
 });
@@ -251,7 +252,7 @@ registerTest({
   description:
     'Loads the Adventure preset (no procgen, no substrate) with loop mode off and drives the bot at instant speed: '
     + 'it checks locations and moves through exits itself, and every sphere-log location ends checked.',
-  testFunction: playbackBotDirectPlayAdventureTest,
+  testFunction: restoringBotInstant(playbackBotDirectPlayAdventureTest),
   category: 'Playback Bot',
   enabled: false,
 });
@@ -351,7 +352,7 @@ registerTest({
     'Adventure with discovery mode on (walk-to-reveal) and the bot\'s target source "discovery": it checks what it has '
     + 'found and takes exits it has not taken, never reading the sphere log, until nothing reachable is left; every '
     + 'location ends checked and every region found.',
-  testFunction: playbackBotDiscoveryAdventureTest,
+  testFunction: restoringBotInstant(playbackBotDiscoveryAdventureTest),
   category: 'Playback Bot',
   enabled: false,
 });
@@ -635,7 +636,7 @@ registerTest({
     + 'one-way ledges from the ledges pack in the scattered rooms), loop mode off, and drives the bot at instant speed '
     + 'through the maze rooms until every sphere-log location is checked, stepping onto at least one ledge on the way; '
     + 'the Maze Room panel loads the world\'s exists packs into its art stack.',
-  testFunction: playbackBotTileKindsDemoTest,
+  testFunction: restoringBotInstant(playbackBotTileKindsDemoTest),
   category: 'Playback Bot',
   enabled: false,
 });
@@ -728,7 +729,7 @@ registerTest({
     'Plays an Adventure seed to the end once per walk order — listed, cheapest reachable, cheapest in the sphere, and '
     + 'the opt-in grab / pocket-item / lookahead modifiers — and asserts each finishes with every location checked, cheapest '
     + 'reachable and the grab in fewer region transitions.',
-  testFunction: playbackBotWalkOrderTest,
+  testFunction: restoringBotInstant(playbackBotWalkOrderTest),
   category: 'Playback Bot',
   enabled: false,
 });

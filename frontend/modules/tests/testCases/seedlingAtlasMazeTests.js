@@ -48,6 +48,7 @@ import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getActivePanel as getBotPanel } from '../../playbackBot/index.js';
+import { restoringBotInstant } from '../botInstantRestore.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { nativeReachUnder } from '../../mazeRoom/tileSpike/deriveLevelWorldLogic.js';
 import { createState, sharedWorldOwnerAt, TURN_PREFIX, USE_PREFIX } from '../../mazeRoom/mazeRoomEngine.js';
@@ -612,14 +613,6 @@ async function generatedSphereWorld(testController) {
  *     identical to a timeout, so the run asserts no error status ever appeared
  *     as well as asserting completion.
  */
-/**
- * ⚖ Q1 (Robert 2026-12-03): the bot's maze rate for this row. `bot.instant()` makes only the FIRST leg instant; every
- * later leg walks at the bot's rate (the 4 Hz default, `playbackBotUI.js` DEFAULT_RATE_HZ), which was ~42 s of this
- * row. The 4 Hz pace stays covered by the playback-bot rows; this row's subject is the route, not the pace. The rate
- * is put back when the row ends.
- */
-const SPHERE_ROW_BOT_RATE_HZ = 60;
-
 /** The run's order, as a digest the W0 premise compares (slice test-audit-seedling-pace): legs, checks, statuses. */
 function sphereRunDigest(bot, gs, checked) {
     const regions = (gs?.getPath?.() ?? []).filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion);
@@ -630,15 +623,6 @@ function sphereRunDigest(bot, gs, checked) {
 }
 
 async function sphereWorldBotCompletion(testController) {
-    const rate = { bot: null, before: null };
-    try {
-        return await sphereWorldBotCompletionBody(testController, rate);
-    } finally {
-        if (rate.bot && rate.before != null) rate.bot.setRate(rate.before);
-    }
-}
-
-async function sphereWorldBotCompletionBody(testController, rate) {
     // The bot panel must be mounted BEFORE the rules load: procgenPlayer
     // publishes its synthetic initial user:regionMove on rulesLoaded, and a bot
     // that is not listening yet never learns its starting region.
@@ -681,9 +665,6 @@ async function sphereWorldBotCompletionBody(testController, rate) {
     const errorStatuses = () => (bot.getLog?.() ?? [])
         .filter((line) => typeof line === 'string' && line.startsWith('error:'));
 
-    Object.assign(rate, { bot, before: bot._rate });
-    bot.setRate(SPHERE_ROW_BOT_RATE_HZ);
-    testController.log(`bot rate = ${SPHERE_ROW_BOT_RATE_HZ} Hz for the legs after Instant's first (put back after)`);
     await bot.instant();
     const finished = await testController.pollForCondition(
         () => (bot.getStatus() || '').startsWith('finished'),
@@ -985,7 +966,7 @@ registerTest({
                + 'routing over generated and real-map regions, terminal "finished" status '
                + 'with the victory item held — and no unreachable-target error along the '
                + 'way, since a silent stall is indistinguishable from slow progress.',
-    testFunction: sphereWorldBotCompletion,
+    testFunction: restoringBotInstant(sphereWorldBotCompletion),
     category: 'Seedling atlas maze',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

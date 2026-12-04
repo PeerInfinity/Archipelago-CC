@@ -21,7 +21,12 @@ import {
     certifyInto, editBaseTag, openEditSession, projectSession, readRoomParam,
     frameOf, framesForActions,
     identityFields, labReadoutIdentity, labUrlFields,
+    DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, formatWallMaze, generateWallMaze, parseWallMaze,
+    wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
+import { generateMaze } from './mazeRoomEngine.js';
+import { serializeMazeWorld } from './mazeSerializer.js';
+import { BIOMES, DEFAULT_BIOME_ID } from './mazeRoomBiomeLibrary.js';
 import { deserializeMazeLevel, mazeOracle, startStateFor } from './procgenMaze.js';
 import { TILE_FLOOR, TILE_WALL, getTile, step } from './mazeRoomEngine.js';
 import { locationCheckEntry, moveEntry, waitEntry } from './mazeKeys.js';
@@ -2001,4 +2006,141 @@ describe('mazeLab — ONE identity field list, and every reader is a projection'
                 }
             }
         });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ `?wallmaze=` — THE PANEL'S WALL GENERATOR ON THE LAB (maze panel redesign S2)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * ⛔ The ANSWER beside every round trip is `mazeRoomEngine.generateMaze` called DIRECTLY with the panel's argument
+ * shape (`mazeRoomUI._runGeneration`'s), then `serializeMazeWorld` — never the panel's DOM and never the lab's own
+ * function, so a lab path that drifted from the panel's call goes red here.
+ */
+describe('mazeLab — ?wallmaze=, the panel\'s wall generator', () => {
+    const SIZE = { width: 16, height: 12 };
+    /** The panel's own call: `generateMaze` → `serializeMazeWorld`, nothing of the lab's. */
+    const panelRoom = (biome, seed, params = {}) => {
+        const { world, stats } = generateMaze({ ...SIZE, seed, biome: { id: biome }, params });
+        return { room: serializeMazeWorld(world), stats };
+    };
+    /** The lab, from the URL, the way the page boots it. */
+    const fromUrl = (search) => {
+        const p = readLabParams(search);
+        return generateWallMaze({
+            biome: p.wallMaze.biome, seed: p.seed, width: p.width, height: p.height, params: p.wallMaze.params,
+        });
+    };
+
+    it.each(Object.keys(BIOMES))('%s: a ?wallmaze= link opened twice is byte-equal, and it IS the panel\'s room',
+        (biome) => {
+            const search = `?wallmaze=${biome}&seed=3&width=${SIZE.width}&height=${SIZE.height}`;
+            const a = JSON.stringify(labPayload(fromUrl(search)));
+            const b = JSON.stringify(labPayload(fromUrl(search)));
+            expect(a).toBe(b);
+            const { room } = panelRoom(biome, 3);
+            const level = JSON.parse(a).level;
+            // the lab's level codec over the panel's room …
+            expect(level).toEqual(serializeMazeLevel(deserializeMazeLevel(room)));
+            // … and, independently of that codec, the panel's own fields.
+            expect(level.tiles).toEqual(room.tiles);
+            expect(level.entrance).toEqual(room.entrance);
+            expect(level.exits.map(({ x, y }) => ({ x, y }))).toEqual(room.exits.map(({ x, y }) => ({ x, y })));
+            expect(level.obstacles).toEqual(room.obstacles.map(({ x, y, id }) => ({ x, y, id })));
+            expect(level.items.map(({ x, y, id }) => ({ x, y, id })))
+                .toEqual(room.items.map(({ x, y, id }) => ({ x, y, id })));
+            expect(JSON.parse(a).wall_maze).toMatchObject({ biome, seed: 3, ...SIZE, params: {} });
+        });
+
+    it('opens in EDIT when the bar names no arm, keeps a named arm, and is null without the key', () => {
+        expect(readLabParams('?wallmaze=rooms').source).toBe(SOURCES.EDIT);
+        expect(readLabParams('?wallmaze=rooms&source=solve').source).toBe(SOURCES.SOLVE);
+        const plain = readLabParams('?seed=3');
+        expect(plain.wallMaze).toBeNull();
+        expect(plain.source).toBe(SOURCES.GENERATE);
+        expect(DEFAULT_WALL_MAZE_BIOME).toBe(DEFAULT_BIOME_ID);
+    });
+
+    it('refuses an unknown biome BY NAME, listing the table as it stands', () => {
+        let msg = '';
+        try { readLabParams('?wallmaze=spiral'); } catch (e) { msg = e.message; }
+        expect(msg).toContain('"spiral" is not a wall biome');
+        expect(msg).toContain(`[${Object.keys(BIOMES).join(', ')}]`);
+        expect(() => readLabParams('?wallmaze=spiral')).toThrow(MazeLabError);
+    });
+
+    it('refuses an unknown knob, a repeated one and an out-of-range value, each by name', () => {
+        expect(() => parseWallMaze('classic;speed=3'))
+            .toThrow(`[${WALL_MAZE_KNOBS.map((k) => k.key).join(', ')}]`);
+        const [k] = WALL_MAZE_KNOBS;
+        expect(() => parseWallMaze(`classic;${k.key}=5;${k.key}=6`)).toThrow(/twice/);
+        expect(() => parseWallMaze(`classic;${k.key}=${k.max + 1}`)).toThrow(/integer in/);
+        expect(() => parseWallMaze(`classic;${k.key}=x`)).toThrow(/integer in/);
+    });
+
+    it('refuses beside ?gen= and ?preset= — a link that names two rooms', () => {
+        expect(() => readLabParams('?wallmaze=classic&gen=x.json')).toThrow(/\?wallmaze= and \?gen=/);
+        expect(() => readLabParams('?wallmaze=classic&preset=p&region=r')).toThrow(/\?wallmaze= and \?preset=/);
+    });
+
+    /** ⛓ The knob pin: a measured seed and size, on the biome that reads the knobs (`classic` = `random_walls`). */
+    const KNOB_CASE = { biome: 'classic', seed: 1, ...SIZE };
+    it.each(WALL_MAZE_KNOBS.map((k) => [k.key, k]))('knob %s is read by generateMaze, and the URL carries it',
+        (key, knob) => {
+            const { biome, seed } = KNOB_CASE;
+            const dflt = panelRoom(biome, seed);
+            const set = panelRoom(biome, seed, { [key]: knob.min });
+            // the generator reads it (the declared list is not a list of dead keys) …
+            expect(set.stats.iterations).not.toBe(dflt.stats.iterations);
+            expect(set.room.tiles).not.toEqual(dflt.room.tiles);
+            // … and the lab reaches it from the bar, through the writer and back.
+            const st = generateWallMaze({ ...KNOB_CASE, params: { [key]: knob.min } });
+            const bar = writeLabParams('', { ...labUrlFields(st), wallMaze: wallMazeOfState(st) });
+            expect(new URLSearchParams(bar).get('wallmaze')).toBe(`${biome};${key}=${knob.min}`);
+            const again = fromUrl(`?${bar}`);
+            expect(JSON.stringify(labPayload(again))).toBe(JSON.stringify(labPayload(st)));
+            expect(labPayload(again).level.tiles).toEqual(set.room.tiles);
+            expect(again.wallMaze.stats).toEqual(set.stats);
+        });
+
+    it('the stats line is the GENERATOR\'s, in the panel\'s words, and the identity line carries it', () => {
+        const st = generateWallMaze({ biome: 'classic', seed: 3, ...SIZE });
+        const { stats } = panelRoom('classic', 3);
+        expect(st.wallMaze.stats).toEqual(stats);
+        const line = wallMazeStatsLine(st.wallMaze.stats);
+        expect(line).toBe(wallMazeStatsLine(stats));
+        expect(line).toContain(`iter ${stats.iterations}`);
+        expect(line).toContain(`accepted ${stats.accepted}`);
+        expect(line).toContain(`path ${stats.shortestPath}`);
+        expect(line.startsWith(`biome ${stats.biome}`)).toBe(true);
+        const id = describeState(st);
+        expect(id).toContain(`WALL MAZE ${formatWallMaze(st.wallMaze)}`);
+        expect(id).toContain(line);
+        expect(id).not.toMatch(/NOT a reproduction/);
+    });
+
+    it('a downloaded wall-maze payload LOADs back equal; an EDITED one loads without the recipe', () => {
+        const st = generateWallMaze({ biome: 'rooms', seed: 5, ...SIZE });
+        const saved = JSON.parse(JSON.stringify(labPayload(st)));
+        const back = loadPayload(saved);
+        expect(JSON.stringify(labPayload(back))).toBe(JSON.stringify(saved));
+        expect(wallMazeOfState(back)).not.toBeNull();
+        const edited = { ...saved, edits: [{ n: 1, op: { type: 'setTile' }, description: 'x' }] };
+        expect(wallMazeOfState(loadPayload(edited))).toBeNull();
+        expect(labPayload(loadPayload(edited)).wall_maze).toBeUndefined();
+    });
+
+    it('is UNCERTIFIED until SOLVE, and the panel\'s room SOLVES', () => {
+        const st = generateWallMaze({ biome: 'winding', seed: 2, ...SIZE });
+        expect(st.certified).toBeNull();
+        expect(solveState(st).verdict).toBe('SOLVED');
+    });
+
+    it('a ladder state carries no recipe: no wall_maze in the payload, no wallmaze in the bar', () => {
+        const st = generateStep({ seed: 3, step: 2, width: 11, height: 11 });
+        expect(wallMazeOfState(st)).toBeNull();
+        expect('wall_maze' in labPayload(st)).toBe(false);
+        const bar = writeLabParams('?wallmaze=classic&seed=3', { ...labUrlFields(st) });
+        expect(new URLSearchParams(bar).has('wallmaze')).toBe(false);
+        expect(writeLabParams('?seed=3', { ...labUrlFields(st) })).not.toContain('wallmaze');
+    });
 });

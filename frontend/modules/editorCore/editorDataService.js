@@ -10,10 +10,10 @@ import { getModuleEventBus } from './index.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { EDITOR_EVENTS } from './editorEvents.js';
 import { defaultContentSources } from './editorConfig.js';
-// stringifyRulesJson collapses procgen sidecars' `tiles` arrays onto
-// a single line. No-op for non-procgen rules.json, so safe to use
-// anywhere a rules.json blob is rendered.
-import { stringifyRulesJson } from '../shared/rulesJsonBuilder.js';
+// stringifyLabRulesJson is stringifyRulesJson (procgen sidecars' `tiles` arrays on
+// a single line) with a carried level set's and atlas's arrays on one line too.
+// Byte-equal to stringifyRulesJson for any rules.json without those documents.
+import { stringifyLabRulesJson } from '../procgenCore/labRulesText.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -295,7 +295,7 @@ class EditorDataService {
   }
 
   /**
-   * The rules source holds `rules` as a VALUE; its text (stringifyRulesJson, the same text as before) is made when
+   * The rules source holds `rules` as a VALUE; its text (stringifyLabRulesJson, the text the lab writes) is made when
    * read. ⛔ The value is a SNAPSHOT taken now (structuredClone — what stringifyRulesJson itself starts with), so the
    * text is the rules AS LOADED, exactly as the eager stringify made it at event time: the same object reaches every
    * rawJsonDataLoaded subscriber, and none of them is held to leave it alone. A value that cannot be cloned could not
@@ -314,7 +314,7 @@ class EditorDataService {
     }
     this._lazyText.rules = () => {
       try {
-        return stringifyRulesJson(snapshot);
+        return stringifyLabRulesJson(snapshot);
       } catch (e) {
         log('error', 'Error stringifying rules JSON:', e);
         return 'Error: Could not display rules JSON.';

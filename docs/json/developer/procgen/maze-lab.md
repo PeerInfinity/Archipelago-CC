@@ -69,6 +69,12 @@ The Seedling editor builds these links for the room it holds (*The maze lab link
 
 All 126 converted rooms link (116 in `seedling_playthrough_maze`, 10 in `seedling_atlas_maze`), and every level they name is a level of the Seedling map (`mazeSeedlingLink.test.js`; `check-maze-lab` CLAIM 26).
 
+### The wall maze
+
+The Generate panel's **WALL MAZE** line, and `?wallmaze=`, run the maze panel's own wall generator: `mazeRoomEngine.generateMaze` with the panel's arguments (biome, seed, width, height, and the two `random_walls` budgets `maxIterations` and `stallLimit`, listed once in `mazeLab.WALL_MAZE_KNOBS`; an empty box is the generator's default). The room is the one the panel's Generate builds, with its gate, key and corner entrance and exit. It arrives through `loadPayload` and opens in EDIT, UNCERTIFIED until SOLVE. The identity line carries the panel's stats line, and the save box carries a `wall_maze` block (the recipe and the stats) that LOAD keeps; a payload with edits loads without it.
+
+**`?wallmaze=` is not `?skeleton=`.** Both take the same biome ids, but `?skeleton=` is the room the constructive ladder starts from (`carveSkeleton`: the goal is drawn from the room stream, with no gate and no budgets, and the ladder builds on it), while `?wallmaze=` is the panel's whole generator and no ladder runs. The same seed and id give two different rooms. There is no `?gen=` for a wall maze: the URL is its reproduction (`mazeLab.test.js`; `check-maze-lab` CLAIM 27).
+
 ### The link wires
 
 In the `edit` mode (and on a room opened in the set mode) the editor overlay draws the room's token wires: an arrow from each presser to each responder of the same token. `mazeRoom/mazeLinks.js` reads them from the room, using the token fields and nothing else:
@@ -157,6 +163,7 @@ What the maze-specific parameters are for:
 | `?library=` / `?world=` | Open a region library or a world bundle in the set mode. |
 | `?room=<n>` | Open room *n* of the held library (navigation, not a load); copied forward so a reload re-opens it. |
 | `?preset=<id>&region=<name>` | Open one room of a committed preset (see *Opening a preset room* above). Both or neither, and never with `?gen=`. Kept on the bar while that room is on screen, so a reload re-opens it; deleted once a press or a LOAD replaces it. |
+| `?wallmaze=<biome>[;maxIterations=N][;stallLimit=N]` | Open the maze panel's wall maze (see *The wall maze* below), with `?seed=`/`?width=`/`?height=`. Never with `?gen=` or `?preset=`. Kept on the bar while that room is on screen; deleted once a press or a LOAD replaces it. `?wallmaze=rooms&seed=3&width=16&height=12` |
 
 ## `drawWorld`'s `view` contract
 
@@ -318,7 +325,7 @@ node scripts/procgen/check-maze-lab.mjs
 node scripts/procgen/check-maze-lab.mjs --host=http://localhost:8000
 ```
 
-It starts its own static server (`serveRepoRoot`) unless `--host=` is given, and never skips. It checks that the import graph has no `node:` or bare specifiers, the page loads without console errors, the browser reproduces node's level and trace byte for byte, STEP and restriction reach the loop, a click edit shows UNCERTIFIED, SOLVE re-certifies while a sealed entrance is REFUSED with the oracle's text, the payload round-trips, and the URL is a fixed point whose values match numbers the check states itself. It also drives the manual and set modes.
+It starts its own static server (`serveRepoRoot`) unless `--host=` is given, and never skips. It checks that the import graph has no `node:` or bare specifiers, the page loads without console errors, the browser reproduces node's level and trace byte for byte, STEP and restriction reach the loop, a click edit shows UNCERTIFIED, SOLVE re-certifies while a sealed entrance is REFUSED with the oracle's text, the payload round-trips, and the URL is a fixed point whose values match numbers the check states itself. It also drives the manual and set modes, and checks that `?wallmaze=` and the WALL MAZE press build the room `generateMaze` builds in node (CLAIM 27).
 
 ## Related documentation
 

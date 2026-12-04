@@ -695,6 +695,8 @@ describe('who takes the box', () => {
             'probe-seedling-apchest.mjs',
             // fidelity WANDTRAPBODIES: a wand shot at a darktrap or a placed grenade, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-wandtrapbodies.mjs',
+            // fidelity WANDENEMYBODIES: a wand shot at the six Enemy classes, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandenemybodies.mjs',
             // tile-l80-armed-start: L80's LavaTrap armed on a fresh start at (4,8), on the game (import door: `isEntryPoint` → main())
             'probe-seedling-l80-armed-start.mjs'];
         const isGuarded = (f) => {
