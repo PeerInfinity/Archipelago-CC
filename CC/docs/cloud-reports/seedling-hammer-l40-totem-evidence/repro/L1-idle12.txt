@@ -1,0 +1,5 @@
+IDLE 12 hits [] deaths 0 at 40 488 904
+{"tag":"L1-idle12","budget":2560,"ok":false,"work":2561,"answer":"a93b7a5170f3","ticks":null,"modelHits":null,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"work":951},{"pass":"full","ok":false,"kind":"refusal","ticks":null,"work":1610,"deadline":"crusher-fork","limit":"budget"}],"ms":41510,"points":5044}
+SITES {"segment":2,"goal":2,"walk":128,"verb":6,"block-route":194,"stance-hypothesis":2,"heartbeat":1017,"preview":1432,"crusher-fork":1112,"climb":2,"rung":12,"done":2,"sword-dash":1133}
+MSG solverBot(wasm-location-40) apitem (64,144) contact -> hold stance (buttonroom@160,128): the combat ladder is EXHAUSTED. The corridor passes through danger at (262.0,184.3) — spinner:spinner@192,160 (a live Spinner's HAMMER at (262.9,194.2) at horizon 37 — the exact 13 px `collideLine` at Game.time 83507 (phase 32/45, angle 256.0°)) — and every rung of ⚖ §11.8a's order refused:
+  avoid: the danger-forbidden corridor STILL probes dangerous at (262.0,184.3) — spinner:spinner@192,160 (a live Spinner's HAMMER at (262.9,194.2) at horizon 37 — the exact 13 px `collideLine` at Game.time 83507 (phase 

@@ -1,0 +1,5 @@
+IDLE 200 hits [] deaths 0 at 40 488 904
+{"tag":"L1-idle200","budget":2560,"ok":false,"work":72,"answer":"b23922c6136e","ticks":null,"modelHits":null,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"work":36},{"pass":"full","ok":false,"kind":"refusal","ticks":null,"work":36}],"ms":3977,"points":237}
+SITES {"segment":2,"goal":2,"walk":64,"verb":4,"heartbeat":131,"preview":4,"climb":2,"rung":14,"crusher-fork":12,"done":2}
+MSG solverBot(wasm-location-40) apitem (64,144) contact -> break stance (breakablerock@160,144): the combat ladder is EXHAUSTED. The corridor passes through danger at (471.6,441.1) — enemy:iceturret@472,400 (a live ice turret, priced at the hull of its rest two-cycle (487.5,424 / 488,423.5) — `input()` snaps it before `hitPlayer` in the same update, so its ctor box (488,416) is never a contact (the run's turret has not been on screen yet; `turretSnapPricing`)) — and every rung of ⚖ §11.8a's order refused:
+  avoid: no admissible corridor with the danger map's 17 volume(s) forbidden — no walkable ti

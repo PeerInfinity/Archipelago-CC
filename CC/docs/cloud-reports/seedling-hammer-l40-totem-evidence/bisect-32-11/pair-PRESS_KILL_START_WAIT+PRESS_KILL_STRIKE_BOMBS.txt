@@ -1,0 +1,4 @@
+{"tag":null,"budget":2560,"ok":false,"work":720,"answer":"78d8e2820f75","ticks":null,"modelHits":null,"passes":[{"pass":"full","ok":false,"kind":"refusal","ticks":null,"work":720}],"ms":18809,"points":2107}
+SITES {"segment":1,"goal":1,"walk":45,"stance-hypothesis":1,"block-route":3,"verb":3,"crusher-fork":149,"preview":1021,"climb":3,"rung":18,"time":14,"heartbeat":334,"hammer-fight":38,"search":2,"sword-dash":211,"kill-chaser":262,"done":1}
+ASW {"asked":0,"deferred":0,"tries":[],"fallbacks":0}
+MSG solverBot(wasm-continue-location-40) apitem (64,144) contact: the combat ladder is EXHAUSTED. The corridor passes through danger at (182.6,135.5) — bomb:bombpusher@112,128#14 (a Bomb's Explosion at (169,135), r 15 (`Explosion.as:52-56`: the square, then the origin-to-origin disc), the bomb aimed and

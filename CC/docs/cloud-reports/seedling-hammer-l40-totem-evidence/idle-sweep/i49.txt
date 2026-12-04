@@ -1,0 +1,4 @@
+IDLE 49 hits [] deaths 0 at 40 488 904
+{"tag":"idle49","budget":0,"ok":false,"answer":"d74975156d39","ticks":null,"modelHits":null,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null}],"ms":19665,"points":1437}
+SITES {"segment":1,"goal":1,"walk":78,"verb":3,"block-route":97,"stance-hypothesis":1,"heartbeat":303,"preview":147,"crusher-fork":797,"climb":1,"rung":7,"done":1}
+MSG solverBot(wasm-location-40) apitem (64,144) contact -> break stance (breakablerock@160,144): the combat ladder is EXHAUSTED. The corridor passes through danger at (328.9,88.6) — spinner:spinner@192,12

@@ -1,0 +1,1 @@
+Re-measure-14's requests were gunzipped from Archipelago-CC-history @7d98b1d CC/docs/cloud-reports/seedling-whole-game-wasm-remeasure-14-evidence/requests/ into a scratch req/ dir; the tools name that dir by its scratch path. Measurement only, nothing here is imported by code.

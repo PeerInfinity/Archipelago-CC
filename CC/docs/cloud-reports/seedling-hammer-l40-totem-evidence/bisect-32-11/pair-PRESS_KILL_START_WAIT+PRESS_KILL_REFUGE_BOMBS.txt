@@ -1,0 +1,4 @@
+{"tag":null,"budget":2560,"ok":false,"work":125,"answer":"68970bcd9431","ticks":null,"modelHits":null,"passes":[{"pass":"full","ok":false,"kind":"refusal","ticks":null,"work":125}],"ms":12286,"points":923}
+SITES {"segment":1,"goal":1,"walk":33,"stance-hypothesis":1,"block-route":3,"verb":3,"crusher-fork":90,"preview":612,"climb":2,"rung":10,"time":1,"heartbeat":165,"done":1}
+ASW {"asked":0,"deferred":0,"tries":[],"fallbacks":0}
+MSG solverBot(wasm-continue-location-40) apitem (64,144) contact -> hold stance (wandlock@176,208) -> break stance (breakablerock@176,128) -> kill (spinner@192,160) by press: the player died at t2058 (bomb bombpusher@112,128#17) while pressing spinner@192,160, after 0 landing(s) — a death reboots the ro
