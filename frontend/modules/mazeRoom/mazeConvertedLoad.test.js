@@ -72,7 +72,8 @@ describe('maze converted load: which object is the level', () => {
         // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions): 314/116/198 -> 313/116/197.
         // ⛓ rules-ap-chest-solid: the AP chest is a one-sided Solid — L11 and L38 split in two, L25 gains its chest sub-region, L63 loses its chest one-tile sub-region ([306, 116, 190] -> [307, 116, 191])
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313/116/197 -> 314/116/198, the same chest delta (+1) on main's counts.
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([314, 116, 198]);
+        // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 314/116/198 -> 313/116/197 (L61 +2, L71 +1, L75 -4: -1 room-less region).
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([313, 116, 197]);
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');
@@ -193,9 +194,11 @@ describe('maze converted load: a payload without engine fields takes no new path
     it('the preset room fields the new path adopts (counts of rooms carrying each)', () => {
         const count = (f) => ROOMS.filter(([, s]) => s.playable_payload[f] !== undefined).length;
         // entry_gates 39 at fe98f37f22 → 41: train 102's no-hit (rules-7) gave L22/L25 their new entry gates.
+        // ⛓ rules-axe-arc-build: 41 → 43, the SpinningAxe spin-direction gates give L61 and L71 entry gates (their door pockets).
+        //   ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 48 -> 50 on main's count.
         expect(Object.fromEntries(ENGINE_ENTITY_FIELDS.map((f) => [f, count(f)])))
             // ⛓ rules-ap-chest-solid: + 7 rooms whose AP chest is a one-sided entry gate (41 -> 48)
-            .toEqual({ block_lib: 3, traps: 5, entry_gates: 48, block_sinks: 8, pulls: 4, pulsers: 0 });
+            .toEqual({ block_lib: 3, traps: 5, entry_gates: 50, block_sinks: 8, pulls: 4, pulsers: 0 });
     });
 });
 

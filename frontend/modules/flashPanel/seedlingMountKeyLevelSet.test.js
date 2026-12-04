@@ -41,13 +41,15 @@ const sha16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 //   their presets (the pixel pull disc + the hybrid passes re-record L77/L78/L80/L108; atlas id 176214bd -> 9a1b10db).
 // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): the same three rows move again (atlas id 9a1b10db ->
 //   41ff82ac), measured with this module's own `seedlingMountKey`; the other five hold.
+// ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): the same
+//   three rows move again (atlas id 41ff82ac -> 71fd35e4), measured with this module's own `seedlingMountKey`; the other five hold.
 const BASE = [
     ['frontend/presets/seedling_atlas/AP_1/AP_1_rules.json', 'd287026777994457', 'seedlingJsSave_88147be40519edef'],
     ['frontend/presets/seedling_atlas_host/AP_1/AP_1_rules.json', '112958cc5d97e6bc', 'seedlingJsSave_2082008aff958c93'],
     ['frontend/presets/seedling_atlas_location/AP_1/AP_1_rules.json', '20c0032352167969', 'seedlingJsSave_0f911d1fe45d1540'],
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '810c26432bdf4049', 'seedlingJsSave_7f751053156959a6'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '4efd5e9907963780', 'seedlingJsSave_d9917ab0098be86d'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'ed657cd12d15af59', 'seedlingJsSave_ee6d1f326448c3bb'],
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '4a3e4d62430fdc39', 'seedlingJsSave_ede3e2c9a7c8ab6c'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '90ed9382ea9b38f3', 'seedlingJsSave_3cef5626cb13a287'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'bdf4a724df955e50', 'seedlingJsSave_e4b2f1a8df3e231d'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

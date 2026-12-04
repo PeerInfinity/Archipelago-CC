@@ -142,7 +142,9 @@ describe('the sixth fact — `atlas`, decided by (iii)\'s own count', () => {
         // ⛓ rules-ap-chest-solid: 306 -> 307 — the AP chest is a one-sided Solid: L11 and L38 split in two (+2), L25 gains its
         //   chest sub-region r7c6 (+1), L63's r5c14 and L80's r8c1 (the chests' own one-tile sub-regions) go (-2).
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313 -> 314, the same chest delta (+1) on main's count.
-        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(314);
+        // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 314 -> 313 — L61 +2 (r5c10, r6c12), L71 +1
+        //   (r6c16), L75 -4 (its in-arc r8c4 / r8c6 / r10c4 / r10c6 dissolve).
+        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(313);
         expect(atlasRoomRegions(rulesOf('seedling'))).toHaveLength(0);
         expect(atlasRoomRegions(rulesOf('seedling_generated_room'))).toHaveLength(0);
     });

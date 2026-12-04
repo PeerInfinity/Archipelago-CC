@@ -92,6 +92,10 @@ const { lethalTerrainUnder, arrivalIsLethal } = await imp('frontend/modules/seed
 const { patchedMapDocument, SEEDLING_SET_PATCHES } = await imp('frontend/modules/seedlingDemo/seedlingSetPatches.js');
 const { arrivalSolidCensus, gameLandings } = await imp('frontend/modules/seedlingDemo/fidelityArrival.js');
 const { levelSourceFromAtlas } = await imp('frontend/modules/seedlingDemo/atlasSource.js');
+// ⛓⛓ rules-axe-arc-build: the SpinningAxe spin-direction gates and the engine their certificate walks on.
+const AXE = await import('./seedlingAxeArcGates.js');
+const { createRunForStaging } = await imp('frontend/modules/seedlingDemo/tapeRunner.js');
+const { bootStaging } = await imp('frontend/modules/seedlingDemo/procgenOracle.js');
 const {
     deriveObstacleEvents, obstacleEventNames, deriveLockEvents, deriveButtonEvents, crossRoomButtonsOf, inRoomLatchButtonsOf, persistenceEffect, obstacleEventName, parseSolidId,
     deriveTalkEvents, crossRoomPrerequisitesOf,
@@ -617,7 +621,36 @@ const gridFor = (level, options = {}) => {
     if (gate === null) return base;
     return { ...base, cells: base.cells.map((c) => (c.kind === 'gated' && gateKeyOf(c) === gate ? { ...c, kind: 'open', conditions: [] } : c)) };
 };
-const baseGridFor = (level, { directionalLocks = DIRECTIONAL_LOCKS, arrivals = true, encounter = true, guards = true } = {}) => {
+/**
+ * ⛓⛓ rules-axe-arc-build — THE SPINNING AXE'S SPIN DIRECTION (⚖ Robert 2026-11-28: the axe "is intended to block travel in
+ * that direction"; "Dash counts"; `seedlingAxeArcGates.js` holds the rule, its terms and its citations). Per level, the
+ * census runs IN-PROCESS on the grid K and T finished (`baseGridForUnaxed`'s default call): the sweep zone, the transits,
+ * the per-direction corridor closure, each corridor certified by the doorstep-stall walk on `levelRun` with the axe billed.
+ * A direction blocked at walk speed whose reverse passes is GATED through `v.enter[d]` on its corridor steps, costing never
+ * (`null`) or, when the sword's dash chain has a hitless member, the sword. Both-blocked transits are reported, not gated.
+ * Stamped on every grid variant (the census's own zone excludes nothing a variant changes: it reads passability with
+ * keys and events permissive). Memoized per level; deterministic (fixed staging, the engine's own stepping).
+ */
+export const playthroughAxeArcCensus = new Map();
+const axeArcMemo = new Map();
+const AXE_ARC_PENDING = Symbol('pending');
+let axeArcCertify = null;
+function axeArcGatesFor(level) {
+    const memo = axeArcMemo.get(level.level);
+    if (memo === AXE_ARC_PENDING) throw new Error(`axe arc: L${level.level}'s census re-entered its own grid`);
+    if (memo) return memo;
+    if (AXE.axesOf(level).length === 0) { axeArcMemo.set(level.level, AXE_NONE); return AXE_NONE; }
+    axeArcMemo.set(level.level, AXE_ARC_PENDING);
+    axeArcCertify ??= AXE.walkCertificate({ createRunForStaging, bootStaging, levelSource: levelSourceFromAtlas(MAP) });
+    const rows = AXE.axeArcCensus({ level, grid: baseGridForUnaxed(level), certify: axeArcCertify });
+    const out = AXE.axeArcGatesOf(rows);
+    playthroughAxeArcCensus.set(level.level, { rows, ...out });
+    axeArcMemo.set(level.level, out);
+    return out;
+}
+const AXE_NONE = Object.freeze({ gates: [], reported: [] });
+const baseGridFor = (level, options) => AXE.stampAxeArcGates(baseGridForUnaxed(level, options), axeArcGatesFor(level).gates);
+const baseGridForUnaxed = (level, { directionalLocks = DIRECTIONAL_LOCKS, arrivals = true, encounter = true, guards = true } = {}) => {
     const grid = rawBaseGridFor(level, { directionalLocks, arrivals });
     const stamped = encounter ? stampEncounterLocks(level, grid) : grid;
     // ⛓⛓ rules-lavatrap-neck: RULE T's gates price the PLAYER's walk. They are left off (`guards: false`) where a census
