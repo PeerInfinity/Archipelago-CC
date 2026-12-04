@@ -1,0 +1,3587 @@
+{
+ "kOff": true,
+ "rows": {
+  "level_0:r11c19->r7c6": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Fire"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "L0 flag 1: breakablerock@288,176 cleared"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_0:r14c0->r7c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_0:r1c6->r2c13": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_0:r2c13->r4c16": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_0:r2c13->r7c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_0:r4c16->r7c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_0:r6c5->r7c6": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Fire"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "L0 flag 4: breakablerock@80,112 cleared"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_0:r7c6->r11c19": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_0:r7c6->r2c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_0:r7c6->r4c16": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_0:r7c6->r6c5": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_3:r0c4->r8c6": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_5:r1c1->r1c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_11:r0c2->r4c2": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_11__r4c2"
+     }
+    }
+   ]
+  },
+  "level_11:r4c2->r0c2": null,
+  "level_12:r0c19->r0c37": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Red Key"
+   }
+  },
+  "level_12:r0c19->r13c6": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_12__r13c6"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Yellow Key"
+     }
+    }
+   ]
+  },
+  "level_12:r0c19->r40c4": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_12__r40c4"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Green Key"
+     }
+    }
+   ]
+  },
+  "level_12:r0c19->r42c28": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_12:r0c19->r43c21": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Shield"
+   }
+  },
+  "level_12:r0c37->r0c19": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Red Key"
+     }
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_12__r0c19"
+     }
+    }
+   ]
+  },
+  "level_12:r0c37->r42c28": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Fire"
+   }
+  },
+  "level_12:r13c6->r0c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Yellow Key"
+   }
+  },
+  "level_12:r40c4->r0c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Green Key"
+   }
+  },
+  "level_12:r43c21->r0c19": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Shield"
+     }
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_12__r0c19"
+     }
+    }
+   ]
+  },
+  "level_15:r1c5->r1c9": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    }
+   ]
+  },
+  "level_15:r1c5->r6c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_15:r1c9->r1c5": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    },
+    {
+     "rule": "And",
+     "children": [
+      {
+       "rule": "Or",
+       "children": [
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Progressive Sword"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Ghost Spear"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Fire"
+         }
+        }
+       ]
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Swim"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_15:r1c9->r6c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_16:r1c1->r1c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "L16 flag 0: rope@32,16 cleared"
+   }
+  },
+  "level_16:r1c1->r3c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "L16 flag 0: rope@32,16 cleared"
+   }
+  },
+  "level_16:r1c1->r6c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "L16 flag 0: rope@32,16 cleared"
+   }
+  },
+  "level_16:r1c9->r3c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "L16 flag 0: rope@32,16 cleared"
+   }
+  },
+  "level_16:r1c9->r4c21": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_16:r1c9->r6c8": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "L16 flag 0: rope@32,16 cleared"
+     }
+    }
+   ]
+  },
+  "level_16:r3c7->r6c8": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "L16 flag 0: rope@32,16 cleared"
+     }
+    }
+   ]
+  },
+  "level_16:r6c8->r3c7": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Fire"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "L16 flag 0: rope@32,16 cleared"
+     }
+    }
+   ]
+  },
+  "level_18:r1c1->r7c10": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Shield",
+      "count": 2
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Wand"
+     }
+    }
+   ]
+  },
+  "level_18:r7c10->r1c1": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Shield",
+        "count": 2
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Wand"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_18__r1c1"
+     }
+    }
+   ]
+  },
+  "level_19:r1c1->r3c3": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_19__r3c3"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Red Key"
+     }
+    }
+   ]
+  },
+  "level_19:r1c5->r3c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Sword"
+   }
+  },
+  "level_19:r1c5->r5c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Sword"
+   }
+  },
+  "level_19:r3c3->r1c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Red Key"
+   }
+  },
+  "level_19:r3c3->r5c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Sword"
+   }
+  },
+  "level_20:r1c12->r1c4": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Shield"
+     }
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_20__r1c4"
+     }
+    }
+   ]
+  },
+  "level_20:r1c4->r1c12": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Shield"
+   }
+  },
+  "level_20:r1c4->r3c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "L20 flag 4: lock@32,80 cleared"
+   }
+  },
+  "level_22:r0c6->r8c0": null,
+  "level_22:r8c0->r0c6": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Shield"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Wand"
+     }
+    }
+   ]
+  },
+  "level_25:r2c7->r3c2": null,
+  "level_25:r2c7->r7c6": {
+   "rule": "CanReachRegion",
+   "args": {
+    "region_name": "level_25__r7c6"
+   }
+  },
+  "level_25:r3c2->r2c7": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Shield"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Wand"
+     }
+    }
+   ]
+  },
+  "level_25:r7c6->r2c7": null,
+  "level_26:r13c8->r2c4": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Shield",
+        "count": 2
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Wand"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_26__r2c4"
+     }
+    }
+   ]
+  },
+  "level_26:r2c4->r13c8": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Shield",
+      "count": 2
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Wand"
+     }
+    }
+   ]
+  },
+  "level_28:r11c4->r1c18": {
+   "rule": "Has",
+   "args": {
+    "item_name": "L28 flag 0: rope@160,64 cleared"
+   }
+  },
+  "level_29:r2c2->r5c0": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_29:r2c2->r9c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_29:r5c0->r9c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_30:r0c4->r2c10": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_30__r2c10"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Green Key"
+     }
+    }
+   ]
+  },
+  "level_30:r16c17->r17c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_30:r16c17->r2c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_30:r17c11->r2c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_30:r2c10->r0c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Green Key"
+   }
+  },
+  "level_30:r2c10->r8c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Green Key"
+   }
+  },
+  "level_30:r8c13->r2c10": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Green Key"
+     }
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_30__r2c10"
+     }
+    }
+   ]
+  },
+  "level_31:r24c10->r5c24": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Green Key"
+     }
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_31__r5c24"
+     }
+    }
+   ]
+  },
+  "level_31:r5c24->r24c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Green Key"
+   }
+  },
+  "level_37:r0c18->r12c6": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_37:r0c18->r5c33": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_37:r5c33->r9c36": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_38:r0c9->r8c9": {
+   "rule": "CanReachRegion",
+   "args": {
+    "region_name": "level_38__r8c9"
+   }
+  },
+  "level_38:r8c9->r0c9": null,
+  "level_39:r25c9->r2c11": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_39:r2c11->r0c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Fire"
+   }
+  },
+  "level_40:r0c53->r23c29": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_40__r23c29"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Purple Key"
+     }
+    }
+   ]
+  },
+  "level_40:r0c53->r4c4": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "L40 flag 1: wandlock@176,80 cleared"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "L40 flag 7: wandlock@208,128 cleared"
+     }
+    }
+   ]
+  },
+  "level_40:r23c29->r0c53": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Purple Key"
+   }
+  },
+  "level_40:r23c29->r26c13": null,
+  "level_40:r26c13->r23c29": {
+   "rule": "Has",
+   "args": {
+    "item_name": "L40 flag 12: wandlock@480,560 cleared"
+   }
+  },
+  "level_40:r26c13->r32c36": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_40:r26c13->r36c35": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_40:r26c13->r48c54": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_40:r32c36->r36c35": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_41:r4c15->r4c3": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_41:r4c15->r7c15": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_41:r7c15->r4c15": null,
+  "level_43:r13c7->r8c7": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Totem Shard",
+      "count": 5
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Wand"
+     }
+    }
+   ]
+  },
+  "level_43:r3c8->r8c7": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Wand"
+     }
+    },
+    {
+     "rule": "And",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Fire Wand Fusion"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Wand"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Fire"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_44:r0c4->r4c2": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_44:r0c4->r6c4": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_44:r4c2->r6c4": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_45:r0c7->r14c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_45:r0c7->r4c18": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_45:r0c7->r6c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_45:r4c18->r6c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r0c11->r1c26": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r0c11->r23c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r0c11->r24c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r0c11->r25c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r0c11->r6c24": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r1c26->r6c24": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r23c5->r24c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r23c5->r25c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_46:r24c8->r25c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r10c5->r13c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r10c5->r14c18": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r10c5->r14c22": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r10c5->r19c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r10c5->r1c21": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r10c5->r2c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r10c5->r7c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r10c5->r8c20": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r13c5->r14c18": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r13c5->r14c22": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r13c5->r19c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r13c5->r1c21": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r13c5->r2c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r13c5->r7c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r13c5->r8c20": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c18->r14c22": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c18->r19c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c18->r1c21": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c18->r2c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c18->r7c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c18->r8c20": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c22->r19c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c22->r1c21": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c22->r2c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c22->r7c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r14c22->r8c20": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r19c10->r1c21": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r19c10->r2c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r19c10->r7c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r19c10->r8c20": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r1c21->r2c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r1c21->r7c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r1c21->r8c20": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r2c9->r7c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r2c9->r8c20": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_47:r7c3->r8c20": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_48:r11c9->r2c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_48:r18c7->r2c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Fire"
+   }
+  },
+  "level_48:r2c10->r4c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Blue Key"
+   }
+  },
+  "level_48:r4c3->r2c10": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Blue Key"
+     }
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_48__r2c10"
+     }
+    }
+   ]
+  },
+  "level_48:r4c3->r7c0": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_51:r14c6->r2c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_51:r14c6->r3c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_51:r14c6->r3c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_51:r2c6->r3c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_51:r2c6->r3c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_51:r3c10->r3c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_52:r0c7->r2c2": null,
+  "level_52:r0c7->r5c10": null,
+  "level_52:r2c2->r0c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_52:r2c2->r5c10": null,
+  "level_52:r5c10->r0c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_52:r5c10->r2c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_53:r14c9->r9c10": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Shield",
+        "count": 2
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Wand"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_53__r9c10"
+     }
+    }
+   ]
+  },
+  "level_53:r2c2->r9c10": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    }
+   ]
+  },
+  "level_53:r9c10->r14c9": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Shield",
+      "count": 2
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Wand"
+     }
+    }
+   ]
+  },
+  "level_54:r10c5->r13c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r10c5->r16c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r10c5->r18c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r10c5->r18c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r10c5->r19c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r10c5->r1c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r10c5->r8c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r13c9->r16c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r13c9->r18c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r13c9->r18c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r13c9->r19c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r13c9->r1c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r13c9->r8c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r16c8->r18c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r16c8->r18c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r16c8->r19c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r16c8->r1c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r16c8->r8c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r18c15->r18c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r18c15->r19c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r18c15->r1c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r18c15->r27c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r18c15->r8c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r18c19->r10c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_54:r18c19->r13c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_54:r18c19->r16c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_54:r18c19->r19c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_54:r18c19->r1c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_54:r18c19->r27c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r18c19->r8c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_54:r19c13->r18c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r19c13->r1c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r19c13->r8c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r1c8->r18c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r1c8->r8c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_54:r8c11->r18c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c2->r1c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c2->r2c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c2->r2c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c2->r3c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c2->r4c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c4->r2c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c4->r2c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c4->r3c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r1c4->r4c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r2c1->r2c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r2c1->r3c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r2c1->r4c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r2c5->r3c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r2c5->r4c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r2c5->r6c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r3c3->r4c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r3c3->r6c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_58:r4c1->r6c5": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_60:r5c0->r5c9": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Shield",
+        "count": 2
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Wand"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_60:r5c9->r5c0": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Swim"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Shield",
+        "count": 2
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Wand"
+       }
+      }
+     ]
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_60__r5c0"
+     }
+    }
+   ]
+  },
+  "level_61:r0c7->r13c12": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Ghost Spear"
+   }
+  },
+  "level_61:r0c7->r5c10": null,
+  "level_61:r0c7->r6c12": null,
+  "level_61:r5c10->r0c7": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "And",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Sword Fusion"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_61:r5c10->r6c12": null,
+  "level_61:r6c12->r0c7": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "And",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Sword Fusion"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_61:r6c12->r5c10": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "And",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Sword Fusion"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_63:r0c1->r10c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Ghost Spear"
+   }
+  },
+  "level_63:r0c1->r6c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Ghost Spear"
+   }
+  },
+  "level_63:r6c15->r6c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_65:r0c8->r4c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Ghost Spear"
+   }
+  },
+  "level_66:r5c4->r9c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Ghost Spear"
+   }
+  },
+  "level_67:r3c2->r6c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Ghost Spear"
+   }
+  },
+  "level_68:r1c1->r3c1": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_68__r3c1"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Yellow Key"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Wand"
+       }
+      },
+      {
+       "rule": "And",
+       "children": [
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Fire Wand Fusion"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Wand"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Fire"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "level_68:r3c1->r1c1": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Yellow Key"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Wand"
+       }
+      },
+      {
+       "rule": "And",
+       "children": [
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Fire Wand Fusion"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Wand"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "Fire"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "level_71:r0c6->r14c12": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_71:r0c6->r16c19": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Shield",
+    "count": 2
+   }
+  },
+  "level_71:r0c6->r6c16": null,
+  "level_71:r11c7->r0c6": null,
+  "level_71:r11c7->r13c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Ghost Spear"
+   }
+  },
+  "level_71:r16c19->r0c6": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Shield",
+      "count": 2
+     }
+    },
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_71__r0c6"
+     }
+    }
+   ]
+  },
+  "level_71:r6c16->r0c6": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "And",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Sword Fusion"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_73:r0c4->r3c7": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_75:r0c4->r11c3": null,
+  "level_75:r11c3->r0c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_77:r12c6->r15c6": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_77:r12c6->r2c0": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_77:r15c6->r12c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_77:r15c6->r2c0": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_77:r2c0->r12c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r0c16->r0c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r0c16->r1c11": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r0c16->r3c1": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r0c16->r3c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r0c16->r5c6": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r0c16->r6c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r0c2->r1c11": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r0c2->r3c1": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r0c2->r3c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r0c2->r5c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r0c2->r6c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r1c11->r3c1": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r1c11->r3c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r1c11->r5c6": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r1c11->r6c9": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r3c1->r3c9": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r3c1->r5c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r3c1->r6c9": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r3c9->r5c6": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_78:r3c9->r6c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r5c6->r6c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r6c9->r3c9": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_78:r6c9->r5c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_79:r0c4->r8c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_80:r0c2->r6c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_80:r12c3->r8c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_80:r16c1->r12c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_80:r8c4->r6c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_87:r0c23->r1c3": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_87:r0c23->r7c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_87:r0c23->r7c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_87:r1c3->r7c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_87:r1c3->r7c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_87:r7c10->r7c13": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r11c12->r1c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_89:r11c12->r1c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_89:r11c12->r4c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r11c12->r6c16": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r11c12->r9c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c10->r11c12": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c10->r1c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c10->r4c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c10->r6c16": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c10->r9c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c15->r11c12": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c15->r4c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c15->r6c16": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r1c15->r9c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r4c4->r1c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_89:r4c4->r1c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_89:r4c4->r6c16": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r4c4->r9c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r6c16->r1c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_89:r6c16->r1c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_89:r6c16->r9c6": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_89:r9c6->r1c10": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_89:r9c6->r1c15": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_92:r1c7->r3c12": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_92:r1c7->r4c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_92:r1c7->r7c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_92:r3c12->r7c17": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_92:r4c2->r7c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_93:r10c7->r14c7": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Dark Suit"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_93:r10c7->r5c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_93:r5c7->r10c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_94:r2c16->r3c4": null,
+  "level_99:r2c4->r2c7": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "CanReachRegion",
+     "args": {
+      "region_name": "level_99__r2c7"
+     }
+    },
+    {
+     "rule": "Or",
+     "children": [
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Progressive Sword"
+       }
+      },
+      {
+       "rule": "Has",
+       "args": {
+        "item_name": "Ghost Spear"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "level_99:r2c7->r2c4": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_100:r2c3->r4c10": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_101:r0c6->r4c2": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire Wand Fusion"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Wand"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Fire"
+     }
+    }
+   ]
+  },
+  "level_101:r4c2->r4c9": {
+   "rule": "And",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Sword Fusion"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    }
+   ]
+  },
+  "level_108:r2c0->r5c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_108:r5c8->r8c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_108:r8c8->r11c8": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Dark Suit"
+   }
+  },
+  "level_112:r0c7->r2c2": {
+   "rule": "Or",
+   "children": [
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Progressive Sword"
+     }
+    },
+    {
+     "rule": "Has",
+     "args": {
+      "item_name": "Ghost Spear"
+     }
+    }
+   ]
+  },
+  "level_115:r2c2->r4c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r2c2->r5c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r2c2->r6c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r2c2->r8c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r2c2->r8c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r2c2->r9c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r4c4->r5c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r4c4->r6c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r4c4->r8c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r4c4->r8c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r4c4->r9c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r5c1->r6c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r5c1->r8c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r5c1->r8c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r5c1->r9c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r6c7->r8c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r6c7->r8c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r6c7->r9c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r8c2->r2c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r8c2->r4c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r8c2->r5c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r8c2->r6c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r8c2->r8c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r8c2->r9c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r8c7->r2c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r8c7->r4c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r8c7->r5c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r8c7->r6c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r8c7->r9c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim"
+   }
+  },
+  "level_115:r9c4->r2c2": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r9c4->r4c4": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r9c4->r5c1": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  },
+  "level_115:r9c4->r6c7": {
+   "rule": "Has",
+   "args": {
+    "item_name": "Progressive Swim",
+    "count": 2
+   }
+  }
+ },
+ "guards": {}
+}

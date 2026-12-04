@@ -1,0 +1,2 @@
+{ "p1.shoot-stand": { "hold": "wand-noshield", "boot": {"level":74,"x":64,"y":64}, "chaser": "lavarunner", "equip": "wand",
+   "segs": [[["left"],1],[["primary"],1],[[],100]] } }
