@@ -156,11 +156,13 @@ describe('HFIX-1 — the mix picks its row by `hashIndex`, not `hash32 % total`'
         expect(idOf(DEMO, 3, 'BlackCastleVault')).toBe('scattered');
     });
 
-    it('THE PAIR LAW: at totals 2 and 4, two regions of one world share a row with P ≈ 1/total over seeds', () => {
+    // The pair law's settings: one row per id, weight 1, so each list's total weight is its length.
+    const PAIR_LAW_LISTS = [['scattered', 'classic'], ['classic', 'rooms', 'open', 'scattered']];
+    it(`THE PAIR LAW: at totals ${PAIR_LAW_LISTS.map((ids) => ids.length).join(' and ')}, two regions of one world share a row with P ≈ 1/total over seeds`, () => {
         // HSWEEP-1 row 1: with `% total` every pair was 0.000 or 1.000 at any even total (the keys share the `<seed>:`
         // head). Measured with `hashIndex` over 5000 seeds: 0.485..0.513 at 2, 0.235..0.264 at 4. 2000 seeds here.
         const SEEDS = 2000;
-        for (const ids of [['scattered', 'classic'], ['classic', 'rooms', 'open', 'scattered']]) {
+        for (const ids of PAIR_LAW_LISTS) {
             const setting = normalizeMazeBiomeSetting(ids.map((id) => ({ id, weight: 1 })));
             const n = ids.length;
             const picks = ROOMS.map((r) => Array.from({ length: SEEDS }, (_, s) => idOf(setting, s, r)));
