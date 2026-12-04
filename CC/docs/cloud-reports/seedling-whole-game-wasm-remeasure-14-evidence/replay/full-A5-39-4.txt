@@ -1,0 +1,2 @@
+PLAN 39:4 ok=false work=2530 answer=ef8f6b452631 passes=[["dashless",false],["full",false]]
+  MESSAGE solverBot(wasm-exit-72) reach-exit (176,0)->L73: the danger map forbids (229.45040831916364,204.25187673180793) — hazard:lavachain@224,160 (avoid (phase-band) — rect: the arm, +y). Slice 2 has NO DODGE POLICY (kickoff §4: combat is slice 3); sensing and refusing loudly is the whole of this slice's danger response.
