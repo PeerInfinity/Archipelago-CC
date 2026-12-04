@@ -1,0 +1,137 @@
+TIGHTEN  EXIT level_74__r2c2 -> level_74__r8c1
+         old: (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+         new: (Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+TIGHTEN  EXIT level_74__r8c1 -> level_74__r2c2
+         old: (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+         new: (Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_39__r0c9 -> level_40__r35c20  True
+ADDED    EXIT level_40__r23c29 -> level_40__r35c20  L40 flag 12: wandlock@480,560 cleared
+ADDED    EXIT level_40__r26c13 -> level_40__r30c10  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r30c10 -> level_40__r26c13  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r30c10 -> level_40__r31c8  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r31c8 -> level_40__r30c10  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r31c8 -> level_40__r39c9  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r32c36 -> level_40__r35c20  ((Fire & (Progressive Sword | Ghost Spear)) & L40 flag 12: wandlock@480,560 cleared)
+ADDED    EXIT level_40__r35c20 -> level_40__r23c29  L40 flag 12: wandlock@480,560 cleared
+ADDED    EXIT level_40__r35c20 -> level_40__r32c36  ((Fire & (Progressive Sword | Ghost Spear)) & L40 flag 12: wandlock@480,560 cleared)
+ADDED    EXIT level_40__r35c20 -> level_40__r36c35  ((Fire & (Progressive Sword | Ghost Spear)) & L40 flag 12: wandlock@480,560 cleared)
+ADDED    EXIT level_40__r35c20 -> level_40__r39c9  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r35c20 -> level_40__r48c46  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r35c20 -> level_43__r13c7  True
+ADDED    EXIT level_40__r35c20 -> level_39__r0c9  True
+ADDED    EXIT level_40__r36c35 -> level_40__r35c20  (Fire & (Progressive Sword | Ghost Spear))
+ADDED    EXIT level_40__r39c9 -> level_40__r31c8  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r39c9 -> level_40__r35c20  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    LOC level_40__r39c9 :: Level 040 - Totem Part 160,640  True
+ADDED    EXIT level_40__r48c46 -> level_40__r35c20  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r48c46 -> level_40__r51c46  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r48c54 -> level_40__r51c46  (Fire & (Progressive Sword | Ghost Spear))
+ADDED    EXIT level_40__r51c46 -> level_40__r48c46  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_40__r51c46 -> level_40__r48c54  (Fire & (Progressive Sword | Ghost Spear))
+ADDED    LOC level_40__r51c46 :: Level 040 - Chest  True
+ADDED    EXIT level_43__r13c7 -> level_40__r35c20  True
+ADDED    EXIT level_54__r1c8 -> level_54__r20c6  Progressive Swim
+ADDED    EXIT level_54__r8c11 -> level_54__r20c6  Progressive Swim
+ADDED    EXIT level_54__r10c5 -> level_54__r20c6  Progressive Swim
+ADDED    EXIT level_54__r13c9 -> level_54__r20c6  Progressive Swim
+ADDED    EXIT level_54__r16c8 -> level_54__r20c6  Progressive Swim
+ADDED    EXIT level_54__r18c15 -> level_54__r20c6  (Progressive Swim | Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_54__r18c15 -> level_54__r24c9  (Progressive Swim | Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_54__r18c19 -> level_54__r20c6  (Progressive Swim×2 | (Progressive Swim & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)))
+ADDED    EXIT level_54__r18c19 -> level_54__r24c9  Progressive Swim
+ADDED    EXIT level_54__r19c13 -> level_54__r20c6  Progressive Swim
+ADDED    EXIT level_54__r20c6 -> level_54__r10c5  Progressive Swim
+ADDED    EXIT level_54__r20c6 -> level_54__r13c9  Progressive Swim
+ADDED    EXIT level_54__r20c6 -> level_54__r16c8  Progressive Swim
+ADDED    EXIT level_54__r20c6 -> level_54__r18c15  (Progressive Swim | Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_54__r20c6 -> level_54__r19c13  Progressive Swim
+ADDED    EXIT level_54__r20c6 -> level_54__r1c8  Progressive Swim
+ADDED    EXIT level_54__r20c6 -> level_54__r18c19  Progressive Swim
+ADDED    EXIT level_54__r20c6 -> level_54__r24c9  (Progressive Swim & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_54__r20c6 -> level_54__r27c8  (Progressive Swim & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_54__r20c6 -> level_54__r8c11  Progressive Swim
+ADDED    EXIT level_54__r24c9 -> level_54__r18c15  (Progressive Swim | Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_54__r24c9 -> level_54__r18c19  Progressive Swim
+ADDED    EXIT level_54__r24c9 -> level_54__r20c6  (Progressive Swim & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_54__r24c9 -> level_54__r27c8  Progressive Swim
+ADDED    EXIT level_54__r27c8 -> level_54__r20c6  (Progressive Swim & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_54__r27c8 -> level_54__r24c9  Progressive Swim
+ADDED    EXIT level_74__r1c7 -> level_74__r7c2  (Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_74__r2c2 -> level_74__r7c2  ((Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)) | ((Progressive Sword | Ghost Spear | Wand | Progressive Shield×2) & Dark Suit))
+ADDED    EXIT level_74__r2c11 -> level_74__r7c2  (Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_74__r7c2 -> level_74__r1c7  (Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_74__r7c2 -> level_74__r2c11  (Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_74__r7c2 -> level_74__r2c2  ((Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)) | ((Progressive Sword | Ghost Spear | Wand | Progressive Shield×2) & Dark Suit))
+ADDED    EXIT level_74__r7c2 -> level_74__r8c1  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_74__r7c2 -> level_74__r8c18  (Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_74__r8c1 -> level_74__r7c2  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_74__r8c18 -> level_74__r7c2  (Dark Suit & (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2))
+ADDED    EXIT level_93__r5c7 -> level_98__r3c3  True
+ADDED    EXIT level_98__r2c4 -> level_98__r3c3  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_98__r3c3 -> level_98__r2c4  (Progressive Sword | Ghost Spear | Wand | Progressive Shield×2)
+ADDED    EXIT level_98__r3c3 -> level_99__r7c5  (Progressive Shield×2 | Ghost Spear | Progressive Sword | Wand)
+ADDED    EXIT level_98__r3c3 -> level_93__r5c7  Progressive Swim
+ADDED    LOC level_98__r3c3 :: Level 098 - Chest  True
+ADDED    EXIT level_99__r7c5 -> level_98__r3c3  True
+REMOVED  EXIT level_39__r0c9 -> level_40__r26c13  True
+REMOVED  EXIT level_40__r26c13 -> level_40__r32c36  ((Fire & (Progressive Sword | Ghost Spear)) & L40 flag 12: wandlock@480,560 cleared)
+REMOVED  EXIT level_40__r26c13 -> level_40__r36c35  ((Fire & (Progressive Sword | Ghost Spear)) & L40 flag 12: wandlock@480,560 cleared)
+REMOVED  EXIT level_40__r26c13 -> level_40__r48c54  (Fire & (Progressive Sword | Ghost Spear))
+REMOVED  EXIT level_40__r26c13 -> level_39__r0c9  True
+REMOVED  EXIT level_40__r26c13 -> level_43__r13c7 #13  True
+REMOVED  LOC level_40__r26c13 :: Level 040 - Totem Part 160,640  True
+REMOVED  LOC level_40__r26c13 :: Level 040 - Chest  True
+REMOVED  EXIT level_40__r32c36 -> level_40__r26c13  ((Fire & (Progressive Sword | Ghost Spear)) & L40 flag 12: wandlock@480,560 cleared)
+REMOVED  EXIT level_40__r36c35 -> level_40__r26c13  (Fire & (Progressive Sword | Ghost Spear))
+REMOVED  EXIT level_40__r48c54 -> level_40__r26c13  (Fire & (Progressive Sword | Ghost Spear))
+REMOVED  EXIT level_43__r13c7 -> level_40__r26c13  True
+REMOVED  EXIT level_93__r5c7 -> level_98  True
+REMOVED  EXIT level_98 -> level_99__r7c5  (Progressive Shield×2 | Ghost Spear | Progressive Sword | Wand)
+REMOVED  EXIT level_98 -> level_93__r5c7  Progressive Swim
+REMOVED  LOC level_98 :: Level 098 - Chest  True
+REMOVED  EXIT level_99__r7c5 -> level_98  True
+moved 2 (TIGHTEN 2, LOOSEN 0, MIXED 0), added 69, removed 17
+
+== level 40: items [L40 flag 8: bosslock@480,352 cleared, Purple Key, L40 flag 1: wandlock@176,80 cleared, L40 flag 7: wandlock@208,128 cleared, L40 flag 12: wandlock@480,560 cleared, Fire, Progressive Sword, Ghost Spear, Wand, Progressive Shield]; regions only-old [] only-new [level_40__r35c20 level_40__r30c10 level_40__r31c8 level_40__r39c9 level_40__r48c46 level_40__r51c46]
+TIGHTEN  level_39__r0c9 LOC Level 040 - Totem Part 160,640   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_39__r0c9 LOC Level 040 - Chest   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_43__r13c7 LOC Level 040 - Totem Part 160,640   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_43__r13c7 LOC Level 040 - Chest   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r26c13 →level_39__r0c9   lost in 64 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r26c13 LOC Level 040 - Totem Part 160,640   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r26c13 LOC Level 040 - Chest   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r23c29 →level_39__r0c9   lost in 64 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r23c29 LOC Level 040 - Totem Part 160,640   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r23c29 LOC Level 040 - Chest   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_42 →level_39__r0c9   lost in 16 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_42 LOC Level 040 - Totem Part 160,640   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_42 LOC Level 040 - Chest   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_41__r4c3 →level_39__r0c9   lost in 16 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_41__r4c3 LOC Level 040 - Totem Part 160,640   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_41__r4c3 LOC Level 040 - Chest   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_40__r0c53 →level_39__r0c9   lost in 16 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_40__r0c53 LOC Level 040 - Totem Part 160,640   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_40__r0c53 LOC Level 040 - Chest   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_40__r4c4 →level_39__r0c9   lost in 12 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Fire
+TIGHTEN  level_40__r4c4 LOC Level 040 - Totem Part 160,640   lost in 24 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Fire
+TIGHTEN  level_40__r4c4 LOC Level 040 - Chest   lost in 24 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Fire
+level 40: 22 closure pair(s) moved (TIGHTEN 22, LOOSEN 0, MIXED 0)
+== level 54: items [Progressive Swim, Progressive Sword, Ghost Spear, Wand, Progressive Shield]; regions only-old [] only-new [level_54__r20c6 level_54__r24c9]
+level 54: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 74: items [Progressive Sword, Ghost Spear, Wand, Progressive Shield, Dark Suit]; regions only-old [] only-new [level_74__r7c2]
+TIGHTEN  level_73__r0c4 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_75__r0c4 →level_73__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_75__r0c4 LOC Level 074 - Darkshield   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r8c18 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r1c7 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r2c11 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r2c2 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r8c1 →level_73__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r8c1 LOC Level 074 - Darkshield   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+level 74: 9 closure pair(s) moved (TIGHTEN 9, LOOSEN 0, MIXED 0)
+== level 98: items [Progressive Shield, Ghost Spear, Progressive Sword, Wand, Progressive Swim]; regions only-old [level_98] only-new [level_98__r3c3 level_98__r2c4]
+level 98: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+
+/tmp/claude-0/s/411806890179/scratchpad/census/base/AP_1.json: 16 spheres, 92 collected, 0 missing
+/tmp/claude-0/s/411806890179/scratchpad/census/P1/AP_1.json: 16 spheres, 92 collected, 0 missing
+0 location(s) change sphere

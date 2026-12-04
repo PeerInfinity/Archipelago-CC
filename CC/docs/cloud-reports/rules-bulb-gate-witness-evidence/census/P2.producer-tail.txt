@@ -1,0 +1,5 @@
+P2/er.log:seedling_er: seed 1, 50 placements, 46 exit(s) moved, draws 1 (0 shuffle-refused, 0 unbeatable, 0 check-rejected), 93 sphere states; source atlas seedling-90c1211b
+P2/er.log:er exit 0
+P2/rules.log:seedling-90c1211b — 115 regions, 270 sub-regions, 640 exits, 48 locations, 320 one-way connections; 515 computed internal exit(s), 20 awaiting a hand-written rule
+P2/rules.log:rules.json — 322 AP regions, 1222 exits, 48 locations, 0 unwired exit(s)
+P2/rules.log:rules exit 0
