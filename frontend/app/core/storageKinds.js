@@ -6,7 +6,7 @@
  * (modules/storagePanel/storageDeclarationPins.test.js) can read it from source:
  *
  *   storage: [
- *     { key: 'mazeRoom_params', kind: STORAGE_KINDS.state, label: 'Maze Room parameters' },
+ *     { key: 'mazeRoom_view', kind: STORAGE_KINDS.state, label: 'Maze Room view' },
  *     { prefix: 'jtaBalance_patches_v1_', kind: STORAGE_KINDS.cache, label: 'Balance patches, one per seed' },
  *     { pattern: '/shrumsave$', kind: STORAGE_KINDS.user, label: 'Seedling save (Ruffle)' },
  *   ],

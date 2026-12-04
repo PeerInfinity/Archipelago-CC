@@ -12,7 +12,7 @@ export const CENSUS_KEYS = [
     'archipelagoToolSuite_modeData_default', 'archipelagoToolSuite_modeData_test-regression',
     'archipelagoToolSuite_lastActiveMode',
     'procgenPipeline_params', 'procgenPipeline_view', 'procgenPipeline_workingLibrary', 'procgenPipeline_presets',
-    'presetUI_toolbar', 'presetUI_view', 'mazeRoom_params', 'mazeRoom_view', 'apcalcGenerator_params',
+    'presetUI_toolbar', 'presetUI_view', 'mazeRoom_view', 'apcalcGenerator_params',
     'playbackBot_intercept', 'playbackBot_mazeCollect',
     'archipelago_loop_state', 'loops:savedQueues:v1', 'hideDoubleMovementWarning', 'hideDoubleDestinationWarning',
     'archipelago_loop_settings',
@@ -32,12 +32,13 @@ export const CENSUS_KEYS = [
  * Keys that are Unknown ON PURPOSE: the orphans in the user's profile (§37.9),
  * the retired client cache (§37.7.1), and the games no module wraps (Cavernous is
  * served as a standalone page only; golden-layout's popout key is never reached;
- * A-Mazing-Idle's saves outlive its removal, 2026-10-11).
+ * A-Mazing-Idle's saves outlive its removal, 2026-10-11; the Maze Room's retired
+ * Generator params, which the panel's load removes, maze-panel-s3-remove-generator).
  */
 export const EXPECTED_UNKNOWN = [
     '__pathAnalysisResults__', '__pathAnalysis_Kings Grave__', '__playwrightTestResults__', '__spoilerTestResults__',
     'dataPackage', 'dataPackageVersion', 'saveGameII', 'saveGameIIBackup', 'gl-window-config-abc',
-    'a-mazing-idle', 'a-mazing-idle-disable-biome-check',
+    'a-mazing-idle', 'a-mazing-idle-disable-biome-check', 'mazeRoom_params',
 ];
 
 describe('storage census coverage', () => {

@@ -71,9 +71,9 @@ All 126 converted rooms link (116 in `seedling_playthrough_maze`, 10 in `seedlin
 
 ### The wall maze
 
-The Generate panel's **WALL MAZE** line, and `?wallmaze=`, run the maze panel's own wall generator: `mazeRoomEngine.generateMaze` with the panel's arguments (biome, seed, width, height, and the two `random_walls` budgets `maxIterations` and `stallLimit`, listed once in `mazeLab.WALL_MAZE_KNOBS`; an empty box is the generator's default). The room is the one the panel's Generate builds, with its gate, key and corner entrance and exit. It arrives through `loadPayload` and opens in EDIT, UNCERTIFIED until SOLVE. The identity line carries the panel's stats line, and the save box carries a `wall_maze` block (the recipe and the stats) that LOAD keeps; a payload with edits loads without it.
+The Generate panel's **WALL MAZE** line, and `?wallmaze=`, run the stand-alone wall generator that the Maze Room panel's Generator section used to run (the lab is its only UI now): `mazeRoomEngine.generateMaze` with that section's arguments (biome, seed, width, height, and the two `random_walls` budgets `maxIterations` and `stallLimit`, listed once in `mazeLab.WALL_MAZE_KNOBS`; an empty box is the generator's default). The room is the one that section's Generate built, with its gate, key and corner entrance and exit. It arrives through `loadPayload` and opens in EDIT, UNCERTIFIED until SOLVE. The identity line carries the generator's stats line (`wallMazeStatsLine`, in the words the panel's stats line used), and the save box carries a `wall_maze` block (the recipe and the stats) that LOAD keeps; a payload with edits loads without it.
 
-**`?wallmaze=` is not `?skeleton=`.** Both take the same biome ids, but `?skeleton=` is the room the constructive ladder starts from (`carveSkeleton`: the goal is drawn from the room stream, with no gate and no budgets, and the ladder builds on it), while `?wallmaze=` is the panel's whole generator and no ladder runs. The same seed and id give two different rooms. There is no `?gen=` for a wall maze: the URL is its reproduction (`mazeLab.test.js`; `check-maze-lab` CLAIM 27).
+**`?wallmaze=` is not `?skeleton=`.** Both take the same biome ids, but `?skeleton=` is the room the constructive ladder starts from (`carveSkeleton`: the goal is drawn from the room stream, with no gate and no budgets, and the ladder builds on it), while `?wallmaze=` is the whole wall generator and no ladder runs. The same seed and id give two different rooms. There is no `?gen=` for a wall maze: the URL is its reproduction (`mazeLab.test.js`; `check-maze-lab` CLAIM 27).
 
 ### The link wires
 
@@ -163,7 +163,7 @@ What the maze-specific parameters are for:
 | `?library=` / `?world=` | Open a region library or a world bundle in the set mode. |
 | `?room=<n>` | Open room *n* of the held library (navigation, not a load); copied forward so a reload re-opens it. |
 | `?preset=<id>&region=<name>` | Open one room of a committed preset (see *Opening a preset room* above). Both or neither, and never with `?gen=`. Kept on the bar while that room is on screen, so a reload re-opens it; deleted once a press or a LOAD replaces it. |
-| `?wallmaze=<biome>[;maxIterations=N][;stallLimit=N]` | Open the maze panel's wall maze (see *The wall maze* below), with `?seed=`/`?width=`/`?height=`. Never with `?gen=` or `?preset=`. Kept on the bar while that room is on screen; deleted once a press or a LOAD replaces it. `?wallmaze=rooms&seed=3&width=16&height=12` |
+| `?wallmaze=<biome>[;maxIterations=N][;stallLimit=N]` | Open a wall maze (see *The wall maze* below), with `?seed=`/`?width=`/`?height=`. Never with `?gen=` or `?preset=`. Kept on the bar while that room is on screen; deleted once a press or a LOAD replaces it. `?wallmaze=rooms&seed=3&width=16&height=12` |
 
 ## `drawWorld`'s `view` contract
 

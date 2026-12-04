@@ -59,6 +59,7 @@ Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, 
 ### Play this room
 
 - **Explore** walks to the nearest tile you have not seen, again and again, until the room is uncovered. (With fog off, there is nothing to uncover.)
+- **Reset Player** starts your visit to this room again: you go back to the room's entrance, and blocks you pushed, obstacles you struck and buttons you latched are back where the room starts them.
 - A walker that plays **this room only**: it fetches the room's items, then visits its exits. **⏭** Instant, **⏯** Step, **▶** Play, **⏹** Stop, **↺** Reset, at the chosen **Speed** (actions per second). Its step log is shown below it.
 - **Whole world: Playback Bot ▸** brings the [Playback Bot](playbackBot.md) forward, to play a whole world instead, following its solution from region to region.
 
@@ -70,9 +71,7 @@ Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, 
 
 The **Paths & obstacles** and **Compiled rules** boxes show the room's rules as data, for the curious.
 
-### Generator
-
-Builds a maze of its own, outside any world — handy for trying the biomes. Choose a **Biome** (*Classic* by default; hover each for what it makes — long corridors, loops, rooms, …), a **Seed**, **Width** and **Height**, and press **Generate**. **Reset Player** puts you back at the start. **Save Params** / **Load Params** keep a setup, and **Reset Defaults** puts the form back. Generating replaces the region you were playing; load the world again to return to it. The line under the buttons shows the generator's numbers.
+To build a maze of its own, outside any world (for trying the wall biomes), use the maze lab's **WALL MAZE** line in the [Procgen Lab](procgenLab.md).
 
 ## In Loop mode
 
