@@ -3180,13 +3180,15 @@ export function isLadderExhausted(e) {
  * EXHAUSTS at 1094 units.
  *
  * ON: the contact walk's FIRST ask runs with rung 6 DEFERRED (the ladder refuses as it does with `FORCED_HITS`
- * off). When it refuses (not on a deadline) the segment is REWOUND to the walk's first tick, the player idles
+ * off). When it refuses (not on a deadline) with its ladder EXHAUSTED, or after the deferral fired, the segment is REWOUND to the walk's first tick, the player idles
  * `waits[k]` ticks there (no keys), and the walk is asked again, still deferred — over `waits` in order, the first
  * that solves is kept. An idle that takes a hit, dies or crosses a level edge ends the schedule. Every wait refused
  * → the walk is asked once more from the rewound first tick with rung 6 ALLOWED, i.e. exactly the OFF ask (its
  * answer is the answer). A hitless idle is tried before a proven hit is billed; nothing here admits a hit. The
  * waits are not deferred to a later anytime pass (`GOAL_START_WAIT_PASS` / FLIPBLOCK): the deferral itself saves
- * the budget the proof spent. Nothing reads a level, a coordinate or an enemy class. No rewind → OFF's ask.
+ * the budget the proof spent. Any other first refusal (no deferral fired, not EXHAUSTED: the ask was OFF's own) is
+ * re-thrown unchanged — measured: the L71 chest capture's kill-count refusal, which waits only turned into a deadline.
+ * Nothing reads a level, a coordinate or an enemy class. No rewind → OFF's ask.
  * OFF: never asked (`apitemStartWaitDefersForcedHit` is false). `SEEDLING_APITEM_START_WAIT=1` /
  * `withApitemStartWait(enabled, fn)`. Worker thread (the solve).
  */
@@ -3233,10 +3235,13 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
         try { return fn(); } finally { APITEM_START_WAIT_ASK.deferForcedHit = was; }
     };
     let last = null;
+    const d0 = APITEM_START_WAIT_COUNTS.deferred;
     try {
         return deferred(ask);
     } catch (e) {
         if (!(e instanceof SolverRefusal) || stopped()) throw e;
+        // the deferral never fired and the ladder did not EXHAUST: the ask was OFF's own, and so is its refusal
+        if (APITEM_START_WAIT_COUNTS.deferred === d0 && !isLadderExhausted(e)) throw e;
         last = e;
     }
     for (const wait of APITEM_START_WAIT.waits) {

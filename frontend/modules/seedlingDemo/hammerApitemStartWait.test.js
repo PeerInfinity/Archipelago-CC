@@ -17,8 +17,11 @@ function stub(answers, { idleWhy = () => null, canRewind = true } = {}) {
     let stop = false;
     let k = 0;
     const ask = () => {
-        const deferred = apitemStartWaitDefersForcedHit();
         const a = answers[k++];
+        // `named`: a refusal reached without entering rung 6 (the deferral is never consulted), not EXHAUSTED
+        if (a === 'named') { log.push('ask:unconsulted'); throw new SolverRefusal(`named ${k}`); }
+        if (a === 'exhausted') { log.push('ask:unconsulted'); throw new SolverRefusal(`x: the combat ladder is EXHAUSTED (${k})`); }
+        const deferred = apitemStartWaitDefersForcedHit();
         log.push(`ask:${deferred ? 'deferred' : 'open'}`);
         if (a === 'ok') return `plan${k}`;
         if (a === 'deadline') { stop = true; throw new SolverRefusal('deadline'); }
@@ -89,6 +92,17 @@ describe('APITEM_START_WAIT — the schedule', () => {
         expect(s.log).toEqual(['ask:deferred', 'rewind:7', 'idle:25', 'ask:deferred', 'rewind:7', 'idle:50', 'rewind:7',
             'ask:open']);
         expect(APITEM_START_WAIT_COUNTS.tries.at(-1)).toMatchObject({ wait: 50, ok: false, why: 'the idle is hit at its tick 30' });
+    });
+
+    it('a first refusal the deferral never shaped and that is not EXHAUSTED is OFF\'s own: re-thrown, no idle', () => {
+        resetApitemStartWaitCounts();
+        const s = stub(['named', 'ok']);
+        expect(() => s.run()).toThrow('named 1');
+        expect(s.log).toEqual(['ask:unconsulted']);
+        expect(APITEM_START_WAIT_COUNTS).toMatchObject({ asked: 1, deferred: 0, tries: [], fallbacks: 0 });
+        const x = stub(['exhausted', 'ok']);
+        expect(x.run()).toBe('plan2');
+        expect(x.log).toEqual(['ask:unconsulted', 'rewind:7', 'idle:25', 'ask:deferred']);
     });
 
     it('a deadline ends it with the deadline\'s refusal; a non-refusal error is re-thrown; no rewind → the plain ask', () => {
