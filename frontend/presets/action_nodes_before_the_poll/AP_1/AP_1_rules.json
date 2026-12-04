@@ -1,0 +1,1522 @@
+{
+  "schema_version": 3,
+  "game_name": "Action Nodes",
+  "game_directory": "action_nodes",
+  "archipelago_version": "0.6.7",
+  "generation_seed": 1,
+  "seed_name": "",
+  "player_names": {
+    "1": "Player1"
+  },
+  "regions": {
+    "1": {
+      "Menu": {
+        "name": "Menu",
+        "exits": [
+          {
+            "name": "Menu -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "Menu -> Case",
+            "connected_region": "Case",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "morning": {
+        "name": "morning",
+        "exits": [
+          {
+            "name": "morning -> pressroom",
+            "connected_region": "pressroom",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> yard",
+            "connected_region": "yard",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> inn",
+            "connected_region": "inn",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> coach",
+            "connected_region": "coach",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> lamplighter",
+            "connected_region": "lamplighter",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "morning -> marsh",
+            "connected_region": "marsh",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "pressroom": {
+        "name": "pressroom",
+        "exits": [
+          {
+            "name": "pressroom -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Look over the press-room",
+            "id": 40000006,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The coach office",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "yard": {
+        "name": "yard",
+        "exits": [
+          {
+            "name": "yard -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask the carter in the yard",
+            "id": 40000002,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: How was the press-room got into?"
+              }
+            },
+            "item": {
+              "name": "The yard",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "inn": {
+        "name": "inn",
+        "exits": [
+          {
+            "name": "inn -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask at the Plough",
+            "id": 40000000,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "coach": {
+        "name": "coach",
+        "exits": [
+          {
+            "name": "coach -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask at the coach office",
+            "id": 40000001,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "lamplighter": {
+        "name": "lamplighter",
+        "exits": [
+          {
+            "name": "lamplighter -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Find the lamplighter over the cooper's",
+            "id": 40000004,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "At the Plough"
+              }
+            },
+            "item": {
+              "name": "The lamplighter",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "marsh": {
+        "name": "marsh",
+        "exits": [
+          {
+            "name": "marsh -> morning",
+            "connected_region": "morning",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Call on Daniel Marsh at his lodging",
+            "id": 40000003,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The press-room",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "Case": {
+        "name": "Case",
+        "exits": [],
+        "locations": [
+          {
+            "name": "How was the press-room got into?",
+            "id": 40000005,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The press-room"
+              }
+            },
+            "item": {
+              "name": "At Marsh's lodging",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          },
+          {
+            "name": "Solved: How was the press-room got into?",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The press-room"
+              }
+            },
+            "item": {
+              "name": "Solved: How was the press-room got into?",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          },
+          {
+            "name": "When was the proof taken?",
+            "id": 40000007,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The yard"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: How was the press-room got into?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "At the Plough",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          },
+          {
+            "name": "Solved: When was the proof taken?",
+            "id": null,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The yard"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: How was the press-room got into?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "Solved: When was the proof taken?",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          },
+          {
+            "name": "Who took the proof from the press-room?",
+            "id": 40000008,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The lamplighter"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: When was the proof taken?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "Victory",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            },
+            "locked": true
+          }
+        ]
+      }
+    }
+  },
+  "start_regions": {
+    "1": {
+      "default": [
+        "Menu"
+      ],
+      "available": []
+    }
+  },
+  "items": {
+    "1": {
+      "The press-room": {
+        "name": "The press-room",
+        "id": 40000005,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The yard": {
+        "name": "The yard",
+        "id": 40000006,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "At the Plough": {
+        "name": "At the Plough",
+        "id": 40000002,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The coach office": {
+        "name": "The coach office",
+        "id": 40000003,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The lamplighter": {
+        "name": "The lamplighter",
+        "id": 40000004,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "At Marsh's lodging": {
+        "name": "At Marsh's lodging",
+        "id": 40000001,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "A loose note": {
+        "name": "A loose note",
+        "id": 40000000,
+        "groups": [],
+        "classification": "filler",
+        "type": null,
+        "max_count": 2
+      },
+      "Victory": {
+        "name": "Victory",
+        "id": 40000007,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Solved: How was the press-room got into?": {
+        "name": "Solved: How was the press-room got into?",
+        "id": null,
+        "groups": [
+          "Event"
+        ],
+        "classification": "progression",
+        "event": true,
+        "type": "Event",
+        "max_count": 1
+      },
+      "Solved: When was the proof taken?": {
+        "name": "Solved: When was the proof taken?",
+        "id": null,
+        "groups": [
+          "Event"
+        ],
+        "classification": "progression",
+        "event": true,
+        "type": "Event",
+        "max_count": 1
+      }
+    }
+  },
+  "item_groups": {
+    "1": []
+  },
+  "itempool_counts": {
+    "1": {
+      "The press-room": 1,
+      "The yard": 1,
+      "At the Plough": 1,
+      "The coach office": 1,
+      "The lamplighter": 1,
+      "At Marsh's lodging": 1,
+      "A loose note": 2,
+      "Victory": 1,
+      "Solved: How was the press-room got into?": 1,
+      "Solved: When was the proof taken?": 1
+    }
+  },
+  "world": {
+    "1": {
+      "game": "Action Nodes",
+      "world_class_name": "ActionNodesWorld",
+      "options": {},
+      "world_directory": "action_nodes",
+      "slot_data": {
+        "mystery": {
+          "story": "before-the-poll",
+          "version": "abe7a6d8bf85",
+          "case": "cases/miniatures/before-the-poll",
+          "goal": "q.who",
+          "locations": {
+            "How was the press-room got into?": "q.way",
+            "When was the proof taken?": "q.when",
+            "Who took the proof from the press-room?": "q.who"
+          },
+          "items": {
+            "The press-room": "pressroom",
+            "The yard": "yard",
+            "At the Plough": "inn",
+            "The coach office": "coach",
+            "The lamplighter": "lamplighter",
+            "At Marsh's lodging": "marsh"
+          }
+        }
+      }
+    }
+  },
+  "game_info": {
+    "1": {
+      "completion_condition": {
+        "type": "item_check",
+        "item": "Victory"
+      }
+    }
+  },
+  "helpers": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": false
+    }
+  },
+  "canonical_placements": {
+    "1": {}
+  },
+  "progression_mapping": {
+    "1": {}
+  },
+  "starting_items": {
+    "1": []
+  },
+  "preset_sidecars": {
+    "1": {
+      "morning": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "morning",
+          "name": "The morning",
+          "kind": "start",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "exits": [
+            {
+              "exit_id": "pressroom",
+              "exitName": "morning -> pressroom",
+              "targetRegion": "pressroom"
+            },
+            {
+              "exit_id": "yard",
+              "exitName": "morning -> yard",
+              "targetRegion": "yard"
+            },
+            {
+              "exit_id": "inn",
+              "exitName": "morning -> inn",
+              "targetRegion": "inn"
+            },
+            {
+              "exit_id": "coach",
+              "exitName": "morning -> coach",
+              "targetRegion": "coach"
+            },
+            {
+              "exit_id": "lamplighter",
+              "exitName": "morning -> lamplighter",
+              "targetRegion": "lamplighter"
+            },
+            {
+              "exit_id": "marsh",
+              "exitName": "morning -> marsh",
+              "targetRegion": "marsh"
+            }
+          ]
+        }
+      },
+      "pressroom": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "pressroom",
+          "name": "Look over the press-room",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "pressroom -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Look over the press-room"
+        }
+      },
+      "yard": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "yard",
+          "name": "Ask the carter in the yard",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.way": {
+                "name": "How was the press-room got into?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "yard -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Ask the carter in the yard"
+        }
+      },
+      "inn": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "inn",
+          "name": "Ask at the Plough",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "inn -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Ask at the Plough"
+        }
+      },
+      "coach": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "coach",
+          "name": "Ask at the coach office",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "coach -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Ask at the coach office"
+        }
+      },
+      "lamplighter": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "lamplighter",
+          "name": "Find the lamplighter over the cooper's",
+          "kind": "check",
+          "time": 2,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "inn": {
+                "name": "Read: At the Plough",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "lamplighter -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Find the lamplighter over the cooper's"
+        }
+      },
+      "marsh": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "marsh",
+          "name": "Call on Daniel Marsh at his lodging",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "morning"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "morning",
+              "exitName": "marsh -> morning",
+              "targetRegion": "morning",
+              "reverse": true
+            }
+          ],
+          "location": "Call on Daniel Marsh at his lodging"
+        }
+      },
+      "Case": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "Case",
+          "name": "Case",
+          "kind": "case",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "story": "before-the-poll",
+          "questions": [
+            {
+              "question": "q.way",
+              "location": "How was the press-room got into?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The press-room"
+                  ],
+                  "requires": []
+                }
+              ],
+              "solved_event": "Solved: How was the press-room got into?"
+            },
+            {
+              "question": "q.when",
+              "location": "When was the proof taken?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The yard"
+                  ],
+                  "requires": [
+                    "q.way"
+                  ]
+                }
+              ],
+              "solved_event": "Solved: When was the proof taken?"
+            },
+            {
+              "question": "q.who",
+              "location": "Who took the proof from the press-room?",
+              "goal": true,
+              "ways": [
+                {
+                  "items": [
+                    "The lamplighter"
+                  ],
+                  "requires": [
+                    "q.when"
+                  ]
+                }
+              ]
+            }
+          ],
+          "exits": []
+        }
+      }
+    }
+  },
+  "action_nodes": {
+    "1": {
+      "schema_version": 1,
+      "graph_id": "before-the-poll",
+      "name": "Before the Poll",
+      "loop": {
+        "mana": 3
+      },
+      "stats": {
+        "pressroom": {
+          "name": "Read: The press-room"
+        },
+        "yard": {
+          "name": "Read: The yard"
+        },
+        "inn": {
+          "name": "Read: At the Plough"
+        },
+        "coach": {
+          "name": "Read: The coach office"
+        },
+        "lamplighter": {
+          "name": "Read: The lamplighter"
+        },
+        "marsh": {
+          "name": "Read: At Marsh's lodging"
+        }
+      },
+      "resources": {},
+      "boosts": {
+        "The press-room": {
+          "boon_id": "paper-pressroom",
+          "stats": {
+            "pressroom": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The yard": {
+          "boon_id": "paper-yard",
+          "stats": {
+            "yard": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "At the Plough": {
+          "boon_id": "paper-inn",
+          "stats": {
+            "inn": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The coach office": {
+          "boon_id": "paper-coach",
+          "stats": {
+            "coach": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The lamplighter": {
+          "boon_id": "paper-lamplighter",
+          "stats": {
+            "lamplighter": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "At Marsh's lodging": {
+          "boon_id": "paper-marsh",
+          "stats": {
+            "marsh": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "A loose note": {
+          "boon_id": "loose-note",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: How was the press-room got into?": {
+          "boon_id": "Solved: How was the press-room got into?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: When was the proof taken?": {
+          "boon_id": "Solved: When was the proof taken?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        }
+      },
+      "mana_per_item_default": 10,
+      "start": "morning",
+      "goal": "Case",
+      "action": "act",
+      "settings": {
+        "xpGainScale": 1,
+        "xpEffect": "none"
+      },
+      "clock": {
+        "start": "09:00",
+        "minutesPerUnit": 60
+      },
+      "pool": {
+        "name": "Time",
+        "unit": "h"
+      }
+    }
+  },
+  "sphere_log": [
+    {
+      "type": "metadata",
+      "seed": 1,
+      "seed_name": "",
+      "event_locations": {},
+      "event_items": {}
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {},
+            "resolved_items": {}
+          },
+          "new_accessible_locations": [
+            "Ask at the coach office",
+            "Ask at the Plough",
+            "Call on Daniel Marsh at his lodging",
+            "Look over the press-room"
+          ],
+          "new_accessible_regions": [
+            "Case",
+            "coach",
+            "inn",
+            "lamplighter",
+            "marsh",
+            "Menu",
+            "morning",
+            "pressroom",
+            "yard"
+          ],
+          "sphere_locations": []
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The press-room": 1
+            },
+            "resolved_items": {
+              "The press-room": 1
+            }
+          },
+          "new_accessible_locations": [
+            "How was the press-room got into?",
+            "Solved: How was the press-room got into?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Call on Daniel Marsh at his lodging"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Solved: How was the press-room got into?": 1
+            },
+            "resolved_items": {
+              "Solved: How was the press-room got into?": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask the carter in the yard"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Solved: How was the press-room got into?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The yard": 1
+            },
+            "resolved_items": {
+              "The yard": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Solved: When was the proof taken?",
+            "When was the proof taken?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask the carter in the yard"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "3.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Solved: When was the proof taken?": 1
+            },
+            "resolved_items": {
+              "Solved: When was the proof taken?": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Solved: When was the proof taken?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "3.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "At the Plough": 1
+            },
+            "resolved_items": {
+              "At the Plough": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Find the lamplighter over the cooper's"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "When was the proof taken?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "4.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The lamplighter": 1
+            },
+            "resolved_items": {
+              "The lamplighter": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Who took the proof from the press-room?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Find the lamplighter over the cooper's"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "5.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Victory": 1
+            },
+            "resolved_items": {
+              "Victory": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Who took the proof from the press-room?"
+          ]
+        }
+      }
+    }
+  ],
+  "procgen_metadata": {
+    "1": {
+      "driver": "action-graph-compiler",
+      "graph_id": "before-the-poll",
+      "graph_path": "frontend/modules/actionNodes/graphs/before-the-poll.json",
+      "region_count": 9,
+      "action_logic": {
+        "search": {
+          "item_combinations": 256,
+          "max_states_per_combination": 32,
+          "state_budget": 200000
+        },
+        "targets": {
+          "Look over the press-room": {
+            "node": "pressroom",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Look over the press-room",
+                "steps": [
+                  "pressroom"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Ask the carter in the yard": {
+            "node": "yard",
+            "kind": "check",
+            "rule": "Has(Solved: How was the press-room got into?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: How was the press-room got into?": 1
+                },
+                "plan": "Ask the carter in the yard",
+                "steps": [
+                  "yard"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Ask at the Plough": {
+            "node": "inn",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask at the Plough",
+                "steps": [
+                  "inn"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Ask at the coach office": {
+            "node": "coach",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask at the coach office",
+                "steps": [
+                  "coach"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Find the lamplighter over the cooper's": {
+            "node": "lamplighter",
+            "kind": "check",
+            "rule": "Has(At the Plough)",
+            "witnesses": [
+              {
+                "items": {
+                  "At the Plough": 1
+                },
+                "plan": "Find the lamplighter over the cooper's",
+                "steps": [
+                  "lamplighter"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "Call on Daniel Marsh at his lodging": {
+            "node": "marsh",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Call on Daniel Marsh at his lodging",
+                "steps": [
+                  "marsh"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "How was the press-room got into?": {
+            "question": "q.way",
+            "kind": "question",
+            "rule": "Has(The press-room)",
+            "checked_by": "the mystery page (mystery:questionSolved)",
+            "solved_event": "Solved: How was the press-room got into?"
+          },
+          "When was the proof taken?": {
+            "question": "q.when",
+            "kind": "question",
+            "rule": "Has(The yard) & Has(Solved: How was the press-room got into?)",
+            "checked_by": "the mystery page (mystery:questionSolved)",
+            "solved_event": "Solved: When was the proof taken?"
+          },
+          "Who took the proof from the press-room?": {
+            "question": "q.who",
+            "kind": "goal",
+            "rule": "Has(The lamplighter) & Has(Solved: When was the proof taken?)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          }
+        },
+        "exits": {
+          "morning -> pressroom": "True",
+          "morning -> yard": "True",
+          "morning -> inn": "True",
+          "morning -> coach": "True",
+          "morning -> lamplighter": "True",
+          "morning -> marsh": "True"
+        },
+        "placements": {
+          "When was the proof taken?": "At the Plough",
+          "Call on Daniel Marsh at his lodging": "The press-room",
+          "Ask the carter in the yard": "The yard",
+          "Find the lamplighter over the cooper's": "The lamplighter",
+          "Look over the press-room": "The coach office",
+          "How was the press-room got into?": "At Marsh's lodging",
+          "Ask at the Plough": "A loose note",
+          "Ask at the coach office": "A loose note"
+        },
+        "progression_items": [
+          "At the Plough",
+          "The lamplighter",
+          "The press-room",
+          "The yard"
+        ],
+        "a6": {
+          "every_check_earnable": true,
+          "sphere_log_reaches_goal": true,
+          "sphere_log_advancement_picks": [
+            "Call on Daniel Marsh at his lodging",
+            "Solved: How was the press-room got into?",
+            "Ask the carter in the yard",
+            "Solved: When was the proof taken?",
+            "When was the proof taken?",
+            "Find the lamplighter over the cooper's",
+            "Who took the proof from the press-room?"
+          ],
+          "spheres": [
+            {
+              "sphere": 0,
+              "open_at_once": 4,
+              "checks": [
+                "Look over the press-room",
+                "Ask at the Plough",
+                "Ask at the coach office",
+                "Call on Daniel Marsh at his lodging"
+              ]
+            },
+            {
+              "sphere": 1,
+              "open_at_once": 2,
+              "checks": [
+                "Ask the carter in the yard",
+                "How was the press-room got into?"
+              ]
+            },
+            {
+              "sphere": 2,
+              "open_at_once": 1,
+              "checks": [
+                "When was the proof taken?"
+              ]
+            },
+            {
+              "sphere": 3,
+              "open_at_once": 1,
+              "checks": [
+                "Find the lamplighter over the cooper's"
+              ]
+            },
+            {
+              "sphere": 4,
+              "open_at_once": 1,
+              "checks": [
+                "Who took the proof from the press-room?"
+              ]
+            }
+          ],
+          "statement": "A check is in logic exactly when a one-loop plan earns it with the items held; the fill places an unchecked in-logic check whenever the game is not waiting on another world, so every loop not waiting can earn one."
+        }
+      }
+    }
+  },
+  "provenance": {
+    "1": {
+      "generator": "frontend/modules/actionNodes/actionGraphCompiler.js",
+      "graph_id": "before-the-poll",
+      "graph_provenance": {
+        "sources": {
+          "case": {
+            "type": "game",
+            "name": "Before the Poll (mystery-clue-game miniature)",
+            "repo": "PeerInfinity/mystery-clue-game",
+            "commit": "0c9a28f3a8",
+            "files": [
+              "cases/miniatures/before-the-poll/visits.json"
+            ],
+            "note": "the six visits (labels, costs in hours, the `needs.read` and `needs.solved` gates), the six paper titles, the day of 3 hours, and the three questions (q.way; q.when, which requires q.way; q.who, the goal, which requires q.when), whose names are the case's own (cleared by mystery-template-forms: each is asked in the story's first paragraph). Structure, labels, titles and question names only: no story text"
+          },
+          "an-myst4": {
+            "type": "model",
+            "model": "claude-opus-5-5",
+            "date": "2026-11-30",
+            "session": "actionnodes-mystery-poll",
+            "note": "The case as a timed ActionNodes world (slice AN-MYST-4), in The Same Monday's form. A visit made is a check; the six papers are the items, shuffled across the six visits and the two questions other than the goal (each a real check, AN-MYST-3), with two copies of a filler note making up the pool. `needs.read: [inn]` becomes holding the inn paper (a boon giving that paper's stat), as in The Same Monday; `needs.solved: [q.way]` becomes `requires.solved` (the question's `Solved:` event). The day starts at nine as The Same Monday's (the case gives no start hour). Region XP off (a timed world).",
+            "approved": {
+              "by": "planner concept-library-content-planning-7 (Robert's 2026-11-30 ruling: 'Yes, ask mystery-template-forms'; names under the AN-TIME-4 ruling 'Yes, case names')",
+              "date": "2026-11-30",
+              "ruling": "requires.solved as the one format addition; needs.read mirrored as the paper's stat; filler 'A loose note'; start 'The morning'"
+            }
+          }
+        },
+        "default": "an-myst4"
+      }
+    }
+  },
+  "loop_costs": {
+    "1": {
+      "version": "1.0",
+      "generatedFrom": "action-graph:before-the-poll",
+      "regions": {
+        "Menu": {
+          "moveCost": 0,
+          "xpEffect": "none"
+        },
+        "morning": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 0
+          }
+        },
+        "pressroom": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "yard": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "inn": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "coach": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "lamplighter": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 2
+          }
+        },
+        "marsh": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "Case": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1
+        }
+      },
+      "locations": {},
+      "defaultRegionCost": 0,
+      "defaultLocationCost": 10,
+      "defaultRegionXpEffect": "none"
+    }
+  },
+  "discovery_mode": {
+    "1": {
+      "enabled": true,
+      "bundle": "actionNodes"
+    }
+  }
+}

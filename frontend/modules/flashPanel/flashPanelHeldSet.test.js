@@ -25,6 +25,7 @@ vi.mock('../stateManager/index.js', async (importOriginal) => ({
 const { FlashPanelUI } = await import('./flashPanelUI.js');
 const { levelSetCache } = await import('../procgenCore/levelSetCache.js');
 const { putLevelSets, levelSetContentHash } = await import('../procgenCore/levelSetReference.js');
+const { referenceOnlyRules } = await import('../procgenCore/levelSetReference.testkit.js');
 const { unservedAtlasWhy } = await import('./seedlingRandomizerEligibility.js');
 const { tileTypeForPlacement } = await import('./seedlingSemantics.js');
 const { loadRulesSchema } = await import('../procgenCore/jsonSchemaFiles.js');
@@ -94,8 +95,10 @@ describe('S4 — the panel\'s question before a game starts', () => {
         expect(WORLD.rules.region_atlas['1'].level_set.set_id).toBe(WORLD.levelSet.set_id);
     });
 
+    // ⛓ SC — "not held" is an OLD rules file now (the reference only, `referenceOnlyRules`): a lab rules.json carries
+    // its own set since SC1 and plays (`procgenCore/levelSetCarried.test.js`).
     it('lab-7 #2 — NOT held (rules alone, WITH flash_panel + level_set): G\'s refusal, its sentence unchanged', async () => {
-        loadRules(WORLD.rules);
+        loadRules(referenceOnlyRules(WORLD.rules));
         const { panel } = barePanel();
         const id = WORLD.rules.region_atlas['1'].atlas_id;
         expect(await panel._customSetRefusal()).toEqual({ why: `atlas: ${unservedAtlasWhy(id)}`, reason: unservedAtlasWhy(id) });
@@ -105,7 +108,7 @@ describe('S4 — the panel\'s question before a game starts', () => {
         const other = structuredClone(WORLD.levelSet);
         other.rooms[10].source.record.entities.pop();
         levelSetCache.put(other.set_id, other, { contentHash: levelSetContentHash(other) });
-        loadRules(WORLD.rules);
+        loadRules(referenceOnlyRules(WORLD.rules));
         expect((await barePanel().panel._customSetRefusal())?.why).toMatch(/^atlas: these rules name a region atlas/);
     });
 

@@ -92,6 +92,10 @@ const { lethalTerrainUnder, arrivalIsLethal } = await imp('frontend/modules/seed
 const { patchedMapDocument, SEEDLING_SET_PATCHES } = await imp('frontend/modules/seedlingDemo/seedlingSetPatches.js');
 const { arrivalSolidCensus, gameLandings } = await imp('frontend/modules/seedlingDemo/fidelityArrival.js');
 const { levelSourceFromAtlas } = await imp('frontend/modules/seedlingDemo/atlasSource.js');
+// ⛓⛓ rules-axe-arc-build: the SpinningAxe spin-direction gates and the engine their certificate walks on.
+const AXE = await import('./seedlingAxeArcGates.js');
+const { createRunForStaging } = await imp('frontend/modules/seedlingDemo/tapeRunner.js');
+const { bootStaging } = await imp('frontend/modules/seedlingDemo/procgenOracle.js');
 const {
     deriveObstacleEvents, obstacleEventNames, deriveLockEvents, deriveButtonEvents, crossRoomButtonsOf, inRoomLatchButtonsOf, persistenceEffect, obstacleEventName, parseSolidId,
     deriveTalkEvents, crossRoomPrerequisitesOf,
@@ -409,6 +413,64 @@ const arrivalTilesFor = (levelNumber) => {
     }
     return arrivalTilesByLevel.get(levelNumber) ?? [];
 };
+// ⛓⛓ rules-k-exempt-fix (term (b)): the DOORWAY each exit tile of a level belongs to, `"x,y" -> Set(identity)`, read off the
+// same quiet atlas. An exit's identity is the doorway on the OTHER side of its connection: the peer region and the
+// 4-connected run of that region's exit tiles the peer exit sits in (so a door and its own landing, whose peers are the
+// neighbour's landing and door, name one doorway; two doors into the same level do not). Rule K charges a run of exempt
+// cells inside a leash that names two doorways (`seedlingChaserPursuitGuard.chaserGuardCells`).
+let doorwayIdsByLevel = null;
+const doorwayIdsFor = (levelNumber) => {
+    if (!doorwayIdsByLevel) {
+        const { atlas } = derivePlaythroughLayer(LEVELS, { quiet: true });
+        const byRegion = new Map(atlas.regions.map((r) => [r.region_id, r]));
+        const tilesOf = (x) => [...(x.exit_tiles ?? []), ...(x.entrance_tile ? [x.entrance_tile] : [])];
+        // per region: exit tile "x,y" -> the representative (least) tile of its 4-connected run of exit tiles
+        const runOf = new Map();
+        const runKey = (regionId) => {
+            if (runOf.has(regionId)) return runOf.get(regionId);
+            const all = new Set(byRegion.get(regionId).exits.flatMap(tilesOf).map((t) => `${t[0]},${t[1]}`));
+            const rep = new Map();
+            for (const s of all) {
+                if (rep.has(s)) continue;
+                const run = [s];
+                rep.set(s, null);
+                for (let k = 0; k < run.length; k += 1) {
+                    const [x, y] = run[k].split(',').map(Number);
+                    for (const n of [`${x},${y - 1}`, `${x + 1},${y}`, `${x},${y + 1}`, `${x - 1},${y}`]) {
+                        if (all.has(n) && !rep.has(n)) { rep.set(n, null); run.push(n); }
+                    }
+                }
+                const least = run.map((t) => t.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0])[0].join(',');
+                for (const t of run) rep.set(t, least);
+            }
+            runOf.set(regionId, rep);
+            return rep;
+        };
+        const peer = new Map();
+        for (const c of atlas.vanilla_layout?.connections ?? []) {
+            peer.set(c.from.join('|'), c.to);
+            peer.set(c.to.join('|'), c.from);
+        }
+        doorwayIdsByLevel = new Map();
+        for (const region of atlas.regions) {
+            const ids = new Map();
+            for (const exit of region.exits) {
+                const p = peer.get(`${region.region_id}|${exit.exit_id}`);
+                const pexit = p && byRegion.get(p[0])?.exits.find((x) => x.exit_id === p[1]);
+                const id = pexit
+                    ? `${p[0]}@${runKey(p[0]).get(tilesOf(pexit).map((t) => `${t[0]},${t[1]}`)[0])}`
+                    : `${region.region_id}:${exit.exit_id}`;
+                for (const t of tilesOf(exit)) {
+                    const k = `${t[0]},${t[1]}`;
+                    if (!ids.has(k)) ids.set(k, new Set());
+                    ids.get(k).add(id);
+                }
+            }
+            doorwayIdsByLevel.set(region.map_ref, ids);
+        }
+    }
+    return doorwayIdsByLevel.get(levelNumber) ?? new Map();
+};
 // ⛓⛓ RULES rope-events — the ropes of the delivered set, and which are MINTED (every peer of the cut's group opens
 // something: `seedlingObstacleEvents.ropeVerdict`). A minted rope's silenced traps charge their LANES its event
 // (`ropeLaneCharges`), so a crossing of an armed lane costs the cut (⚖ the user, 2026-10-21: no tank-a-hit crossing).
@@ -559,7 +621,36 @@ const gridFor = (level, options = {}) => {
     if (gate === null) return base;
     return { ...base, cells: base.cells.map((c) => (c.kind === 'gated' && gateKeyOf(c) === gate ? { ...c, kind: 'open', conditions: [] } : c)) };
 };
-const baseGridFor = (level, { directionalLocks = DIRECTIONAL_LOCKS, arrivals = true, encounter = true, guards = true } = {}) => {
+/**
+ * ⛓⛓ rules-axe-arc-build — THE SPINNING AXE'S SPIN DIRECTION (⚖ Robert 2026-11-28: the axe "is intended to block travel in
+ * that direction"; "Dash counts"; `seedlingAxeArcGates.js` holds the rule, its terms and its citations). Per level, the
+ * census runs IN-PROCESS on the grid K and T finished (`baseGridForUnaxed`'s default call): the sweep zone, the transits,
+ * the per-direction corridor closure, each corridor certified by the doorstep-stall walk on `levelRun` with the axe billed.
+ * A direction blocked at walk speed whose reverse passes is GATED through `v.enter[d]` on its corridor steps, costing never
+ * (`null`) or, when the sword's dash chain has a hitless member, the sword. Both-blocked transits are reported, not gated.
+ * Stamped on every grid variant (the census's own zone excludes nothing a variant changes: it reads passability with
+ * keys and events permissive). Memoized per level; deterministic (fixed staging, the engine's own stepping).
+ */
+export const playthroughAxeArcCensus = new Map();
+const axeArcMemo = new Map();
+const AXE_ARC_PENDING = Symbol('pending');
+let axeArcCertify = null;
+function axeArcGatesFor(level) {
+    const memo = axeArcMemo.get(level.level);
+    if (memo === AXE_ARC_PENDING) throw new Error(`axe arc: L${level.level}'s census re-entered its own grid`);
+    if (memo) return memo;
+    if (AXE.axesOf(level).length === 0) { axeArcMemo.set(level.level, AXE_NONE); return AXE_NONE; }
+    axeArcMemo.set(level.level, AXE_ARC_PENDING);
+    axeArcCertify ??= AXE.walkCertificate({ createRunForStaging, bootStaging, levelSource: levelSourceFromAtlas(MAP) });
+    const rows = AXE.axeArcCensus({ level, grid: baseGridForUnaxed(level), certify: axeArcCertify });
+    const out = AXE.axeArcGatesOf(rows);
+    playthroughAxeArcCensus.set(level.level, { rows, ...out });
+    axeArcMemo.set(level.level, out);
+    return out;
+}
+const AXE_NONE = Object.freeze({ gates: [], reported: [] });
+const baseGridFor = (level, options) => AXE.stampAxeArcGates(baseGridForUnaxed(level, options), axeArcGatesFor(level).gates);
+const baseGridForUnaxed = (level, { directionalLocks = DIRECTIONAL_LOCKS, arrivals = true, encounter = true, guards = true } = {}) => {
     const grid = rawBaseGridFor(level, { directionalLocks, arrivals });
     const stamped = encounter ? stampEncounterLocks(level, grid) : grid;
     // ⛓⛓ rules-lavatrap-neck: RULE T's gates price the PLAYER's walk. They are left off (`guards: false`) where a census
@@ -596,7 +687,17 @@ function stampChaserGuards(level, grid, onto) {
         if (!ctor) throw new Error(`chaser guards: L${level.level} ${b.tag}@${b.x},${b.y} has no ENEMY_CLASSES ctor row`);
         return [b.x + ctor.dx, b.y + ctor.dy];
     };
-    const out = KG.stampChaserGuards({ grid, onto, tileTypes: HP.tileTypesOf(level, grid.width), bodies, centreOf, exempt });
+    // rules-k-exempt-fix (b): an exempt cell's doorway identities: its atlas exits' peer doorways (`doorwayIdsFor`), a
+    // LavaTrap's tile its own; an exempt cell with neither is its own doorway (so it chains with nothing: the strict side).
+    const trapCells = new Set(playthroughLavaTrapPulls(level).map((p) => toIndex(p.tile)));
+    const exitIds = doorwayIdsFor(level.level);
+    const doorwayOf = (i) => {
+        const [x, y] = [(i % grid.width) + (grid.origin?.x ?? 0), Math.floor(i / grid.width) + (grid.origin?.y ?? 0)];
+        const ids = [...(exitIds.get(`${x},${y}`) ?? [])];
+        if (trapCells.has(i)) ids.push(`trap@${x},${y}`);
+        return ids.length ? ids : [`cell@${x},${y}`];
+    };
+    const out = KG.stampChaserGuards({ grid, onto, tileTypes: HP.tileTypesOf(level, grid.width), bodies, centreOf, exempt, doorwayOf });
     if (out.refused.length) throw new Error(`chaser guards: L${level.level}: ${out.refused.join('; ')}`);
     if (out.guards.length || out.dropped.length) {
         playthroughChaserGuards.set(level.level, { guards: out.guards, dropped: out.dropped, charged: out.charged });
@@ -2216,7 +2317,9 @@ export function playthroughLockEvents(doc, { existing = [] } = {}) {
             const ways = openersOf(lock, regionId).flatMap((o) => o.conditionSets).map((set) => {
                 const parts = set.map((c) => analyzerOptions.resolveCondition(c));
                 if (parts.some((p) => !p)) return null;
-                return parts.length === 0 ? null : simplifyRule(parts.length === 1 ? parts[0] : { rule: 'And', children: parts });
+                // ⛓ rules-ap-chest-solid: an opener whose step costs nothing (an AP chest reached free on its probe side) is
+                // the event's True_ — the event is still placed in that one sub-region, so it is earned by being there.
+                return parts.length === 0 ? { rule: 'True_' } : simplifyRule(parts.length === 1 ? parts[0] : { rule: 'And', children: parts });
             });
             if (ways.some((w) => w === null)) throw new Error(`lock events: ${lock.name}'s opening cost does not resolve to items`);
             return simplifyRule(ways.length === 1 ? ways[0] : { rule: 'Or', children: ways });

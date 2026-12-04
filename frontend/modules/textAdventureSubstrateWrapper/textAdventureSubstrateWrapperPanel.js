@@ -8,6 +8,7 @@
 import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './textAdventureSubstrateWrapperLibrary.js';
 
 export const PANEL_SHOWN_EVENT = 'textAdventureSubstrateWrapper:panelShown';
@@ -45,10 +46,12 @@ export class TextAdventureSubstrateWrapperPanel {
         this._unsubActiveSubstrate = null;
         this._unsubLoopMode = null;
         this._unsubInitialState = null;
+        this._unsubRulesPending = null;
         this._initializeUI();
         this._subscribeToActiveSubstrate();
         this._subscribeToLoopMode();
         this._subscribeToProcgenMode();
+        this._subscribeToRulesPending();
     }
 
     getRootElement() {
@@ -59,6 +62,8 @@ export class TextAdventureSubstrateWrapperPanel {
         if (container && typeof container.setTitle === 'function') {
             container.setTitle('Text Adventure Substrate');
         }
+        // A panel (re)mounted mid-wait is right at once.
+        this._applyRulesPending();
     }
 
     /**
@@ -71,6 +76,9 @@ export class TextAdventureSubstrateWrapperPanel {
      * returns.
      */
     onShow() {
+        // sdc-frame-cover-input: not while this slot's rules are pending — the engine would refocus its input under
+        // the cover (measured live: a tab re-show gave the hidden game the keyboard). The clear refocuses instead.
+        if (getSlotRulesPending()) return;
         // ⛓ T4: named, as this file's other publishes are. Unnamed, publish()
         // throws — invisible until T4, because nothing called onShow.
         eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper');
@@ -149,6 +157,35 @@ export class TextAdventureSubstrateWrapperPanel {
             eventBus.unsubscribe?.(INITIAL_STATE_EVENT, handler, 'textAdventureSubstrateWrapper');
     }
 
+    /**
+     * sdc-waiting-screen-3: while this slot's rules are pending, the game is covered (visibility: the iframe keeps
+     * its box and keeps running; nothing is posted into it) under the rules-pending notice; cleared, it shows again.
+     * The inactive-substrate overlay (display) is a separate switch and is left alone.
+     */
+    _subscribeToRulesPending() {
+        if (!eventBus?.subscribe) return;
+        const handler = () => this._applyRulesPending();
+        for (const ev of RULES_PENDING_EVENTS) eventBus.subscribe(ev, handler, 'textAdventureSubstrateWrapper');
+        this._unsubRulesPending = () => {
+            for (const ev of RULES_PENDING_EVENTS) eventBus.unsubscribe?.(ev, handler, 'textAdventureSubstrateWrapper');
+        };
+        this._applyRulesPending();
+    }
+
+    _applyRulesPending() {
+        if (!this.rootElement) return;
+        if (getSlotRulesPending()) {
+            // sdc-frame-cover-input: and it takes no keys (focus leaves it; its window swallows keys while pending).
+            // At the clear the engine's input gets focus back the way a tab re-show gives it (onShow).
+            showRulesPendingNotice(this.rootElement, {
+                cover: [this.iframe], overlay: true, block: [this.iframe],
+                refocus: () => eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper'),
+            });
+        } else {
+            clearRulesPendingNotice(this.rootElement);
+        }
+    }
+
     _activateCurrentSubstratePanel() {
         const target = this._activeSubstrate?.componentType;
         if (target && eventBus?.publish) {
@@ -203,6 +240,9 @@ export class TextAdventureSubstrateWrapperPanel {
         if (this._unsubActiveSubstrate) { this._unsubActiveSubstrate(); this._unsubActiveSubstrate = null; }
         if (this._unsubLoopMode) { this._unsubLoopMode(); this._unsubLoopMode = null; }
         if (this._unsubInitialState) { this._unsubInitialState(); this._unsubInitialState = null; }
+        if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
+        // A torn-down mount leaves nothing covered behind it.
+        clearRulesPendingNotice(this.rootElement);
         if (this.iframe) {
             this.iframe.src = 'about:blank';
             this.iframe = null;

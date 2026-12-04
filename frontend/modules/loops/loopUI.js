@@ -29,6 +29,7 @@ import { LoopBlockBuilder } from './loopBlockBuilder.js';
 import { getGameStateAPI, getLoopsModuleDispatcher, getCostDataManager, getModuleEventBus } from './index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice } from '../commonUI/rulesPendingNotice.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -1801,7 +1802,7 @@ export class LoopUI {
    */
   _updateRegionXPDisplay(regionName) {
     const regionBlock = this.rootElement?.querySelector(
-      `.loop-region-block[data-region="${regionName}"]`
+      `.loop-region-block[data-region="${CSS.escape(regionName)}"]`
     );
     if (!regionBlock) return;
 
@@ -2177,6 +2178,13 @@ export class LoopUI {
   }
 
   renderLoopPanel() {
+    // While this slot's rules are pending (sdc-waiting-screen-3) the loaded rules' blocks, queue, mana and controls
+    // are not this slot's: every child of the panel is hidden under the notice; the clear restores exactly those.
+    if (this.rootElement && getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { hide: [...this.rootElement.children] });
+      return;
+    }
+    if (this.rootElement) clearRulesPendingNotice(this.rootElement);
     this._applyPoolName();
     if (!this.loopRenderer) {
       log('error', 'LoopRenderer not initialized');

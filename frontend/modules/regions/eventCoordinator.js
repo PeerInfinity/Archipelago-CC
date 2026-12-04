@@ -2,6 +2,7 @@
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { debounce } from '../commonUI/index.js';
 import { SubscriptionTracker } from '../shared/subscriptionTracker.js';
+import { RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 const logger = createUniversalLogger('regionUI:Events');
 
@@ -61,6 +62,8 @@ export class EventCoordinator {
 
     // --- stateManager:snapshotUpdated handler ---
     subscribe('stateManager:snapshotUpdated', debouncedUpdate);
+    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules.
+    for (const eventName of RULES_PENDING_EVENTS) subscribe(eventName, debouncedUpdate);
 
     // --- Loop and discovery events ---
     subscribe('loop:stateChanged', debouncedUpdate);
@@ -247,7 +250,7 @@ export class EventCoordinator {
       // After delay, scroll to the specific location
       setTimeout(() => {
         const locationElement = document.querySelector(
-          `li.location-item[data-location-name="${eventPayload.locationName}"]`
+          `li.location-item[data-location-name="${CSS.escape(eventPayload.locationName)}"]`
         );
         if (locationElement) {
           locationElement.scrollIntoView({

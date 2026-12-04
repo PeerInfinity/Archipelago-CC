@@ -11,12 +11,22 @@
  * ⛔ PURE. No eventBus, no DOM, no fetch: a writer calls `put`, a reader calls `get`. The module-level instance is the
  *    shared one (one per realm: a lab IFRAME has its own, which is why the writer must be HOST-side).
  *
+ * ⛓ THE RULES' OWN COPY (SC2, the self-contained lab map): on a cache MISS, `hookCtxFor` asks
+ *   `carriedAtlasOf` (./carriedAtlas.js: pure, game-neutral, checks the slot's id AND its recomputed stamp) for the atlas
+ *   the rules carry in `region_atlas[p].atlas_document`. CACHE FIRST: an atlas held under the id always wins, even a
+ *   different body. The fallback NEVER writes into the cache, and is not memoized here (a later `put` wins on the next
+ *   call). `atlasFallbackWhy(rules, player)` says which answer a call got, for a debug reader.
+ *
  * ⛓ THE RULES (both pinned in `atlasCache.test.js`):
- *   · **put OVERWRITES.** A world re-handed over under the SAME `atlas_id` (the lab's derived atlas is unstamped, so
- *     every hand-over carries the same id) replaces the cached atlas; the old one is never served again.
+ *   · **put OVERWRITES.** A world re-handed over under the SAME `atlas_id` replaces the cached atlas; the old one is
+ *     never served again. A lab door that stamps its atlas (its id ends in a hash over the rooms) gives every version
+ *     its own id, so two versions never share an entry; a door whose atlas is unstamped hands every version over
+ *     under one id, and the last put wins.
  *   · **BOUNDED, FIFO by last put.** At most `ATLAS_CACHE_LIMIT` atlases; a put past the limit evicts the one put
  *     longest ago. A put of an id already held moves it to the newest end. `get` does not reorder.
  */
+
+import { carriedAtlasOf } from './carriedAtlas.js';
 
 /** The bound. A derived atlas is ~120 KB of JSON (the vanilla 116-room set, measured), so 8 hold < 1 MB. */
 export const ATLAS_CACHE_LIMIT = 8;
@@ -70,14 +80,33 @@ export function putAtlases(docs, cache = atlasCache) {
     return put;
 }
 
+const slotAtlasIdOf = (rules, player) => {
+    const id = rules?.region_atlas?.[String(player)]?.atlas_id;
+    return typeof id === 'string' && id !== '' ? id : null;
+};
+
 /**
  * ⛓ THE READER'S QUESTION — the hook context for `player`'s atlas: `{atlases: {[id]: atlas}}` when the rules name an
- * `atlas_id` for THAT player (`region_atlas[player]`, never another player's or the first one) and the cache holds it;
- * otherwise `{}` (exactly what a world the cache knows nothing about got before this module existed).
+ * `atlas_id` for THAT player (`region_atlas[player]`, never another player's or the first one) and either the cache
+ * holds it (FIRST) or the slot carries its own copy that `carriedAtlasOf` accepts; otherwise `{}` (exactly what a world
+ * nothing knows the atlas of got before this module existed). The return shape is only ever `{}` or `{atlases}`.
  */
 export function hookCtxFor(rules, player, cache = atlasCache) {
-    const id = rules?.region_atlas?.[String(player)]?.atlas_id;
-    if (typeof id !== 'string' || id === '') return {};
-    const atlas = cache.get(id);
+    const id = slotAtlasIdOf(rules, player);
+    if (!id) return {};
+    const cached = cache.get(id);
+    if (cached) return { atlases: { [id]: cached } };
+    const { atlas } = carriedAtlasOf(rules, player);
     return atlas ? { atlases: { [id]: atlas } } : {};
+}
+
+/**
+ * Which answer `hookCtxFor(rules, player, cache)` gives, for a debug reader: `'cache'` when the cache holds the
+ * slot's id, else `carriedAtlasOf`'s `why` (`'embedded'`, `'no-slot'`, `'no-id'`, `'no-document'`, `'id-mismatch'`,
+ * `'stamp-mismatch'`). Pure; reads the cache, never writes it.
+ */
+export function atlasFallbackWhy(rules, player, cache = atlasCache) {
+    const id = slotAtlasIdOf(rules, player);
+    if (id && cache.has(id)) return 'cache';
+    return carriedAtlasOf(rules, player).why;
 }

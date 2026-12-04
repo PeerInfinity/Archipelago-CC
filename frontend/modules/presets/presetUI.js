@@ -5,10 +5,12 @@ import { resolvePlayerId } from '../../utils/playerInference.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { JSZIP_SCRIPT, loadJSZipBrowser } from './loadJSZipBrowser.js';
-import { describeBundle, gunzipIfNeeded, readBundle } from './documentBundle.js';
+import { BUNDLE_KINDS, classifyDocument, describeBundle, gunzipIfNeeded, readBundle } from './documentBundle.js';
 import { putAtlases } from '../procgenCore/atlasCache.js';
 import { putLevelSets } from '../procgenCore/levelSetReference.js';
+import { createLibraryFront } from '../procgenCore/levelSetLibrary.js';
 import { INITIALISE_DRIVER } from '../apworldEditor/initialiseDriver.js';
+import { FOLDED_JSON_CLASS, foldedJsonViewHtml, wireFoldedJsonView } from './foldedJsonView.js';
 
 const DEV_INDEX_PATH = './presets/preset_files.json';
 const LIVE_INDEX_PATH = './presets/preset_files.live.json';
@@ -1083,6 +1085,154 @@ export function apworldEditorButtonHtml(button = APWORLD_EDITOR_BUTTON) {
         + `title="${esc(button.title)}">${esc(button.label)}</button>`;
 }
 
+/**
+ * ⛓⛓ F3 — **THE LAB SETS VERSION WHOSE RULES ARE LOADED NOW**: `{lineage_id, entry_id, rulesRef, levelSets}`, or null.
+ * Runtime only, never persisted (a reload has no Lab sets load in force). `rules` is the very object the intake
+ * handed to `files:jsonLoaded`, which `stateManager` keeps as `lastRawJsonPayload.rawJsonData` (no copy). Any other
+ * load (a preset, the original game, a bundle, a rules file, a restore) publishes ANOTHER object, so `labOriginOf`
+ * stops answering without that path having to clear anything. ⛔ A bundle with the same content is NOT "from Lab
+ * sets" (⚖ Robert 2026-12-03): it is another object.
+ * The rules are held WEAKLY (`rulesRef`, a WeakRef): after a later load the Lab sets document is not kept alive for
+ * the page's life by this record (a collected object can never be `===` the current one, so the answer is the same),
+ * and `levelSets` keeps only `{set_id, content_hash}` copies, never set documents.
+ */
+let labOrigin = null;
+
+/**
+ * ⛓⛓ **THE BUNDLE DOOR'S MEMBER INTAKE — ONE FUNCTION, TWO CALLERS** (document library B6).
+ *
+ * What a bundle's members do once read: region atlases → `putAtlases` (the Region Map's `atlasCache`), level sets
+ * → `putLevelSets` (`levelSetCache`, under the computed hash), one notification naming what was cached and what was
+ * not, then the rules member → `host.displayLoadedJsonFileDetails`. Its callers are the zip branch of
+ * `PresetUI.loadDocumentFile` (`sourceName` = the file's name) and the "Lab sets" list's Load
+ * (`labSetsSection.js`, `sourceName` = the version's name; its members are read from the library BY FINGERPRINT
+ * first). ⛔ There is no second copy: the two doors cannot drift. The zip path's bytes are pinned in
+ * `presetIntake.test.js`, written green BEFORE this was factored out of `loadDocumentFile`.
+ *
+ * @param {{eventBus: object, displayLoadedJsonFileDetails: Function}} host  the panel
+ * @param {{members: Array<{kind: string, name: string, doc: object}>, notes?: string[], sourceName: string}} intake
+ *   `members` in `BUNDLE_KINDS` order (as `readBundle` gives them), exactly one of kind `rules`
+ * @returns {{atlases: string[], levelSets: Array<{set_id: string, content_hash: string}>}} what was put
+ */
+export function intakeBundleMembers(host, { members, notes = [], sourceName }) {
+  const rules = members.find((m) => m.kind === 'rules');
+  if (!rules) throw new Error(`${sourceName} carries no rules member — nothing loaded`);
+  // ⛓ F3 — every intake starts unrecorded; only a Lab sets Load records its version, AFTER its intake
+  labOrigin = null;
+  /**
+   * ⛓ region-map atlas-cache — **THE BUNDLE'S REGION ATLAS GOES TO THE HOST CACHE**, keyed by its own
+   * `atlas_id`, BEFORE the rules are published: the rules name that id in `region_atlas[p]` and carry no
+   * body, so this is the one moment the host holds both (`procgenCore/atlasCache.js`; the Region Map reads it).
+   */
+  const atlases = members.filter((m) => m.kind === 'region-atlas');
+  putAtlases(atlases.map((m) => m.doc));
+  /**
+   * ⛓ S3 — **AND THE BUNDLE'S LEVEL SET GOES TO ITS HOST CACHE**, the same moment and for the same reason:
+   * the rules name it (`region_atlas[p].level_set = {set_id, content_hash}`) and carry no body. Held under its
+   * own `set_id` WITH its computed content hash (`procgenCore/levelSetReference.js`), so a reader that asks by
+   * the rules' hash is told of a mismatch rather than served the wrong set. ⛓ S4: the Flash panel's AP load delivers it.
+   */
+  const levelSets = members.filter((m) => m.kind === 'level-set');
+  const heldSets = putLevelSets(levelSets.map((m) => m.doc));
+  const isCached = (m) => m.kind === 'region-atlas' || m.kind === 'level-set';
+  const others = members.filter((m) => m.kind !== 'rules' && !isCached(m));
+  if (others.length || notes.length || atlases.length || levelSets.length) {
+    const cached = [
+      ...atlases.map((m) => `${m.kind} (\`${m.name}\`) as ${m.doc.atlas_id}`),
+      ...levelSets.map((m) => `${m.kind} (\`${m.name}\`) as ${
+        heldSets.some((r) => r.set_id === m.doc.set_id) ? m.doc.set_id : '(NOT held: no set_id)'}`),
+    ];
+    const skipped = [...others.map((m) => `${m.kind} (\`${m.name}\`)`), ...notes];
+    host.eventBus.publish('ui:notification', {
+      type: 'info',
+      message: `${sourceName}: loaded the rules member`
+        + `${cached.length ? `; CACHED — ${cached.join(', ')}` : ''}`
+        + `${skipped.length ? `; NOT loaded — ${skipped.join(', ')}` : ''}`,
+    });
+  }
+  host.displayLoadedJsonFileDetails(rules.doc, `${sourceName} → ${rules.name}`,
+    { isRules: true });
+  return { atlases: atlases.map((m) => m.doc.atlas_id), levelSets: heldSets };
+}
+
+/**
+ * ⛓ **A LIBRARY VERSION THROUGH THE SAME INTAKE** (document library B6). `docs` are a version's members, each read
+ * BY FINGERPRINT from the library (`labSetsSection.js`); each is classified by its SHAPE (`classifyDocument`, the
+ * bundle reader's own rule) and ordered by `BUNDLE_KINDS`, exactly as `readBundle` hands a zip's members over, then
+ * `intakeBundleMembers` does the rest. A member named by its library role. A document of no known kind, or two of
+ * one kind, is refused by name BEFORE anything is put (`readBundle`'s two refusals).
+ *
+ * @param {object} host  the panel
+ * @param {{docs: Array<{role: string, doc: object}>, sourceName: string}} version
+ */
+export function intakeLibraryVersion(host, { docs, sourceName, origin = null }) {
+  const byKind = new Map();
+  for (const { role, doc } of docs) {
+    const kind = classifyDocument(doc);
+    if (kind === null) {
+      throw new Error(`${sourceName}: its \`${role}\` member is none of ${BUNDLE_KINDS.join(', ')} — nothing loaded`);
+    }
+    if (byKind.has(kind)) {
+      throw new Error(`${sourceName}: two \`${kind}\` members (\`${byKind.get(kind).name}\` and \`${role}\`) — nothing loaded`);
+    }
+    byKind.set(kind, { kind, name: role, doc });
+  }
+  const members = BUNDLE_KINDS.filter((k) => byKind.has(k)).map((k) => byKind.get(k));
+  const put = intakeBundleMembers(host, { members, notes: [], sourceName });
+  const rules = byKind.get('rules')?.doc ?? null;
+  if (origin?.lineage_id && origin?.entry_id && rules) {
+    labOrigin = {
+      lineage_id: origin.lineage_id, entry_id: origin.entry_id, rulesRef: new WeakRef(rules),
+      levelSets: (put?.levelSets ?? []).map((r) => ({ set_id: r?.set_id, content_hash: r?.content_hash })),
+    };
+  }
+  return put;
+}
+
+/**
+ * ⛓⛓ F3 — **WHICH LAB SETS VERSION IS THE GAME PLAYING?** (the Flash panel's Edit ▸; the `presets.labOriginOf` public
+ * function). `{origin: {lineage_id, entry_id}, why: null}` only when `rules` IS the rules object the last Lab sets
+ * Load handed over AND `{set_id, content_hash}` is a level set that Load cached; otherwise `{origin: null, why}`.
+ * Never throws.
+ * @param {{set_id?: string, content_hash?: string, rules?: object}} ask
+ */
+export function labOriginOf({ set_id: setId, content_hash: contentHash, rules } = {}) {
+  const o = labOrigin;
+  if (!o) return { origin: null, why: 'the game was not loaded from Lab sets' };
+  if (!rules || o.rulesRef?.deref() !== rules) return { origin: null, why: 'another load has replaced the Lab sets version' };
+  if (!(o.levelSets ?? []).some((r) => r?.set_id === setId && r?.content_hash === contentHash)) {
+    return { origin: null, why: `the set being played (${setId}) is not that Lab sets version's set` };
+  }
+  return { origin: { lineage_id: o.lineage_id, entry_id: o.entry_id }, why: null };
+}
+
+/** The "Lab sets" section's module, fetched raw on either boot at its first open (a boot that never opens it fetches nothing). */
+const LAB_SETS_MODULE = './modules/presets/labSetsSection.js';
+/** The section's library connection (B5's front: the `levelSetLibrarySource` seam ahead of `libraryDbNameOf`). */
+let labSetsFront = null;
+/** ⛓ B7 — the mounted Presets panel (set at construction, cleared at its destroy): the one `loadLabVersion` asks. */
+let livePresetUI = null;
+
+/** ⛓ B7 — the refusal when no Presets panel is mounted (the `compact` layout has none; a closed tab has none). */
+export const NO_PRESETS_PANEL = 'the Presets panel is not open, so the version cannot be loaded: open it from Panels ▸ Presets';
+
+/**
+ * ⛓⛓ B7 — **LOAD ONE LAB-SET VERSION, AS THE LAB SETS LIST'S LOAD DOES** (the Flash panel's "Play it" after an
+ * Edit ▸ close; the `presets.loadLabVersion` public function). The live panel's section loads exactly
+ * `{lineage_id, entry_id}` through its own `load` → `intakeLibraryVersion`: no second intake. Never throws.
+ * @param {{lineage_id: string, entry_id: string}} ref
+ * @returns {Promise<{ok: boolean, why: string|null, name: string|null}>}
+ */
+export async function loadLabVersion(ref, { ui = livePresetUI } = {}) {
+  if (!ui) return { ok: false, why: NO_PRESETS_PANEL, name: null };
+  try {
+    const r = await ui.loadLabVersion(ref);
+    return { ok: r?.ok === true, why: r?.ok ? null : (r?.refusals ?? []).join('; ') || 'nothing was loaded', name: r?.name ?? null };
+  } catch (e) {
+    return { ok: false, why: `${e?.message ?? e}`, name: null };
+  }
+}
+
 // Helper function for logging with fallback
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
@@ -1170,6 +1320,7 @@ export class PresetUI {
     this.container.on('destroy', () => {
       this.onPanelDestroy();
     });
+    livePresetUI = this;
   }
 
   getRootElement() {
@@ -1270,6 +1421,7 @@ export class PresetUI {
 
   onPanelDestroy() {
     log('info', '[PresetUI] Panel destroyed. Cleaning up if necessary.');
+    if (livePresetUI === this) livePresetUI = null;
     this.initialized = false;
     this.presets = null;
     if (this.presetsListContainer) {
@@ -1307,6 +1459,10 @@ export class PresetUI {
         <button id="load-json-button" class="button" style="margin-left: 10px;">Load File</button>
       </div>
       ${this._renderToolbarHtml()}
+      <details class="lab-sets-section" id="lab-sets-section">
+        <summary>Lab sets</summary>
+        <div class="lab-sets-body"></div>
+      </details>
       <div class="presets-container">
         <div class="game-row game-row-header">
           <div class="game-name-header">Game</div>
@@ -1494,6 +1650,7 @@ export class PresetUI {
 
     // Toolbar event handlers
     this._attachToolbarHandlers(container);
+    this._wireLabSets(container);
 
     // Add event listeners to the preset buttons (both standard and player)
     const buttons = container.querySelectorAll(
@@ -1560,12 +1717,13 @@ export class PresetUI {
         <p>This file was loaded manually from your computer.</p>
         ${apworldEditorButtonHtml()}
         <div id="preset-status"></div>
-        <pre style="max-height: 300px; overflow: auto; background: #111; padding: 10px; border-radius: 4px;">${this.escapeHtml(
-          JSON.stringify(jsonData, null, 2)
-        )}</pre>
+        ${foldedJsonViewHtml()}
       </div>
     `;
     container.innerHTML = html;
+    // ⛓ The file's JSON is built only when its toggle is opened (foldedJsonView.js, ⚖ Robert 2026-11-30): the
+    // whole file, indented, in the DOM on every load made every later layout pay for it.
+    wireFoldedJsonView(container.querySelector(`details.${FOLDED_JSON_CLASS}`), jsonData);
 
     const backButton = container.querySelector('#back-to-presets');
     if (backButton) {
@@ -1603,6 +1761,47 @@ export class PresetUI {
         this.processManuallyLoadedRules(jsonData, fileName, playerId);
       });
     }
+  }
+
+  /**
+   * ⛓ document library B6 — **THE "LAB SETS" SECTION**: the library's saved lab sets and their versions; Load =
+   * `intakeLibraryVersion`. Its module and the library's are imported at the section's FIRST OPEN (raw, on either
+   * boot), and every open re-reads the library; nothing listens for saves (follow-live is C's).
+   */
+  _wireLabSets(container) {
+    const details = container.querySelector('#lab-sets-section');
+    if (!details) return;
+    details.addEventListener('toggle', () => {
+      if (!details.open) return;
+      this._openLabSets(details.querySelector('.lab-sets-body')).catch((err) => {
+        log('error', 'Lab sets:', err);
+        const body = details.querySelector('.lab-sets-body');
+        if (body) body.textContent = `Lab sets could not be shown — ${err.message}`;
+      });
+    });
+  }
+
+  async _openLabSets(root) {
+    await this._labSetsSection();
+    this._labSets.mount(root);
+    await this._labSets.refresh();
+  }
+
+  /** The section (created once, mounted or not). */
+  async _labSetsSection() {
+    if (!this._labSets) {
+      const mod = await import(/* @vite-ignore */ new URL(LAB_SETS_MODULE, document.baseURI).href);
+      this._labSets ??= mod.createLabSetsSection({
+        front: (labSetsFront ??= createLibraryFront()),
+        intakeVersion: (version) => intakeLibraryVersion(this, version),
+      });
+    }
+    return this._labSets;
+  }
+
+  /** ⛓ B7 — the section's Load for one `{lineage_id, entry_id}` (see the module-level `loadLabVersion`). */
+  async loadLabVersion(ref) {
+    return (await this._labSetsSection()).loadEntry(ref);
   }
 
   /**
@@ -1721,39 +1920,7 @@ export class PresetUI {
         throw new Error(`${file.name} carries no rules.json — ${summary}`);
       }
       log('info', `Bundle ${file.name}: ${summary}`);
-      /**
-       * ⛓ region-map atlas-cache — **THE BUNDLE'S REGION ATLAS GOES TO THE HOST CACHE**, keyed by its own
-       * `atlas_id`, BEFORE the rules are published: the rules name that id in `region_atlas[p]` and carry no
-       * body, so this is the one moment the host holds both (`procgenCore/atlasCache.js`; the Region Map reads it).
-       */
-      const atlases = members.filter((m) => m.kind === 'region-atlas');
-      putAtlases(atlases.map((m) => m.doc));
-      /**
-       * ⛓ S3 — **AND THE BUNDLE'S LEVEL SET GOES TO ITS HOST CACHE**, the same moment and for the same reason:
-       * the rules name it (`region_atlas[p].level_set = {set_id, content_hash}`) and carry no body. Held under its
-       * own `set_id` WITH its computed content hash (`procgenCore/levelSetReference.js`), so a reader that asks by
-       * the rules' hash is told of a mismatch rather than served the wrong set. ⛓ S4: the Flash panel's AP load delivers it.
-       */
-      const levelSets = members.filter((m) => m.kind === 'level-set');
-      const heldSets = putLevelSets(levelSets.map((m) => m.doc));
-      const isCached = (m) => m.kind === 'region-atlas' || m.kind === 'level-set';
-      const others = members.filter((m) => m.kind !== 'rules' && !isCached(m));
-      if (others.length || notes.length || atlases.length || levelSets.length) {
-        const cached = [
-          ...atlases.map((m) => `${m.kind} (\`${m.name}\`) as ${m.doc.atlas_id}`),
-          ...levelSets.map((m) => `${m.kind} (\`${m.name}\`) as ${
-            heldSets.some((r) => r.set_id === m.doc.set_id) ? m.doc.set_id : '(NOT held: no set_id)'}`),
-        ];
-        const skipped = [...others.map((m) => `${m.kind} (\`${m.name}\`)`), ...notes];
-        this.eventBus.publish('ui:notification', {
-          type: 'info',
-          message: `${file.name}: loaded the rules member`
-            + `${cached.length ? `; CACHED — ${cached.join(', ')}` : ''}`
-            + `${skipped.length ? `; NOT loaded — ${skipped.join(', ')}` : ''}`,
-        });
-      }
-      this.displayLoadedJsonFileDetails(rules.doc, `${file.name} → ${rules.name}`,
-        { isRules: true });
+      intakeBundleMembers(this, { members, notes, sourceName: file.name });
       return;
     }
     /**

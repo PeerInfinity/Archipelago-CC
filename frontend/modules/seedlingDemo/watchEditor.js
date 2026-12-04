@@ -66,10 +66,11 @@ import {
     describeOps, descriptorFieldsOf,
 } from '../procgenCore/editCore.js';
 import {
-    bindOps, describeLinks, isLinkable, isPathed, linkIssues, linkShapes, linksOf, ropeEndOp, solverNotes,
+    bindOps, describeLinks, groupOf, isLinkable, isPathed, linkIssues, linkShapes, linksOf, ropeEndOp, solverNotes,
     unlinkableReason,
 } from './entityLinks.js';
 import { tileAtOel } from './procgenLevel.js';
+import { freezeWarnings, groupChoices, guardHost } from './groupFreeze.js';
 
 /**
  * ⛓⛓ **THE PANEL'S GESTURES** — `editorView` page tools, so they share its ONE
@@ -559,7 +560,7 @@ export function paintOptionGroups(layer) {
  * tile IMAGE *"if the tileset PNG is served"*: it is not — there is not one
  * `.png` under `frontend/modules/flashPanel/` at all, and the art lives inside
  * the recompiled `.wasm` (the build `watchWasm.WASM_PAGE` names —
- * `seedling_bot_ap_p4g.wasm` since the L4 rebuild), which is where the SWF
+ * `seedling_bot_ap_p4h.wasm` since the L4 rebuild), which is where the SWF
  * put it. ⇒ a colour swatch, and it is the SAME table `previewLevel` paints the
  * canvas with, INJECTED rather than copied: a picker with its own palette would
  * show a reader one colour and paint them another.
@@ -1262,6 +1263,99 @@ export function mountWatchEditor({
         doc,
     });
 
+    /* ── ⛓⛓⛓ THE GROUP MENU (lab slice `lab-group-picker`) ─────────── */
+
+    /**
+     * ⛓⛓ Shown when the typed type takes a group (the schema declares `tset` on it and its constructor does not fix
+     * it): "new group" first, then each group the room holds, labelled by its contents. A choice that would freeze
+     * the game is marked by the SAME test the chokepoint refuses with (`groupFreeze.freezeRefusal`), so the mark and
+     * the refusal cannot disagree.
+     *
+     * ⛔ THE ATTRS BOX STAYS THE ONE VALUE THE OP IS BUILT FROM. The menu WRITES the box's `tset` (on a pick, and
+     * "new group" when the type changes) and READS it back on every draw, exactly as the typed form does. A `tset`
+     * typed into the box (or set by a gate) is what is placed, and the chokepoint judges it like any other.
+     */
+    const groupSel = $('genEditGroup');
+    const groupLabel = $('genEditGroupLabel');
+    const typeEl = $('genEditType');
+    const attrsEl = $('genEditAttrs');
+    let groupRows = [];
+    /**
+     * ⛓ The type the menu last defaulted the box for, and the group last written. A `change` that repeats the type
+     * (the input's blur after a pick fires one, and the palette re-suggests its attrs on it) restores the pick.
+     */
+    let defaultedFor = null;
+    let chosen = null;
+    const fire = (el, type) => (typeof el.dispatchEvent === 'function' && typeof Event === 'function'
+        ? el.dispatchEvent(new Event(type)) : el.dispatch?.(type));
+    const boxAttrs = () => {
+        try {
+            const raw = attrsEl.value.trim();
+            const a = raw === '' ? {} : JSON.parse(raw);
+            return a && typeof a === 'object' && !Array.isArray(a) ? a : null;
+        } catch { return null; }
+    };
+    const renderGroupMenu = () => {
+        if (!groupSel || !typeEl || !attrsEl) return;
+        const record = host.record();
+        const attrs = boxAttrs() ?? {};
+        groupRows = record && schema
+            ? groupChoices(record, { schema, adapter, buildWorld, type: typeEl.value.trim(), attrs })
+            : [];
+        groupSel.hidden = groupRows.length === 0;
+        if (groupLabel) groupLabel.hidden = groupRows.length === 0;
+        groupSel.innerHTML = '';
+        if (groupRows.length === 0) return;
+        const t = groupOf(attrs);
+        let hit = groupRows.find((r) => r.t === t) ?? null;
+        const rows = hit ? groupRows
+            : [...groupRows, { value: 'typed', t, label: `group ${t} (typed in attrs)`, refusal: null }];
+        hit = hit ?? rows[rows.length - 1];
+        for (const r of rows) {
+            const o = doc.createElement('option');
+            o.value = r.value;
+            o.textContent = r.label;
+            if (r.refusal) {
+                o.dataset.freezes = '1';
+                o.className = 'freezes';
+                o.title = r.refusal.message;
+            }
+            groupSel.appendChild(o);
+        }
+        groupSel.value = hit.value;
+        groupSel.className = hit.refusal ? 'freezes' : '';
+    };
+    const writeGroup = (t) => {
+        const a = boxAttrs();
+        if (a === null) { say(ATTRS_REFUSAL(new Error('the group menu cannot write a tset into it')), true); return; }
+        attrsEl.value = JSON.stringify({ ...a, tset: String(t) });
+        chosen = t;
+        fire(attrsEl, 'input');
+        renderGroupMenu();
+    };
+    if (groupSel && typeEl && attrsEl) {
+        mine.on(groupSel, 'change', () => {
+            const r = groupRows.find((x) => x.value === groupSel.value);
+            if (!r) return;
+            writeGroup(r.t);
+            if (r.refusal) say(`${r.refusal.message} A PLACE with this group is refused.`, true);
+            else say(`PLACE puts the body in group ${r.t}${r.fresh ? ' (a new group)' : ''}.`);
+        });
+        // ⛓ The palette's own `change` listener (registered first) has put the type's suggested attrs in the box.
+        mine.on(typeEl, 'change', () => {
+            const type = typeEl.value.trim();
+            renderGroupMenu();
+            if (groupRows.length) writeGroup(type !== defaultedFor || chosen === null ? groupRows[0].t : chosen);
+            defaultedFor = groupRows.length ? type : null;
+        });
+        mine.on(typeEl, 'input', renderGroupMenu);
+        mine.on(attrsEl, 'input', () => {
+            const a = boxAttrs();
+            if (a && a.tset !== undefined) chosen = groupOf(a);
+            renderGroupMenu();
+        });
+    }
+
     /* ── THE BRUSH MODE, READ AT THE PRESS ────────────────────────── */
 
     const mode = () => $('genEditTool').value;
@@ -1548,7 +1642,7 @@ export function mountWatchEditor({
 
     const linkBox = $('genEditLinkNote');
     const issueBox = $('genEditLinkIssues');
-    let linkFacts = { record: null, links: [], issues: [], notes: [] };
+    let linkFacts = { record: null, links: [], issues: [], notes: [], freezes: [] };
     const factsNow = () => {
         const record = host.record();
         if (linkFacts.record !== record) {
@@ -1558,8 +1652,10 @@ export function mountWatchEditor({
                     links: linksOf(record, { schema }),
                     issues: linkIssues(record, { schema }),
                     notes: solverNotes(record, { schema, buildWorld }),
+                    // ⛓ lab-group-picker — a room that ALREADY freezes the game says so, by group.
+                    freezes: freezeWarnings(record, { buildWorld }),
                 }
-                : { record, links: [], issues: [], notes: [] };
+                : { record, links: [], issues: [], notes: [], freezes: [] };
         }
         return linkFacts;
     };
@@ -1572,7 +1668,7 @@ export function mountWatchEditor({
             if (issueBox) issueBox.innerHTML = '';
             return;
         }
-        const { links, issues, notes } = factsNow();
+        const { links, issues, notes, freezes } = factsNow();
         const n = (kind) => links.filter((l) => l.kind === kind).length;
         const cur = pickNow();
         linkBox.textContent = `links: ${n('group')} group wire(s), ${n('rope')} rope(s), ${n('cross-room')} cross-room`
@@ -1580,6 +1676,7 @@ export function mountWatchEditor({
         if (!issueBox) return;
         issueBox.innerHTML = '';
         for (const [cls, text] of [
+            ...freezes.map((t) => ['freeze', `⚠ ${t}`]),
             ...issues.map((i) => [i.severity, `${i.severity === 'refuse' ? '⛔' : '⚠'} ${i.message}`]),
             ...notes.map((t) => ['note', `⚠ ${t}`]),
         ]) {
@@ -1618,9 +1715,18 @@ export function mountWatchEditor({
         if (onChange) onChange(c);
     };
 
+    /**
+     * ⛓⛓⛓ THE FREEZE CHOKEPOINT (lab slice `lab-group-picker`). `editorView`'s `applyOp` is the one place an op
+     * reaches the session, so the session it is handed refuses an op that creates a freezing activator group or adds
+     * a member to one (`groupFreeze.guardHost`, over the MODEL's `presserRecursionGroups`). Every route (brush,
+     * LINK, NODE, ATTRS, paste, move, fill, clear, the flags form, resize) is covered by construction. UNDO and REDO
+     * are the host's own commands and never reach `apply`. Absent a world builder, the host is handed over as is.
+     */
+    const session = guardHost(host, { adapter, buildWorld });
+
     view = mountEditorView({
         canvas,
-        session: host,
+        session,
         adapter,
         // ⛓ E2 — `at(cell)` is handed a cell, so the Shift of a LINK click is read here.
         cellAt: (event) => { shiftHeld = Boolean(event?.shiftKey); return cellAt(event); },
@@ -1829,6 +1935,7 @@ export function mountWatchEditor({
             }
         }
         renderTileArt();
+        if (record !== lastRecord) renderGroupMenu();
         renderLinks();
         // ⛓ E2 — an undo or a redo moves the record with no gesture for the overlay to repaint after.
         if (record !== lastRecord) view.repaint();
@@ -1858,9 +1965,11 @@ export function mountWatchEditor({
         refreshTileArt: () => { artDrawnWith = null; renderTileArt(); },
         /** ⛓ E2 — the links of the room on screen, for a readout and a browser row. */
         links: () => {
-            const { links, issues, notes } = factsNow();
-            return { links, issues, notes, picked: pickNow() };
+            const { links, issues, notes, freezes } = factsNow();
+            return { links, issues, notes, freezes, picked: pickNow() };
         },
+        /** ⛓ lab-group-picker — the group menu's rows as drawn (`groupFreeze.groupChoices`), for a readout and a row. */
+        groupMenu: () => groupRows.map((r) => ({ value: r.value, t: r.t, label: r.label, freezes: Boolean(r.refusal) })),
         /**
          * ⛓⛓ **RETIRING `mine` IS WHAT DETACHES EVERY LISTENER THIS PANEL
          * REGISTERED** — its own, the palette's, the flags form's, the resize

@@ -6,6 +6,8 @@
  */
 
 import { setPanelInstance, getModuleApis } from './index.js';
+import eventBus from '../../app/core/eventBus.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, RULES_PENDING_NOTICE_CLASS } from '../commonUI/rulesPendingNotice.js';
 
 export class APCalcUI {
     static moduleApis = null;
@@ -23,6 +25,34 @@ export class APCalcUI {
         this.rootElement.innerHTML = '<div class="apcalc-empty">Waiting for game data...</div>';
         this.rootElement.addEventListener('keydown', this._boundKeyDown);
         setPanelInstance(this);
+        this._subscribeToRulesPending();
+    }
+
+    /**
+     * sdc-waiting-screen-3: while this slot's rules are pending, the game (built from slot_data) is hidden under the
+     * rules-pending notice, in the flow (the panel has no positioned parent to lay it over); cleared, it shows again.
+     * `render()` rebuilds the content, so it re-applies after every render: the hide follows the live elements, and a
+     * clear restores every element it ever hid.
+     */
+    _subscribeToRulesPending() {
+        if (!eventBus?.subscribe) return;
+        const handler = () => this._applyRulesPending();
+        for (const ev of RULES_PENDING_EVENTS) eventBus.subscribe(ev, handler, 'apcalc');
+        this._unsubRulesPending = () => {
+            for (const ev of RULES_PENDING_EVENTS) eventBus.unsubscribe?.(ev, handler, 'apcalc');
+        };
+        this._applyRulesPending();
+    }
+
+    _applyRulesPending() {
+        const root = this.rootElement;
+        if (!root) return;
+        if (getSlotRulesPending()) {
+            const body = Array.from(root.children ?? []).filter((el) => el.className !== RULES_PENDING_NOTICE_CLASS);
+            showRulesPendingNotice(root, { hide: body });
+        } else {
+            clearRulesPendingNotice(root);
+        }
     }
 
     getRootElement() { return this.rootElement; }
@@ -33,6 +63,8 @@ export class APCalcUI {
     }
 
     destroy() {
+        if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
+        clearRulesPendingNotice(this.rootElement);
         this.rootElement.removeEventListener('keydown', this._boundKeyDown);
         setPanelInstance(null);
     }
@@ -42,6 +74,12 @@ export class APCalcUI {
     get gameState() { return this.apis?.getGameState?.(); }
 
     render() {
+        this._renderBody();
+        // The content above is new: the pending hide follows it.
+        this._applyRulesPending();
+    }
+
+    _renderBody() {
         const gs = this.gameState;
         if (!this.rootElement) return;
         this.rootElement.innerHTML = '';

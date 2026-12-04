@@ -99,13 +99,14 @@ const edge = (source, target, fwd, rev = null, extra = {}) => ({
 beforeEach(() => { gs.current = null; });
 
 describe('⛓ merged: the setting', () => {
-    it('appends `merged` with its label; the default stays `separate`', () => {
+    it('appends `merged` with its label; `merged` is the default (⚖ 2026-11-30T02:26:21.441Z)', () => {
         expect(G.SUB_REGION_VIEW_SCHEMA.enum).toEqual(['separate', 'nested', 'merged', 'collapsible']);
-        expect(G.SUB_REGION_VIEW_SCHEMA.default).toBe('separate');
+        expect(G.SUB_REGION_VIEW_SCHEMA.default).toBe('merged');
         expect(G.SUB_REGION_VIEW_LABELS.merged).toBe('Merged into one node per region');
         expect(G.normaliseSubRegionView('merged')).toBe('merged');
         expect(G.normaliseSubRegionView('collapsible')).toBe('collapsible'); // groups-c
-        expect(G.normaliseSubRegionView('no-such-view')).toBe('separate');
+        expect(G.normaliseSubRegionView('no-such-view')).toBe('merged');
+        expect(G.normaliseSubRegionView('separate')).toBe('separate');
     });
 
     it('isRegionGroupNode is ONE predicate, extended with a kind', () => {

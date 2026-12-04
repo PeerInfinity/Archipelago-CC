@@ -20,7 +20,7 @@ import {
     ADDRESS_FIELDS, HOST_TO_PAGE, LAB_EVENTS, LAB_EVENT_PREFIX, LAB_PAYLOAD_FIELDS,
     LAB_VALIDATORS, LabProtocolError, PAGE_TO_HOST, SUBSTRATES, addressedTo, assertLabPayload,
     assertLevelChanged, assertLoad, assertNavigate, assertReady, assertRequestState,
-    assertOpenInApworldEditor, assertSelectTile, assertStateChanged,
+    assertOpenInApworldEditor, assertSelectTile, assertStateChanged, LAB_LIBRARY_REF_FIELDS,
     LAB_OPTIONAL_PAYLOAD_FIELDS, atlasIdsNamedBy, labAtlasRefusal, labLevelSetVerdicts, levelSetRefsNamedBy,
 } from './labProtocol.js';
 import { levelSetContentHash } from './levelSetReference.js';
@@ -265,7 +265,8 @@ describe('labProtocol — the per-field types', () => {
     it('⛓ openInApworldEditor.atlases: absent accepted, an array accepted, anything else refused', () => {
         const good = GOOD[LAB_EVENTS.openInApworldEditor];
         expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.openInApworldEditor]]).toEqual(['atlases', 'levelSets']);
-        expect(Object.keys(LAB_OPTIONAL_PAYLOAD_FIELDS)).toEqual([LAB_EVENTS.openInApworldEditor]);
+        // ⛓ F3 (lab-edit-version-lineage): `load.library` is the second event with an optional field (a deliberate pin move)
+        expect(Object.keys(LAB_OPTIONAL_PAYLOAD_FIELDS)).toEqual([LAB_EVENTS.load, LAB_EVENTS.openInApworldEditor]);
         expect(() => assertOpenInApworldEditor({ ...good })).not.toThrow();
         expect(() => assertOpenInApworldEditor({ ...good, atlases: [] })).not.toThrow();
         expect(() => assertOpenInApworldEditor({ ...good, atlases: [{ atlas_id: 'a', regions: [] }] })).not.toThrow();
@@ -275,6 +276,28 @@ describe('labProtocol — the per-field types', () => {
         // ⛔ still only on THIS event: another event carrying `atlases` is an unexpected field
         expect(() => assertSelectTile({ ...GOOD[LAB_EVENTS.selectTile], atlases: [] }))
             .toThrow(/unexpected field "atlases"/);
+    });
+
+    /**
+     * ⛓ F3 (lab-edit-version-lineage) — `load.library` is `{lineageId, parent}`: absent accepted (a new entry, what every
+     * host sent before), present must be exactly those two non-empty strings; `null`, a missing key, an extra key or a
+     * wrong type refuses the whole load by name. MUTANT: drop `assertLibraryRef` — the bad shapes are accepted and this reds.
+     */
+    it('⛓ load.library: absent accepted, {lineageId, parent} accepted, anything else refused by name', () => {
+        const good = GOOD[LAB_EVENTS.load];
+        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library']);
+        expect([...LAB_LIBRARY_REF_FIELDS]).toEqual(['lineageId', 'parent']);
+        expect(() => assertLoad({ ...good })).not.toThrow();
+        expect(() => assertLoad({ ...good, library: { lineageId: 'L', parent: 'E' } })).not.toThrow();
+        for (const bad of [null, 'L', [], {}, { lineageId: 'L' }, { parent: 'E' }, { lineageId: '', parent: 'E' },
+            { lineageId: 'L', parent: 7 }]) {
+            expect(() => assertLoad({ ...good, library: bad })).toThrow(/library/);
+        }
+        expect(() => assertLoad({ ...good, library: { lineageId: 'L', parent: 'E', seq: 2 } }))
+            .toThrow(/library carries an unexpected field "seq"/);
+        // ⛔ only on `load`: another event carrying `library` is an unexpected field
+        expect(() => assertNavigate({ ...GOOD[LAB_EVENTS.navigate], library: { lineageId: 'L', parent: 'E' } }))
+            .toThrow(/unexpected field "library"/);
     });
 
     /**

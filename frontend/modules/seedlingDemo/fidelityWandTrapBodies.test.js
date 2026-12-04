@@ -34,7 +34,7 @@ import { replayOnce } from '../../../scripts/procgen/replay-seedling-solve-reque
 const HERE = dirname(fileURLToPath(import.meta.url));
 const KEY = 'wandShotTrapBodies';
 const DIR = join(HERE, 'fixtures', 'wandtrapbodies-witness');
-const EVIDENCE = join(HERE, '..', '..', '..', 'CC', 'docs', 'cloud-reports', 'seedling-whole-game-wasm-remeasure-10-evidence');
+const EVIDENCE = join(HERE, '..', '..', '..', 'frontend', 'modules', 'seedlingDemo', 'fixtures', 'whole-game-wasm-remeasure-10-evidence');
 const WITNESSES = readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(DIR, f), 'utf8')))
     .sort((a, b) => a.name.localeCompare(b.name));
 const byName = Object.fromEntries(WITNESSES.map((w) => [w.name, w]));

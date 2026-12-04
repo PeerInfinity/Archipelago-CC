@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "_comment": "A TEST FIXTURE, never shipped (mazeTileKindRotate.test.js): one-way kinds that say rotate (LEDGE-1). The ledge (entered moving S) may be placed at any quarter turn and opts in to the generator; the chute (entered moving S) only at a half turn, and only the editor places it. Its own pack, so GEN-4's slope rows do not move.",
+  "provenance": {
+    "sources": { "ledge1": { "type": "authored", "by": "content sets LEDGE-1's proof pins" } },
+    "default": "ledge1"
+  },
+  "entries": {
+    "tilt:terrain/ledge": { "kind": "terrain", "pass": "one-way", "dirs": ["S"], "rotate": "quarter", "generate": true },
+    "tilt:terrain/chute": { "kind": "terrain", "pass": "one-way", "dirs": ["S"], "rotate": "half" }
+  }
+}

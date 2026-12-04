@@ -1,6 +1,7 @@
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import messageHandler from '../client/core/messageHandler.js';
 import { getDispatcher, getModuleEventBus } from './index.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 
 // Helper function for logging with fallback
@@ -226,22 +227,31 @@ export class InventoryUI {
     // Get display elements
     const displayElements = this.getItemDisplayElements(itemData);
 
-    // Create the button HTML with display text
-    const displayText = displayElements.map(el => el.text).join('<br>');
-
-    itemContainer.innerHTML = `
-      <button
-        class="item-button"
-        data-item="${name}"
-        title="${name}"
-      >
-        ${displayText}
-      </button>
-    `;
+    // Built with the DOM API, not innerHTML: an item NAME is data, and some carry quotes, backslashes or brackets
+    // (OSRS's `"Nostalgia"`, quotes included). Interpolated into markup, a quote ended the attribute early, so
+    // data-item no longer held the name (sdc-client-cleanups).
+    const button = document.createElement('button');
+    button.className = 'item-button';
+    button.dataset.item = name;
+    button.title = name;
+    displayElements.forEach((el, i) => {
+      if (i > 0) button.appendChild(document.createElement('br'));
+      button.appendChild(document.createTextNode(el.text));
+    });
+    itemContainer.appendChild(button);
     container.appendChild(itemContainer);
   }
 
   updateDisplay() {
+    // This slot's rules are pending (sdc-waiting-screen-2 (f)): the loaded rules' items are another game's (at boot,
+    // the placeholder Adventure's), so neither list nor the controls that reveal them are shown; the notice is.
+    if (this.rootElement && getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, {
+        hide: [this.rootElement.querySelector('.inventory-controls'), this.groupedContainer, this.flatContainer],
+      });
+      return;
+    }
+    if (this.rootElement) clearRulesPendingNotice(this.rootElement);
     if (!this.rootElement || !this.itemData) {
       log('warn', 
         '[InventoryUI updateDisplay] Called before initialization or itemData is missing.'
@@ -252,16 +262,16 @@ export class InventoryUI {
     const snapshotData = stateManager.getLatestStateSnapshot();
     const inventoryCounts = snapshotData?.inventory || {};
 
-    Object.keys(this.itemData).forEach((itemName) => {
+    // Matched by the button's data-item in code, never by putting the item NAME into a selector string: a name with
+    // a quote (OSRS's `"Nostalgia"`) made `[data-item="${name}"]` a SyntaxError that ended the render, and a
+    // backslash silently matched nothing (sdc-client-cleanups).
+    this.rootElement.querySelectorAll('.item-button').forEach((itemElement) => {
+      const itemName = itemElement.dataset.item;
+      if (!Object.prototype.hasOwnProperty.call(this.itemData, itemName)) return;
       const count = inventoryCounts[itemName] || 0;
-      const itemElements = this.rootElement.querySelectorAll(
-        `.item-button[data-item="${itemName}"]`
-      );
-      itemElements.forEach((itemElement) => {
-        itemElement.classList.toggle('active', count > 0);
-        const container = itemElement.closest('.item-container');
-        this.createOrUpdateCountBadge(container, count);
-      });
+      itemElement.classList.toggle('active', count > 0);
+      const container = itemElement.closest('.item-container');
+      this.createOrUpdateCountBadge(container, count);
     });
 
     const groupedContainer = this.groupedContainer;
@@ -306,7 +316,9 @@ export class InventoryUI {
   createGroupDiv(container, groupName, items) {
     const groupDiv = document.createElement('div');
     groupDiv.className = 'inventory-group';
-    groupDiv.innerHTML = `<h3>${groupName}</h3>`;
+    const heading = document.createElement('h3');
+    heading.textContent = groupName;
+    groupDiv.appendChild(heading);
 
     const itemsDiv = document.createElement('div');
     itemsDiv.className = 'inventory-items';
@@ -466,6 +478,8 @@ export class InventoryUI {
     subscribe('stateManager:snapshotUpdated', this._handleSnapshotUpdated);
     subscribe('stateManager:inventoryChanged', this._handleInventoryChanged);
     subscribe('stateManager:rulesLoaded', this._handleRulesLoaded);
+    // The waiting state (sdc-waiting-screen-2 (f)): re-render when this slot's rules start or stop pending.
+    for (const eventName of RULES_PENDING_EVENTS) subscribe(eventName, () => this.updateDisplay());
 
     // Subscribe to settings changes
     subscribe('settings:changed', async ({ key, value }) => {

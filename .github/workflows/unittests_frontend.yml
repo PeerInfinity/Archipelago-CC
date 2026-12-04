@@ -583,8 +583,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Init the shared submodule (procgen_topdown preset check)
-        run: git submodule update --init --depth 1 frontend/modules/shared
+      # AN-MYST-2: action-nodes-compile --check reads a mystery-linked graph's case export
+      # (<case>/visits.json in the mystery-clue-game submodule): the world's goal question rules come from it.
+      - name: Init the shared + mystery-clue-game submodules (procgen_topdown preset, AN mystery case export)
+        run: git submodule update --init --depth 1 frontend/modules/shared frontend/modules/mystery-clue-game
 
       - name: Run every producer --check
         timeout-minutes: 35

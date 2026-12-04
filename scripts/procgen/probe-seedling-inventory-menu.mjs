@@ -47,7 +47,7 @@ async function main() {
     const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const PAGE_NAME = process.env.SEEDLING_PAGE || JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/wasm/builds.json'), 'utf8')).default
-        || 'seedling_bot_ap_p4g';
+        || 'seedling_bot_ap_p4h';
     const WASM_DIR = join(REPO, 'frontend', 'modules', 'flashPanel', 'wasm', PAGE_NAME);
     const PAGE_URL = `${HOST}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
     if (!existsSync(WASM_DIR)) {

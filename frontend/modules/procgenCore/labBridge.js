@@ -123,7 +123,9 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
     client.subscribeEventBus(LAB_EVENTS.load, async (data) => {
         if (!mine(data)) return;
         assertLoad(data);
-        await page.load(data.payload);
+        // ⛓ F3 — the optional `library` reaches the page as a second argument, ONLY when sent (a page that takes
+        //   no second argument, the maze lab's, gets the same one-argument call as before)
+        await (data.library ? page.load(data.payload, { library: data.library }) : page.load(data.payload));
         /**
          * ⚠ FORCED, for `requestState`'s reason (MEASURED 2026-10-19,
          * region-editor-launch): a host that loads the SAME document again — a

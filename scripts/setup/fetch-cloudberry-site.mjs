@@ -1,38 +1,40 @@
 #!/usr/bin/env node
 /**
- * Fetch the LIVE Cloudberry Kingdom site into a gitignored folder of this repo, so the
- * `cloudberry` substrate's panel can iframe it from the SAME ORIGIN as the frontend
- * (⚖ R18: the in-iframe bridge is injected by the host panel, which needs a same-origin
- * iframe; on GitHub Pages both sites are on peerinfinity.github.io, locally they are not).
+ * OPTIONAL DEV TOOL: put a Cloudberry Kingdom build in a gitignored folder of this repo
+ * (`frontend/external/cloudberry/`), where the Cloudberry panel's **"A path on this server"** option
+ * plays it (type `./external/cloudberry/`), and where the node instruments
+ * (`scripts/procgen/check-cloudberry-*.mjs`, `cloudberrySite.mjs`) read it from disk.
  *
- *   node scripts/setup/fetch-cloudberry-site.mjs                  # the live site → frontend/external/cloudberry/
- *   node scripts/setup/fetch-cloudberry-site.mjs --force          # fetch again even when the build is unchanged
- *   node scripts/setup/fetch-cloudberry-site.mjs --base <url>     # another deployment of the site
- *   node scripts/setup/fetch-cloudberry-site.mjs --link <dir>     # a LOCAL build (build/build.sh --out <dir>): symlink it
- *   node scripts/setup/fetch-cloudberry-site.mjs --out <dir>      # another destination (a worktree's own copy, say)
- *   node scripts/setup/fetch-cloudberry-site.mjs --check          # is the copy there, complete, and the live build?
+ * ⚖ Robert 2026-12-01: nothing assumes a hosted Cloudberry site any more. The panel plays the
+ * build YOU drop on it (a ZIP from the fork's `scripts/build_wasm_zip.sh`); this script is never
+ * required. It is the same-origin copy for the local-path option, made one of three ways:
  *
- * ⛔ Nothing fetched here is ever committed (the game's compiled code and data are not ours to
+ *   node scripts/setup/fetch-cloudberry-site.mjs --zip <build.zip>     # unpack YOUR build ZIP → frontend/external/cloudberry/
+ *   node scripts/setup/fetch-cloudberry-site.mjs --link <dir>          # a LOCAL unzipped build: symlink it
+ *   node scripts/setup/fetch-cloudberry-site.mjs [--base <url>]        # crawl a served site (default: the hosted
+ *                                                                      # cloudberry-kingdom-wasm site, which stays up for
+ *                                                                      # now — ⚖ Q4 "decide later" — but is not required)
+ *   node scripts/setup/fetch-cloudberry-site.mjs --force               # crawl again even when the build is unchanged
+ *   node scripts/setup/fetch-cloudberry-site.mjs --out <dir>           # another destination (a worktree's own copy, say)
+ *   node scripts/setup/fetch-cloudberry-site.mjs --check               # is the copy there (and, for a crawl, the live build)?
+ *
+ * ⛔ Nothing put here is ever committed (the game's compiled code and data are not ours to
  * redistribute): `frontend/external/` is in .gitignore.
  *
- * ── The file list comes from the build, not from this script ─────────────
- * The crawl starts at the page (`index.html`) and the files the build publishes about itself
- * (`build-info.json`, `content-manifest.json` — every Content file the page reads,
- * `_framework/blazor.boot.json` — every runtime file the .NET loader fetches), then follows every
- * relative reference written as a plain string in the HTML and the JavaScript it reaches
- * (`src=`/`href=`, `import … from '…'`, `import('…')`, `fetch('…')`). A file the page builds its
- * name for at run time with a template literal is not followed; only the beacon/log endpoints are
- * written that way today, and they are not files.
+ * The crawl's file list comes from the build, not from this script: `zipBuild/siteCrawl.js`.
  *
- * Writes `.cloudberry-site.json` beside the copy: the source URL, the build id it fetched
- * (`build-info.json` → `build`), the file count and bytes. `--check` compares that build id
- * with the live one (or, for a `--link`ed build, only that its index.html is there).
+ * Writes `.cloudberry-site.json` beside the copy: the source (URL, or `zip:<file>`), the build id
+ * (`build-info.json` → `build`), the file count and bytes. `--check` compares a crawl's build id
+ * with the live one; an unpacked ZIP or a `--link`ed build is checked for its index.html only.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crawlSite } from '../../frontend/modules/cloudberryDemo/zipBuild/siteCrawl.js';
+import { readZip } from '../../frontend/modules/cloudberryDemo/zipBuild/zip.js';
+import { findSiteRoot } from '../../frontend/modules/cloudberryDemo/zipBuild/buildLayout.js';
 
-const HELP = `usage: node scripts/setup/fetch-cloudberry-site.mjs [--base <url>] [--out <dir>] [--force] [--check] [--link <site dir>]`;
+const HELP = `usage: node scripts/setup/fetch-cloudberry-site.mjs [--zip <build.zip> | --link <site dir> | --base <url>] [--out <dir>] [--force] [--check]`;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 
@@ -40,54 +42,9 @@ export const DEFAULT_BASE = 'https://peerinfinity.github.io/cloudberry-kingdom-w
 export const DEFAULT_OUT = path.join(repoRoot, 'frontend/external/cloudberry');
 export const RECORD_FILE = '.cloudberry-site.json';
 
-/** The files a build publishes about itself; the crawl's roots. */
-export const ROOT_FILES = Object.freeze(['index.html', 'build-info.json', 'content-manifest.json', '_framework/blazor.boot.json']);
-
-/**
- * Relative references a text file makes, as paths relative to the site root. Only string
- * literals: `src="…"`, `href="…"`, `from '…'`, `import('…')`, `fetch('…')`. Absolute URLs,
- * protocol-relative ones, anchors and query-only strings are skipped.
- */
-export function referencesIn(text, fromPath) {
-    const out = new Set();
-    const patterns = [
-        /\b(?:src|href)\s*=\s*["']([^"'#?]+)/g,
-        /\bfrom\s+["']([^"'#?]+)["']/g,
-        /\bimport\s*\(\s*["']([^"'#?]+)["']\s*\)/g,
-        /\bfetch\s*\(\s*["']([^"'#?]+)["']/g,
-    ];
-    for (const re of patterns) {
-        for (const m of text.matchAll(re)) {
-            const ref = m[1].trim();
-            if (!ref || /^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith('//') || ref.startsWith('/')) continue;
-            if (!/\.[A-Za-z0-9]+$/.test(ref)) continue;   // a file, not a route
-            const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(fromPath), ref));
-            if (resolved.startsWith('..')) continue;          // outside the site
-            out.add(resolved);
-        }
-    }
-    return [...out];
-}
-
-/** The files a published build-description names (content manifest, .NET boot config). */
-export function filesNamedBy(relPath, text) {
-    if (relPath === 'content-manifest.json') {
-        const list = JSON.parse(text);
-        if (!Array.isArray(list)) throw new Error('content-manifest.json is not a list');
-        return list.filter((p) => typeof p === 'string');
-    }
-    if (relPath.endsWith('blazor.boot.json')) {
-        const boot = JSON.parse(text);
-        const dir = path.posix.dirname(relPath);
-        const names = new Set();
-        for (const [key, value] of Object.entries(boot.resources ?? {})) {
-            if (key === 'hash' || !value || typeof value !== 'object') continue;
-            for (const name of Object.keys(value)) names.add(name);
-        }
-        return [...names].map((n) => path.posix.join(dir, n));
-    }
-    return [];
-}
+// The crawl (ROOT_FILES, referencesIn, filesNamedBy) is shared with the browser's import-from-URL:
+// frontend/modules/cloudberryDemo/zipBuild/siteCrawl.js. Re-exported here for this script's callers.
+export { ROOT_FILES, referencesIn, filesNamedBy } from '../../frontend/modules/cloudberryDemo/zipBuild/siteCrawl.js';
 
 /**
  * ⛓ P5d — **THE RETRY POLICY** (a GitHub Pages 503 once turned a whole CI run red, P5c).
@@ -145,34 +102,25 @@ export async function fetchOk(url, { fetchImpl = fetch, sleep = realSleep, polic
     throw new Error(`${SITE_FETCH_FAILED}: ${url} after ${policy.tries} tries (${reasons.join('; ')})`);
 }
 
-const TEXT_EXT = /\.(html|js|mjs|json|css)$/;
-
 /** Crawl `base` into `out` (written to a temp dir, then swapped in). Returns the record. */
 export async function fetchSite({ base = DEFAULT_BASE, out = DEFAULT_OUT, log = console.log } = {}) {
     const baseUrl = new URL(base.endsWith('/') ? base : `${base}/`);
     const tmp = `${out}.partial`;
     fs.rmSync(tmp, { recursive: true, force: true });
-    const seen = new Set();
-    const queue = [...ROOT_FILES];
-    // _framework/dotnet.js is imported by main.js; the loader then reads blazor.boot.json.
     let bytes = 0;
-    while (queue.length) {
-        const rel = queue.shift();
-        if (seen.has(rel)) continue;
-        seen.add(rel);
-        const data = await fetchOk(new URL(rel, baseUrl));
-        bytes += data.length;
-        const dest = path.join(tmp, rel);
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, data);
-        if (TEXT_EXT.test(rel)) {
-            const text = data.toString('utf8');
-            for (const next of [...filesNamedBy(rel, text), ...(rel.endsWith('.json') ? [] : referencesIn(text, rel))]) {
-                if (!seen.has(next)) queue.push(next);
-            }
-        }
-        if (seen.size % 50 === 0) log(`  … ${seen.size} files, ${(bytes / 1048576).toFixed(1)} MB`);
-    }
+    let count = 0;
+    const files = await crawlSite({
+        read: (rel) => fetchOk(new URL(rel, baseUrl)),
+        onFile: (rel, data) => {
+            bytes += data.length;
+            count += 1;
+            const dest = path.join(tmp, rel);
+            fs.mkdirSync(path.dirname(dest), { recursive: true });
+            fs.writeFileSync(dest, data);
+            if (count % 50 === 0) log(`  … ${count} files, ${(bytes / 1048576).toFixed(1)} MB`);
+        },
+    });
+    const seen = new Set(files);
     const buildInfo = JSON.parse(fs.readFileSync(path.join(tmp, 'build-info.json'), 'utf8'));
     const record = {
         source: baseUrl.href,
@@ -183,6 +131,35 @@ export async function fetchSite({ base = DEFAULT_BASE, out = DEFAULT_OUT, log = 
     };
     fs.writeFileSync(path.join(tmp, RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
     fs.rmSync(out, { recursive: true, force: true });
+    fs.renameSync(tmp, out);
+    return record;
+}
+
+/** Unpack a build ZIP (the fork's `build_wasm_zip.sh` output) into `out`. Returns the record. */
+export async function unpackZip({ zip, out = DEFAULT_OUT }) {
+    const buf = fs.readFileSync(zip);
+    const entries = await readZip(new Blob([buf]));
+    const root = findSiteRoot(entries.map((e) => e.name));
+    const tmp = `${out}.partial`;
+    fs.rmSync(tmp, { recursive: true, force: true });
+    let bytes = 0;
+    let files = 0;
+    for (const e of entries) {
+        if (!e.name.startsWith(root.prefix)) continue;
+        // eslint-disable-next-line no-await-in-loop
+        const data = await e.data();
+        const dest = path.join(tmp, e.name.slice(root.prefix.length));
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, data);
+        bytes += data.length;
+        files += 1;
+    }
+    let build = null;
+    try { build = JSON.parse(fs.readFileSync(path.join(tmp, 'build-info.json'), 'utf8')).build ?? null; } catch { /* shown as null */ }
+    const record = { source: `zip:${path.basename(zip)}`, build, files, bytes, fetchedAt: new Date().toISOString() };
+    fs.writeFileSync(path.join(tmp, RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
+    fs.rmSync(out, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.renameSync(tmp, out);
     return record;
 }
@@ -212,12 +189,23 @@ async function main() {
         }
         if (isLink) { console.log(`--check OK: ${rel} → ${fs.readlinkSync(out)} (a linked local build)`); return 0; }
         const rec = readRecord(out);
+        if (rec?.source?.startsWith('zip:')) {
+            console.log(`--check OK: ${rel} holds build ${rec.build ?? '?'} unpacked from ${rec.source.slice(4)}`);
+            return 0;
+        }
         const live = await liveBuild(rec?.source ?? base);
         if (!rec || rec.build !== live) {
             console.error(`--check FAILED: ${rel} holds build ${rec?.build ?? '(no record)'}, the live site is ${live}`);
             return 1;
         }
         console.log(`--check OK: ${rel} holds the live build ${live} (${rec.files} files, ${(rec.bytes / 1048576).toFixed(1)} MB)`);
+        return 0;
+    }
+
+    const zip = arg('--zip');
+    if (zip) {
+        const rec = await unpackZip({ zip: path.resolve(zip), out });
+        console.log(`unpacked build ${rec.build ?? '?'}: ${rec.files} files, ${(rec.bytes / 1048576).toFixed(1)} MB → ${rel}`);
         return 0;
     }
 
@@ -238,7 +226,7 @@ async function main() {
 
     if (!argv.includes('--force')) {
         const rec = readRecord(out);
-        if (rec) {
+        if (rec && !rec.source?.startsWith('zip:')) {
             const live = await liveBuild(rec.source);
             if (rec.build === live && rec.source === new URL(base.endsWith('/') ? base : `${base}/`).href) {
                 console.log(`${rel} already holds the live build ${live} (--force fetches it again)`);

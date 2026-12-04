@@ -252,6 +252,7 @@ import {
 import {
     END_STATE_TOLERANCE, levelSetDisagreement, remapStreamRooms, roomOfGeneratedLevel,
     shipToWasm, stagesOf, VERDICT_SCOPE, verdictBlock, WASM_PAGE, WASM_STAGES, verdictOf,
+    WASM_MANIFEST, secondariesCapableOf, wasmPageFor,
 } from './watchWasm.js';
 import { foldLedger } from './procgenLedger.js';
 import {
@@ -5379,9 +5380,18 @@ async function runManual(params, lifetime) {
                 + 'own message', e.message);
             return;
         }
+        /**
+         * ⛓ seedling-p4h-beside — the manifest is read now and asked at FOLD time: an inventory-menu C write folds
+         * into `secondaries` only for a `?wasm=` build that declares them (p4h); until the read lands, or on any
+         * other build, the fold refuses it by name.
+         */
+        let manualManifest = null;
+        fetch(WASM_MANIFEST, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
+            .then((m) => { manualManifest = m; }, () => { manualManifest = null; });
         try {
             session = createManualSession({
                 levelSource, staging: block, name,
+                secondariesCapable: () => secondariesCapableOf(manualManifest, wasmPageFor(location.search)),
                 // ⛓ Same fork, same reason as SOLVE's — a generated room has
                 // no tape to declare a clear, and driving it is what would
                 // produce one.
@@ -9920,6 +9930,14 @@ async function runEditor(params, lifetime) {
             getRecord: libraryRecord,
             statusEl: $('editLibraryStatus'),
             session: librarySession,
+            // the app's storage banner on a full disk: named HERE, so the shared writer imports nothing of the app
+            profile: {
+                ...m.SEEDLING_LIBRARY_PROFILE,
+                banner: () => Promise.all([
+                    import('../../app/core/storageQuota.js'),
+                    import('../storagePanel/quotaNotice.js'),
+                ]),
+            },
         });
         return libraryWriter;
     }));
@@ -9965,8 +9983,15 @@ async function runEditor(params, lifetime) {
         // ⛓ B3: the OLD session's pending draft is written before the session changes under it.
         libraryWriter?.flush();
         setSession = createSetSession(setAdapter, record, { base });
-        librarySession = libraryOrigin ?? { lineageId: null, parent: null };
+        // ⛓ F3 — a host hand-over whose named version this library confirmed (`hostLoad`) continues that lineage
+        const hostLibrary = fromHost ? (peekHostSetDocument()?.library ?? null) : null;
+        librarySession = libraryOrigin ?? hostLibrary ?? { lineageId: null, parent: null };
         libraryWriter?.startSession(librarySession, libraryRecord);
+        const hostLine = fromHost ? (peekHostSetDocument()?.libraryLine ?? null) : null;
+        if (hostLine && $('editLibraryStatus')) {
+            $('editLibraryStatus').textContent = hostLine;
+            $('editLibraryStatus').className = 'note';
+        }
         setRoomSource = setSessionRoomSource(setSession);
         openRoom = null;
         markSetSaved();
@@ -10054,6 +10079,8 @@ async function runEditor(params, lifetime) {
                  */
                 if (hostRoomStillOpen() && peekHostSetDocument()) {
                     holdHostSetDocument({
+                        // ⛓ F3 — the hand-over's confirmed lineage (and its line) stay with the document
+                        ...peekHostSetDocument(),
                         set: setSession.record().set,
                         overlay: setSession.record().overlay,
                     });
@@ -12435,7 +12462,7 @@ async function installHostBridge() {
  * fetch a FILE the host did not send; the payload in hand is the identity now,
  * and the URL must not name a different one.
  */
-async function hostLoad(payload) {
+async function hostLoad(payload, { library = null } = {}) {
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE SNIFF IS `sniffLoadBox`, NOT A SECOND
      * TEST.** It is the page's ONE classifier (`documentBundle.classifyDocument`
@@ -12469,9 +12496,32 @@ async function hostLoad(payload) {
             return;
         }
         const held = peekHostSetDocument();
+        /**
+         * ⛓⛓ F3 — **A HAND-OVER THAT NAMES A LIBRARY VERSION** (`library: {lineageId, parent}`, the Lab sets version
+         * the app is playing) is continued only after THIS page's library confirms it: the entry is here, in that
+         * lineage, numbered, and its set is the handed set (`checkHandedLineage`). The library module is imported only
+         * for such a hand-over. Otherwise the set starts a new entry, as before, and the line says why.
+         */
+        let lineage = null;
+        if (got.kind === 'levelset' && library) {
+            let verdict;
+            try {
+                const m = await import('./watchLibrary.js');
+                verdict = await m.checkHandedLineage(library, got.set?.provenance?.content_hash ?? null);
+            } catch (e) {
+                verdict = { ok: false, why: `the library is unavailable here (${e?.message ?? e})` };
+            }
+            const { handedLineageLineOf } = await import('./watchLibraryCore.js');
+            lineage = { verdict, line: handedLineageLineOf(verdict) };
+            // eslint-disable-next-line no-console
+            console.log(`watchViewer: the hand-over named version ${library.parent} of lab set ${library.lineageId} — ${lineage.line}`);
+        }
         holdHostSetDocument(got.kind === 'levelset'
-            ? { set: got.set, overlay: held?.overlay ?? null }
-            : { set: held?.set ?? null, overlay: got.overlay });
+            ? { set: got.set, overlay: held?.overlay ?? null,
+                library: lineage?.verdict.ok ? { lineageId: lineage.verdict.lineageId, parent: lineage.verdict.parent } : null,
+                libraryLine: lineage?.line ?? null }
+            : { set: held?.set ?? null, overlay: got.overlay, library: held?.library ?? null,
+                libraryLine: held?.libraryLine ?? null });
         const q = new URLSearchParams(window.location.search);
         q.set('source', 'edit');
         q.delete('gen');

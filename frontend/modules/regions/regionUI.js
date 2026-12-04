@@ -20,7 +20,8 @@ import { ExpansionStateManager } from './expansionStateManager.js';
 import { NavigationManager } from './navigationManager.js';
 import { RegionRenderer } from './regionRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
-import { clearRegionsLoading, showRegionsLoading } from './regionsLoadingState.js';
+import { clearRegionsLoading, showRegionsLoading, SECTION_IDS, CONTENT_IDS } from './regionsLoadingState.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -742,6 +743,17 @@ export class RegionUI {
       return;
     }
 
+    // sdc-waiting-screen: while this slot's rules are pending, the loaded rules are not this slot's. The sections'
+    // CONTENT is emptied and the sections hidden; the skeleton stays (as regionsLoadingState.js does).
+    const container = this.regionsContainer;
+    if (getSlotRulesPending()) {
+      const byId = (id) => container?.querySelector(`#${id}`);
+      clearRegionsLoading(container);
+      showRulesPendingNotice(container, { empty: CONTENT_IDS.map(byId), hide: SECTION_IDS.map(byId) });
+      return;
+    }
+    clearRulesPendingNotice(container);
+
     const snapshot = stateManager.getLatestStateSnapshot();
     const staticData = stateManager.getStaticData();
 
@@ -961,7 +973,7 @@ export class RegionUI {
     if (
       forceRender ||
       !this.regionsContainer.querySelector(
-        `.region-block[data-region="${regionName}"].expanded`
+        `.region-block[data-region="${CSS.escape(regionName)}"].expanded`
       )
     ) {
       this.renderAllRegions();
@@ -981,7 +993,7 @@ export class RegionUI {
   _scrollToRegionBlock(regionName, attempt) {
     setTimeout(() => {
       const regionBlock = this.regionsContainer?.querySelector(
-        `.region-block[data-region="${regionName}"]`
+        `.region-block[data-region="${CSS.escape(regionName)}"]`
       );
 
       if (regionBlock) {
@@ -1009,7 +1021,7 @@ export class RegionUI {
    */
   navigateToLocation(locationName, regionName) {
     const regionBlock = this.regionsContainer.querySelector(
-      `.region-block[data-region="${regionName}"]`
+      `.region-block[data-region="${CSS.escape(regionName)}"]`
     );
 
     if (!regionBlock) {
@@ -1035,7 +1047,7 @@ export class RegionUI {
     // Now try to find and scroll to the location within the visible region block
     // Use a more specific selector targeting the location link within the wrapper
     const locationElement = regionBlock.querySelector(
-      `.location-wrapper .location-link[data-location="${locationName}"]`
+      `.location-wrapper .location-link[data-location="${CSS.escape(locationName)}"]`
     );
     if (locationElement) {
       locationElement.scrollIntoView({ behavior: 'smooth', block: 'center' });

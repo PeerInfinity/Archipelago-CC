@@ -15,6 +15,12 @@
  * Each decision is a line naming what was chosen, what the alternatives scored, and why each unchosen check was not
  * taken ("Move the Boulder: short by 5 mana after Guard's Locker").
  *
+ * ⛓ A MYSTERY QUESTION GOAL (AN-MYST-2). In a world whose goal is a mystery question (`model.goalIndex === -1`,
+ * `model.goalQuestion`), no performance earns the goal: the mystery page's solve checks it. The plan is then DONE once
+ * the goal question is solved (`opts.solved`), and when every check is taken and the goal question's papers are held
+ * the loop's plan is `page` — wait for the page — with no performance. While checks remain, they are planned as usual;
+ * the page may solve the question meanwhile (the live bot's glue asks it, actionNodesLibrary.js).
+ *
  * The planner never sees where items are placed: it plans with what it holds. A caller that receives an item
  * mid-loop applies it (`actionModel.js` `applyBoost`) and plans again from that state (`opts.start`).
  *
@@ -24,12 +30,17 @@
 import { applyRegionXpCostEffect, levelFromXP } from '../shared/procgen/xpFormulas.js';
 import { resolvedSettingsOf } from './actionGraph.js';
 import {
-    applyBoost, describePlan, formatMana, loopStartState, perform, poolAmountOf, poolWordOf, priceOf, waitNote, waitOf, whyNot,
+    applyBoost, describePlan, formatMana, loopStartState, perform, poolAmountOf, poolWordOf, priceOf, questionReady, waitNote,
+    waitOf, whyNot,
 } from './actionModel.js';
 import { DEFAULT_STATE_BUDGET, enumerateLoop, planTo } from './actionSearch.js';
 
 /** The kinds of plan `planLoop` returns. */
-export const PLAN_KINDS = Object.freeze({ GOAL: 'goal', CHECKS: 'checks', LEARN: 'learn', XP: 'xp', WAIT: 'wait', DONE: 'done' });
+export const PLAN_KINDS = Object.freeze({
+    GOAL: 'goal', CHECKS: 'checks', LEARN: 'learn', XP: 'xp', WAIT: 'wait', DONE: 'done',
+    // AN-MYST-2: every check is taken and the goal is a mystery question whose papers are held: the page solves it.
+    PAGE: 'page',
+});
 
 /** What one performance of node `i` takes from the pool at `s`: its price plus any wait for its window. */
 const costAt = (model, s, i, costs) => priceOf(model, i, costs) + waitOf(model, s, i);
@@ -201,12 +212,14 @@ export function leastShortPlan(model, state, target, costs, budget = DEFAULT_STA
  * @param {Iterable<string>} [opts.checked]  node ids whose location is already checked
  * @param {object} [opts.xp]           `{nodeId: xp}` region XP so far
  * @param {object} [opts.start]        the state to plan from (default: a fresh loop with `items`)
+ * @param {Iterable<string>} [opts.solved]  mystery question ids already solved (checked) — AN-MYST-2
  * @param {number} [opts.budget]
  * @returns {{kind: string, plan: string[], attempt: string|null, earns: string[], manaLeft: number, lines: string[]}}
  *   `plan` is node ids to perform in order; `attempt` a node to start without the mana to finish (drained as XP).
  */
-export function planLoop(model, { items = {}, checked = [], xp = {}, start, budget = DEFAULT_STATE_BUDGET } = {}) {
+export function planLoop(model, { items = {}, checked = [], xp = {}, start, solved = [], budget = DEFAULT_STATE_BUDGET } = {}) {
     const done = new Set(checked);
+    const solvedSet = new Set(solved);
     const costs = livePrices(model, xp);
     const first = start ?? loopStartState(model, items);
     const { entries } = enumerateLoop(model, { start: first, costs, budget });
@@ -215,13 +228,29 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, budg
     const name = (i) => model.nodes[i].name;
     const goal = model.goalIndex;
     const openChecks = model.checkIndices.filter((i) => !done.has(model.nodes[i].id));
+    // AN-MYST-2: the goal may be a mystery question (no goal node): the page's to solve.
+    const goalQ = goal < 0 ? model.questions?.[model.goalQuestion] ?? null : null;
+    const goalTargets = goal >= 0 ? [goal] : [];
 
-    if (done.has(model.nodes[goal].id)) {
+    if (goalQ ? solvedSet.has(goalQ.id) : done.has(model.nodes[goal].id)) {
         return { kind: PLAN_KINDS.DONE, plan: [], attempt: null, earns: [], manaLeft: first.mana, lines: ['The goal is done.'] };
+    }
+    if (goalQ && openChecks.length === 0) {
+        // AN-MYST-3: any open question the page can solve now (the goal first), not the goal alone: another question's
+        // check may hold what the goal still needs.
+        const ready = questionReady(goalQ, items, solvedSet) ? goalQ
+            : (model.questions ?? []).find((q) => !solvedSet.has(q.id) && questionReady(q, items, solvedSet)) ?? null;
+        const line = !ready ? `Every check is taken. The goal, ${goalQ.location}, waits for papers not held yet.`
+            : ready === goalQ ? `Every check is taken. The goal, ${goalQ.location}, is the mystery page's to solve: its papers are held.`
+                : `Every check is taken. ${ready.location} is the mystery page's to solve: its papers are held.`;
+        return {
+            kind: ready ? PLAN_KINDS.PAGE : PLAN_KINDS.WAIT, plan: [], attempt: null, earns: [], manaLeft: first.mana,
+            lines: [line], ...(ready ? { question: ready.id } : {}),
+        };
     }
 
     // 1. The goal, as soon as reachable.
-    const goalAt = entries.findIndex((e) => e.via === goal);
+    const goalAt = goal >= 0 ? entries.findIndex((e) => e.via === goal) : -1;
     if (goalAt >= 0) {
         const plan = planTo(entries, goalAt);
         const left = entries[goalAt].state.mana;
@@ -278,13 +307,13 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, budg
             const plan = planTo(entries, learn.k);
             const names = learn.got.map((f) => model.knowledge[f].name);
             lines.push(`No check can be earned this loop. Learning ${names.join(', ')}: ${describePlan(model, plan)} (${poolAmountOf(model, learn.state.mana)} left)${waitsAlong(model, first, plan, costs)}.`);
-            for (const t of [...openChecks, goal]) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget)}.`);
+            for (const t of [...openChecks, ...goalTargets]) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget)}.`);
             return { kind: PLAN_KINDS.LEARN, plan: ids(plan), attempt: null, earns: [], learns: names, manaLeft: learn.state.mana, lines };
         }
     }
 
     // 3. No check this loop: the target short of mana by the least.
-    const targets = [...openChecks, goal];
+    const targets = [...openChecks, ...goalTargets];
     let closest = null;
     for (const t of targets) {
         const s = leastShortPlan(model, first, t, costs, budget);
@@ -350,7 +379,7 @@ function notThisLoop(model, start, t, costs, budget) {
     const reached = entries.filter(({ state }) => whyNot(model, state, t, { costs, ignoreMana: true })?.code !== 'not-reached');
     if (!reached.length) return 'not reached this loop with what is held';
     const refusal = whyNot(model, reached[reached.length - 1].state, t, { costs, ignoreMana: true });
-    if (refusal?.code === 'knowledge' || refusal?.code === 'too-late') return refusal.text;
+    if (refusal?.code === 'knowledge' || refusal?.code === 'solved' || refusal?.code === 'too-late') return refusal.text;
     return refusal ? `${refusal.text}, needs an item` : 'needs an item';
 }
 
@@ -360,6 +389,10 @@ function notThisLoop(model, start, t, costs, budget) {
  * takes effect at once (A4), so the bot plans the rest of the loop again from there. Region XP accrues at
  * `xpGainScale` per mana spent in a node, an attempt drains what is left into its node, and XP lowers later prices.
  *
+ * AN-MYST-3: a question other than the goal holds a pool item (`placements[<its location>]`), received on its solve.
+ * AN-MYST-2: a mystery question is checked the moment its papers are held, as the page would solve it (its check holds
+ * no pool item: the goal's holds Victory).
+ *
  * @returns {{reachedGoal: boolean, loops: Array<{loop: number, kind: string, performed: string[], attempt: string|null,
  *   checks: string[], received: string[], lines: string[]}>, xp: object}}
  */
@@ -368,15 +401,44 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
     // Boons by id, then knowledge flags by id (`itemVectorOf` reads both): a flag learned in a loop is held from the next.
     const items = Object.fromEntries([...model.boons.map((b) => [b.id, 0]), ...(model.knowledge ?? []).map((f) => [f.id, 0])]);
     const checked = new Set();
+    const solved = new Set();
     const xp = {};
     const loops = [];
     const boonIx = new Map(model.boons.map((b, i) => [b.id, i]));
+    // AN-MYST-2: the page solves every question whose papers are held.
+    // → the boon indices the solves delivered, so the caller applies their boosts at once (A4), as a check's own.
+    const pageSolves = (row) => {
+        const got = [];
+        for (let grew = true; grew;) {
+            grew = false;
+            for (const q of model.questions ?? []) {
+                if (solved.has(q.id) || !questionReady(q, items, solved)) continue;
+                solved.add(q.id);
+                grew = true;
+                row.checks.push(q.location);
+                // AN-MYST-4: a node's `requires.solved` flag for it is held from the NEXT loop (never inside this one).
+                const flag = (model.knowledge ?? []).find((f) => f.solves === q.id);
+                if (flag) items[flag.id] = 1;
+                // AN-MYST-3: a question other than the goal holds a pool item (`placements[<its location>]`).
+                const boonId = placements[q.location];
+                if (boonId !== undefined && boonIx.has(boonId)) {
+                    items[boonId] += 1;
+                    row.received.push(model.boons[boonIx.get(boonId)].name);
+                    got.push(boonIx.get(boonId));
+                }
+            }
+        }
+        return got;
+    };
+    const won = () => (model.goalIndex >= 0 ? checked.has(model.nodes[model.goalIndex].id)
+        : solved.has(model.questions?.[model.goalQuestion]?.id));
     for (let loop = 1; loop <= maxLoops; loop += 1) {
         const row = { loop, kind: null, performed: [], attempt: null, checks: [], received: [], lines: [] };
         loops.push(row);
         let state = loopStartState(model, items);
         for (let pass = 0; ; pass += 1) {
-            const p = planLoop(model, { items, checked, xp, start: state, budget });
+            for (const b of pageSolves(row)) state = applyBoost(model, state, b);
+            const p = planLoop(model, { items, checked, xp, start: state, solved, budget });
             row.kind ??= p.kind;
             row.lines.push(...(pass ? p.lines.map((l) => `(replan) ${l}`) : p.lines));
             if (p.kind === PLAN_KINDS.DONE) break;
@@ -404,7 +466,8 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
                     }
                 }
             }
-            if (checked.has(model.nodes[model.goalIndex].id)) break;
+            pageSolves(row);
+            if (won()) break;
             if (gotItem) continue;
             if (p.attempt) {
                 xp[p.attempt] = (xp[p.attempt] ?? 0) + Math.max(0, state.mana) * scale;
@@ -413,7 +476,7 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
             break;
         }
         (model.knowledge ?? []).forEach((f, k) => { if (state.known?.[k]) items[f.id] = 1; });
-        if (checked.has(model.nodes[model.goalIndex].id)) return { reachedGoal: true, loops, xp };
+        if (won()) return { reachedGoal: true, loops, xp };
     }
     return { reachedGoal: false, loops, xp };
 }

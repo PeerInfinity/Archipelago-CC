@@ -38,6 +38,9 @@ import {
 } from '../proofShared/proofUIHelpers.js';
 import { renderMetamathExpression } from '../proofShared/metamathRender.js';
 import proofQueueState from './proofQueueStateSingleton.js';
+import {
+  getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice,
+} from '../commonUI/rulesPendingNotice.js';
 
 // Module-level references set by index.js
 let _moduleEventBus = null;
@@ -321,6 +324,23 @@ export class ProofQueueUI {
     subscribe('stateManager:inventoryChanged', this._handleInventoryChanged);
     subscribe('proofGraph:edgeDrawn', this._handleEdgeDrawn);
     subscribe('client:locationCheckRefused', this._handleCheckRefused);
+    // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).
+    subscribe('client:slotRulesPending', this._applyRulesPending);
+    subscribe('client:slotRulesPendingCleared', this._applyRulesPending);
+    this._applyRulesPending();
+  }
+
+  /**
+   * While this slot's rules are pending (sdc-waiting-screen-3) the queue and its Check buttons are the LOADED
+   * world's: every part of the panel hidden under the notice. Cleared: exactly those come back.
+   */
+  _applyRulesPending() {
+    if (!this.rootElement) return;
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { hide: [...this.rootElement.children] });
+    } else {
+      clearRulesPendingNotice(this.rootElement);
+    }
   }
 
   destroy() {

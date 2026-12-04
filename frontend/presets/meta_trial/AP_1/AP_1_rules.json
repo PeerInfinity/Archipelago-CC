@@ -243,8 +243,8 @@
             }
           ],
           "prose": {
-            "name": "The Generated Room",
-            "description": "Nobody drew this room. A generator made it from a seed and a set of rules.",
+            "name": "The Stopover",
+            "description": "Most rooms are on the way to somewhere else. This one may be too.",
             "exits": {
               "exit": {
                 "moveMessage": "The Gate checks for Progressive Sword and finds it. That is its whole rule, so it opens. The way to {destinationRegion} is clear.",
@@ -261,14 +261,14 @@
             {
               "id": "thing_0",
               "kind": "character",
-              "concept": "meta:character/placeholder",
-              "name": "Placeholder",
-              "description": "It stands in a spot the theme set aside for a character.",
-              "says": "Sorry about the name. The Generated Room was picked from a short list, not written for this room.",
+              "concept": "meta:character/narrator",
+              "name": "Narrator",
+              "description": "The voice that tells you where you are. It reads its lines from the world document.",
+              "says": "This is The Stopover. The rules know it as region_2_2.",
               "info": {
-                "concept": "meta:info/exits",
-                "name": "On exits",
-                "body": "An exit with a rule opens when its rule passes. The rule is fixed when the world is generated."
+                "concept": "meta:info/checks",
+                "name": "On checks",
+                "body": "A check is a location that sends an item. Reading this is not a check: nothing is sent."
               }
             }
           ],
@@ -423,7 +423,7 @@
           "things": [
             {
               "id": "thing_0",
-              "x": 1,
+              "x": 0,
               "y": 2,
               "kind": "character",
               "concept": "meta:character/narrator",
@@ -433,9 +433,9 @@
               "description": "The voice that tells you where you are. It reads its lines from the world document.",
               "says": "The rules know this room as region_2_3.",
               "info": {
-                "concept": "meta:info/rooms",
-                "name": "On rooms",
-                "body": "Each room here is one region of the world's rules. An exit takes you to another region."
+                "concept": "meta:info/checks",
+                "name": "On checks",
+                "body": "A check is a location that sends an item. Reading this is not a check: nothing is sent."
               }
             }
           ],
@@ -576,15 +576,15 @@
           "things": [
             {
               "id": "thing_0",
-              "x": 1,
-              "y": 5,
+              "x": 4,
+              "y": 1,
               "kind": "character",
-              "concept": "meta:character/narrator",
-              "name": "Narrator",
-              "color": "#7fa0c8",
-              "symbol": "N",
-              "description": "The voice that tells you where you are. It reads its lines from the world document.",
-              "says": "The rules know this room as region_1_3.",
+              "concept": "meta:character/placeholder",
+              "name": "Placeholder",
+              "color": "#c4c9d2",
+              "symbol": "P",
+              "description": "It stands in a spot the theme set aside for a character.",
+              "says": "Sorry about the name. region_1_3 is the id the generator gave this region; nobody wrote it for this room.",
               "info": {
                 "concept": "meta:info/checks",
                 "name": "On checks",

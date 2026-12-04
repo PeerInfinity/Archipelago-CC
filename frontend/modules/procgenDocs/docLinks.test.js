@@ -387,15 +387,25 @@ describe('the corpus census — printed, then pinned', () => {
          *              § Saving to the library, and that section → editing-core.md § The document library (`doc` 338 → 340).
          *   452 → 453  ActionNodes AN-OMSI-2 (2026-11-24): action-nodes.md's fill-retry measurement → its own new
          *              § The omsi town (`same-doc` 46 → 47).
+         *   453 → 456  mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (`doc` 340 → 343).
+         *   456 → 459  AN-MYST-1 mystery link (2026-11-27): action-nodes.md's `mystery` field row → § The mystery link (`same-doc` 47 → 48), that section → mystery.md#at-play, and mystery.md's `loop` bullet → action-nodes.md#the-mystery-link (`doc` 343 → 345).
+         *   459 → 462  document library B5 (2026-11-23): seedling-editor.md's playing-set bullet → editing-core.md § The app
+         *              reads the library (`doc` 345 → 346), and two links in editing-core.md to that § (`same-doc` 48 → 50).
+         *   462 → 462  history repo H-AP1 (2026-11-29): noiz2sa.md § Pricing's two links to the measurement report
+         *              now point to the report in PeerInfinity/Archipelago-CC-history, since CC/docs/cloud-reports/
+         *              moved there (`repo` 44 → 42, `external` 22 → 24).
+         *   459 → 461  AN-MYST-2 the goal as the page's question (2026-11-28): action-nodes.md § The mystery link's bot bullet → mystery.md#the-playback-bot, and mystery.md's `solveQuestion` bullet → action-nodes.md#the-mystery-link (`doc` 345 → 347).
+         *   464 → 465  document library B4 (2026-12-02): maze-lab.md § Saving to the library → seedling-editor.md#saving-to-the-library (`doc` 348 → 349).
+         *   465 → 466  AN-REC-3 (2026-12-03): mystery.md's `record` bullet → action-nodes.md#the-mystery-link, The Noon Bell (`doc` 349 → 350).
          */
         expect(by).toEqual({
-            'same-doc': 47,
-            doc: 340,
-            external: 22,
-            repo: 44,
+            'same-doc': 50,
+            doc: 350,
+            external: 24,
+            repo: 42,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(453);
+        expect(CORPUS.length).toBe(466);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -413,7 +423,12 @@ describe('the corpus census — printed, then pinned', () => {
         //   links in to it from maze.md and pipeline-presets.md (5 doc).
         //   337 → 338: content sets GEN-1 — the registry's `regionBiomeOf` row → maze.md § Region biomes (1 doc).
         //   338 → 340: document library B3 — editing-core.md ↔ seedling-editor.md § Saving to the library (2 doc).
-        expect(docs).toHaveLength(340);
+        //   340 → 343: mystery substrate (2026-11-25/26): the new mystery.md → architecture.md, the generated README index's row for mystery.md, and substrate-registry.md's `ownContentOnly` → mystery.md (3 doc).
+        //   343 → 345: AN-MYST-1: action-nodes.md § The mystery link → mystery.md#at-play, and mystery.md → action-nodes.md#the-mystery-link (2 doc).
+        //   345 → 346: document library B5 — seedling-editor.md → editing-core.md § The app reads the library (1 doc).
+        //   345 → 347: AN-MYST-2: action-nodes.md § The mystery link → mystery.md#the-playback-bot, and mystery.md's solveQuestion → action-nodes.md#the-mystery-link (2 doc).
+        //   349 → 350: AN-REC-3: mystery.md's `record` bullet → action-nodes.md#the-mystery-link (1 doc).
+        expect(docs).toHaveLength(350);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);
@@ -422,7 +437,8 @@ describe('the corpus census — printed, then pinned', () => {
 
     it('sends every other repo path to GitHub, fragment kept', () => {
         const repo = RESOLVED.filter((r) => r.kind === 'repo');
-        expect(repo).toHaveLength(44);
+        //   44 → 42: history repo H-AP1 — noiz2sa.md's two links to the cloud measurement report are external now.
+        expect(repo).toHaveLength(42);
         for (const r of repo) expect(r.href.startsWith(`${REPO_URL}/`), r.href).toBe(true);
         /** ⛓ The four families the corpus actually names. */
         const tops = [...new Set(repo.map((r) => r.repoPath.split('/')[0]))].sort();

@@ -675,7 +675,7 @@
             "resources": { "type": "object", "description": "Resource id -> {name}. Resources go up or down, and reset with the loop." },
             "boosts": {
               "type": "object",
-              "description": "Archipelago item name -> what holding one gives, at once and at the start of every loop: {boon_id, stats, resources, mana}. `mana` is the PER-ITEM starting-mana boost (⚖ user 2026-11-15: configurable per item, default 10); while an ActionNodes world is loaded the runtime takes each item's mana from here instead of the global flat per-item term.",
+              "description": "Archipelago item name -> what holding one gives, at once and at the start of every loop: {boon_id, stats, resources, mana}. `mana` is the PER-ITEM starting-mana boost (⚖ user 2026-11-15: configurable per item, default 10); while an ActionNodes world is loaded the runtime takes each item's mana from here instead of the global flat per-item term. Every item but the goal item has a row; an event item (`Knows:`, `Solved:`) has `{boon_id: <its name>, stats: {}, resources: {}, mana: 0}` (AN-REC-3).",
               "additionalProperties": {
                 "type": "object",
                 "properties": {
@@ -690,7 +690,7 @@
             },
             "mana_per_item_default": { "type": "integer", "minimum": 0, "description": "The per-item mana boost an item with no `boosts` row gets (DEFAULT_MANA_PER_ITEM)." },
             "start": { "type": "string", "description": "The start node's id (its region)." },
-            "goal": { "type": "string", "description": "The goal node's id (its region)." },
+            "goal": { "type": "string", "description": "The region of the goal: the goal node's id, or (AN-MYST-2, a graph whose goal is a mystery question) the `Case` region, whose `case` payload names the goal question." },
             "action": { "type": "string", "description": "The Loops queue verb that performs a node: `act`." },
             "settings": {
               "type": "object",
@@ -730,6 +730,20 @@
                 "required": ["name", "item"],
                 "additionalProperties": false
               }
+            },
+            "mystery": {
+              "type": "object",
+              "description": "AN-REC-1, only for a world whose mystery case has a typed present (the graph's `mystery.present: true`, checked against the case export): `present.day` is the day's length in units, which the runtime takes to keep every loop's visits and give the page its `record` (AN-REC-3: The Noon Bell is the first such preset).",
+              "properties": {
+                "present": {
+                  "type": "object",
+                  "properties": { "day": { "type": "integer", "minimum": 1 } },
+                  "required": ["day"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["present"],
+              "additionalProperties": false
             }
           },
           "required": ["schema_version", "graph_id", "loop", "stats", "resources", "boosts", "mana_per_item_default", "start", "goal", "action"],
@@ -760,7 +774,7 @@
             },
             "level_set": {
               "type": "object",
-              "description": "The level set this slot's rooms were built from, when it is not the game's own (a set edited in a lab). The rules carry the reference, not the body; a host that received the set (a bundle's `level-set` member) holds it under `set_id` (frontend/modules/procgenCore/levelSetCache.js). Producer: the watch-page set editor's compile (seedlingDemo/watchSetIdentity.js). Absent on every committed preset.",
+              "description": "The level set this slot's rooms were built from, when it is not the game's own (a set edited in a lab). This is the REFERENCE, and the check on `level_set_document` beside it when the slot carries one; a host that received the set another way (a bundle's `level-set` member, the document library) holds it under `set_id` (frontend/modules/procgenCore/levelSetCache.js). Producer: the watch-page set editor's compile (seedlingDemo/watchSetIdentity.js). Absent on every committed preset.",
               "properties": {
                 "set_id": {
                   "type": "string",
@@ -775,6 +789,23 @@
               },
               "required": ["set_id", "content_hash"],
               "additionalProperties": false
+            },
+            "level_set_document": {
+              "type": "object",
+              "description": "The level set itself (the stamped level-set document `level_set` names), so the rules alone play. A host holds it only when its `set_id` and its RECOMPUTED content hash are the ones `level_set` names; a body that does not match, or is not a level set, is refused by name and never played, and nothing else is tried in its place (frontend/modules/procgenCore/levelSetReference.js `carriedLevelSetVerdict`). Ignored without a `level_set`. Its shape is the level-set schema's (schema/seedling-level-set.schema.json; the lab validates the set before it writes it), not repeated here. Producer: the watch-page set editor's compile (seedlingDemo/watchSetIdentity.js, through `levelSetSlotFieldsOf`). Absent on every committed preset.",
+              "properties": {
+                "set_id": { "type": "string", "minLength": 1 },
+                "rooms": { "type": "array" }
+              },
+              "required": ["set_id", "rooms"]
+            },
+            "atlas_document": {
+              "type": "object",
+              "description": "The region atlas itself (the stamped atlas document `atlas_id` names), so the rules alone are enough for a host that does not serve that atlas. A host uses it only when its own `atlas_id` is the slot's AND that id is the atlas's stamp (`stampIdentity` re-run over the document gives the same id); otherwise it is refused by name and never used (frontend/modules/procgenCore/carriedAtlas.js `carriedAtlasOf`). Read on a host-cache miss only; a host never files it into its cache from here. Its shape is the region-atlas schema's (schema/region-atlas.schema.json), not repeated here. Producer: the watch-page set editor's compile (seedlingDemo/watchSetIdentity.js `labSlotFieldsOf`). Absent on every committed preset.",
+              "properties": {
+                "atlas_id": { "type": "string", "minLength": 1 }
+              },
+              "required": ["atlas_id"]
             }
           },
           "required": ["atlas_id", "game"]

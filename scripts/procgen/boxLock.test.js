@@ -691,6 +691,8 @@ describe('who takes the box', () => {
             'probe-seedling-landing-contact.mjs',
             // lab document library B3: the Seedling lab's save points, reload, Recent sets, two tabs (import door: `isEntryPoint` → main())
             'check-seedling-lab-library.mjs',
+            // seedling-fidelity-apchest: the p4h AP chest witness (import door: `isEntryPoint` → main())
+            'probe-seedling-apchest.mjs',
             // fidelity WANDTRAPBODIES: a wand shot at a darktrap or a placed grenade, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-wandtrapbodies.mjs',
             // fidelity WANDENEMYBODIES: a wand shot at the six Enemy classes, on the game (import door: `isEntryPoint` → main())

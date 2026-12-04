@@ -36,6 +36,9 @@
  *      and, Bot-driven, it arms NO arrival hold (§5.169 F1: 0 expected arrivals, no `expect` rows, 0 `no-held-arrival`
  *      fallbacks, no fallback on the start hop).
  *
+ * A final Restart that B's budget cut off before any later move is exempt from B's walk-on jump count, and named
+ * (`budgetCutRestart`, `judgeWalksOn`; ⚖ Robert 2026-12-03); every other Restart is still checked.
+ *
  * B also prints ONE `B ENDED: <refusal at <goal> | finished | budget exhausted> (…)` line: why its walk stopped (§5.128).
  *
  * Prints `PASS:`/`FAIL:` rows, `ROW <tag> {json}` measurement rows, and `ALL CHECKS PASSED` /
@@ -90,6 +93,25 @@ export function facingTiles(partitionRegion, from, to, walkable = () => true) {
         }
     }
     return null;
+}
+
+/**
+ * B's "walks on from the start" check, PURE (the mutants' subject). A jump = a move out of `start` that does not follow
+ * a move into it (the Restart's warp is no glue move). At least one jump per Restart taken — but the LAST Restart is
+ * BUDGET-CUT, and exempt, when B ended on the budget (not finished, not refused), the glue's `lastRestart` is that taken
+ * Restart, and NO glue move came at or after its `at` (every move timed: `moveAts[k]` for `moves[k]`), so the walk had
+ * no chance to go on. A Restart with any later move is never exempt. → `{pass, jumps, movesAfterLastRestart,
+ * budgetCutRestart: {from, atMs} | null}` (`from`: the region the last move reached; `atMs`: `lastRestart.at - t0`).
+ */
+export function judgeWalksOn({ start, moves, moveAts, restartsTaken, lastRestart, endedOnBudget, t0 = 0 }) {
+    const hops = moves.map((m) => m.replace(/^~/, '').split(' -> '));
+    const jumps = hops.filter(([from], k) => from === start && k > 0 && hops[k - 1][1] !== start).length;
+    const timed = Array.isArray(moveAts) && moveAts.length === moves.length && moveAts.every(Number.isFinite);
+    const at = lastRestart?.taken === true && Number.isFinite(lastRestart.at) ? lastRestart.at : null;
+    const movesAfterLastRestart = timed && at !== null ? moveAts.filter((t) => t >= at).length : null;
+    const budgetCut = restartsTaken >= 1 && endedOnBudget === true && movesAfterLastRestart === 0;
+    const budgetCutRestart = budgetCut ? { from: hops.at(-1)?.[1] ?? null, atMs: at - t0 } : null;
+    return { pass: restartsTaken >= 1 && jumps >= restartsTaken - (budgetCut ? 1 : 0), jumps, movesAfterLastRestart, budgetCutRestart };
 }
 
 /** ⛔ NOTHING RUNS ON IMPORT (`check-procgen-help.mjs`'s import door). */
@@ -572,6 +594,17 @@ async function main() {
                 const m = await import('./modules/seedlingDemo/jsRuntimeSolver.js');
                 return { budgetWork: m.SOLVER_BUDGET_WORK, upgradeWindowWork: m.SOLVER_UPGRADE_WINDOW_WORK };
             });
+            // Every glue move TIMED on the page clock (`lastRestart.at`'s), in glueMoves' order: the budget-cut Restart rule.
+            await page.evaluate(async () => {
+                const d = (await import('./modules/flashPanel/index.js')).getDispatcher();
+                window.__bMoveAts = [];
+                window.__bT0 = Date.now();
+                const publish = d.publish.bind(d);
+                d.publish = (event, data, opts) => {
+                    if (event === 'user:regionMove' && data?.source === 'seedlingRegionGlue') window.__bMoveAts.push(Date.now());
+                    return publish(event, data, opts);
+                };
+            });
             const booted = await startBot();
             out('B boot', booted);
             check(`B: the bot is mounted in ${START}, its first goal in level 10`, booted.ok && booted.region === START
@@ -680,11 +713,19 @@ async function main() {
                 console.log(`INFO: B took no Restart in its budget — the restart check's subject is session R${SESSIONS.includes('R') ? '' : ' (NOT selected: --only lacks R, so the check does not run)'}`);
             } else {
                 // The walk goes on from the start after each Restart: a move out of START that does not follow a move into
-                // it (the Restart's jump) — at least one per Restart taken.
-                const hops = moves.map((m) => m.replace(/^~/, '').split(' -> '));
-                const jumps = hops.filter(([from], k) => from === START && k > 0 && hops[k - 1][1] !== START).length;
+                // it (the Restart's jump) — at least one per Restart taken, but a final Restart the budget cut off before
+                // any later move (`judgeWalksOn`; ⚖ Robert 2026-12-03), printed in the detail as `budgetCutRestart`.
+                const timing = await page.evaluate(async () => {
+                    const gl = (await import('./modules/flashPanel/index.js')).getSeedlingRegionGlue();
+                    return { moveAts: window.__bMoveAts ?? null, t0: window.__bT0 ?? 0,
+                        lastRestart: gl?.lastRestart ? { taken: gl.lastRestart.taken, at: gl.lastRestart.at } : null };
+                });
+                const endedOnBudget = !endStatus.startsWith('error') && !endStatus.startsWith('finished');
+                const j = judgeWalksOn({ start: START, moves, moveAts: timing.moveAts, restartsTaken, lastRestart: timing.lastRestart,
+                    endedOnBudget, t0: timing.t0 });
                 const walksOn = 'B: the walk goes on from the start after every Restart (one jump out of START per Restart taken)';
-                check(walksOn, restartsTaken >= 1 && jumps >= restartsTaken, JSON.stringify({ restartsTaken, jumps, deferrals }));
+                check(walksOn, j.pass, JSON.stringify({ restartsTaken, jumps: j.jumps, movesAfterLastRestart: j.movesAfterLastRestart,
+                    budgetCutRestart: j.budgetCutRestart, deferrals }));
                 restartUnheld('B', eng, walksOn);
             }
             // ⛓ CROSS-LEVEL END — a location leg whose plan ends in another level (L32 Bob Boss → L30) is HELD at its

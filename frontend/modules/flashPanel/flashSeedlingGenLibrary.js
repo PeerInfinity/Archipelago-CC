@@ -49,7 +49,7 @@ import { RESTART_WARP } from '../procgenCore/restartWarp.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createFlashSubstrateEntry } from '../flashSubstrate/flashSubstrateLibrary.js';
 import {
-    drawSeedlingCompositeRegion, seedlingDisplayRegionOf, seedlingLayoutGraph, seedlingLocationTiles,
+    drawSeedlingCompositeRegion, drawSeedlingSolverRoute, SEEDLING_SOLVER_ROUTES, seedlingDisplayRegionOf, seedlingLayoutGraph, seedlingLocationTiles,
     seedlingRegionExtent, seedlingRemoteLocationTiles,
 } from './seedlingCompositeMap.js';
 import { REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
@@ -553,6 +553,9 @@ export const substrateRegistryEntry = Object.freeze({
      */
     compositeMap: Object.freeze({
         drawRegion: drawSeedlingCompositeRegion,
+        // ⛓ SOLVER ROUTES (slice region-tiles-solver-path) — the solver's route over the art, same transform (seedlingSolveRoutes.js)
+        drawRoute: drawSeedlingSolverRoute,
+        solverRoutes: SEEDLING_SOLVER_ROUTES,
         artwork: true,
         locationTiles: (region, ctx = {}) => seedlingLocationTiles(region, ctx),
         displayRegionOf: seedlingDisplayRegionOf,

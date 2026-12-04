@@ -148,6 +148,9 @@ export class EventCoordinator {
     subscribe('discovery:settingsChanged', this._handleDiscoverySettingsChanged);
     subscribe('loopState:stateLoaded', this._handleStateLoaded);
     subscribe('loops:setLoopMode', this._handleSetLoopMode);
+    // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3): render now.
+    subscribe('client:slotRulesPending', this._handleRulesLoaded);
+    subscribe('client:slotRulesPendingCleared', this._handleRulesLoaded);
 
     logger.info(`Subscribed to ${this._subs.size()} events`);
   }

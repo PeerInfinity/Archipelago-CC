@@ -5,7 +5,7 @@
  * row was so stepped. Report: `CC/docs/cloud-reports/seedling-fidelity-shieldbump.md`.
  *
  * THE GAME WITNESS (`fixtures/shieldbump-witness/l40button-l42-part0-bumps.json`): the committed L40 tape
- * `l40button-l42-part0` played on the default build (p4g, headless), `botMobiles()`'s Spinner rows at t1304–1347. The
+ * `l40button-l42-part0` played on the then-default build (p4g, headless), `botMobiles()`'s Spinner rows at t1304–1347. The
  * run shoves `spinner@192,160` with the plain shield three times there (ledger t1319, t1333, t1334). The model's body
  * equals the game's at every sample, and a forecast taken at t1310 (or t1331) and TOLD the run's own top-of-tick states
  * equals the game across the bumps with the key ON; OFF leaves it on the first bump's next row.

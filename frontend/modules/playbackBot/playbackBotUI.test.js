@@ -415,6 +415,18 @@ describe('PlaybackBotUI — sphere-log play loop', () => {
         expect(walkTos.at(-1).args[0]).toEqual({ kind: 'location', name: 'Loc B' });
     });
 
+    it('AN-MYST-3: the loop runner\'s failed end leaves the bot inactive and is handed to the panel\'s reporter', () => {
+        const reported = [];
+        const bot = new PlaybackBotUI({ getSphereData: () => SAMPLE_SPHERE_DATA, loopRunnerDeps: { onFailed: (plan) => reported.push(plan.reason) } });
+        const runner = bot.getLoopRunner();
+        bot._isActive = true;
+        runner._d.onStatus('failed — the page failed');
+        runner._d.onFailed({ kind: 'failed', reason: 'the page failed' });
+        expect(bot.getStatus()).toBe('failed — the page failed');
+        expect(bot._isActive).toBe(false);
+        expect(reported).toEqual(['the page failed']);
+    });
+
     it('queue empty -> publishes stop and status reads finished', () => {
         // Single-location queue so we exercise clean-finish without
         // exiting the start region (which would need PathFinder).
@@ -1263,6 +1275,22 @@ describe('PlaybackBotUI — an unresolvable walkTo is a NAMED failure, not a sta
             + 'the JS runtime\'s walk failed: not reached within 1800 ticks');
         bot.onWalkFailed({});
         expect(bot.getStatus()).toContain('not reached within 1800 ticks');
+    });
+
+    it('sdc-maze-cover-input: the Maze Room\'s rules-pending refusal shows as the named error status', () => {
+        const controller = makeFakeController();
+        const bot = new PlaybackBotUI({
+            getSphereData: () => sphereData,
+            getStaticData: () => staticData,
+            getActiveController: () => controller,
+        });
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        bot.play();
+        // The maze publishes exactly this payload (mazeRoomUI `_handleWalkToCommand` / `_haltInputDrivers`).
+        bot.onWalkFailed({ substrate: 'maze', target: { kind: 'location', name: 'Loc A' },
+            reason: "This room's rules are not loaded yet." });
+        expect(bot.getStatus()).toBe('error: region_a: the bot cannot walk to location "Loc A" — '
+            + "This room's rules are not loaded yet.");
     });
 
     it('⛓ S2 — a live walk\'s note (playback:walkNote → onWalkNote) rides after the status and clears', () => {

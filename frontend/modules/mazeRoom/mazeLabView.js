@@ -137,7 +137,7 @@ import { applyGlossaryTips } from '../procgenDocs/glossaryTips.js';
  * second one written here.
  */
 import {
-    LAB_SUBSTRATE, bindWorldParts, makeDrawRoomStill, mazeLibraryRows, mazeSetBindings,
+    LAB_SUBSTRATE, bindWorldParts, makeDrawRoomStill, mazeLabAtlasDoor, mazeLibraryRows, mazeSetBindings,
     roomBaseTag, roomOpenRefusal, sniffSetDocument, worldAllMazeRulesJson,
     worldDoorDisconnectOp, worldDoorOp, worldDoorPreview, worldDoorRows, worldPartDescriptors,
     worldSetBindings,
@@ -186,7 +186,7 @@ import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
  */
 import { mountSetEditor } from '../procgenCore/setEditorView.js';
 import { compileRegionAtlas, substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
-import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
+import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
     loadServedIndex, loadServedLibrary, parseRegionLibrary,
 } from '../procgenPipeline/regionLibraryLoader.js';
@@ -2091,7 +2091,74 @@ export function main() {
      * naming a different `library_id` refuses by name rather than opening
      * against whatever happens to be in hand.
      */
+    /**
+     * ⛓⛓⛓ DOCUMENT LIBRARY B4 — **THE ATLAS LEAVES THIS ARM WITH ITS OWN FINGERPRINT.** The mount's compile and its
+     * `atlasAtDoor` are the maze lab's door (`mazeSetLab.mazeLabAtlasDoor`: `labAtlasDoor`, the Seedling lab's, with
+     * the maze's arguments), so every door — rules.json, the bundle, Open in APWorld Editor, the library's version —
+     * names `maze-lab-<8 hex>`, a hash over the atlas AND the rooms. Until B4 the id was the library's NAME (or the
+     * world's id), so two versions of one set shared it. ⛓ The world arm's ALL-MAZE rules.json (`downloadAllMazeRules`)
+     * compiles through this door too, so it names `maze-lab-<8 hex>` rather than the world's id. Its id differs from
+     * the flash-default rules' for the same world (the projection strips each region's `substrate`, a different atlas),
+     * and both carry the same rooms fingerprint (`tile_space.map_source`).
+     */
+    const mazeDoor = mazeLabAtlasDoor({ compileRegionAtlas, stampAtlasIdentity, recordOf: () => setSession?.record() ?? null });
+
+    /**
+     * ⛓⛓⛓ DOCUMENT LIBRARY B4 — **THE LAB SAVES BY ITSELF**, the Seedling lab's writer (`seedlingDemo/watchLibrary.js`)
+     * with the maze profile (`mazeLibrary.js`). The mount's `onSetChange({why})` reaches it: a room CLOSE, a REPORT, a
+     * download and the hand-over are numbered versions, an edit is the tab's rolling draft, a selection writes nothing
+     * (⚖ Robert Q1). ⛔ Imported DYNAMICALLY at the first save, so a page that never saves fetches nothing new, and
+     * nothing restores on reload. ONE writer per SET-arm lifetime. A document loaded any other way starts a NEW lineage;
+     * one opened from "Recent sets" continues ITS lineage (`libraryOrigin`, set only for that call).
+     */
+    let libraryWriter = null;
+    let libraryWriterLt = null;
+    let libraryLoad = null;
+    let librarySession = { lineageId: null, parent: null };
+    let libraryOrigin = null;
+    const libraryRecord = () => setSession?.record() ?? null;
+    const withLibrary = () => {
+        const lt = setArmLt;
+        if (!lt?.alive()) return Promise.resolve(null);
+        if (libraryWriterLt === lt && libraryLoad) return libraryLoad;
+        libraryWriterLt = lt;
+        libraryWriter = null;
+        libraryLoad = import('./mazeLibrary.js').then((m) => {
+            if (!lt.alive() || libraryWriterLt !== lt) return null;
+            libraryWriter = m.createMazeLabLibrary({
+                lifetime: lt,
+                schemas: { rulesSchema, atlasSchema },
+                getRecord: libraryRecord,
+                statusEl: $('editLibraryStatus'),
+                session: librarySession,
+            });
+            return libraryWriter;
+        });
+        return libraryLoad;
+    };
+    const libraryChanged = (why) => {
+        if (!why || why === 'select' || why === 'room' || !setSession) return;
+        if (libraryWriter && libraryWriterLt === setArmLt) {
+            libraryWriter.changed(why);
+            return;
+        }
+        // ⛓ The first save: the record at THIS moment is what a save point saves (an edit's draft reads it when it fires).
+        const at = setSession.record();
+        withLibrary().then((w) => {
+            if (!w) return;
+            if (why === 'op') w.changed(why);
+            else w.changed(why, at);
+        });
+    };
+    /** ⛓ A new SET SESSION: the old one's pending draft is written first, then the writer starts the new lineage. */
     const openSetSession = () => {
+        if (libraryWriterLt === setArmLt) libraryWriter?.flush();
+        openSetSessionNow();
+        librarySession = libraryOrigin ?? { lineageId: null, parent: null };
+        if (libraryWriterLt === setArmLt) libraryWriter?.startSession(librarySession, libraryRecord);
+    };
+
+    const openSetSessionNow = () => {
         /**
          * ⛓⛓⛓ EDITOR INTEGRATION W4 — **A WORLD OPENS OVER W2's COMPOSITE.**
          * The descriptors are built PER LOAD because two of their halves are
@@ -2667,7 +2734,9 @@ export function main() {
                 open: (rules, atlases = []) => bridge?.openInApworldEditor(rules,
                     heldWorld ? 'the maze lab (WORLD arm)' : 'the maze lab (SET arm)', atlases) === true,
             },
-            compileRegionAtlas,
+            // ⛓ B4: the maze lab's door (its stamped copy is what the rules name and what every door carries)
+            compileRegionAtlas: mazeDoor.compileRegionAtlas,
+            atlasAtDoor: mazeDoor.atlasAtDoor,
             validateRegionAtlas,
             atlasSchema: atlasSchema ?? undefined,
             /**
@@ -2747,7 +2816,7 @@ export function main() {
              * endpoint becomes unwired). ⛓ Here and not in `render()`: this
              * fires once per applied op, and `render()` fires on every hover.
              */
-            onSetChange: () => { enableSetControls(); fillDoorSelects(); render(); },
+            onSetChange: ({ why } = {}) => { enableSetControls(); fillDoorSelects(); render(); libraryChanged(why); },
             /**
              * ⛓⛓ MAZE WORLD MAP (step A) — **THE MAP, FOR A LIBRARY; THE STRIP, FOR A WORLD.** One provider per
              * mount (`mazeSetMap.createMazeSetMap`), so its remembered positions die with the document they were
@@ -3021,6 +3090,25 @@ export function main() {
         return ok;
     };
 
+    /**
+     * ⛓ B4 — A VERSION FROM THE LIBRARY, through the doors a bundle takes: a WORLD (`set` is the world document, its
+     * parts beside it named by their bundle kind) → `holdWorld`; a LIBRARY → `holdLibrary`, over its own overlay.
+     */
+    const takeLibraryVersion = ({ set, overlay = null, others = [] }) => {
+        const how = 'Recent sets';
+        if (set && typeof set === 'object' && set.parts && Array.isArray(set.links)) {
+            return holdWorld({
+                world: set,
+                members: [{ kind: 'world', doc: set }, ...others.map((o) => ({ kind: o.role, doc: o.doc }))],
+                how,
+            });
+        }
+        heldOverlay = overlay;
+        const ok = holdLibrary(parseRegionLibrary(JSON.stringify(set)), how);
+        if (ok && overlay && heldOverlay !== overlay) return holdOverlay(overlay, how);
+        return ok;
+    };
+
     /** ⛓ The paste box and the file input, through the ONE door above. */
     const loadSetFromBox = async () => {
         await ensureSetSchemas();
@@ -3218,7 +3306,8 @@ export function main() {
         try {
             out = worldAllMazeRulesJson(setSession, worldDeps, {
                 parts: worldParts,
-                compileRegionAtlas,
+                // ⛓ the maze lab's door: the all-maze rules name `maze-lab-<8 hex>`, as every other door does
+                compileRegionAtlas: mazeDoor.compileRegionAtlas,
                 mazeProjection: allMazeProjection(),
                 gameName: `${heldWorld.name ?? 'World'} (all-maze)`,
             });
@@ -3995,6 +4084,30 @@ export function main() {
         // ⛓ A library held at BOOT (`?library=`) predates this arm — mount over it now.
         remountSetEditor();
         lt.on($('labSetLoad'), 'click', loadSetFromBox);
+        /**
+         * ⛓⛓ DOCUMENT LIBRARY B4 — **RECENT SETS.** Lists the library's sets (the writer's module, loaded on this
+         * press) and opens one BY FINGERPRINT through this arm's own doors: a world through `holdWorld` (its part
+         * documents beside it, as a bundle's), a library through `holdLibrary` with its overlay. The session it opens
+         * continues that set's lineage (`libraryOrigin`, for exactly that call).
+         */
+        lt.on($('labSetRecent'), 'click', async () => {
+            const m = await import('./mazeLibrary.js');
+            if (!lt.alive()) return;
+            await m.showRecentSets({
+                lifetime: lt,
+                listEl: $('labSetRecentList'),
+                noteEl: $('labSetRecentNote'),
+                onOpen: ({ set, overlay, others = [], lineageId, parent }) => {
+                    libraryOrigin = { lineageId, parent };
+                    try {
+                        return takeLibraryVersion({ set, overlay, others });
+                    } finally {
+                        libraryOrigin = null;
+                        render();
+                    }
+                },
+            });
+        });
         /**
          * ⛓⛓ EDITOR INTEGRATION W4 — the CROSS-PART door's five controls. ⛔ The
          * two room `<select>`s refill their exit list on change, because a

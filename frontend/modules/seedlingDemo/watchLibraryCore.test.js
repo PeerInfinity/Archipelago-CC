@@ -21,6 +21,7 @@ import { levelSetContentHash } from '../procgenCore/levelSetReference.js';
 import {
     classifyWhy, createDraftScheduler, createSaveQueue, DRAFT_WHY, libraryDbNameOf, LIBRARY_PAGE,
     NO_SAVE_WHY, openPlanOf, readRefusalOf, recentRowsOf, SAVE_POINT_OF_WHY, statusLineOf,
+    createLeaveGuard, createPersistOnce, leaveWarningHandler, PERSIST_LINES, handedLineageVerdict, handedLineageLineOf,
 } from './watchLibraryCore.js';
 import { createLibraryEngine } from './watchLibraryEngine.js';
 import { librarySaveOf, membersContextOf } from './watchLibraryMembers.js';
@@ -179,6 +180,71 @@ describe('the lineage: minted once, a parent chain, one re-mint after a Clear', 
         expect(library.saveVersion.mock.calls[1][0].lineageId).toBeNull();
         expect(r.status).toBe('lineage-unknown');
         expect(statusLineOf(r)).toBe('NOT saved — no lineage');
+    });
+});
+
+/**
+ * ⛓⛓ F3 (lab-edit-version-lineage) — **A HAND-OVER THAT NAMES THE VERSION THE GAME PLAYS.** The lab continues it only
+ * when its own library holds that entry, in that lineage, numbered, with the handed set; the close is then version N+1
+ * of THAT lineage (parent = the named version), and a lineage cleared since still re-mints ONCE (B2). MUTANTS: the
+ * verdict ignores the hash (a mismatched entry continued) and the always-mint verdict each red a row here.
+ */
+describe('F3: the handed lineage is checked in this library, then continued', () => {
+    async function playing() {
+        const library = createDocumentLibrary({ backend: createMemoryBackend() });
+        const a = createSaveQueue({ library, membersOf: fakeMembers(), source: SOURCE });
+        const v1 = await a.save({ record: { n: 1 }, kind: 'version', savedBecause: 'report' });
+        return { library, v1 };
+    }
+
+    it('continued: the entry is here, in that lineage, numbered, its set member is the handed set', async () => {
+        const { library, v1 } = await playing();
+        const setHash = (await library.getEntry(v1.entry_id)).entry.members.find((m) => m.role === 'set').content_hash;
+        const verdict = handedLineageVerdict(await library.getEntry(v1.entry_id), { lineageId: v1.lineage_id, parent: v1.entry_id, setHash });
+        expect(verdict).toEqual({ ok: true, lineageId: v1.lineage_id, parent: v1.entry_id, seq: 1, label: 'a set' });
+        expect(handedLineageLineOf(verdict))
+            .toBe('Edits here save as the next version of "a set" (after version 1, the version the game is playing).');
+    });
+
+    it('each way it cannot continue is a new set, said in words', async () => {
+        const { library, v1 } = await playing();
+        const entry = await library.getEntry(v1.entry_id);
+        const setHash = entry.entry.members.find((m) => m.role === 'set').content_hash;
+        const ask = { lineageId: v1.lineage_id, parent: v1.entry_id, setHash };
+        const cases = [
+            [{ status: 'absent' }, ask, `version ${v1.entry_id} is not in this browser's library (it was cleared, or the lab is using another library)`],
+            [{ status: 'unavailable', why: 'no IndexedDB' }, ask, 'the library is unavailable here (no IndexedDB)'],
+            [entry, { ...ask, lineageId: 'another' }, `version ${v1.entry_id} belongs to another lab set`],
+            [{ status: 'held', entry: { ...entry.entry, draft: true } }, ask, `version ${v1.entry_id} is a draft`],
+            [entry, { ...ask, setHash: 'deadbeef' }, `the set handed over is not that version's set (its hash deadbeef ≠ ${setHash})`],
+            [entry, { ...ask, setHash: null }, `the set handed over is not that version's set (its hash none ≠ ${setHash})`],
+        ];
+        for (const [answer, handed, why] of cases) {
+            const verdict = handedLineageVerdict(answer, handed);
+            expect(verdict).toEqual({ ok: false, why });
+            expect(handedLineageLineOf(verdict)).toBe(`Edits here save as a NEW lab set — ${why}.`);
+        }
+    });
+
+    it('the close after a continued start is version N+1 of the same lineage, parent = the named version', async () => {
+        const { library, v1 } = await playing();
+        const lab = createSaveQueue({ library, membersOf: fakeMembers(), source: { ...SOURCE, tab_id: 'lab' } });
+        await lab.start({ lineageId: v1.lineage_id, parent: v1.entry_id });
+        const v2 = await lab.save({ record: { n: 2 }, kind: 'version', savedBecause: 'room-close' });
+        expect(v2).toMatchObject({ status: 'saved', lineage_id: v1.lineage_id, seq: 2, parent: v1.entry_id, reminted: false });
+        expect((await library.lineages()).lineages).toHaveLength(1);
+        expect(statusLineOf(v2)).toBe('Saved: version 2 of a set');
+    });
+
+    it('a continued lineage cleared between the check and the close re-mints ONCE (the B2 fallback still holds)', async () => {
+        const { library, v1 } = await playing();
+        const lab = createSaveQueue({ library, membersOf: fakeMembers(), source: { ...SOURCE, tab_id: 'lab' } });
+        await lab.start({ lineageId: v1.lineage_id, parent: v1.entry_id });
+        expect((await library.deleteLineage(v1.lineage_id)).status).toBe('deleted');
+        const close = await lab.save({ record: { n: 2 }, kind: 'version', savedBecause: 'room-close' });
+        expect(close).toMatchObject({ status: 'saved', reminted: true, seq: 1, parent: null });
+        expect(close.lineage_id).not.toBe(v1.lineage_id);
+        expect(statusLineOf(close)).toBe('Saved: version 1 of a set — saved as a new set: the old one was cleared');
     });
 });
 
@@ -342,13 +408,65 @@ describe('source pins', () => {
     const FILES = ['watchLibrary.js', 'watchLibraryCore.js', 'watchLibraryEngine.js', 'watchLibraryMembers.js', 'watchLibraryWorker.js'];
     const read = (f) => readFileSync(fileURLToPath(new URL(`./${f}`, import.meta.url)), 'latin1');
 
-    it('⛔ no navigator.storage.persist() call anywhere in the writer (js-22 L2)', () => {
-        for (const f of FILES) expect(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')).not.toMatch(/\.persist\s*\(/);
+    it('⛓ B5 (⚖ Q3): persist() is called in exactly ONE place — createPersistOnce — and the page asks through it', () => {
+        const code = (f) => read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+        const calls = FILES.flatMap((f) => (code(f).match(/\.persist\s*\(/g) ?? []).map(() => f));
+        expect(calls).toEqual(['watchLibraryCore.js']);
+        expect(code('watchLibraryCore.js')).toMatch(/export function createPersistOnce[\s\S]*storage\.persist\(\)/);
+        expect(code('watchLibrary.js')).toMatch(/createPersistOnce\(\{ storage: globalThis\.navigator\?\.storage \}\)/);
     });
 
     it('the page imports the writer only DYNAMICALLY (a standalone boot fetches nothing new)', () => {
         const page = read('watchViewer.js');
         expect(page).not.toMatch(/^import[^;]*watchLibrary/m);
         expect(page).toMatch(/import\('\.\/watchLibrary\.js'\)/);
+    });
+});
+
+describe('B5 — the leave warning (⚖ Robert Q2 "Warn only if unsaved")', () => {
+    it('armed only while unsaved: a pending draft SETS the handler (preventDefault + returnValue); a clean tab has NONE', () => {
+        const win = { onbeforeunload: null };
+        const guard = createLeaveGuard({ win });
+        expect(win.onbeforeunload).toBe(null);
+        expect(guard.update(false)).toBe(false);
+        expect(win.onbeforeunload).toBe(null);
+        expect(guard.update(true)).toBe(true);
+        expect(win.onbeforeunload).toBe(leaveWarningHandler);
+        const ev = { preventDefault: vi.fn(), returnValue: undefined };
+        expect(win.onbeforeunload(ev)).toBe('');
+        expect(ev.preventDefault).toHaveBeenCalledTimes(1);
+        expect(ev.returnValue).toBe('');
+        expect(guard.update(true)).toBe(true);
+        expect(guard.update(false)).toBe(false);
+        expect(win.onbeforeunload).toBe(null);
+        expect(guard.armed).toBe(false);
+    });
+    it('the page arms it from draftPending OR a save in flight, and from nothing else', () => {
+        const src = readFileSync(fileURLToPath(new URL('./watchLibrary.js', import.meta.url)), 'latin1');
+        expect(src).toMatch(/leave\.update\(out\.draftPending === true \|\| out\.inFlight > 0\)/);
+        expect(src.match(/onbeforeunload/g) ?? []).toEqual([]);
+    });
+});
+
+describe('B5 — the one persistence request (⚖ Robert Q3 "Ask once, at first save")', () => {
+    it('ONE persist() call across several saves; the answer is the line', async () => {
+        const storage = { persisted: vi.fn(async () => false), persist: vi.fn(async () => true) };
+        const once = createPersistOnce({ storage });
+        expect(once.asked).toBe(false);
+        const answers = await Promise.all([once.ask(), once.ask()]);
+        await once.ask();
+        expect(storage.persist).toHaveBeenCalledTimes(1);
+        expect(answers[0]).toEqual({ status: 'granted', line: PERSIST_LINES.granted });
+        expect(answers[1]).toBe(answers[0]);
+    });
+    it('already persisted → no request at all; a refusal or a throw is an answer, never an error', async () => {
+        const kept = { persisted: vi.fn(async () => true), persist: vi.fn(async () => true) };
+        await expect(createPersistOnce({ storage: kept }).ask()).resolves.toMatchObject({ status: 'already' });
+        expect(kept.persist).not.toHaveBeenCalled();
+        const no = { persisted: async () => false, persist: vi.fn(async () => false) };
+        await expect(createPersistOnce({ storage: no }).ask()).resolves.toEqual({ status: 'denied', line: PERSIST_LINES.denied });
+        const boom = { persisted: async () => false, persist: vi.fn(async () => { throw new TypeError('no'); }) };
+        await expect(createPersistOnce({ storage: boom }).ask()).resolves.toMatchObject({ status: 'denied', why: 'TypeError: no' });
+        await expect(createPersistOnce({ storage: undefined }).ask()).resolves.toMatchObject({ status: 'unsupported' });
     });
 });

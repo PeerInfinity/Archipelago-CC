@@ -46,9 +46,14 @@ const DECLARED = Object.freeze({
     'tile3-fixture:object/pillar': { artKey: null, base: 'wall', pack: 'tile3-fixture' },
 });
 
-/** The free floor cells of a world: floor, and named by nothing else. */
+/**
+ * The free floor cells of a world: floor, and named by nothing else. ⛓ TPICK-1: that includes a THING's cell. The
+ * world comes from `deserializeMazeWorld(fresh())`, which drops `things`, so they are read off the payload too; the
+ * helper once missed them, and it passed only while the thing stood off the first free cell.
+ */
 function freeCells(world) {
     const busy = occupiedWorldCells(world);
+    for (const t of [...(world.things ?? []), ...(PAYLOAD.things ?? [])]) busy.add(`${t.x},${t.y}`);
     const out = [];
     for (let y = 0; y < world.height; y++) {
         for (let x = 0; x < world.width; x++) if (getTile(world, x, y) === TILE_FLOOR && !busy.has(`${x},${y}`)) out.push({ x, y });

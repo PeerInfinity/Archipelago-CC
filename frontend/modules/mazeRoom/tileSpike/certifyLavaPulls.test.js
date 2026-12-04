@@ -67,7 +67,9 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         expect(out.lines).toEqual(expect.arrayContaining([
             'level_80__r16c1>level_80__r14c2=[["Dark Suit"]]',
             'level_80__r16c1>level_80__r6c5=[["Dark Suit","Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
-            'level_80__r8c1@Level 080 - Chest<level_80__r16c1=[["Dark Suit","Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
+            // ⛓ rules-ap-chest-solid: the chest's own one-tile sub-region r8c1 is gone (its cell is a one-sided crossing now); the
+            //   chest is bound beside its open side, r6c5, at the same price
+            'level_80__r6c5@Level 080 - Chest<level_80__r16c1=[["Dark Suit","Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
         ]));
     });
 
@@ -87,8 +89,19 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         //   move, and the certifier's native replay stops on it (`step` -> null) — the mutant is still caught, by a throw
         //   instead of a disagreeing row (main: 'r16c1 → r12c3 holding [Dark Suit]: derived false'). The native lines are the
         //   real helpers' (non-empty).
+        // ⛓ rules-k-exempt-fix: K charges the step off L80's trap tile (5,6), so the broken arm's witnesses no longer step
+        //   where the native engine refuses: it runs, and it is caught by DISAGREEING (the lift r16c1 -> r6c5 / r0c2 / r8c1
+        //   prices [] where the native engine prices the Dark Suit and the arm) and by its own witness replay (a broken pull
+        //   replays the r0c2 -> r6c5 witness to (7,6), not the trap tile (5,6)).
+        // ⛓ tile-pixel-pull-disc (re-merged onto k-exempt): the pixel disc re-cuts L80's discs, so the r0c2 -> r6c5 witness is
+        //   another walk and the broken pull replays it to (6,6), not (7,6). Still caught both ways: 9 lines disagree (every
+        //   r16c1 row prices []), and the witness replay fails.
         expect(native.lines.length).toBeGreaterThan(0);
-        expect(() => certifyPlaythroughMaze(RULES, broken, { native: false, atlas: ATLAS, regions })).toThrow(/player_pos/);
+        const out = certifyPlaythroughMaze(RULES, broken, { native: false, atlas: ATLAS, regions });
+        expect([...out.lines].sort()).not.toEqual([...native.lines].sort());
+        expect(out.lines).toContain('level_80__r16c1>level_80__r6c5=[]');
+        expect(native.lines.some((l) => l.startsWith('level_80__r16c1>level_80__r6c5=[["Dark Suit"'))).toBe(true);
+        expect(out.problems.some((p) => /level_80__r0c2 → level_80__r6c5: witness .* replays to 6,6, not 5,6/.test(p))).toBe(true);
     });
 
     it('mutant control: with the pulls stripped from the world the lifts are not priced again', () => {
@@ -99,7 +112,8 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         // ⛓ rules-k-pursuit-resume: 6 -> 9 — K's re-cut gives r16c1 three more members past the pull (r9c5, r13c3, r14c2);
         //   the cheapest set the atlas grants is now the suit with the arm, so every row reads holding the full set.
         expect(out.problems).toContain('level_80__r16c1 → level_80__r14c2 holding [Dark Suit,Ghost Spear,Progressive Shield,Progressive Sword,Wand]: derived false, atlas true');
-        expect(out.problems).toHaveLength(9);
+        // ⛓ rules-ap-chest-solid: 9 -> 8 — r16c1's member r8c1 (the chest's own one-tile sub-region) is gone.
+        expect(out.problems).toHaveLength(8);
     });
 });
 
@@ -122,24 +136,29 @@ describe('chained pulls are refused by name, and no level of the whole game has 
  * (8,4) → (8,5) from outside both discs. The walk enters (9,6)'s first and the game reels the player onto it
  * (`probe-seedling-l78-pull-order.mjs`), so (6,5) YIELDS that step (the producer's `yields`) and L78 is one level world with all
  * three pulls. Main dropped them by name (`pull_ambiguous_dropped`).
+ * ⛓ tile-pixel-pull-disc: per pixel the discs reach their tiles' near edges, so (8,4) lies inside all three discs and the
+ * races sit one step further out, by the same first-range-entered rule: (6,5) yields (8,3) → (8,4) to (9,6), (9,3) yields
+ * (11,5) → (10,5) to (9,6), and (9,6) yields the lava step (7,8) → (7,7) to (6,5).
  */
 describe('L78: the step into two discs goes to the disc entered first', () => {
     const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_77', 'level_78', 'level_79'] }).text);
     const pp = payloadOf(RULES, 'level_78');
     const regions = Object.keys(RULES.preset_sidecars['1']).filter((n) => n.startsWith('level_78'));
 
-    it('is ONE level world with its three pulls; (6,5) yields (8,4) → (8,5), and (9,6) the lava step (7,7) → (7,6)', () => {
+    it('is ONE level world with its three pulls; (6,5) yields (8,3) → (8,4), (9,3) (11,5) → (10,5), (9,6) the lava step (7,8) → (7,7)', () => {
         expect(pp, 'L78 is a level world').toBeDefined();
         expect(pp.pulls.map((p) => [p.x, p.y, p.yields ?? null])).toEqual([
-            [6, 5, [{ from: { x: 8, y: 4 }, to: { x: 8, y: 5 } }]], [9, 3, null], [9, 6, [{ from: { x: 7, y: 7 }, to: { x: 7, y: 6 } }]],
+            [6, 5, [{ from: { x: 8, y: 3 }, to: { x: 8, y: 4 } }]], [9, 3, [{ from: { x: 11, y: 5 }, to: { x: 10, y: 5 } }]],
+            [9, 6, [{ from: { x: 7, y: 8 }, to: { x: 7, y: 7 } }]],
         ]);
         const world = deserializeMazeWorld(pp);
         const suit = new Set(['Dark Suit']);
-        // holding the Dark Suit, the step down from (8,4) is reeled onto (9,6) — the trap the game chose
-        expect(pullAfterMove(world, { x: 8, y: 4 }, { x: 8, y: 5 }, suit)).toEqual({ x: 9, y: 6 });
-        expect(pullAfterMove(world, { x: 8, y: 4 }, { x: 8, y: 5 }, new Set())).toBeNull();
-        // the mirror, on the lava the suit walks: (7,7) → (7,6) enters (6,5)'s disc first (main named only the first such step)
-        expect(pullAfterMove(world, { x: 7, y: 7 }, { x: 7, y: 6 }, suit)).toEqual({ x: 6, y: 5 });
+        // holding the Dark Suit, the step down from (8,3) is reeled onto (9,6), whose range the walk enters first
+        expect(pullAfterMove(world, { x: 8, y: 3 }, { x: 8, y: 4 }, suit)).toEqual({ x: 9, y: 6 });
+        expect(pullAfterMove(world, { x: 8, y: 3 }, { x: 8, y: 4 }, new Set())).toBeNull();
+        expect(pullAfterMove(world, { x: 11, y: 5 }, { x: 10, y: 5 }, suit)).toEqual({ x: 9, y: 6 });
+        // the mirror, on the lava the suit walks: (7,8) → (7,7) enters (6,5)'s range first
+        expect(pullAfterMove(world, { x: 7, y: 8 }, { x: 7, y: 7 }, suit)).toEqual({ x: 6, y: 5 });
     });
 
     it('certifies clean, natively and scripted alike; the crossing is priced as the atlas prices it', () => {
@@ -167,6 +186,6 @@ describe('L78: the step into two discs goes to the disc entered first', () => {
         expect(notes).toEqual([]);
         const world = structuredClone(pp);
         delete world.pulls.find((p) => p.x === 6 && p.y === 5).yields;
-        expect(() => deserializeMazeWorld(world)).toThrow(/traps at \(6,5\) and \(9,6\) both grab a step from 8,4 into 8,5/);
+        expect(() => deserializeMazeWorld(world)).toThrow(/traps at \(6,5\) and \(9,6\) both grab a step from 8,3 into 8,4/);
     });
 });

@@ -66,7 +66,7 @@ import {
 import { flagIdFor, guardIdsFor } from '../procgenCore/elements.js';
 import {
     BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, TERRAIN_DIRS, TILE_KIND_REFUSALS, tileKindDirsAt, declaredPassOf, liftTileKind, lowerTileKind, needsRealisationRefusal,
-    occupiedWorldCells, passLabel, tileKindGateId, tileKindNeedsAt, tileKindPassAt, tileKindRefusal,
+    kindRotations, kindTurningOf, occupiedWorldCells, passLabel, tileKindGateId, tileKindNeedsAt, tileKindPassAt, tileKindRefusal,
 } from './mazeTileKinds.js';
 
 /**
@@ -254,7 +254,7 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         case 'setBlock': return ed._setBlock(world, x, y);
         case 'setButton': return ed._setButton(world, x, y, op.index ?? null);
         case 'setFlag': return ed._setFlag(world, x, y, op.index ?? null);
-        case 'setTileKind': return ed._setTileKind(world, x, y, op.kind, tileKinds);
+        case 'setTileKind': return ed._setTileKind(world, x, y, op.kind, tileKinds, op.dirs);
         default: return ed._eraseEntity(world, x, y);
     }
 }
@@ -588,9 +588,13 @@ export class MazeRoomEditor {
      * under itself, any other leaves (or, replacing a blocked kind, restores) floor. The cell it takes must be FLOOR
      * (or one a kind already holds, which it owns): a blocked kind is never laid on a painted wall, so erasing it
      * always gives back the floor it took.
+     *
+     * ⛓ LEDGE-1 — a one-way kind is lowered at the turn `dirs` names (one of `mazeTileKinds.kindRotations`, else refused
+     * by name), or the turn the cell already holds it at, or its declared `dirs`; the resolved op carries a non-base
+     * turn.
      */
-    _setTileKind(world, x, y, kind, declared) {
-        const op = { op: 'setTileKind', x, y, kind };
+    _setTileKind(world, x, y, kind, declared, dirs = undefined) {
+        let op = { op: 'setTileKind', x, y, kind };
         if (typeof kind !== 'string' || !kind) return notOk('no-tile-kind', 'No tile kind selected.');
         if (!declared) {
             return notOk('no-tile-kinds', `No packs are loaded, so no tile kind is declared; "${kind}" cannot be placed.`);
@@ -612,16 +616,31 @@ export class MazeRoomEditor {
             const why = needsRealisationRefusal(world, kind, d.needs);
             if (why) return notOk('unrealisable-needs-tile-kind', why);
         }
+        // ⛓ LEDGE-1 — WHICH TURN (⚖ Robert 2026-12-01, Q2: re-placing or pasting keeps the generated direction). An
+        //   op's own `dirs` must be one of the kind's allowed turns (refused by name otherwise); with none, a cell that
+        //   already holds this kind at an allowed turn keeps it; else the declared base.
+        let turning = null;
+        if (dirs !== undefined) {
+            turning = pass === ONE_WAY_PASS && Array.isArray(dirs) ? kindTurningOf(d, dirs) : null;
+            if (!turning) {
+                return notOk('dirs-not-a-turn', TILE_KIND_REFUSALS.dirsNotATurn(kind, dirs, kindRotations(d).map((r) => r.dirs)));
+            }
+        } else if (before === kind && pass === ONE_WAY_PASS && tileKindPassAt(world, x, y) === ONE_WAY_PASS) {
+            turning = kindTurningOf(d, tileKindDirsAt(world, x, y));
+        }
+        const placed = turning ? { ...d, dirs: turning.dirs } : d;
+        // the RESOLVED op carries a non-base turn, so a replay (redo, a re-fold) lowers the same dirs
+        if (turning && turning.turn !== 0) op = { ...op, dirs: turning.dirs };
         const baked = before ? passLabel(tileKindPassAt(world, x, y), tileKindNeedsAt(world, x, y), tileKindDirsAt(world, x, y)) : null;
-        if (before === kind && baked === passLabel(pass, d.needs, d.dirs)) return ok('tileKind', `Tile (${x},${y}) already holds tile kind ${kind}.`, op);
+        if (before === kind && baked === passLabel(pass, placed.needs, placed.dirs)) return ok('tileKind', `Tile (${x},${y}) already holds tile kind ${kind}.`, op);
         // ⛓ PASS-1/PASS-2 — bake and lower in this one op: lift what a kind here lowered, then lower the declared pass.
         liftTileKind(world, x, y);
         if (!world.tileKinds) world.tileKinds = new Map();
         world.tileKinds.set(key, kind);
-        lowerTileKind(world, x, y, d);
+        lowerTileKind(world, x, y, placed);
         const said = pass === BLOCKED_PASS ? ' (blocked: a wall under it)'
             : pass === NEEDS_PASS ? ` (needs ${d.needs}: the rule obstacle ${tileKindGateId(x, y)} under it)`
-                : pass === ONE_WAY_PASS ? ` (one-way: entered moving ${d.dirs.join(' or ')} only)` : '';
+                : pass === ONE_WAY_PASS ? ` (one-way: entered moving ${placed.dirs.join(' or ')} only)` : '';
         return ok('tileKind', `Placed tile kind ${kind} at (${x},${y})${said}.`, op);
     }
 

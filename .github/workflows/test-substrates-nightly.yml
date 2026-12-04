@@ -3,8 +3,9 @@ name: Substrate tests — nightly manual batches (+ Seedling train checks)
 # ⛓ ONE NIGHTLY RUN OF EVERY MANUAL test-substrates BATCH, AT main.
 #
 # ⚖ Robert 2026-11-11 (option C, "nightly manual batches"): a drift detector
-# for the batches that never run on push (bot-walks, noiz2sa, cloudberry, the
-# tutorials*, feature-checks). It is a SIGNAL only — NEVER landing evidence for
+# for the batches that never run on push (bot-walks, noiz2sa, the tutorials*,
+# feature-checks; NOT cloudberry / cloudberry-walks, local-only since 2026-12-01: they play
+# the user's own build, see test-substrates-manual.yml). It is a SIGNAL only — NEVER landing evidence for
 # any SHA, main's own next head included (.github/workflows/README.md § The
 # nightly manual batches). A red is read by the planners in the morning off this
 # run's summary and its `nightly-manual-summary` artifact; nothing is posted
@@ -129,7 +130,9 @@ jobs:
           REF: ${{ github.ref_name }}
           ONLY: ${{ inputs.only }}
         run: |
-          batches=$(node scripts/test/list-test-batches.js --manual)
+          # The batches test-substrates-manual.yml's `all` runs: not the local-only cloudberry batches (they play the
+          # user's own build, ⚖ Robert 2026-12-01 Q3 "C"), so they are neither run nor graded here.
+          batches=$(node scripts/test/list-test-batches.js --ci-manual)
           # Checks alone: the batch call was skipped, so there are no batches to grade.
           if [ "$ONLY" = "seedling-checks" ]; then batches='[]'; fi
           set +e

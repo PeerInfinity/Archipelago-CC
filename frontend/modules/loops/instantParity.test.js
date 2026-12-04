@@ -285,3 +285,97 @@ describe('LOOPS-I2 — a level-crossing action costs its START price at every sp
     expect(loopState._startedActionPrice(action, 0)).toBeCloseTo(50 / 1.05, 12); // fresh start
   });
 });
+
+/**
+ * LOOPS-I1/I2 — the frame that COMPLETES an action charges only what is left
+ * of its start price (AN-MYST-6). Measured on The Same Monday at the Playback
+ * Bot's gameSpeed 100: a frame was ~1667 ms of game time, 33.4% of a 1 h act,
+ * and a frame grid that left the act at 99.8% charged a whole 4th frame
+ * (133.4% → 1.334 h). The 2 h visit after it was then short and the bot
+ * re-earned it a loop later (3–6 loops where the plan needs 3). The cases above
+ * land on frame boundaries or drain the pool, so they never met it.
+ *
+ * Here the frame spends 3 mana (gameSpeed 10 × 1500 ms → 15 s × 20/50 = 6%)
+ * against a 50-mana action: 16 frames reach 96%, the 17th completes it.
+ */
+function runUnevenFrames(mana, speed, frameMs = 1500) {
+  const { loopState, gs, bus } = makeWired();
+  gs.addCustomAction('explore');
+  gs.addCustomAction('explore');
+  gs.maxMana = 100;
+  gs.currentMana = mana;
+  loopState.gameSpeed = 10;
+  loopState.instantMode = speed === 'instant';
+  if (speed === 'blockInstant') loopState._currentBlockIsInstant = () => true;
+  const region = loopState.getActionQueue()[0].sourceRegion;
+  let spent = 0;
+  const deduct = gs.deductMana.bind(gs);
+  gs.deductMana = (a) => { spent += a; return deduct(a); };
+  loopState.startProcessing();
+  let t = 1000;
+  let frames = 0;
+  const done = () => bus.events.some(e => e.name === 'loopState:actionCompleted'
+      || e.name === 'loopState:loopReset');
+  while (!done() && loopState.isProcessing && frames < 10000) {
+    loopState._processFrame(t);
+    t += frameMs;
+    frames += 1;
+  }
+  const names = bus.events.map(e => e.name);
+  return {
+    frames,
+    spent,
+    result: {
+      completed: names.filter(n => n === 'loopState:actionCompleted').length,
+      reset: names.includes('loopState:loopReset'),
+      xp: loopState.getRegionXP(region).xp,
+      index: loopState.currentActionIndex,
+    },
+    mana: gs.currentMana,
+  };
+}
+
+describe('LOOPS-I1/I2 — the completing frame charges only the rest of the price (no overshoot)', () => {
+  it('normal speed, a frame grid that does not divide the price: exactly 50 spent', () => {
+    const normal = runUnevenFrames(80, 'normal');
+    expect(normal.frames).toBe(FAST_FRAMES + 16);
+    expect(normal.result).toEqual({ completed: 1, reset: false, xp: 50, index: 1 });
+    expect(normal.spent).toBeCloseTo(50, 9);
+    expect(normal.mana).toBeCloseTo(30, 9);
+  });
+
+  for (const speed of ['instant', 'blockInstant']) {
+    it(`${speed} spends what normal speed spends`, () => {
+      const normal = runUnevenFrames(80, 'normal');
+      const fast = runUnevenFrames(80, speed);
+      expect(fast.result).toEqual(normal.result);
+      expect(fast.spent).toBeCloseTo(normal.spent, 9);
+    });
+  }
+
+  // The Same Monday's shape, a day the plan fills exactly: two 50-mana actions
+  // from a pool of exactly 100. With the overshoot the first left < 50 and the
+  // second drained without completing.
+  it('two acts that fit the pool exactly both complete (the 0-margin day)', () => {
+    const { loopState, gs, bus } = makeWired();
+    gs.addCustomAction('explore');
+    gs.addCustomAction('explore');
+    gs.addCustomAction('explore');
+    gs.maxMana = 100;
+    gs.currentMana = 100;
+    loopState.gameSpeed = 10;
+    loopState.startProcessing();
+    let t = 1000;
+    for (let frames = 0; frames < 10000 && loopState.isProcessing; frames += 1) {
+      const completed = bus.events.filter(e => e.name === 'loopState:actionCompleted').length;
+      if (completed >= 2 || bus.events.some(e => e.name === 'loopState:loopReset')) break;
+      loopState._processFrame(t);
+      t += 1500;
+    }
+    // Both complete; the pool lands on exactly 0, so the OOM reset follows
+    // the second completion in its frame (as 'exactly the pool' above).
+    const order = bus.events.map(e => e.name)
+      .filter(n => n === 'loopState:actionCompleted' || n === 'loopState:loopReset');
+    expect(order).toEqual(['loopState:actionCompleted', 'loopState:actionCompleted', 'loopState:loopReset']);
+  });
+});

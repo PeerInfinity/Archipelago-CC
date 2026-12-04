@@ -24,6 +24,9 @@ import { atlasLevelSource } from './levelSource.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { heldKeysAt } from './tapeFormat.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
+// ⛓ P2: these rows read p4g GAME witnesses (and stagings measured on p4g), so the model is asked as p4g BY NAME
+// (the default is p4h since P2, whose `bossdraws` move the boss RNG). `P4G_CAPABILITIES` at every construction below.
+import { P4G_CAPABILITIES } from './modelBuild.js';
 
 const levelSource = atlasLevelSource();
 const KEY = 'owlContactInStep';
@@ -37,7 +40,7 @@ function stage({ ticks, suit = false, keysAt, peek = [] }, on, dsbr = false) {
     const tape = loadTape('r6-owl-kill');
     const grants = [...(tape.grants ?? []), ...(suit ? [{ level: tape.boot.level, items: ['darksuit'] }] : [])];
     return withContactFidelity({ [KEY]: on, darkSuitBossRetaliation: dsbr }, () => {
-        const run = createRunForStaging({ ...stagingFromTape(tape), grants }, levelSource);
+        const run = createRunForStaging({ ...stagingFromTape(tape), grants }, levelSource, { capabilities: P4G_CAPABILITIES });
         let thrown = null;
         const seen = {};
         try {

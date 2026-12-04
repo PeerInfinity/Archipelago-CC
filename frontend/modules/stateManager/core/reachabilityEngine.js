@@ -302,6 +302,11 @@ export function computeReachableRegions(sm) {
         // These are items that are automatically collected when their region is accessible
         if (sm.localItemLocations) {
           for (const loc of sm.localItemLocations.values()) {
+            // The same event_kind policy as the events above (eventKinds.js). An ID-less location whose item is a
+            // real item, not an event, lands here: ALTTP's Ganon holds the Triforce (item id 106). When the client
+            // marks it the slot's goal (`event_kind: 'goal'`, client/core/upstreamGoal.js), reaching it must not
+            // check it; the player's check does, and that check reports the goal (sdc-alttp-vanilla-goal).
+            if (!autoCollectsEvent(loc)) continue;
             if (sm.knownReachableRegions.has(loc.region)) {
               const canAccessLoc = isLocationAccessible(sm, loc);
               if (canAccessLoc && !sm.checkedLocations.has(loc.name)) {

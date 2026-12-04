@@ -31,6 +31,7 @@ import { l25Sets } from './fidelityL25ApItem.js';
 import { SLASH_HIT_TICKS } from './presses.js';
 import { heldKeysAt, parseTape } from './tapeFormat.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
+import { P4G_CAPABILITIES } from './modelBuild.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const WIT = join(ROOT, 'frontend/modules/seedlingDemo/fixtures/bobiframe-witness');
@@ -46,7 +47,7 @@ const WALLS = load('l40-chest-l39-s5222-walls');
 
 /** The model's replay of a witness tape on the delivered set: per-tick rows in the fixture's own shapes. */
 const replay = ({ tape, game }, walls) => withContactFidelity({ chaserSpinnerWalls: walls }, () => {
-    const run = createRunForStaging(stagingFromTape(tape), SETS.deliveredSource);
+    const run = createRunForStaging(stagingFromTape(tape), SETS.deliveredSource, { capabilities: P4G_CAPABILITIES });
     const player = [];
     const bodies = Object.fromEntries(Object.keys(game.bodies).map((id) => [id, new Map()]));
     for (let t = 1; t <= tape.tick_count; t += 1) {
