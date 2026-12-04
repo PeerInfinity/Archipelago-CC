@@ -128,6 +128,10 @@ const { createWalkSession } = await MAZE('mazeLabWalk.js');
  *  page itself stamps with (⛔ never a second hash spelled in this file). */
 const { mazeWorldDigest } = await MAZE('mazeQueueExecutor.js');
 const { moveEntry } = await MAZE('mazeKeys.js');
+/** ⛓ CLAIM 27 (maze panel redesign S2) — the PANEL's call, node-side: `generateMaze` → `serializeMazeWorld`. */
+const { generateMaze } = await MAZE('mazeRoomEngine.js');
+const { serializeMazeWorld } = await MAZE('mazeSerializer.js');
+const { BIOMES } = await MAZE('mazeRoomBiomeLibrary.js');
 const { clearItem } = await MAZE('mazeRoomEngine.js');
 /**
  * ⛓⛓ EDITOR v3 E2c — THE SET ARM'S NODE-SIDE ANCHORS. ⛔ The strip's geometry
@@ -1641,6 +1645,52 @@ try {
     check(/declared domain \[2, 3, 4\]/.test(refusedParam.fatal ?? ''),
         '⛔ ?skeleton=rooms;minRoom=9 REFUSES BY NAME with the declared domain',
         refusedParam.fatal);
+
+    /* ── CLAIM 27: `?wallmaze=` — THE PANEL'S WALL GENERATOR ON THE PAGE (maze panel redesign S2) ── */
+    /**
+     * ⛓⛓ A VALUE CLAIM: the room the PAGE built, read off `window.__mazeLab.level`, against `generateMaze` called
+     * HERE with the panel's argument shape — never an echo of the parameter, never the panel's DOM.
+     */
+    {
+        const WM = { biome: 'rooms', seed: 3, width: 16, height: 12 };
+        const panelRoom = (biome, params = {}) => generateMaze({
+            width: WM.width, height: WM.height, seed: WM.seed, biome: { id: biome }, params,
+        });
+        const wm = await load(`wallmaze=${WM.biome}&seed=${WM.seed}&width=${WM.width}&height=${WM.height}`,
+            () => window.__mazeLab?.wallMaze && window.__mazeLab?.level, 'the wall maze to open');
+        const node = panelRoom(WM.biome);
+        const room = serializeMazeWorld(node.world);
+        check(!wm.fatal && wm.source === SOURCES.EDIT && wm.wallMaze?.biome === WM.biome,
+            '⛓ ?wallmaze=rooms opens the wall maze in EDIT', json({ source: wm.source, wallMaze: wm.wallMaze }));
+        check(json(wm.level.tiles) === json(room.tiles) && json(wm.level.entrance) === json(room.entrance)
+            && json(wm.level.obstacles) === json(room.obstacles.map(({ x, y, id }) => ({ x, y, id }))),
+            '⛓⛓ the PAGE\'s wall maze IS the panel\'s generateMaze room — tiles, entrance and gate',
+            `${json(wm.level.tiles).length} vs ${json(room.tiles).length} bytes of tiles`);
+        check(wm.identity.includes(`iter ${node.stats.iterations}`) && wm.identity.includes('gate+key')
+            && wm.certified === null,
+            '⛓ the identity line carries the GENERATOR\'s stats line, and the room is UNCERTIFIED',
+            wm.identity);
+        /** ⛓ THE PRESS: the form's biome and knob reach `generateMaze`, and the bar names both. */
+        await load(`seed=${WM.seed}&width=${WM.width}&height=${WM.height}`,
+            () => window.__mazeLab?.step === 0, 'the generate arm');
+        await page.selectOption('#labWallBiome', 'classic');
+        await page.fill('#labWall_maxIterations', '5');
+        await page.click('#labWallMaze');
+        await settled(() => window.__mazeLab?.wallMaze?.biome === 'classic', 'the WALL MAZE press');
+        const pressed = await read();
+        const capped = serializeMazeWorld(panelRoom('classic', { maxIterations: 5 }).world);
+        check(pressed.source === SOURCES.EDIT
+            && new URLSearchParams(pressed.url).get('wallmaze') === 'classic;maxIterations=5'
+            && json(pressed.level.tiles) === json(capped.tiles),
+            '⛓⛓ the WALL MAZE press builds generateMaze(classic, maxIterations=5) and the bar says so',
+            pressed.url);
+        await page.goto(`${PAGE}?wallmaze=spiral`, { waitUntil: 'domcontentloaded' });
+        await settled(() => window.__mazeLab?.fatal, 'the refusal of an unknown wall biome');
+        const refusedWm = await read();
+        check((refusedWm.fatal ?? '').includes('"spiral" is not a wall biome')
+            && (refusedWm.fatal ?? '').includes(`[${Object.keys(BIOMES).join(', ')}]`),
+            '⛔ ?wallmaze=spiral REFUSES BY NAME, listing the biome table', refusedWm.fatal);
+    }
 
     /* ── CLAIM 10: THE CONNECTIVITY PRE-CHECK, ON THE PAGE (slice 6) ─ */
     /**

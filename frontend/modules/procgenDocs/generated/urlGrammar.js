@@ -1169,6 +1169,7 @@ export const URL_GRAMMAR = frz({
                     "kind": "empty"
                 },
                 "source": "generate",
+                "wallMaze": null,
                 "width": 11,
                 "world": null
             },
@@ -1834,6 +1835,33 @@ export const URL_GRAMMAR = frz({
                 },
                 {
                     "absentMeans": null,
+                    "atDefault": "DELETED at the default",
+                    "codec": "a wall biome id, then `;maxIterations=N` / `;stallLimit=N` (`mazeLab.parseWallMaze`, knobs `WALL_MAZE_KNOBS`)",
+                    "defaultField": "wallMaze",
+                    "defaultIsUndefined": false,
+                    "defaultValue": null,
+                    "name": "wallmaze",
+                    "retired": false,
+                    "terms": [
+                        "skeleton-kind"
+                    ],
+                    "via": [
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "readLabParams",
+                            "how": "get",
+                            "role": "read"
+                        },
+                        {
+                            "file": "frontend/modules/mazeRoom/mazeLab.js",
+                            "fn": "writeLabParams",
+                            "how": "delete+set",
+                            "role": "write"
+                        }
+                    ]
+                },
+                {
+                    "absentMeans": null,
                     "atDefault": "written at the default",
                     "codec": "intParam",
                     "defaultField": "width",
@@ -1887,13 +1915,13 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "readLabParams",
-                    "line": 335,
+                    "line": 502,
                     "role": "read"
                 },
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "readPresetLinkParams",
-                    "line": 307,
+                    "line": 474,
                     "role": "read"
                 }
             ],
@@ -1902,7 +1930,7 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "writeLabParams",
-                    "line": 458,
+                    "line": 649,
                     "role": "write"
                 }
             ],
