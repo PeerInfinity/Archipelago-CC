@@ -1299,14 +1299,28 @@ function spyOnOmsiController(controller, method, log) {
 const BOT_HOPS = () => hopsWithR0Mode('bot');
 
 /**
- * The real-time leg's seed (⚖ test audit b1, Robert 2026-12-03, Option B: the
- * former `omsi-bot-crosses-region` leg, seeded ONE Wander short, was folded into
- * the multi-reset leg below and deleted; its nightly logs showed 8 host resets
- * per run anyway, so the two legs played the same shape twice).
+ * The real-time leg's seed: ONE Wander (200 exp) short of the gate.
  *
- * The seed is far enough below the gate that no single fork loop can reach
- * it. One fork loop affords ONE Wander (250 of ~350 mana), so a seed TWO
- * Wanders short guarantees a boundary — and therefore a host reset, a
+ * ⚖ Test audit, Option A (Robert 2026-12-03): the one real-time bot walk is the
+ * former `omsi-bot-crosses-region` seed, not the two-Wanders-short one below.
+ * Option B had already folded that leg's checks into the multi-reset leg; this
+ * drops the long walk's separate cost as well, keeping every check.
+ *
+ * What that changes: one Wander short does NOT guarantee a loop boundary by
+ * construction — one fork loop affords one Wander, so a planner that explored
+ * at once could cross inside its first run. The reset is therefore MEASURED,
+ * and the leg asserts its own premise (a reset teleport landed before the
+ * departure) instead of relying on the arithmetic. Measured: every nightly
+ * bot-walks run of the crosses-region leg (5 of 5, 2026-11-29 .. 12-03) logged
+ * 8 catch-up resets, 8 host-stopped walks and 8 planner engagements before the
+ * crossing — the planner invests first, so even a one-Wander gap takes several
+ * loops.
+ */
+const BOT_NEAR_GATE_SEED = EXPLORE_GATE - WANDER_EXP;
+/**
+ * The Instant leg's seed: far enough below the gate that no single fork loop
+ * can reach it. One fork loop affords ONE Wander (250 of ~350 mana), so a seed
+ * TWO Wanders short guarantees a boundary — and therefore a host reset, a
  * teleport, and a re-dispatch — before the crossing.
  *
  * Two, not more, because a bot walk is expensive in WALL TIME and the cost is
@@ -1413,7 +1427,7 @@ async function bootBotFixture(testController, seed) {
 const readAutomationEnabled = () => omsiEval('options.advancedAutomationEnabled');
 
 async function botCrossesAcrossResets(testController) {
-    const booted = await bootBotFixture(testController, BOT_MULTI_RUN_SEED);
+    const booted = await bootBotFixture(testController, BOT_NEAR_GATE_SEED);
     if (!booted) return testController.getOverallResult();
     const { loopState, gs } = booted;
 
@@ -1517,10 +1531,10 @@ async function botCrossesAcrossResets(testController) {
         // Explore exp, NOT totalTicks: the clock runs for other reasons, and a
         // bot that engaged but never planned anything useful would still tick.
         const ground = await pollWalkingBack(testController, loopState, progress,
-            () => Number(omsiEval('towns[0].expWander')) > BOT_MULTI_RUN_SEED,
+            () => Number(omsiEval('towns[0].expWander')) > BOT_NEAR_GATE_SEED,
             'the planner ground the region\'s Explore var upward', 180000, 250);
         testController.assertEqual('the planner ground Explore exp above the seed', true, !!ground);
-        testController.log(`expWander: ${BOT_MULTI_RUN_SEED} -> ${omsiEval('towns[0].expWander')}`);
+        testController.log(`expWander: ${BOT_NEAR_GATE_SEED} -> ${omsiEval('towns[0].expWander')}`);
 
         // ── Grind across resets, walking back each time ──────────────────
         // pollWalkingBack does the walking (and records the window closing on
@@ -1560,6 +1574,19 @@ async function botCrossesAcrossResets(testController) {
 
         // ── A reset really interrupted the walk ──────────────────────────
         const resetMoves = moves.filter((m) => m?.fromReset === true);
+        // The PREMISE, asserted rather than assumed (test audit Option A): the
+        // seed is one Wander short, so nothing guarantees a boundary by
+        // construction. A reset teleport must land BEFORE the departure, or
+        // every multi-reset check below is pinning a walk that never reset.
+        const firstResetAt = moves.findIndex((m) => m?.fromReset === true);
+        const departureAt = moves.findIndex(
+            (m) => m?.exitName === OMSI_REGION_SPLIT_R0_TO_R1 && !m?.fromReset);
+        const resetsBeforeDeparture = moves
+            .slice(0, departureAt < 0 ? moves.length : departureAt)
+            .filter((m) => m?.fromReset === true).length;
+        testController.log(`reset teleports before the departure: ${resetsBeforeDeparture}`);
+        testController.assertEqual('the walk reset at least once before it crossed', true,
+            firstResetAt >= 0 && departureAt > firstResetAt);
         testController.assertEqual('a loop reset teleport interrupted the walk', true,
             resetMoves.length >= 1);
         testController.assertEqual('every reset teleport landed on the queue\'s index-0 region',
@@ -1770,8 +1797,10 @@ registerTest({
     // pushed it past the runner's wall-clock budget. Retagging one of them
     // back to 'Omsi substrate' would silently move minutes into the fast batch.
     name: 'Omsi: a Bot walk too big for one run grinds across loop resets',
-    description: 'Arc D2 slice 3, the mandatory multi-reset leg: the Explore gate is seeded far '
-               + 'enough away that no single fork loop can reach it, so the walk outlives its run. '
+    description: 'Arc D2 slice 3, the mandatory multi-reset leg: the Explore gate is seeded one '
+               + 'Wander short and the planner invests first, so the walk outlives its run (the '
+               + 'premise is ASSERTED: a reset teleport lands before the departure; test audit '
+               + 'Option A, 2026-12-03, dropped the separate two-Wanders-short walk). '
                + 'Each fork loop end reports to the host, the reset teleports the player to the '
                + 'queue\'s index-0 region, the M6 bot wake releases and re-dispatches walkTo, and '
                + 'the leg walks the maze approach back each time. Asserts the reset really '
