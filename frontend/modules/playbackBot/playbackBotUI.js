@@ -1573,7 +1573,9 @@ export class PlaybackBotUI {
         const t = data.target ?? {};
         const tail = t.kind === 'tile' ? `${t.x},${t.y}` : `${t.name}`;
         this._lastPublishedTarget = null;
-        // ⛓ SHOW THE HOLD — a failed walk holds no room: its Stop goes (the note's text is left as it was)
+        // ⛓ SHOW THE HOLD — a failed walk holds no room: its Stop goes, and a HELD note goes with it (a frozen
+        // `solving… 0:02` after the error would read as still solving). Any other note is left as it was.
+        if (this._walkHold) this._walkNote = null;
         this._walkHold = null;
         if (this._giveUpRouteEventWalk(t, reason)) { this._render(); return; }
         if (data.escape && this._escapeInsideSolid(data.escape)) { this._render(); return; }

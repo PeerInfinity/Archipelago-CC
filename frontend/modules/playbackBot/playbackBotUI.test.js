@@ -1351,6 +1351,8 @@ describe('PlaybackBotUI — an unresolvable walkTo is a NAMED failure, not a sta
         bot.onWalkFailed({ substrate: 'flash_seedling', target, reason: 'the JS runtime\'s walk failed: the solve was stopped by the player on reach-exit in level 0' });
         expect(stop.hidden).toBe(true);
         expect(bot.getWalkHold()).toBeNull();
+        expect(bot.getWalkNote()).toBeNull();          // the held note goes with the hold: no frozen clock after the error
+        expect(statusEl.textContent).toBe(bot.getStatus());
         // … or the note clears: Stop stays gone
         bot.onWalkNote({ note: null });
         expect(stop.hidden).toBe(true);
@@ -1358,6 +1360,9 @@ describe('PlaybackBotUI — an unresolvable walkTo is a NAMED failure, not a sta
         // a note WITHOUT hold (a decline; the wasm runtime's own notes) never shows Stop
         bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'the solver declined — x; walking instead' });
         expect(stop.hidden).toBe(true);
+        // … and a failure after such a note leaves it, as before this slice
+        bot.onWalkFailed({ substrate: 'flash_seedling', target, reason: 'the JS runtime\'s walk failed: not reached' });
+        expect(bot.getWalkNote()).toBe('the solver declined — x; walking instead');
     });
 
     it('a controller that accepts the target is unaffected', () => {
