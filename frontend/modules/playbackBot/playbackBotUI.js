@@ -408,7 +408,6 @@ export class PlaybackBotUI {
         if (this._usesTimer()) return this._timerBegin();
         if (this._usesDiscovery()) return this._playDiscovery('play');
         if (this._inLoopMode()) return this._playLoops();
-        this._instantMode = false;
         this._syncCurrentRegion();
         this._ensureQueueBuilt();
         this._seedCheckedFromSnapshot();
@@ -419,15 +418,33 @@ export class PlaybackBotUI {
             // walk. This preserves the bot's pre-Phase-3 role as a
             // pure remote control when the preset has no sphere log.
             this._setStatus('no sphere log');
-            this._dispatch('play', [rateHz]);
+            this._dispatchClock();
             this._render();
             return;
         }
         this._isActive = true;
         await this._publishNextWalkTo();
         if (!this._isActive) return;    // queue drained or errored — don't start the clock
-        this._dispatch('play', [rateHz]);
+        this._dispatchClock();
     }
+
+    /** The clock command under the ☑ Instant box: 'instant' while it is ticked, else 'play' at the rate. */
+    _dispatchClock() {
+        this._dispatch(this._instantMode ? 'instant' : 'play', this._instantMode ? [] : [this._rate]);
+    }
+
+    /**
+     * ⚖ (Robert 2026-12-04, ed08264e) The ☑ Instant box is the ONLY thing that turns Instant on or off: while it is
+     * ticked, every leg runs at once, whether ▶ Play or ⏯ Step started it (sphere queue, discovery, direct play).
+     * ▶, ⏯, ⏹, ↺ and the Speed never clear it. It has no effect under the timer source or in Loop mode, and it is not
+     * saved (it starts off, like the Speed). Takes effect from the next leg.
+     */
+    setInstant(on) {
+        this._instantMode = !!on;
+        if (this._instantCheckbox) this._instantCheckbox.checked = this._instantMode;
+    }
+
+    isInstant() { return this._instantMode === true; }
 
     stop() {
         // Pause without clearing the cursor — calling play() again
@@ -466,24 +483,13 @@ export class PlaybackBotUI {
         this._dispatch('step');
     }
 
+    /**
+     * Tick the ☑ Instant box, then ▶ Play (a programmatic shortcut; the bar has no ⏭ for the bot). It never unticks.
+     * The timer keeps its own check delay and Loop mode keeps the user's Loops speed settings (⚖): there it is Play.
+     */
     async instant() {
-        // The timer keeps its own check delay: Instant there is Play.
-        if (this._usesTimer()) return this._timerBegin();
-        if (this._usesDiscovery()) return this._playDiscovery('instant');
-        // Loop mode keeps the user's Loops speed settings (⚖): Instant there is Play.
-        if (this._inLoopMode()) return this._playLoops();
-        this._instantMode = true;
-        this._syncCurrentRegion();
-        this._ensureQueueBuilt();
-        this._seedCheckedFromSnapshot();
-        if (this._queue.length === 0) {
-            this._dispatch('instant');
-            return;
-        }
-        this._isActive = true;
-        await this._publishNextWalkTo();
-        if (!this._isActive) return;
-        this._dispatch('instant');
+        this.setInstant(true);
+        return this.play();
     }
 
     reset() {
@@ -522,7 +528,7 @@ export class PlaybackBotUI {
         this._dispatcherLog = [];       // dispatcher event log is run-scoped
         this._cancelDirectTimer();
         this._directOnce = false;
-        this._instantMode = false;
+        // ⚖ ↺ Reset keeps the ☑ Instant box (only the box changes it).
         this._loopRunner?.stop();
         this._loopRunner = null;
         if (this._timer?.isRunning?.()) this._timer.stop();
@@ -1301,7 +1307,6 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-        this._instantMode = kind === 'instant';
         this._syncCurrentRegion();
         this._seedCheckedFromSnapshot();
         if (kind === 'step') {
@@ -1317,7 +1322,7 @@ export class PlaybackBotUI {
         this._isActive = true;
         await this._publishNextDiscoveryGoal();
         if (!this._isActive) return;
-        this._dispatch(kind === 'instant' ? 'instant' : 'play', kind === 'instant' ? [] : [this._rate]);
+        this._dispatchClock();
     }
 
     /** Choose the next goal from what the bot has found, and publish its first step. */
@@ -2167,7 +2172,7 @@ export class PlaybackBotUI {
         // stopped clock. Under Instant the kick is 'instant', as in the
         // discovery path: every leg stays instant, not only the first
         // ('play' would also clear a Seedling controller's `_instant`).
-        this._dispatch(this._instantMode ? 'instant' : 'play', this._instantMode ? [] : [this._rate]);
+        this._dispatchClock();
     }
 
     /**
@@ -2332,7 +2337,12 @@ export class PlaybackBotUI {
             },
         });
         const barEl = this._controlBar.getElement();
-        if (barEl) root.appendChild(barEl);
+        if (barEl) {
+            root.appendChild(barEl);
+            // ⚖ The ☑ Instant box takes ⏭'s place in the button row (⏭ is hidden for the bot in playbackBot.css).
+            const buttonsRow = [...(barEl.children ?? [])].find((el) => el.className === 'playback-control-bar-buttons');
+            (buttonsRow ?? barEl).appendChild(this._mountInstantToggle());
+        }
 
         // Phase 2 — click-intercept toggle. When on, real user clicks
         // on the Locations / Exits panels are routed to the bot's
@@ -2513,6 +2523,23 @@ export class PlaybackBotUI {
         text.textContent = ' Log the loop plan\'s reasoning';
         wrap.appendChild(text);
         this._logReasoningCheckbox = cb;
+        return wrap;
+    }
+
+    _mountInstantToggle() {
+        const wrap = document.createElement('label');
+        wrap.className = 'playback-bot-instant-toggle';
+        wrap.title = 'When on, every leg runs at once (Play and Step). Only this box turns it off.';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'playback-bot-instant-checkbox';
+        cb.checked = this._instantMode === true;
+        cb.addEventListener('change', () => this.setInstant(cb.checked));
+        wrap.appendChild(cb);
+        const text = document.createElement('span');
+        text.textContent = 'Instant';
+        wrap.appendChild(text);
+        this._instantCheckbox = cb;
         return wrap;
     }
 

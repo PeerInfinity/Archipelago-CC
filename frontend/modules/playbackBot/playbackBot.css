@@ -382,3 +382,18 @@
 .pb-mini-expand:hover {
     background: #3a3a3a;
 }
+
+/* ⚖ (Robert 2026-12-04) The bot has no ⏭: Instant is the ☑ Instant box in the same row (playbackBotUI.js
+   _mountInstantToggle), which only the box turns off. The shared bar keeps ⏭ for its other users (the Maze Room). */
+.playback-bot .playback-control-bar-button-instant {
+    display: none;
+}
+.playback-bot-instant-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 10px;
+    font-size: 13px;
+    color: #ddd;
+    cursor: pointer;
+}

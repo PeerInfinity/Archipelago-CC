@@ -105,7 +105,7 @@ export const PROCGEN_SETTINGS_AND_BOT = Object.freeze({
                 },
                 {
                     prose: [
-                        '- **⏭** (Instant) plays the rest at once, without walking; **↺** (Reset) starts the bot over; locations already checked stay checked, and it skips them.',
+                        '- **Instant** (the box beside the buttons): while it is ticked, **▶** and **⏯** run every leg at once, without walking; only the box turns it off. **↺** (Reset) starts the bot over; locations already checked stay checked, and it skips them.',
                         '- **Manual walk-to**: pick a region, type a cell\'s **x** and **y**, press **Go**, and the bot walks the player there — handy for looking at one room. It is off while a sphere run is going.',
                         '- **Route clicks to bot**: with it on, a click on a location in the **Locations** panel sends the bot there instead of checking it at once, and a click on an exit in the **Exits** panel sends it through that exit.',
                         '- You can always walk yourself: click into the **Maze Room** and use the arrow keys.',

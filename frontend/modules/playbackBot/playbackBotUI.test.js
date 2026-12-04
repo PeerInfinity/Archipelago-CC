@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 class FakeElement {
     constructor(tag) {
@@ -2596,6 +2597,106 @@ describe('PlaybackBotUI — Instant keeps every leg instant', () => {
             { method: 'instant', args: [] },
             { method: 'instant', args: [] },
         ]);
+    });
+
+    // ⚖ Robert 2026-12-04 (ed08264e): the ☑ Instant box is the only thing that turns Instant on or off. ▶, ⏯, ⏹, ↺
+    // and the Speed never clear it; `instant()` is "tick the box, then ▶".
+    const lastKick = (controller) => {
+        const i = controller.calls.map((c) => c.method).lastIndexOf('walkTo');
+        const next = controller.calls.slice(i + 1).find((c) => c.method === 'play' || c.method === 'instant');
+        return next ? { method: next.method, args: next.args } : null;
+    };
+    const walkTos = (controller) => controller.calls.filter((c) => c.method === 'walkTo').length;
+    const clockCalls = (controller) => controller.calls.filter((c) => c.method === 'play' || c.method === 'instant');
+
+    it("Instant, Stop, Speed, Step: the step's leg is kicked with instant (⏹ and the Speed keep the box)", async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        await bot.instant();
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(walkTos(controller)).toBe(2));
+        bot.stop();
+        bot.setRate(9);
+        expect(bot.isInstant()).toBe(true);
+        bot.onLocationCheck({ locationName: 'Loc B' });
+        await bot.step();
+        expect(walkTos(controller)).toBe(3);
+        expect(lastKick(controller)).toEqual({ method: 'instant', args: [] });
+        expect(controller._instant).toBe(true);
+    });
+
+    it('▶ Play keeps the box: with it ticked, Play runs every leg instant and never dispatches play', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        await bot.instant();
+        bot.stop();
+        await bot.play(5);
+        expect(bot.isInstant()).toBe(true);
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(walkTos(controller)).toBe(2));
+        expect(lastKick(controller)).toEqual({ method: 'instant', args: [] });
+        expect(clockCalls(controller).every((c) => c.method === 'instant')).toBe(true);
+        expect(controller._instant).toBe(true);
+    });
+
+    it('↺ Reset keeps the box: a later Step is kicked with instant', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        bot.setRate(6);
+        await bot.instant();
+        bot.reset();
+        expect(bot.isInstant()).toBe(true);
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        const before = walkTos(controller);
+        await bot.step();
+        expect(walkTos(controller)).toBe(before + 1);
+        expect(lastKick(controller)).toEqual({ method: 'instant', args: [] });
+    });
+
+    it('the box ticked by setInstant(true): ▶ Play and every leg are instant; unticked, the next leg is play at the rate', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        bot.setInstant(true);
+        await bot.play(7);
+        expect(clockCalls(controller).map((c) => c.method)).toEqual(['instant', 'instant']);
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(walkTos(controller)).toBe(2));
+        expect(lastKick(controller)).toEqual({ method: 'instant', args: [] });
+        bot.setInstant(false);
+        expect(bot.isInstant()).toBe(false);
+        bot.onLocationCheck({ locationName: 'Loc B' });
+        await vi.waitFor(() => expect(walkTos(controller)).toBe(3));
+        expect(lastKick(controller)).toEqual({ method: 'play', args: [7] });
+        expect(controller._instant).toBe(false);
+    });
+
+    it('instant() ticks the box; the box starts off', async () => {
+        const bot = makeThreeLegBot(makeInstantFlagController());
+        expect(bot.isInstant()).toBe(false);
+        await bot.instant();
+        expect(bot.isInstant()).toBe(true);
+    });
+
+    it("the bar's button row carries the ☑ Instant box, and it is the box's state both ways", () => {
+        const bot = makeThreeLegBot(makeInstantFlagController());
+        const root = bot.getElement();
+        const row = root.queryAll((el) => el.className === 'playback-control-bar-buttons')[0];
+        const label = row.children.find((el) => el.className === 'playback-bot-instant-toggle');
+        expect(label).toBeTruthy();
+        const cb = label.children.find((el) => el.tagName === 'INPUT');
+        expect(cb.type).toBe('checkbox');
+        expect(label.children.some((el) => el.textContent === 'Instant')).toBe(true);
+        expect(cb.checked).toBe(false);
+        cb.checked = true;
+        cb._listeners.change.forEach((fn) => fn());
+        expect(bot.isInstant()).toBe(true);
+        bot.setInstant(false);
+        expect(cb.checked).toBe(false);
+    });
+
+    it('⏭ is hidden for the bot by its own stylesheet only (the shared bar keeps it for the Maze Room)', () => {
+        const css = readFileSync(new URL('./playbackBot.css', import.meta.url), 'utf8');
+        expect(css).toMatch(/\.playback-bot \.playback-control-bar-button-instant\s*\{\s*display:\s*none;/);
     });
 
     it('with Instant off, every leg is kicked with play at the rate (unchanged)', async () => {

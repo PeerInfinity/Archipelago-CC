@@ -23,9 +23,9 @@ When it is done, the status reads *finished — N locations visited* and the wor
 
 ### The Bot bar
 
-| Button | What it does |
+| Control | What it does |
 |---|---|
-| **⏭** Instant | Plays the rest of the run at once: every leg runs instantly, not only the first, so a run started with Instant cannot be watched. |
+| **☑ Instant** | A box, not a button. While it is ticked, **▶** and **⏯** run every leg at once, so the run cannot be watched. Only the box turns it off: **▶**, **⏯**, **⏹**, **↺** and the **Speed** leave it as it is. It starts unticked when the page loads. |
 | **⏯** Step | Takes one action — one step towards the next target — and stops. |
 | **▶** Play | Plays the run at the chosen speed. |
 | **⏹** Stop | Pauses. **▶** carries on from the same place. |
@@ -54,7 +54,7 @@ While connected to a server, a check counts once the server confirms it (its ech
 
 ## In Loop mode
 
-In a world built with **Enable loop mode** (see the [Loops](../../features/loops.md) feature), the bot does not move the player itself. Each loop, it writes the Loops panel's queue for you — the moves to its target, then the check, or an explore when the target is not discovered yet — runs it until the mana runs out, and plans the next loop. **⏯** then plays one whole loop, and **⏭** is the same as **▶**; the Loops panel's own speed settings apply instead of the bot's **Speed**. The status shows the loop number, the action and the mana left. If it says *waiting: Generate Costs first (Loops panel)*, do that in the Loops panel.
+In a world built with **Enable loop mode** (see the [Loops](../../features/loops.md) feature), the bot does not move the player itself. Each loop, it writes the Loops panel's queue for you — the moves to its target, then the check, or an explore when the target is not discovered yet — runs it until the mana runs out, and plans the next loop. **⏯** then plays one whole loop, and the **Instant** box changes nothing; the Loops panel's own speed settings apply instead of the bot's **Speed**. The status shows the loop number, the action and the mana left. If it says *waiting: Generate Costs first (Loops panel)*, do that in the Loops panel.
 
 **Loop mode, when a task is not affordable** chooses what the bot does when the next check costs more mana than one loop has:
 
@@ -72,7 +72,7 @@ The bot keeps going loop after loop until the world is finished or you press **�
 **Check next** chooses what the bot checks:
 
 - **Sphere log, in order** (the default) — the solution path, as described above.
-- **Any reachable location (timer)** — no sphere log needed, so it works in any game, online or offline. **▶** checks the locations that are reachable now, then keeps checking as more become reachable, until nothing new is; **⏯** checks one reachable location at once; **⏹** stops. **⏭** is the same as **▶**: the timer has its own delay between checks instead of the bot's **Speed** (none by default; set one with the Console's `/set_delay` command). Whether one tick checks one location or all the reachable ones is the **Batch location checks** setting of the Timer module, in the Settings panel. With batching off, **Unbatched check order** chooses which one: `sphere-in-order` (the default) takes the first reachable location, and `reachable-cheapest` takes the one with the fewest region changes from where the player stands.
+- **Any reachable location (timer)** — no sphere log needed, so it works in any game, online or offline. **▶** checks the locations that are reachable now, then keeps checking as more become reachable, until nothing new is; **⏯** checks one reachable location at once; **⏹** stops. The **Instant** box changes nothing here: the timer has its own delay between checks instead of the bot's **Speed** (none by default; set one with the Console's `/set_delay` command). Whether one tick checks one location or all the reachable ones is the **Batch location checks** setting of the Timer module, in the Settings panel. With batching off, **Unbatched check order** chooses which one: `sphere-in-order` (the default) takes the first reachable location, and `reachable-cheapest` takes the one with the fewest region changes from where the player stands.
 
 Switching **Check next** stops whatever is running. The panel remembers your choice.
 

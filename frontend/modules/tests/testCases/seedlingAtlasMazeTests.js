@@ -48,6 +48,7 @@ import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getActivePanel as getBotPanel } from '../../playbackBot/index.js';
+import { restoringBotInstant } from '../botInstantRestore.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { nativeReachUnder } from '../../mazeRoom/tileSpike/deriveLevelWorldLogic.js';
 import { createState, sharedWorldOwnerAt, TURN_PREFIX, USE_PREFIX } from '../../mazeRoom/mazeRoomEngine.js';
@@ -965,7 +966,7 @@ registerTest({
                + 'routing over generated and real-map regions, terminal "finished" status '
                + 'with the victory item held — and no unreachable-target error along the '
                + 'way, since a silent stall is indistinguishable from slow progress.',
-    testFunction: sphereWorldBotCompletion,
+    testFunction: restoringBotInstant(sphereWorldBotCompletion),
     category: 'Seedling atlas maze',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

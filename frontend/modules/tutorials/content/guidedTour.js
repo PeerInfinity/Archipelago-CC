@@ -93,7 +93,7 @@ export const GUIDED_TOUR = Object.freeze({
                 { prose: 'A few things worth trying while you\'re here:' },
                 {
                     prose: [
-                        '- **↺** resets the run; **⏯** (Step) advances one action at a time; **⏭** finishes instantly.',
+                        '- **↺** resets the run; **⏯** (Step) advances one action at a time; tick **Instant** and every leg runs at once (it stays on until you untick it).',
                         '- Click into the **Maze Room** panel and walk yourself with the **arrow keys** — the bot isn\'t required.',
                         '- The bot panel\'s **Manual walk-to** picks a region and sends the player there on demand.',
                     ].join('\n'),
