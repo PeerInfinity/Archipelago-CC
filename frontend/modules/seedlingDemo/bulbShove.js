@@ -92,11 +92,11 @@ function bodyDone(run, id) {
 }
 
 /**
- * Why the rung does not apply to `body` on `run`, or null when it does (pure). `terrainKills(t)`: does a tile of
- * type `t` kill the body's class.
+ * Why the rung does not apply to `body` on `run`, or null when it does (pure). `inventory`: the run's held items (the
+ * caller's `run.progress('inventory')`); `terrainKills(t)`: does a tile of type `t` kill the body's class.
  */
-export function shoveInapplicable(run, body, { knocksBack, terrainKills }) {
-    const inv = run.progress('inventory') ?? {};
+export function shoveInapplicable(run, body, { inventory, knocksBack, terrainKills }) {
+    const inv = inventory ?? {};
     if (!(inv.hasShield || inv.hasDarkShield)) return 'the player holds no shield, so no bump moves anything';
     if (!knocksBack) return `${body.id}'s class ignores \`knockback\` (an empty override): a bump moves nothing`;
     const c = bodyIn(run, body.id);
@@ -172,12 +172,14 @@ export function shoveStances(run, body, standable) {
 
 /**
  * The rung's derivation (ON only; the caller asks): `{keys, ticks, outcome, program, stance, why}` for the shortest
- * kept program, or `{keys: null, why}`. `fork()` builds a fork at the live tick; `approach(f, stance)` walks the fork
+ * kept program, or `{keys: null, why}`. `inventory` the run's held items; `fork()` builds a fork at the live tick; `approach(f, stance)` walks the fork
  * there without striking (`{ok, keys}` | `{ok: false, why}`); `corridorFrom(run)` plans the goal; `standable(x, y)`.
  */
-export function deriveHazardShove(run, body, { fork, knocksBack, terrainKills, corridorFrom, approach, standable }) {
+export function deriveHazardShove(run, body, {
+    inventory, fork, knocksBack, terrainKills, corridorFrom, approach, standable,
+}) {
     BULB_SHOVE_COUNTS.asked += 1;
-    const no = shoveInapplicable(run, body, { knocksBack, terrainKills });
+    const no = shoveInapplicable(run, body, { inventory, knocksBack, terrainKills });
     if (no) {
         note({ t: run.ticksCompleted, level: run.level, id: body.id, refused: no });
         return { keys: null, why: no };

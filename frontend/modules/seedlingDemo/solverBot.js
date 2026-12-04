@@ -34233,6 +34233,7 @@ function solveSegmentUnder({
         // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF: not asked) — a shield bump that puts the body into terrain that kills it
         if (BULB_SHOVE.enabled && body && body.stepped !== false) {
             const shove = deriveHazardShove(run, body, {
+                inventory: run.progress('inventory'),
                 fork,
                 knocksBack: (() => { try { return chaserKnocksBack(body.tag); } catch { return false; } })(),
                 terrainKills: (t) => terrainKillsTag(body.tag, t),

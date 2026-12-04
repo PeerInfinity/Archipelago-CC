@@ -83,19 +83,17 @@ describe('hammer-phase BULB SHOVE — the switch', () => {
 
     it('`shoveInapplicable` names each precondition it refuses (no shield, no knockback, no killing tile near)', () => {
         const world = { walkableTiles: [{ tx: 0, ty: 0, t: 17 }, { tx: 9, ty: 9, t: 16 }] };
-        const runWith = (inv, x = 8, y = 8) => ({
-            world, progress: () => inv, entities: () => [{ id: 'b@0,0', x, y }],
-        });
+        const runAt = (x = 8, y = 8) => ({ world, entities: () => [{ id: 'b@0,0', x, y }] });
         const body = { id: 'b@0,0', tag: 'bulb' };
         const lava = (t) => t === 17;
-        expect(shoveInapplicable(runWith({}), body, { knocksBack: true, terrainKills: lava }))
+        expect(shoveInapplicable(runAt(), body, { inventory: {}, knocksBack: true, terrainKills: lava }))
             .toMatch(/holds no shield/);
-        expect(shoveInapplicable(runWith({ hasShield: true }), body, { knocksBack: false, terrainKills: lava }))
+        expect(shoveInapplicable(runAt(), body, { inventory: { hasShield: true }, knocksBack: false, terrainKills: lava }))
             .toMatch(/ignores `knockback`/);
-        expect(shoveInapplicable(runWith({ hasShield: true }, 120, 120), body, { knocksBack: true, terrainKills: lava }))
-            .toMatch(/no tile within 2/);
-        expect(shoveInapplicable(runWith({ hasDarkShield: true }), body, { knocksBack: true, terrainKills: lava }))
-            .toBeNull();
+        expect(shoveInapplicable(runAt(120, 120), body, { inventory: { hasShield: true }, knocksBack: true,
+            terrainKills: lava })).toMatch(/no tile within 2/);
+        expect(shoveInapplicable(runAt(), body, { inventory: { hasDarkShield: true }, knocksBack: true,
+            terrainKills: lava })).toBeNull();
     });
 });
 
