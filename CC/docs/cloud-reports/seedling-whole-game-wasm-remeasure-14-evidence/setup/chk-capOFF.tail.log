@@ -1,0 +1,40 @@
+BROWSER LOG (log): [tutorial-walk-timing] seedling-whole-game: load 2.9s, start-game-clear-save-panel 0.5s, start-game-clear-save 0.7s, start-game-page 0.4s, start-game 1.2s, bot-plays-open 0.2s, bot-plays 180.3s
+BROWSER LOG (log): [MEASURE end] seedling-whole-game t=186s step=bot-plays checked=6 botQueue=48 botCursor=4 botChecked=4 botHead="Level 017 - Chest" botRegion="level_12__r0c19" lastRegionEvent="level_12__r0c19" regionChanges=23 wasmPushes=20 transport=wasm wasmMemMB=655 jsHeapMB=150 status="Sphere 2.2 → routing via \"level_12__r0c19 -> level_0__r11c19\" → level_17 (5/48) — playing tick 21/371" walkEnd=failed walkStep=bot-plays why="its done check never held"
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 160, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 160, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 160, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 160, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 160, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+BROWSER LOG (debug): [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (warning): [tasw-bridge] gameState:regionChanged for unknown room Menu
+BROWSER LOG (warning): [tasw-bridge] gameState:regionChanged for unknown room Overworld
+BROWSER LOG (info): [tasw-bridge] stateManager:rulesLoaded — rebuilding world
+BROWSER LOG (debug): [jta-bridge] stateManager:rulesLoaded — re-requesting static data; re-baselining world state
+BROWSER LOG (debug): [omsi-bridge] stateManager:rulesLoaded — re-baselining world state
+BROWSER LOG (debug): [omsi-bridge] cleared the fork reported-row ledger for the new world
+[PROGRESS 1/1] tutorial-walk-seedling-whole-game PASSED 188.4s
+BROWSER LOG (info): [tasw-bridge] world built: 10 rooms, current=Overworld
+PW DEBUG: __playwrightTestsComplete__ flag detected as true.
+PW DEBUG: __playwrightTestResults__ retrieved from window object.
+PW DEBUG: Test results saved to: /home/user/Archipelago-CC/test-results/in-app-tests/test-results-2026-12-04T05-28-58.json
+PW DEBUG: ===== IN-APP RESULTS: 1 row(s) =====
+  PASSED tutorial-walk-seedling-whole-game 188.4s
+  totals: 1 run · 1 passed · 0 failed · 1 enabled · 0 not run
+  test files: 0 failed to import
+  page: 1 console error(s) (each printed as a BROWSER LOG line), 2 uncaught exception(s)
+    UNCAUGHT: A valid external Instance reference no longer exists.
+    UNCAUGHT: A valid external Instance reference no longer exists.
+  handler errors (subscribers that threw inside the event bus): 0 in the log, 0 counted by the page's event bus
+  full results (every row's conditions, logs, timestamps): /home/user/Archipelago-CC/test-results/in-app-tests/test-results-2026-12-04T05-28-58.json
+PW DEBUG: =========================================
+PW DEBUG: No detailed spoiler test results found in window.__spoilerTestResults__.
+PW DEBUG: All Playwright assertions passed.
+  ✓  1 test_json/e2e/app.spec.js:110:3 › Application End-to-End Tests › run in-app tests and check results (3.2m)
+
+  1 passed (3.2m)

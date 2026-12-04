@@ -1,0 +1,73 @@
+diff --git a/frontend/modules/tests/testCases/tutorialTests.js b/frontend/modules/tests/testCases/tutorialTests.js
+index 80c8ea2b..16fa4cee 100644
+--- a/frontend/modules/tests/testCases/tutorialTests.js
++++ b/frontend/modules/tests/testCases/tutorialTests.js
+@@ -704,20 +704,41 @@ async function startRequestCapture(getBot) {
+         const head = bot?._queue?.[bot?._cursor] ?? null;
+         return { id: Number.isFinite(bot?._cursor) ? bot._cursor + 1 : 0, key: head?.locationName ?? null, cursor: bot?._cursor ?? null };
+     };
++    // remeasure-14 (MEASUREMENT-ONLY, uncommitted): the wasm engine's service is now solve-ahead's Proxy over the live
++    // worker (no `set` trap). Assigning `svc.start` wrote through to the LIVE service while the Proxy's own `start` calls
++    // `live.start` → an infinite recursion at the first solve. Wrap the live worker's OWN `start` (read through the
++    // Proxy's descriptor) and the ahead worker's `start` (tagged `ahead`), and log every adoption against the entry.
++    const wrapOne = (svc, orig, tag) => {
++        svc.start = (request, opts) => {
++            const posted = stampHooks({ ...request });
++            const handle = orig(request, opts);
++            const e = entryOf();
++            pending.push({ id: e.id, key: e.key, goal: request?.name ?? request?.solverGoal?.name ?? null, retry: opts?.attempt?.retry ?? null, posted, handle, tag });
++            return handle;
++        };
++    };
+     const wrap = () => {
+         for (const svc of getSeedlingWasmSolveServices()) {
+             if (wrapped.has(svc)) continue;
+             wrapped.add(svc);
+             const before = svc.stats?.solves ?? 0;
+             if (before > 0) console.log(`[MEASURE capture] MISSED ${before} solve(s) started before this service was wrapped`);
+-            const start = svc.start.bind(svc);
+-            svc.start = (request, opts) => {
+-                const posted = stampHooks({ ...request });
+-                const handle = start(request, opts);
+-                const e = entryOf();
+-                pending.push({ id: e.id, key: e.key, goal: request?.name ?? request?.solverGoal?.name ?? null, retry: opts?.attempt?.retry ?? null, posted, handle });
+-                return handle;
+-            };
++            const api = svc.solveAhead ?? null;
++            if (api) {
++                const own = Object.getOwnPropertyDescriptor(svc, 'start')?.value; // the LIVE worker's own start (target's)
++                if (typeof own !== 'function') { console.log('[MEASURE capture] no own live start under the ahead Proxy: nothing is captured'); continue; }
++                wrapOne(svc, own, null);
++                const aheadSvc = api.aheadService;
++                if (aheadSvc && !wrapped.has(aheadSvc)) { wrapped.add(aheadSvc); wrapOne(aheadSvc, aheadSvc.start.bind(aheadSvc), 'ahead'); }
++                api.listen((ev) => {
++                    if (ev?.type !== 'adopted' && ev?.type !== 'reasked' && ev?.type !== 'mismatch') return;
++                    const e = entryOf();
++                    console.log(`[MEASURE capture] ahead ${ev.type} entry ${e.id} level ${ev.level} index ${ev.index}${ev.fields ? ` fields ${ev.fields.join(',')}` : ''}`);
++                });
++                console.log('[MEASURE capture] wrapped the live worker under the solve-ahead Proxy, and its ahead worker (tag ahead)');
++            } else {
++                wrapOne(svc, svc.start.bind(svc), null);
++            }
+         }
+     };
+     const flush = (id) => {
+@@ -744,13 +765,14 @@ async function startRequestCapture(getBot) {
+                         solverEnv: r.solverEnv ?? r.plan?.solverEnv ?? null };
+                     if (total === 0) console.log(`[MEASURE capture] first answer's worker solverEnv=${JSON.stringify(result.solverEnv)}`);
+                 }
+-                const row = rows.get(p.id) ?? { key: p.key, requests: [] };
+-                rows.set(p.id, row);
+-                row.requests.push({ i: row.requests.length, goal: p.goal, retry: p.retry, request: captureRequest(p.posted), passes: p.handle.passes ?? null, result });
++                const rid = p.tag === 'ahead' ? 1000 + p.id : p.id; // remeasure-14: ahead asks in their own row (1000+entry)
++                const row = rows.get(rid) ?? { key: p.key, requests: [] };
++                rows.set(rid, row);
++                row.requests.push({ i: row.requests.length, goal: p.goal, retry: p.retry, ...(p.tag ? { tag: p.tag } : {}), request: captureRequest(p.posted), passes: p.handle.passes ?? null, result });
+                 total += 1;
+             }
+             const cur = entryOf().id;
+-            for (const id of [...rows.keys()]) if (all || (id !== cur && !pending.some((p) => p.id === id))) flush(id);
++            for (const id of [...rows.keys()]) { const eid = id >= 1000 ? id - 1000 : id; if (all || (eid !== cur && !pending.some((p) => p.id === eid))) flush(id); }
+         } catch (e) {
+             console.log(`[MEASURE capture] drain threw: ${e?.message ?? e}`);
+         } finally {
