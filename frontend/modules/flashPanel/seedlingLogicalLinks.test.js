@@ -490,21 +490,4 @@ describe('the controller hands a route\'s link to the binding (wasm and JS alike
     });
 });
 
-describe('the committed partition is the atlases\' own analysis (the generator\'s --check, in the suite)', () => {
-    it('a fresh build is byte-identical, and a partition that disagrees with its atlas is refused by name', async () => {
-        const gen = await import('../../../scripts/procgen/make-seedling-subregion-partition.mjs');
-        const { compactJsonFile } = await import('../procgenPipeline/compactJson.js');
-        const { doc } = await gen.buildSubRegionPartition();
-        expect(compactJsonFile(doc)).toBe(readFileSync(abs('./atlases/seedling-subregion-partition.json'), 'utf8'));
-        // Every region checked: a location's tile moved into another sub-region is a named problem.
-        const atlas = readJson('./atlases/seedling-playthrough.json');
-        const region = atlas.regions.find((r) => r.region_id === 'level_0');
-        const entry = PARTITION.atlases[atlas.atlas_id].regions.level_0;
-        expect(gen.partitionProblems(region, entry)).toEqual([]);
-        // An exit standing on a walkable tile, re-bound to a sub-region it is not in.
-        const exit = region.exits.find((e) => entry.rows[e.entrance_tile[1]][e.entrance_tile[0]] !== '.'
-            && e.sub_region !== 'r14c0');
-        const wrong = { ...region, exits: region.exits.map((e) => (e === exit ? { ...e, sub_region: 'r14c0' } : e)) };
-        expect(gen.partitionProblems(wrong, entry).join('\n')).toContain(`"${exit.exit_id}"`);
-    }, 30000);
-});
+// the rebuild check runs in the slow tier: seedlingLogicalLinks.slow.test.js, ⚖ Robert 2026-12-04
