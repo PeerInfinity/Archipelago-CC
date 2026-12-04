@@ -461,8 +461,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             deadFrameResponderStep: false,
             // ⛓ fidelity DEADFRAME D2 (wave 66): a spinner or wallflyer on a FallRock's Button drops the rock, in the enemy's frame — OFF.
             enemyPressesFallRockButton: false,
-            // ⛓ fidelity WANDTRAPBODIES (wave 67): a wand shot stops on a live darktrap or a collidable placed grenade — OFF.
-            wandShotTrapBodies: false, wandShotEnemyBodies: false });
+            // ⛓ fidelity WANDTRAPBODIES (wave 67): a wand shot stops on a live darktrap or a collidable placed grenade — ON (the flip).
+            wandShotTrapBodies: true, wandShotEnemyBodies: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)
