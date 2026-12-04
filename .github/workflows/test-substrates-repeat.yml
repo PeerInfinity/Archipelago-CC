@@ -61,6 +61,15 @@ on:
         type: boolean
         default: false
 
+# ⛔ PROBE ONLY (slice solve-ahead-proxy-set-trap): the capture knob, wasm runtime, a 30-min walk budget. Never lands.
+env:
+  TEST_MEASURE_CAPTURE_REQUESTS: ${{ github.workspace }}/repeat/capture.jsonl
+  TEST_MEASURE_FLASH_RUNTIME: wasm
+  TEST_MEASURE_STEP_TIMEOUT_MS: '1800000'
+  TEST_MEASURE_BOT_STALL_MS: '300000'
+  TEST_AUTO_START_TIMEOUT_MS: '2100000'
+  TEST_TIMEOUT: '2400000'
+
 jobs:
   repeat:
     name: Repeat ×${{ inputs.repeat }} — ${{ inputs.test || inputs.batch || 'whole roster' }} (${{ inputs.mode }}${{ inputs.bundled && ', bundled' || '' }})
