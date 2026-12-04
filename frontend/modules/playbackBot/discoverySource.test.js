@@ -208,6 +208,17 @@ describe('discovery source — a whole Adventure run from what the bot has found
         expect(hint.textContent).toMatch(/^Discovery: entering a region does not reveal its locations/);
     });
 
+    it('⚖ the ☑ Instant box survives ⏯ Step and ▶ Play under the discovery source (only the box turns it off)', async () => {
+        const { bot } = makeRun();
+        bot.setInstant(true);
+        await bot.step();
+        expect(bot.isInstant()).toBe(true);
+        bot.stop();
+        await bot.play();
+        expect(bot.isInstant()).toBe(true);
+        bot.stop();
+    });
+
     it('a reset clears the taken exits (a new run)', async () => {
         const { bot } = makeRun();
         await runToStop(bot);
