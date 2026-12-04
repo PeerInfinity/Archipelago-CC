@@ -11,6 +11,8 @@
  *   m4 a refused ahead solve does not stop the chain                        → 'a refusal stops …' red
  *   m5 `GAMEPLAY_DRAW_ENTITY_TYPES` drops 'finalboss'                       → 'census …' and 'gameplayDrawRoom …' red
  *   m6 the route store files an ahead note's final under `finalFor`         → 'finalFor / liveFor are byte-unchanged …' red
+ *   m7 the service Proxy's `set`+`deleteProperty` traps removed (a write lands on `live.start`) → the four start rows of '⛓ A WRITE OF start …' red
+ *      (RangeError: Maximum call stack size exceeded — the capture knob's crash)
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -476,5 +478,75 @@ describe('⛓ SOLVE AHEAD — the adopted plan\'s key digest (what a row compare
         expect(keysDigest(a)).not.toBe(keysDigest([new Set(['right']), new Set()]));
         expect(keysDigest(a)).not.toBe(keysDigest([new Set(['right', 'up'])]));
         expect(keysDigest([])).toMatch(/^[0-9a-f]{8}$/);
+    });
+});
+
+describe('⛓ A WRITE OF start — the service Proxy\'s set trap (slice solve-ahead-proxy-set-trap)', () => {
+    /** The harness's request capture, verbatim in shape (tutorialTests.js `startRequestCapture`): wrap `svc.start` once. */
+    function capture(svc) {
+        const seen = [];
+        const start = svc.start.bind(svc);
+        svc.start = (request, opts) => { seen.push(request.name); return start(request, opts); };
+        return seen;
+    }
+    /** `rig()` with the capture installed BEFORE the first solve, hop 1 (level 2) READY. */
+    function wrappedReady() {
+        const r = rig();
+        const realLiveStart = r.live.start;
+        const seen = capture(r.sa.service);
+        r.sa.api.setGoals([goal(0), goal(2), goal(3)]);
+        const h0 = r.sa.service.start(req(0), {});
+        r.live.answer(0, { ok: true, plan: plan('p0') });
+        r.timers.flush();
+        r.ahead.answer(0, { ok: true, plan: plan('p2') });
+        r.timers.flush();
+        return { ...r, realLiveStart, seen, h0 };
+    }
+
+    it('the wrapper is called ONCE per start, and the live worker once per live solve (no recursion)', () => {
+        const { live, seen, sa, h0 } = wrappedReady();
+        expect(h0).toBe(live.handles[0]);
+        expect(seen).toEqual(['r-0']);
+        expect(live.handles.length).toBe(1);
+        sa.service.start(req(2), {});
+        expect(seen).toEqual(['r-0', 'r-2']);
+        expect(live.handles.length).toBe(1); // level 2 was adopted: the live worker is not asked
+    });
+
+    it('the wrapper\'s call reaches the adopt path: an EXACT entry is adopted through it', () => {
+        const { events, sa, seen } = wrappedReady();
+        const h = sa.service.start(req(2), { attempt: { retry: 0, budgets: [640] } });
+        expect(seen.at(-1)).toBe('r-2');
+        expect(h.adopted).toBe(true);
+        expect(h.result.plan.tag).toBe('p2');
+        expect(events.filter((e) => e.type === 'adopted')).toEqual([expect.objectContaining({ level: 2, inFlight: false })]);
+        expect(sa.api.stats).toMatchObject({ adopted: 1, mismatched: 0, liveSolves: 1 });
+    });
+
+    it('`live.start` is unchanged by the write: still the worker\'s real start', () => {
+        const { live, realLiveStart } = wrappedReady();
+        expect(live.start).toBe(realLiveStart);
+        expect(Object.prototype.hasOwnProperty.call(live, 'start')).toBe(true);
+    });
+
+    it('no write: every read of `service.start` is the SAME function (the path as before); delete restores it', () => {
+        const { sa, live } = rig();
+        const original = sa.service.start;
+        expect(sa.service.start).toBe(original);
+        expect(original).not.toBe(live.start);
+        const wrapper = (request, opts) => original(request, opts);
+        sa.service.start = wrapper;
+        expect(sa.service.start).toBe(wrapper);
+        expect(delete sa.service.start).toBe(true);
+        expect(sa.service.start).toBe(original);
+        expect(typeof live.start).toBe('function');
+    });
+
+    it('a write of any OTHER property passes through to `live`, as its reads do', () => {
+        const { sa, live } = rig();
+        sa.service.extra = 5;
+        expect(live.extra).toBe(5);
+        expect(sa.service.extra).toBe(5);
+        expect(sa.service.solveAhead).toBe(sa.api);
     });
 });
