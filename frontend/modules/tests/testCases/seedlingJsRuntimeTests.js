@@ -813,11 +813,40 @@ registerTest({
  * The JS page mounted STANDALONE in this row's own iframe (`jsRuntime.html?graphics=seedling&camera=room`) and driven
  * through its own `__swfBridge` to `Game(12, 160, 256)` — L12, 640 × 960, wide and tall enough that the model's
  * follow camera scrolls. The row holds ArrowRight until the model's camera has moved ≥ 40 px, reading the hearts of
- * every paint on the way: each paint's hearts are the SAME canvas boxes, and heart 0's top right is the room
- * picture's top right on the canvas (`drawHealth`, `Game.as:1544`: 12 px from the screen's right, y 0). Before this
- * slice the hearts rode the camera's screen and the row fails on the first paint after the camera moves. No panel,
+ * every paint on the way: each paint's hearts are the SAME canvas boxes. Before seedling-js-hud-fixed the hearts rode
+ * the camera's screen and the row fails on the first paint after the camera moves.
+ * ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D): heart 0's top right is the CANVAS's (480, 0) and it is
+ * 36 px (`drawHealth`, `Game.as:1544`, at `Main.as:54`'s scale 3), although L12 is drawn at 0.5× and the hearts sit in
+ * its 80 px side margin, outside the room; heart 0's box has heart-coloured pixels (drawn, not culled). No panel,
  * preset or AP state is touched; the iframe is removed however the row ends.
  */
+/** The hearts of the page's last paint (`g.hud`) as canvas boxes, through `paintOps`' own mapping (the view scaled to fit, centred). */
+function hudHeartsOnCanvas(g) {
+    const hud = g.hud;
+    if (!hud?.hearts.length) return null;
+    const v = hud.view;
+    const scale = Math.min(hud.canvas.width / v.w, hud.canvas.height / v.h);
+    const offX = Math.round((hud.canvas.width - v.w * scale) / 2);
+    const offY = Math.round((hud.canvas.height - v.h * scale) / 2);
+    const X = (x) => offX + Math.round((x - v.x) * scale);
+    const Y = (y) => offY + Math.round((y - v.y) * scale);
+    const boxes = hud.hearts.map((o) => {
+        const x = o.dx + o.pivotX - o.pivotX * o.scaleX;
+        const y = o.dy + o.pivotY - o.pivotY * o.scaleY;
+        return [X(x), Y(y), X(x + o.sw * o.scaleX), Y(y + o.sh * o.scaleY)];
+    });
+    return { key: JSON.stringify(boxes), boxes, roomRight: X(v.x + v.w), roomTop: Y(v.y), view: v, canvas: hud.canvas, scale };
+}
+
+/** How many pixels of `box` on the page's canvas are heart-green (`Health.png`'s 0,255,0 / 192,255,192: g ≥ 128, g > r + 32): the sprite was DRAWN there. */
+function heartPixelsIn(win, [x0, y0, x1, y1]) {
+    const cv = win.document.querySelector('canvas');
+    const data = cv.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] >= 128 && data[i + 1] > data[i] + 32) n += 1;
+    return n;
+}
+
 export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
     const frame = document.createElement('iframe');
     // Visible (a display:none frame gets no animation frames, and the page paints only in rAF), but out of the way.
@@ -842,23 +871,7 @@ export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
             { invocation: 'new_instance', className: 'Game', args: [12, 160, 256] }]);
         const g = win.__seedlingJsGraphics;
         const rt = win.__seedlingJsRuntime;
-        // The hearts of the last paint (`g.hud`), as canvas boxes (`paintOps`' own mapping: the view scaled to fit, centred).
-        const heartsOnCanvas = () => {
-            const hud = g.hud;
-            if (!hud?.hearts.length || rt.run?.level !== 12) return null;
-            const v = hud.view;
-            const scale = Math.min(hud.canvas.width / v.w, hud.canvas.height / v.h);
-            const offX = Math.round((hud.canvas.width - v.w * scale) / 2);
-            const offY = Math.round((hud.canvas.height - v.h * scale) / 2);
-            const X = (x) => offX + Math.round((x - v.x) * scale);
-            const Y = (y) => offY + Math.round((y - v.y) * scale);
-            const boxes = hud.hearts.map((o) => {
-                const x = o.dx + o.pivotX - o.pivotX * o.scaleX;
-                const y = o.dy + o.pivotY - o.pivotY * o.scaleY;
-                return [X(x), Y(y), X(x + o.sw * o.scaleX), Y(y + o.sh * o.scaleY)];
-            });
-            return { key: JSON.stringify(boxes), boxes, roomRight: X(v.x + v.w), roomTop: Y(v.y), view: v };
-        };
+        const heartsOnCanvas = () => (rt.run?.level === 12 ? hudHeartsOnCanvas(g) : null);
         const first = await tc.pollForValue(() => (g.camera === 'room' && rt.run?.cameraNow?.cam ? heartsOnCanvas() : null),
             'the page painted L12 in room mode with the hearts', 15000, 100);
         tc.reportCondition('the room-mode paint drew the hearts', !!first);
@@ -869,8 +882,13 @@ export async function seedlingJsRuntimeHudFixedInRoomMode(tc) {
         }
         tc.log(`hearts (canvas px): ${first.key}; room on canvas: right ${first.roomRight}, top ${first.roomTop}; view ${JSON.stringify(first.view)}`);
         tc.assertEqual('the view is the whole room (camera = room)', '0,0,640,960', [first.view.x, first.view.y, first.view.w, first.view.h].join(','));
-        tc.assertEqual('heart 0\'s top right is the room picture\'s top right on the canvas', `${first.roomRight},${first.roomTop}`,
-            `${first.boxes[0][2]},${first.boxes[0][1]}`);
+        tc.assertEqual('the room is drawn at 0.5× with an 80 px side margin (the room\'s right edge is canvas x 400)', '0.5/400', `${first.scale}/${first.roomRight}`);
+        tc.assertEqual('⚖ D: heart 0\'s top right is the CANVAS\'s top right', `${first.canvas.width},0`, `${first.boxes[0][2]},${first.boxes[0][1]}`);
+        tc.assertEqual('⚖ D: heart 0 is 36 × 36 canvas px (the original\'s 12 px heart × 3)', '36x36',
+            `${first.boxes[0][2] - first.boxes[0][0]}x${first.boxes[0][3] - first.boxes[0][1]}`);
+        const red0 = heartPixelsIn(win, first.boxes[0]);
+        tc.log(`heart 0 box ${JSON.stringify(first.boxes[0])}: ${red0} heart-green pixels`);
+        tc.assertEqual('⚖ D: heart 0 is DRAWN in the margin, outside the room (not culled): its box has heart-green pixels', true, red0 > 100);
         const cam0 = { ...rt.run.cameraNow.cam };
         const x0 = rt.run.state?.x ?? null;
         const seen = new Set([first.key]);
@@ -903,9 +921,89 @@ registerTest({
     name: 'Seedling JS runtime: in room mode the health meter stays at the canvas\'s top right',
     description: 'Mounts jsRuntime.html?graphics=seedling&camera=room standalone in its own iframe, drives it to level 12 '
         + '(640 × 960) through its own __swfBridge and holds ArrowRight until the model\'s follow camera has moved 40 px: '
-        + 'every paint draws the hearts at the same canvas boxes, heart 0 hugging the room picture\'s top right (⚖ the user, '
-        + '2026-11-30). Touches no panel, preset or AP state; the iframe is removed however it ends.',
+        + 'every paint draws the hearts at the same canvas boxes (⚖ the user, 2026-11-30), heart 0 36 px at the canvas\'s '
+        + 'top right, drawn in the side margin (⚖ the user, 2026-12-03, option D). Touches no panel, preset or AP state; the iframe is removed however it ends.',
     testFunction: seedlingJsRuntimeHudFixedInRoomMode,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
+ * ⚖ seedling-js-larger-hearts (user, 2026-12-03, option D, verbatim): "36 px, at the canvas's top-right corner, exactly
+ * as Flash and the follow camera show them."
+ *
+ * The JS page mounted STANDALONE in this row's own iframe (`jsRuntime.html?graphics=seedling&camera=room`), driven
+ * through its own `__swfBridge` to `Game(87, 448, 272)` — L87, 480 × 320, drawn at 1× with an 80 px band above it. In
+ * room mode every heart is 36 px at `drawHealth`'s offsets × 3 from the canvas's (480, 0), in the band, outside the
+ * room, and heart 0's box has heart-green pixels (drawn, not culled). Then the camera is switched to `follow` (`g.set`)
+ * and the hearts' canvas boxes are the room mode's, box for box. No panel, preset or AP state is touched; the iframe
+ * is removed however the row ends.
+ */
+export async function seedlingJsRuntimeHudHeartsOriginalSize(tc) {
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '160px', height: '160px',
+        opacity: '0.01', pointerEvents: 'none', border: '0' });
+    const errors = [];
+    try {
+        frame.src = './modules/seedlingDemo/jsRuntime.html?graphics=seedling&camera=room';
+        document.body.appendChild(frame);
+        const win = await tc.pollForValue(() => {
+            const w = frame.contentWindow;
+            return w?.__runtimeReady && w.__seedlingJsRuntime?.vanilla && w.__seedlingJsGraphics?.status === 'ready' ? w : null;
+        }, 'the standalone JS page loaded the vanilla map and the seedling pack stack', 20000, 200);
+        tc.reportCondition('the standalone page is up with its pack', !!win);
+        if (!win) return tc.getOverallResult();
+        const origError = win.console.error.bind(win.console);
+        win.console.error = (...a) => { errors.push(a.map(String).join(' ')); origError(...a); };
+        win.addEventListener('error', (e) => errors.push(`uncaught: ${e.message}`));
+        const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
+        win.__swfBridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
+        win.__swfBridge.queueItems([{ class: 'game', property: 'menu', value: false },
+            { invocation: 'new_instance', className: 'Game', args: [87, 448, 272] }]);
+        const g = win.__seedlingJsGraphics;
+        const rt = win.__seedlingJsRuntime;
+        const paintIn = (camera) => tc.pollForValue(() => {
+            if (g.camera !== camera || rt.run?.level !== 87) return null;
+            const h = hudHeartsOnCanvas(g);
+            return h && (camera === 'room') === (h.view.w === 480 && h.view.h === 320) ? h : null;
+        }, `the page painted L87 in ${camera} mode with the hearts`, 15000, 100);
+        const room = await paintIn('room');
+        tc.reportCondition('the room-mode paint drew the hearts', !!room);
+        if (!room) return tc.getOverallResult();
+        tc.log(`room mode: hearts (canvas px) ${room.key}; scale ${room.scale}; room top on canvas ${room.roomTop}`);
+        tc.assertEqual('the room is drawn at 1× with an 80 px band above it', '1/80', `${room.scale}/${room.roomTop}`);
+        const want = room.boxes.map((_, i) => {
+            const x0 = room.canvas.width - (12 + (i % 2) * 11) * 3;
+            const y0 = Math.trunc(i / 2) * 11 * 3;
+            return [x0, y0, x0 + 36, y0 + 36];
+        });
+        tc.assertEqual('⚖ D: every heart is 36 px at drawHealth\'s offsets × 3 from the canvas\'s (480, 0)', JSON.stringify(want), room.key);
+        const red0 = heartPixelsIn(win, room.boxes[0]);
+        tc.log(`heart 0 box ${JSON.stringify(room.boxes[0])}: ${red0} heart-green pixels`);
+        tc.assertEqual('⚖ D: heart 0 is DRAWN in the band above the room (not culled): its box has heart-green pixels', true, red0 > 100);
+        g.set({ camera: 'follow' });
+        const follow = await paintIn('follow');
+        tc.reportCondition('the follow-mode paint drew the hearts', !!follow);
+        if (!follow) return tc.getOverallResult();
+        tc.log(`follow mode: hearts (canvas px) ${follow.key}; view ${JSON.stringify(follow.view)}`);
+        tc.assertEqual('⚖ D: follow mode\'s hearts are room mode\'s, box for box', room.key, follow.key);
+        tc.assertEqual('every sheet decoded (none fell back to rectangles)', '[]', JSON.stringify(g.failedSheets));
+        tc.assertEqual('no console error on the page', '[]', JSON.stringify(errors));
+        tc.assertEqual('the run is in level 87 and did not halt', '87/null', `${rt.run?.level}/${rt.halted ? rt.halted.message : null}`);
+    } finally {
+        frame.remove();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-hud-hearts-original-size',
+    name: 'Seedling JS runtime: the room-mode hearts are the original\'s 36 px at the canvas\'s corner, as in follow mode',
+    description: 'Mounts jsRuntime.html?graphics=seedling&camera=room standalone in its own iframe, drives it to level 87 '
+        + '(480 × 320, drawn at 1×) through its own __swfBridge: every heart is 36 px at drawHealth\'s offsets × 3 from the '
+        + 'canvas\'s top right, drawn in the band above the room; switched to follow mode, the hearts are the same canvas '
+        + 'boxes (⚖ the user, 2026-12-03, option D). Touches no panel, preset or AP state; the iframe is removed however it ends.',
+    testFunction: seedlingJsRuntimeHudHeartsOriginalSize,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

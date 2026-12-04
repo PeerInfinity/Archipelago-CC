@@ -13,7 +13,14 @@ until the model's follow camera has moved 80 px (x 88 → 181).
 | `after-1-start.png` / `after-2-walked-right.png` | (628, 0) in both — `drawHealth`'s offset (`Game.as:1544`: 12 px from the right, y 0) from the room's top right |
 
 "Top right of the canvas" is read as the top right of the ROOM PICTURE on the canvas: where the room is letterboxed
-(as here), the hearts hug the picture's corner, not the black margin's. Talk bars, the inventory and the covers keep
+(as here), the hearts hug the picture's corner, not the black margin's.
+
+> ⚖ **Superseded (the user, 2026-12-03, seedling-js-larger-hearts, option D):** *"36 px, at the canvas's top-right
+> corner, exactly as Flash and the follow camera show them. In letterboxed rooms (36 of 116) they sit in the black
+> margin, off the map."* The hearts are now drawn at the original's size (`drawHealth`'s 12 px × `Main.as:54`'s scale 3)
+> flush with the CANVAS's (480, 0), the same canvas boxes as follow mode, whatever the room's scale; in L12 they sit in
+> the 80 px side margin. The "after" shots below show the 2026-11-30 state. Pins: `seedlingHudFixed.test.js`, the
+> in-app rows `seedling-js-runtime-hud-fixed-in-room-mode` and `seedling-js-runtime-hud-hearts-original-size`. Talk bars, the inventory and the covers keep
 the model camera's rect (⚖ the user, 2026-10-21); follow mode is unchanged.
 
 ## In the real Flash panel (JS runtime, camera "room")

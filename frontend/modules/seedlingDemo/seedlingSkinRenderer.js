@@ -540,6 +540,15 @@ export function cameraView(mode, world, state, run = null, { jiggle = null } = {
 }
 
 /**
+ * How `paintOps` puts `view` on `canvas`: scaled uniformly to fit, centred, the margin rounded to whole pixels.
+ * ⛓ seedling-js-larger-hearts: `hudRect` (`seedlingEffectSkin.js`) inverts it to anchor the hearts at the canvas's corner.
+ */
+export function viewFit(view, canvas) {
+    const scale = Math.min(canvas.width / view.w, canvas.height / view.h);
+    return { scale, offX: Math.round((canvas.width - view.w * scale) / 2), offY: Math.round((canvas.height - view.h * scale) / 2) };
+}
+
+/**
  * Paint a draw list. `view` is `cameraView`'s rectangle; it is scaled to fit
  * the canvas and every destination is snapped to whole device pixels (no
  * seams between tiles at a fractional scale). Returns `{ sprites, rects,
@@ -569,9 +578,7 @@ export function cameraView(mode, world, state, run = null, { jiggle = null } = {
  * length. Only a FIXED view gains (room mode); a moving view rebuilds.
  */
 export function paintOps(ctx, ops, images, view, canvas, { tinted = null, tileLayer = null } = {}) {
-    const scale = Math.min(canvas.width / view.w, canvas.height / view.h);
-    const offX = Math.round((canvas.width - view.w * scale) / 2);
-    const offY = Math.round((canvas.height - view.h * scale) / 2);
+    const { scale, offX, offY } = viewFit(view, canvas);
     const X = (x) => offX + Math.round((x - view.x) * scale);
     const Y = (y) => offY + Math.round((y - view.y) * scale);
     ctx.imageSmoothingEnabled = false;
@@ -763,7 +770,9 @@ function drawOp(ctx, op, pen, counts) {
         ctx.fillRect(x, y, X(rop.rect.right ?? rop.rect.x + rop.rect.w) - x, Y(rop.rect.bottom ?? rop.rect.y + rop.rect.h) - y);
         ctx.globalAlpha = 1;
     };
-    if (isCulled(op, view)) return;
+    // ⚖ seedling-js-larger-hearts (option D): a CANVAS-ANCHORED op (the room-mode hearts) is drawn where the canvas
+    // puts it, in the letterbox margin too, so the view's cull does not apply to it.
+    if (!op.canvasAnchored && isCulled(op, view)) return;
     // ⛓ G5 — a light's circle, or a blend mode (a SCREENed part, a light ray); no G1–G4b op carries either.
     if (op.circle || op.line || op.blend) { drawLit(ctx, op, pen, counts); return; }
     if (!op.sheetRef) { fillRect(op); counts.rects += 1; return; }
