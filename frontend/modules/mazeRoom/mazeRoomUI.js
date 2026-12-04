@@ -3757,17 +3757,50 @@ export class MazeRoomUI {
     /** Apply the editor's selected op at tile (x, y) and re-verify. */
     _applyEditAt(x, y) {
         const editor = this._ensureEditor();
-        if (this.world?.tiles && !this._seedlingBaseTiles.has(this.world)) {
-            this._seedlingBaseTiles.set(this.world, Int8Array.from(this.world.tiles));
-        }
+        this._noteSeedlingBaseTiles(this.world);
         const result = editor.applyAt(this.world, x, y);
         this._editorMessage = result.description;
-        if (result.ok && result.type !== 'noop') {
-            // The edit mutated this.world in place: the cached readout is stale.
-            this._invalidateRulesReadout();
-            this._runVerifier();
-        }
+        if (result.ok && result.type !== 'noop') this._afterRoomEdit();
         this.render();
+    }
+
+    /** Before a room's first edit: keep its unedited tiles for the Seedling art. */
+    _noteSeedlingBaseTiles(world) {
+        if (world?.tiles && !this._seedlingBaseTiles.has(world)) {
+            this._seedlingBaseTiles.set(world, Int8Array.from(world.tiles));
+        }
+    }
+
+    /** After an edit mutated this.world in place: the cached readout is stale, and the Verifier re-runs. */
+    _afterRoomEdit() {
+        this._invalidateRulesReadout();
+        this._runVerifier();
+    }
+
+    /**
+     * ⛓ maze panel redesign S4 — the room the Maze Lab door (`mazeLoadedRoomDoor.js`) opens: the world being played, its
+     * region, and the loaded rules and slot. Null with no world or no region (a stand-alone generated maze).
+     */
+    loadedRoomForLab() {
+        if (!this.world || !this.currentRegionId) return null;
+        return { world: this.world, regionId: this.currentRegionId, ...this._loadedRules() };
+    }
+
+    /**
+     * ⛓ maze panel redesign S4 — the Maze Lab door's save, adopted the way `_applyEditAt` adopts an edit: `world` (the
+     * warehouse's object the door opened) takes `next`'s fields IN PLACE, so the room keeps its identity and the player,
+     * fog and inventory (`this.state`) are untouched. The readout and Verifier refresh when it is the room on screen.
+     */
+    adoptRoomFromLab(world, next) {
+        if (!world || typeof world !== 'object' || !next || typeof next !== 'object') return false;
+        this._noteSeedlingBaseTiles(world);
+        for (const key of Object.keys(world)) if (!(key in next)) delete world[key];
+        Object.assign(world, next);
+        if (world === this.world) {
+            this._afterRoomEdit();
+            this.render();
+        }
+        return true;
     }
 
     _ensureEditor() {

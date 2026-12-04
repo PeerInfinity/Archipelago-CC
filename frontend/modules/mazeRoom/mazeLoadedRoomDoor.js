@@ -1,0 +1,223 @@
+/**
+ * mazeRoom/mazeLoadedRoomDoor — **THE MAZE LAB DOOR FOR A LOADED WORLD'S CURRENT ROOM** (maze panel redesign S4).
+ *
+ * The Maze Room panel plays a room of a loaded world. This opens THAT room in the Maze Lab (`lab.html?source=set`,
+ * hosted in `procgenLabPanel`) and, when the reader closes it, hands the edited room back to the panel, which adopts
+ * it the way its own editor's `_applyEditAt` does. S5's "Edit in Maze Lab ▸" calls `openLoadedRoomInLab(panel)`.
+ *
+ * ── ⛓⛓ NOTHING NEW ON THE WIRE ─────────────────────────────────────────
+ * The document is the maze's OWN round-trip declaration (`mazeRegionRoundTrip.open`, the one the APWorld editor's hub
+ * opens rooms through): a one-entry region library, room 0. The door is `labRoomEditor.openLabRoomEditor` with the
+ * registry entry's own `roomEditor` page and arm. No event, no stored key, no panel DOM.
+ *
+ * ── ⛓⛓⛓ WHAT A SAVE MEANS: PARITY WITH THE PANEL'S OWN EDITOR (⚖ lab-14 / js-32, 2026-12-04) ─────
+ * The panel's world IS the procgenPlayer warehouse's object (`publishLoadRegion` hands it over), and today's editor
+ * mutates it in place: an edit lasts for the session, every shared-world alias sees it, and nothing else moves. The
+ * door does exactly that and no more:
+ *   · the save's PAYLOAD is deserialized with the registry's `deserializeWorld` and adopted IN PLACE (same object);
+ *   · the save's derived `exits` / `locations` are DROPPED — the world's rules, the state manager, storage, the library,
+ *     other regions and every committed file are untouched;
+ *   · `this.state` (player, fog, inventory) is untouched; the readout and Verifier refresh.
+ *
+ * ── ⛔⛔ THREE DOOR-LOCAL CORRECTIONS, AND WHY EACH IS PARITY (⚖ lab-14, 2026-12-04) ─────────────────────
+ * `mazeRegionRoundTrip.save` writes the serializer's form. MEASURED over the 1,198 committed maze payloads, that form
+ * differs from a room's own in three ways nobody edited:
+ *   (a) **`longestShortestPath`** — loop-mode mana per tile, computed at write and TRUSTED at play. The atlas projection
+ *       omits it and `save` recomputes it. The panel's editor never recomputes it, so the door keeps the room's OWN value
+ *       (or its absence): recomputing would change what an edit means for the game.
+ *   (b) **an empty `itemLib`** the room did not carry — the serializer's empty diff against the defaults. Dropped. A
+ *       non-empty one (an edit placed an item the defaults lack) is kept.
+ *   (c) **key order** — `save`'s entry-gates merge re-appends `entry_gates`. The room's own keys go back in its own
+ *       order; a key the edit added is appended.
+ * ⛔ The hub's `mazeRegionRoundTrip` is UNCHANGED: it still adds (a)/(b) and re-appends (c), so the APWorld editor's
+ * check (1) still refuses those rooms. These corrections live here, where the parity claim is.
+ *
+ * ── ⛔⛔ NO ROOM IS OPENED LOSSY ───────────────────────────────────────────
+ * Before opening, the door runs the BASELINE: open → the lab's own no-edit close (`closeRoomSession` re-captures the
+ * room even with 0 edits — `setEditorView`'s `editRoomClose`) → save → the corrections. A room whose baseline is not
+ * byte-equal to the payload it started from is REFUSED BY NAME (13 committed rooms, all `seedling_playthrough_maze`).
+ *
+ * ⛔ IMPORTS: no panel, no `mazeRoom/index.js`, no `mazeRoomLibrary.js` (which imports `index.js` → `mazeRoomUI.js`):
+ * the panel is a PARAMETER and the deserializer comes off the registry at call time, so there is no cycle back into
+ * the panel (the UI→index TDZ trap). `lab.html` does not import this file.
+ */
+
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { openLabRoomEditor } from '../procgenLabPanel/labRoomEditor.js';
+import { createEditSession } from '../procgenCore/editCore.js';
+import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
+import { closeRoomSession, createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
+import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+
+const SUBSTRATE = 'maze';
+const LSP = 'longestShortestPath';
+const ITEM_LIB = 'itemLib';
+
+/**
+ * ⛓ The payload the door last saved for a world, keyed on the world OBJECT — so a second open of the same room starts
+ * from the first edit. Runtime only: a rules reload re-deserializes, the old object goes, and its entry with it.
+ */
+const lastSaved = new WeakMap();
+
+/** ⛔ TEST-ONLY, and named so. */
+export function _lastSavedPayloadOf(world) {
+    return lastSaved.get(world) ?? null;
+}
+
+const refuse = (why) => ({ ok: false, why, close() {} });
+const bytes = (o) => JSON.stringify(o);
+
+/**
+ * ⛓⛓ THE THREE CORRECTIONS — the saved payload, put back into the room's own form wherever the edit did not decide.
+ * @param {object} saved     `mazeRegionRoundTrip.save(...).payload`
+ * @param {object} original  the payload the door opened
+ */
+export function correctSavedPayload(saved, original) {
+    const next = { ...saved };
+    // (a) the room's own longestShortestPath, or its absence
+    if (Object.hasOwn(original, LSP)) next[LSP] = original[LSP];
+    else delete next[LSP];
+    // (b) an empty itemLib the room did not carry
+    if (!Object.hasOwn(original, ITEM_LIB) && next[ITEM_LIB] && typeof next[ITEM_LIB] === 'object'
+        && Object.keys(next[ITEM_LIB]).length === 0) delete next[ITEM_LIB];
+    // (c) the room's own key order; keys the edit added are appended
+    const out = {};
+    for (const key of Object.keys(original)) if (Object.hasOwn(next, key)) out[key] = next[key];
+    for (const key of Object.keys(next)) if (!Object.hasOwn(out, key)) out[key] = next[key];
+    return out;
+}
+
+/**
+ * ⛓ What the lab's close hands back for a room session nobody edited — the REAL close path, not `opened.unedited`:
+ * the lab re-captures on every close.
+ */
+function noEditClose(record) {
+    const set = createSetSession(createMazeSetAdapter(), { library: record, overlay: {} });
+    const world = deserializeMazeWorldWithKinds(set.record().library.entries[0].payload);
+    closeRoomSession(set, createEditSession(mazeEditAdapter, world), 0);
+    return set.record();
+}
+
+/**
+ * ⛓⛓ THE BASELINE: does an open → no-edit close → save of `payload` give back `payload`, byte for byte?
+ * @returns {{ok: true} | {ok: false, why: string}}
+ */
+export function roomBaseline(regionId, payload) {
+    const ctx = { regionId, payload };
+    let back;
+    try {
+        const opened = mazeRegionRoundTrip.open(ctx);
+        back = correctSavedPayload(mazeRegionRoundTrip.save(noEditClose(opened.session.record), ctx).payload, payload);
+    } catch (e) {
+        return { ok: false, why: `the room "${regionId}" does not survive the Maze Lab's round trip — ${e.message}` };
+    }
+    if (bytes(back) !== bytes(payload)) {
+        const keys = [...new Set([...Object.keys(back), ...Object.keys(payload)])]
+            .filter((k) => bytes(back[k]) !== bytes(payload[k]));
+        return {
+            ok: false,
+            why: `opening and closing the room "${regionId}" in the Maze Lab UNCHANGED would already rewrite it `
+                + `(${keys.length ? keys.join(', ') : 'key order'}), so the door would edit it behind you.`,
+        };
+    }
+    return { ok: true };
+}
+
+/**
+ * ⛓ The sidecar entry that CARRIES the panel's room: its own, or — for a shared-world alias (no payload) — its
+ * carrier's, the entry that shares the world and holds the payload (`procgenPlayerEngine`'s own alias rule).
+ */
+function carrierOf(sidecars, regionId) {
+    const own = sidecars?.[regionId];
+    if (!own || typeof own !== 'object') return null;
+    if (own.playable_payload !== undefined) return { regionId, entry: own };
+    if (typeof own.shared_world !== 'string') return null;
+    for (const [id, e] of Object.entries(sidecars)) {
+        if (e?.shared_world === own.shared_world && e.substrate === own.substrate && e.playable_payload !== undefined) {
+            return { regionId: id, entry: e };
+        }
+    }
+    return null;
+}
+
+/**
+ * Open the Maze Room panel's current room in the Maze Lab; on the reader's close, the edited room replaces it.
+ *
+ * ⛔ IT REFUSES, IT DOES NOT THROW (the `openLabRoomEditor` contract, one caller up).
+ *
+ * @param {object} panel  the Maze Room panel (`loadedRoomForLab()`, `adoptRoomFromLab(world, next)`)
+ * @param {object} [o]
+ * @param {object} [o.bus]        passed to `openLabRoomEditor` (absent: the app's registered bus)
+ * @param {object} [o.transport]  passed to `openLabRoomEditor` (absent: the mounted maze lab panel)
+ * @param {object} [o.registry]   the substrate registry (tests)
+ * @param {(r: {ok: boolean, regionId: string, why?: string}) => void} [o.onDone]  after the close is adopted (or refused)
+ * @returns {{ok: boolean, why?: string, regionId?: string, close: () => void}}
+ */
+export function openLoadedRoomInLab(panel, {
+    bus = null, transport = null, registry = substrateRegistry, onDone = null,
+} = {}) {
+    const room = typeof panel?.loadedRoomForLab === 'function' ? panel.loadedRoomForLab() : null;
+    if (!room) {
+        return refuse('the Maze Room panel has no room of a loaded world to open — load a world with a maze '
+            + 'region and enter it first.');
+    }
+    if (typeof panel.adoptRoomFromLab !== 'function') {
+        return refuse('the Maze Room panel cannot take an edited room back (no `adoptRoomFromLab`).');
+    }
+    const { world, regionId, rules, player } = room;
+    const sidecars = rules?.preset_sidecars?.[String(player ?? '1')] ?? null;
+    if (!sidecars?.[regionId]) {
+        return refuse(`the loaded rules have no room for "${regionId}" (player ${player ?? '1'}), so there is `
+            + 'nothing to open it from.');
+    }
+    if (sidecars[regionId].substrate !== SUBSTRATE) {
+        return refuse(`"${regionId}" is a ${JSON.stringify(sidecars[regionId].substrate)} room, not a maze room.`);
+    }
+    const carrier = carrierOf(sidecars, regionId);
+    if (!carrier) {
+        return refuse(`"${regionId}" shares a level world, but no room of the loaded rules carries that world.`);
+    }
+    const entry = registry.get(SUBSTRATE);
+    const decl = entry?.roomEditor;
+    if (decl?.kind !== 'lab' || typeof entry?.deserializeWorld !== 'function') {
+        return refuse('the maze substrate is not registered with a lab room editor and a deserializer.');
+    }
+
+    const payload = lastSaved.get(world) ?? carrier.entry.playable_payload;
+    const base = roomBaseline(carrier.regionId, payload);
+    if (!base.ok) return refuse(base.why);
+
+    const ctx = { regionId: carrier.regionId, payload };
+    const opened = mazeRegionRoundTrip.open(ctx);
+    const done = (r) => { try { onDone?.(r); } catch { /* a caller's note must not lose the adopted room */ } };
+
+    const res = openLabRoomEditor({
+        page: decl.page,
+        arm: decl.arm,
+        room: opened.session.room,
+        record: opened.session.record,
+        bus,
+        transport,
+        onSave(saved) {
+            let next;
+            let nextWorld;
+            try {
+                next = correctSavedPayload(mazeRegionRoundTrip.save(saved, ctx).payload, payload);
+                nextWorld = entry.deserializeWorld(next);
+            } catch (e) {
+                done({ ok: false, regionId, why: `the Maze Lab's save of "${regionId}" was refused — ${e.message}` });
+                return;
+            }
+            if (bytes(next) === bytes(payload)) {
+                // ⛓ An unedited close is a NO-OP: the room is not touched at all.
+                done({ ok: true, regionId, changed: false });
+                return;
+            }
+            panel.adoptRoomFromLab(world, nextWorld);
+            lastSaved.set(world, next);
+            done({ ok: true, regionId, changed: true });
+        },
+    });
+    return res.ok ? { ...res, regionId } : res;
+}
