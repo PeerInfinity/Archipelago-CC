@@ -10,7 +10,10 @@
  *     · closes the bot's tab as its × does (`panelManager.destroyPanelByComponentType`: Golden Layout's
  *       itemDestroyed → `ui:panelManuallyClosed` → the module is disabled) and waits for that;
  *     · opens Play this room (the panel's own `expandedSections`, rendered — not saved), clicks the link;
- *     · polls until the module is enabled with a tab and that tab is its stack's active item.
+ *     · polls until the module is enabled with a tab and that tab is its stack's active item;
+ *     · and until the reopened panel holds a live bot (`getActivePanel().getBot()`): a panel created after boot
+ *       used to wait forever for the once-only `app:readyForUiDataLoad` ("Initializing…"), and the next row that
+ *       used the bot (seedling-atlas-sphere-bot-completion) found none.
  *   Cleanup: the Play section's fold as it was, the bot tab open (enableModule if the reopen failed), and the Maze
  *   Room forward again. The open-tab case (focus only, no enableModule) and the order are pinned in node:
  *   `mazeRoom/mazeRoomUI.botLink.test.js`.
@@ -21,6 +24,7 @@
 import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { PLAYBACK_BOT_COMPONENT, PLAYBACK_BOT_MODULE } from '../../mazeRoom/mazeRoomUI.js';
+import { getActivePanel as getBotPanel } from '../../playbackBot/index.js';
 
 const PRESET = './presets/procgen_maze/AP_1/AP_1_rules.json';
 const ACTION_TIMEOUT_MS = 10000;
@@ -78,6 +82,9 @@ async function botLinkReopensClosedBot(testController) {
         const focused = await testController.pollForCondition(() => isActiveTab(tabItem(PLAYBACK_BOT_COMPONENT)),
             `${PLAYBACK_BOT_COMPONENT} the active tab of its stack`, ACTION_TIMEOUT_MS, POLL_MS);
         testController.reportCondition('the reopened Playback Bot is the active tab of its stack', focused);
+        const live = await testController.pollForCondition(() => !!getBotPanel()?.getBot?.(),
+            'the reopened Playback Bot panel holds a bot (getBot() non-null)', ACTION_TIMEOUT_MS, POLL_MS);
+        testController.reportCondition('the reopened Playback Bot is initialized (getBot() non-null)', live);
     } finally {
         if (!playWasOpen) panel.expandedSections.delete('play');
         panel.render();

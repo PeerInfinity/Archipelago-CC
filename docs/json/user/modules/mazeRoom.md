@@ -60,7 +60,7 @@ Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, 
 
 - **Explore** walks to the nearest tile you have not seen, again and again, until the room is uncovered. (With fog off, there is nothing to uncover.)
 - A walker that plays **this room only**: it fetches the room's items, then visits its exits. **⏭** Instant, **⏯** Step, **▶** Play, **⏹** Stop, **↺** Reset, at the chosen **Speed** (actions per second). Its step log is shown below it.
-- **Whole world: Playback Bot ▸** brings the [Playback Bot](playbackBot.md) forward, to play a whole world instead, following its solution from region to region.
+- **Whole world: Playback Bot ▸** brings the [Playback Bot](playbackBot.md) forward, reopening it first if its tab was closed, to play a whole world instead, following its solution from region to region.
 
 ### Edit this room
 
