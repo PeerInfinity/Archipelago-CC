@@ -169,12 +169,14 @@ describe('a game check while this slot\'s rules are pending (the singleton, hand
       setSlotRulesPending({ game: null, kind: 'lookup' });
     });
 
-    it('CONTROL (the old path, nothing pending): a game check with no slot is sent nowhere and not held — LOST', async () => {
+    // CHANGED PIN (sdc-seeded-gap-hold): this CONTROL row was "nothing pending: a game check with no slot is sent
+    // nowhere and not held — LOST". The not-logged-in gap now holds it (messageHandler.seededGapHold.test.js).
+    it('nothing pending, no slot yet (RoomInfo → Connected): held for the login (atLogin), not sent now', async () => {
       setSlotRulesPending(null);
       stateManagerMock.staticData = BAKER1_OF_THIS_ROOM;
       h.serverLocationNameToId = new Map([['Gather Mixing Bowls', 300000001]]);
       await gameCheck();
-      expect(h._heldGameChecks).toEqual([]);
+      expect(h._heldGameChecks.map((x) => [x.eventData.locationName, x.slotName, x.atLogin])).toEqual([['Gather Mixing Bowls', 'Baker1', true]]);
       expect(sends()).toEqual([]);
       h.serverLocationNameToId = null;
     });
