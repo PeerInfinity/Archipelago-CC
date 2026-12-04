@@ -1,0 +1,6 @@
+static / no suit: PATH [[4,6],[4,7],[3,7],[2,7],[1,7],[1,8]]
+static / dark suit: PATH [[4,6],[4,7],[3,7],[2,7],[1,7],[1,8]]
+lava@(3,7) / no suit: REFUSED no walkable tile path in level 74 from tile (4,6) to (1,8). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water, a pixelmask or a teleporter volume, none of which is a wall in the game.
+lava@(3,7) / dark suit: PATH [[4,6],[4,7],[3,7],[2,7],[1,7],[1,8]]
+static (1,7)=open (2,7)=open (3,7)=open (4,7)=open
+lava@(3,7) (1,7)=open (2,7)=open (3,7)=lethal-terrain:Lava (4,7)=open

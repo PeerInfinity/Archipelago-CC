@@ -1,0 +1,11 @@
+keys level,width,height,world,roles,tiles,walkableTiles,addedTimeRemoved,addedTimeKey,outOfBandClears,fallthrough,pitTiles,lethalTerrainTiles,waterfallTiles,solids,objectSolids,pixelmasks,teleporters,pickups,apItems,proximityHazards,entryHazards,silentHazards,watchers,talkers,oracles,finalBosses,pods,activators,pressers
+ 0 llllllllllllllllllll
+ 1 lllssll...llllllllll
+ 2 ll..s.......llllllll
+ 3 l......ll.....llllll
+ 4 l.....lllll...llllll
+ 5 lls..slllll....lllll
+ 6 llss.sllllll...lllll
+ 7 l....sllllllll.....l
+ 8 l.lsslllllllllllls.l
+ 9 ltlllllllllllllllltl
