@@ -1,0 +1,15 @@
+after 236 ticks of route.tape.json: player (56.6,39.4) hits 0
+arm=route DarkSuit=false — refused-tile kinds {"lethal-terrain":138,"solid":12,"teleporter":2}; components 4
+    01234567890123456789
+ 0  llllllllllllllllllll
+ 1  lllssllAAAllllllllll
+ 2  llBBsllAAAAAllllllll
+ 3  lBBBBlCllAAAAAllllll
+ 4  lBBBBBlllllAAAllllll
+ 5  llsBBslllllAAAAlllll
+ 6  llssBsllllllAAAlllll
+ 7  lBBBBsllllllllAAAAll
+ 8  lBlssllllllllllllsDl
+ 9  ltlllllllllllllllltl
+PLAN ok [[56,88],[72,88],[72,120],[24,120],[24,136]]
+entities 

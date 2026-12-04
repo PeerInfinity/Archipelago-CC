@@ -1,0 +1,16 @@
+stopped at tick 302 (+60 idle): the Bulb is gone/dying
+after 363 ticks of exit-route-sword-swing.tape.json: player (68.1,117.8) hits 0
+arm=route DarkSuit=false — refused-tile kinds {"lethal-terrain":139,"solid":12,"teleporter":2}; components 5
+    01234567890123456789
+ 0  llllllllllllllllllll
+ 1  lllssllAAAllllllllll
+ 2  llBBsllAAAAAllllllll
+ 3  lBBBBlCllAAAAAllllll
+ 4  lBBBBBlllllAAAllllll
+ 5  llsBBslllllAAAAlllll
+ 6  llssBsllllllAAAlllll
+ 7  lDDlBsllllllllAAAAll
+ 8  lDlssllllllllllllsEl
+ 9  ltlllllllllllllllltl
+PLAN refused: no walkable tile path in level 74 from tile (4,7) to (1,8). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water, 
+entities 

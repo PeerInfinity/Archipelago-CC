@@ -1,0 +1,12 @@
+arm=route DarkSuit=false — refused-tile kinds {"lethal-terrain":134,"solid":12,"teleporter":2}; components 1
+    01234567890123456789
+ 0  llllllllllllllllllll
+ 1  lllssllAAAllllllllll
+ 2  llAAsAAAAAAAllllllll
+ 3  lAAAAAAllAAAAAllllll
+ 4  lAAAAAlllllAAAllllll
+ 5  llsAAslllllAAAAlllll
+ 6  llssAsllllllAAAlllll
+ 7  lAAAAsllllllllAAAAAl
+ 8  lAlssllllllllllllsAl
+ 9  ltlllllllllllllllltl
