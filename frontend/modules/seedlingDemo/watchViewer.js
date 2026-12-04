@@ -317,6 +317,7 @@ import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import { WATCH_SET_ATLAS, handoverRefusalOf, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
+import { statusLineAtTake } from './watchSaveLine.js';
 import { levelSetContentHash } from '../procgenCore/levelSetReference.js';
 import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { REDO_COMMAND_ID, TOOLS, UNDO_COMMAND_ID } from '../procgenCore/editorView.js';
@@ -9987,9 +9988,11 @@ async function runEditor(params, lifetime) {
         const hostLibrary = fromHost ? (peekHostSetDocument()?.library ?? null) : null;
         librarySession = libraryOrigin ?? hostLibrary ?? { lineageId: null, parent: null };
         libraryWriter?.startSession(librarySession, libraryRecord);
+        // ⚖ Robert 2026-12-04 "Every new set": the old set's "Saved: version N of …" is cleared; a hand-over that named
+        //   a version shows its lineage line instead (`statusLineAtTake`). The next save writes the line as always.
         const hostLine = fromHost ? (peekHostSetDocument()?.libraryLine ?? null) : null;
-        if (hostLine && $('editLibraryStatus')) {
-            $('editLibraryStatus').textContent = hostLine;
+        if ($('editLibraryStatus')) {
+            $('editLibraryStatus').textContent = statusLineAtTake({ fromHost, hostLine });
             $('editLibraryStatus').className = 'note';
         }
         setRoomSource = setSessionRoomSource(setSession);
