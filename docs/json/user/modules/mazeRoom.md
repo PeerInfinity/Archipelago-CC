@@ -44,36 +44,41 @@ In a Seedling world, the room is drawn in the original Seedling graphics, with t
 
 ## The controls
 
-### Show generator controls
+The map comes first. Under it are the view switches and a status line, then sections you can fold and unfold by clicking their titles. **Action queue** starts open; the others start folded.
 
-Ticked by default. Untick it for a play-only view: the generator, the step log and the editing tools are hidden.
+### Under the map
 
-### Generator
-
-Builds a maze of its own, outside any world — handy for trying the biomes. Choose a **Biome** (*Classic* by default; hover each for what it makes — long corridors, loops, rooms, …), a **Seed**, **Width** and **Height**, and press **Generate**. **Reset Player** puts you back at the start. **Save Params** / **Load Params** keep a setup, and **Reset Defaults** puts the form back. Generating replaces the region you were playing; load the world again to return to it.
-
-### Playback controls
-
-A walker that plays **this room only**: it fetches the room's items, then visits its exits. **⏭** Instant, **⏯** Step, **▶** Play, **⏹** Stop, **↺** Reset, at the chosen **Speed** (actions per second). To play a whole world instead — following its solution from region to region — use the [Playback Bot](playbackBot.md).
+- **Fog of war** hides what you have not seen yet. You see your own tile and its four neighbours.
+- **Seedling art** (shown only in a Seedling world, such as the Seedling playthrough maze presets): draws the room in the original Seedling graphics, from the same art library the Seedling JS runtime uses. The maze is then drawn at 32 pixels a tile, and the marks above sit on top of the picture, slightly see-through. It is on by default. Untick it for the plain grid. The picture has no animation. The things the maze tracks are drawn as their own sprites, as they stand right now: you, facing the way you last moved or turned; rocks, locks, burnable trees and dark traps until you clear them; pushed blocks where you pushed them, each kind as its own sprite (an ice turret you strike turns into its broken shell); pulsers; buttons pressed while you or a block stand on them; arrow traps; and each item as its own Seedling picture (the Archipelago logo for an item with no Seedling picture), gone once you take it. Anything with no picture in the art library, such as a rope, keeps its mark. A wall you add or remove in **Edit mode** is drawn as a plain wall or floor tile. Hover the checkbox for the art's credit.
+- The **status line** names the region you are in ("Loaded region: …"). In a world with item actions it also holds their buttons: the turn arrows and one button per action (such as **Z: sword**), then the way you face. Your inventory follows.
 
 ### Action queue
 
 Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, ✓ for checks. Click an entry to insert your next moves before it; **Clear pending** removes the ones not yet run. In a Loop-mode world, saved best paths for this room appear as buttons below, to replay one.
 
-### Fog of war, Edit mode and Explore
+### Play this room
 
-- **Fog of war** hides what you have not seen yet. You see your own tile and its four neighbours.
 - **Explore** walks to the nearest tile you have not seen, again and again, until the room is uncovered. (With fog off, there is nothing to uncover.)
-- **Seedling art** (shown only in a Seedling world, such as the Seedling playthrough maze presets): draws the room in the original Seedling graphics, from the same art library the Seedling JS runtime uses. The maze is then drawn at 32 pixels a tile, and the marks above sit on top of the picture, slightly see-through. It is on by default. Untick it for the plain grid. The picture has no animation. The things the maze tracks are drawn as their own sprites, as they stand right now: you, facing the way you last moved or turned; rocks, locks, burnable trees and dark traps until you clear them; pushed blocks where you pushed them, each kind as its own sprite (an ice turret you strike turns into its broken shell); pulsers; buttons pressed while you or a block stand on them; arrow traps; and each item as its own Seedling picture (the Archipelago logo for an item with no Seedling picture), gone once you take it. Anything with no picture in the art library, such as a rope, keeps its mark. A wall you add or remove in **Edit mode** is drawn as a plain wall or floor tile. Hover the checkbox for the art's credit.
-- **Edit mode** lets you paint the room: choose a tile in the palette — floor, wall, entrance, item, obstacle, block, button, flag — and click the map. Its **Verifier** checks that every exit and location can still be reached.
+- A walker that plays **this room only**: it fetches the room's items, then visits its exits. **⏭** Instant, **⏯** Step, **▶** Play, **⏹** Stop, **↺** Reset, at the chosen **Speed** (actions per second). Its step log is shown below it.
+- **Whole world: Playback Bot ▸** brings the [Playback Bot](playbackBot.md) forward, to play a whole world instead, following its solution from region to region.
 
-The **Paths & obstacles** and **Compiled rules** boxes at the bottom show the room's rules as data, for the curious.
+### Edit this room
+
+- **Edit mode** lets you paint the room: choose a tile in the palette — floor, wall, entrance, item, obstacle, block, button, flag — and click the map. Its **Verifier** checks that every exit and location can still be reached. Tick **Edit mode** here; while it is on, the section's title reads **Edit this room (editing)**.
+
+### Rules as data
+
+The **Paths & obstacles** and **Compiled rules** boxes show the room's rules as data, for the curious.
+
+### Generator
+
+Builds a maze of its own, outside any world — handy for trying the biomes. Choose a **Biome** (*Classic* by default; hover each for what it makes — long corridors, loops, rooms, …), a **Seed**, **Width** and **Height**, and press **Generate**. **Reset Player** puts you back at the start. **Save Params** / **Load Params** keep a setup, and **Reset Defaults** puts the form back. Generating replaces the region you were playing; load the world again to return to it. The line under the buttons shows the generator's numbers.
 
 ## In Loop mode
 
 In a world built with **Enable loop mode**, a **Mana** line appears: every step and wait costs mana, and when it runs out the loop starts over. While the [Loops](loops.md) panel is running its queue, it drives the maze — your keys, the queue and **Explore** wait until it stops.
 
-The panel remembers whether you show the generator controls, fog and edit mode, and which sections you folded.
+The panel remembers fog, Seedling art, edit mode, and which sections you opened or folded.
 
 ## Learn more
 
