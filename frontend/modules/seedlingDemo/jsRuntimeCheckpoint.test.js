@@ -113,6 +113,9 @@ function playToArrival({ collect = true } = {}) {
 describe('⛓⛓ seedling-checkpoint-core — the arrival checkpoint', () => {
     it('a crossing\'s arrival, restored into a FRESH runtime, stages the recorded arrival staging (deep-equal, same digest)', () => {
         const { a, ctor, streamBefore, staging } = playToArrival();
+        // the run plays on BEFORE the first export: the record (its digest is computed lazily, on this first ask) is
+        // still the arrival's — the staging the boot handed the session is not written by play
+        idle(a, 150);
         const cp = a.exportCheckpoint();
         expect(cp).toMatchObject({ kind: JS_CHECKPOINT_KIND, version: JS_CHECKPOINT_VERSION, ctor, at: ctor,
             set: a.mounted.set.set_id, collected: [[0, 0]], keys: [2], flags: { hasSword: true } });

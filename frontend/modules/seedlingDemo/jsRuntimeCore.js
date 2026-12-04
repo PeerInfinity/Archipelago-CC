@@ -925,7 +925,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         deferredReboot = false;
         pendingReArrival = null;
         pendingDeliveries = [];
-        lastArrival = declared ? null : arrivalRecord({ level, x, y }, why, { rngState: bootRngState, time, playerDamage });
+        lastArrival = declared ? null : arrivalRecord({ level, x, y }, why, { rngState: bootRngState, time, playerDamage, slots });
         note({ type: 'boot', level, x, y, why, message: `[js runtime] boot level ${level} at (${x}, ${y}) — ${why}` });
         saveChanged('boot');
         return session;
@@ -1564,14 +1564,33 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     // ── ⛓⛓ seedling-checkpoint-core — the arrival checkpoint (`JS_CHECKPOINT_VERSION`'s head) ──────
 
     /**
-     * The record of a non-tape boot that just built its run: the RE2 fields as the boot STAGED them (read now, before
-     * the run has stepped, so they are the ledgers the staging was composed from), and what a restore needs beyond.
+     * The record of a non-tape boot that just built its run: COPIES of the ledgers the boot composed its staging from
+     * (the RE2 fields, in `exportSave`'s shape), and what a restore needs beyond.
+     * ⛔ PURE — it copies values and calls nothing that writes (js-32's review: NOT `exportSave`, whose
+     * `foldGainedSaves` writes the seal log, the totems and `sealsFolded`). `boot()` already folded the replaced run
+     * (`bankClears`, `foldGainedItems`, `foldGainedKeys`) before it staged, and nothing writes a ledger between that
+     * staging and this copy. The digest is LAZY (`recordDigest`): a boot hashes nothing.
      */
-    function arrivalRecord(ctor, why, { rngState, time, playerDamage }) {
+    function arrivalRecord(ctor, why, { rngState, time, playerDamage, slots }) {
         if (playerDamage) return { refusal: `the last boot (${why}) carried the player's damage; a checkpoint is a fresh life` };
-        const { version: _v, at: _at, time: _t, ...ledgers } = exportSave();
-        return { ...ledgers, ctor: { ...ctor }, rngState, time: Number.isFinite(time) && time > 0 ? time : null, why,
-            digest: stagingDigest(session.staging) };
+        return {
+            set: mounted?.set.set_id ?? null,
+            carried: [...carried.values()].map((c) => [c.level, c.tag]).sort(byLevelTag),
+            collected: [...collected].map(pairOf).sort(byLevelTag),
+            keys: [...heldKeys].sort((a, b) => a - b),
+            seals: [...sealSlots],
+            totems: [...heldTotems].sort((a, b) => a - b),
+            slots: slots ? { slots: [...slots.slots], primary: slots.primary, secondary: slots.secondary, firstUse: slots.firstUse } : null,
+            flags: { ...flags },
+            ctor: { ...ctor }, rngState, time: Number.isFinite(time) && time > 0 ? time : null, why,
+            staging: session.staging, digest: null,
+        };
+    }
+
+    /** The record's staging digest, computed on first ask (a boot never hashes). */
+    function recordDigest(rec) {
+        if (rec.digest === null) rec.digest = stagingDigest(rec.staging);
+        return rec.digest;
     }
 
     /** Why there is no checkpoint to export now, or null. */
@@ -1591,7 +1610,8 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             note({ type: 'checkpoint', refused: reason, message: `[js runtime] no checkpoint — ${reason}` });
             return null;
         }
-        const { refusal: _r, why: _w, ...rec } = lastArrival;
+        recordDigest(lastArrival);
+        const { refusal: _r, why: _w, staging: _s, ...rec } = lastArrival;
         return JSON.parse(JSON.stringify({ kind: JS_CHECKPOINT_KIND, version: JS_CHECKPOINT_VERSION, ...rec,
             at: { ...rec.ctor } }));
     }
@@ -1650,7 +1670,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
 
     /** The last arrival boot's staging digest (`stagingDigest`), or null when there is none (`exportCheckpoint`'s). */
     function arrivalStagingDigest() {
-        return checkpointExportRefusal() ? null : lastArrival.digest;
+        return checkpointExportRefusal() ? null : recordDigest(lastArrival);
     }
 
     // ── the host's verbs ───────────────────────────────────────────────────
