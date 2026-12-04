@@ -77,7 +77,7 @@ export function l80Tapes() {
         'east-damage': tape('east-damage', [4, 8], 'right', HOLD, { noDamage: false }),
         'east-damage-arm': tape('east-damage-arm', [4, 8], 'right', HOLD, { noDamage: false, items: ['darksuit', 'spear'] }),
         // CALIBRATION (side branch only): up `u` ticks against the (4,7) wall, then right `r` ticks, then stand; damage on
-        ...Object.fromEntries([1, 2, 3, 6].flatMap((u) => [5, 6, 7, 8, 9].map((r) => {
+        ...Object.fromEntries([1, 2, 3, 6].flatMap((u) => [2, 3, 4, 5, 6, 7, 8, 9].map((r) => {
             const t = tape(`sliver-u${u}-r${r}`, [4, 8], 'up', u, { noDamage: false });
             t.inputs = [{ key: 'up', from: 0, to: u }, { key: 'right', from: u, to: u + r }];
             return [`sliver-u${u}-r${r}`, t];
