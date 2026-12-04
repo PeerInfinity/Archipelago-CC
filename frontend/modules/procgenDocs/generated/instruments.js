@@ -143,8 +143,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 160,
-            "count": 212,
+            "browser": 161,
+            "count": 213,
             "id": "probe"
         },
         {
@@ -259,13 +259,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 542,
-        "browser": 231,
+        "blockStyle": 543,
+        "browser": 232,
         "cited": 297,
-        "files": 564,
+        "files": 565,
         "lineStyle": 22,
-        "withDocblock": 564,
-        "withFlags": 481
+        "withDocblock": 565,
+        "withFlags": 482
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -16605,6 +16605,59 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "Seedling's L78 LAVATRAPS on ONE step, ON THE GAME (session tile-primitives-sphere-order-10): when one tile step enters the discs of two traps at once, which trap reels the player in?",
             "path": "scripts/procgen/probe-seedling-l78-pull-order.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "repeat"
+            ],
+            "file": "probe-seedling-l80-armed-start.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "repeat"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling's L80 LAVATRAP ARMED ON A FRESH START, ON THE GAME (slice tile-l80-armed-start, stage A: a witness only): does the game reel a player who starts at (4,8)'s centre and steps into (5,6)'s disc?",
+            "path": "scripts/procgen/probe-seedling-l80-armed-start.mjs"
         },
         {
             "argvHelpers": [
