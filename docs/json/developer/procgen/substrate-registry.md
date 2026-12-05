@@ -424,7 +424,7 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `exitSides` | {keys, relabel} | {keys, relabel} | {keys, relabel} | {keys, relabel} | {keys, relabel} | {keys, relabel} | — | {keys, relabel} | {keys, relabel} | {keys, relabel} | {keys, relabel} |
 | `regionEditStatus` | — | — | — | — | fn | — | — | — | — | — | — |
-| `regionRoundTrip` | — | {open, save} | — | {refused} | {open, save} | — | {open, save} | — | — | — | {open, rules, save} |
+| `regionRoundTrip` | — | {open, save} | — | {refused} | {open, save} | — | {open, save, savePayload} | — | — | — | {open, rules, save} |
 | `roomEditor` | — | {kind, module, open} | — | {arm, kind, page} | {arm, kind, page} | — | {arm, kind, page} | — | — | — | — |
 
 **Build-time — procedural substrates**

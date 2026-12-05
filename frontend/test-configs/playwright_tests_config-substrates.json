@@ -1162,6 +1162,12 @@
             "_comment": "maze panel redesign S4 (lab-maze-loaded-room-door). procgen_maze AP_1 loaded, the maze panel in its first room; openLoadedRoomInLab(panel) hands that room to the hosted maze lab (reloaded on the row's own library database, asserted absent), one wall painted, room CLOSE; the panel's world (the same object) has exactly that tile changed, the player unmoved, the Verifier re-run; the lab filed the close in the row's database (⚖ Robert 2026-12-04 (A), 'like every lab door'; a lone room is filed as a won't-play draft under '<region> (from the Maze Room panel)'). Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-loaded-room-lab-door-counted-room",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-refused-rooms-fix (⚖ Robert 2026-12-04; ⚖ lab-14 2026-12-05 refuse-by-name). seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a Has('Progressive Shield', 2) gate + a fire rock's struck_from; its exits have no boundary side, like every Seedling-derived room). openLoadedRoomInLab(panel) REFUSES it by name with the hosted lab's own validateRegionLibrary sentence (at base S4 answered ok and the lab never held the room: a silent refusal); the lab is handed nothing; the panel's tiles/obstacleLib/actionLib/player and the loaded rules are unchanged; its Verifier still refuses the count with the engine's sentence (parity). Frame reloaded on the row's own library database (asserted absent) and put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "seedling-js-runtime-lab-edit-play-it",
             "enabled": true,
             "category": "Seedling JS runtime",

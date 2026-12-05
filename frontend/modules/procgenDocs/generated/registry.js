@@ -9505,11 +9505,12 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "{open, save}",
+                    "short": "{open, save, savePayload}",
                     "type": "object",
                     "value": [
                         "open",
-                        "save"
+                        "save",
+                        "savePayload"
                     ]
                 },
                 {
