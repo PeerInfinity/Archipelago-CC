@@ -10,6 +10,7 @@
  * A game sample MATCHES when a model tick within one of its label (bodies: the label plus one; the game's body rows
  * lead its player row by one tick, measured OFF before any hit) carries the same `hits` and `hitsTimer` and lies within
  * 0.15 px; the player row within 0.02 px at the label.
+ * The new `wandChaserHits` getter is declared in `scripts/procgen/seedling-solver-surface.json` (regenerated, `--check` green).
  * OFF: every line that meets a chaser throws the shipped words. The census: the classes whose wand kill stays refused.
  */
 import { describe, expect, it } from 'vitest';
