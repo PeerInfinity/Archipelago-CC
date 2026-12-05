@@ -636,12 +636,19 @@ function expectedRecordOf(loops, payloadOf) {
  * The loop the page solved each question in, as a bracket: the page's day when it judged q (game ui/world.js l.2723),
  * which is the loop of the last host state it had. It cannot be before the host's loop when q was first asked of it,
  * nor after the host's loop when its questionSolved came; the bot plays loops on its own clock, so where those two
- * differ nothing in between is known (the game's planner, AN-REC-6: "[ask..arrival] is sound").
+ * differ nothing in between is known (the game's planner, AN-REC-6: "[ask..arrival] is sound"). A question asked whose
+ * questionSolved has not come is `pending`: null, or from its ask to the host's loop now.
  */
-const solvedBrackets = (watch) => new Map([...watch.solvedIn].map(([q, to]) => {
-    const from = watch.askedIn.get(q) ?? to;
-    return [q, { from, to, how: `asked L${from}, questionSolved L${to}` }];
-}));
+const solvedBrackets = (watch) => new Map([
+    ...[...watch.solvedIn].map(([q, to]) => {
+        const from = watch.askedIn.get(q) ?? to;
+        return [q, { from, to, how: `asked L${from}, questionSolved L${to}` }];
+    }),
+    // Asked, and no questionSolved yet: the page may already have judged it (its answer on its way; AN-REC-6's first CI
+    // run saw noon-bell's q.how judged in L1 while the bot was stopped) or not.
+    ...[...watch.askedIn].filter(([q]) => !watch.solvedIn.has(q))
+        .map(([q, from]) => [q, { from, to: runtime().loopNumber, pending: true }]),
+]);
 
 /** The case's own data the first loops are derived from (its world/ files, and the game's own present entries). */
 async function caseDataOf(mystery) {
@@ -698,6 +705,7 @@ async function typedRecordByPage(tc, preset) {
         caseData = await caseDataOf(mystery);
         t.assertEqual('one loop played before the null pin', 1, runtime().loopNumber);
         const want = await pinFirstLoops(t, 'after loop 1', { caseData, states: seen.states, solvedLoops: solvedBrackets(watch) });
+        t.log(`after loop 1, solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to}${b.pending ? ' (pending: null allowed)' : ''}`).join('; ') || 'none'}`);
         const nullVisits = [...want.visits].filter(([, v]) => v.loop == null).map(([id]) => id);
         const nullObs = [...want.observations].filter(([, v]) => v.loop == null).map(([id]) => id);
         t.reportCondition(`not vacuous: after loop 1 some visit and some observation read null (visits ${nullVisits.join(', ') || 'none'}; observations ${nullObs.join(', ') || 'none'})`,
@@ -779,7 +787,7 @@ async function typedRecordByPage(tc, preset) {
                 watch.solvedIn.size > 0 && unasked.length === 0);
             const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), states: seen.states, solvedLoops: solvedBrackets(watch) });
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
-            t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1})`).join('; ')}; `
+            t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);
             const byPaper = [...pinned.visits].filter(([, v]) => v.byPaper).map(([id]) => id);
             t.reportCondition(`a full run made every visit, so every first loop is the record's (by paper only: ${byPaper.join(', ') || 'none'})`, byPaper.length === 0);

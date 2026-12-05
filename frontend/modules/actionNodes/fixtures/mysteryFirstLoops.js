@@ -43,7 +43,9 @@ const givenAt = (f) => f.given_at ?? ((f.basis ?? 'stated') === 'inferable' ? nu
  * `{visits: Map(id → {loop, why}), facts: (id) → {loop, why}, observations: Map(id → {loop, why})}`.
  * - `record`: the host's `[{loop, actions: [{visit, at}]}]`.
  * - `paperLoops`: Map(visit id → the loop of the first host state whose papers held it), for visits the record lacks.
- * - `solvedLoops`: Map(question id → the loop the page solved it in, or `{from, to, how?}` when only a bracket is known).
+ * - `solvedLoops`: Map(question id → the loop the page solved it in, or `{from, to, how?}` when only a bracket is known,
+ *   or `{from, to, pending: true}` for a question asked in `from` whose questionSolved had not come by `to`: the page
+ *   may have judged it already (its answer still on its way) or not, so null is allowed too (`maybeNull`).
  * - `caseFiles`: world/case.json `files` (a file with `visit` is a visit); `facts`: world/facts.json `facts`;
  *   `observations`: world/observations.json `observations`; `presentFacts`: the case's entries of the present
  *   (`presentEntries(header, facts).facts`), which the page adds to its facts.
@@ -83,7 +85,7 @@ export function expectedFirstLoops({ record = [], paperLoops = new Map(), solved
             return { loop: null, why: `${label}: ${vs.length ? vs.filter((v) => v.loop == null).map((v) => v.why).join('; ') : 'nothing to rest on'}` };
         }
         const top = vs.reduce((m, v) => (v.loop > m.loop || (v.loop === m.loop && low(v) > low(m)) ? v : m));
-        return span(Math.max(...vs.map(low)), top.loop, top);
+        return span(Math.max(...vs.map(low)), top.loop, vs.some((v) => v.maybeNull) ? { ...top, maybeNull: true } : top);
     };
     const sourceLoop = (e) => {
         if (typeof e === 'string') return factLoop(e);
@@ -96,6 +98,7 @@ export function expectedFirstLoops({ record = [], paperLoops = new Map(), solved
             const l = solvedLoops.get(e.solved);
             if (l == null) return { loop: null, why: `${e.solved} not solved` };
             if (typeof l === 'number') return { loop: l, why: `${e.solved} solved L${l}` };
+            if (l.pending) return span(l.from, l.to, { why: `${e.solved} asked L${l.from}, no questionSolved yet by L${l.to}`, maybeNull: true });
             return span(l.from, l.to, { why: `${e.solved} solved in L${l.from}..L${l.to}${l.how ? ` (${l.how})` : ''}` });
         }
         if (e?.doubted) { const v = factLoop(e.doubted); return { ...v, why: `doubted ${v.why}` }; }
@@ -125,8 +128,10 @@ export function paperLoopsOf(states, visitIds) {
 export function firstLoopMismatches(expected, page) {
     const out = [];
     const cmp = (kind, id, want, got) => {
-        const ok = want.min != null ? (Number.isInteger(got) && got >= want.min && got <= want.loop) : got === want.loop;
-        if (!ok) out.push(`${kind} ${id}: want ${want.min != null ? `${want.min}..${want.loop}` : want.loop} (${want.why}), page ${got === undefined ? 'none' : got}`);
+        const ok = (want.maybeNull && got === null)
+            || (want.min != null ? (Number.isInteger(got) && got >= want.min && got <= want.loop) : got === want.loop);
+        const wanted = `${want.maybeNull ? 'null or ' : ''}${want.min != null ? `${want.min}..${want.loop}` : want.loop}`;
+        if (!ok) out.push(`${kind} ${id}: want ${wanted} (${want.why}), page ${got === undefined ? 'none' : got}`);
     };
     for (const [id, want] of expected.visits) cmp('visit', id, want, page.visit(id));
     for (const [id, want] of expected.observations) cmp('observation', id, want, page.observations[id]);

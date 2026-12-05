@@ -154,4 +154,24 @@ describe('AN-REC-6: the source kinds and the mismatch text', () => {
         expect(page(3)).toEqual([]);
         expect(page(4)).toEqual(['observation o.x: want 1..3 (q.x solved in L1..L3 (asked L1, questionSolved L3)), page 4']);
     });
+
+    it('a {solved} asked but not yet answered: null, or any loop from the ask to now (AN-REC-6 CI: the page judged q.how in L1, its questionSolved came in L2)', () => {
+        const pend = expectedFirstLoops({
+            caseFiles, facts, record,
+            solvedLoops: new Map([['q.x', { from: 1, to: 1, pending: true }], ['q.y', { from: 1, to: 2, pending: true }]]),
+            observations: [o('o.x', [{ solved: 'q.x' }]), o('o.y', [{ solved: 'q.y' }]), o('o.xb', [{ solved: 'q.x' }, 'f.b'])],
+        });
+        expect(pend.observations.get('o.x')).toEqual({ loop: 1, maybeNull: true, why: 'q.x asked L1, no questionSolved yet by L1' });
+        expect(pend.observations.get('o.y')).toMatchObject({ loop: 2, min: 1, maybeNull: true });
+        expect(pend.observations.get('o.xb')).toMatchObject({ loop: 3, maybeNull: true });
+        const at = (id, l) => firstLoopMismatches({ visits: new Map(), observations: new Map([[id, pend.observations.get(id)]]) }, { visit: () => null, observations: { [id]: l } });
+        expect(at('o.x', null)).toEqual([]);
+        expect(at('o.x', 1)).toEqual([]);
+        expect(at('o.x', 2)).toEqual(['observation o.x: want null or 1 (q.x asked L1, no questionSolved yet by L1), page 2']);
+        expect(at('o.y', 2)).toEqual([]);
+        expect(at('o.y', undefined)).toHaveLength(1);
+        // An exact value never accepts null.
+        expect(firstLoopMismatches({ visits: new Map(), observations: new Map([['o', { loop: 2, why: 'w' }]]) }, { visit: () => null, observations: { o: null } }))
+            .toEqual(['observation o: want 2 (w), page null']);
+    });
 });
