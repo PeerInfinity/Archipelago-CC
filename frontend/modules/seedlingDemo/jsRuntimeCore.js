@@ -135,6 +135,7 @@
  */
 
 import { createManualSession } from './watchManual.js';
+import { canonicalDigestText, digestOfText } from './levelRun.js';
 // ⛓ P2 JS-RUNTIME PIN — the build the JS runtime models (⚖ Robert: "Pin p4g in P2 (Recommended)").
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { TOGGLE_KEYS, createInventoryMenu, inventoryMenuFrame } from './inventoryMenu.js';
@@ -396,6 +397,40 @@ export const JS_SAVE_VERSION = 2;
 export const JS_SAVE_VERSIONS_READ = Object.freeze([1, JS_SAVE_VERSION]);
 
 /**
+ * ⛓⛓ seedling-checkpoint-core (S1 of the Seedling checkpoints plan; ⚖ Robert 2026-12-04: "Recorded first", "JS now,
+ * wasm later") — A CHECKPOINT AT A ROOM ARRIVAL, DORMANT: nothing in the app calls it yet (the resume and the recorder
+ * are later slices). In the app every crossing on the JS page is followed by the region glue's arrival re-boot (`new
+ * Game(level, x, y)`; `solveAheadPredict.js`'s "THE JS PAGE UNDER A HOST THAT RE-BOOTS EVERY ARRIVAL"), so an arrival
+ * IS a non-tape `boot()`, and its staging, the staging every solve in that room is asked from, is a pure function of
+ * the ledgers, the clock and the page's gameplay stream (`composeBootStaging`).
+ * `exportCheckpoint()` is the last non-tape boot's record, `restoreCheckpoint(cp)` boots AT its constructor with the
+ * same ledgers, clock and stream, so the restored boot's staging equals the recorded one (`arrivalStagingDigest()`).
+ * Its own format, beside the RE2 save's (`JS_SAVE_VERSION` is untouched): the RE2 fields AS THEY WERE STAGED BY THAT
+ * BOOT, plus
+ *   kind       'seedling-js-checkpoint'
+ *   version    `JS_CHECKPOINT_VERSION`
+ *   ctor       {level, x, y}   the arrival boot's constructor args (`new Game`'s)
+ *   rngState   the page's gameplay stream as that boot DECLARED it (`staging.rng.seed`): read BEFORE the boot's own
+ *              `gameplayRng.next()`
+ *   time       the clock that boot was handed (`composeBootStaging`'s `time`): null = a fresh page's default
+ *              (`PAGE_BOOT_TIME`). ⚠ Not the RE2 save's `time` (the run's running `gameTime`).
+ *   digest     `arrivalStagingDigest()` of that boot's staging
+ * `at` is the constructor too. ⛔ Only a boot that is a fresh life records one: an in-place reboot that carried the
+ * player's damage (`player_damage`) has no checkpoint (a restore boots a fresh Player).
+ */
+export const JS_CHECKPOINT_VERSION = 1;
+/** The `kind` a checkpoint carries (a RE2 save carries none). */
+export const JS_CHECKPOINT_KIND = 'seedling-js-checkpoint';
+
+/**
+ * ⛓ seedling-checkpoint-core — a staging's digest: the fidelity arc's state digest (`levelRun.canonicalDigestText` →
+ * `digestOfText`, the D2 hash `jsRuntimeSequence.runDigest` uses), over the staging the solver is asked from.
+ */
+export function stagingDigest(staging) {
+    return staging ? digestOfText(canonicalDigestText(staging)) : null;
+}
+
+/**
  * @param {object} [opts]
  * @param {(prop: string, value: any) => void} [opts.onStateChanged] the host's
  *   report hook — the page forwards it to `__swfBridge.onStateChanged`.
@@ -617,6 +652,11 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     let restoreBoot = false;
     /** ⛓ RE2 — a restored save no boot has staged yet. */
     let restorePending = false;
+    /**
+     * ⛓ seedling-checkpoint-core — the last NON-TAPE boot, as a checkpoint records it (`arrivalRecord`): null before
+     * the first, after a tape's boot (`declared`) or a boot the model refused, and after a mount.
+     */
+    let lastArrival = null;
     /** ⛓ RE2 — `fn(why)` whenever the save may have changed (the host debounces its write). */
     const saveListeners = new Set();
     const saveChanged = (why) => {
@@ -846,6 +886,10 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         const staging = declared ? { ...declared } : composeBootStaging({ boot: { level, x, y }, flags, time,
             rngSeed: gameplayRng.state, persistence: carried.values(), keys: heldKeys, totems: heldTotems, sealParts: sealLog(),
             slots, playerDamage });
+        // ⛓ seedling-checkpoint-core — THE CAPTURE POINT of a checkpoint's `rngState`: the stream as this boot DECLARES
+        // it (`staging.rng.seed`), read before the step below. A restore sets the stream back to it, so the restored
+        // boot declares the same seed and the stream after it is the one this page holds after this line.
+        const bootRngState = gameplayRng.state;
         // ⛓⛓ seedling-js-boot-rng-clock — the stream that declared this boot steps once, so the next boot declares the next.
         if (!declared) gameplayRng.next();
         // ⛓ seedling-js-replay-continuation — a NON-tape boot (the first frame, a teleport, an in-place reboot) ends
@@ -869,6 +913,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             // ⛓ J3 — a real level the model cannot BUILD (an entity it refuses
             // by name) halts the page by name, the same as a refusal mid-play.
             session = null;
+            lastArrival = null;
             halted = { tick: ticks, level, message: err.message };
             note({ type: 'halt', level, message: `[js runtime] HALTED — the model refused to boot level ${level}: `
                 + `${err.message.split('\n')[0]}` });
@@ -880,6 +925,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         deferredReboot = false;
         pendingReArrival = null;
         pendingDeliveries = [];
+        lastArrival = declared ? null : arrivalRecord({ level, x, y }, why, { rngState: bootRngState, time, playerDamage, slots });
         note({ type: 'boot', level, x, y, why, message: `[js runtime] boot level ${level} at (${x}, ${y}) — ${why}` });
         saveChanged('boot');
         return session;
@@ -1515,6 +1561,118 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         return { ok: true };
     }
 
+    // ── ⛓⛓ seedling-checkpoint-core — the arrival checkpoint (`JS_CHECKPOINT_VERSION`'s head) ──────
+
+    /**
+     * The record of a non-tape boot that just built its run: COPIES of the ledgers the boot composed its staging from
+     * (the RE2 fields, in `exportSave`'s shape), and what a restore needs beyond.
+     * ⛔ PURE — it copies values and calls nothing that writes (js-32's review: NOT `exportSave`, whose
+     * `foldGainedSaves` writes the seal log, the totems and `sealsFolded`). `boot()` already folded the replaced run
+     * (`bankClears`, `foldGainedItems`, `foldGainedKeys`) before it staged, and nothing writes a ledger between that
+     * staging and this copy. The digest is LAZY (`recordDigest`): a boot hashes nothing.
+     */
+    function arrivalRecord(ctor, why, { rngState, time, playerDamage, slots }) {
+        if (playerDamage) return { refusal: `the last boot (${why}) carried the player's damage; a checkpoint is a fresh life` };
+        return {
+            set: mounted?.set.set_id ?? null,
+            carried: [...carried.values()].map((c) => [c.level, c.tag]).sort(byLevelTag),
+            collected: [...collected].map(pairOf).sort(byLevelTag),
+            keys: [...heldKeys].sort((a, b) => a - b),
+            seals: [...sealSlots],
+            totems: [...heldTotems].sort((a, b) => a - b),
+            slots: slots ? { slots: [...slots.slots], primary: slots.primary, secondary: slots.secondary, firstUse: slots.firstUse } : null,
+            flags: { ...flags },
+            ctor: { ...ctor }, rngState, time: Number.isFinite(time) && time > 0 ? time : null, why,
+            staging: session.staging, digest: null,
+        };
+    }
+
+    /** The record's staging digest, computed on first ask (a boot never hashes). */
+    function recordDigest(rec) {
+        if (rec.digest === null) rec.digest = stagingDigest(rec.staging);
+        return rec.digest;
+    }
+
+    /** Why there is no checkpoint to export now, or null. */
+    function checkpointExportRefusal() {
+        if (!session || !lastArrival) return 'no non-tape boot has built a run since the last mount (or a tape\'s boot replaced it)';
+        return lastArrival.refusal ?? null;
+    }
+
+    /**
+     * The checkpoint of the last ARRIVAL boot (the module header's `JS_CHECKPOINT_VERSION`), a plain JSON object; or
+     * null, said by name in a `checkpoint` note, when there is none. The same record however long the run has played
+     * since: it is what that boot staged, not the live state.
+     */
+    function exportCheckpoint() {
+        const reason = checkpointExportRefusal();
+        if (reason) {
+            note({ type: 'checkpoint', refused: reason, message: `[js runtime] no checkpoint — ${reason}` });
+            return null;
+        }
+        recordDigest(lastArrival);
+        const { refusal: _r, why: _w, staging: _s, ...rec } = lastArrival;
+        return JSON.parse(JSON.stringify({ kind: JS_CHECKPOINT_KIND, version: JS_CHECKPOINT_VERSION, ...rec,
+            at: { ...rec.ctor } }));
+    }
+
+    /** Why `cp` cannot be restored here, or null (`saveRefusal`'s checks on its RE2 fields, then its own). */
+    function checkpointRefusal(cp) {
+        if (!cp || typeof cp !== 'object') return 'the checkpoint is not an object';
+        if (cp.kind !== JS_CHECKPOINT_KIND) return `the checkpoint's kind is ${JSON.stringify(cp.kind)}, not ${JS_CHECKPOINT_KIND}`;
+        if (cp.version !== JS_CHECKPOINT_VERSION) {
+            return `the checkpoint is version ${cp.version}, this runtime reads ${JS_CHECKPOINT_VERSION}`;
+        }
+        const here = mounted?.set.set_id ?? null;
+        if ((cp.set ?? null) !== here) return `the checkpoint is for level set ${cp.set ?? '(none)'}, and ${here ?? 'no set'} is mounted`;
+        if (!Number.isInteger(cp.rngState) || cp.rngState <= 0 || cp.rngState > 0x7FFFFFFF) {
+            return `rngState must be a stream state (an integer in 1…2147483647), not ${JSON.stringify(cp.rngState)}`;
+        }
+        const c = cp.ctor;
+        if (!c || ![c.level, c.x, c.y].every(Number.isInteger)) return 'ctor must be integer {level, x, y}';
+        const src = roomSource();
+        if (!src) return 'no level set is mounted and no vanilla map is loaded — nothing to boot';
+        if (!src.records.has(c.level)) return `the ${mounted ? 'mounted set' : 'vanilla map'} has no level ${c.level}`;
+        if (cp.time !== null && !(Number.isFinite(cp.time) && cp.time > 0)) return `time must be null or a positive number, not ${JSON.stringify(cp.time)}`;
+        if (tape.armed) return 'a tape is armed (its run would be replaced mid-stream)';
+        return saveRefusal({ ...cp, version: JS_SAVE_VERSION });
+    }
+
+    /**
+     * Put a checkpoint back and boot AT ITS ARRIVAL, now: `restoreSave`'s ledger path (the clears, apitems, keys,
+     * seals, totems, flags, slot order and clock, `reseatHostDeliveries` included), the page's gameplay stream set to
+     * `cp.rngState`, then a crossing-style boot at `cp.ctor` (a `new Game`: a fresh Player), not the in-place reboot.
+     * Refused by name (nothing changed) on a kind, version or `set` mismatch, or a malformed field.
+     * @returns {{ok: true, digest: string}|{ok: false, reason: string}}
+     */
+    function restoreCheckpoint(cp) {
+        const reason = checkpointRefusal(cp);
+        if (reason) {
+            note({ type: 'checkpoint', refused: reason, message: `[js runtime] checkpoint NOT restored — ${reason}` });
+            return { ok: false, reason };
+        }
+        const restored = restoreSave({ ...cp, version: JS_SAVE_VERSION });
+        if (!restored.ok) return restored;
+        // ⛓ restoreSave arms its reboot IN PLACE; this boot replaces it (at the arrival, a fresh life).
+        deferredReboot = false;
+        restoreBoot = false;
+        gameplayRng.state = cp.rngState;
+        // ⛔ The replaced run is DROPPED, not banked: `boot()` folds the run it replaces into the ledgers (its clears,
+        // gained flags and keys), which would union this page's play into the checkpoint's. A restore is the
+        // checkpoint's state, as a fresh page would hold it.
+        session = null;
+        arrival = { ...cp.ctor };
+        const booted = boot(arrival, 'a checkpoint was restored');
+        if (!booted) return { ok: false, reason: halted?.message ?? 'the boot was refused' };
+        flush();
+        return { ok: true, digest: arrivalStagingDigest() };
+    }
+
+    /** The last arrival boot's staging digest (`stagingDigest`), or null when there is none (`exportCheckpoint`'s). */
+    function arrivalStagingDigest() {
+        return checkpointExportRefusal() ? null : recordDigest(lastArrival);
+    }
+
     // ── the host's verbs ───────────────────────────────────────────────────
 
     function aliasClass(alias) { return aliases.get(alias) ?? alias; }
@@ -1783,6 +1941,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         restoredTime = null;
         restoreBoot = false;
         restorePending = false;
+        lastArrival = null;
         session = null;
         arrival = null;
         halted = null;
@@ -2071,6 +2230,10 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         onSaveChange(fn) { saveListeners.add(fn); return () => saveListeners.delete(fn); },
         /** ⛓ RE2 — true until the restored save has been staged by a boot. */
         get restorePending() { return restorePending; },
+        /** ⛓ seedling-checkpoint-core — the arrival checkpoint (DORMANT: no app caller yet). */
+        exportCheckpoint,
+        restoreCheckpoint,
+        arrivalStagingDigest,
         tick,
         flush,
         setVanilla,
