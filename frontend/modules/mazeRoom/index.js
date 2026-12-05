@@ -26,10 +26,9 @@ export const moduleInfo = {
     icon: '🧩',
     column: 3,
     category: 'Procgen Substrate Panels',
-    description: 'Generates maze rooms by seed, size and biome, or loads a region\'s room, and plays it with arrow keys or WASD.',
+    description: 'Shows a region\'s maze room and plays it with arrow keys or WASD.',
     requires: [],
     storage: [
-        { key: 'mazeRoom_params', kind: STORAGE_KINDS.state, label: 'Maze Room parameters' },
         { key: 'mazeRoom_view', kind: STORAGE_KINDS.state, label: 'Maze Room view' },
     ],
 };

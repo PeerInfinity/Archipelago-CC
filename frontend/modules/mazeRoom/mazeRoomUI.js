@@ -1,6 +1,6 @@
 /**
- * mazeRoom UI panel — generator controls + canvas renderer + keyboard
- * play for the walls-only maze. The engine (mazeRoomEngine.js) is
+ * mazeRoom UI panel — canvas renderer + keyboard play for the maze
+ * room. The engine (mazeRoomEngine.js) is
  * headless; this file is the thin DOM wrapper over it.
  */
 
@@ -9,7 +9,6 @@ import {
     createState,
     getItem,
     detectStepEvents,
-    generateMaze,
     extractPathsAndObstacles,
     isExit,
     hasItemActions,
@@ -33,7 +32,6 @@ import eventBus from '../../app/core/eventBus.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES } from './mazeRoomEditor.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
-import { BIOMES, DEFAULT_BIOME_ID } from './mazeRoomBiomeLibrary.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
@@ -144,16 +142,20 @@ function checkedLocationsFromSnapshot(snapshot) {
     return new Set();
 }
 
-const LS_KEY = 'mazeRoom_params';
+/**
+ * ⛓ maze-panel-s3-remove-generator — the panel's retired Generator section kept
+ * its params (Save Params) under this key. Nothing reads it now; the panel's
+ * load removes it, as S1's load dropped `genControlsVisible`.
+ */
+const RETIRED_PARAMS_KEY = 'mazeRoom_params';
 
 /**
  * sdc-maze-cover-input: the refusal every game-input path gives while this slot's rules are pending (the notice's
  * own wording family). Shown under the queue's icon row (`_queueRefusal`) and on the message line.
  */
 export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
-// Display / view settings stored separately from generation params,
-// so existing saved params don't need a shape migration. Currently
-// just the fog-of-war toggle.
+// Display / view settings: the view row's toggles, Edit mode and the
+// sections' folds.
 const LS_VIEW_KEY = 'mazeRoom_view';
 
 /**
@@ -169,19 +171,10 @@ export const MAZE_SECTION_DEFAULT_OPEN = Object.freeze({
     play: false,
     edit: false,
     rules: false,
-    generator: false,
 });
 /** ⚖ open question B (S1): the maze's markers over the Seedling art. */
 const SEEDLING_MARKER_ALPHA = 0.8;
 
-const DEFAULT_PARAMS = {
-    seed: 1,
-    width: 16,
-    height: 12,
-    maxIterations: 2000,
-    stallLimit: 200,
-    biomeId: DEFAULT_BIOME_ID,
-};
 
 
 
@@ -201,7 +194,6 @@ export class MazeRoomUI {
          * existed with nothing calling it; the container's own 'show' does now.
          */
         this.container?.on?.('show', () => this.onPanelShow());
-        this.params = { ...DEFAULT_PARAMS };
         this.world = null;
         // Rules readout (_renderRules): computed only while a block is open.
         this._rulesReadout = null;
@@ -221,12 +213,11 @@ export class MazeRoomUI {
         this.arrivedFromExitId = null;
         this.arrivalDoorId = null;
         this.state = null;
-        this.stats = null;
-        this.isGenerating = false;
         this.message = '';
 
         // Inventory truth in playback mode (after a maze:loadRegion).
-        // null means we're in the standalone "Generate" dev flow and
+        // null means no playback inventory (a world set directly, as the
+        // retired Generator did and a bare test panel does) and
         // the panel should fall back to state.inventory — which step()
         // continues to maintain in that mode (see mazeRoomEngine.js
         // step's inventoryOverride contract).
@@ -240,7 +231,7 @@ export class MazeRoomUI {
         // disappear after the first pickup.)
         this.externalCheckedLocations = null;
         // AP-canonical region name for the currently-loaded region.
-        // Set in playback mode; null in Generate dev flow. Used as
+        // Set in playback mode; null with no loaded region. Used as
         // sourceRegion / regionName when publishing dispatcher events.
         this.currentRegionId = null;
         this._unsubSnapshot = null;
@@ -474,7 +465,7 @@ export class MazeRoomUI {
         // If a maze:loadRegion event was published before this panel
         // mounted, the index.js handler buffered the payload. Pick it
         // up here so the panel comes up showing the loaded region
-        // instead of the empty "click Generate" hint.
+        // instead of the empty "Load a world" hint.
         const pending = consumePendingLoadRegion();
         if (pending) {
             this._adoptLoadedRegion(pending, { skipRender: true });
@@ -490,7 +481,7 @@ export class MazeRoomUI {
         // so the per-module wrapper isn't set up yet.
         const handler = (data) => {
             // Only the playback flow cares about the snapshot's inventory;
-            // the Generate dev flow keeps using state.inventory directly.
+            // a world set without one keeps using state.inventory directly.
             if (this.externalInventory === null) return;
             this.externalInventory = inventoryFromSnapshot(data?.snapshot);
             this.externalCheckedLocations = checkedLocationsFromSnapshot(data?.snapshot);
@@ -1645,12 +1636,10 @@ export class MazeRoomUI {
 
     /**
      * Key used to store the seen-tile set for the currently-loaded
-     * world. Falls back to a sentinel string in dev/Generate mode
+     * world. Falls back to a sentinel string when no region is loaded
      * (where there's no procgen region context — currentRegionId is
      * null) so fog of war and the Explore button work uniformly
-     * across both flows. The Generate handler clears the sentinel
-     * entry before running so seen-sets from a prior Generate don't
-     * leak into a new one.
+     * across both flows.
      */
     _seenSetKey() {
         return this.currentRegionId ?? '__local__';
@@ -1756,8 +1745,8 @@ export class MazeRoomUI {
         return this.state?.inventory ?? new Set();
     }
 
-    // Per-location pickup tracking for playback mode. The Generate
-    // dev flow doesn't use locationName at all (state.inventory keys
+    // Per-location pickup tracking for playback mode. A world set
+    // without playback doesn't use locationName at all (state.inventory keys
     // by item id), so the local-collected check there continues to
     // use _currentInventory.has(itemId).
     _currentCheckedLocations() {
@@ -1886,7 +1875,6 @@ export class MazeRoomUI {
             spawnAt = { x: ownEntrance.x, y: ownEntrance.y };
             this.state.player_pos = spawnAt;
         }
-        this.stats = null;
         this.message = payload.region_id
             ? `Loaded region: ${payload.region_id}`
             : 'Loaded region';
@@ -2049,9 +2037,6 @@ export class MazeRoomUI {
         this.rootElement.appendChild(this._renderCollapsibleSection(
             'rules', 'Rules as data', () => this._renderRules(),
         ));
-        this.rootElement.appendChild(this._renderCollapsibleSection(
-            'generator', 'Generator', () => this._renderGeneratorSection(),
-        ));
         // The canvas above is a new element: the pending cover follows it.
         this._applyRulesPending();
     }
@@ -2180,6 +2165,18 @@ export class MazeRoomUI {
         exploreBtn.addEventListener('click', () => this._onExploreButtonClick());
         row.appendChild(exploreBtn);
 
+        // ⛓ maze-panel-s3-remove-generator — Reset Player moved here from
+        // the retired Generator section, unchanged: it restarts THIS room.
+        if (this.world) {
+            const resetPlayerBtn = document.createElement('button');
+            resetPlayerBtn.className = 'maze-room-btn maze-room-reset-player-btn';
+            resetPlayerBtn.type = 'button';
+            resetPlayerBtn.textContent = 'Reset Player';
+            resetPlayerBtn.title = 'Start this visit to the room again, from its entrance';
+            resetPlayerBtn.addEventListener('click', () => this._onResetPlayerClick());
+            row.appendChild(resetPlayerBtn);
+        }
+
         const botLink = document.createElement('button');
         botLink.className = 'maze-room-bot-link';
         botLink.type = 'button';
@@ -2192,6 +2189,19 @@ export class MazeRoomUI {
         wrap.appendChild(this._renderPlaybackBar());
         wrap.appendChild(this._renderPlaybackLogSection());
         return wrap;
+    }
+
+    /**
+     * Reset Player: a fresh `createState` of the room on screen — the player
+     * at `world.entrance`, and the visit's pushed blocks, struck obstacles and
+     * latched buttons back as the room starts. Refused while the rules are pending.
+     */
+    _onResetPlayerClick() {
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
+        this.state = createState(this.world);
+        this.message = '';
+        this.render();
+        this.rootElement.focus();
     }
 
     /** "Edit this room": the Edit mode checkbox, then the palette + Verifier. */
@@ -2217,16 +2227,6 @@ export class MazeRoomUI {
         editLabel.appendChild(document.createTextNode(' Edit mode'));
         wrap.appendChild(editLabel);
         wrap.appendChild(this._renderEditor());
-        return wrap;
-    }
-
-    /** "Generator": params, Generate + Reset Player, and the stats line. */
-    _renderGeneratorSection() {
-        const wrap = document.createElement('div');
-        wrap.className = 'maze-room-generator';
-        wrap.appendChild(this._renderParams());
-        wrap.appendChild(this._renderActions());
-        wrap.appendChild(this._renderStats());
         return wrap;
     }
 
@@ -3388,174 +3388,6 @@ export class MazeRoomUI {
         return wrap;
     }
 
-    // --- Parameter UI ---
-
-    _renderParams() {
-        const section = document.createElement('div');
-        section.className = 'maze-room-params';
-        // Title is supplied by the collapsible wrapper ("Generator")
-        // in render(); no inline section-title here.
-
-        const grid = document.createElement('div');
-        grid.className = 'maze-room-grid';
-
-        // Biome dropdown — feeds config.biome.id on the next generate.
-        const biomeRow = document.createElement('div');
-        biomeRow.className = 'maze-room-field';
-        const biomeLabel = document.createElement('label');
-        biomeLabel.textContent = 'Biome';
-        biomeLabel.htmlFor = 'maze-room-biome';
-        const biomeSelect = document.createElement('select');
-        biomeSelect.id = 'maze-room-biome';
-        for (const [id, entry] of Object.entries(BIOMES)) {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = entry.name;
-            opt.title = entry.description;
-            if (id === (this.params.biomeId ?? DEFAULT_BIOME_ID)) {
-                opt.selected = true;
-            }
-            biomeSelect.appendChild(opt);
-        }
-        biomeSelect.addEventListener('change', () => {
-            this.params.biomeId = biomeSelect.value;
-        });
-        biomeRow.appendChild(biomeLabel);
-        biomeRow.appendChild(biomeSelect);
-        grid.appendChild(biomeRow);
-
-        const fields = [
-            { key: 'seed',             label: 'Seed',              min: 0 },
-            { key: 'width',            label: 'Width',             min: 2,   max: 80 },
-            { key: 'height',           label: 'Height',            min: 2,   max: 80 },
-            { key: 'maxIterations',    label: 'Max iterations',    min: 1,   max: 100000 },
-            { key: 'stallLimit',       label: 'Stall limit',       min: 1,   max: 10000 },
-        ];
-
-        for (const f of fields) {
-            const row = document.createElement('div');
-            row.className = 'maze-room-field';
-
-            const label = document.createElement('label');
-            label.textContent = f.label;
-            label.htmlFor = `maze-room-${f.key}`;
-
-            const input = document.createElement('input');
-            input.type = 'number';
-            input.id = `maze-room-${f.key}`;
-            const currentValue = this.params[f.key];
-            input.value = currentValue == null ? '' : currentValue;
-            if (f.min !== undefined) input.min = f.min;
-            if (f.max !== undefined) input.max = f.max;
-            if (f.placeholder) input.placeholder = f.placeholder;
-            input.addEventListener('change', () => {
-                if (input.value === '' && f.nullable) {
-                    this.params[f.key] = null;
-                    return;
-                }
-                const v = parseInt(input.value, 10);
-                if (Number.isFinite(v)) this.params[f.key] = v;
-            });
-
-            row.appendChild(label);
-            row.appendChild(input);
-            grid.appendChild(row);
-        }
-
-        section.appendChild(grid);
-
-        const btnRow = document.createElement('div');
-        btnRow.className = 'maze-room-btn-row';
-
-        const saveBtn = document.createElement('button');
-        saveBtn.className = 'maze-room-btn';
-        saveBtn.textContent = 'Save Params';
-        saveBtn.addEventListener('click', () => this._saveToLocalStorage());
-
-        const loadBtn = document.createElement('button');
-        loadBtn.className = 'maze-room-btn';
-        loadBtn.textContent = 'Load Params';
-        loadBtn.addEventListener('click', () => {
-            this._loadFromLocalStorage();
-            this.render();
-        });
-
-        const resetBtn = document.createElement('button');
-        resetBtn.className = 'maze-room-btn';
-        resetBtn.textContent = 'Reset Defaults';
-        resetBtn.addEventListener('click', () => {
-            this.params = { ...DEFAULT_PARAMS };
-            this.render();
-        });
-
-        btnRow.appendChild(saveBtn);
-        btnRow.appendChild(loadBtn);
-        btnRow.appendChild(resetBtn);
-        section.appendChild(btnRow);
-
-        return section;
-    }
-
-    // --- Actions ---
-
-    _renderActions() {
-        const section = document.createElement('div');
-        section.className = 'maze-room-actions';
-
-        const genBtn = document.createElement('button');
-        genBtn.className = 'maze-room-btn maze-room-btn-primary';
-        genBtn.textContent = this.isGenerating ? 'Generating…' : 'Generate';
-        genBtn.disabled = this.isGenerating;
-        genBtn.addEventListener('click', () => this._runGeneration());
-        section.appendChild(genBtn);
-
-        if (this.world) {
-            const resetPlayerBtn = document.createElement('button');
-            resetPlayerBtn.className = 'maze-room-btn';
-            resetPlayerBtn.textContent = 'Reset Player';
-            resetPlayerBtn.addEventListener('click', () => {
-                if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
-                this.state = createState(this.world);
-                this.message = '';
-                this.render();
-                this.rootElement.focus();
-            });
-            section.appendChild(resetPlayerBtn);
-        }
-        // The message is on the status line (_renderStatusLine).
-        return section;
-    }
-
-    // --- Stats ---
-
-    _renderStats() {
-        const section = document.createElement('div');
-        section.className = 'maze-room-stats';
-        if (!this.stats) return section;
-
-        const parts = [];
-        if (this.stats.biome) parts.push(`biome ${this.stats.biome}`);
-        if (this.stats.usedFallback) parts.push('fallback');
-        parts.push(
-            `iter ${this.stats.iterations}`,
-            `accepted ${this.stats.accepted}`,
-            `rej ${this.stats.rejected}`,
-            `path ${this.stats.shortestPath ?? '—'}`,
-        );
-        if (this.stats.gateKeyPlaced) {
-            parts.push('gate+key');
-        } else if (this.stats.gateKeyReason && this.stats.gateKeyReason !== 'disabled') {
-            parts.push(`no-gate (${this.stats.gateKeyReason})`);
-        }
-        parts.push(this.stats.stalled ? 'stalled' : 'complete');
-
-        const line = document.createElement('div');
-        line.textContent = parts.join(' · ');
-        section.appendChild(line);
-        // The inventory is on the status line (_renderInventory).
-        return section;
-    }
-
     // --- Rules (paths-and-obstacles) ---
 
     _renderRules() {
@@ -3682,7 +3514,7 @@ export class MazeRoomUI {
         if (!this.world) {
             const hint = document.createElement('div');
             hint.className = 'maze-room-hint';
-            hint.textContent = 'Load a world, or open Generator below and press Generate. Use arrow keys or WASD to play.';
+            hint.textContent = 'Load a world. Use arrow keys or WASD to play.';
             section.appendChild(hint);
             return section;
         }
@@ -4052,7 +3884,7 @@ export class MazeRoomUI {
      * ⚖ RULING 1 — `{level}` when the loaded world is a Seedling-atlas world:
      * the loaded slot's `region_atlas.game` is `seedling` and the world carries
      * its atlas `level` (`world.atlas`). Never by preset name. Null otherwise,
-     * including when no rules are loaded (a Generate'd world).
+     * including when no rules are loaded.
      */
     _seedlingSkin() {
         if (!this.world?.atlas) return null;
@@ -4162,7 +3994,7 @@ export class MazeRoomUI {
         // queue-driven).
         if (this._directExploreActive || this._loopsDrivenAction) return;
         // Need a state with a player position. createState() seeds
-        // state.player_pos on Generate; _adoptLoadedRegion seeds it
+        // state.player_pos; _adoptLoadedRegion seeds it
         // for procgen playback. Bail with a message in the unlikely
         // case neither has run.
         if (!this.state?.player_pos) return;
@@ -4479,63 +4311,6 @@ export class MazeRoomUI {
         this._seedlingLayerStats.playerSprite = !!sprites.player;
         this._seedlingLayerStats.censusRefusals = entry.census.refusals.length;
         return { ...skin, sprites: { ...sprites, paint } };
-    }
-
-    // --- Generation ---
-
-    _runGeneration() {
-        if (this.isGenerating) return;
-        this.isGenerating = true;
-        this.message = '';
-        this.render();
-
-        try {
-            const { world, stats } = generateMaze({
-                width: this.params.width,
-                height: this.params.height,
-                seed: this.params.seed,
-                biome: { id: this.params.biomeId ?? DEFAULT_BIOME_ID },
-                params: {
-                    maxIterations: this.params.maxIterations,
-                    stallLimit: this.params.stallLimit,
-                },
-            });
-            this.world = world;
-            this.state = createState(world);
-            this.stats = stats;
-            // A generated world is entered at its entrance, from nowhere.
-            this.arrivedFromExitId = null;
-            this.arrivalDoorId = null;
-            // Generate dev flow uses state.inventory directly — drop
-            // any external inventory left over from a prior LoadRegion
-            // session in this panel.
-            this.externalInventory = null;
-            this.externalCheckedLocations = null;
-            this.currentRegionId = null;
-            // Reset the local-flow seen-set so a fresh Generate doesn't
-            // inherit fog state from the prior maze. Then seed the
-            // spawn's 4-coord-adjacent visibility so the player isn't
-            // blacked into a single tile when fog is on. (Procgen
-            // playback's _adoptLoadedRegion does the same thing keyed
-            // by the loaded region id.)
-            this.seenTilesByRegion.delete('__local__');
-            if (this.fogEnabled) {
-                this._expandFogVisibility(this._computeVisibleAt(this.state.player_pos));
-            }
-            // Re-point the visualizer at the freshly-generated world so
-            // its step log starts clean and pathfinding sees the new
-            // tile layout. Pass freshStart: true to clear any
-            // inventory carried over from a prior playback session
-            // (e.g., if the user was running through preset regions
-            // before clicking Generate).
-            this._visualizer?.setWorld(world, null, { freshStart: true });
-        } catch (e) {
-            this.message = `ERROR: ${e.message}`;
-        }
-
-        this.isGenerating = false;
-        this.render();
-        this.rootElement.focus();
     }
 
     // --- Play ---
@@ -4982,8 +4757,8 @@ export class MazeRoomUI {
         const dir = entry?.actionId;
         if (!this.world || !this.state) return 'no world or state loaded';
         // In playback mode (externalInventory non-null) the snapshot is
-        // truth and step() must not mutate state.inventory; in Generate
-        // dev mode the override is undefined and step keeps its
+        // truth and step() must not mutate state.inventory; with no
+        // playback inventory the override is undefined and step keeps its
         // historical pickup-into-state.inventory behavior.
         const oldPos = { x: this.state.player_pos.x, y: this.state.player_pos.y };
 
@@ -5255,8 +5030,7 @@ export class MazeRoomUI {
         // Prefer the exit tile the player arrived through (the door
         // they came in by) — the exit _adoptLoadedRegion's
         // resolveMazeArrival placed them on (`arrivalDoorId`, T4). Falls
-        // back to world.entrance for the initial spawn / standalone
-        // Generate flow.
+        // back to world.entrance for the initial spawn.
         if (this.arrivalDoorId && this.world?.exits?.has(this.arrivalDoorId)) {
             const exit = this.world.exits.get(this.arrivalDoorId);
             return { x: exit.x, y: exit.y };
@@ -5369,24 +5143,10 @@ export class MazeRoomUI {
 
     // --- localStorage ---
 
-    _saveToLocalStorage() {
-        try {
-            localStorage.setItem(LS_KEY, JSON.stringify(this.params));
-            this.message = 'Parameters saved.';
-            this.render();
-        } catch (e) {
-            this.message = `ERROR saving params: ${e.message}`;
-            this.render();
-        }
-    }
-
     _loadFromLocalStorage() {
         try {
-            const stored = localStorage.getItem(LS_KEY);
-            if (stored) {
-                const parsed = JSON.parse(stored);
-                this.params = { ...DEFAULT_PARAMS, ...parsed };
-            }
+            // The retired Generator's saved params: dropped, never read.
+            localStorage.removeItem(RETIRED_PARAMS_KEY);
         } catch (e) {
             // ignore
         }
