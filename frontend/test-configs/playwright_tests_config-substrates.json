@@ -3060,10 +3060,28 @@
             "_comment": "seedling-checkpoint-resume (S2). seedling_atlas on js: a resume with another mount key, and one with a Playback Bot walk in flight, are refused by name and change nothing. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoints-record-resume",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-panel (S3 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on, Record on: one Playback Bot walk (start -> owl's nest -> dungeon) records 2 arrivals (each after the glue's arrival boot, with its first solve request and first bot target); a fresh game shows the stored set and applies nothing; Resume #1 with a walk in flight stops+resets it, the same walk again: staging, first request and first target all match and a new #2 replaces the old; Resume #1 with then-press-Play: Play pressed once after ok, the walk goes on past #1. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-checkpoints-export-import",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear -> Import is deep-equal; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
+        },
+        {
             "id": "seedling-wasm-runtime-tools-restart-teleport",
             "enabled": true,
             "category": "Seedling wasm runtime",
             "_comment": "seedling-js-panel-restart. The JS row's Restart and teleport checks on the WASM runtime (WebGPU). Batch seedling-wasm."
+        },
+        {
+            "id": "seedling-wasm-runtime-checkpoints-js-only",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "seedling-checkpoints-panel (S3). seedling_generated_room on wasm, registered right after bot-names-refusal (registered last, it ran just before the lab door-set rows and made plays-held-rooms STUCK): the Checkpoints section is shown, reads 'JS runtime only' (buttons off, no recorder), and Resume is refused by that name. The wasm page is loaded but never started. Batch seedling-wasm."
         },
         {
             "id": "seedling-wasm-runtime-p4h-candidate-smoke",

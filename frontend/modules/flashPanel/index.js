@@ -8,6 +8,7 @@ import { graphicsSchemaProps } from './seedlingGraphicsSettings.js';
 import { gameSpeedSchemaProps } from './seedlingGameSpeedSettings.js';
 import { soundSchemaProps } from './seedlingSoundSettings.js';
 import { jsSaveSchemaProps } from './seedlingJsSave.js';
+import { checkpointsSchemaProps } from './seedlingCheckpointStore.js';
 import { ruffleSaveSchemaProps } from './seedlingRuffleSave.js';
 import { touchControlsSchemaProps } from './touchControls.js';
 import { SOLVE_PROGRESS_INTERVAL_MS, SOLVE_PROGRESS_INTERVALS_MS } from '../seedlingDemo/solveProgressTap.js';
@@ -92,7 +93,8 @@ export const moduleInfo = {
     { prefix: 'seedlingRuffleSaveAside_', kind: STORAGE_KINDS.user, label: 'Seedling Flash save set aside while "Use the save" is off (comes back when it is on)' },
     { prefix: 'seedlingJsSave_', kind: STORAGE_KINDS.user, label: 'Seedling JS runtime save, one per room (the broken rocks, keys, seals, slot order, time of day)' },
     { prefix: 'seedlingWasmSave_', kind: STORAGE_KINDS.user, label: 'Seedling wasm runtime save, one per room (the game\'s own SharedObject, on a build that keeps it)' },
-    { key: 'flashPanel_sections', kind: STORAGE_KINDS.state, label: 'Flash panel: which sections are open (Solver, Settings, Tools)' },
+    { prefix: 'seedlingCheckpoints_', kind: STORAGE_KINDS.user, label: 'Seedling JS checkpoints, one set per room (each level arrival of a walk: the game and AP state to resume from)' },
+    { key: 'flashPanel_sections', kind: STORAGE_KINDS.state, label: 'Flash panel: which sections are open (Solver, Checkpoints, Settings, Tools)' },
   ],
 };
 
@@ -327,6 +329,8 @@ export function register(registrationApi) {
       ...soundSchemaProps(),
       // ⛓ USE THE SAVE — the JS runtime's per-room save, read and written only when on (default OFF; `seedlingJsSave.js`).
       ...jsSaveSchemaProps(),
+      // ⛓ CHECKPOINTS (S3) — record each level arrival of a JS walk as a checkpoint (default ON; `seedlingCheckpointStore.js`).
+      ...checkpointsSchemaProps(),
       // ⛓ USE THE SAVE — the Flash (Ruffle) save `…/shrumsave`, seen by the game only when on (default OFF; `seedlingRuffleSave.js`).
       ...ruffleSaveSchemaProps(),
       // ⛓ TOUCH CONTROLS — generic: on-screen controls for a game whose config declares `touch_controls` (auto | on | off).
