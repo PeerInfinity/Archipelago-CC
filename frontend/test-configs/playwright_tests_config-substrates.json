@@ -1174,6 +1174,12 @@
             "_comment": "lab-maze-refused-rooms-fix (⚖ Robert 2026-12-04; ⚖ lab-14 2026-12-05 refuse-by-name). seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a Has('Progressive Shield', 2) gate + a fire rock's struck_from; its exits have no boundary side, like every Seedling-derived room). openLoadedRoomInLab(panel) REFUSES it by name with the hosted lab's own validateRegionLibrary sentence (at base S4 answered ok and the lab never held the room: a silent refusal); the lab is handed nothing; the panel's tiles/obstacleLib/actionLib/player and the loaded rules are unchanged; its Verifier still refuses the count with the engine's sentence (parity). Frame reloaded on the row's own library database (asserted absent) and put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-set-gated-room-refused",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-export-refuse-gates (⚖ Robert 5c184d5c 'Refuse now', 5be4aa6b 'Won't-play draft', a96041c3 'Name room + feature'). The hosted maze lab, reloaded on the row's own database (asserted absent), holds the demo pack with one key door added to room 2, ringed; REPORT's compile row names the room and the door (at base rules.json was allowed with every door free), the rules.json door is disabled, and the REPORT's save is a won't-play draft whose note is the same sentence. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "seedling-js-runtime-lab-edit-play-it",
             "enabled": true,
             "category": "Seedling JS runtime",
@@ -3060,10 +3066,28 @@
             "_comment": "seedling-checkpoint-resume (S2). seedling_atlas on js: a resume with another mount key, and one with a Playback Bot walk in flight, are refused by name and change nothing. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoints-record-resume",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-panel (S3 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on, Record on: one Playback Bot walk (start -> owl's nest -> dungeon) records 2 arrivals (each after the glue's arrival boot, with its first solve request and first bot target); a fresh game shows the stored set and applies nothing; Resume #1 with a walk in flight stops+resets it, the same walk again: staging, first request and first target all match and a new #2 replaces the old; Resume #1 with then-press-Play: Play pressed once after ok, the walk goes on past #1. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-checkpoints-export-import",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear -> Import is deep-equal; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
+        },
+        {
             "id": "seedling-wasm-runtime-tools-restart-teleport",
             "enabled": true,
             "category": "Seedling wasm runtime",
             "_comment": "seedling-js-panel-restart. The JS row's Restart and teleport checks on the WASM runtime (WebGPU). Batch seedling-wasm."
+        },
+        {
+            "id": "seedling-wasm-runtime-checkpoints-js-only",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "seedling-checkpoints-panel (S3). seedling_generated_room on wasm, registered right after bot-names-refusal (registered last, it ran just before the lab door-set rows and made plays-held-rooms STUCK): the Checkpoints section is shown, reads 'JS runtime only' (buttons off, no recorder), and Resume is refused by that name. The wasm page is loaded but never started. Batch seedling-wasm."
         },
         {
             "id": "seedling-wasm-runtime-p4h-candidate-smoke",

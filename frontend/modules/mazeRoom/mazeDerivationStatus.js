@@ -1,0 +1,207 @@
+/**
+ * mazeRoom/mazeDerivationStatus — **CAN THE MAZE DERIVE A FEATURE'S ACCESS RULE, IN THIS KIND OF ROOM?**
+ * (content sets C0; ⚖ the user 2026-12-05 R6: "There might be some features that this doesn't work for.")
+ *
+ * ONE table of verdicts, per feature concept (`procgenCore/featureConcepts.js`, plus the coloured key door
+ * `CONCEPTS.door`) and per ROOM CONTEXT. It is DATA for the lab's rules export (which refuses by name what must not
+ * be exported) and for the F-slices. It is never a rule, and nothing reads it at play time.
+ *
+ * The context matters because the maze's rule extractor (`extractPathsAndObstacles`) has TWO branches: PATH mode,
+ * and ENGINE-PRICED mode, taken when the room has blocks, buttons or item actions (a "priced" room). Which branch a
+ * room takes is asked OF THE ENGINE (`derivationContext`), never re-implemented here.
+ *
+ * Verdicts (`DERIVATION_VERDICTS`):
+ *   derives        the derived rule matches the engine exactly
+ *   stricter       the derived rule may demand MORE than the engine needs (never less) — safe, maybe unbeatable
+ *   refuse         the derived rule may be LOOSER than the room, or cannot be trusted: an export must refuse it
+ *   not_applicable the context cannot occur (the feature itself makes every room it is in priced)
+ *   not_derivable  the maze does not model the feature at all
+ *
+ * Source: the tile derivability census (tile-primitives design, 2026-12-05) and its review by the tile designer, with
+ * the corrections content sets C0 measured (arrow traps derive in a priced room whatever the silencer; one-sided
+ * locks are stricter in both branches; pulls are stricter in both branches and refused outright for now; a moving
+ * hazard can block the runtime that `step` ignores). ⛔ EVERY VERDICT IS PINNED to the engine by
+ * `mazeDerivationStatus.test.js`: a hand-made room per (feature × context), the derived rules against exhaustive
+ * `step` reachability. The pin's law is "never looser than the label". An engine change that moves a verdict fails
+ * the pin, and this table is updated in that slice.
+ *
+ * ⛔ Imports the engine's exports (it is OUTSIDE the engine closure; the closure never imports it).
+ */
+
+import { deserializeMazeWorld, hasItemActions } from './mazeRoomEngine.js';
+import { featuresInPayload, featuresOfRecord } from '../procgenCore/editHalf.js';
+import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+
+export class DerivationStatusError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'DerivationStatusError';
+    }
+}
+const fail = (m) => { throw new DerivationStatusError(m); };
+
+export const DERIVATION_VERDICTS = Object.freeze(['derives', 'stricter', 'refuse', 'not_applicable', 'not_derivable']);
+
+/** ⛓ The census every row cites (by name and date; its files are not part of this repo). */
+export const DERIVATION_CENSUS = 'tile derivability census, 2026-12-05 (with content sets C0\'s measured corrections)';
+
+const row = (verdict, why) => Object.freeze({ verdict, why });
+const on = (condition, whenTrue, whenFalse) => Object.freeze({ condition, true: whenTrue, false: whenFalse });
+
+const ALWAYS_PRICED = (what) => row('not_applicable', `${what} makes every room it is in priced (the engine's own branch choice)`);
+
+/**
+ * ⛓⛓⛓ **THE TABLE.** `{unpriced, priced}`, each a verdict row, or `{condition, true, false}` when the verdict
+ * depends on a fact of the feature the caller supplies (`derivationStatus(id, {priced, [condition]: bool})`).
+ */
+export const MAZE_DERIVATION_STATUS = Object.freeze({
+    interior_exit: Object.freeze({
+        unpriced: row('derives', 'an exit is a dead-end target in both branches'),
+        priced: row('derives', 'an exit is a dead-end target in both branches'),
+    }),
+    door: Object.freeze({
+        unpriced: row('derives', 'a key door is a combo obstacle; both branches price it'),
+        priced: row('derives', 'a key door is a combo obstacle; both branches price it'),
+    }),
+    rule_gate: Object.freeze({
+        unpriced: row('derives', 'path mode compiles the rule, a counted Has included'),
+        priced: on('counted',
+            row('refuse', 'the priced search holds a SET inventory and refuses a counted rule by name'),
+            row('derives', 'the rule\'s items are on the priced axis')),
+    }),
+    entry_gate: Object.freeze({
+        unpriced: row('derives', 'path mode reads entry gates'),
+        priced: on('gated',
+            row('stricter', 'a gated entry\'s items are not on the priced axis, so the room may price them as unmet'),
+            row('derives', 'a one-way (null) entry gate carries no item')),
+    }),
+    held_door: Object.freeze({
+        unpriced: row('refuse', 'with no presser in the room its rule names the held signal as if it were an AP item'),
+        priced: row('derives', 'the priced search holds the signal while a presser does'),
+    }),
+    button: Object.freeze({ unpriced: ALWAYS_PRICED('a button'), priced: row('derives', 'held signals are priced by the engine search') }),
+    latching_button: Object.freeze({ unpriced: ALWAYS_PRICED('a latching button'), priced: row('derives', 'its event is on the priced axis') }),
+    block_kind: Object.freeze({ unpriced: ALWAYS_PRICED('a block'), priced: row('derives', 'the engine search pushes, strikes and wakes blocks') }),
+    strike_action: Object.freeze({ unpriced: ALWAYS_PRICED('an item action'), priced: row('derives', 'its item is on the priced axis') }),
+    block_sink: Object.freeze({
+        unpriced: row('derives', 'with no block to swallow, a sink is its cell\'s own obstacle'),
+        priced: row('derives', 'the engine search sinks blocks'),
+    }),
+    breakable_rock: Object.freeze({
+        unpriced: row('derives', 'with no item action in the room the rock never breaks: a wall both ways'),
+        priced: row('derives', 'its striking items are on the priced axis'),
+    }),
+    light_pole: Object.freeze({
+        unpriced: row('refuse', 'a pole needs an item action to light; in a room without one its signal is never held and path mode never reads it'),
+        priced: row('stricter', 'its carried event is not on the priced axis'),
+    }),
+    rope: Object.freeze({
+        unpriced: row('refuse', 'a rope needs an item action to cut; in a room without one its signal is never held and path mode never reads it'),
+        priced: row('stricter', 'its carried event is not on the priced axis'),
+    }),
+    arrow_trap: Object.freeze({
+        unpriced: row('refuse', 'path mode never reads an arrow lane: LOOSER'),
+        priced: row('derives', 'the engine search reads the lane, silenced or not'),
+    }),
+    one_sided_lock: Object.freeze({
+        unpriced: row('stricter', 'its event is charged as an item when the probe is stood on at arrival'),
+        priced: row('stricter', 'its event is not always on the priced axis (the come-back shape)'),
+    }),
+    lava_pull: Object.freeze({
+        unpriced: row('refuse', 'stranding (a non-monotone pull) is undetectable without a reachability search; F7\'s verifier decides'),
+        priced: row('refuse', 'stranding (a non-monotone pull) is undetectable without a reachability search; F7\'s verifier decides'),
+    }),
+    pulser: Object.freeze({
+        unpriced: row('derives', 'thin: 2 hand rooms (+1 unpriced), 0 corpus — a pulser with no presser never arms'),
+        priced: row('derives', 'thin: 2 hand rooms, 0 corpus'),
+    }),
+    moving_hazard: Object.freeze({
+        unpriced: row('refuse', '`step` does not model moving hazards; play applies them (`hazardRuntime`), and the derived rule assumes every hazard can be waited out — measured false: a hazard bouncing along a one-wide corridor blocks the far side even when waiting. Pending the user\'s content-pack decision on moving hazards'),
+        priced: row('refuse', 'the runtime refuses an item-action world with hazards by name (`planItemActions`)'),
+    }),
+    /* ── Seedling features the maze does not model (fidelity fences); no maze edit half declares them. ── */
+    enemy: Object.freeze({ unpriced: row('not_derivable', 'the maze does not model enemies'), priced: row('not_derivable', 'the maze does not model enemies') }),
+    boss: Object.freeze({ unpriced: row('not_derivable', 'the maze does not model bosses'), priced: row('not_derivable', 'the maze does not model bosses') }),
+    crusher: Object.freeze({ unpriced: row('not_derivable', 'the maze does not model the Crusher'), priced: row('not_derivable', 'the maze does not model the Crusher') }),
+    fallrock: Object.freeze({ unpriced: row('not_derivable', 'the maze does not model falling rocks'), priced: row('not_derivable', 'the maze does not model falling rocks') }),
+    chaser: Object.freeze({ unpriced: row('not_derivable', 'the maze has no chaser entity'), priced: row('not_derivable', 'the maze has no chaser entity') }),
+});
+
+/** ⛓ Every key the table covers (feature concept ids, `door`, and the unmodelled five). */
+export const DERIVATION_FEATURES = Object.freeze(Object.keys(MAZE_DERIVATION_STATUS));
+
+/** ⛓ The rows for features the maze does not model at all. */
+export const UNMODELLED_FEATURES = Object.freeze(['enemy', 'boss', 'crusher', 'fallrock', 'chaser']);
+
+/** ⛓ Does a deserialized world take the engine-priced branch? (the engine's own pieces) */
+export function worldIsPriced(world) {
+    return (world?.blocks?.size ?? 0) > 0 || (world?.buttons?.size ?? 0) > 0 || hasItemActions(world);
+}
+
+/**
+ * ⛓⛓ **THE ROOM CONTEXT** of a serialized maze room: `{priced}`, read through the engine's deserializer.
+ *
+ * @param {object} payload a serialized maze room (`playable_payload`)
+ * @returns {{priced: boolean}}
+ */
+export function derivationContext(payload) {
+    return { priced: worldIsPriced(deserializeMazeWorld(payload)) };
+}
+
+/** ⛓ Is a rule COUNTED (some `Has` with a count above 1)? The `counted` condition of `rule_gate`. */
+export function isCountedRule(rule) {
+    if (!rule || typeof rule !== 'object') return false;
+    if (rule.rule === 'Has' && (rule.args?.count ?? 1) > 1) return true;
+    return (rule.children ?? []).some(isCountedRule)
+        || Object.values(rule.args ?? {}).some((v) => v && typeof v === 'object' && isCountedRule(v));
+}
+
+/** ⛓ Is an entry gate GATED (names a gate, rather than `null`: one-way)? The `gated` condition of `entry_gate`. */
+export const isGatedEntry = (entryGate) => entryGate?.gate !== null && entryGate?.gate !== undefined;
+
+/**
+ * ⛓⛓⛓ **THE ACCESSOR** (lab rules export, F7). The verdict for one feature in one room context.
+ *
+ * @param {string} featureId a `DERIVATION_FEATURES` key
+ * @param {{priced: boolean, counted?: boolean, gated?: boolean}} context `derivationContext(payload)` plus the
+ *        condition the feature's priced row names (`rule_gate`: `counted`; `entry_gate`: `gated`)
+ * @returns {{feature: string, context: 'priced'|'unpriced', verdict: string, why: string, census: string}}
+ */
+export function derivationStatus(featureId, context) {
+    const entry = MAZE_DERIVATION_STATUS[featureId];
+    if (!entry) fail(`derivationStatus: "${featureId}" is not a feature the table covers — it covers [${DERIVATION_FEATURES.join(', ')}].`);
+    if (typeof context?.priced !== 'boolean') {
+        fail(`derivationStatus: "${featureId}" needs the room context \`{priced: boolean}\` (derivationContext(payload)).`);
+    }
+    const ctx = context.priced ? 'priced' : 'unpriced';
+    let r = entry[ctx];
+    if (r.condition) {
+        const v = context[r.condition];
+        if (typeof v !== 'boolean') {
+            fail(`derivationStatus: "${featureId}" in a ${ctx} room depends on \`${r.condition}\`; pass it as a boolean.`);
+        }
+        r = r[v];
+    }
+    return Object.freeze({ feature: featureId, context: ctx, verdict: r.verdict, why: r.why, census: DERIVATION_CENSUS });
+}
+
+/**
+ * ⛓⛓ **WHICH FEATURES A ROOM CARRIES** (lab rules export) — read off the maze's edit half (`fields` + `match`),
+ * never a second list. Each id is a `DERIVATION_FEATURES` key (its half's `derivation`).
+ *
+ * @param {object} payload a serialized maze room
+ * @returns {string[]} derivation keys, in the edit half's order, without duplicates
+ */
+export function mazeFeaturesOf(payload) {
+    return [...new Set(featuresInPayload(MAZE_FEATURE_REALISATIONS, payload)
+        .map((cid) => MAZE_FEATURE_REALISATIONS[cid].derivation))];
+}
+
+/**
+ * ⛓ **WHICH FEATURES ONE RECORD BELONGS TO** — `container` is `{kind: 'field'|'lib', name}` (e.g. `{kind: 'lib',
+ * name: 'obstacleLib'}`), `record` one entry of it. Derivation keys; possibly more than one.
+ */
+export function mazeFeaturesOfRecord(container, record) {
+    return [...new Set(featuresOfRecord(MAZE_FEATURE_REALISATIONS, container, record)
+        .map((cid) => MAZE_FEATURE_REALISATIONS[cid].derivation))];
+}
