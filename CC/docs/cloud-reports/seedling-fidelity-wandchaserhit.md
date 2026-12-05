@@ -6,7 +6,7 @@ Session `seedling-fidelity-wandchaserhit` (planner `seedling-fidelity-planning-3
 | | |
 |---|---|
 | start (base) | `e2c3fc08808f08ab65389b285edefab667068214` (W69 DEADFRAME2 re-merged onto main `176ef1c2ae`) |
-| head | this report's commit (the last); the last CODE head is named in § CI |
+| head | this report's commit (the last); the last CODE head is `3ba41309` (§ CI) |
 | harness branch | `claude/wandshot-chaser-hit-6gtvdw` (local `seedling-fidelity-wandchaserhit`) |
 | verdict | **PASS**: one key, default OFF, byte-identical OFF. ON, every witness matches the game at every sampled tick, and rules-15's L74 r2c2 → L75 pass runs hitless on the model |
 
@@ -190,6 +190,9 @@ wave-filter lists (`fidelityCeremony126`, `fidelityFrozenPress` W39) and `contac
   needs either to fire it before the forecast's window opens or to step `stepWandShot` in the forecast.
 - **The ceremony refusal:** a pickup within 30 ticks of a wand hit on a chaser refuses
   (`assertNoCeremonyBesideLiveChaser`).
+- **A first ON solve to read:** `spearPressGateWait.test.js`'s L63 witness, run with `SPEAR_PRESS_GATE_WAIT` and this
+  key both ON, solves (497 ticks, `modelHits {hits: 1}`). OFF it throws on `jellyfish@160,64`. Whether that hit is a
+  Jellyfish contact that the wand hit's window should have prevented is not traced.
 - **Rows to build on:** `fidelityWandChaserHit.test.js`; `l74-wandonly-x66` and `l74-wandonly-noopen-x66` are the
   Wand-alone tapes (game GAME YES), and `run.wandChaserHits` is the ledger.
 
@@ -211,6 +214,54 @@ wave-filter lists (`fidelityCeremony126`, `fidelityFrozenPress` W39) and `contac
 - (d) the freeze is derived from the source, not witnessed on a page.
 - The Fire Wand Fusion (damage 1, a 5×5 box) is outside this run (`weaponForPress`).
 
+## The ON test sweep
+
+`SEEDLING_WAND_SHOT_CHASER_HIT=1` over the 305 test files that import the seedlingDemo model (`onlist.txt`, built off
+the import closure of `levelRun.js`/`contactFidelity.js`). The test files are bounded: `npx vitest run <paths> --maxWorkers=3`;
+the slow and train files run one at a time under their own configs.
+
+- **Fast tier, 268 files:** 265 pass. 7071 of 7074 tests pass; 3 are red, classified by file:row:
+  - `contactFidelity.test.js` › *the shipped defaults: all three ON*: **env artifact**. The row reads
+    `CONTACT_FIDELITY` after the env override, so `wandShotChaserHit` reads `true`. It is green OFF.
+  - `fidelityDeadFrame2.test.js` › *the keys ship OFF, appended last in this order*: **a real pin I had missed**, red
+    OFF too. It slices the keys after `wandShotEnemyBodies` and compares them to its own three; my array-form pin sweep
+    did not match that shape. Fixed at `3ba41309`: the pin appends `wandShotChaserHit`; it is the only slice-form pin
+    that names the tail (the five sibling files using `indexOf`/`slice` pass OFF, 165/165).
+  - `spearPressGateWait.test.js` › *ON: the verb waits 2 idle ticks …*: **a real, explained mover**, and the one row that
+    shows the key's purpose. The row runs its own `SPEAR_PRESS_GATE_WAIT` ON; its walk to route step 2 fires the
+    still-selected wand at `jellyfish@160,64`, and OFF that shot throws (the row pins exactly that throw). With this
+    key ON as well, the shot lands (the Jellyfish takes the hit, no kill), the walk goes on, and the L63
+    reach-exit `(0,96)` **solves**: a 497-tick plan, verbs `kill, shove, walk`, `modelHits {hits: 1, deaths: 0}`,
+    the gate asked 4×. This is a **refusal turning into a plan**, not a hitless leg turning into a hit-taking one: OFF
+    there is no plan at all. Where on the route that 1 hit is taken is **not traced here** (hammer's, below). The row stays
+    as it is (it pins OFF-this-key behaviour); hammer owns the solver, so no row is moved here.
+- **Slow + train tiers, 37 files:** **37/37 green** ON (`actionNodesTownScale`, `braidRegime2`, both
+  `deriveLevelWorldLogic` slows, `fidelityCorpseBump2`, `fidelityDeadFrame2.slow`, `fidelityL40Bk2Solver`,
+  `fidelityL40Latch`, `fidelityWandChaserHit.slow`, `fidelityWandEnemyBodies.slow`, `fidelityWandTrapBodies.slow`,
+  every `hammer*.train`, `strategySwitchEscape`, `strategySwitchGrade`, `walkBladeArm`).
+
 ## Gates
 
-(filled in below)
+| gate | result |
+|---|---|
+| `fidelityWandChaserHit.test.js` | 28/28 |
+| bounded gate set, base → head (57 files) | 1559 → 1588 pass, 0 red |
+| the ON sweep | above: 3 red rows, each classified (1 env artifact, 1 missed pin fixed, 1 explained mover) |
+| `check-procgen-docs` | PASS |
+| `generate-procgen-reference --check` | PASS |
+| constants census `--check` | PASS |
+| `measure-seedling-solver-surface --check` | GREEN after `--write` (only moved lines plus the `wandChaserHits` getter); `seedlingSolverSurface.test.js` 36/36 |
+| `ci-producer-checks.mjs --jobs=2` | 100 run: 99 green, **1 red** (`action-nodes-compile`: *the mystery case export … is missing (is the submodule checked out?)*, the `mystery-clue-game` submodule is not checked out in this container; environmental, not this slice), 1 skipped (`plan-seedling-r7-ends-meet`, a browser arm) |
+| `solve-seedling-{r8-battery,r8-d2-chain,r8-l18,r8-tail,r9-l3,r9-campaign}.mjs --check` | 6/6 *all checks green* |
+| mutants | 3 of 3 killed (§ D2) |
+| acceptance md5 | unchanged OFF and ON |
+| committed tapes | 0 movers |
+
+## CI
+
+- **The last CODE head: `3ba41309`** (it touches `frontend/**`). Its `JavaScript Unit Tests` push run is green:
+  `suite: vitest (unfiltered) 1616/32842 (32842 passed | 0 skipped | 0 failed)`, `slow battery 48/484 (484 passed)`.
+- The earlier draft `f402a26f`'s run was cancelled by the later pushes. It carried the stale surface table and the
+  missed DeadFrame2 pin, both fixed by `9428b378`/`3ba41309`.
+- **For the planner:** `gh workflow run unittests_frontend.yml -R PeerInfinity/Archipelago-CC --ref claude/wandshot-chaser-hit-6gtvdw -f train_only=true`
+  at `3ba41309`. It is not dispatched from here (403). Locally, the 37 slow/train files are green ON (above).
