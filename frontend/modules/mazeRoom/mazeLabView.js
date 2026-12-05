@@ -2713,7 +2713,7 @@ export function main() {
                 gridFor: (region) => {
                     if (partOfRegion(region.region_id) !== mz.id) return null;
                     const entry = setSession?.record().parts?.[mz.id]?.entries?.[region.map_ref];
-                    return entry ? mazeGridFor(entry.payload) : null;
+                    return entry ? mazeGridFor(entry.payload, { room: region.region_id }) : null;
                 },
             },
         };
@@ -3333,7 +3333,7 @@ export function main() {
             : null;
         const mzGridFor = (region) => {
             const entry = record.parts?.[mzPart?.id]?.entries?.[region.map_ref];
-            return entry ? mazeGridFor(entry.payload) : null;
+            return entry ? mazeGridFor(entry.payload, { room: region.region_id }) : null;
         };
         return {
             ...MAZE_CONDITION_DEPS,

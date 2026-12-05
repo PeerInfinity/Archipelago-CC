@@ -15,6 +15,9 @@
  *
  * ⚖ Q2 (Robert, 2026-11-22: "Draft, marked won't play"): a save point that finds the set invalid, that compiles no
  * rules saves a DRAFT with `wontPlay: '<why>'`, never a version.
+ * ⛓ lab-maze-export-refuse-gates (⚖ Robert 5be4aa6b "Won't-play draft", a96041c3 "Name room + feature"): a set
+ *   holding a room the wall/open map cannot express (a lock, gate, rock, trap, pull, hazard) compiles no rules, so it
+ *   saves a won't-play DRAFT whose `wontPlay` is the export refusal's sentence, naming the room and the feature.
  * ⛓ A DRAFT (an edit, `op`) holds the arm's documents stamped WITHOUT validation, and no rules.
  *
  * ⛔ The atlas is stamped by the maze lab's door (`mazeSetLab.mazeLabAtlasDoor`, over this record's rooms), a fresh
@@ -79,7 +82,7 @@ export function armOf(record, ctx = {}) {
                 gridFor: (region) => {
                     if (partOfRegion(region.region_id) !== mz.id) return null;
                     const entry = record.parts?.[mz.id]?.entries?.[region.map_ref];
-                    return entry ? mazeGridFor(entry.payload) : null;
+                    return entry ? mazeGridFor(entry.payload, { room: region.region_id }) : null;
                 },
             },
         } : {};
@@ -149,7 +152,14 @@ export function librarySaveOf(record, kind, ctx = {}) {
         atlasSchema: ctx.atlasSchema ?? undefined,
     });
     if (!rep.download.rules.allowed || !rep.rules) {
-        return draftOf(`no rules.json compiles: ${rep.download.rules.why ?? 'the report refused the export'}`);
+        /**
+         * ⛓ ⚖ Robert a96041c3 ("Name room + feature"): a COMPILE refusal's draft carries the report's compile row — the
+         * export refusal's sentence naming the room and the feature (`mazeAtlasDerivation.exportRefusalSentence`) —
+         * rather than the report's generic `why`, which is shared with the Seedling lab and stays as it is. Any other
+         * refusal (validate, derive, reach) keeps its own `why`. Maze-only: `watchLibraryMembers.js` is untouched.
+         */
+        const compileRow = rep.rows.find((r) => r.kind === 'compile' && r.severity === 'error');
+        return draftOf(`no rules.json compiles: ${compileRow?.text ?? rep.download.rules.why ?? 'the report refused the export'}`);
     }
     const members = [...documentMembers(arm, downloaded), { role: 'rules', idKey: null, doc: rep.rules, kind: 'rules' }];
     if (rep.atlas) {
