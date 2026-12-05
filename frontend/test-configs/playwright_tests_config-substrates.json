@@ -3018,6 +3018,18 @@
             "_comment": "CLICK ACTIONS CA-S4 (user 2026-11-20T16:29:00Z, 'Per-map option'): seedling_atlas on js. The Graph's flash.teleport seeds from the box at the registration, then the strip decides (teleports with the box unticked; set false, no teleport with the box ticked); the Map's starts OFF (no teleport, box ticked), turned on it teleports; a non-map originator's location check still follows the box, the maps' never do. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoint-resume",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoint-resume (S2 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on: record at the owl's nest arrival of a real walk (the bot: the chest, out of the house, down the stairs), a fresh game, then resumeSeedlingCheckpoint: AP region = game room, checked set, staging digest, first solve request identity and first bot target equal the recorded ones. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-checkpoint-resume-refusals",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoint-resume (S2). seedling_atlas on js: a resume with another mount key, and one with a Playback Bot walk in flight, are refused by name and change nothing. Batch seedling-js."
+        },
+        {
             "id": "seedling-wasm-runtime-tools-restart-teleport",
             "enabled": true,
             "category": "Seedling wasm runtime",

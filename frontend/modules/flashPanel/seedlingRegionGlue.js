@@ -61,6 +61,8 @@ export const ACTIVE_SUBSTRATE_EVENT = 'procgen:activeSubstrateChanged';
 export const AP_ITEM_FOUND_EVENT = 'flashSeedling:apItemFound';
 /** The `source` of the AP move a Tools teleport makes (`teleportTool`). */
 export const TELEPORT_TOOL_SOURCE = 'flashPanel-teleport';
+/** ⛓ seedling-checkpoint-resume — the `source` of the AP move a checkpoint resume makes (`resumeArrival`). */
+export const CHECKPOINT_RESUME_SOURCE = 'flashPanel-checkpoint-resume';
 
 /**
  * ⛓ RESTART — the `stopBotWalks` the panel hands the glue: stop every Playback Bot controller with a walk in flight,
@@ -205,11 +207,15 @@ export class SeedlingRegionGlue {
         /** ⛓ TELEPORT TOOL — the last Tools teleport's decision (`teleportTool`), and its spot awaiting the region load. */
         this.lastTeleport = null;
         this._toolSpot = null;
+        /** ⛓ seedling-checkpoint-resume — the resume awaiting its region load (`resumeArrival`), and how the last one landed. */
+        this._resume = null;
+        this.lastResume = null;
         // Diagnostics — the verify script reads these rather than inferring
         // behaviour from console text.
         this.stats = { loads: 0, teleports: 0, arrivalPushes: 0, regionMoves: 0, warnings: 0, parks: 0,
             resumes: 0, setDeliveries: 0, locationChecks: 0, itemsFound: 0, doorsLocked: 0, bounces: 0,
             logicalMoves: 0, positionReads: 0, restarts: 0, eventsCollected: 0, loopResets: 0, toolTeleports: 0, rederives: 0,
+            checkpointResumes: 0,
             // ⛓ WALK IDENTITY — a Restart's start-hop teleport pushed in the turn it was queued (`at`: the site)
             restartPushes: [] };
         /** ⛓ LOGICAL LINKS — is a Playback Bot walk in flight (its route credits its own links)? */
@@ -639,6 +645,83 @@ export class SeedlingRegionGlue {
     }
 
     /**
+     * ⛓⛓ seedling-checkpoint-resume — **THE AP REGION FOLLOWS A CHECKPOINT'S ARRIVAL, WITH NO START HOP.**
+     *
+     * The resume (`seedlingCheckpointResume.js`) has already put the AP state back; this moves the AP player to the
+     * checkpoint's region and lands the game there by RESTORING the checkpoint, in one turn of the region load:
+     *   1. `user:regionMove` into `region` with the warp's shape (`fromReset: true, updatePath: false`, no door — the
+     *      Tools teleport's), so procgenPlayer loads it as an ordinary no-door load, never the start hop;
+     *   2. at that load (`handleLoadRegion` → `_landResume`), the binding is handed `arrival` = the checkpoint's
+     *      constructor, so the arrival it arms (`pendingArrival` for a level change, the landing mark inside one level)
+     *      is THAT spot — not `seedlingStartSpawn`, not a door's spawn;
+     *   3. its teleport effect is carried out by `boot()` (the runtime's `restoreCheckpoint`, a synchronous boot AT the
+     *      constructor) instead of `adapter.teleport`: a host teleport would be a second boot (a second rng step);
+     *   4. the game's cleared table is read again at once (`syncEventsFromGame`), so restored clears collect their events.
+     * DECLINED BY NAME (nothing published): no game; the binding parked or not reporting; a swap of ours in flight; loop
+     * mode; a region not ours; no dispatcher. `{taken, why, …}` → the decision; the landing lands on `lastResume`.
+     */
+    resumeArrival({ region = null, arrival = null, arrivedFrom = null, boot = null, token = null } = {}) {
+        const decide = (taken, why, extra = {}) => ({ taken, why, ...extra, at: Date.now() });
+        if (!this.adapter) return decide(false, 'no game is attached');
+        if (!this.binding.active) return decide(false, 'another substrate owns the region (the binding is parked)');
+        if (!this.binding.baselineSeen) return decide(false, 'the game is not reporting yet');
+        const marks = this.swapState().marks;
+        if (marks.length) return decide(false, `a swap of the region binding is in flight (${marks.join(', ')})`);
+        if (this.getLoop()?.isLoopModeActive?.() === true) return decide(false, 'loop mode is on — a resume there is not routed through the queue');
+        if (typeof region !== 'string') return decide(false, 'no target region');
+        if (!arrival || ![arrival.level, arrival.x, arrival.y].every(Number.isInteger)) return decide(false, 'no integer arrival {level, x, y}');
+        if (typeof boot !== 'function') return decide(false, 'no boot for the arrival');
+        const procgen = this.getProcgen() ?? null;
+        const substrate = procgen?.getRegionInfo?.(region)?.substrate ?? null;
+        if (!this.substrateIds.has(substrate)) return decide(false, `"${region}" is not a Seedling region of this preset`);
+        const dispatcher = this.getDispatcher();
+        if (!dispatcher?.publish) return decide(false, 'no dispatcher');
+        const from = this.getLoop()?.getCurrentRegion?.() ?? this.binding.region;
+        // ⛔ A logical move INTO THIS REGION still pending (its load not in yet) would SWALLOW the resume's load as
+        // "entered by a logical link" (`onLoadRegion`'s first branch) and nothing would boot: the resume replaces it.
+        // Only that one: a pending move into ANOTHER region keeps its mark, so its own load is still swallowed (no
+        // teleport) and ends the resume by name (rules-15's review).
+        this.binding.pendingLogical = this.binding.pendingLogical.filter((m) => m.region !== region);
+        this._resume = { region, arrival: { level: arrival.level, x: arrival.x, y: arrival.y }, arrivedFrom, boot, token };
+        this.lastResume = null;
+        dispatcher.publish('user:regionMove', {
+            sourceRegion: from,
+            targetRegion: region,
+            exitName: null,
+            source: CHECKPOINT_RESUME_SOURCE,
+            fromReset: true,
+            updatePath: false,
+        }, { initialTarget: 'bottom' });
+        this._log(`[checkpoint] the AP player moved "${from}" -> "${region}" (a checkpoint's arrival: level ${arrival.level} `
+            + `(${arrival.x}, ${arrival.y}))`);
+        return decide(true, null, { from, region, token });
+    }
+
+    /** ⛓ seedling-checkpoint-resume — the resume's region load: the binding armed for the checkpoint's arrival, then the boot. */
+    _landResume(resume, payload) {
+        const effects = this.binding.onLoadRegion({ ...payload, arrivedFrom: resume.arrivedFrom ?? payload?.arrivedFrom ?? null,
+            arrival: resume.arrival });
+        let landing = null;
+        let booted = null;
+        for (const effect of effects) {
+            if (effect.type !== 'teleport' || landing) { this.apply([effect]); continue; }
+            landing = { level: effect.level, x: effect.x, y: effect.y };
+            try { booted = resume.boot(landing); } catch (e) { booted = { ok: false, reason: `the boot threw: ${e?.message ?? e}` }; }
+        }
+        const events = booted?.ok ? this.syncEventsFromGame() : null;
+        this.stats.checkpointResumes += 1;
+        this.lastResume = {
+            token: resume.token, region: resume.region, arrival: resume.arrival, landing,
+            booted: booted ?? { ok: false, reason: 'the binding armed no arrival teleport (parked, or the game not reporting)' },
+            pendingArrival: this.binding.pendingArrival ? { ...this.binding.pendingArrival } : null,
+            events: events ? events.filter((e) => e.type === 'eventCollect').map((e) => e.location) : null,
+            at: Date.now(),
+        };
+        if (!booted?.ok) this._warn(`[checkpoint] the resume into "${resume.region}" did NOT boot — ${this.lastResume.booted.reason}`);
+        return this.lastResume;
+    }
+
+    /**
      * The region of ours that holds `spot` (a CONSTRUCTOR position, `new Game(level, x, y)`: the player's centre, which
      * a position read reports, is 8 px further). A level with sub-regions: the one under the centre, else the nearest
      * ring of tiles that holds any (a door's approach cell is crossing material, in none), when that ring agrees.
@@ -755,6 +838,19 @@ export class SeedlingRegionGlue {
                     + `would run on the vanilla rooms — ${gate.why}`);
                 return;
             }
+        }
+        // ⛓ seedling-checkpoint-resume — the resume's own load lands the checkpoint; ANY load ends a pending resume (a
+        // move a gate swallowed must not leave one for a later ordinary arrival into that region).
+        const resume = this._resume;
+        this._resume = null;
+        if (resume && resume.region === payload?.region_id) {
+            this._toolSpot = null;
+            this._landResume(resume, payload);
+            return;
+        }
+        if (resume) {
+            this.lastResume = { token: resume.token, region: resume.region, landing: null,
+                booted: { ok: false, reason: `the region load was "${payload?.region_id ?? null}", not "${resume.region}"` }, at: Date.now() };
         }
         this.apply(this.binding.onLoadRegion(payload ?? {}));
         // ⛓ TELEPORT TOOL — the spot asked for, inside the level the arrival just entered.
