@@ -4,7 +4,8 @@
  * set covers fails without the charge and succeeds with it.
  *
  * MUTATIONS (each reds the named row):
- *   m1 `discsSeal` ignored (every disc stamped)             -> "a trap with a path outside its reach charges nothing"
+ *   m1 the seal test decides stamping again (sealed [] -> no stamp; the rule before tile-t-every-trap)
+ *        -> "a trap with a path outside its reach is stamped …" and "L80 and L108: … every live disc is stamped"
  *   m2 the flood does not avoid live reaches                 -> "no cardinal spot reachable outside every disc: Suit only"
  *   m3 a killed trap stays live in the kill order            -> "discs killed in order (the L78 shape): both take the Spear"
  *   m4 `cardinalKillSpots` searches from k = 1 (inside the disc) -> "the Sword never qualifies (derived, not listed)"
@@ -190,12 +191,16 @@ describe('rule T — the charge', () => {
         expect(walks(out.grid, [0, 2], [14, 2], [SUIT])).toBe(true);
     });
 
-    it('a trap with a path outside its reach charges nothing (the discs seal no anchor pair)', () => {
+    // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): every live disc is stamped; the seal test is a
+    // diagnostic (`sealed`). The way round still costs nothing: the walk floods around the gated disc.
+    it('a trap with a path outside its reach is stamped, yet charges the route nothing (the seal test only reports)', () => {
         const s = synth(WAY_ROUND);
         const out = stamp(s);
         expect(out.sealed).toEqual([]);
-        expect(out.traps).toEqual([]);
-        expect(out.grid).toBe(s.grid);
+        expect(out.traps.map((r) => r.trap)).toEqual([[7, 6]]);
+        expect(out.grid).not.toBe(s.grid);
+        expect(walks(out.grid, [0, 6], [14, 6])).toBe(true);
+        expect(walks(out.grid, [14, 6], [0, 6])).toBe(true);
     });
 });
 
@@ -297,12 +302,47 @@ describe('rule T — the delivered set (through the producer)', () => {
         for (const c of grid.cells) expect(new Set((c.conditions ?? []).map(key)).size).toBe((c.conditions ?? []).length);
     });
 
-    it('L80 and L108: their discs seal nothing, so nothing is stamped', () => {
+    // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): this row used to read "their discs seal nothing,
+    // so nothing is stamped". Their discs still seal no anchor pair (`sealed`, the diagnostic, stays []), and every live
+    // disc is stamped now.
+    it('L80 and L108: their discs seal no anchor pair (the diagnostic), and every live disc is stamped', () => {
+        const want = { 80: [[5, 6], [2, 14]], 108: [[8, 5], [8, 8], [8, 11]] };
         for (const n of [80, 108]) {
             playthroughGridFor(level(n));
             const t = playthroughTrapTongues.get(n);
             expect(t.sealed, `L${n}`).toEqual([]);
-            expect(t.traps, `L${n}`).toEqual([]);
+            expect(t.traps.map((r) => key(r.trap)).sort(), `L${n}`).toEqual(want[n].map(key).sort());
+            for (const r of t.traps) expect(r.cells.length, `L${n} ${r.trap}`).toBeGreaterThan(0);
         }
+    });
+
+    // ⛓ tile-t-every-trap — the witnessed GAME NO (cloud-report-rules-k-wand-rows-witness, § L80 r8c4 → r9c5): without the
+    // Dark Suit, lavatrap (5,6) reels a player from (5,8) (32 px, class (i)) and kills them, so the way from the old r8c4
+    // side ((4,8)/(5,8)) to r9c5 costs the Suit. Asserted on the cells, not on sub-region names (the split renames them).
+    it('L80: (5,8) and (4,8) carry lavatrap (5,6)\'s T condition, so r8c4 → r9c5 costs the Dark Suit', () => {
+        const grid = playthroughGridFor(level(80));
+        const row = playthroughTrapTongues.get(80).traps.find((r) => key(r.trap) === key([5, 6]));
+        expect(row.arms).toEqual([]);
+        const at = ([x, y]) => grid.cells[(y - (grid.origin?.y ?? 0)) * grid.width + (x - (grid.origin?.x ?? 0))];
+        for (const c of [[5, 8], [4, 8]]) {
+            expect(row.cells.map(key), `${c}`).toContain(key(c));
+            expect((at(c).conditions ?? []).map(key), `${c}`).toContain(key(row.condition));
+        }
+        // no arm: the condition the cells carry is the Dark Suit alone
+        expect(TONGUE_KILL_CLASSES.lavatrap.condition).toEqual(SUIT);
+        expect(key(row.condition)).toBe(key(tongueCondition(SUIT, [])));
+    });
+
+    // KNOWN BOUND (tile-t-every-trap): the tile-centre disc holds three class-(ii) cells of L80 at 35 px: (4,8) of
+    // lavatrap (5,6), (1,16) and (3,12) of lavatrap (2,14). The game reels from the player's own position, and none of
+    // them is reached by a walk that comes within 32 px without first crossing a class-(i) cell, except (4,8), which a
+    // player can stand on from (4,9) unreeled. So T is slightly stricter than the game on them. Each is a dead end with no
+    // location, door or landing, so no reach moves; a per-cell class split would relax them if one ever lands there.
+    it('L80 known bound: the over-strict class-(ii) dead ends (4,8), (1,16), (3,12) are gated', () => {
+        playthroughGridFor(level(80));
+        const traps = playthroughTrapTongues.get(80).traps;
+        const cellsOf = (t) => traps.find((r) => key(r.trap) === key(t)).cells.map(key);
+        expect(cellsOf([5, 6])).toContain(key([4, 8]));
+        expect(cellsOf([2, 14])).toEqual(expect.arrayContaining([[1, 16], [3, 12]].map(key)));
     });
 });
