@@ -82,7 +82,8 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ rules-ap-chest-solid: the AP chest is a one-sided Solid — L11 and L38 split in two, L25 gains its chest sub-region, L63 loses its chest one-tile sub-region (190 -> 191)
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): viaHolder 197 -> 198, the same chest delta (+1) on main's count.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): viaHolder 198 -> 197 (L61 +2, L71 +1, L75 -4).
-        expect(counts).toEqual({ self: 116, viaHolder: 197 });
+        // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
+        expect(counts).toEqual({ self: 116, viaHolder: 196 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
         expect(holders.size).toBe(61);
