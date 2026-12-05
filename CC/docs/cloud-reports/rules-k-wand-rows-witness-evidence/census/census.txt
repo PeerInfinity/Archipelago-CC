@@ -1,0 +1,187 @@
+guard L72 lavarunner@80,216 faster=[16, 17] cut=19
+guard L72 lavarunner@136,88 faster=[17, 16] cut=30
+guard L72 lavarunner@216,240 faster=[17, 16] cut=18
+guard L73 lavarunner@32,24 faster=[17, 16] cut=12
+guard L74 lavarunner@24,56 faster=[16, 17, 31] cut=13
+guard L74 lavarunner@208,96 faster=[16, 17, 31] cut=22
+guard L75 lavarunner@8,112 faster=[17, 16] cut=16
+guard L75 lavarunner@104,64 faster=[17, 16] cut=17
+guard L77 lavarunner@80,272 faster=[17, 16, 31] cut=20
+guard L77 lavarunner@112,256 faster=[17, 16, 31] cut=26
+guard L78 lavarunner@192,144 faster=[17, 16, 31] cut=17
+guard L78 lavarunner@144,72 faster=[16, 17, 31] cut=30
+guard L78 lavarunner@96,32 faster=[17, 16, 31] cut=32
+guard L78 lavarunner@56,120 faster=[17, 16, 31] cut=17
+guard L78 lavarunner@112,136 faster=[17, 16, 31] cut=22
+guard L80 lavarunner@80,32 faster=[17, 16] cut=11
+guard L80 lavarunner@0,96 faster=[17, 16] cut=9
+guard L80 lavarunner@120,208 faster=[17, 16] cut=6
+guard L80 lavarunner@0,144 faster=[17, 16] cut=6
+guard L99 lavarunner@192,64 faster=[17, 31, 16, 33, 4, None] cut=4
+guard L99 lavarunner@160,32 faster=[17, 16, 31, 33, 4, None] cut=8
+guard L99 lavarunner@176,64 faster=[17, 31, 16, 33, 4, None] cut=5
+164 rows with the arm in a guarded level; 164 differ from the K-off build
+72 | r0c11->r10c8 | And(Dark Suit, ARM) | ABSENT | True
+72 | r0c11->r11c11 | And(Dark Suit, ARM) | ABSENT | True
+72 | r0c11->r11c6 | And(Dark Suit, ARM) | ABSENT | True
+72 | r0c11->r16c0 | And(Dark Suit, ARM) | ABSENT | True
+72 | r0c11->r2c10 | ARM | ABSENT | True
+72 | r0c11->r5c4 | And(Dark Suit, ARM) | ABSENT | True
+72 | r0c11->r9c10 | And(Dark Suit, ARM) | ABSENT | True
+72 | r0c11->r9c12 | And(Dark Suit, ARM) | ABSENT | True
+72 | r0c11->r9c14 | And(Dark Suit, ARM) | ABSENT | True
+72 | r10c8->r11c11 | ARM | ABSENT | True
+72 | r10c8->r11c6 | ARM | ABSENT | True
+72 | r10c8->r16c0 | And(Dark Suit, ARM) | ABSENT | True
+72 | r10c8->r2c10 | And(Dark Suit, ARM) | ABSENT | True
+72 | r10c8->r5c4 | And(Dark Suit, ARM) | ABSENT | True
+72 | r10c8->r6c17 | And(Dark Suit, ARM) | ABSENT | True
+72 | r10c8->r9c10 | ARM | ABSENT | True
+72 | r10c8->r9c12 | And(Dark Suit, ARM) | ABSENT | True
+72 | r10c8->r9c14 | And(Dark Suit, ARM) | ABSENT | True
+72 | r11c11->r11c6 | ARM | ABSENT | True
+72 | r11c11->r16c0 | And(Dark Suit, ARM) | ABSENT | True
+72 | r11c11->r2c10 | And(Dark Suit, ARM) | ABSENT | True
+72 | r11c11->r5c4 | And(Dark Suit, ARM) | ABSENT | True
+72 | r11c11->r6c17 | ARM | ABSENT | True
+72 | r11c11->r9c10 | ARM | ABSENT | True
+72 | r11c11->r9c12 | ARM | ABSENT | True
+72 | r11c11->r9c14 | ARM | ABSENT | True
+72 | r11c6->r16c0 | ARM | ABSENT | True
+72 | r11c6->r2c10 | And(Dark Suit, ARM) | ABSENT | True
+72 | r11c6->r5c4 | And(Dark Suit, ARM) | ABSENT | True
+72 | r11c6->r6c17 | And(Dark Suit, ARM) | ABSENT | True
+72 | r11c6->r9c10 | ARM | ABSENT | True
+72 | r11c6->r9c12 | And(Dark Suit, ARM) | ABSENT | True
+72 | r11c6->r9c14 | And(Dark Suit, ARM) | ABSENT | True
+72 | r16c0->r2c10 | And(Dark Suit, ARM) | ABSENT | True
+72 | r16c0->r5c4 | And(Dark Suit, ARM) | ABSENT | True
+72 | r16c0->r6c17 | And(Dark Suit, ARM) | ABSENT | True
+72 | r16c0->r9c10 | And(Dark Suit, ARM) | ABSENT | True
+72 | r16c0->r9c12 | And(Dark Suit, ARM) | ABSENT | True
+72 | r16c0->r9c14 | And(Dark Suit, ARM) | ABSENT | True
+72 | r2c10->r5c4 | Or(Dark Suit, Progressive Sword, Ghost Spear, Wand, Progressive Shield×2) | ABSENT | True
+72 | r2c10->r6c17 | And(Dark Suit, ARM) | ABSENT | True
+72 | r2c10->r9c10 | And(Dark Suit, ARM) | ABSENT | True
+72 | r2c10->r9c12 | And(Dark Suit, ARM) | ABSENT | True
+72 | r2c10->r9c14 | And(Dark Suit, ARM) | ABSENT | True
+72 | r5c4->r6c17 | ARM | ABSENT | True
+72 | r5c4->r9c14 | And(Dark Suit, ARM) | ABSENT | True
+72 | r6c17->r9c10 | And(Dark Suit, ARM) | ABSENT | True
+72 | r6c17->r9c12 | And(Dark Suit, ARM) | ABSENT | True
+72 | r9c10->r9c14 | And(Dark Suit, ARM) | ABSENT | True
+72 | r9c12->r9c14 | And(Dark Suit, ARM) | ABSENT | True
+73 | r0c4->r1c6 | ARM | ABSENT | True
+73 | r0c4->r2c3 | ARM | ABSENT | True
+73 | r0c4->r2c5 | ARM | ABSENT | True
+73 | r0c4->r4c4 | Or(And(Dark Suit, ARM), Progressive Sword, Ghost Spear) | ABSENT | True
+73 | r0c4->r8c2 | And(Dark Suit, ARM) | ABSENT | True
+73 | r1c6->r2c5 | ARM | ABSENT | True
+73 | r2c3->r2c5 | ARM | ABSENT | True
+73 | r2c3->r8c2 | And(Dark Suit, ARM) | ABSENT | True
+73 | r3c7->r4c4 | ARM | ABSENT | True
+73 | r3c7->r5c7 | ARM | ABSENT | True
+73 | r4c4->r5c7 | ARM | ABSENT | True
+73 | r4c4->r8c2 | And(Dark Suit, ARM) | ABSENT | True
+73 | r5c7->r8c2 | Or(Dark Suit, Progressive Sword, Ghost Spear, Wand, Progressive Shield×2) | ABSENT | True
+74 | r1c7->r2c11 | ARM | ABSENT | True
+74 | r1c7->r2c2 | ARM | ABSENT | True
+74 | r1c7->r8c1 | And(Dark Suit, ARM) | ABSENT | True
+74 | r2c11->r2c2 | And(Dark Suit, ARM) | ABSENT | True
+74 | r2c11->r8c1 | And(Dark Suit, ARM) | ABSENT | True
+74 | r2c11->r8c18 | ARM | ABSENT | True
+74 | r2c2->r8c1 | ARM | ABSENT | True
+74 | r2c2->r8c18 | And(Dark Suit, ARM) | ABSENT | True
+74 | r8c1->r8c18 | And(Dark Suit, ARM) | ABSENT | True
+75 | r0c4->r11c3 | And(Dark Suit, ARM) | True | True
+75 | r0c4->r11c5 | And(Dark Suit, ARM) | ABSENT | True
+75 | r0c4->r13c3 | And(Dark Suit, ARM) | ABSENT | True
+75 | r0c4->r2c5 | ARM | ABSENT | True
+75 | r0c4->r3c3 | ARM | ABSENT | True
+75 | r11c3->r11c5 | ARM | ABSENT | True
+75 | r11c3->r13c3 | ARM | ABSENT | True
+75 | r11c3->r2c5 | And(Dark Suit, ARM) | ABSENT | True
+75 | r11c3->r3c3 | And(Dark Suit, ARM) | ABSENT | True
+75 | r11c5->r2c5 | And(Dark Suit, ARM) | ABSENT | True
+75 | r11c5->r3c3 | And(Dark Suit, ARM) | ABSENT | True
+75 | r13c3->r2c5 | And(Dark Suit, ARM) | ABSENT | True
+75 | r13c3->r3c3 | And(Dark Suit, ARM) | ABSENT | True
+75 | r2c5->r3c3 | ARM | ABSENT | True
+75 | r3c3->r11c3 | ARM | ABSENT | True
+75 | r3c3->r11c5 | ARM | ABSENT | True
+77 | r12c6->r15c6 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | Or(Dark Suit, Ghost Spear) | True
+77 | r12c6->r18c6 | And(Dark Suit, ARM) | ABSENT | True
+77 | r12c6->r2c0 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | Or(Dark Suit, Ghost Spear) | True
+77 | r15c6->r18c6 | ARM | ABSENT | True
+77 | r15c6->r2c0 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | Or(Dark Suit, Ghost Spear) | True
+77 | r18c6->r2c0 | And(Dark Suit, ARM) | ABSENT | True
+78 | r0c16->r0c2 | And(Dark Suit, ARM) | Dark Suit | True
+78 | r0c16->r3c12 | ARM | ABSENT | True
+78 | r0c16->r3c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | Dark Suit | True
+78 | r0c16->r4c2 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r0c16->r5c12 | ARM | ABSENT | True
+78 | r0c16->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | Or(Dark Suit, Ghost Spear) | True
+78 | r0c16->r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r0c16->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | Dark Suit | True
+78 | r0c16->r8c10 | And(Dark Suit, ARM) | ABSENT | True
+78 | r0c16->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r0c2->r3c12 | And(Dark Suit, ARM) | ABSENT | True
+78 | r0c2->r3c9 | And(Dark Suit, ARM) | Dark Suit | True
+78 | r0c2->r4c2 | Or(And(Dark Suit, ARM), Progressive Sword, Ghost Spear) | ABSENT | True
+78 | r0c2->r5c12 | And(Dark Suit, ARM) | ABSENT | True
+78 | r0c2->r5c6 | And(Dark Suit, ARM) | Dark Suit | True
+78 | r0c2->r6c11 | And(Dark Suit, ARM) | ABSENT | True
+78 | r0c2->r6c9 | And(Dark Suit, ARM) | Dark Suit | True
+78 | r0c2->r8c10 | And(Dark Suit, ARM) | ABSENT | True
+78 | r0c2->r8c8 | And(Dark Suit, ARM) | ABSENT | True
+78 | r3c12->r3c9 | And(Dark Suit, ARM) | ABSENT | True
+78 | r3c12->r4c2 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r3c12->r5c12 | ARM | ABSENT | True
+78 | r3c12->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r3c12->r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r3c12->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r3c12->r8c10 | And(Dark Suit, ARM) | ABSENT | True
+78 | r3c12->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r3c9->r4c2 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r3c9->r5c12 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r3c9->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | Or(Dark Suit, Ghost Spear) | True
+78 | r3c9->r6c11 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r3c9->r6c9 | And(Dark Suit, ARM) | Dark Suit | True
+78 | r3c9->r8c10 | And(Dark Suit, ARM) | ABSENT | True
+78 | r3c9->r8c8 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r4c2->r5c12 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r4c2->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r4c2->r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r4c2->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r4c2->r8c10 | And(Dark Suit, ARM) | ABSENT | True
+78 | r4c2->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r5c12->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r5c12->r6c11 | ARM | ABSENT | True
+78 | r5c12->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r5c12->r8c10 | ARM | ABSENT | True
+78 | r5c12->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r5c6->r6c11 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r5c6->r6c9 | And(Dark Suit, ARM) | Dark Suit | True
+78 | r5c6->r8c10 | And(Dark Suit, ARM) | ABSENT | True
+78 | r5c6->r8c8 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r6c11->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r6c11->r8c10 | ARM | ABSENT | True
+78 | r6c11->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | ABSENT | True
+78 | r6c9->r3c9 | And(Dark Suit, ARM) | Dark Suit | True
+78 | r6c9->r5c6 | And(Dark Suit, ARM) | Dark Suit | True
+78 | r6c9->r8c10 | And(Dark Suit, ARM) | ABSENT | True
+78 | r6c9->r8c8 | And(ARM, Or(Dark Suit, Ghost Spear)) | ABSENT | True
+78 | r8c10->r8c8 | ARM | ABSENT | True
+78 | r8c8->r6c9 | And(Dark Suit, ARM) | ABSENT | True
+80 | r0c2->r6c5 | And(Dark Suit, ARM) | ABSENT | True
+80 | r12c4->r13c3 | Or(Dark Suit, Progressive Sword, Ghost Spear, Wand, Progressive Shield×2) | ABSENT | True
+80 | r12c4->r14c2 | And(Dark Suit, ARM) | ABSENT | True
+80 | r14c2->r9c5 | And(Dark Suit, ARM) | ABSENT | True
+80 | r8c4->r9c5 | ARM | ABSENT | True
+80 | r9c5->r6c5 | And(Dark Suit, ARM) | ABSENT | True
+99 | r2c7->r6c12 | Or(Progressive Sword, Ghost Spear, Wand, Progressive Shield×2, Dark Suit) | ABSENT | True
+99 | r2c7->r7c5 | ARM | ABSENT | True
+99 | r2c7->r8c10 | ARM | ABSENT | True
+99 | r6c12->r7c5 | ARM | ABSENT | True
+99 | r6c12->r8c10 | ARM | ABSENT | True
+99 | r7c5->r8c10 | ARM | ABSENT | True
