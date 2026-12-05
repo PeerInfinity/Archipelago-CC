@@ -1,0 +1,157 @@
+/**
+ * AN-REC-6: `fixtures/mysteryFirstLoops.js`, the first loops the typed rows (`an-mystery-noon-bell-record`,
+ * `an-mystery-closing-film-record`) hold the mystery page to. The game's rule (ui/world.js at the pinned game, l.295
+ * and 380–440) as a pure function: here it is pinned against The Closing Film's own data and AN-REC-5's record, where
+ * the page used to put `o.empty` in loop 1 or 5 and the right loop is 4 (game finding 188), and against small cases for
+ * each source kind and the null case.
+ */
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { expectedFirstLoops, firstLoopMismatches, paperLoopsOf } from './fixtures/mysteryFirstLoops.js';
+import { presentEntries } from '../mystery-clue-game/engine/present.js';
+
+const WORLD = path.resolve(__dirname, '../mystery-clue-game/cases/miniatures/closing-film/world');
+const read = (f) => JSON.parse(fs.readFileSync(path.join(WORLD, f), 'utf8'));
+const header = read('case.json');
+const facts = read('facts.json').facts;
+const closingFilm = {
+    caseFiles: header.files,
+    facts,
+    presentFacts: presentEntries(header, facts).facts,
+    observations: read('observations.json').observations,
+};
+// AN-REC-5's record (actionnodes-rec5.md § 10, verbatim): the same in every run.
+const REC5_RECORD = [
+    { loop: 1, actions: [{ visit: 'booth', at: 0 }, { visit: 'roof', at: 1 }] },
+    { loop: 2, actions: [{ visit: 'pitches', at: 0 }, { visit: 'office', at: 1 }, { visit: 'taproom', at: 2 }, { visit: 'gridlock', at: 3 }, { visit: 'tomas', at: 4 }] },
+    { loop: 3, actions: [{ visit: 'watch', at: 0 }, { visit: 'joss', at: 2 }] },
+    { loop: 4, actions: [{ visit: 'foyer', at: 0 }] },
+    { loop: 5, actions: [{ visit: 'office', at: 0 }, { visit: 'pitches', at: 1 }, { visit: 'basement', at: 2 }] },
+];
+const loopsOf = (m) => Object.fromEntries([...m].map(([id, v]) => [id, v.loop]));
+
+describe('AN-REC-6: the first loops, The Closing Film', () => {
+    const want = expectedFirstLoops({ ...closingFilm, record: REC5_RECORD, solvedLoops: new Map([['q.how', 3], ['q.who', 5]]) });
+
+    it('o.empty is loop 4: f.box_empty is in the foyer paper, first made in L4 (the page said 1, then 5)', () => {
+        expect(want.observations.get('o.empty')).toEqual({ loop: 4, why: 'f.box_empty in foyer, first made L4' });
+    });
+
+    it('every visit of the case has the record\'s first loop', () => {
+        const visits = header.files.filter((f) => f.visit).map((f) => f.id);
+        expect([...want.visits.keys()].sort()).toEqual([...visits].sort());
+        for (const id of visits) {
+            const first = REC5_RECORD.find((r) => r.actions.some((a) => a.visit === id))?.loop;
+            expect(want.visits.get(id).loop, id).toBe(first);
+        }
+    });
+
+    it('every observation the case declares is placed, and each source kind follows the rule', () => {
+        expect(want.observations.size).toBe(closingFilm.observations.length);
+        expect([...want.observations.values()].every((v) => Number.isInteger(v.loop))).toBe(true);
+        // A main-story fact is loop 1; {solved} the loop given; {doubted} the loop the statement was heard in (finding
+        // 185); a present entry the first loop its visit began at that unit.
+        expect(want.observations.get('o.two_ways')).toEqual({ loop: 1, why: 'f.two_ways in the story, loop 1' });
+        expect(want.observations.get('o.who_how')).toEqual({ loop: 3, why: 'q.how solved L3' });
+        expect(want.observations.get('o.claim')).toEqual({ loop: 2, why: 'doubted f.reyes_tells in tomas, first made L2' });
+        expect(want.observations.get('o.found')).toEqual({ loop: 3, why: 'met:watch:reyes@0: watch begun at 0 first in L3' });
+    });
+
+    it('the null case: after loop 1 alone, a visit not made, its paper not held, and what rests on it read null', () => {
+        const one = expectedFirstLoops({ ...closingFilm, record: REC5_RECORD.slice(0, 1) });
+        expect(one.visits.get('booth').loop).toBe(1);
+        expect(one.visits.get('foyer')).toEqual({ loop: null, why: 'foyer never made, its paper not held' });
+        expect(one.observations.get('o.empty')).toEqual({ loop: null, why: 'o.empty: f.box_empty in foyer, never made, its paper not held' });
+        expect(one.observations.get('o.who_how').loop).toBeNull();   // q.how not solved
+        expect(one.observations.get('o.hatch').loop).toBe(1);
+        expect(one.observations.get('o.two_ways').loop).toBe(1);
+    });
+
+    it('a paper held without its visit gives the visit the loop the paper came in, pinned only as ≤ it', () => {
+        const states = [{ loop: 1, papers: [] }, { loop: 1, papers: ['booth', 'foyer'] }, { loop: 2, papers: ['booth', 'foyer', 'office'] }];
+        const paperLoops = paperLoopsOf(states, new Set(['booth', 'foyer', 'office']));
+        expect(Object.fromEntries(paperLoops)).toEqual({ booth: 1, foyer: 1, office: 2 });
+        const one = expectedFirstLoops({ ...closingFilm, record: REC5_RECORD.slice(0, 1), paperLoops });
+        expect(one.visits.get('booth')).toEqual({ loop: 1, why: 'booth first made L1' });   // the record wins
+        expect(one.visits.get('foyer')).toEqual({ loop: 1, why: 'foyer not made; its paper first held L1', byPaper: true });
+        expect(one.observations.get('o.empty')).toMatchObject({ loop: 1, byPaper: true });
+        expect(one.visits.get('office')).toEqual({ loop: 2, min: 1, why: 'office not made; its paper first held L2', byPaper: true });
+    });
+});
+
+describe('AN-REC-6: the source kinds and the mismatch text', () => {
+    const caseFiles = [{ id: 'a', visit: {} }, { id: 'b', visit: {} }, { id: 'plain' }];
+    const facts = [
+        { id: 'f.main', para: 3 },
+        { id: 'f.a', para: 'a:1' },
+        { id: 'f.b', para: 'b:2' },
+        { id: 'f.given', para: 1, given_at: 'b:1' },
+        { id: 'f.inferable', para: 'a:1', basis: 'inferable' },
+        { id: 'f.plain', para: 'plain:1' },
+    ];
+    const record = [{ loop: 1, actions: [{ visit: 'a', at: 0 }] }, { loop: 2, actions: [{ visit: 'a', at: 0 }] }, { loop: 3, actions: [{ visit: 'b', at: 1 }] }];
+    const o = (id, from) => ({ id, from });
+    const want = expectedFirstLoops({
+        record,
+        caseFiles,
+        facts,
+        solvedLoops: new Map([['q.x', 2]]),
+        observations: [
+            o('o.main', ['f.main']), o('o.given', ['f.given']), o('o.inferable', ['f.inferable']), o('o.plain', ['f.plain']),
+            o('o.latest', ['f.a', 'f.b']), o('o.any', [{ any: ['f.b', 'f.a'] }]), o('o.anynull', [{ any: ['f.nope'] }]),
+            o('o.solved', [{ solved: 'q.x' }]), o('o.unsolved', [{ solved: 'q.y' }]), o('o.doubted', [{ doubted: 'f.b' }]),
+            o('o.reasoned', [{ reasoned: true, premises: ['f.a', { solved: 'q.x' }], of: ['f.b'] }]),
+            o('o.reasonedEmpty', [{ reasoned: true }]), o('o.empty', []), o('o.unknown', ['f.nope']), o('o.shape', [{ odd: 1 }]),
+        ],
+    });
+
+    it('each kind takes the game\'s loop', () => {
+        expect(loopsOf(want.observations)).toEqual({
+            'o.main': 1, 'o.given': 3, 'o.inferable': 1, 'o.plain': 1, 'o.latest': 3, 'o.any': 1, 'o.anynull': null,
+            'o.solved': 2, 'o.unsolved': null, 'o.doubted': 3, 'o.reasoned': 3, 'o.reasonedEmpty': null, 'o.empty': null,
+            'o.unknown': null, 'o.shape': null,
+        });
+        expect(loopsOf(want.visits)).toEqual({ a: 1, b: 3 });
+    });
+
+    it('a mismatch names the id, the loop wanted, the page\'s and where the wanted one came from', () => {
+        const page = { visit: (id) => ({ a: 1, b: null })[id], observations: { ...loopsOf(want.observations), 'o.given': 1, 'o.solved': 2 } };
+        expect(firstLoopMismatches(want, page)).toEqual([
+            'visit b: want 3 (b first made L3), page null',
+            'observation o.given: want 3 (f.given in b, first made L3), page 1',
+        ]);
+        const right = { visit: (id) => want.visits.get(id).loop, observations: loopsOf(want.observations) };
+        expect(firstLoopMismatches(want, right)).toEqual([]);
+    });
+
+    it('a by-paper loop accepts any loop from 1 to it, and never null', () => {
+        const byPaper = expectedFirstLoops({ caseFiles, facts, paperLoops: new Map([['a', 2]]), observations: [o('o.a', ['f.a'])] });
+        const at = (l) => firstLoopMismatches(byPaper, { visit: (id) => (id === 'a' ? l : null), observations: { 'o.a': l } });
+        expect(at(1)).toEqual([]);
+        expect(at(2)).toEqual([]);
+        expect(at(3)).toHaveLength(2);
+        expect(at(0)).toHaveLength(2);
+        expect(at(null)).toEqual([
+            'visit a: want 1..2 (a not made; its paper first held L2), page null',
+            'observation o.a: want 1..2 (f.a in a, not made; its paper first held L2), page null',
+        ]);
+    });
+
+    it('a {solved} bracket: any loop from the first to the last it could be, and the latest of a bracket and an exact loop', () => {
+        const br = expectedFirstLoops({
+            caseFiles, facts, record,
+            solvedLoops: new Map([['q.x', { from: 1, to: 3, how: 'asked L1, questionSolved L3' }], ['q.y', { from: 2, to: 2 }]]),
+            observations: [o('o.x', [{ solved: 'q.x' }]), o('o.y', [{ solved: 'q.y' }]), o('o.xa', [{ solved: 'q.x' }, 'f.b']), o('o.xm', [{ solved: 'q.x' }, 'f.a'])],
+        });
+        expect(br.observations.get('o.x')).toEqual({ loop: 3, min: 1, why: 'q.x solved in L1..L3 (asked L1, questionSolved L3)' });
+        expect(br.observations.get('o.y')).toEqual({ loop: 2, why: 'q.y solved in L2..L2' });
+        // f.b is L3 exactly: the latest is max(1, 3)..max(3, 3), one loop, so no bracket.
+        expect(br.observations.get('o.xa')).toEqual({ loop: 3, why: 'f.b in b, first made L3' });
+        expect(br.observations.get('o.xm')).toMatchObject({ loop: 3, min: 1 });
+        const page = (l) => firstLoopMismatches({ visits: new Map(), observations: new Map([['o.x', br.observations.get('o.x')]]) }, { visit: () => null, observations: { 'o.x': l } });
+        expect(page(1)).toEqual([]);
+        expect(page(3)).toEqual([]);
+        expect(page(4)).toEqual(['observation o.x: want 1..3 (q.x solved in L1..L3 (asked L1, questionSolved L3)), page 4']);
+    });
+});

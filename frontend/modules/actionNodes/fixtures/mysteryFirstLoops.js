@@ -1,0 +1,134 @@
+/**
+ * AN-REC-6: the first loop the mystery page should give each visit and each observation, derived apart from the page
+ * from the host's record and the case's own data. The typed rows (actionNodesMysteryTests.js `typedRecordByPage`)
+ * compare it with the page's `__loops.visit(id)` and `__loops.observations()`.
+ *
+ * The rule is the game's (mystery-clue-game `ui/world.js` at 8b2a027, l.295 and 380–440; confirmed by the game's
+ * planner, quoted in the AN-REC-6 as-built):
+ * - a visit: the first loop in the record that holds it; not in the record, the loop of the first host state whose
+ *   papers held its paper (finding 188: "without one, the loop its paper came in"); neither: null.
+ * - an entry of the present (`f.present: {visit, at}`, made by the game's engine/present.js `presentEntries`): the first
+ *   loop whose record has that visit begun at that unit; never: null.
+ * - any other fact `f`: its reference is `given_at`, else (unless `basis` is 'inferable') `para`; a reference into a visit's
+ *   file takes that visit's loop; any other reference, or none, is loop 1.
+ * - `{doubted: f}`: as the fact (the loop the statement was heard in; Robert, finding 185).
+ * - `{solved: q}`: the loop the page solved q in (`solvedLoops`, the caller's to measure).
+ * - `{any: [...]}`: the earliest non-null; `{reasoned, premises, of}`: the latest of all, null if any is null (or none).
+ * - an observation: the latest of its `from`, null if any is null or `from` is empty.
+ *
+ * Every value carries `why`, the place its loop came from, for a failed condition to name.
+ */
+
+const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+/** A value that may be any loop from `min` to `loop` (a bracket); `min` is dropped when the two are one loop. */
+const span = (min, loop, rest) => {
+    const { min: _drop, ...out } = { ...rest, loop };
+    return min != null && min < loop ? { ...out, min } : out;
+};
+const low = (v) => v.min ?? v.loop;
+
+/** The story a reference points into: a bare number (or digits) is the main story's, "<story>:<n>" a file's. */
+function refStory(x) {
+    if (x == null || x === '') return null;
+    if (typeof x === 'number') return Number.isFinite(x) ? 'main' : null;
+    if (typeof x === 'object' && x.story) return x.story;
+    const s = String(x);
+    if (/^-?\d+$/.test(s)) return 'main';
+    const m = /^([A-Za-z0-9_-]+):(\d+)$/.exec(s);
+    return m ? m[1] : null;
+}
+const givenAt = (f) => f.given_at ?? ((f.basis ?? 'stated') === 'inferable' ? null : f.para);
+
+/**
+ * `{visits: Map(id → {loop, why}), facts: (id) → {loop, why}, observations: Map(id → {loop, why})}`.
+ * - `record`: the host's `[{loop, actions: [{visit, at}]}]`.
+ * - `paperLoops`: Map(visit id → the loop of the first host state whose papers held it), for visits the record lacks.
+ * - `solvedLoops`: Map(question id → the loop the page solved it in, or `{from, to, how?}` when only a bracket is known).
+ * - `caseFiles`: world/case.json `files` (a file with `visit` is a visit); `facts`: world/facts.json `facts`;
+ *   `observations`: world/observations.json `observations`; `presentFacts`: the case's entries of the present
+ *   (`presentEntries(header, facts).facts`), which the page adds to its facts.
+ */
+export function expectedFirstLoops({ record = [], paperLoops = new Map(), solvedLoops = new Map(), caseFiles = [], facts = [], presentFacts = [], observations = [] }) {
+    const visitIds = new Set(caseFiles.filter((f) => f.visit).map((f) => f.id));
+    const recordFirst = new Map();
+    const heldAt = new Map();
+    for (const r of [...record].sort((a, b) => a.loop - b.loop)) {
+        for (const a of r.actions ?? []) {
+            if (!recordFirst.has(a.visit)) recordFirst.set(a.visit, r.loop);
+            if (!heldAt.has(`${a.visit}@${a.at}`)) heldAt.set(`${a.visit}@${a.at}`, r.loop);
+        }
+    }
+    const visitOf = (id) => {
+        if (recordFirst.has(id)) return { loop: recordFirst.get(id), why: `${id} first made L${recordFirst.get(id)}` };
+        if (paperLoops.has(id)) return span(1, paperLoops.get(id), { why: `${id} not made; its paper first held L${paperLoops.get(id)}`, byPaper: true });
+        return { loop: null, why: `${id} never made, its paper not held` };
+    };
+    const visits = new Map([...visitIds].map((id) => [id, visitOf(id)]));
+    const factById = new Map([...facts, ...presentFacts].map((f) => [f.id, f]));
+    const factLoop = (id) => {
+        const f = factById.get(id);
+        if (!f) return { loop: null, why: `${id}: no such fact` };
+        if (f.present) {
+            const l = heldAt.get(`${f.present.visit}@${f.present.at}`);
+            return l != null ? { loop: l, why: `${id}: ${f.present.visit} begun at ${f.present.at} first in L${l}` }
+                : { loop: null, why: `${id}: ${f.present.visit} never begun at ${f.present.at}` };
+        }
+        const story = refStory(givenAt(f));
+        if (story && visitIds.has(story)) { const v = visits.get(story); return { ...v, why: `${id} in ${story}, ${v.why.replace(`${story} `, '')}` }; }
+        return { loop: 1, why: `${id} in ${story === 'main' ? 'the story' : story ?? 'no paragraph'}, loop 1` };
+    };
+    // The latest of several: the loop the last of them came in (a bracket's ends taken end by end).
+    const latest = (vs, label) => {
+        if (!vs.length || vs.some((v) => v.loop == null)) {
+            return { loop: null, why: `${label}: ${vs.length ? vs.filter((v) => v.loop == null).map((v) => v.why).join('; ') : 'nothing to rest on'}` };
+        }
+        const top = vs.reduce((m, v) => (v.loop > m.loop || (v.loop === m.loop && low(v) > low(m)) ? v : m));
+        return span(Math.max(...vs.map(low)), top.loop, top);
+    };
+    const sourceLoop = (e) => {
+        if (typeof e === 'string') return factLoop(e);
+        if (e?.any) {
+            const got = list(e.any).map(factLoop).filter((v) => v.loop != null).sort((a, b) => a.loop - b.loop);
+            return got[0] ? span(Math.min(...got.map(low)), got[0].loop, { ...got[0], why: `any of ${list(e.any).join(', ')}: ${got[0].why}` })
+                : { loop: null, why: `none of ${list(e.any).join(', ')} placed` };
+        }
+        if (e?.solved) {
+            const l = solvedLoops.get(e.solved);
+            if (l == null) return { loop: null, why: `${e.solved} not solved` };
+            if (typeof l === 'number') return { loop: l, why: `${e.solved} solved L${l}` };
+            return span(l.from, l.to, { why: `${e.solved} solved in L${l.from}..L${l.to}${l.how ? ` (${l.how})` : ''}` });
+        }
+        if (e?.doubted) { const v = factLoop(e.doubted); return { ...v, why: `doubted ${v.why}` }; }
+        if (e?.reasoned) return latest([...list(e.premises).map(sourceLoop), ...list(e.of).map(factLoop)], 'reasoned');
+        return { loop: null, why: `a source of no known kind (${JSON.stringify(e)})` };
+    };
+    const observationsOut = new Map(observations.map((o) => [o.id, latest(list(o.from).map(sourceLoop), o.id)]));
+    return { visits, facts: factLoop, observations: observationsOut };
+}
+
+/** Map(visit id → the loop of the first state, in the order sent, whose `papers` held it). */
+export function paperLoopsOf(states, visitIds) {
+    const out = new Map();
+    for (const s of states ?? []) {
+        for (const id of s?.papers ?? []) if (visitIds.has(id) && !out.has(id) && Number.isInteger(s.loop)) out.set(id, s.loop);
+    }
+    return out;
+}
+
+/**
+ * The mismatches of the page's answers against the expected: `[text]`, each naming the id, the loop wanted, the
+ * page's and where the wanted one came from (`o.empty: want 4 (f.box_empty in foyer, first made L4), page 1`).
+ * A bracket (`min`..`loop`) accepts any loop in it: a visit resting on a paper held without its visit (`byPaper`,
+ * timing-dependent on the page's side, game finding 188: 1..the loop the paper came in), or a `{solved}` source given
+ * as `{from, to}`.
+ */
+export function firstLoopMismatches(expected, page) {
+    const out = [];
+    const cmp = (kind, id, want, got) => {
+        const ok = want.min != null ? (Number.isInteger(got) && got >= want.min && got <= want.loop) : got === want.loop;
+        if (!ok) out.push(`${kind} ${id}: want ${want.min != null ? `${want.min}..${want.loop}` : want.loop} (${want.why}), page ${got === undefined ? 'none' : got}`);
+    };
+    for (const [id, want] of expected.visits) cmp('visit', id, want, page.visit(id));
+    for (const [id, want] of expected.observations) cmp('observation', id, want, page.observations[id]);
+    return out;
+}
