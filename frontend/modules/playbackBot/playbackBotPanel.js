@@ -88,6 +88,11 @@ export class PlaybackBotPanel {
             eventBus.unsubscribe?.('app:readyForUiDataLoad', onReady, 'playbackBot');
         };
         eventBus.subscribe('app:readyForUiDataLoad', onReady, 'playbackBot');
+        // ⛓ A panel created AFTER boot (reopened by Quick Launch or the Maze Room's
+        // bot link, after its × disabled the module) never sees that event: it is
+        // published once. `window.moduleManagerApi` is set right after it
+        // (app/initialization Phase 13), so its presence means boot is over.
+        if (typeof window !== 'undefined' && window.moduleManagerApi) onReady();
 
         setActivePanel(this);
     }

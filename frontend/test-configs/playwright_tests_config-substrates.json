@@ -724,6 +724,12 @@
             "_comment": "Content sets TIDY-1: the committed meta_trial world on the APWorld Editor's Map tab: the maze cell painter loads the recorded stack (browser io, no seam) and draws the concept item, the things and the floor from \"meta#<key>\" sheets; the water gate resolves no art; procgen_maze seed 1 (default stack) loads to no art and its map canvas draws no image. Rides `fast` like the R2b and R4 rows."
         },
         {
+            "id": "maze-room-bot-link-reopens-closed-bot",
+            "enabled": true,
+            "category": "Maze Room panel",
+            "_comment": "maze-panel-bot-link-reopen: closes the Playback Bot tab, clicks the Maze Room's \"Whole world: Playback Bot ▸\" link, and finds the bot enabled with its tab open and focused; restores the fold, the bot tab and the Maze Room. No batch claims this category, so it rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

@@ -157,6 +157,9 @@ export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
 // Display / view settings: the view row's toggles, Edit mode and the
 // sections' folds.
 const LS_VIEW_KEY = 'mazeRoom_view';
+/** The Playback Bot's module id and component type: what the "Whole world: Playback Bot ▸" link opens. */
+export const PLAYBACK_BOT_MODULE = 'playbackBot';
+export const PLAYBACK_BOT_COMPONENT = 'playbackBotPanel';
 
 /**
  * ⛓ maze-panel-s1-relayout — the panel's folding sections, in order, and
@@ -617,12 +620,37 @@ export class MazeRoomUI {
     }
 
     /**
-     * "Whole world: Playback Bot ▸" — bring the Playback Bot forward (an open
-     * tab; it does not reopen a closed one, as _activateLoopsPanel).
+     * "Whole world: Playback Bot ▸" — bring the Playback Bot forward, reopening
+     * it if its tab is closed (⚖ Robert 2026-12-04, "Reopen it").
+     *
+     * Open tab: `ui:activatePanel` only, as before (the panel manager focuses it).
+     * Closed tab or disabled module, desktop (a Golden Layout instance exists):
+     * `moduleManagerApi.enableModule('playbackBot')` first — Quick Launch's call
+     * (quickLaunchUI.js `activate`) — which recreates the panel in its column or
+     * loads the module, then the same `ui:activatePanel` to focus it.
+     * Mobile (no Golden Layout): `ui:activatePanel` only, as Quick Launch does
+     * there; the mobile layout manager shows the tab it built at boot.
+     *
+     * The manager is reached through `window.moduleManagerApi` (the object
+     * Quick Launch's `getModuleManager()` returns, set by app/initialization), so
+     * this adds no import edge — and works with Quick Launch itself disabled.
      */
-    _activatePlaybackBotPanel() {
+    async _activatePlaybackBotPanel() {
+        const layout = typeof window !== 'undefined' ? window.goldenLayoutInstance : null;
+        const manager = typeof window !== 'undefined' ? window.moduleManagerApi : null;
+        if (layout && typeof manager?.enableModule === 'function') {
+            const open = (layout.getAllContentItems?.() ?? [])
+                .some((item) => item.isComponent && item.container?.componentType === PLAYBACK_BOT_COMPONENT);
+            if (!open) {
+                try {
+                    await manager.enableModule(PLAYBACK_BOT_MODULE);
+                } catch (err) {
+                    console.warn('[mazeRoom] reopening the Playback Bot failed:', err);
+                }
+            }
+        }
         if (eventBus?.publish) {
-            eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' }, 'mazeRoom');
+            eventBus.publish('ui:activatePanel', { panelId: PLAYBACK_BOT_COMPONENT }, 'mazeRoom');
         }
     }
 
@@ -2182,7 +2210,7 @@ export class MazeRoomUI {
         botLink.type = 'button';
         botLink.textContent = 'Whole world: Playback Bot ▸';
         botLink.title = 'Open the Playback Bot, which plays the whole world from region to region';
-        botLink.addEventListener('click', () => this._activatePlaybackBotPanel());
+        botLink.addEventListener('click', () => { void this._activatePlaybackBotPanel(); });
         row.appendChild(botLink);
         wrap.appendChild(row);
 
