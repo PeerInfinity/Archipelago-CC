@@ -1,0 +1,68 @@
+### set=survey env=[A=1]
+REFUSED solverBot(t195): no corridor for goal reach-exit toward (24,136) in level 74. Obstacle: pickup:darkshield (darkshield@48,32). Strategy 'collect' failed to apply. Planner said: no walkable tile path in level 74 from tile (4,6) to (1,8). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water, a pixelmask or a teleporter volume, none of which is a wall in the game.
+refusal keys [
+  'name',
+  'goal',
+  'obstacle',
+  'considered',
+  'rows',
+  'perTick',
+  'pending',
+  'dangerQueries',
+  'bound',
+  'equips'
+] perTick 407
+kills [{"t":353,"level":74,"id":"bulb@48,112","by":"press","weapon":"sword","hits":2}] bulbEvents [{"t":354,"level":74,"id":"bulb@48,112","kind":"drop","x":62.09411187292872,"y":118.10014557961881,"tile":{"tx":3,"ty":7}},{"t":380,"level":74,"id":"bulb@48,112","kind":"lava","x":56.238670733132594,"y":119.88589414536544,"tile":{"tx":3,"ty":7},"becomes":17},{"t":407,"level":74,"id":"bulb@48,112","kind":"removed","x":56.238670733132594,"y":119.88589414536544}] hits 0
+carry {"rewinds":1,"hadNeeds":1,"carried":0,"rows":[{"t":286,"had":["the exit (16,144)"],"carried":false}]}
+### set=survey env=[SEEDLING_REWIND_CARRY_DROP_KILL=1]
+REFUSED solverBot(t195): no corridor for goal reach-exit toward (24,136) in level 74. Obstacle: pickup:darkshield (darkshield@48,32). Strategy 'collect' failed to apply. Planner said: no walkable tile path in level 74 from tile (4,7) to (1,8). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water, a pixelmask or a teleporter volume, none of which is a wall in the game.
+refusal keys [
+  'name',
+  'goal',
+  'obstacle',
+  'considered',
+  'rows',
+  'perTick',
+  'pending',
+  'dangerQueries',
+  'bound',
+  'equips'
+] perTick 449
+kills [{"t":395,"level":74,"id":"bulb@48,112","by":"press","weapon":"sword","hits":2.5}] bulbEvents [{"t":396,"level":74,"id":"bulb@48,112","kind":"drop","x":58.75479528880241,"y":121.35061930055274,"tile":{"tx":3,"ty":7}},{"t":422,"level":74,"id":"bulb@48,112","kind":"lava","x":56.240700033059134,"y":120.11801026073145,"tile":{"tx":3,"ty":7},"becomes":17},{"t":449,"level":74,"id":"bulb@48,112","kind":"removed","x":56.240700033059134,"y":120.11801026073145}] hits 0
+carry {"rewinds":6,"hadNeeds":6,"carried":6,"rows":[{"t":286,"had":["the exit (16,144)"],"carried":true},{"t":286,"had":["the exit (16,144)"],"carried":true},{"t":286,"had":["the exit (16,144)"],"carried":true},{"t":286,"had":["the exit (16,144)"],"carried":true},{"t":286,"had":["the exit (16,144)"],"carried":true},{"t":286,"had":["the exit (16,144)"],"carried":true}]}
+### set=survey env=[SEEDLING_BULB_SHOVE=1]
+SOLVED 403 t hits 0 deaths 0 level 75
+bulb last {"t":365,"x":41.7,"y":131.6,"destroy":true} kills [] bulbEvents []
+carry {"rewinds":0,"hadNeeds":0,"carried":0,"rows":[]}
+### set=survey env=[SEEDLING_BULB_SHOVE=1 SEEDLING_REWIND_CARRY_DROP_KILL=1]
+SOLVED 403 t hits 0 deaths 0 level 75
+bulb last {"t":365,"x":41.7,"y":131.6,"destroy":true} kills [] bulbEvents []
+carry {"rewinds":0,"hadNeeds":0,"carried":0,"rows":[]}
+### set=delivered env=[A=1]
+REFUSED solverBot(t195): no corridor for goal reach-exit toward (24,152) in level 74. Obstacle: no-corridor. No strategy row exists for this obstacle. Planner said: no walkable tile path in level 74 from tile (4,6) to (1,9). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water, a pixelmask or a teleporter volume, none of which is a wall in the game.
+refusal keys [
+  'name',
+  'goal',
+  'obstacle',
+  'considered',
+  'rows',
+  'perTick',
+  'pending',
+  'dangerQueries',
+  'bound',
+  'equips'
+] perTick 345
+kills [{"t":291,"level":74,"id":"bulb@48,112","by":"press","weapon":"sword","hits":2}] bulbEvents [{"t":292,"level":74,"id":"bulb@48,112","kind":"drop","x":61.85827644100647,"y":118.10014557961881,"tile":{"tx":3,"ty":7}},{"t":318,"level":74,"id":"bulb@48,112","kind":"lava","x":56.23780721909139,"y":119.92287849490563,"tile":{"tx":3,"ty":7},"becomes":17},{"t":345,"level":74,"id":"bulb@48,112","kind":"removed","x":56.23780721909139,"y":119.92287849490563}] hits 0
+carry {"rewinds":1,"hadNeeds":1,"carried":0,"rows":[{"t":236,"had":["the exit (16,144)"],"carried":false}]}
+### set=delivered env=[SEEDLING_REWIND_CARRY_DROP_KILL=1]
+REFUSED solverBot(t195) reach-exit (16,144)->L75 -> kill (bulb@48,112) by press: the dwell's condition (bulb@48,112 has left the world — bulb@48,112 is a `modelled` press target (KILL_ARM_POLICY.Bulb) 47.6 px from the walk; the stance (24,120) puts it 31.7 px away, inside its 80 px leash, so it CHASES. The forecast walks there in 128 tick(s) and stands: bulb@48,112 dies at tick 175, and NO body reaches the player at any tick of either half — the union map's own answer at every sample, with the bodies stepped against this candidate. 2 stance(s) qualified out of 20 reachable of 77 in leash; this one is the soonest kill. The presses are the one opportunistic strike policy every walk uses, not a second 
+refusal keys [ 'name' ] perTick undefined
+carry {"rewinds":7,"hadNeeds":7,"carried":7,"rows":[{"t":236,"had":["the exit (16,144)"],"carried":true},{"t":236,"had":["the exit (16,144)"],"carried":true},{"t":236,"had":["the exit (16,144)"],"carried":true},{"t":236,"had":["the exit (16,144)"],"carried":true},{"t":236,"had":["the exit (16,144)"],"carried":true},{"t":236,"had":["the exit (16,144)"],"carried":true},{"t":236,"had":["the exit (16,144)"],"carried":true}]}
+### set=delivered env=[SEEDLING_BULB_SHOVE=1]
+SOLVED 368 t hits 0 deaths 0 level 75
+bulb last {"t":329,"x":37,"y":133,"destroy":true} kills [] bulbEvents []
+carry {"rewinds":0,"hadNeeds":0,"carried":0,"rows":[]}
+### set=delivered env=[SEEDLING_BULB_SHOVE=1 SEEDLING_REWIND_CARRY_DROP_KILL=1]
+SOLVED 368 t hits 0 deaths 0 level 75
+bulb last {"t":329,"x":37,"y":133,"destroy":true} kills [] bulbEvents []
+carry {"rewinds":0,"hadNeeds":0,"carried":0,"rows":[]}
