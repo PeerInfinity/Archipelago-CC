@@ -2808,6 +2808,12 @@
             "_comment": "AN-REC-3 (⚖ Robert 2026-12-03 Q1 'Use noon-bell', Q2 keep every loop): the committed The Noon Bell preset, the first typed mystery world (mystery.present). The bot plays it to Victory through the real page; the record sent holds every loop in order, each act at its start (waits included, inside its window), the page's __loops.record() is that record, its tabs and its observations' first loops follow from it. AN-REC-4 (⚖ Robert 2026-12-04 'Noon-bell 18/18 test'): every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present."
         },
         {
+            "id": "an-mystery-closing-film-record",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "AN-REC-5 (⚖ Robert 2026-12-04 'A new world, at least the size of The Noon Bell, and told with a modern voice'; 2026-12-05 'I agree with this plan'): the committed The Closing Film preset, the second typed mystery world (mystery.present), played as an-mystery-noon-bell-record plays The Noon Bell (the same row function over its own preset). The record sent holds every loop in order, each act at its start, inside its window; the page's __loops.record() is that record; every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present."
+        },
+        {
             "id": "playback-bot-loop-mode-maze",
             "enabled": true,
             "category": "Playback Bot",

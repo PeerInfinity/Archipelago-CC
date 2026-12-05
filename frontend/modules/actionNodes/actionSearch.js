@@ -39,8 +39,13 @@ import { knowledgeItemNameOf } from './actionGraph.js';
 
 /** The default state budget of ONE loop's enumeration. */
 export const DEFAULT_STATE_BUDGET = 200_000;
-/** The default budget on item combinations (the product over boons of count + 1). */
-export const DEFAULT_COMBINATION_BUDGET = 4096;
+/**
+ * The default budget on item combinations (the product over the logic dimensions of max + 1). A cap, not a hint:
+ * each 0/1 dimension (a paper, the filler, a knowledge flag) doubles it. 8192 = 2^13, raised from 4096 for The
+ * Closing Film (AN-REC-5: 11 papers + the filler + `Solved: q.who`; 6.3 s CPU, 111 MB at compile time). Only the
+ * compiler derives logic; nothing runs it at play or boot.
+ */
+export const DEFAULT_COMBINATION_BUDGET = 8192;
 
 export const ACTION_SEARCH_REFUSALS = Object.freeze({
     STATE_BUDGET: 'search-budget-exceeded',

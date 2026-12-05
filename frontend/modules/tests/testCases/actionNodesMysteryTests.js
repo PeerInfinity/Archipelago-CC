@@ -563,6 +563,8 @@ async function pollByPage(tc) {
 // ─── 5. AN-REC-3: a typed world — the record of every loop, as the page reads it ──────────────
 
 const NOON_BELL_RULES = './presets/action_nodes_noon_bell/AP_1/AP_1_rules.json';
+// AN-REC-5: the second typed world, the same row over its own preset.
+const CLOSING_FILM_RULES = './presets/action_nodes_closing_film/AP_1/AP_1_rules.json';
 const RESET_EVENTS = ['gameState:loopReset', 'loopState:loopReset'];
 const pageWindow = () => {
     for (const frame of document.querySelectorAll('.mystery-panel-container iframe')) {
@@ -610,16 +612,17 @@ function expectedRecordOf(loops, payloadOf) {
 }
 
 /**
- * The committed The Noon Bell preset (a case with a TYPED present: `mystery.present`), played by the bot through the
- * real page. The record the host sends holds EVERY loop played, in order; each act's `at` is the hour it began (the
- * time spent this loop, waits included, inside its window); the page's own `__loops.record()` is that record; its
- * loop tabs are the loops where some visit was first made, and the present one; each observation it can place has its
- * first loop. Everything checked comes from the world data and the bus, none of it from literals.
+ * A committed preset whose case has a TYPED present (`mystery.present`: The Noon Bell, AN-REC-3; The Closing Film,
+ * AN-REC-5), played by the bot through the real page. The record the host sends holds EVERY loop played, in order;
+ * each act's `at` is the hour it began (the time spent this loop, waits included, inside its window); the page's own
+ * `__loops.record()` is that record; its loop tabs are the loops where some visit was first made, and the present one;
+ * each observation it can place has its first loop. Everything checked comes from the world data and the bus, none of
+ * it from literals.
  */
-async function noonBellRecordByPage(tc) {
+async function typedRecordByPage(tc, preset) {
     const watch = watchLoops(tc);
     try {
-        return await botPlaysFixture(tc, { preset: NOON_BELL_RULES }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
+        return await botPlaysFixture(tc, { preset }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
             const block = rules.action_nodes[P];
             const payloadOf = new Map(Object.values(rules.preset_sidecars[P]).map((sc) => sc.playable_payload)
                 .filter((pl) => pl?.node_id).map((pl) => [pl.node_id, pl]));
@@ -699,6 +702,9 @@ async function noonBellRecordByPage(tc) {
         watch.stop();
     }
 }
+// One named function per row: the registry keys consumers by function name (getAllTestFunctions).
+const noonBellRecordByPage = (tc) => typedRecordByPage(tc, NOON_BELL_RULES);
+const closingFilmRecordByPage = (tc) => typedRecordByPage(tc, CLOSING_FILM_RULES);
 
 registerTest({
     id: 'an-mystery-bridge-papers-loop',
@@ -771,6 +777,20 @@ registerTest({
         + 'are the loops a visit was first made in and the present one; it places its observations in a loop, and (AN-REC-4) '
         + 'every observation the case declares (its world/observations.json) is placed, in 1..present.',
     testFunction: noonBellRecordByPage,
+    category: 'Playback Bot',
+    enabled: false,
+});
+
+registerTest({
+    id: 'an-mystery-closing-film-record',
+    name: 'ActionNodes mystery record: the Playback Bot plays The Closing Film, and the page holds the record of every loop',
+    description: 'AN-REC-5: the committed The Closing Film preset, the second case with a typed present (mystery.present), '
+        + 'played as an-mystery-noon-bell-record plays The Noon Bell. With the real Mystery Game page framed, the Playback Bot '
+        + 'plays it in Loop mode to Victory (botSolvePace instant). The record the host sends holds every loop played, in '
+        + 'order; each act\'s `at` is the time spent before it that loop and lies in its window; the page\'s __loops.record() '
+        + 'is that record; its loop tabs follow from it; and every observation the case declares (its world/observations.json) '
+        + 'is placed, in 1..present.',
+    testFunction: closingFilmRecordByPage,
     category: 'Playback Bot',
     enabled: false,
 });
