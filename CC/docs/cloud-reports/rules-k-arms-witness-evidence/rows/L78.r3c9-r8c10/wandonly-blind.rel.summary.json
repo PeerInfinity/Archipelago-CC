@@ -1,0 +1,10 @@
+{
+ "dir": "rows/L78.r3c9-r8c10/wandonly-blind.rel",
+ "lines": 381,
+ "errors": 0,
+ "yes1": 0,
+ "yes": [],
+ "contactLines": 375,
+ "verdict": "GAME NO",
+ "note": "recomputed from the game files (the first summary was written before the play finished)"
+}

@@ -1,0 +1,16 @@
+{
+ "dir": "rows/L78.r4c2-r8c10/wandonly-blind.pull",
+ "lines": 393,
+ "errors": 0,
+ "yes1": 19,
+ "yes": [
+  "blind.g.B2-4.w0A.W0.o4.t3.k12",
+  "blind.g.B2-4.w0A.W0.o4.t3.k0",
+  "blind.g.B2-4.w0A.W0.o4.t3.k15",
+  "blind.g.B2-4.w0A.W0.o4.t3.k18",
+  "blind.g.B2-4.w0A.W0.o4.t3.k21",
+  "blind.g.B2-4.w0A.W0.o4.t3.k24"
+ ],
+ "contactLines": 372,
+ "verdict": "GAME YES"
+}

@@ -1,0 +1,12 @@
+{
+ "dir": "rows/L78.r8c8-r8c10/wandonly-blind",
+ "lines": 40,
+ "errors": 0,
+ "yes1": 2,
+ "yes": [
+  "blind.g.B8-8.w0A.W0.o-4.t0.75.k15",
+  "blind.g.B8-8.w0A.W0.o-4.t0.75.k18"
+ ],
+ "contactLines": 37,
+ "verdict": "GAME YES"
+}
