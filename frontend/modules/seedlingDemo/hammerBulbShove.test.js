@@ -1,0 +1,147 @@
+/**
+ * ⛓ hammer-phase BULB SHOVE — `BULB_SHOVE` (`SEEDLING_BULB_SHOVE`, OFF): a ladder rung, before BAIT, that shoves the
+ * body the ladder would remove into terrain that kills its class with the shield's bump.
+ *
+ * The witness is the END route survey's step 195 (level 74: collect the Darkshield, then `teleporter@16,144`), staged
+ * from the survey's own 0-tick boot view (`fixtures/bulb-shove/survey-step-195-boot.json`, written by
+ * `survey-seedling-route.mjs --through=end`; byte-identical to run 46804335823's artifact view). OFF the walk's own
+ * press kills `bulb@48,112` on the corridor's one-tile choke, its drop death writes lava there, and the exit refuses
+ * on "different connected components". ON the rung drowns the Bulb in the natural lava beside the corridor (nothing
+ * written) and the step solves hitless into L75 — the GAME's own line (rules-arc knockback witness,
+ * `b-bulldoze-w.route-prefix`: the Bulb drowns on tile (2,8)).
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { levelSourceFromAtlas } from './atlasSource.js';
+import { l25Sets } from './fidelityL25ApItem.js';
+import {
+    BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_DEFAULT, PROGRAMS, resetBulbShoveCounts, shoveInapplicable,
+    withBulbShove,
+} from './bulbShove.js';
+import { patchedMapDocument } from './seedlingSetPatches.js';
+import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
+import { parseTape } from './tapeFormat.js';
+import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
+import { twoPassSolve } from './twoPassSolve.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ENV = globalThis.process?.env ?? {};
+const BOOT = readFileSync(join(HERE, 'fixtures', 'bulb-shove', 'survey-step-195-boot.json'), 'utf8');
+const SOURCE = levelSourceFromAtlas(patchedMapDocument(JSON.parse(readFileSync(
+    join(HERE, '..', 'flashPanel', 'atlases', 'seedling-map.json'), 'utf8'))));
+const GOALS = [
+    { kind: 'collect-placement', placement: { x: 48, y: 32 } },
+    { kind: 'reach-exit', exit: { x: 16, y: 144 } },
+];
+const BULB = 'bulb@48,112';
+/** The GAME page's own level set (the delivered AP set: the Darkshield is an AP item, so the run keeps Shield ×1). */
+const DELIVERED = l25Sets(join(HERE, '..', '..', '..')).deliveredSource;
+
+/** Solve step 195; `items` overrides the staged seam items (the control). Returns the replayed walk's facts. */
+async function solveStep195(items = null, source = SOURCE) {
+    const staging = solveStaging(stagingFromTape(parseTape(BOOT)));
+    if (items) staging.seam = { ...staging.seam, items: { ...staging.seam.items, ...items } };
+    const makeRun = (persistence) => createRunForStaging({ ...staging, persistence }, source);
+    const solved = await twoPassSolve({ makeRun, goals: GOALS, name: 'bulb-shove-step-195', boot: staging.boot,
+        persistence: staging.persistence, log: () => {} });
+    const run = makeRun(solved.persistence);
+    const equipsAt = new Map((solved.out.equips ?? []).map((e) => [e.t, e.slot]));
+    let last = null;
+    solved.out.perTick.forEach((held, t) => {
+        if (equipsAt.has(t)) run.equipNow(equipsAt.get(t));
+        const b = run.level === 74 ? run.entities('chasers').find((c) => c.id === BULB) : null;
+        if (b) last = { x: b.x, y: b.y, destroy: b.destroy };
+        run.advance(held);
+    });
+    return {
+        ticks: solved.out.perTick.length,
+        hits: run.playerHits.length,
+        deaths: run.playerDeaths.length,
+        level: run.level,
+        bulbKills: run.chaserKills.filter((k) => k.id === BULB),
+        bulbEvents: run.bulbEvents.filter((e) => e.id === BULB),
+        last,
+    };
+}
+
+afterEach(() => resetBulbShoveCounts());
+
+describe('hammer-phase BULB SHOVE — the switch', () => {
+    it('ships OFF, `SEEDLING_BULB_SHOVE=1` turns it on, and the channel carries the name', () => {
+        expect(BULB_SHOVE_DEFAULT).toBe(false);
+        expect(BULB_SHOVE.enabled).toBe(ENV.SEEDLING_BULB_SHOVE === '1');
+        expect(SOLVER_ENV_NAMES).toContain('SEEDLING_BULB_SHOVE');
+        expect(withBulbShove(true, () => BULB_SHOVE.enabled)).toBe(true);
+        expect(withBulbShove(false, () => BULB_SHOVE.enabled)).toBe(false);
+    });
+
+    it('the eight held sets are the four facings and the four diagonals, each once', () => {
+        expect(PROGRAMS).toHaveLength(8);
+        expect(new Set(PROGRAMS.map((p) => [...p].sort().join('+'))).size).toBe(8);
+    });
+
+    it('`shoveInapplicable` names each precondition it refuses (no shield, no knockback, no killing tile near)', () => {
+        const world = { walkableTiles: [{ tx: 0, ty: 0, t: 17 }, { tx: 9, ty: 9, t: 16 }] };
+        const runAt = (x = 8, y = 8) => ({ world, entities: () => [{ id: 'b@0,0', x, y }] });
+        const body = { id: 'b@0,0', tag: 'bulb' };
+        const lava = (t) => t === 17;
+        expect(shoveInapplicable(runAt(), body, { inventory: {}, knocksBack: true, terrainKills: lava }))
+            .toMatch(/holds no shield/);
+        expect(shoveInapplicable(runAt(), body, { inventory: { hasShield: true }, knocksBack: false, terrainKills: lava }))
+            .toMatch(/ignores `knockback`/);
+        expect(shoveInapplicable(runAt(120, 120), body, { inventory: { hasShield: true }, knocksBack: true,
+            terrainKills: lava })).toMatch(/no tile within 2/);
+        expect(shoveInapplicable(runAt(), body, { inventory: { hasDarkShield: true }, knocksBack: true,
+            terrainKills: lava })).toBeNull();
+    });
+});
+
+describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then teleporter@16,144)', () => {
+    it('OFF: the walk kills the Bulb on the corridor and the exit refuses on the separated components', async () => {
+        await expect(withBulbShove(false, () => solveStep195()))
+            .rejects.toThrow(/no corridor for goal reach-exit toward \(24,136\) in level 74\. .*no walkable tile path in level 74 from tile \(4,6\) to \(1,8\)\. The two are in different connected components/);
+        expect(BULB_SHOVE_COUNTS.asked).toBe(0);
+    });
+
+    it('ON: the shield bump drowns the Bulb in the lava beside the corridor (nothing written), solved hitless into L75', async () => {
+        const out = await withBulbShove(true, () => solveStep195());
+        expect(out).toMatchObject({ ticks: 403, hits: 0, deaths: 0, level: 75 });
+        // a terrain death: no kill row, no drop, no lava written (`Enemy.update`'s switch, `Enemy.as:84-89`)
+        expect(out.bulbKills).toEqual([]);
+        expect(out.bulbEvents).toEqual([]);
+        expect(out.last.destroy).toBe(true);
+        // the GAME's tile: the witness tape drowns it at (35.8,131.7), tile (2,8)
+        expect([Math.floor(out.last.x / 16), Math.floor(out.last.y / 16)]).toEqual([2, 8]);
+        expect(BULB_SHOVE_COUNTS.driven).toBe(1);
+        expect(BULB_SHOVE_COUNTS.rows.at(-1)).toMatchObject({ id: BULB, program: 'left+down',
+            stance: { x: 72, y: 104 }, ticks: 80, outcome: 'drowned, nothing written' });
+    });
+
+    it('ON, on the game page\'s delivered set (Shield ×1 only): the same shove from (72,88), 368 t hitless — GAME YES ×2 (report §6)', async () => {
+        await expect(withBulbShove(false, () => solveStep195(null, DELIVERED)))
+            .rejects.toThrow(/no walkable tile path in level 74 from tile \(4,6\) to \(1,9\)/);
+        resetBulbShoveCounts();
+        const out = await withBulbShove(true, () => solveStep195(null, DELIVERED));
+        expect(out).toMatchObject({ ticks: 368, hits: 0, deaths: 0, level: 75, bulbKills: [], bulbEvents: [] });
+        // the game drowns it at (37.0,133.0) on both pages (`botMobiles`, one decimal)
+        expect([out.last.x.toFixed(1), out.last.y.toFixed(1), out.last.destroy]).toEqual(['37.0', '133.0', true]);
+        expect(BULB_SHOVE_COUNTS.rows.at(-1)).toMatchObject({ id: BULB, program: 'left+down',
+            stance: { x: 72, y: 88 }, ticks: 94, outcome: 'drowned, nothing written' });
+    });
+
+    it('control: with no shield staged (the pickup then grants Shield ×1) every shove is hit, nothing is kept, and the step refuses as OFF', async () => {
+        const noShield = { hasShield: false, hasDarkShield: false };
+        const off = await withBulbShove(false, () => solveStep195(noShield).then(() => null, (e) => e.message));
+        resetBulbShoveCounts();
+        const on = await withBulbShove(true, () => solveStep195(noShield).then(() => null, (e) => e.message));
+        expect(off).toMatch(/no walkable tile path in level 74/);
+        expect(on).toBe(off);
+        expect(BULB_SHOVE_COUNTS.asked).toBeGreaterThan(0);
+        expect(BULB_SHOVE_COUNTS.kept).toBe(0);
+        expect(BULB_SHOVE_COUNTS.driven).toBe(0);
+    });
+});

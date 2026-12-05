@@ -236,6 +236,8 @@ import {
 } from './strikePolicy.js';
 // ⛓⛓⛓ seedling-fidelity-bulb D3: a Bulb's kill is PLACED — the strike policy's veto and the segment's needs.
 import { dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
+// ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
+import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
 // ⛓ hammer-phase D1 — the progress emitter: every count point below is `activeProgress !== null` first.
@@ -34346,6 +34348,50 @@ function solveSegmentUnder({
         // ⛓ BAIT and the ceiling arm read the head of the ordered set, which
         // is the body the single-return chooser used to hand them.
         const body = removable[0] ?? null;
+        // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF: not asked) — a shield bump that puts the body into terrain that kills it
+        if (BULB_SHOVE.enabled && body && body.stepped !== false) {
+            const shove = deriveHazardShove(run, body, {
+                inventory: run.progress('inventory'),
+                fork,
+                knocksBack: (() => { try { return chaserKnocksBack(body.tag); } catch { return false; } })(),
+                terrainKills: (t) => terrainKillsTag(body.tag, t),
+                corridorFrom: (f) => {
+                    try {
+                        planWaypoints(f.world, f.state, aim, allowTeleporter, solverPlanOpts(f, senseContacts(f)));
+                        return true;
+                    } catch (e) {
+                        if (e instanceof BotDriverV2Error) return false;
+                        throw e;
+                    }
+                },
+                standable: (x, y) => plannerObstacleAt(run.world, x, y, null, solverPlanOpts(run, contacts)) === null,
+                // the fork walks to a stance with NO strike: the shove's whole point is that no press kills it in place
+                approach: (f, stance) => {
+                    const keys = [];
+                    try {
+                        const wps = planWaypoints(f.world, f.state, stance, null, solverPlanOpts(f, senseContacts(f)));
+                        for (let wi = 0; wi < wps.length; wi += 1) {
+                            drive(f, wps[wi], keys, {
+                                until: 'arrival', tolerance, maxTicks: maxTicksPerTarget, avoidVolumes: true,
+                                contacts: senseContacts(f), grazes: [], strike: null, intermediate: wi < wps.length - 1,
+                                what: `${what} (shove stance) waypoint ${wi} (${wps[wi].x},${wps[wi].y})`,
+                            });
+                        }
+                    } catch (e) {
+                        if (!(e instanceof BotDriverV2Error)) throw e;
+                        return { ok: false, why: String(e.message).split('\n')[0].slice(0, 160) };
+                    }
+                    return { ok: true, keys };
+                },
+            });
+            if (shove.keys) {
+                rowFor('shove-hazard', refused, { target: body.id, program: shove.program.join('+') });
+                const rec = driveHazardShove(run, perTick, body, shove, (m) => refuse(`${what}: ${m}`, { goal }));
+                records.push({ goal: goal.kind, strategy: 'shove-hazard', ...rec, why: shove.why });
+                return { escalations };
+            }
+            refused = { rung: 'shove-hazard', why: shove.why };
+        }
         let baitWhy = null;
         if (body && body.stepped === false) {
             baitWhy = `${body.id} is a STATIC census body (\`speed 0\`, and this room's `

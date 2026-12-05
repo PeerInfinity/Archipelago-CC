@@ -1,0 +1,138 @@
+legs 896; legs whose level holds a bump-moved body with a killing tile within 2 AND whose inventory holds a shield (CAN MOVE): 64
+  CAN  level_5__r1c1 <- in_L12_96_240 -> exit:out_stairsup_16_16  — bob@16,64, bob@16,80, bob@48,80
+  CAN  level_40__r0c53 <- in_L41_0_160 -> exit:out_teleporter_848_0  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r0c53 <- in_L41_0_160 -> exit:out_teleporter_944_96  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r0c53 <- in_L41_0_160 -> location:L40 flag 7: wandlock@208,128 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r0c53 <- in_L42_240_336 -> exit:out_teleporter_848_0  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r0c53 <- in_L42_240_336 -> exit:out_teleporter_944_96  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r0c53 <- in_L42_240_336 -> location:L40 flag 7: wandlock@208,128 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_stairsdown_320_576  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_teleporter_480_912  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_20  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_20  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_13_20  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_14_20  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_21  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_21  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_13_21  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_14_21  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_22  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_22  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_23  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_23  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Totem Part 160,640  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Chest  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_stairsdown_320_576  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_teleporter_480_912  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_20  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_20  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_13_20  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_14_20  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_21  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_21  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_13_21  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_14_21  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_22  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_22  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_23  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_23  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Totem Part 160,640  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Chest  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_65__r0c2 <- in_L63_32_304 -> exit:out_teleporter_0_128  — bob@208,80
+  CAN  level_65__r0c2 <- in_L63_32_304 -> exit:out_teleporter_32_0  — bob@208,80
+  CAN  level_65__r0c2 <- in_L66_144_144 -> exit:out_teleporter_0_128  — bob@208,80
+  CAN  level_65__r0c2 <- in_L66_144_144 -> exit:out_teleporter_32_0  — bob@208,80
+  CAN  level_65__r0c8 <- in_L63_128_304 -> exit:out_teleporter_128_0  — bob@208,80
+  CAN  level_65__r0c8 <- in_L63_128_304 -> location:L65 flag 0: lightpole@128,168 cleared  — bob@208,80
+  CAN  level_65__r4c11 <- in_L68_16_80 -> exit:out_teleporter_184_64  — bob@208,80
+  CAN  level_74__r8c1 <- in_L75_64_0 -> exit:out_teleporter_16_144  — bulb@48,112
+  CAN  level_74__r8c18 <- in_L73_64_0 -> exit:out_teleporter_288_144  — bulb@48,112
+  CAN  level_77__r2c0 <- in_L76_304_112 -> exit:out_teleporter_0_32  — bulb@80,72
+  CAN  level_77__r18c6 <- in_L78_256_0 -> exit:out_teleporter_96_304  — bulb@80,72
+  CAN  level_40__r4c4 <- in_L41_0_160 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r4c4 <- in_L41_0_160 ~> level_40__r0c53 -> location:L40 flag 1: wandlock@176,80 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r4c4 <- in_L42_240_336 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r4c4 <- in_L42_240_336 ~> level_40__r0c53 -> location:L40 flag 1: wandlock@176,80 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r23c29 <- in_L41_0_160 ~> level_40__r0c53 -> location:L40 flag 8: bosslock@480,352 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r23c29 <- in_L42_240_336 ~> level_40__r0c53 -> location:L40 flag 8: bosslock@480,352 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r23c29 <- in_L39_144_0 ~> level_40__r26c13 -> location:L40 flag 8: bosslock@480,352 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r23c29 <- in_L43_176_464 ~> level_40__r26c13 -> location:L40 flag 8: bosslock@480,352 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r32c36 <- in_L39_144_0 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r32c36 <- in_L43_176_464 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r48c54 <- in_L39_144_0 ~> level_40__r26c13 -> location:L40 flag 12: wandlock@480,560 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_40__r48c54 <- in_L43_176_464 ~> level_40__r26c13 -> location:L40 flag 12: wandlock@480,560 cleared  — bob@736,752, bob@736,800, bob@192,480, bob@352,448, bob@352,416, bob@208,448, bob@224,496
+  CAN  level_74__r2c2 <- in_L75_64_0 ~> level_74__r8c1 -> location:Level 074 - Darkshield  — bulb@48,112
+  CAN  level_74__r2c2 <- in_L73_64_0 ~> level_74__r8c18 -> location:Level 074 - Darkshield  — bulb@48,112
+
+legs whose level holds a Bulb, or a bump-moved body spawning in a 1-wide corridor cell: 71
+  C1   level_6 <- in_L5_48_112 -> exit:out_teleporter_32_0  — bob@96,16 [1-wide], bob@112,48 [1-wide]
+  C1   level_6 <- in_L5_48_112 -> exit:out_stairsup_224_32  — bob@96,16 [1-wide], bob@112,48 [1-wide]
+  C1   level_6 <- in_L7_16_32 -> exit:out_teleporter_32_0  — bob@96,16 [1-wide], bob@112,48 [1-wide]
+  C1   level_6 <- in_L7_16_32 -> exit:out_stairsup_224_32  — bob@96,16 [1-wide], bob@112,48 [1-wide]
+  C1   level_40__r0c53 <- in_L41_0_160 -> exit:out_teleporter_848_0  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r0c53 <- in_L41_0_160 -> exit:out_teleporter_944_96  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r0c53 <- in_L41_0_160 -> location:L40 flag 7: wandlock@208,128 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r0c53 <- in_L42_240_336 -> exit:out_teleporter_848_0  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r0c53 <- in_L42_240_336 -> exit:out_teleporter_944_96  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r0c53 <- in_L42_240_336 -> location:L40 flag 7: wandlock@208,128 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_stairsdown_320_576  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_teleporter_480_912  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_20  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_20  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_13_20  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_14_20  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_21  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_21  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_13_21  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_14_21  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_22  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_22  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_23  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_23  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Totem Part 160,640  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Chest  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_stairsdown_320_576  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_teleporter_480_912  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_20  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_20  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_13_20  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_14_20  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_21  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_21  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_13_21  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_14_21  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_22  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_22  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_23  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_23  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Totem Part 160,640  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Chest  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_73__r0c4 <- in_L74_288_144 -> exit:out_teleporter_64_0  — bulb@80,80
+  C1   level_73__r8c2 <- in_L72_176_0 -> exit:out_teleporter_32_144  — bulb@80,80
+  C1   level_74__r8c1 <- in_L75_64_0 -> exit:out_teleporter_16_144  — bulb@48,112 [1-wide]
+  C1   level_74__r8c18 <- in_L73_64_0 -> exit:out_teleporter_288_144  — bulb@48,112 [1-wide]
+  C1   level_77__r2c0 <- in_L76_304_112 -> exit:out_teleporter_0_32  — bulb@80,72
+  C1   level_77__r18c6 <- in_L78_256_0 -> exit:out_teleporter_96_304  — bulb@80,72
+  C1   level_100__r2c3 <- in_L99_48_96 -> exit:out_stairsdown_48_96  — flyer@224,96 [1-wide]
+  C1   level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96  — flyer@120,240 [1-wide]
+  C1   level_101__r4c2 <- in_L100_288_96 -> location:L101 flag 0: lightpole@144,64 cleared  — flyer@120,240 [1-wide]
+  C1   level_101__r4c2 <- in_L102_64_96 -> exit:out_stairsup_48_96  — flyer@120,240 [1-wide]
+  C1   level_101__r4c2 <- in_L102_64_96 -> location:L101 flag 0: lightpole@144,64 cleared  — flyer@120,240 [1-wide]
+  C1   level_101__r4c9 <- in_L102_160_96 -> exit:out_stairsup_144_96  — flyer@120,240 [1-wide]
+  C1   level_40__r4c4 <- in_L41_0_160 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r4c4 <- in_L41_0_160 ~> level_40__r0c53 -> location:L40 flag 1: wandlock@176,80 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r4c4 <- in_L42_240_336 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r4c4 <- in_L42_240_336 ~> level_40__r0c53 -> location:L40 flag 1: wandlock@176,80 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r23c29 <- in_L41_0_160 ~> level_40__r0c53 -> location:L40 flag 8: bosslock@480,352 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r23c29 <- in_L42_240_336 ~> level_40__r0c53 -> location:L40 flag 8: bosslock@480,352 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r23c29 <- in_L39_144_0 ~> level_40__r26c13 -> location:L40 flag 8: bosslock@480,352 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r23c29 <- in_L43_176_464 ~> level_40__r26c13 -> location:L40 flag 8: bosslock@480,352 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r32c36 <- in_L39_144_0 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r32c36 <- in_L43_176_464 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r48c54 <- in_L39_144_0 ~> level_40__r26c13 -> location:L40 flag 12: wandlock@480,560 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_40__r48c54 <- in_L43_176_464 ~> level_40__r26c13 -> location:L40 flag 12: wandlock@480,560 cleared  — bobsoldier@880,832 [1-wide], bob@736,752 [1-wide], bob@736,800 [1-wide], bob@192,480 [1-wide], bob@352,448 [1-wide], bob@208,448 [1-wide], bob@224,496 [1-wide]
+  C1   level_74__r2c2 <- in_L75_64_0 ~> level_74__r8c1 -> location:Level 074 - Darkshield  — bulb@48,112 [1-wide]
+  C1   level_74__r2c2 <- in_L73_64_0 ~> level_74__r8c18 -> location:Level 074 - Darkshield  — bulb@48,112 [1-wide]
+  C1   level_100__r4c10 <- in_L99_48_96 ~> level_100__r2c3 -> exit:out_teleporter_288_96  — flyer@224,96 [1-wide]
+  C1   level_101__r0c6 <- in_L100_288_96 ~> level_101__r4c2 -> exit:out_teleporter_104_24  — flyer@120,240 [1-wide]
+  C1   level_101__r0c6 <- in_L102_64_96 ~> level_101__r4c2 -> exit:out_teleporter_104_24  — flyer@120,240 [1-wide]
