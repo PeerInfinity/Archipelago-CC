@@ -1,0 +1,158 @@
+/**
+ * mazeRoom/mazeFeatureEditHalf — **THE MAZE'S EDIT HALF OF EVERY FEATURE CONCEPT** (content sets C0; ⚖ the user
+ * 2026-12-05 R4 "Maze edit half + labels", R5 "Maze-native first").
+ *
+ * One entry per feature concept (`procgenCore/featureConcepts.js`): the payload records it lives in (`fields`), the
+ * engine primitive it configures (`primitive`, which this file NAMES and never edits), its link-wire role, whether
+ * it claims cells, and the editor slots a later slice fills (`pending`). The contract is
+ * `procgenCore/editHalf.assertEditHalf`; the registry entry carries this as `featureRealisations`.
+ *
+ * C0 DECLARES and migrates nothing: the lab palette, edit ops, capture, link wires, validator and renderer legend
+ * keep their own code until the slice named in each `pending` reads them from here (F1 format, F2 draw, F3–F6 tools
+ * and ops, by feature group).
+ *
+ * The `fields` are pinned EXACTLY, both ways, to the record keys the committed Seedling-derived maze rooms carry
+ * (`mazeFeatureEditHalf.test.js`, measured from the presets at test time), together with `MAZE_BASE_PAYLOAD_FIELDS`.
+ *
+ * ⛔ PLAIN DATA, NO IMPORTS: the registry entry (`mazeRoomLibrary.js`) imports this, so it must not pull the feature
+ * table, the contract or the engine into the planner's import closure (`featureConcepts.test.js` pins that). The
+ * concept ids and engine names here are checked by the test, against the real tables and the real engine.
+ */
+
+const freeze = (o) => Object.freeze(o);
+const claim = (c) => freeze({ ...c, keys: freeze([...c.keys]) });
+const pendingTools = (tools) => freeze({ tool: tools, ops: tools, draw: 'F2', format: 'F1' });
+
+/**
+ * ⛓ One edit half. `tools` is the slice that adds its palette tool and edit ops (the features plan § 6: F3 exits +
+ * entry gates, F4 the strike family, F5 mechanisms, F6 hazards).
+ */
+const half = ({ fields, tile, exports, runtime, none, linkRole = null, claimsCells, derivation, tools }) => freeze({
+    fields: freeze(fields.map(claim)),
+    primitive: freeze({
+        tile, exports: freeze([...exports]),
+        ...(runtime ? { runtime: freeze({ module: runtime.module, exports: freeze([...runtime.exports]) }) } : {}),
+        ...(none ? { none } : {}),
+    }),
+    linkRole,
+    claimsCells,
+    tool: null,
+    ops: freeze([]),
+    draw: null,
+    format: null,
+    pending: pendingTools(tools),
+    derivation,
+});
+
+const kindIs = (k) => (e) => e.kind === k;
+
+/**
+ * ⛓ The payload fields (and record keys) that belong to NO feature: the room itself. `records` are containers whose
+ * record keys the census pin checks; `opaque` are fields it checks by name only.
+ */
+export const MAZE_BASE_PAYLOAD_FIELDS = freeze({
+    opaque: freeze(['tiles', 'width', 'height', 'tile_size', 'entrance', 'origin', 'level', 'atlas_region', 'atlas_sub_region', 'shared_world']),
+    records: freeze([
+        claim({ field: 'items', keys: ['x', 'y', 'id', 'locationName'] }),
+        claim({ field: 'obstacles', keys: ['x', 'y', 'id'] }),
+        /* ⛓ shared by every library obstacle: its identity and colour, and the event that opens it (`opened_by`). */
+        claim({ lib: 'obstacleLib', keys: ['id', 'name', 'color', 'opened_by'] }),
+    ]),
+});
+
+/** ⛓⛓⛓ **THE MAZE'S `featureRealisations`.** */
+export const MAZE_FEATURE_REALISATIONS = freeze({
+    interior_exit: half({
+        fields: [{
+            field: 'exits',
+            keys: ['exit_id', 'x', 'y', 'side', 'exitName', 'targetRegion', 'targetExitId', 'isTeleporter', 'atlas_exit_id', 'arrivalTile'],
+            match: (e) => e.side === null,
+        }],
+        tile: 'cell', exports: ['getExitAt'], claimsCells: true, derivation: 'interior_exit', tools: 'F3',
+    }),
+    entry_gate: half({
+        fields: [{ field: 'entry_gates', keys: ['x', 'y', 'dir', 'gate'] }],
+        tile: 'cell', exports: ['checkEntryGates'], claimsCells: true, derivation: 'entry_gate', tools: 'F3',
+    }),
+    rule_gate: half({
+        fields: [{ lib: 'obstacleLib', keys: ['clear_set_type', 'clear_rule', 'display'], match: (e) => e.clear_set_type === 'rule' && e.kind === undefined }],
+        tile: 'cell', exports: ['extractPathsAndObstacles'], claimsCells: false, derivation: 'rule_gate', tools: 'F7',
+    }),
+    held_door: half({
+        fields: [{ lib: 'obstacleLib', keys: ['kind', 'clear_set'], match: kindIs('door') }],
+        tile: 'cell', exports: ['isFloor'], linkRole: 'responder', claimsCells: false, derivation: 'held_door', tools: 'F5',
+    }),
+    breakable_rock: half({
+        fields: [{ lib: 'obstacleLib', keys: ['kind', 'clear_set', 'struck_by', 'struck_from', 'at'], match: kindIs('rock') }],
+        tile: 'cell', exports: ['checkActionLib', 'strikeTargets', 'stanceStrikes'], claimsCells: true, derivation: 'breakable_rock', tools: 'F4',
+    }),
+    light_pole: half({
+        fields: [{
+            lib: 'obstacleLib',
+            keys: ['kind', 'clear_set', 'struck_by', 'struck_from', 'at', 'activates', 'event', 'side'],
+            match: kindIs('pole'),
+        }],
+        tile: 'rope', exports: ['ropeLatch', 'stanceStrikes'], linkRole: 'both', claimsCells: true, derivation: 'light_pole', tools: 'F4',
+    }),
+    rope: half({
+        fields: [{ lib: 'obstacleLib', keys: ['kind', 'clear_set', 'struck_by', 'at', 'activates', 'event'], match: kindIs('rope') }],
+        tile: 'rope', exports: ['ropeLatch'], linkRole: 'both', claimsCells: true, derivation: 'rope', tools: 'F4',
+    }),
+    one_sided_lock: half({
+        fields: [{
+            lib: 'obstacleLib',
+            keys: ['events'],
+            match: (e) => Array.isArray(e.events) && e.events.some((ev) => ev?.probe !== undefined || ev?.opens_from !== undefined),
+        }],
+        tile: 'lock', exports: ['sidedOpeners'], claimsCells: false, derivation: 'one_sided_lock', tools: 'F5',
+    }),
+    strike_action: half({
+        fields: [{ lib: 'action_lib', keys: ['item', 'primitive', 'condition', 'key', 'footprint', 'rule'] }],
+        tile: null, exports: ['checkActionLib', 'actionItems', 'useInput'], claimsCells: false, derivation: 'strike_action', tools: 'F4',
+    }),
+    button: half({
+        fields: [{ field: 'buttons', keys: ['x', 'y', 'id'] }, { lib: 'buttonLib', keys: ['kind', 'holds'] }],
+        tile: 'button', exports: ['checkButtonLib'], linkRole: 'presser', claimsCells: true, derivation: 'button', tools: 'F5',
+    }),
+    latching_button: half({
+        fields: [{ lib: 'buttonLib', keys: ['latch'], match: (e) => e.latch !== undefined }],
+        tile: 'button', exports: ['latchCells', 'checkButtonLib'], linkRole: 'presser', claimsCells: false, derivation: 'latching_button', tools: 'F5',
+    }),
+    block_kind: half({
+        fields: [{ field: 'blocks', keys: ['x', 'y', 'kind'] }, { lib: 'block_lib', keys: ['walk', 'struck_by'] }],
+        tile: 'block', exports: ['checkBlockLib'], claimsCells: true, derivation: 'block_kind', tools: 'F4',
+    }),
+    block_sink: half({
+        fields: [{ field: 'block_sinks', keys: ['x', 'y'] }],
+        tile: 'block', exports: ['checkBlockSinks', 'sinksBlock'], claimsCells: true, derivation: 'block_sink', tools: 'F6',
+    }),
+    arrow_trap: half({
+        fields: [{ field: 'traps', keys: ['x', 'y', 'id', 'label', 'lane'] }, { lib: 'trapLib', keys: ['kind', 'name', 'active', 'fires'] }],
+        tile: 'trap', exports: ['checkTraps', 'armedTrapAt'], linkRole: 'responder', claimsCells: true, derivation: 'arrow_trap', tools: 'F5',
+    }),
+    lava_pull: half({
+        fields: [
+            { field: 'pulls', keys: ['x', 'y', 'from', 'gate', 'passes', 'range', 'yields'] },
+            { lib: 'obstacleLib', keys: ['kind', 'clear_set_type', 'clear_rule'], match: kindIs('pull') },
+        ],
+        tile: 'pull', exports: ['checkPulls', 'pullCatching'], claimsCells: true, derivation: 'lava_pull', tools: 'F6',
+    }),
+    pulser: half({
+        fields: [{ field: 'pulsers', keys: ['x', 'y', 'token', 'reach'] }],
+        tile: 'pulser', exports: ['checkPulsers'], linkRole: 'responder', claimsCells: true, derivation: 'pulser', tools: 'F5',
+    }),
+    moving_hazard: half({
+        fields: [{ field: 'hazards', keys: ['shape', 'length', 'tiles', 'cycleLength'] }],
+        /* ⛓ `step` and the rule extractor never read them; PLAY applies them (`hazardRuntime`: a move into a hazard is
+         * a no-op, no valid action sends the player back to the entrance; the autopather plans around them). */
+        tile: null, exports: [], runtime: { module: 'hazardRuntime', exports: ['validateMove', 'tickHazards', 'hasAnyValidMove'] },
+        claimsCells: true, derivation: 'moving_hazard', tools: 'F6',
+    }),
+});
+
+/**
+ * ⛓ The payload containers a feature claims that NO Seedling-derived room carries today: declared from the engine's
+ * deserializer (`pulsers`, `hazards`), and held absent from the census by the test, so the day a producer writes one
+ * the pin names it.
+ */
+export const MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS = freeze(['pulsers', 'hazards']);

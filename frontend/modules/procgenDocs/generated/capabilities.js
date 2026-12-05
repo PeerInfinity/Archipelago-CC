@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 123,
+        "fields": 124,
         "fieldsRead": 42,
-        "fieldsUnread": 78,
+        "fieldsUnread": 79,
         "statements": 32,
         "substrates": 11
     },
@@ -6305,6 +6305,7 @@ export const CAPABILITIES = frz({
         "exitGateVeto",
         "extractPathsAndObstacles",
         "extractZoneRules",
+        "featureRealisations",
         "fillRules",
         "fillerItem",
         "gateHostingHint",

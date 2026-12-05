@@ -50,6 +50,7 @@ import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { TILE_GRID_SIDECAR_FIELDS, tileGridApLocationNames, tileGridApExitNames } from './mazeSerializer.js';
 import { mazeCapacityAt } from './mazeLocationCapacity.js';
 import { MAZE_CONCEPT_REALISATIONS } from './mazeConcepts.js';
+import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import {
     MAZE_CONTENT_ROLES, MAZE_DEFAULT_CONTENT_PACK, presentingPlaceFromRules, presentingRegionCore,
 } from './mazeContent.js';
@@ -177,6 +178,10 @@ export const substrateRegistryEntry = Object.freeze({
     // an item concept gets its rows in its item library instead
     // (`presetRun.mergedItemLib`), which is inert for a concept-less world.
     conceptRealisations: MAZE_CONCEPT_REALISATIONS,
+    // ⛓ CONTENT SETS C0 — the EDIT half of every feature concept (`procgenCore/featureConcepts.js`): payload fields,
+    // the engine primitive named, link role, and the editor slots a later slice fills (`mazeFeatureEditHalf.js`;
+    // the contract `procgenCore/editHalf.js`). Editor-facing only: the planner reads `conceptRealisations` above.
+    featureRealisations: MAZE_FEATURE_REALISATIONS,
     // ⛓ CONTENT SETS R2 — the NAMES, colours and symbols of those realisations
     // come from content packs: this default pack (`frontend/packs/maze/`) is in
     // every world's stack, and a later pack that fills a role wins. The roles say

@@ -323,6 +323,47 @@ guardian: { tier: 'mechanic', placements: { /* … */ },
 
 Seedling's entities carry these blocks as labels in `seedlingDemo/entityBlocks.js`, which also says which blocks the Seedling solver models (see [The Seedling Solver's Surface § Which blocks the solver models](./seedling-solver-surface.md#which-blocks-the-solver-models)). `certifiableBlocks(realisation.blocks)` splits a realisation's blocks into the ones the solver models and the ones it does not, so whether a realisation can be certified is a lookup.
 
+## Features and edit halves
+
+The concepts above are what a PLANNER can ask for. The FEATURE concepts are the second family: the mechanisms a level is built from. Examples are a teleporter, an entry gate, a lava pull, an arrow trap, a rope or a latching button. They serve the EDITOR, not the planner. The design is the maze ⇄ Seedling features plan, ruled by the user on 2026-12-05 (R1 "Cross-substrate concepts", R4 "Maze edit half + labels").
+
+Each feature has three halves, in three places:
+
+| Half | Where | What it says |
+|---|---|---|
+| Neutral | `procgenCore/featureConcepts.js` `FEATURE_CONCEPTS` | The kind, a name and a `why`, in no game's words. |
+| The maze's **edit half** | `featureRealisations` on the maze's registry entry (`mazeRoom/mazeFeatureEditHalf.js`) | The payload records the feature lives in (`fields`, with a `match` where a library holds several features' records), the engine primitive it configures (`primitive`: a tile-library key, engine exports, and for moving hazards the play-time `hazardRuntime`), its link-wire role (`presser`, `responder`, or `both` for ropes and poles), whether it claims cells, and the editor slots (`tool`, `ops`, `draw`, `format`). |
+| Seedling's **labels** | `seedlingDemo/featureLabels.js` | Which entity classes (`levelWorld.ENTITY_CLASSES` tags) the game uses for it. These are labels only: no behaviour and no conversion. |
+
+The editor slots start empty. Each empty slot names the slice that fills it in `pending`: F1 the room format, F2 drawing, F3–F6 the tools and ops by feature group, F7 hand rules. Until a slice reads a slot from here, the lab palette, capture, link wires, validator and renderer keep their own code.
+
+The rules of the family:
+
+- **Kinds.** Kinds are referenced, never copied. `obstacle` and `hazard` come from `CONCEPT_KINDS`, and a row of such a kind also passes `assertConcept`. Two kinds are new: `passage` and `mechanism`.
+- **One accessor.** `allConcepts()` is `{...CONCEPTS, ...FEATURE_CONCEPTS}`. It refuses an id that both tables hold; for example, the coloured key door stays `CONCEPTS.door`.
+- **No planner reach.** `conceptSelection`, `presetRun`, the pipeline's item picker and the capability chart read `CONCEPTS` and `conceptRealisations` only. `featureConcepts.test.js` walks their import closures.
+- **Outside the engine closure.** `concepts.js` is in the Seedling derived-rule table's engine closure, so the feature table is a separate module that never writes to `CONCEPTS`. No closure file imports a feature module.
+- **The contract.** `editHalf.assertEditHalf(halves, {concepts, engine, derivationKeys})` checks the edit halves. It refuses by name, with an `EditHalfContractError`:
+  - an unknown concept;
+  - a malformed field claim;
+  - two features claiming one record key unconditionally;
+  - an engine or runtime name that does not resolve in the INJECTED engine;
+  - an empty slot with no owner;
+  - a derivation row that the status table does not hold.
+- **The census pin.** The maze's declared record keys, together with `MAZE_BASE_PAYLOAD_FIELDS`, EQUAL the keys that the committed Seedling-derived maze rooms carry, in both directions. The keys are measured from the presets at test time.
+
+### Derivation status
+
+`mazeRoom/mazeDerivationStatus.js` answers whether the maze can derive a feature's access rule in a given kind of room. It is DATA for the lab's rules export and the hand-rule slice. It is never a rule, and nothing reads it at play time.
+
+The answer depends on which branch the rule extractor takes. A room with blocks, buttons or item actions takes the engine-priced branch. `derivationContext(payload)` asks the engine which branch a room takes.
+
+- `derivationStatus(featureId, {priced, counted?, gated?})` returns `{verdict, why, census}`.
+- The verdicts are `derives`, `stricter`, `refuse`, `not_applicable` and `not_derivable`.
+- `mazeFeaturesOf(payload)` and `mazeFeaturesOfRecord(container, record)` read the edit half to say which features a room or a record carries.
+
+Every verdict is pinned to the engine by a hand-made room. In each room, the extractor's rules are compared with exhaustive `step` reachability, the method of the tile derivability census (2026-12-05). The law is **never looser than the label**: a room is held to the worst label among the features it carries.
+
 ## Related documentation
 
 - [Paths and Obstacles](./paths-and-obstacles.md) — the shared item/obstacle vocabulary and the rule → requirement extractor
