@@ -7660,7 +7660,10 @@ export async function seedlingWasmRuntimeCheckpointsJsOnly(tc) {
     let previous = 'auto';
     try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
     try {
-        const ready = await botOnSeedlingPreset(tc, 'wasm', { presetPath: ATLAS_PATH, sphereLog: false });
+        // ⛔ NOT seedling_atlas: a wasm row that leaves an ATLAS panel up just before the lab door-set rows makes them
+        // STUCK (registration order; measured here at f4c8b1d9fe, run 47550055967, twice). The generated room is the
+        // preset the bot-names-refusal row leaves, and the section's answer is the runtime's, not the preset's.
+        const ready = await botOnSeedlingPreset(tc, 'wasm', { sphereLog: false });
         if (!ready) return tc.getOverallResult();
         const { panel } = ready;
         const section = panel._ckptSection;
@@ -7679,7 +7682,7 @@ export async function seedlingWasmRuntimeCheckpointsJsOnly(tc) {
 registerTest({
     id: 'seedling-wasm-runtime-checkpoints-js-only',
     name: 'Seedling checkpoints (wasm runtime): the section reads "JS runtime only" and Resume is refused by name',
-    description: 'With flashPanel.runtime = wasm on seedling_atlas: the Checkpoints section is shown (Seedling), reads "JS runtime '
+    description: 'With flashPanel.runtime = wasm on seedling_generated_room: the Checkpoints section is shown (Seedling), reads "JS runtime '
         + 'only" with its buttons off and no recorder bound, and Resume is refused by that name. The wasm page is never started.',
     testFunction: seedlingWasmRuntimeCheckpointsJsOnly,
     category: 'Seedling wasm runtime',
