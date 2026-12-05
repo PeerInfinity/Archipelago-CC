@@ -10,7 +10,7 @@
  * PRESENTS a structure entry), and what only one game needs its `bindings`
  * layer (`packBindings.js`).
  *
- *   kind      task | stat | resource | boon | place | terrain
+ *   kind      task | stat | resource | boon | place | terrain | hazard
  *   pass      (terrain, ⛓ PASS-1) the tile kind's passability, one of `TERRAIN_PASSES`; REQUIRED
  *   needs     (terrain, ⛓ PASS-2) with `pass: "needs"` only, and then REQUIRED: the bare id of the mechanic concept
  *             whose item lets the player in (`swim`); whether the concept table knows it is the maze's question
@@ -20,6 +20,11 @@
  *             place, one of `TERRAIN_ROTATES` — `quarter` (turns 0–3, each a quarter turn clockwise: S→W→N→E) or `half`
  *             (turns 0 and 2). The whole set turns together. Absent: `dirs` only (turn 0). A rotate that yields no
  *             other set (`["N","S"]` with `half`) is refused. `dirs` stays REQUIRED: it is the base the turns start from
+ *   shape     (hazard, ⛓ HAZ-1) how a moving hazard travels its cells, one of `HAZARD_SHAPES` (`hazardPathGen`'s): `linear`
+ *             (there and back) or `loop` (round); REQUIRED
+ *   lengths   (hazard, ⛓ HAZ-1) the cell counts the generator may give it, a non-empty list of distinct lengths that
+ *             shape takes (`HAZARD_LENGTHS`); REQUIRED. Its cycle follows from shape and length (`computeCycleLength`)
+ *   generate  (terrain, ⛓ GEN-1; hazard, ⛓ HAZ-1) the generator may place it
  *   owner,max (stat, C1) the task or place that owns it; `max: true` = a maximum exists
  *   modifies  (stat, resource, boon, C4) [{ entry: <task id> | "*", part, lasts: loop | always }];
  *             part ∈ time | limit | results.<id> | requires.<id>
@@ -63,7 +68,23 @@ export const STRUCTURE_FIELDS = Object.freeze({
     // ⛓ GEN-1: `generate` — the generator may place this kind (⚖ Robert 2026-11-22, Q3: a pack opts each kind in).
     // ⛓ LEDGE-1: `rotate` — which turns of `dirs` the generator may place (⚖ Robert 2026-12-01, Q1: a per-spot pick).
     terrain: Object.freeze(['kind', 'src', 'pass', 'needs', 'dirs', 'rotate', 'generate']),
+    // ⛓ HAZ-1: a moving hazard (⚖ Robert 2026-12-05, Q1): its shape, the lengths it may take, and `generate`.
+    hazard: Object.freeze(['kind', 'src', 'shape', 'lengths', 'generate']),
 });
+
+/**
+ * ⛓⛓ HAZ-1 — **THE LENGTHS EACH HAZARD SHAPE TAKES**: `hazardPathGen`'s `LINEAR_LENGTHS` / `LOOP_LENGTHS` under its
+ * `HAZARD_SHAPE_*` names (the generator places these and no others; its cycle per length is `computeCycleLength`'s).
+ * The keys are the shapes a hazard entry may declare. ⛔ Written here, not imported: `hazardPathGen` imports the
+ * maze engine's `gridTiles.js`, and this layer stays outside the engine closure for every reader that imports it
+ * (`mazeTileArt.test.js` pins that). `packStructure.test.js` holds the two equal.
+ */
+export const HAZARD_LENGTHS = Object.freeze({
+    linear: Object.freeze([2, 3, 5]),
+    loop: Object.freeze([4, 8]),
+});
+/** ⛓ HAZ-1 — the shapes a hazard entry may declare. */
+export const HAZARD_SHAPES = Object.freeze(Object.keys(HAZARD_LENGTHS));
 
 /**
  * ⛓⛓ LEDGE-1 — **THE TURNS OF A ONE-WAY KIND'S `dirs`** (⚖ Robert 2026-12-01, Q1; ⚖ planner: `rotate` over the base
@@ -284,6 +305,25 @@ function checkTerrain(at, e) {
     }
 }
 
+/**
+ * ⛓ HAZ-1 — a hazard entry: `shape` on `HAZARD_SHAPES`, `lengths` a non-empty list of distinct lengths that shape
+ * takes, `generate` a boolean when present.
+ */
+function checkHazard(at, e) {
+    if (!HAZARD_SHAPES.includes(e.shape)) {
+        fail(`${at}: shape ${JSON.stringify(e.shape)} is not one of ${HAZARD_SHAPES.join(', ')} (how the hazard travels its cells)`);
+    }
+    const allowed = HAZARD_LENGTHS[e.shape];
+    const l = e.lengths;
+    if (!Array.isArray(l) || !l.length || new Set(l).size !== l.length || !l.every((n) => allowed.includes(n))) {
+        fail(`${at}: lengths ${JSON.stringify(l)} must be a non-empty list of distinct lengths a ${e.shape} hazard takes `
+            + `(${allowed.join(', ')})`);
+    }
+    if ('generate' in e && typeof e.generate !== 'boolean') {
+        fail(`${at}: generate must be true or false (got ${JSON.stringify(e.generate)}): it says whether the generator may place the hazard`);
+    }
+}
+
 /** Validate one pack's structure manifest; refuses by name. Returns it. */
 export function parseStructureManifest(json, packId) {
     const where = `pack "${packId}" structure manifest`;
@@ -312,6 +352,7 @@ export function parseStructureManifest(json, packId) {
         if (e.kind === 'task') checkTask(at, e);
         if (e.kind === 'boon' && 'results' in e) checkResults(at, e.results, BOON_RESULT_FORMS, false);
         if (e.kind === 'terrain') checkTerrain(at, e);
+        if (e.kind === 'hazard') checkHazard(at, e);
     }
     return json;
 }
@@ -401,6 +442,23 @@ export function terrainGenerates(concept, structure) {
     const id = concept?.presents;
     if (!presentsStructure(id) || parseStructureId(id)?.kind !== 'terrain') return false;
     return structure?.get(id)?.generate === true;
+}
+
+/**
+ * ⛓ HAZ-1 — **THE HAZARD SHAPES THIS STRUCTURE LETS THE GENERATOR PLACE**: `[{shape, length}]`, one per length of
+ * every hazard entry that says `generate: true`, in entry order (a pair two entries both offer counts twice: the mix
+ * is a weighted pool). Empty when `structure` is null or holds none. The world names the packs (`exists`); this reads
+ * whatever structure it is handed.
+ */
+export function generatedHazardShapes(structure) {
+    if (!structure) return [];
+    const out = [];
+    for (const key of structure.ofKind('hazard')) {
+        const e = structure.get(key);
+        if (e.generate !== true) continue;
+        for (const length of e.lengths) out.push(Object.freeze({ shape: e.shape, length }));
+    }
+    return out;
 }
 
 /**
