@@ -1,0 +1,1 @@
+{"level":74,"pair":"r2c2-r8c1","hold":"naked","dst":[[1,8],[1,9]],"exitOk":true,"model":{"line":"L74.r2c2-r8c1.wandonly.s.B4-3.k3.w0.10.36.4.S150h","ticks":153,"verdict":"MODEL-CLEAN","end":{"level":74,"x":22.1,"y":133.3},"contacts":0,"firstContact":null,"shots":3,"wandHits":"t82:bulb:hit@0.5 t146:bulb:KILL@1"},"controlOf":"L74.r2c2-r8c1.wandonly.s.B4-3.k3.w0.10.36.4.S150h"}

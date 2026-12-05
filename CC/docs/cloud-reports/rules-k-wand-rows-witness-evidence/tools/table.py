@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Per-row table from rows/*/summary.json + classify/classify.json: python3 tools/table.py"""
-import json, glob, os, collections
+import gzip, json, glob, os, collections
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-cls = json.load(open(f'{HERE}/classify/classify.json'))
+cls = json.load(gzip.open(f'{HERE}/classify/classify.json.gz'))
 def rowcls(l, pair):
     a, b = pair.split('-')
     for r in sorted(cls['rows'], key=lambda r: r['pair'] != f'{a}->{b}'):

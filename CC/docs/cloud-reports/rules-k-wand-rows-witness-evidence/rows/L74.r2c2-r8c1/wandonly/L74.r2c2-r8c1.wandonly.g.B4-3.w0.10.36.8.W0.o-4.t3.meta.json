@@ -1,0 +1,1 @@
+{"level":74,"pair":"r2c2-r8c1","hold":"wandonly","dst":[[1,8],[1,9]],"exitOk":true,"model":{"line":"L74.r2c2-r8c1.wandonly.g.B4-3.w0.10.36.8.W0.o-4.t3","ticks":129,"verdict":"MODEL-CLEAN","end":{"level":74,"x":16.1,"y":132.5},"contacts":0,"firstContact":null,"shots":4,"wandHits":"t11:lavarunner:hit@0.5 t53:lavarunner:hit@1 t62:bulb:hit@0.5 t100:bulb:KILL@1"}}

@@ -1,0 +1,1 @@
+{"level":77,"pair":"r18c6-r15c6","hold":"naked","dst":[[6,15],[6,16]],"exitOk":false,"model":{"line":"L77.r18c6-r15c6.naked.g.B6-19.w0A.W30.o0.t3","ticks":42,"verdict":"MODEL-NO (contact)","end":{"level":77,"x":102.2,"y":299.9},"contacts":1,"firstContact":{"t":41,"src":"chaser:lavarunner@112,256","at":[102.2,299.9]},"shots":0,"wandHits":""}}

@@ -122,9 +122,12 @@ for (const n of levels) {
             else cls = 'MIXED';
             per[id] = { cls, cells };
         }
+        // EVERY guard of the level on the same lane cells (not only the cut's): which LavaRunners reach the lane at all
+        const all = {};
+        for (const gd of guards) { const cs = testCells.map((c) => stand(c)[gd.body]); const r = cs.filter((c) => c.v.startsWith('REACH')); if (r.length) all[gd.body] = { cells: r.length, tMin: Math.min(...r.map((c) => c.contact)) }; }
         const classes = new Set(Object.values(per).map((p) => p.cls));
         const rowCls = classes.size === 1 ? [...classes][0] : classes.size === 0 ? 'NO-GUARD-ON-CROSSING' : 'MIXED';
-        result.rows.push({ level: n, pair: `${e.from}->${e.to}`, shape: txt(e.access_rule), crossing: tiles.map((t) => t.join(',')).join(' '), lavaTiles, guards: per, cls: rowCls });
+        result.rows.push({ level: n, pair: `${e.from}->${e.to}`, shape: txt(e.access_rule), crossing: tiles.map((t) => t.join(',')).join(' '), lavaTiles, guards: per, cls: rowCls, reachAll: all });
         console.log(`L${n} ${e.from}->${e.to} | ${txt(e.access_rule)} | tiles ${tiles.length} (lava ${lavaTiles}) | ${Object.entries(per).map(([id, p]) => `${id}:${p.cls}[${p.cells.map((c) => ({ 'REACH-FLOOR': 'F', 'REACH-LAVA': 'L', PINNED: 'P', OUT: 'o', OTHER: 'x' })[c.v]).join('')}]`).join(' ')} => ${rowCls}`);
     }
     for (const [k, gd] of guards.entries()) {

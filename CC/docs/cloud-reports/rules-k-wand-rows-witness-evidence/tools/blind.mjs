@@ -38,7 +38,7 @@ for (const n of names) {
         const cs = (run.entities('chasers') ?? []).filter((c) => !c.destroy && !c.dying);
         let best = null;
         for (const c of cs) { const dx = c.x - run.state.x; const dy = c.y - run.state.y; const d = Math.hypot(dx, dy); if (d < 90 && (!best || d < best.d)) best = { d, dir: Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up') }; }
-        aim.push(best?.dir ?? null);
+        aim.push(arg('aim') ?? best?.dir ?? null);   // --aim=<dir>: a fixed aim (e.g. at a trap the model cannot place)
         run.advance(new Set(keys[i]));
     }
     const fc = meta.model?.firstContact?.t ?? keys.length;

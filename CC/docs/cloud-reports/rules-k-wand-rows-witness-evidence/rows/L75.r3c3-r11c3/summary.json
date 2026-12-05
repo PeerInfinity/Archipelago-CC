@@ -1,0 +1,31 @@
+{
+ "level": 75,
+ "pair": "r3c3-r11c3",
+ "hold": "wandonly",
+ "geo": [
+  "ENTRIES [\"from r0c4@3,4->3,4\",\"from r11c5@4,5->4,5\",\"from r13c3@3,6->3,6\",\"from r2c5@4,5->4,5\"]",
+  "GEO {\"level\":75,\"pair\":\"r3c3-r11c3\",\"rule\":318,\"src\":8,\"dst\":[\"3,11\"],\"exitOk\":false,\"crossing\":[\"3,10\",\"3,9\",\"3,8\",\"3,7\"],\"boots\":[\"3,4\",\"4,5\",\"3,6\"],\"lines\":0}"
+ ],
+ "model": {
+  "level": 75,
+  "pair": "r3c3-r11c3",
+  "hold": "wandonly",
+  "tried": 0,
+  "clean": 0,
+  "byOutcome": {}
+ },
+ "game": [],
+ "control": [],
+ "nakedModel": {
+  "level": 75,
+  "pair": "r3c3-r11c3",
+  "hold": "naked",
+  "tried": 0,
+  "clean": 0,
+  "byOutcome": {}
+ },
+ "wandYesLines": [],
+ "wandGameLines": {},
+ "controlYes": [],
+ "nakedYesLines": []
+}
