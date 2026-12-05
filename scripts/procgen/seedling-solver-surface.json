@@ -19,6 +19,7 @@
     "ghostRopeCut.js",
     "hazards.js",
     "lavaBossPolicy.js",
+    "lightsRolloutShare.js",
     "lightsVerb.js",
     "mover.js",
     "oppFallbackHits.js",
