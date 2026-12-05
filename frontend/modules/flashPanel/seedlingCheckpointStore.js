@@ -16,7 +16,7 @@
  *  · NEVER AUTO-APPLIED (the plan's §4): reading the set shows it; only the Resume button resumes one. The RE2 save
  *    keys (`seedlingJsSave_*`) are not touched, and `JS_SAVE_VERSION` is not read.
  */
-import { checkpointRecordRefusal } from './seedlingCheckpointResume.js';
+import { checkpointRecordRefusal, makeCheckpointRecord } from './seedlingCheckpointResume.js';
 import { roomKeyHash } from './seedlingJsSave.js';
 
 export const CHECKPOINTS_KEY_PREFIX = 'seedlingCheckpoints_';
@@ -102,9 +102,11 @@ export function unpackCheckpointSet(data, mountKey) {
         if (r.mountKey !== undefined && r.mountKey !== mountKey) {
             return { ok: false, reason: `checkpoint #${i + 1} is for another mount (another seed, slot or level set)` };
         }
-        const record = { ...JSON.parse(JSON.stringify(r)), mountKey };
-        const why = checkpointRecordRefusal(record);
+        const raw = { ...JSON.parse(JSON.stringify(r)), mountKey };
+        const why = checkpointRecordRefusal(raw);
         if (why) return { ok: false, reason: `checkpoint #${i + 1}: ${why}` };
+        // valid: the record S2's builder makes of it (its field order, nothing else), so a read is the record written
+        const record = makeCheckpointRecord(raw);
         const info = e.info && typeof e.info === 'object' ? JSON.parse(JSON.stringify(e.info)) : null;
         entries.push({ record, info });
     }

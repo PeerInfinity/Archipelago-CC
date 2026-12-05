@@ -2419,7 +2419,7 @@ export class FlashPanelUI {
   }
 
   async _playbackBot() {
-    try { return (await import('../playbackBot/index.js')).getActivePanel?.() ?? null; } catch { return null; }
+    try { const p = (await import('../playbackBot/index.js')).getActivePanel?.() ?? null; return p?.getBot?.() ?? null; } catch { return null; }
   }
 
   async _bindCheckpoints(adapter, glue) {
@@ -2435,7 +2435,7 @@ export class FlashPanelUI {
       runtime, glue, mountKey, store,
       getSnapshot: () => stateManager.getLatestStateSnapshot?.() ?? null,
       readRegion: () => { try { return getGameStateSingleton()?.getCurrentRegion?.() ?? null; } catch { return null; } },
-      getBot: () => botModule?.getActivePanel?.() ?? null,
+      getBot: () => botModule?.getActivePanel?.()?.getBot?.() ?? null, // the bot, not its panel wrapper
       digestOf: (identity) => this._checkpointDigest(identity),
       enabled: () => this._ckptRecordOn !== false,
       facts: {

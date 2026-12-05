@@ -79,6 +79,9 @@ describe('the set container (storage and export)', () => {
         const r = unpackCheckpointSet(JSON.stringify(packed), MOUNT);
         expect(r.ok).toBe(true);
         expect(r.entries).toEqual(set);
+        // byte for byte too: a read gives the record S2's builder writes (its field order — measured: a spread moved
+        // `mountKey` to the end, and the in-app round trip compares JSON)
+        expect(JSON.stringify(r.entries)).toBe(JSON.stringify(set));
     });
     it('stores the mount key ONCE, as its hash (a record is stored without it)', () => {
         const text = JSON.stringify(packCheckpointSet(set, MOUNT));
