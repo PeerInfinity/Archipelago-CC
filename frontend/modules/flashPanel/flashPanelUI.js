@@ -1193,6 +1193,8 @@ export class FlashPanelUI {
     this._solveProgressView = new SolveProgressView({
       getServices: () => this._solveServices(),
       onState: (state) => { this._solveProgressLine.update(state); this._solveWatchView?.update(state); },
+      // ⛓ SHOW THE HOLD — the progress line's "last update N s ago" advances between the solver's checkpoints
+      onTick: () => this._solveProgressLine.tick(),
     });
     // ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ Robert 2026-11-11) — the section's default view: plain
     // sentences, the pass stepper, the effort bar and the map over the room's tiles (the JS runtime page's world on

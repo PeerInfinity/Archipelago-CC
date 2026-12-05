@@ -1314,6 +1314,57 @@ describe('PlaybackBotUI — an unresolvable walkTo is a NAMED failure, not a sta
         expect(bot.getStatus()).not.toContain('error:');
     });
 
+    it('⛓ SHOW THE HOLD — a held solve\'s note shows Stop beside the status; Stop calls the controller\'s stopSolve (the panel\'s Stop); the ticks are not logged', () => {
+        const controller = makeFakeController();
+        controller.stopSolve = (...args) => { controller.calls.push({ method: 'stopSolve', args }); return true; };
+        const bot = new PlaybackBotUI({
+            getSphereData: () => sphereData,
+            getStaticData: () => staticData,
+            getActiveController: () => controller,
+        });
+        const root = bot.getElement();
+        const stop = root.queryAll((el) => el.className === 'playback-bot-solve-stop')[0];
+        const statusEl = root.queryAll((el) => el.className === 'playback-bot-status')[0];
+        expect(stop?.textContent).toBe('Stop');
+        expect(stop.hidden).toBe(true);
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        bot.play();
+        const status = bot.getStatus();
+        const target = { kind: 'location', name: 'Loc A' };
+        const hold = (elapsedMs, limitMs = 300000) => ({ elapsedMs, limitMs, budgetWork: 640 });
+        const logBefore = bot.getLog().length;
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'solving… 0:00 · limit 5:00 · budget 640 work units', hold: hold(0) });
+        expect(stop.hidden).toBe(false);
+        expect(bot.getWalkHold()).toEqual(hold(0));
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'solving… 0:01 · limit 5:00 · budget 640 work units', hold: hold(1000) });
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'solving… 1:52 · limit 5:00 · budget 640 work units', hold: hold(112000) });
+        expect(statusEl.textContent).toBe(`${status} — solving… 1:52 · limit 5:00 · budget 640 work units`);
+        // the hold's first note is logged once; its ticks are not
+        expect(bot.getLog().slice(logBefore)).toEqual([`${status} — solving… 0:00 · limit 5:00 · budget 640 work units`]);
+        // ⛔ mutant guard: the button's click must reach `stopSolve` (an unwired Stop leaves `calls` without it)
+        for (const fn of stop._listeners.click ?? []) fn({});
+        expect(controller.calls.filter((c) => c.method === 'stopSolve')).toHaveLength(1);
+        expect(bot.getLog().at(-1)).toBe('Stop: the held solve was stopped');
+        // the hold ends: the walk FAILS by name (the stop's own failure) — Stop goes, though no null note came
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'solving… 1:53 · limit 5:00 · budget 640 work units', hold: hold(113000) });
+        expect(stop.hidden).toBe(false);
+        bot.onWalkFailed({ substrate: 'flash_seedling', target, reason: 'the JS runtime\'s walk failed: the solve was stopped by the player on reach-exit in level 0' });
+        expect(stop.hidden).toBe(true);
+        expect(bot.getWalkHold()).toBeNull();
+        expect(bot.getWalkNote()).toBeNull();          // the held note goes with the hold: no frozen clock after the error
+        expect(statusEl.textContent).toBe(bot.getStatus());
+        // … or the note clears: Stop stays gone
+        bot.onWalkNote({ note: null });
+        expect(stop.hidden).toBe(true);
+        expect(bot.getWalkHold()).toBeNull();
+        // a note WITHOUT hold (a decline; the wasm runtime's own notes) never shows Stop
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'the solver declined — x; walking instead' });
+        expect(stop.hidden).toBe(true);
+        // … and a failure after such a note leaves it, as before this slice
+        bot.onWalkFailed({ substrate: 'flash_seedling', target, reason: 'the JS runtime\'s walk failed: not reached' });
+        expect(bot.getWalkNote()).toBe('the solver declined — x; walking instead');
+    });
+
     it('a controller that accepts the target is unaffected', () => {
         const controller = makeFakeController();
         const bot = new PlaybackBotUI({

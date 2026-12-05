@@ -327,6 +327,7 @@ export class PlaybackBotUI {
         this._rate = DEFAULT_RATE_HZ;
         this._element = null;
         this._statusEl = null;
+        this._holdStopEl = null;   // ⛓ SHOW THE HOLD — the status's Stop
         this._controlBar = null;
 
         // Sphere-log queue + cursor + region tracking. Built lazily on
@@ -347,6 +348,7 @@ export class PlaybackBotUI {
         this._checkedSoFar = new Set();
         this._status = 'idle';
         this._walkNote = null;
+        this._walkHold = null;
         // Append-only log of bot state transitions (one entry per
         // status change). _render paints the most-recent entries into
         // the widget so the user can scroll back through what the bot
@@ -505,6 +507,7 @@ export class PlaybackBotUI {
         this._currentRegion = null;
         this._status = 'idle';
         this._walkNote = null;
+        this._walkHold = null;
         this._log = [];                 // start a fresh transition history
         this._pendingManualTarget = null;
         this._chosen = null;
@@ -1570,6 +1573,10 @@ export class PlaybackBotUI {
         const t = data.target ?? {};
         const tail = t.kind === 'tile' ? `${t.x},${t.y}` : `${t.name}`;
         this._lastPublishedTarget = null;
+        // ⛓ SHOW THE HOLD — a failed walk holds no room: its Stop goes, and a HELD note goes with it (a frozen
+        // `solving… 0:02` after the error would read as still solving). Any other note is left as it was.
+        if (this._walkHold) this._walkNote = null;
+        this._walkHold = null;
         if (this._giveUpRouteEventWalk(t, reason)) { this._render(); return; }
         if (data.escape && this._escapeInsideSolid(data.escape)) { this._render(); return; }
         this._setStatus(`error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${t.kind ?? 'target'} "${tail}" — ${reason}`
@@ -1619,20 +1626,44 @@ export class PlaybackBotUI {
     /**
      * ⛓ solver-walk S2 — `playback:walkNote`: a controller's live walk has a
      * note beside the bot's status (the Seedling JS runtime's solver mode:
-     * `solving… (budget 5 s)` while a worker thinks and the room is held, a
-     * decline, a retry). Shown after the status, logged once; `note: null`
-     * clears it. Never terminal — that is `onWalkFailed`.
+     * `solving… 1:52 · limit 5:00 · budget 640 work units` while a worker
+     * thinks and the room is held, a decline, a retry). Shown after the
+     * status, logged once (a hold's ticks are not logged); `note: null`
+     * clears it. Never terminal — that is `onWalkFailed`. ⛓ SHOW THE HOLD —
+     * a note with `hold` shows the Stop button (`stopHeldSolve`).
      */
     onWalkNote(data) {
         const note = typeof data?.note === 'string' && data.note ? data.note : null;
-        if (note === this._walkNote) return;
+        // ⛓ SHOW THE HOLD — a held solve's note carries `hold` (the JS runtime's): Stop shows beside the status
+        const hold = note && data?.hold && typeof data.hold === 'object' ? { ...data.hold } : null;
+        const wasHeld = this._walkHold !== null && this._walkHold !== undefined;
+        if (note === this._walkNote && (hold !== null) === wasHeld) return;
         this._walkNote = note;
-        if (note && this._log[this._log.length - 1] !== `${this._status} — ${note}`) this._log.push(`${this._status} — ${note}`);
+        this._walkHold = hold;
+        // ⛓ SHOW THE HOLD — the hold's once-a-second ticks are not logged: only its first note (and anything else)
+        const tick = hold !== null && wasHeld;
+        if (note && !tick && this._log[this._log.length - 1] !== `${this._status} — ${note}`) this._log.push(`${this._status} — ${note}`);
         this._render();
     }
 
     /** ⛓ S2 — the live walk's note, or null. */
     getWalkNote() { return this._walkNote ?? null; }
+
+    /** ⛓ SHOW THE HOLD — the held solve's `{elapsedMs, limitMs, budgetWork}` while the room is held, or null. */
+    getWalkHold() { return this._walkHold ? { ...this._walkHold } : null; }
+
+    /**
+     * ⛓ SHOW THE HOLD — the status's Stop: the EXISTING solver stop, `controller.stopSolve()` (the Flash panel's
+     * Stop: the worker is TERMINATED and the goal FAILS by name, `SOLVE_STOPPED_BY_PLAYER`). No new semantics.
+     * Returns whether a solve was stopped.
+     */
+    stopHeldSolve() {
+        let stopped = false;
+        try { stopped = this._resolveController()?.stopSolve?.() === true; } catch { stopped = false; }
+        this._log.push(stopped ? 'Stop: the held solve was stopped' : 'Stop: no solve in flight');
+        this._render();
+        return stopped;
+    }
 
     onConsumableCollected() {
         if (!this._isActive) return;
@@ -2044,6 +2075,7 @@ export class PlaybackBotUI {
         const target = restartTargetFor(rules, this._getPlayerId?.() ?? '1');
         this._lastPublishedTarget = null;
         this._walkNote = null;
+        this._walkHold = null;
         this._setStatus(statusText);
         // Pending BEFORE the call: the reset move and the start hop may be delivered synchronously inside it.
         this._restartPending = { from, target };
@@ -2118,6 +2150,7 @@ export class PlaybackBotUI {
         this._lastPublishedTarget = sig;
         // ⛓ S2 — a new target: the last walk's note is stale.
         this._walkNote = null;
+        this._walkHold = null;
         if (this._isPlainRegion() && !this._resolveController()) {
             this._directAct(target, tail);
             return;
@@ -2406,6 +2439,18 @@ export class PlaybackBotUI {
         root.appendChild(statusEl);
         this._statusEl = statusEl;
 
+        // ⛓ SHOW THE HOLD — Stop, beside the status while the room is held for a solve (`_walkHold`).
+        const holdStop = document.createElement('button');
+        holdStop.type = 'button';
+        holdStop.className = 'playback-bot-solve-stop';
+        holdStop.textContent = 'Stop';
+        holdStop.title = 'Stop the solve in progress: its worker is terminated and the walk fails, saying so (the Flash panel\'s Stop solve)';
+        holdStop.hidden = true;
+        if (holdStop.style) holdStop.style.cssText = 'margin:2px 0;padding:1px 10px;background:#e94560;color:#fff;border:none;border-radius:3px;cursor:pointer;';
+        holdStop.addEventListener('click', () => this.stopHeldSolve());
+        root.appendChild(holdStop);
+        this._holdStopEl = holdStop;
+
         const logEl = document.createElement('div');
         logEl.className = 'playback-bot-log';
         root.appendChild(logEl);
@@ -2693,6 +2738,10 @@ export class PlaybackBotUI {
                     : 'No sphere log loaded.';
             }
             this._statusEl.title = this._statusEl.textContent;   // the mini view cuts the line short
+        }
+        if (this._holdStopEl) {
+            const held = !!this._walkHold && !!this._walkNote && !!this._status && this._status !== 'idle';
+            this._holdStopEl.hidden = !held;
         }
         if (this._discoveryOption) this._discoveryOption.disabled = !this._discovery || !this._discoveryActive();
         if (this._discoveryHintEl) {
