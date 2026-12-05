@@ -552,6 +552,10 @@ export async function initializeApplication(dependencies) {
   window.eventBus = eventBus;
   window.panelManager = panelManagerInstance;
   window.goldenLayoutInstance = goldenLayoutInstance;
+  // ⛓ BOOT-OVER SIGNAL: this assignment comes AFTER the app:readyForUiDataLoad
+  // publish above, and PlaybackBotPanel reads its presence to mean "that once-only
+  // event has already fired": a panel created later (a reopened tab) initializes
+  // at once instead of waiting forever. Keep it after the publish.
   window.moduleManagerApi = moduleManagerApi;
 
   logger.info('init', 'Modular application initialization complete.');

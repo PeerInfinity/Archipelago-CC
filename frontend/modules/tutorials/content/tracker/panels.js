@@ -316,7 +316,7 @@ export const TRACKER_TIMER = tracker({
                 {
                     step: {
                         id: 'play',
-                        text: 'Press **▶** (Play): each tick checks the reachable locations. The **Console**\'s *Checked* count goes up; **⏯** (Step) checks one location at once instead.',
+                        text: 'Press **▶** (Play): each tick checks the reachable locations. The **Console**\'s *Checked* count goes up; **▶|** (Step) checks one location at once instead.',
                         actions: [{ click: botPlay }],
                         done: (ctx) => /^Checked: [1-9]/.test(ctx.text(checksLine)),
                         doneTimeoutMs: 60000,

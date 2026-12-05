@@ -69,6 +69,12 @@ The Seedling editor builds these links for the room it holds (*The maze lab link
 
 All 126 converted rooms link (116 in `seedling_playthrough_maze`, 10 in `seedling_atlas_maze`), and every level they name is a level of the Seedling map (`mazeSeedlingLink.test.js`; `check-maze-lab` CLAIM 26).
 
+### The wall maze
+
+The Generate panel's **WALL MAZE** line, and `?wallmaze=`, run the stand-alone wall generator that the Maze Room panel's Generator section used to run (the lab is its only UI now): `mazeRoomEngine.generateMaze` with that section's arguments (biome, seed, width, height, and the two `random_walls` budgets `maxIterations` and `stallLimit`, listed once in `mazeLab.WALL_MAZE_KNOBS`; an empty box is the generator's default). The room is the one that section's Generate built, with its gate, key and corner entrance and exit. It arrives through `loadPayload` and opens in EDIT, UNCERTIFIED until SOLVE. The identity line carries the generator's stats line (`wallMazeStatsLine`, in the words the panel's stats line used), and the save box carries a `wall_maze` block (the recipe and the stats) that LOAD keeps; a payload with edits loads without it.
+
+**`?wallmaze=` is not `?skeleton=`.** Both take the same biome ids, but `?skeleton=` is the room the constructive ladder starts from (`carveSkeleton`: the goal is drawn from the room stream, with no gate and no budgets, and the ladder builds on it), while `?wallmaze=` is the whole wall generator and no ladder runs. The same seed and id give two different rooms. There is no `?gen=` for a wall maze: the URL is its reproduction (`mazeLab.test.js`; `check-maze-lab` CLAIM 27).
+
 ### The link wires
 
 In the `edit` mode (and on a room opened in the set mode) the editor overlay draws the room's token wires: an arrow from each presser to each responder of the same token. `mazeRoom/mazeLinks.js` reads them from the room, using the token fields and nothing else:
@@ -157,6 +163,7 @@ What the maze-specific parameters are for:
 | `?library=` / `?world=` | Open a region library or a world bundle in the set mode. |
 | `?room=<n>` | Open room *n* of the held library (navigation, not a load); copied forward so a reload re-opens it. |
 | `?preset=<id>&region=<name>` | Open one room of a committed preset (see *Opening a preset room* above). Both or neither, and never with `?gen=`. Kept on the bar while that room is on screen, so a reload re-opens it; deleted once a press or a LOAD replaces it. |
+| `?wallmaze=<biome>[;maxIterations=N][;stallLimit=N]` | Open a wall maze (see *The wall maze* below), with `?seed=`/`?width=`/`?height=`. Never with `?gen=` or `?preset=`. Kept on the bar while that room is on screen; deleted once a press or a LOAD replaces it. `?wallmaze=rooms&seed=3&width=16&height=12` |
 
 ## `drawWorld`'s `view` contract
 
@@ -311,6 +318,20 @@ and talks to it over the `iframeAdapter` bridge. The vocabulary is defined once 
 
 The in-page half, `mazeLabBridge.js`, is imported dynamically only when `?iframeId=` is present (`check-procgen-lab-hosting.mjs` checks a standalone load never fetches it). `window.__mazeLab.loaded` is true when the state came from a payload.
 
+### A loaded world's current room (the Maze Room panel's door)
+
+`mazeRoom/mazeLoadedRoomDoor.js` exports `openLoadedRoomInLab(panel)`. It opens the room the Maze Room panel is playing, a room of a loaded world, in this page's set arm, and on CLOSE it hands the edited room back to the panel. It uses the same door as the pipeline's Edit ▸ (`procgenLabPanel/labRoomEditor.js`, the registry entry's `roomEditor` page and arm). The document is the maze's own round trip (`mazeRegionRoundTrip.open`): a one-entry region library named `<region> (from the Maze Room panel)`, room 0. A shared-world alias opens the room that carries its world.
+
+- **What a close changes.** The same things the panel's own editor changes. The saved payload is deserialized with the registry's `deserializeWorld` and adopted in place on the world the door opened. That is the procgenPlayer warehouse's object, so the edit lasts for the session and every alias of a shared world sees it. Player, fog and inventory are untouched, and the rules readout and Verifier refresh. The round trip's derived exits and locations are dropped, so the world's rules, the state manager and every file stay as they were. An unedited close changes nothing. The panel's two hooks are `loadedRoomForLab()` and `adoptRoomFromLab(world, next)`.
+- **Three corrections.** The door puts the saved payload back in the room's own form wherever the edit did not decide: the room's own `longestShortestPath` (loop-mode mana per tile, which the panel's editor never recomputes either), no empty `itemLib` the room did not carry, and the room's own key order. `mazeRegionRoundTrip` itself is unchanged.
+- **The lab's capture.** The door opens the room through `mazeLabCapture.js`'s deps (`mazeRegionRoundTrip.open(ctx, {captureDeps})`), and this page's set arm closes through the same pair (`MAZE_CAPTURE_DEPS`). On every room today's `serializeMazeWorld` + `extractPathsAndObstacles` accept, they return exactly what those do. On the two kinds of room those refused, they differ:
+  - A strike obstacle whose `struck_from` names an item action. The capture carries the world's whole `action_lib` (through the engine's own `serializeMazeEntities`), so the captured room still holds the actions its rocks and poles name.
+  - A room the block-world search cannot price, because a rule obstacle needs `n×` an item (`countedRequirements`, derived from the extractor's own refusal condition). The capture takes names only (no path, no `access_rule`), and the door saves the payload alone (`mazeRegionRoundTrip.savePayload`), deriving nothing. The page's status line says the room's access is not analysed. The hub's `open`/`save`, the instantiate and atlas extractors and the panel's Verifier still refuse such a room with the engine's sentence.
+- **Refusals.** Before opening, the door runs the hosted page's own load check on its document (`labLoadRefusal`: `validateRegionLibrary` with the registry's capability check), then open → this page's no-edit close → save. A room the page would not load, or that does not come back byte-equal, is refused with a sentence; the caller always hears why. Over the committed presets (38, 1,192 maze payloads) it opens 1,066 and refuses 126. Every refused room is Seedling-derived (116 `seedling_playthrough_maze`, 10 `seedling_atlas_maze`): all of their exits are teleporters or interior seams with no boundary side, and a region library's `exit_sides` must be a non-empty list of N/E/S/W that agrees with the payload. Their round trip (`labRoundTrip`) is still byte-equal, so they open once the maze substrate can describe such rooms.
+- **The library.** This page's writer files the close as it does at every lab door. A lone room derives no atlas, so the close is a won't-play draft under the document's name. It is a record in the document library's IndexedDB database, not a stored key.
+
+Tests: `mazeRoom/mazeLoadedRoomDoor.test.js` (the panel's real hooks, a fake page on the page transport, the lab's own `closeRoomSession`, and the real validator on the door's document), `mazeLabCapture.test.js` (the capture deps, and the hub's round trip they must not move), `mazeLoadedRoomDoor.slow.test.js` (every committed maze payload) and the in-app rows `maze-loaded-room-lab-door` (a procgen room, edited) and `maze-loaded-room-lab-door-counted-room` (a Seedling room, refused by name).
+
 ## The browser row
 
 ```
@@ -318,7 +339,7 @@ node scripts/procgen/check-maze-lab.mjs
 node scripts/procgen/check-maze-lab.mjs --host=http://localhost:8000
 ```
 
-It starts its own static server (`serveRepoRoot`) unless `--host=` is given, and never skips. It checks that the import graph has no `node:` or bare specifiers, the page loads without console errors, the browser reproduces node's level and trace byte for byte, STEP and restriction reach the loop, a click edit shows UNCERTIFIED, SOLVE re-certifies while a sealed entrance is REFUSED with the oracle's text, the payload round-trips, and the URL is a fixed point whose values match numbers the check states itself. It also drives the manual and set modes.
+It starts its own static server (`serveRepoRoot`) unless `--host=` is given, and never skips. It checks that the import graph has no `node:` or bare specifiers, the page loads without console errors, the browser reproduces node's level and trace byte for byte, STEP and restriction reach the loop, a click edit shows UNCERTIFIED, SOLVE re-certifies while a sealed entrance is REFUSED with the oracle's text, the payload round-trips, and the URL is a fixed point whose values match numbers the check states itself. It also drives the manual and set modes, and checks that `?wallmaze=` and the WALL MAZE press build the room `generateMaze` builds in node (CLAIM 27).
 
 ## Related documentation
 

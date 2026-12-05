@@ -202,6 +202,12 @@ const PARAM_NOTES = {
      */
     preset: { field: { watch: null, lab: 'preset' }, codec: 'a preset id of `presets/preset_files.json` (`<id>`, or `<id>/<folder>` when it has several) — `mazeLabPreset.presetRulesPath`', terms: ['content-source', 'region'] },
     region: { field: { watch: null, lab: 'region' }, codec: 'a region name of that preset\'s `preset_sidecars` — `mazeLabPreset.resolvePresetRegion`', terms: ['region'] },
+    /**
+     * ⛓ MAZE PANEL REDESIGN S2 — the maze panel's wall generator on the lab: `mazeRoomEngine.generateMaze` with the
+     * panel's arguments (+ `?seed=`/`?width=`/`?height=`). Opens in EDIT; never beside `?gen=` or `?preset=`. Written
+     * while that room is on screen, deleted once it is replaced. Its ids are the skeleton kinds' table.
+     */
+    wallmaze: { field: { watch: null, lab: 'wallMaze' }, codec: 'a wall biome id, then `;maxIterations=N` / `;stallLimit=N` (`mazeLab.parseWallMaze`, knobs `WALL_MAZE_KNOBS`)', terms: ['skeleton-kind'] },
     room: { field: { watch: 'room', lab: 'room' }, codec: 'a non-negative integer INDEX into the held document\'s rooms — `urlParams.readRoomParam`, shared by both pages', terms: ['region'] },
     /** ⛓ Seedling editor E3 — which view the SET overview opens on. Watch-only: the maze lab has no map. */
     setView: { field: { watch: 'setView', lab: 'setView' }, codec: 'the SET overview: the one-row STRIP or the 2D MAP derived from the exits. `watch.html`: `strip` opens on the strip, anything else (or absent) the map. `lab.html`: `map` opens on the map, anything else (or absent) the strip, and a world session is always the strip', terms: ['region'] },

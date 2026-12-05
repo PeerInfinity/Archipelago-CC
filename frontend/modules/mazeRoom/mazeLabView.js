@@ -94,6 +94,7 @@ import {
     convertedFromOfState, levelOfPayload, loadPayload, openEditSession, planFrames, projectSession,
     readLabParams,
     serializeMazeLevel, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
+    DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, generateWallMaze, wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
 import { describePresetLink, openPresetRegion } from './mazeLabPreset.js';
 import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
@@ -119,7 +120,7 @@ import { MAZE_EDIT_TOOLS, MAZE_FILL_REFUSAL } from './mazeEditTools.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 // ⛓ SLICE 7: the ONE normalizer for a skeleton spec — this form, the identity
 // line and the URL bar all spell a room the same way.
-import { normalizeSkeleton } from '../procgenCore/skeletonKinds.js';
+import { BIOMES, normalizeSkeleton } from '../procgenCore/skeletonKinds.js';
 /**
  * ⛓ PROCGEN DOCS P2 — THE GLOSSARY, AS TOOLTIPS ONLY. `data-term` in the
  * markup names a slug; the SENTENCE comes from the one module that holds it.
@@ -174,6 +175,7 @@ import { TILE_SIZE } from '../seedlingDemo/levelWorld.js';
 import { validateLevelSet } from '../seedlingDemo/levelSetValidator.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+import { countedRequirementsNote } from './mazeLabCapture.js';
 /**
  * ⛓⛓⛓ **THE SHARED SET EDITOR, MOUNTED — THE SAME FUNCTION `watch.html` BINDS
  * TO SEEDLING** (EDITOR v3 E2b lifted it; §7/§16.2's one-toolkit law). ⛔ The
@@ -752,6 +754,8 @@ export function main() {
             ...labUrlFields(state),
             /** ⛓ MAZE CONVERTED LINK — kept while the link's room is on screen, deleted once it is replaced. */
             presetLink: state.presetLink?.asked ?? null,
+            /** ⛓ S2 — the wall maze's recipe, on the same terms. */
+            wallMaze: wallMazeOfState(state),
         });
         window.history.replaceState(null, '', `${window.location.pathname}?${search}`);
     };
@@ -1862,6 +1866,43 @@ export function main() {
             state.elements?.params ?? {});
         $('labRequire').value = formatRequireList(state.require);
         $('labAreaLayer').value = areaLayer;
+        /** ⛓ S2 — a wall maze on screen puts its recipe back in the wall form (seed/size are the FIELDS above). */
+        const wm = wallMazeOfState(state);
+        if (wm) {
+            $('labWallBiome').value = wm.biome;
+            for (const { key } of WALL_MAZE_KNOBS) {
+                $(`labWall_${key}`).value = wm.params[key] === undefined ? '' : String(wm.params[key]);
+            }
+        }
+    };
+
+    /**
+     * ⛓⛓ S2 — THE WALL MAZE FORM, read at the press (law 1). Seed and size are the Generate panel's own inputs; an
+     * EMPTY knob box is an unset knob (`generateMaze`'s own default, which is the panel's default).
+     */
+    const wallMazeArgs = () => {
+        const params = {};
+        for (const { key } of WALL_MAZE_KNOBS) {
+            const raw = $(`labWall_${key}`).value.trim();
+            if (raw !== '') params[key] = Number(raw);
+        }
+        return {
+            biome: $('labWallBiome').value,
+            seed: Number($('labSeed').value),
+            width: Number($('labWidth').value),
+            height: Number($('labHeight').value),
+            params,
+        };
+    };
+
+    /** ⛓ S2 — adopt a wall maze: the ONE place both the press and `?wallmaze=` land. */
+    const adoptWallMaze = (args) => {
+        adopt(generateWallMaze(args));
+        editor = null;
+        lastSolve = null;
+        clearPlay();
+        payloadCheck = null;
+        say(`wall maze — the panel's generator: ${wallMazeStatsLine(state.wallMaze.stats)} — UNCERTIFIED until SOLVE`);
     };
 
     /** The form's numbers, as the next run's arguments. ⛔ The FORM is read at
@@ -2635,8 +2676,11 @@ export function main() {
             // ⛓ MAZE LINK WIRES (step 3) — the open room's token wires.
             shapes: linkOverlay,
         });
+        // ⛓ lab-maze-refused-rooms-fix (⚖ design-11 condition 1) — a room whose access the block-world search cannot
+        //   count (a Dark Shield gate) opens and edits, and the lab SAYS it does not analyse its access.
+        const countedNote = countedRequirementsNote(world);
         say(`OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
-            + 'CLOSE to fold every edit into ONE `replace-room`');
+            + 'CLOSE to fold every edit into ONE `replace-room`' + (countedNote ? ` ${countedNote}` : ''));
         /**
          * ⛔ **THE PAGE RENDERS HERE, AND THE MOUNT'S OWN `render()` IS NOT THE
          * SAME ONE.** `editSetRowOpen` calls `openRoomAt` and then the MOUNT's
@@ -3570,6 +3614,11 @@ export function main() {
             /** ⛓ MAZE CONVERTED LINK — where a link-opened room came from (`null` for any other level). */
             presetLink: state.presetLink
                 ? (({ asked: _a, ...where }) => where)(state.presetLink) : null,
+            /** ⛓ S2 — the wall maze on screen: its recipe and the generator's stats line (`null` for any other room). */
+            wallMaze: wallMazeOfState(state)
+                ? (({ base: _b, ...w }) => ({ ...w, statsLine: w.stats ? wallMazeStatsLine(w.stats) : null }))(
+                    wallMazeOfState(state))
+                : null,
             /** ⛓ MAZE SEEDLING LINK — what the line under the identity shows (`{shown: false}` for a plain room). */
             seedlingLink,
             identity: $('identity').textContent,
@@ -4292,6 +4341,25 @@ export function main() {
         lt.on($('labStep'), 'click', () => goTo(state.step + 1));
         lt.on($('labRunAll'), 'click', runAll);
         lt.on($('labReset'), 'click', () => goTo(0));
+        /**
+         * ⛓⛓ S2 — WALL MAZE: the panel's Generate press, on this page. The room opens in EDIT (UNCERTIFIED until
+         * SOLVE), through the SAME switch the SOURCE selector makes, and the bar names `?wallmaze=` while it is on
+         * screen. ⛔ A refused form (an out-of-range knob or size) says so and changes nothing.
+         */
+        lt.on($('labWallMaze'), 'click', () => {
+            try {
+                adoptWallMaze(wallMazeArgs());
+            } catch (e) {
+                say(e.message, true);
+                render();
+                return;
+            }
+            /** ⛔ The bar FIRST: `mount` renders, and the readout it publishes reads the bar as it then stands. */
+            $('source').value = SOURCES.EDIT;
+            params = { ...params, source: SOURCES.EDIT };
+            writeUrl();
+            mount(SOURCES.EDIT, 'WALL MAZE opened the panel\'s room in EDIT');
+        });
         lt.on($('labRosterAll'), 'click', () => {
             adopt(Object.freeze({ ...state, roster: null }));
             say('the WHOLE roster — no restriction');
@@ -4693,6 +4761,28 @@ export function main() {
      * the Seedling page's copy of this list needs and a list that silently
      * dropped what it cannot offer could not answer *"why not that one?"*.
      */
+    /**
+     * ⛓ S2 — THE WALL MAZE FORM, mounted from the table and the knob list (never a typed list): every biome id, the
+     * panel's default selected, and one number box per `WALL_MAZE_KNOBS` entry, empty = unset.
+     */
+    for (const [id, entry] of Object.entries(BIOMES)) {
+        const opt = new Option(`${id}${id === DEFAULT_WALL_MAZE_BIOME ? ' (the panel\'s default)' : ''}`, id);
+        opt.title = entry.description;
+        $('labWallBiome').appendChild(opt);
+    }
+    $('labWallBiome').value = DEFAULT_WALL_MAZE_BIOME;
+    for (const knob of WALL_MAZE_KNOBS) {
+        const label = document.createElement('label');
+        label.append(`${knob.label} `);
+        const input = document.createElement('input');
+        Object.assign(input, {
+            id: `labWall_${knob.key}`, type: 'number', min: String(knob.min), max: String(knob.max), step: '1',
+            placeholder: 'default',
+        });
+        input.style.width = '6em';
+        label.append(input);
+        $('labWallKnobs').append(label, ' ');
+    }
     for (const row of skeletonCatalogue({ simulator: true })) {
         const opt = new Option(`${row.kind}${row.isDefault ? ' (the open room)' : ''}`, row.kind);
         opt.disabled = !row.offered;
@@ -4867,6 +4957,17 @@ export function main() {
         }
         if (params.preset) {
             await bootPresetRoom(params);
+            return;
+        }
+        /** ⛓ S2 — `?wallmaze=` builds the panel's room (the reader refused it beside `?gen=`/`?preset=`). */
+        if (params.wallMaze) {
+            adoptWallMaze({
+                biome: params.wallMaze.biome,
+                seed: params.seed,
+                width: params.width,
+                height: params.height,
+                params: params.wallMaze.params,
+            });
             return;
         }
         if (params.gen) {

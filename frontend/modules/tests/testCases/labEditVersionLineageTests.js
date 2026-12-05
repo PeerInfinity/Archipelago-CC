@@ -231,6 +231,10 @@ async function editOfLabSetsVersionContinuesLineage(tc) {
     tc.assertEqual('a bundle\'s Edit ▸ names NO lineage', 'null', JSON.stringify(two.answer.lineage ?? null));
     tc.reportCondition(`…and says why in its log: "${two.answer.why}"`,
       / as a new lab set \(the game was not loaded from Lab sets\)$/.test(two.answer.why));
+    // ⚖ Robert Q2 2026-12-03 (status-line fix): a hand-over that names no lab set CLEARS the lab's save line, which
+    //   would otherwise still name Lab sets version 2 (leg 1's close).
+    tc.reportCondition(`the bundle's hand-over names no lab set, so the lab's save line is cleared: "${two.statusLine}"`,
+      two.statusLine === '');
     tc.reportCondition(`the bundle's close is version 1 of a NEW lineage: "${two.lineText}"`,
       two.found.seq === 1 && two.found.lineage_id !== lineageId
       && /: saved as version 1 of ".+" —$/.test(two.lineText));

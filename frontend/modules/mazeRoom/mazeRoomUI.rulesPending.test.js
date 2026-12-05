@@ -55,12 +55,12 @@ function panel() {
   ui.rootElement = document.createElement('div');
   ui.rootElement.className = 'maze-room-panel';
   ui.outerWrapper.appendChild(ui.rootElement);
-  ui.genControlsVisible = false;
   ui.world = { width: 3, height: 2 };
   const stub = () => document.createElement('div');
   Object.assign(ui, {
-    _renderTopToolbar: stub, _renderPlaybackBar: stub, _renderActionQueue: stub, _renderViewToggles: stub,
-    _renderCollapsibleSection: (id, title, el) => el, _renderManaDisplay: () => null, _renderThingReading: () => null,
+    _renderStatusLine: stub, _renderPlaybackBar: stub, _renderActionQueue: stub, _renderViewToggles: stub,
+    // A section's content is not built here (as a folded one in the real panel).
+    _renderCollapsibleSection: () => stub(), _renderManaDisplay: () => null, _renderThingReading: () => null,
     _seedlingSkinView: () => null, _drawWorld() {},
   });
   ui._subscribeToRulesPending();

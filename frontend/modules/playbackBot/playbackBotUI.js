@@ -30,6 +30,10 @@ import { planDiscoveryGoal } from './discoveryPlanner.js';
 import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
 const DEFAULT_RATE_HZ = 4;
+// ⚖ (Robert 2026-12-04, 1e5b59ad / 9566248d) The bot's Step button: the shared bar's ⏯ read as play/pause, so the
+// bot relabels its own button (the shared bar, and the Maze Room's, keep ⏯).
+export const BOT_STEP_GLYPH = '▶|';
+export const BOT_STEP_TITLE = 'Step: advance one move';
 // LS key for the click-intercept toggle. Persisted separately from
 // any per-session bot state because it's a settings-level switch
 // (off by default; matches the behaviour the plan specifies).
@@ -323,6 +327,7 @@ export class PlaybackBotUI {
         this._rate = DEFAULT_RATE_HZ;
         this._element = null;
         this._statusEl = null;
+        this._holdStopEl = null;   // ⛓ SHOW THE HOLD — the status's Stop
         this._controlBar = null;
 
         // Sphere-log queue + cursor + region tracking. Built lazily on
@@ -343,6 +348,7 @@ export class PlaybackBotUI {
         this._checkedSoFar = new Set();
         this._status = 'idle';
         this._walkNote = null;
+        this._walkHold = null;
         // Append-only log of bot state transitions (one entry per
         // status change). _render paints the most-recent entries into
         // the widget so the user can scroll back through what the bot
@@ -408,7 +414,6 @@ export class PlaybackBotUI {
         if (this._usesTimer()) return this._timerBegin();
         if (this._usesDiscovery()) return this._playDiscovery('play');
         if (this._inLoopMode()) return this._playLoops();
-        this._instantMode = false;
         this._syncCurrentRegion();
         this._ensureQueueBuilt();
         this._seedCheckedFromSnapshot();
@@ -419,15 +424,33 @@ export class PlaybackBotUI {
             // walk. This preserves the bot's pre-Phase-3 role as a
             // pure remote control when the preset has no sphere log.
             this._setStatus('no sphere log');
-            this._dispatch('play', [rateHz]);
+            this._dispatchClock();
             this._render();
             return;
         }
         this._isActive = true;
         await this._publishNextWalkTo();
         if (!this._isActive) return;    // queue drained or errored — don't start the clock
-        this._dispatch('play', [rateHz]);
+        this._dispatchClock();
     }
+
+    /** The clock command under the ☑ Instant box: 'instant' while it is ticked, else 'play' at the rate. */
+    _dispatchClock() {
+        this._dispatch(this._instantMode ? 'instant' : 'play', this._instantMode ? [] : [this._rate]);
+    }
+
+    /**
+     * ⚖ (Robert 2026-12-04, ed08264e) The ☑ Instant box is the ONLY thing that turns Instant on or off: while it is
+     * ticked, every leg runs at once, whether ▶ Play or ⏯ Step started it (sphere queue, discovery, direct play).
+     * ▶, ⏯, ⏹, ↺ and the Speed never clear it. It has no effect under the timer source or in Loop mode, and it is not
+     * saved (it starts off, like the Speed). Takes effect from the next leg.
+     */
+    setInstant(on) {
+        this._instantMode = !!on;
+        if (this._instantCheckbox) this._instantCheckbox.checked = this._instantMode;
+    }
+
+    isInstant() { return this._instantMode === true; }
 
     stop() {
         // Pause without clearing the cursor — calling play() again
@@ -466,24 +489,13 @@ export class PlaybackBotUI {
         this._dispatch('step');
     }
 
+    /**
+     * Tick the ☑ Instant box, then ▶ Play (a programmatic shortcut; the bar has no ⏭ for the bot). It never unticks.
+     * The timer keeps its own check delay and Loop mode keeps the user's Loops speed settings (⚖): there it is Play.
+     */
     async instant() {
-        // The timer keeps its own check delay: Instant there is Play.
-        if (this._usesTimer()) return this._timerBegin();
-        if (this._usesDiscovery()) return this._playDiscovery('instant');
-        // Loop mode keeps the user's Loops speed settings (⚖): Instant there is Play.
-        if (this._inLoopMode()) return this._playLoops();
-        this._instantMode = true;
-        this._syncCurrentRegion();
-        this._ensureQueueBuilt();
-        this._seedCheckedFromSnapshot();
-        if (this._queue.length === 0) {
-            this._dispatch('instant');
-            return;
-        }
-        this._isActive = true;
-        await this._publishNextWalkTo();
-        if (!this._isActive) return;
-        this._dispatch('instant');
+        this.setInstant(true);
+        return this.play();
     }
 
     reset() {
@@ -495,6 +507,7 @@ export class PlaybackBotUI {
         this._currentRegion = null;
         this._status = 'idle';
         this._walkNote = null;
+        this._walkHold = null;
         this._log = [];                 // start a fresh transition history
         this._pendingManualTarget = null;
         this._chosen = null;
@@ -522,7 +535,7 @@ export class PlaybackBotUI {
         this._dispatcherLog = [];       // dispatcher event log is run-scoped
         this._cancelDirectTimer();
         this._directOnce = false;
-        this._instantMode = false;
+        // ⚖ ↺ Reset keeps the ☑ Instant box (only the box changes it).
         this._loopRunner?.stop();
         this._loopRunner = null;
         if (this._timer?.isRunning?.()) this._timer.stop();
@@ -1301,7 +1314,6 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-        this._instantMode = kind === 'instant';
         this._syncCurrentRegion();
         this._seedCheckedFromSnapshot();
         if (kind === 'step') {
@@ -1317,7 +1329,7 @@ export class PlaybackBotUI {
         this._isActive = true;
         await this._publishNextDiscoveryGoal();
         if (!this._isActive) return;
-        this._dispatch(kind === 'instant' ? 'instant' : 'play', kind === 'instant' ? [] : [this._rate]);
+        this._dispatchClock();
     }
 
     /** Choose the next goal from what the bot has found, and publish its first step. */
@@ -1561,6 +1573,10 @@ export class PlaybackBotUI {
         const t = data.target ?? {};
         const tail = t.kind === 'tile' ? `${t.x},${t.y}` : `${t.name}`;
         this._lastPublishedTarget = null;
+        // ⛓ SHOW THE HOLD — a failed walk holds no room: its Stop goes, and a HELD note goes with it (a frozen
+        // `solving… 0:02` after the error would read as still solving). Any other note is left as it was.
+        if (this._walkHold) this._walkNote = null;
+        this._walkHold = null;
         if (this._giveUpRouteEventWalk(t, reason)) { this._render(); return; }
         if (data.escape && this._escapeInsideSolid(data.escape)) { this._render(); return; }
         this._setStatus(`error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${t.kind ?? 'target'} "${tail}" — ${reason}`
@@ -1610,20 +1626,44 @@ export class PlaybackBotUI {
     /**
      * ⛓ solver-walk S2 — `playback:walkNote`: a controller's live walk has a
      * note beside the bot's status (the Seedling JS runtime's solver mode:
-     * `solving… (budget 5 s)` while a worker thinks and the room is held, a
-     * decline, a retry). Shown after the status, logged once; `note: null`
-     * clears it. Never terminal — that is `onWalkFailed`.
+     * `solving… 1:52 · limit 5:00 · budget 640 work units` while a worker
+     * thinks and the room is held, a decline, a retry). Shown after the
+     * status, logged once (a hold's ticks are not logged); `note: null`
+     * clears it. Never terminal — that is `onWalkFailed`. ⛓ SHOW THE HOLD —
+     * a note with `hold` shows the Stop button (`stopHeldSolve`).
      */
     onWalkNote(data) {
         const note = typeof data?.note === 'string' && data.note ? data.note : null;
-        if (note === this._walkNote) return;
+        // ⛓ SHOW THE HOLD — a held solve's note carries `hold` (the JS runtime's): Stop shows beside the status
+        const hold = note && data?.hold && typeof data.hold === 'object' ? { ...data.hold } : null;
+        const wasHeld = this._walkHold !== null && this._walkHold !== undefined;
+        if (note === this._walkNote && (hold !== null) === wasHeld) return;
         this._walkNote = note;
-        if (note && this._log[this._log.length - 1] !== `${this._status} — ${note}`) this._log.push(`${this._status} — ${note}`);
+        this._walkHold = hold;
+        // ⛓ SHOW THE HOLD — the hold's once-a-second ticks are not logged: only its first note (and anything else)
+        const tick = hold !== null && wasHeld;
+        if (note && !tick && this._log[this._log.length - 1] !== `${this._status} — ${note}`) this._log.push(`${this._status} — ${note}`);
         this._render();
     }
 
     /** ⛓ S2 — the live walk's note, or null. */
     getWalkNote() { return this._walkNote ?? null; }
+
+    /** ⛓ SHOW THE HOLD — the held solve's `{elapsedMs, limitMs, budgetWork}` while the room is held, or null. */
+    getWalkHold() { return this._walkHold ? { ...this._walkHold } : null; }
+
+    /**
+     * ⛓ SHOW THE HOLD — the status's Stop: the EXISTING solver stop, `controller.stopSolve()` (the Flash panel's
+     * Stop: the worker is TERMINATED and the goal FAILS by name, `SOLVE_STOPPED_BY_PLAYER`). No new semantics.
+     * Returns whether a solve was stopped.
+     */
+    stopHeldSolve() {
+        let stopped = false;
+        try { stopped = this._resolveController()?.stopSolve?.() === true; } catch { stopped = false; }
+        this._log.push(stopped ? 'Stop: the held solve was stopped' : 'Stop: no solve in flight');
+        this._render();
+        return stopped;
+    }
 
     onConsumableCollected() {
         if (!this._isActive) return;
@@ -2035,6 +2075,7 @@ export class PlaybackBotUI {
         const target = restartTargetFor(rules, this._getPlayerId?.() ?? '1');
         this._lastPublishedTarget = null;
         this._walkNote = null;
+        this._walkHold = null;
         this._setStatus(statusText);
         // Pending BEFORE the call: the reset move and the start hop may be delivered synchronously inside it.
         this._restartPending = { from, target };
@@ -2109,6 +2150,7 @@ export class PlaybackBotUI {
         this._lastPublishedTarget = sig;
         // ⛓ S2 — a new target: the last walk's note is stale.
         this._walkNote = null;
+        this._walkHold = null;
         if (this._isPlainRegion() && !this._resolveController()) {
             this._directAct(target, tail);
             return;
@@ -2164,8 +2206,10 @@ export class PlaybackBotUI {
         // manual walkTos (intercept, manual input, cross-region
         // routing) need the same kick so the controller actually
         // executes the plan instead of sitting on a target with a
-        // stopped clock.
-        this._dispatch('play', [this._rate]);
+        // stopped clock. Under Instant the kick is 'instant', as in the
+        // discovery path: every leg stays instant, not only the first
+        // ('play' would also clear a Seedling controller's `_instant`).
+        this._dispatchClock();
     }
 
     /**
@@ -2330,7 +2374,20 @@ export class PlaybackBotUI {
             },
         });
         const barEl = this._controlBar.getElement();
-        if (barEl) root.appendChild(barEl);
+        if (barEl) {
+            root.appendChild(barEl);
+            // ⚖ The ☑ Instant box takes ⏭'s place in the button row (⏭ and ↺ are hidden for the bot in
+            // playbackBot.css; `reset()` stays the bot's API). The Step button is relabelled here, bot-side: the shared
+            // bar sets a button's glyph and title once, at mount, and never rewrites them.
+            const buttonsRow = [...(barEl.children ?? [])].find((el) => el.className === 'playback-control-bar-buttons');
+            (buttonsRow ?? barEl).appendChild(this._mountInstantToggle());
+            const stepButton = [...(buttonsRow?.children ?? [])]
+                .find((el) => String(el.className).split(' ').includes('playback-control-bar-button-step'));
+            if (stepButton) {
+                stepButton.textContent = BOT_STEP_GLYPH;
+                stepButton.title = BOT_STEP_TITLE;
+            }
+        }
 
         // Phase 2 — click-intercept toggle. When on, real user clicks
         // on the Locations / Exits panels are routed to the bot's
@@ -2381,6 +2438,18 @@ export class PlaybackBotUI {
         statusEl.className = 'playback-bot-status';
         root.appendChild(statusEl);
         this._statusEl = statusEl;
+
+        // ⛓ SHOW THE HOLD — Stop, beside the status while the room is held for a solve (`_walkHold`).
+        const holdStop = document.createElement('button');
+        holdStop.type = 'button';
+        holdStop.className = 'playback-bot-solve-stop';
+        holdStop.textContent = 'Stop';
+        holdStop.title = 'Stop the solve in progress: its worker is terminated and the walk fails, saying so (the Flash panel\'s Stop solve)';
+        holdStop.hidden = true;
+        if (holdStop.style) holdStop.style.cssText = 'margin:2px 0;padding:1px 10px;background:#e94560;color:#fff;border:none;border-radius:3px;cursor:pointer;';
+        holdStop.addEventListener('click', () => this.stopHeldSolve());
+        root.appendChild(holdStop);
+        this._holdStopEl = holdStop;
 
         const logEl = document.createElement('div');
         logEl.className = 'playback-bot-log';
@@ -2511,6 +2580,23 @@ export class PlaybackBotUI {
         text.textContent = ' Log the loop plan\'s reasoning';
         wrap.appendChild(text);
         this._logReasoningCheckbox = cb;
+        return wrap;
+    }
+
+    _mountInstantToggle() {
+        const wrap = document.createElement('label');
+        wrap.className = 'playback-bot-instant-toggle';
+        wrap.title = 'When on, every leg runs at once (Play and Step). Only this box turns it off.';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'playback-bot-instant-checkbox';
+        cb.checked = this._instantMode === true;
+        cb.addEventListener('change', () => this.setInstant(cb.checked));
+        wrap.appendChild(cb);
+        const text = document.createElement('span');
+        text.textContent = 'Instant';
+        wrap.appendChild(text);
+        this._instantCheckbox = cb;
         return wrap;
     }
 
@@ -2652,6 +2738,10 @@ export class PlaybackBotUI {
                     : 'No sphere log loaded.';
             }
             this._statusEl.title = this._statusEl.textContent;   // the mini view cuts the line short
+        }
+        if (this._holdStopEl) {
+            const held = !!this._walkHold && !!this._walkNote && !!this._status && this._status !== 'idle';
+            this._holdStopEl.hidden = !held;
         }
         if (this._discoveryOption) this._discoveryOption.disabled = !this._discovery || !this._discoveryActive();
         if (this._discoveryHintEl) {

@@ -2,7 +2,7 @@
  * ⛓ lab-editor-fold-documents (⚖ Robert 2026-11-30 "Yes, fold them by default") — **THE EDITOR OPENS A LAB rules.json
  * WITH ITS EMBEDDED DOCUMENTS FOLDED.**
  *
- * The row sets its own state: ONE lab rules.json (the text the lab writes, `stringifyRulesJson` of the lab compile's
+ * The row sets its own state: ONE lab rules.json (the text the lab writes, `stringifyLabRulesJson` of the lab compile's
  * rules, carrying `region_atlas[1].level_set_document` and `atlas_document`) through the Presets panel's file door,
  * the Editor (CodeMirror) panel shown on its rules source. Asserted:
  *  · the folds are exactly the two documents' values (the ranges `findEmbeddedDocumentRanges` names), and the visible
@@ -19,7 +19,7 @@ import { buildContext } from '../../tutorials/tutorialContext.js';
 import { editorDataService } from '../../editorCore/index.js';
 import { EditorView, foldedRanges } from '../../editorCodeMirror6/codemirror6Imports.js';
 import { findEmbeddedDocumentRanges } from '../../editorCodeMirror6/embeddedDocumentFolds.js';
-import { stringifyRulesJson } from '../../shared/rulesJsonBuilder.js';
+import { stringifyLabRulesJson } from '../../procgenCore/labRulesText.js';
 import { buildWatchSet, loadOtherWorld, restoreWorld } from './labApworldDoorTests.js';
 import { loadFile } from './labSelfContainedTests.js';
 
@@ -54,7 +54,8 @@ async function editorFoldsDocuments(tc) {
   try {
     editorDataService.setCurrentSourceKey('rules');
     const built = await buildWatchSet({ withTree: true });
-    const text = stringifyRulesJson(built.rules, { indent: 2 });
+    // ⛓ lab-rules-tile-rows-compact: the lab's writer (and the Editor's), so the loaded text is the one the Editor shows.
+    const text = stringifyLabRulesJson(built.rules, { indent: 2 });
     const expected = findEmbeddedDocumentRanges(text);
     tc.log(`the lab rules.json is ${text.length} bytes; its documents: ${JSON.stringify(expected.map((r) => [r.player, r.key, r.to - r.from]))}`);
     tc.assertEqual('the lab rules.json carries both embedded documents for its one player',

@@ -79,6 +79,35 @@ export const ARRIVAL_INSIDE_SOLID = 'arrival-inside-solid';
  * once, by the solver's own reason. Every other decline (no obstacle, a budget or deadline, `proximity-hazard`) walks.
  */
 export const PRICED_DANGER = 'danger';
+/**
+ * ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`, ⚖ Robert 2026-12-04 "Show the hold") — the status while the room
+ * is HELD for a worker solve: `solving… 1:52 · limit 5:00 · budget 640 work units`. The elapsed time and the limit are
+ * the solver's (`solver.hold`: its own clock, its effective backstop — 0 = off reads `no limit`, never a stale 5:00);
+ * the walker stays clock-free and only formats them. It changes once a second, so the note ticks at ~1 Hz with the
+ * page's ticks. ⛔ The words `solving…` lead it (every reader keys on them) and `budget N work units` ends it.
+ */
+export const HOLD_NOTE_PREFIX = 'solving…';
+
+/** Milliseconds as `m:ss` (whole seconds, floored; minutes unbounded). null / not finite = `—`. */
+export function clockText(ms) {
+    if (ms === null || ms === undefined || !Number.isFinite(ms)) return '—';
+    const total = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** The limit's words: a positive backstop = `limit m:ss`; 0 = `no limit`; unknown (null) = nothing. */
+export function limitText(limitMs) {
+    if (limitMs === null || limitMs === undefined || !Number.isFinite(limitMs)) return null;
+    return limitMs > 0 ? `limit ${clockText(limitMs)}` : 'no limit';
+}
+
+/** The held status: `{elapsedMs, limitMs}` (`solver.hold`, or null) and the solve's work budget. */
+export function holdNote(hold, budgetWork) {
+    const limit = limitText(hold?.limitMs ?? null);
+    return [`${HOLD_NOTE_PREFIX} ${clockText(hold?.elapsedMs ?? null)}`, limit, `budget ${budgetWork ?? 0} work units`]
+        .filter(Boolean).join(' · ');
+}
+
 /** Re-plan cadence, in ticks (J0(b)'s demo: 8 reached both targets from a live state). */
 export const REPLAN_EVERY = 8;
 /** Arrival tolerance at a waypoint (botDriverV1's default). */
@@ -469,11 +498,20 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
                     // ⛓ S2 — the room is HELD while the worker thinks: the run does not step, the give-up clock does not run.
                     solverHolding = true;
                     if (stepBudget === 0 && !playing) stepBudget = 1;
-                    const note = `solving… (budget ${solver.budgetWork ?? 0} work units)`;
-                    if (reason !== note) { reason = note; emit('solver', note); }
+                    // ⛓ SHOW THE HOLD — the elapsed time and the limit ride in the note (and, structured, as `hold`):
+                    // the first note of a hold is logged by the page; the once-a-second ticks after it are `holdTick`.
+                    const live = solver.hold ?? null;
+                    const hold = { elapsedMs: live?.elapsedMs ?? null, limitMs: live?.limitMs ?? null,
+                        budgetWork: solver.budgetWork ?? 0 };
+                    const note = holdNote(hold, hold.budgetWork);
+                    if (reason !== note) {
+                        const ticking = reason?.startsWith(HOLD_NOTE_PREFIX) === true;
+                        reason = note;
+                        emit('solver', note, { hold, holdTick: ticking });
+                    }
                     return null;
                 }
-                if (reason?.startsWith('solving…') || reason?.startsWith('asking the solver again')) {
+                if (reason?.startsWith(HOLD_NOTE_PREFIX) || reason?.startsWith('asking the solver again')) {
                     reason = null;
                     if (s?.held) emit('solver', null);
                 }

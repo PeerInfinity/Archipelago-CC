@@ -68,7 +68,8 @@
  * one the ruling refuses.
  */
 
-import { makeRulesJsonScaffold, stringifyRulesJson } from '../shared/rulesJsonBuilder.js';
+import { makeRulesJsonScaffold } from '../shared/rulesJsonBuilder.js';
+import { stringifyLabRulesJson } from '../procgenCore/labRulesText.js';
 
 /**
  * ⛓ **THE rules.json SCHEMA VERSION IS READ OFF THE WRITER**, not typed here.
@@ -344,9 +345,10 @@ export async function readBundle(bytes, { jszip } = {}) {
  * ⛓⛓⛓ **WRITE A BUNDLE — DETERMINISTIC BYTES.**
  *
  * Fixed entry order (by kind), fixed mtime, and the rules member through
- * `stringifyRulesJson` so the tile-array splice survives — the bytes inside the
- * container are the bytes the separate download would have written, which is
- * the only reason a person can treat the two as the same thing.
+ * `stringifyLabRulesJson` (`stringifyRulesJson`, so the tile-array splice
+ * survives, with a carried level set's and atlas's arrays on one line) — the
+ * bytes inside the container are the bytes the separate download would have
+ * written, which is the only reason a person can treat the two as the same thing.
  *
  * ⛔ `indent` is THREADED, never defaulted here: it comes from the caller (the
  * settings schema is the default source), and `indent: 0` is a real minify in
@@ -388,7 +390,7 @@ export async function writeBundle(members,
         if (!byKind.has(kind)) continue;
         const doc = byKind.get(kind);
         const text = kind === 'rules'
-            ? stringifyRulesJson(doc, { indent })
+            ? stringifyLabRulesJson(doc, { indent })
             : JSON.stringify(doc, null, indent);
         zip.file(BUNDLE_ENTRY_NAMES[kind], `${text}\n`, { date: mtime });
     }

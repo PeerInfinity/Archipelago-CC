@@ -24,6 +24,7 @@
     "oppFallbackHits.js",
     "oppPressFallback.js",
     "pressEscapeExact.js",
+    "pressGlideFollow.js",
     "pressKillGuards.js",
     "pressNoFacing.js",
     "solveProgress.js",
@@ -31,13 +32,15 @@
     "solverEnvChannel.js",
     "spaceTimeReach.js",
     "spearArm.js",
+    "spearPressGateWait.js",
     "stagedHuntScanMemo.js",
     "strategySwitch.js",
     "strikePolicy.js",
     "strikeSlot.js",
     "tbWeaponArms.js",
     "tentacleBeastPolicy.js",
-    "tentacleHitlessGrid.js"
+    "tentacleHitlessGrid.js",
+    "walkBladeArm.js"
   ],
   "simulation": {
     "entry": "frontend/modules/seedlingDemo/levelRun.js",
@@ -586,9 +589,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 28,
         "lightsVerb.js": 1,
-        "solverBot.js": 264
+        "solverBot.js": 266
       },
-      "sites": 407,
+      "sites": 409,
       "seen": "both",
       "via": [
         "direct",
@@ -707,7 +710,7 @@
         },
         "pushables": {
           "botDriverV2.js": 17,
-          "solverBot.js": 30
+          "solverBot.js": 31
         },
         "pushesSettled": {
           "botDriverV2.js": 5,
@@ -726,7 +729,7 @@
         },
         "strikeBodies": {
           "botDriverV2.js": 3,
-          "solverBot.js": 29
+          "solverBot.js": 30
         },
         "talkCircles": {
           "solverBot.js": 5
@@ -1037,9 +1040,9 @@
         "dangerMap.js": 14,
         "director.js": 1,
         "solveProgress.js": 2,
-        "solverBot.js": 137
+        "solverBot.js": 138
       },
-      "sites": 190,
+      "sites": 191,
       "seen": "both",
       "via": [
         "direct",
@@ -1219,10 +1222,10 @@
         "botDriverV2.js": 27,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 180,
+        "solverBot.js": 191,
         "strikePolicy.js": 2
       },
-      "sites": 215,
+      "sites": 226,
       "seen": "both",
       "via": [
         "direct",
@@ -1256,10 +1259,10 @@
         "inventory": {
           "botDriverV2.js": 7,
           "lightsVerb.js": 3,
-          "solverBot.js": 62
+          "solverBot.js": 64
         },
         "inventorySlots": {
-          "solverBot.js": 28
+          "solverBot.js": 30
         },
         "keys": {
           "botDriverV2.js": 6,
@@ -1267,19 +1270,19 @@
         },
         "primary": {
           "botDriverV2.js": 1,
-          "solverBot.js": 33
+          "solverBot.js": 36
         },
         "primaryWeapon": {
           "botDriverV2.js": 3,
           "lightsVerb.js": 1,
-          "solverBot.js": 29
+          "solverBot.js": 31
         },
         "saveState": {
           "director.js": 1
         },
         "slashInfo": {
           "lightsVerb.js": 1,
-          "solverBot.js": 12,
+          "solverBot.js": 14,
           "strikePolicy.js": 1
         },
         "takenPickups": {
@@ -1532,9 +1535,9 @@
         "botDriverV2.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 148
+        "solverBot.js": 153
       },
-      "sites": 171,
+      "sites": 176,
       "seen": "both",
       "via": [
         "direct",
@@ -5572,9 +5575,9 @@
         "botDriverV2.js": 54,
         "bulbPlacement.js": 2,
         "crusherBait.js": 4,
-        "solverBot.js": 264
+        "solverBot.js": 265
       },
-      "sites": 324,
+      "sites": 325,
       "seen": "static",
       "via": [
         "import"
@@ -7517,11 +7520,12 @@
       "class": "seedling",
       "form": "constant",
       "files": {
-        "solverBot.js": 38,
+        "solverBot.js": 40,
         "spearArm.js": 1,
-        "tbWeaponArms.js": 1
+        "tbWeaponArms.js": 1,
+        "walkBladeArm.js": 2
       },
-      "sites": 40,
+      "sites": 44,
       "seen": "static",
       "via": [
         "import"
