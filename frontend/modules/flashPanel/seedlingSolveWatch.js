@@ -80,6 +80,8 @@ export const WHY_TEMPLATES = Object.freeze({
     unmodelled: 'the way needs something the solver does not model yet{at}.',
     diverged: 'the game did not do what the plan expected{at}.',
     error: 'the solver hit an internal error{at}.',
+    // ⛓ hammer-phase MODEL-LIMIT REFUSAL: a `levelRun` limit the solver named (`SEEDLING_MODEL_LIMIT_REFUSAL`, OFF)
+    'model-limit': 'the way meets something the game model cannot place or simulate yet{at}.',
     'soft-lock': 'going on would leave the game stuck (a soft-lock){at}.',
     other: 'the solver refused for a reason it does not classify{at}.',
 });
