@@ -79,9 +79,11 @@ describe('hammer-phase BULB SHOVE — the switch', () => {
         expect(withBulbShove(false, () => BULB_SHOVE.enabled)).toBe(false);
     });
 
-    it('the eight held sets are the four facings and the four diagonals, each once', () => {
-        expect(PROGRAMS).toHaveLength(8);
-        expect(new Set(PROGRAMS.map((p) => [...p].sort().join('+'))).size).toBe(8);
+    it('the held sets are exactly the facings and the horizontal × vertical diagonals, each once', () => {
+        const H = ['left', 'right'], V = ['up', 'down'];
+        const want = [...H, ...V].map((k) => [k]).concat(H.flatMap((h) => V.map((v) => [h, v])));
+        const key = (p) => [...p].sort().join('+');
+        expect(PROGRAMS.map(key).sort()).toEqual(want.map(key).sort());
     });
 
     it('`shoveInapplicable` names each precondition it refuses (no shield, no knockback, no killing tile near)', () => {
