@@ -35,7 +35,29 @@
  * ── ⛔⛔ NO ROOM IS OPENED LOSSY ───────────────────────────────────────────
  * Before opening, the door runs the BASELINE: open → the lab's own no-edit close (`closeRoomSession` re-captures the
  * room even with 0 edits — `setEditorView`'s `editRoomClose`) → save → the corrections. A room whose baseline is not
- * byte-equal to the payload it started from is REFUSED BY NAME (13 committed rooms, all `seedling_playthrough_maze`).
+ * byte-equal to the payload it started from — or whose document the hosted lab would not LOAD (below) — is REFUSED BY
+ * NAME. MEASURED at lab-maze-refused-rooms-fix: 1,066 committed rooms open; 126 are refused, every one Seedling-derived,
+ * for its sideless exits (S4 counted 1,179 / 13 without the lab's load check).
+ *
+ * ── ⛓⛓ THE 13 S4 REFUSED: THEIR ROUND TRIP IS FIXED (lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04) ──────────
+ * The door opens through the LAB's capture deps (`mazeLabCapture.LAB_CAPTURE_DEPS`, passed to
+ * `mazeRegionRoundTrip.open`; the lab's own close uses them through `MAZE_CAPTURE_DEPS`): ten rock / pole rooms keep the
+ * `action_lib` their strike obstacles name, and three Dark Shield rooms (`Has('Progressive Shield', count: 2)`, which
+ * the block-world search cannot count) are captured with names only. For a room with such a counted requirement the
+ * door saves the PAYLOAD alone (`mazeRegionRoundTrip.savePayload`): it derives nothing, so no derived exit, location,
+ * access rule or readout is produced, kept or stale (⚖ design-11); the panel's Verifier re-derives from the adopted
+ * world and refuses it with the engine's sentence, as it did before. The door's result carries the lab's sentence as
+ * `note`. ⚠ All 13 are Seedling rooms, so the hosted lab still cannot LOAD them (see the next block): their round trip
+ * (`labRoundTrip`) is byte-faithful, and the door refuses them by the lab's own sentence.
+ *
+ * ── ⛔⛔ A ROOM THE LAB WOULD REFUSE IS REFUSED HERE, BY NAME (lab-maze-refused-rooms-fix, ⚖ lab-14 2026-12-05) ─────
+ * The hosted lab LOADS the door's document through `parseRegionLibrary` → `validateRegionLibrary` (with the registry's
+ * entry capability check) and refuses an invalid one in its own load note — which the door's caller never saw: the door
+ * answered `ok` and the room simply never opened. MEASURED: every Seedling-derived maze room (116
+ * `seedling_playthrough_maze` + 10 `seedling_atlas_maze`) has ONLY side-null exits (teleporters / interior seams, no
+ * boundary crossing), and a region library cannot declare such a room (`exit_sides` must be a non-empty list of
+ * N/E/S/W that agrees with the payload's exits). So the baseline runs the SAME validator on the SAME document first and
+ * refuses with its sentences. ⛔ The validator is not loosened and no side is invented (⚖ lab-14 / design-11).
  *
  * ⛔ IMPORTS: no panel, no `mazeRoom/index.js`, no `mazeRoomLibrary.js` (which imports `index.js` → `mazeRoomUI.js`):
  * the panel is a PARAMETER and the deserializer comes off the registry at call time, so there is no cycle back into
@@ -44,11 +66,12 @@
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { openLabRoomEditor } from '../procgenLabPanel/labRoomEditor.js';
-import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
+import { stampLibraryIdentity, validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { closeRoomSession, createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { LAB_CAPTURE_DEPS, countedRequirements, countedRequirementsNote } from './mazeLabCapture.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 
 const SUBSTRATE = 'maze';
@@ -107,26 +130,76 @@ export function correctSavedPayload(saved, original) {
 }
 
 /**
- * ⛓ What the lab's close hands back for a room session nobody edited — the REAL close path, not `opened.unedited`:
- * the lab re-captures on every close.
+ * ⛓ What the lab's close hands back — the REAL close path, not `opened.unedited`: the lab re-captures on every close.
+ * `edit(roomSession, world)` (optional) runs before the close; without it, a session nobody edited.
  */
-function noEditClose(record) {
+function labClose(record, edit = null) {
     const set = createSetSession(createMazeSetAdapter(), { library: record, overlay: {} });
     const world = deserializeMazeWorldWithKinds(set.record().library.entries[0].payload);
-    closeRoomSession(set, createEditSession(mazeEditAdapter, world), 0);
+    const room = createEditSession(mazeEditAdapter, world);
+    edit?.(room, world);
+    closeRoomSession(set, room, 0);
     return set.record();
 }
 
 /**
- * ⛓⛓ THE BASELINE: does an open → no-edit close → save of `payload` give back `payload`, byte for byte?
+ * ⛓ The door's save of a lab close: the round trip's full `save` — or, for a room whose access the block-world search
+ * cannot count, its payload half alone (nothing derived). Then the three corrections.
+ */
+function savedPayloadOf(saved, ctx, counted) {
+    const back = counted ? mazeRegionRoundTrip.savePayload(saved, ctx) : mazeRegionRoundTrip.save(saved, ctx);
+    return correctSavedPayload(back.payload, ctx.payload);
+}
+
+/** ⛓ The room's counted requirements, read off the payload it opens from. */
+const isCounted = (payload) => countedRequirements(deserializeMazeWorldWithKinds(payload)).length > 0;
+
+/**
+ * ⛓⛓ THE ROOM'S ROUND TRIP, WITHOUT THE LAB'S LOAD CHECK: open (the lab's capture) → the lab's close (with `edit`, or
+ * none) → the door's save → the corrections. The byte-level contract the capture owes every committed room, whether or
+ * not the hosted lab can load its document today (a Seedling room cannot — `labLoadRefusal`).
+ * @returns {object} the payload the door would adopt
+ */
+export function labRoundTrip(regionId, payload, edit = null) {
+    const ctx = { regionId, payload };
+    const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
+    return savedPayloadOf(labClose(opened.session.record, edit), ctx, isCounted(payload));
+}
+
+/** ⛓ The entry capability check the lab's loader runs (`regionLibraryLoader.registryCapabilityCheck`), on `registry`. */
+const capabilityCheckOn = (registry) => (entry) => {
+    const adapter = registry.get(entry.substrate);
+    return adapter && typeof adapter.validateLibraryEntry === 'function' ? adapter.validateLibraryEntry(entry) : {};
+};
+
+/**
+ * ⛓⛓ WOULD THE HOSTED LAB LOAD THIS DOCUMENT? The lab's own check (`parseRegionLibrary`: the JSON text, then
+ * `validateRegionLibrary` with the registry's capability check), on the document the door hands it.
+ * @returns {null|string} null when it loads; else the refusal, by name
+ */
+export function labLoadRefusal(document, regionId, registry = substrateRegistry) {
+    const res = validateRegionLibrary(JSON.parse(JSON.stringify(document)), { entryCapabilityCheck: capabilityCheckOn(registry) });
+    if (res.ok) return null;
+    const sideless = res.errors.some((e) => /exit_sides/.test(e));
+    return `the Maze Lab cannot open the room "${regionId}": its region-library document is refused by `
+        + `\`validateRegionLibrary\` — ${res.errors.join(' · ')}.`
+        + (sideless ? ' ⛔ The room\'s exits have no boundary side (teleporters / interior seams), and a region library '
+            + 'cannot declare such a room yet; the room is NOT changed.' : '');
+}
+
+/**
+ * ⛓⛓ THE BASELINE: would the lab load the room's document, and does an open → no-edit close → save of `payload` give
+ * back `payload`, byte for byte?
  * @returns {{ok: true} | {ok: false, why: string}}
  */
-export function roomBaseline(regionId, payload) {
+export function roomBaseline(regionId, payload, { registry = substrateRegistry } = {}) {
     const ctx = { regionId, payload };
     let back;
     try {
-        const opened = mazeRegionRoundTrip.open(ctx);
-        back = correctSavedPayload(mazeRegionRoundTrip.save(noEditClose(opened.session.record), ctx).payload, payload);
+        const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
+        const refusal = labLoadRefusal(asPanelDocument(opened.session.record, regionId), regionId, registry);
+        if (refusal) return { ok: false, why: refusal };
+        back = savedPayloadOf(labClose(opened.session.record), ctx, isCounted(payload));
     } catch (e) {
         return { ok: false, why: `the room "${regionId}" does not survive the Maze Lab's round trip — ${e.message}` };
     }
@@ -170,7 +243,7 @@ function carrierOf(sidecars, regionId) {
  * @param {object} [o.transport]  passed to `openLabRoomEditor` (absent: the mounted maze lab panel)
  * @param {object} [o.registry]   the substrate registry (tests)
  * @param {(r: {ok: boolean, regionId: string, why?: string}) => void} [o.onDone]  after the close is adopted (or refused)
- * @returns {{ok: boolean, why?: string, regionId?: string, close: () => void}}
+ * @returns {{ok: boolean, why?: string, regionId?: string, note?: string, close: () => void}}
  */
 export function openLoadedRoomInLab(panel, {
     bus = null, transport = null, registry = substrateRegistry, onDone = null,
@@ -203,11 +276,13 @@ export function openLoadedRoomInLab(panel, {
     }
 
     const payload = lastSaved.get(world) ?? carrier.entry.playable_payload;
-    const base = roomBaseline(carrier.regionId, payload);
+    const base = roomBaseline(carrier.regionId, payload, { registry });
     if (!base.ok) return refuse(base.why);
 
     const ctx = { regionId: carrier.regionId, payload };
-    const opened = mazeRegionRoundTrip.open(ctx);
+    const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
+    const counted = isCounted(payload);
+    const note = countedRequirementsNote(deserializeMazeWorldWithKinds(payload));
     const done = (r) => { try { onDone?.(r); } catch { /* a caller's note must not lose the adopted room */ } };
 
     const res = openLabRoomEditor({
@@ -221,7 +296,7 @@ export function openLoadedRoomInLab(panel, {
             let next;
             let nextWorld;
             try {
-                next = correctSavedPayload(mazeRegionRoundTrip.save(saved, ctx).payload, payload);
+                next = savedPayloadOf(saved, ctx, counted);
                 nextWorld = entry.deserializeWorld(next);
             } catch (e) {
                 done({ ok: false, regionId, why: `the Maze Lab's save of "${regionId}" was refused — ${e.message}` });
@@ -237,5 +312,5 @@ export function openLoadedRoomInLab(panel, {
             done({ ok: true, regionId, changed: true });
         },
     });
-    return res.ok ? { ...res, regionId } : res;
+    return res.ok ? { ...res, regionId, ...(note ? { note } : {}) } : res;
 }

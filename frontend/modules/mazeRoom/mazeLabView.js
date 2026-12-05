@@ -175,6 +175,7 @@ import { TILE_SIZE } from '../seedlingDemo/levelWorld.js';
 import { validateLevelSet } from '../seedlingDemo/levelSetValidator.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+import { countedRequirementsNote } from './mazeLabCapture.js';
 /**
  * ⛓⛓⛓ **THE SHARED SET EDITOR, MOUNTED — THE SAME FUNCTION `watch.html` BINDS
  * TO SEEDLING** (EDITOR v3 E2b lifted it; §7/§16.2's one-toolkit law). ⛔ The
@@ -2675,8 +2676,11 @@ export function main() {
             // ⛓ MAZE LINK WIRES (step 3) — the open room's token wires.
             shapes: linkOverlay,
         });
+        // ⛓ lab-maze-refused-rooms-fix (⚖ design-11 condition 1) — a room whose access the block-world search cannot
+        //   count (a Dark Shield gate) opens and edits, and the lab SAYS it does not analyse its access.
+        const countedNote = countedRequirementsNote(world);
         say(`OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
-            + 'CLOSE to fold every edit into ONE `replace-room`');
+            + 'CLOSE to fold every edit into ONE `replace-room`' + (countedNote ? ` ${countedNote}` : ''));
         /**
          * ⛔ **THE PAGE RENDERS HERE, AND THE MOUNT'S OWN `render()` IS NOT THE
          * SAME ONE.** `editSetRowOpen` calls `openRoomAt` and then the MOUNT's
