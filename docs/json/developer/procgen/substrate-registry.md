@@ -442,7 +442,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `generateRegionCore` | — | — | — | — | fn | — | fn | — | — | — | fn |
 | `placeFromItems` | — | — | — | — | fn | — | fn | — | — | — | fn |
 | `placeFromRules` | — | — | — | — | fn | — | fn | — | — | — | fn |
-| `recordedRegionParams` | — | — | — | — | — | — | mazeBiome, mazeBiomeSeed, tileKinds | — | — | — | — |
+| `recordedRegionParams` | — | — | — | — | — | — | 4 items | — | — | — | — |
 | `regionBiomeOf` | — | — | — | — | — | — | fn | — | — | — | — |
 
 **Build-time — item introduction**
