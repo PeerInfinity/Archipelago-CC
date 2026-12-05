@@ -1,0 +1,471 @@
+{
+  "kind": "action-graph",
+  "schema_version": 1,
+  "graph_id": "closing-film",
+  "name": "The Closing Film",
+  "provenance": {
+    "sources": {
+      "case": {
+        "type": "game",
+        "name": "The Closing Film (mystery-clue-game miniature)",
+        "repo": "PeerInfinity/mystery-clue-game",
+        "commit": "6ac6469fac",
+        "files": [
+          "cases/miniatures/closing-film/visits.json"
+        ],
+        "note": "the 11 visits (labels, costs in hours, the `after` set, the `needs.read` and `needs.solved` gates, the windows), the 11 paper titles, the day of 5 hours and its first time (\"Saturday, one in the afternoon\"), and the four questions (q.how; q.who, which requires q.how; q.where, the goal, which requires q.who; q.afternoon), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+      },
+      "an-rec5": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-05",
+        "session": "actionnodes-rec5",
+        "note": "The case as a timed, typed ActionNodes world (slice AN-REC-5), in The Noon Bell's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the eleven papers are the items, shuffled across the eleven visits and the three questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `needs.solved` becomes `requires.solved`; `after` is the case's own (an empty one is the start); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'). The clock starts at one in the afternoon (the case's first time, read by hand). Region XP off (a timed world).",
+        "approved": {
+          "by": "planner concept-library-content-planning-9 (Robert's 2026-12-04 ruling 'A new world, at least the size of The Noon Bell, and told with a modern voice', and 2026-12-05 'I agree with this plan', which OKs its names)",
+          "date": "2026-12-05",
+          "ruling": "closing-film built as the second typed mystery world"
+        }
+      }
+    },
+    "default": "an-rec5"
+  },
+  "mystery": {
+    "story": "closing-film",
+    "version": "81e1f901cadd",
+    "case": "cases/miniatures/closing-film",
+    "present": true,
+    "questions": {
+      "q.how": {
+        "name": "How was the booth got into?"
+      },
+      "q.who": {
+        "name": "Who took the festival drive?"
+      },
+      "q.where": {
+        "name": "Where is the festival drive now?"
+      },
+      "q.afternoon": {
+        "name": "Was Tomas Reyes at the box office between one and two this afternoon?"
+      }
+    },
+    "goal": "q.where",
+    "papers": {
+      "paper-booth": "booth",
+      "paper-roof": "roof",
+      "paper-office": "office",
+      "paper-taproom": "taproom",
+      "paper-gridlock": "gridlock",
+      "paper-watch": "watch",
+      "paper-foyer": "foyer",
+      "paper-tomas": "tomas",
+      "paper-joss": "joss",
+      "paper-pitches": "pitches",
+      "paper-basement": "basement"
+    }
+  },
+  "clock": {
+    "start": "13:00",
+    "minutesPerUnit": 60
+  },
+  "pool": {
+    "name": "Time",
+    "unit": "h"
+  },
+  "loop": {
+    "mana": 5
+  },
+  "stats": {
+    "booth": {
+      "name": "Read: The projection booth",
+      "src": "case"
+    },
+    "roof": {
+      "name": "Read: The roof",
+      "src": "case"
+    },
+    "office": {
+      "name": "Read: The office",
+      "src": "case"
+    },
+    "taproom": {
+      "name": "Read: The Tap Room",
+      "src": "case"
+    },
+    "gridlock": {
+      "name": "Read: Gridlock",
+      "src": "case"
+    },
+    "watch": {
+      "name": "Read: The bus shelter on Weir Street",
+      "src": "case"
+    },
+    "foyer": {
+      "name": "Read: The foyer",
+      "src": "case"
+    },
+    "tomas": {
+      "name": "Read: Tomas at the box office",
+      "src": "case"
+    },
+    "joss": {
+      "name": "Read: 14 Weir Street",
+      "src": "case"
+    },
+    "pitches": {
+      "name": "Read: The Canal Road pitches",
+      "src": "case"
+    },
+    "basement": {
+      "name": "Read: The basement of 14 Weir Street",
+      "src": "case"
+    }
+  },
+  "resources": {},
+  "boons": {
+    "paper-booth": {
+      "name": "The projection booth",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "booth": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-roof": {
+      "name": "The roof",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "roof": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-office": {
+      "name": "The office",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "office": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-taproom": {
+      "name": "The Tap Room",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "taproom": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-gridlock": {
+      "name": "Gridlock",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "gridlock": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-watch": {
+      "name": "The bus shelter on Weir Street",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "watch": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-foyer": {
+      "name": "The foyer",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "foyer": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-tomas": {
+      "name": "Tomas at the box office",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "tomas": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-joss": {
+      "name": "14 Weir Street",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "joss": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-pitches": {
+      "name": "The Canal Road pitches",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "pitches": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-basement": {
+      "name": "The basement of 14 Weir Street",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "basement": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "loose-note": {
+      "name": "A loose note",
+      "count": 1,
+      "gives": {
+        "mana": 0
+      }
+    }
+  },
+  "filler": "loose-note",
+  "start": "afternoon",
+  "nodes": {
+    "afternoon": {
+      "name": "Saturday, one in the afternoon",
+      "kind": "start",
+      "time": 0,
+      "limit": 1
+    },
+    "booth": {
+      "name": "Look over the projection booth",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "src": "case"
+    },
+    "roof": {
+      "name": "Go up on the roof and look at the hatch from outside",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "src": "case"
+    },
+    "office": {
+      "name": "Ask Farida Aziz in the office about the spare card",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "booth": 1
+        }
+      },
+      "window": {
+        "from": 0,
+        "until": 1
+      },
+      "src": "case"
+    },
+    "taproom": {
+      "name": "Ask Greg Nolan at the Tap Room",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "office": 1
+        }
+      },
+      "src": "case"
+    },
+    "gridlock": {
+      "name": "Ask Mei Tan at Gridlock",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "office": 1
+        }
+      },
+      "src": "case"
+    },
+    "watch": {
+      "name": "Watch the basement door of 14 Weir Street from the bus shelter",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "requires": {
+        "solved": [
+          "q.who"
+        ]
+      },
+      "window": {
+        "from": 0,
+        "until": 0
+      },
+      "src": "case"
+    },
+    "foyer": {
+      "name": "Look for Tomas Reyes in the foyer",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "requires": {
+        "solved": [
+          "q.who"
+        ]
+      },
+      "window": {
+        "from": 0,
+        "until": 0
+      },
+      "src": "case"
+    },
+    "tomas": {
+      "name": "Ask Tomas Reyes at the box office where he has been today",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "requires": {
+        "solved": [
+          "q.who"
+        ]
+      },
+      "window": {
+        "from": 1,
+        "until": 4
+      },
+      "src": "case"
+    },
+    "joss": {
+      "name": "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "requires": {
+        "solved": [
+          "q.who"
+        ]
+      },
+      "window": {
+        "from": 2,
+        "until": 4
+      },
+      "src": "case"
+    },
+    "pitches": {
+      "name": "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "afternoon"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "joss": 1
+        }
+      },
+      "window": {
+        "from": 0,
+        "until": 1
+      },
+      "src": "case"
+    },
+    "basement": {
+      "name": "Bring Ruth Calder to the basement of 14 Weir Street",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "office",
+          "pitches"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "pitches": 1
+        }
+      },
+      "window": {
+        "from": 2,
+        "until": 4
+      },
+      "src": "case"
+    }
+  }
+}
