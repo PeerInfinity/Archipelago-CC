@@ -49,7 +49,10 @@ const pullWorlds = () => {
 const centreOut = (t, trap) => Math.trunc(Math.hypot((t[0] - trap[0]) * T, (t[1] - trap[1]) * T)) > LAVATRAP_PULL.chompRange;
 
 describe('armed on a fresh start: the game arms at a centre-out PARTIAL disc cell; the maze stays unarmed (L80: every reel crosses K)', () => {
-    it('the derivation fresh starts in such a cell: COUNT pinned (today 1, L80 r8c4 at (4,8) in (5,6)\'s disc)', () => {
+    // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): 1 -> 0. Rule T now gates L80's discs, (4,8) is a
+    //   gated cell of lavatrap (5,6)'s disc (class (ii), 35 px: the known over-strict bound), and r8c4 dissolves, so no
+    //   derived sub-region starts there. The maze rows below still drive (4,8) by hand.
+    it('the derivation fresh starts in such a cell: COUNT pinned (today 0; was 1, L80 r8c4 at (4,8) in (5,6)\'s disc)', () => {
         const found = [];
         for (const [n, pl] of pullWorlds()) {
             const o = pl.shared_world.origin ?? pl.origin ?? { x: 0, y: 0 };
@@ -62,7 +65,7 @@ describe('armed on a fresh start: the game arms at a centre-out PARTIAL disc cel
             }
         }
         // a re-record that changes this list reds the row: a new such start reopens the question (does its reel cross a gate?)
-        expect(found).toEqual(['L80 level_80__r8c4 (4,8) in (5,6)']);
+        expect(found).toEqual([]);
     });
 
     it('L80\'s verdict in the maze: from (4,8), unarmed, the Dark Suit alone neither reels nor moves; with an arm, E is taken', () => {
