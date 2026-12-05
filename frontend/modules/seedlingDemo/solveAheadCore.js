@@ -387,12 +387,28 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         return e;
     }
 
+    // ⛓ A WRITE OF `start` OVERRIDES THE PROXY'S OWN `start` (slice solve-ahead-proxy-set-trap): a caller that wraps
+    // `service.start` (the harness's request capture: `const s = svc.start.bind(svc); svc.start = (...) => s(...)`)
+    // wraps THIS `start` — read before the write, so adoption still runs inside the wrapper — and `live.start` stays the
+    // worker's real start. Without the trap the write landed on `live.start`, and this `start` called it: the wrapper
+    // called this `start`, which called the wrapper… (stack overflow at the first solve). No write = `start` itself.
+    // Every other property's write passes through to `live`, as its reads do. `delete service.start` drops the override.
+    // No defineProperty/descriptor trap: nobody defines `start` by descriptor, and one would risk the Proxy invariants.
+    let startOverride = null;
     const service = new Proxy(live, {
         get(target, prop) {
-            if (prop === 'start') return start;
+            if (prop === 'start') return startOverride ?? start;
             if (prop === 'solveAhead') return api;
             const v = Reflect.get(target, prop);
             return typeof v === 'function' ? v.bind(target) : v;
+        },
+        set(target, prop, value) {
+            if (prop === 'start') { startOverride = value ?? null; return true; }
+            return Reflect.set(target, prop, value);
+        },
+        deleteProperty(target, prop) {
+            if (prop === 'start') { startOverride = null; return true; }
+            return Reflect.deleteProperty(target, prop);
         },
     });
 
