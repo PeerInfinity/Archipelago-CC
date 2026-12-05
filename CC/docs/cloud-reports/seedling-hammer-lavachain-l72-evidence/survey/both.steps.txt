@@ -1,0 +1,9 @@
+== step 193 — L72 ... REFUSED — solverBot(survey-step-193) reach-exit (176,0)->L73: the combat ladder is EXHAUSTED. The corridor passes through danger at (277.9,199.4) — chaser:lavarunner@216,
+== step 196 — L75 ... REFUSED — solverBot(survey-step-196) reach-exit (64,224)->L71: the combat ladder is EXHAUSTED. The corridor passes through danger at (81.4,135.8) — hazard:spinningaxe@80,
+== step 198 — L76 ... SOLVED 496 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 5340 ms
+== step 200 — L78 ... REFUSED — solverBot(survey-step-200): no corridor for goal reach-exit toward (40,8) in level 78. Obstacle: proximity-hazard:lavatrap (lavatrap@144,48); also on the fronti
+== step 201 — L79 ... SOLVED 97 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 164 ms
+== step 202 — L78 ... SOLVED 392 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 12956 ms
+== step 204 — L76 ... SOLVED 434 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 233 ms
+== step 232 — L99 ... REFUSED — solverBot(survey-step-232) reach-exit (48,96)->L100: the combat ladder is EXHAUSTED. The corridor passes through danger at (88.4,114.4) — hazard:lavachain@80,64
+rc 0

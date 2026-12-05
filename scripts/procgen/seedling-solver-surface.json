@@ -23,6 +23,7 @@
     "mover.js",
     "oppFallbackHits.js",
     "oppPressFallback.js",
+    "phasePartialPrefix.js",
     "pressEscapeExact.js",
     "pressGlideFollow.js",
     "pressKillGuards.js",
@@ -1040,9 +1041,9 @@
         "dangerMap.js": 14,
         "director.js": 1,
         "solveProgress.js": 2,
-        "solverBot.js": 138
+        "solverBot.js": 139
       },
-      "sites": 191,
+      "sites": 192,
       "seen": "both",
       "via": [
         "direct",
@@ -1535,9 +1536,9 @@
         "botDriverV2.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 153
+        "solverBot.js": 154
       },
-      "sites": 176,
+      "sites": 177,
       "seen": "both",
       "via": [
         "direct",

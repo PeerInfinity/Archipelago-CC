@@ -206,6 +206,8 @@ import { SPEAR_ARM_COUNTS, spearArmSlot, spearStrikeGeometry } from './spearArm.
 import { tentacleWeaponArm } from './tbWeaponArms.js';
 // ⛓ hammer-phase L65→L68 HIT: a walk through strike bodies selects the held blade (`WALK_BLADE_ARM`, a family file, OFF).
 import { WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, walkBladeArmSlot } from './walkBladeArm.js';
+// ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, OFF).
+import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPrefix.js';
 // ⛓ hammer-phase ENTRY-38 SHOVE: a spear thrust waits out the gate that would swallow it (`SPEAR_PRESS_GATE_WAIT`, a family file, OFF).
 import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.js';
 // ⛓ hammer-phase ENTRY-38 STEP 2: a push chain's glide wait leans toward the next stance (`PRESS_GLIDE_FOLLOW`, a family file, OFF).
@@ -33668,7 +33670,9 @@ function solveSegmentUnder({
                         && walk.samples.length > at + ticks) {
                         const i = walk.samples.length - 1;
                         const next = probeSamples(walk.samples.slice(-1), dangerExcept);
-                        if (next && next.sources.every((x) => !x.phase) && i - ticks > lastReach) {
+                        if (next && next.sources.every((x) => !x.phase) && i - ticks > lastReach
+                            && (!PHASE_PARTIAL_PREFIX.enabled || phasePartialPrefixClean(walk.samples,
+                                (sms) => probeSamples(sms, dangerExcept), { t: run.ticksCompleted, level: run.level, at, ticks }))) {
                             partial = { at, ticks, walk, door, wps, partial: next.sources.map((x) => x.id) };
                         }
                     }

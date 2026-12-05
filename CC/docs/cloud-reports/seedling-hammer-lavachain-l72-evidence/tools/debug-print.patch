@@ -1,0 +1,37 @@
+--- a/frontend/modules/seedlingDemo/solverBot.js
++++ b/frontend/modules/seedlingDemo/solverBot.js
+@@ -31424,6 +31424,7 @@
+      * on the error — a refused segment is still reviewable.
+      */
+     const refuse = (message, extra = {}) => {
++        if (globalThis.process?.env?.DBG_L72) console.error('DBG refuse', run.ticksCompleted, 'hits', JSON.stringify(run.ledger('playerHits')), 'deaths', JSON.stringify(run.ledger('playerDeaths')));
+         const e = new SolverRefusal(message, {
+             rows: [...rows], perTick: [...perTick],
+             // ⛓ EDITOR ARC SLICE 10 — the same snapshot-by-copy the rows and
+@@ -33843,6 +33844,7 @@
+                     ...(dodge.partial ? { partial: dodge.partial } : {}) });
+                 if (dodge.at === null) return { wps: dodge.wps, escalations };
+                 const upto = dodge.at + dodge.ticks;
++                if (globalThis.process?.env?.DBG_L72) console.error('DBG dodge', JSON.stringify({ at: dodge.at, ticks: dodge.ticks, door: dodge.door, partial: dodge.partial, n: dodge.walk?.samples?.length, t0: run.ticksCompleted, wps: dodge.wps }));
+                 /**
+                  * ⛓ fidelity L105 D1b (`previewBeamTowerDrift`, OFF: not asked) — THE PREVIEW IS DRIVEN ONLY WHILE THE
+                  * RUN IS ON IT. The arm plays the preview's keys open-loop, so a run the game moved off the previewed
+@@ -33877,6 +33879,18 @@
+                     // shape: `walkTo` returns the transition). Measured: leg 776 re-planned L105's exit inside L106.
+                     if (transition) return dodge.lane ? { forced: { transition }, escalations } : { escalations };
+                     const next = dodge.walk.samples[i + 1];
++                    if (globalThis.process?.env?.DBG_L72 && next && (run.state.x !== next.x || run.state.y !== next.y)) {
++                        console.error('DBG drift', i, run.state.x, run.state.y, next.x, next.y, 'gameTime', run.gameTime, 'hits', JSON.stringify((run.ledger('playerHits') ?? []).slice(-3)), 'clock', JSON.stringify(axeVisitClock(run)));
++                        const hz = (run.world.combat?.hazards ?? []).find((z) => z.tag === 'lavachain' && z.x === 224 && z.y === 160);
++                        const ck = axeVisitClock(run);
++                        for (let tk = 200; tk <= 240; tk += 1) {
++                            const big = phaseHazardHit(run, hz, ck, tk, { x: -1e4, y: -1e4, right: 1e4, bottom: 1e4 });
++                            const sm = dodge.walk.samples[tk - 1];
++                            const pb = sm ? playerBoxAt(sm.x, sm.y) : null;
++                            if (sm && tk >= 227 && tk <= 231) console.error('DBG probe', tk, sm.tick, JSON.stringify(probeSamples([sm], dangerExcept)));
++                            console.error('DBG tl', tk, big?.hit ? JSON.stringify(big.hit.phase.rect) : '-', sm ? JSON.stringify(pb) : '');
++                        }
++                    }
+                     if (driveGuard && next && (run.state.x !== next.x || run.state.y !== next.y)) {
+                         phaseDriveLeft.push({ tick: run.ticksCompleted, what, lane: Boolean(dodge.lane), at: i + 1,
+                             preview: { x: next.x, y: next.y }, run: { x: run.state.x, y: run.state.y } });
