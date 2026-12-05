@@ -17,6 +17,7 @@
     "encounters.js",
     "forcedHit.js",
     "ghostRopeCut.js",
+    "hammerRungStallShare.js",
     "hazards.js",
     "lavaBossPolicy.js",
     "lightsVerb.js",
