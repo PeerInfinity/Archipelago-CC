@@ -1,0 +1,4 @@
+{"tag":null,"budget":2560,"ok":false,"work":1447,"answer":"78d8e2820f75","ticks":null,"modelHits":null,"passes":[{"pass":"full","ok":false,"kind":"refusal","ticks":null,"work":727},{"pass":"refusal-stand-bombs","ok":false,"kind":"refusal","ticks":null,"work":720,"from":"full"}],"ms":50411,"points":3763}
+SITES {"segment":2,"goal":2,"walk":97,"stance-hypothesis":2,"block-route":6,"verb":6,"crusher-fork":298,"preview":1616,"climb":6,"rung":36,"time":28,"heartbeat":636,"hammer-fight":76,"search":4,"sword-dash":422,"kill-chaser":524,"done":2}
+ASW {"asked":0,"deferred":0,"tries":[],"fallbacks":0}
+MSG solverBot(wasm-continue-location-40) apitem (64,144) contact: the combat ladder is EXHAUSTED. The corridor passes through danger at (182.6,135.5) — bomb:bombpusher@112,128#14 (a Bomb's Explosion at (169,135), r 15 (`Explosion.as:52-56`: the square, then the origin-to-origin disc), the bomb aimed and

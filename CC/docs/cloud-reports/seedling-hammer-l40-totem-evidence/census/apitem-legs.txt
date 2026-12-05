@@ -1,0 +1,75 @@
+87	level_10 <- in_L9_16_0 -> location:Level 010 - Sword	None
+90	level_10 <- in_L11_32_80 -> location:Level 010 - Sword	None
+93	level_11__r4c2 <- in_L10_48_16 -> location:Level 011 - Chest	None
+181	level_12__r42c28 <- in_L83_32_64 -> location:Level 012 - Chest	None
+205	level_17 <- in_pit_L16_7_2 -> location:Level 017 - Chest	None
+207	level_17 <- in_pit_L16_8_2 -> location:Level 017 - Chest	None
+209	level_17 <- in_pit_L16_9_2 -> location:Level 017 - Chest	None
+211	level_17 <- in_pit_L16_7_3 -> location:Level 017 - Chest	None
+213	level_17 <- in_pit_L16_8_3 -> location:Level 017 - Chest	None
+215	level_17 <- in_pit_L16_9_3 -> location:Level 017 - Chest	None
+217	level_17 <- in_pit_L16_8_4 -> location:Level 017 - Chest	None
+219	level_17 <- in_L16_112_64 -> location:Level 017 - Chest	None
+225	level_19__r5c5 <- in_L18_176_112 -> location:Level 019 - Boss Key 0	None
+227	level_20__r1c4 <- in_L19_16_96 -> location:Level 020 - Shield	None
+265	level_25__r7c6 <- in_L28_96_0 -> location:Level 025 - Chest	None
+288	level_29__r2c2 <- in_L22_192_64 -> location:Level 029 - Boss Key 1	None
+291	level_29__r2c2 <- in_L31_384_96 -> location:Level 029 - Boss Key 1	None
+297	level_30__r2c10 <- in_L28_304_16 -> location:Level 030 - Torchpickup	None
+303	level_30__r2c10 <- in_L31_160_384 -> location:Level 030 - Torchpickup	None
+309	level_30__r2c10 <- in_pit_L32_14_5 -> location:Level 030 - Torchpickup	None
+315	level_30__r2c10 <- in_pit_L32_15_5 -> location:Level 030 - Torchpickup	None
+334	level_36 <- in_L12_168_368 -> location:Level 036 - Chest	None
+336	level_36 <- in_light_boss_exit_L69_112_96 -> location:Level 036 - Chest	None
+347	level_38__r8c9 <- in_L37_288_0 -> location:Level 038 - Chest	None
+350	level_39__r0c9 <- in_L40_480_912 -> location:Level 039 - Totem Part 72,40	None
+372	level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Totem Part 160,640	None
+373	level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Chest	None
+388	level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Totem Part 160,640	None
+389	level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Chest	None
+392	level_42 <- in_L40_848_0 -> location:Level 042 - Totem Part 184,152	None
+394	level_43__r13c7 <- in_L40_320_576 -> location:Level 043 - Wand	None
+396	level_43__r13c7 <- in_pit_L40_4_20 -> location:Level 043 - Wand	None
+398	level_43__r13c7 <- in_pit_L40_5_20 -> location:Level 043 - Wand	None
+400	level_43__r13c7 <- in_pit_L40_13_20 -> location:Level 043 - Wand	None
+402	level_43__r13c7 <- in_pit_L40_14_20 -> location:Level 043 - Wand	None
+404	level_43__r13c7 <- in_pit_L40_4_21 -> location:Level 043 - Wand	None
+406	level_43__r13c7 <- in_pit_L40_5_21 -> location:Level 043 - Wand	None
+408	level_43__r13c7 <- in_pit_L40_13_21 -> location:Level 043 - Wand	None
+410	level_43__r13c7 <- in_pit_L40_14_21 -> location:Level 043 - Wand	None
+412	level_43__r13c7 <- in_pit_L40_4_22 -> location:Level 043 - Wand	None
+414	level_43__r13c7 <- in_pit_L40_5_22 -> location:Level 043 - Wand	None
+416	level_43__r13c7 <- in_pit_L40_4_23 -> location:Level 043 - Wand	None
+418	level_43__r13c7 <- in_pit_L40_5_23 -> location:Level 043 - Wand	None
+437	level_49 <- in_pit_L48_2_2 -> location:Level 049 - Conch	None
+439	level_49 <- in_L50_32_0 -> location:Level 049 - Conch	None
+463	level_55 <- in_L52_0_48 -> location:Level 055 - Boss Key 3	None
+556	level_64 <- in_L62_112_64 -> location:Level 064 - Ghostspear	None
+575	level_71__r0c6 <- in_L75_64_224 -> location:Level 071 - Chest	None
+579	level_71__r0c6 <- in_L76_0_80 -> location:Level 071 - Chest	None
+583	level_71__r0c6 <- in_L80_32_0 -> location:Level 071 - Chest	None
+605	level_79__r8c4 <- in_L78_32_0 -> location:Level 079 - Darksuit	None
+630	level_86 <- in_L0_160_272 -> location:Level 086 - Chest	None
+667	level_89__r1c10 <- in_L91_16_144 -> location:Level 089 - Feather	None
+674	level_90 <- in_L89_256_0 -> location:Level 090 - Chest	None
+709	level_98 <- in_L93_112_80 -> location:Level 098 - Chest	None
+712	level_98 <- in_L99_112_112 -> location:Level 098 - Chest	None
+744	level_106 <- in_L105_80_144 -> location:Level 106 - Ghostsword	None
+753	level_109 <- in_L108_224_224 -> location:Level 109 - Firewand	None
+808	level_15__r6c8 <- in_L14_32_64 ~> level_15__r1c5 -> location:Level 015 - Chest	None
+809	level_15__r6c8 <- in_L16_16_64 ~> level_15__r1c9 -> location:Level 015 - Chest	None
+828	level_40__r4c4 <- in_L41_0_160 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144	None
+830	level_40__r4c4 <- in_L42_240_336 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144	None
+836	level_40__r32c36 <- in_L39_144_0 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2	None
+837	level_40__r32c36 <- in_L43_176_464 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2	None
+840	level_41__r7c15 <- in_L40_944_96 ~> level_41__r4c3 ~> level_41__r4c15 -> location:Level 041 - Totem Part 240,144	None
+867	level_46__r1c26 <- in_L45_112_0 ~> level_46__r0c11 -> location:Level 046 - Chest	None
+868	level_46__r1c26 <- in_L47_240_464 ~> level_46__r0c11 -> location:Level 046 - Chest	None
+869	level_46__r1c26 <- in_L58_80_16 ~> level_46__r6c24 -> location:Level 046 - Chest	None
+872	level_48__r11c9 <- in_L47_216_112 ~> level_48__r18c7 ~> level_48__r2c10 -> location:Level 048 - Chest	None
+879	level_63__r6c15 <- in_L65_128_0 ~> level_63__r6c9 -> location:Level 063 - Chest	None
+880	level_67__r3c2 <- in_L59_0_128 ~> level_67__r6c11 -> location:Level 067 - Boss Key 4	None
+881	level_68__r1c1 <- in_L65_184_64 ~> level_68__r3c1 -> location:Level 068 - Health	None
+888	level_74__r2c2 <- in_L75_64_0 ~> level_74__r8c1 -> location:Level 074 - Darkshield	None
+889	level_74__r2c2 <- in_L73_64_0 ~> level_74__r8c18 -> location:Level 074 - Darkshield	None
+890	level_80__r6c5 <- in_L71_224_304 ~> level_80__r0c2 -> location:Level 080 - Chest	None

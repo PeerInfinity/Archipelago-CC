@@ -1,0 +1,4 @@
+IDLE 13 hits [] deaths 0 at 40 488 904
+{"tag":"idle13","budget":0,"ok":false,"answer":"99646ef60c7e","ticks":null,"modelHits":null,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null}],"ms":24928,"points":1485}
+SITES {"segment":1,"goal":1,"walk":104,"verb":4,"block-route":97,"stance-hypothesis":1,"heartbeat":343,"preview":221,"crusher-fork":700,"climb":2,"rung":9,"time":1,"done":1}
+MSG solverBot(wasm-location-40) apitem (64,144) contact -> hold: the hold stands still for up to 131 tick(s) at (168.45745645391722,135.47004001952223), inside bombpusher@112,128's 256 px reach — a Bomb's

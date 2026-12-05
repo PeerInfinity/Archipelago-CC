@@ -1,0 +1,3 @@
+{"tag":"SEEDLING_PRESS_KILL_START_WAIT=1","budget":2560,"ok":false,"work":727,"answer":"78d8e2820f75","ticks":null,"modelHits":null,"passes":[{"pass":"full","ok":false,"kind":"refusal","ticks":null,"work":727}],"ms":43235,"points":1656}
+SITES {"segment":1,"goal":1,"walk":52,"stance-hypothesis":1,"block-route":3,"verb":3,"crusher-fork":149,"preview":595,"climb":3,"rung":18,"time":14,"heartbeat":302,"hammer-fight":38,"search":2,"sword-dash":211,"kill-chaser":262,"done":1}
+MSG solverBot(wasm-continue-location-40) apitem (64,144) contact: the combat ladder is EXHAUSTED. The corridor passes through danger at (182.6,135.5) — bomb:bombpusher@112,128#14 (a Bomb's Explosion at (1

@@ -1,0 +1,2 @@
+{"tag":"L1-seedtimeFX","budget":2560,"ok":true,"work":1866,"answer":"a404ddf42e41","ticks":1889,"modelHits":{"hits":0,"deaths":0},"passes":[{"pass":"dashless","ok":true,"kind":null,"ticks":1889,"work":890,"modelHits":{"hits":0,"deaths":0}},{"pass":"full","ok":true,"kind":null,"ticks":1889,"work":976,"deadline":"sword-dash","limit":"window","modelHits":{"hits":0,"deaths":0}}],"ms":33376,"points":3115}
+SITES {"segment":2,"goal":2,"walk":240,"verb":8,"block-route":194,"stance-hypothesis":2,"heartbeat":837,"preview":381,"crusher-fork":1356,"done":2,"sword-dash":91}
