@@ -483,3 +483,123 @@ registerTest({
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+/* ══════════════════════════════════════════════════════════════════════
+ * lab-maze-refused-rooms-fix — A ROOM S4 REFUSED, THROUGH THE SAME DOOR
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * Load `seedling_playthrough_maze` AP_1 and stand the maze panel in `level_53__r2c2`: a Dark Shield gate the lab's
+ * block-world search cannot count (`Has('Progressive Shield', count: 2)`) AND a fire rock whose `struck_from` names an
+ * action S4's capture dropped — both causes the slice fixed in the round trip. But the room is Seedling-derived: its exits
+ * have no boundary side, and the hosted lab's loader (`validateRegionLibrary`) cannot take its document. MEASURED at
+ * base: S4's door answered ok and the lab never held the room (a SILENT refusal). Now the door refuses BY NAME with the
+ * lab's own sentence, hands the lab nothing, and the panel's room, obstacles, actions and player are untouched; the
+ * panel's Verifier still refuses the count with the engine's sentence (parity). The frame runs on the row's OWN library
+ * database (asserted absent, deleted at the end).
+ */
+const REFUSED_ROW_ID = 'maze-loaded-room-lab-door-counted-room';
+const REFUSED_PRESET = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
+const REFUSED_ROOM = 'level_53__r2c2';
+
+async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
+  const dbName = dbNameOf(REFUSED_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const S = () => win()?.__mazeLab?.set ?? null;
+  try {
+    const { openLoadedRoomInLab } = await import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeLoadedRoomDoor.js'));
+    clearCaches();
+    await startRowDb(tc, dbName);
+
+    // ── the frame, fresh, on the row's database ──
+    lab.iframe.src = `${bootSrc}&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labSetPalette') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
+    // ── the world, and the maze panel standing in the counted room ──
+    await ctx.loadRulesPath(REFUSED_PRESET);
+    await tc.stateManager.pingWorker?.('maze-loaded-room-lab-door-counted-room-load', 5000);
+    const committed = rawRules()?.preset_sidecars?.['1']?.[REFUSED_ROOM]?.playable_payload ?? null;
+    tc.reportCondition(`precondition: seedling_playthrough_maze AP_1 is loaded, with ${REFUSED_ROOM}'s payload`, !!committed);
+    if (!committed) return tc.getOverallResult();
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton();
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'tests');
+    window.eventDispatcher?.publish(REFUSED_ROW_ID, 'user:regionMove',
+      { sourceRegion: gs.getCurrentRegion?.() ?? null, targetRegion: REFUSED_ROOM, exitName: null }, { initialTarget: 'bottom' });
+    const panel = await tc.pollForValue(() => {
+      const p = mazePanelInstance();
+      return p?.currentRegionId === REFUSED_ROOM && p.world?.tiles?.length > 0 && p.state
+        && p.loadedRoomForLab?.()?.rules?.preset_sidecars ? p : null;
+    }, `the maze panel stands in ${REFUSED_ROOM}`, WAIT, 100);
+    tc.reportCondition(`the maze panel stands in ${REFUSED_ROOM}, with its rules`, !!panel);
+    if (!panel) return tc.getOverallResult();
+    const world = panel.world;
+    const tilesBefore = json(Array.from(world.tiles));
+    const libBefore = json(world.obstacleLib);
+    const actionsBefore = json(world.actionLib);
+    const playerBefore = json(panel.state.player_pos);
+    // ⛓ parity: the panel's own Verifier cannot count the gate either — the engine's sentence, today and after
+    panel._runVerifier?.(); // ⛓ re-run on THIS room (the result on the panel may be a previous room's)
+    tc.reportCondition('precondition: the panel\'s Verifier refuses the counted gate with the engine\'s sentence',
+      /needs 2× 'Progressive Shield'/.test(panel._verifierResult?.error ?? ''));
+
+    // ── the door: the hosted lab cannot load a Seedling room's document (sideless exits), and the door SAYS so ──
+    //    (S4's door answered ok and the lab never held the room — a silent refusal; lab-maze-refused-rooms-fix,
+    //    ⚖ lab-14 2026-12-05 refuse-by-name.)
+    const results = [];
+    const res = openLoadedRoomInLab(panel, { onDone: (r) => results.push(r) });
+    tc.reportCondition(`the door REFUSES ${REFUSED_ROOM} by name, with the hosted lab's own validator sentence`,
+      res.ok === false && res.why?.includes(`"${REFUSED_ROOM}"`) && /validateRegionLibrary/.test(res.why ?? '')
+      && /exit_sides/.test(res.why ?? '') && /no boundary side/.test(res.why ?? ''));
+    tc.log(`the door said: ${res.why ?? '(ok)'}`);
+    // ⛓ and nothing was handed to the lab, nothing came back, nothing moved
+    const held = await tc.pollForCondition(() => S() !== null, 'the lab holds a document (it must not)', 2000, 100);
+    tc.reportCondition('the lab was handed nothing (its set arm holds no document)', !held);
+    tc.assertEqual('the door answered no close', 0, results.length);
+    tc.assertEqual('the panel\'s room tiles are byte-for-byte what they were', tilesBefore, json(Array.from(world.tiles)));
+    tc.assertEqual('…its obstacles (the counted Shield gate) are unchanged', libBefore, json(world.obstacleLib));
+    tc.assertEqual('…its item actions (the rock\'s strike) are unchanged', actionsBefore, json(world.actionLib));
+    tc.assertEqual('…in the SAME world object the panel plays', true, panel.world === world);
+    tc.assertEqual('the player stands where it stood', playerBefore, json(panel.state.player_pos));
+    tc.assertEqual('the committed payload in the loaded rules is untouched', json(committed),
+      json(rawRules()?.preset_sidecars?.['1']?.[REFUSED_ROOM]?.playable_payload ?? null));
+  } catch (e) {
+    tc.reportCondition(`the counted-room door row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: REFUSED_ROW_ID,
+  name: 'Maze panel → Maze Lab door: a Seedling room the lab cannot load is refused by name, never silently',
+  description: 'lab-maze-refused-rooms-fix: seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a counted '
+    + 'Progressive Shield gate and a fire rock\'s struck_from; its exits have no boundary side). The door refuses it BY NAME '
+    + 'with the hosted lab\'s own validateRegionLibrary sentence (S4: ok, then the lab silently never held it); the lab is '
+    + 'handed nothing; the panel\'s room, obstacles, actions and player are unchanged and its Verifier still refuses the '
+    + 'count with the engine\'s sentence. The frame is put back, the world reloaded, the database deleted.',
+  testFunction: testMazeLoadedRoomLabDoorCountedRoom,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

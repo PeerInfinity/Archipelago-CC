@@ -22,8 +22,11 @@ import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { reseatThings } from './mazeThings.js';
 import {
-    _lastSavedPayloadOf, correctSavedPayload, openLoadedRoomInLab, roomBaseline,
+    _lastSavedPayloadOf, correctSavedPayload, labLoadRefusal, labRoundTrip, openLoadedRoomInLab, roomBaseline,
 } from './mazeLoadedRoomDoor.js';
+import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
+import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
+import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const rulesOf = (rel) => JSON.parse(readFileSync(PRESETS + rel, 'utf8'));
@@ -122,7 +125,6 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
         'procgen_maze/AP_1/AP_1_rules.json': [],
         'procgen_maze/AP_2/AP_2_rules.json': [],
         'procgen_maze/AP_3/AP_3_rules.json': [],
-        'seedling_atlas_maze/AP_1/AP_1_rules.json': [],
         'cloudberry_maze_mix_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json': [],
         'meta_trial/AP_1/AP_1_rules.json': [],
         'tile_kinds_demo/AP_1/AP_1_rules.json': [],
@@ -149,31 +151,72 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
     });
 
     /**
-     * ⛔ Committed rooms the door REFUSES, pinned by name. All 13 are pinned in the slow file's whole-corpus sweep;
-     * this tier keeps the CHEAP ones. The other six struck_from rooms cost up to ~30 s each to refuse under vitest
-     * (level_16__r1c1, level_63__r0c1 the worst) and are pinned there only.
+     * ⛓⛓ THE 13 ROOMS S4 REFUSED (lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04): their ROUND TRIP is fixed — the
+     * lab's capture, its close and the door's save give the committed payload back byte for byte — but every one is a
+     * Seedling room, whose sideless exits a region library cannot declare, so the door refuses it BY NAME with the
+     * hosted lab's own validator sentence (⚖ lab-14 2026-12-05, refuse-by-name). This tier keeps the cheap eleven;
+     * level_16__r1c1 and level_63__r0c1 (~30 s each) are in the slow file's corpus sweep.
      */
-    const REFUSED = Object.freeze({
-        // the first derivation: a 2× item gate the block-world search (a SET inventory) cannot hold
-        level_53__r2c2: 'Progressive Shield',
-        level_71__r0c6: 'Progressive Shield',
-        level_73__r0c4: 'Progressive Shield',
-        // the lab's own room open, after capture: a strike obstacle names an item the captured room no longer carries
-        level_30__r0c4: 'struck_from',
-        level_62: 'struck_from',
-        level_65__r0c2: 'struck_from',
-        level_92__r1c7: 'struck_from',
+    const FORMERLY_REFUSED = Object.freeze({
+        level_53__r2c2: 'counted', level_71__r0c6: 'counted', level_73__r0c4: 'counted',
+        level_0__r1c6: 'struck_from', level_3__r0c4: 'struck_from', level_15__r1c5: 'struck_from',
+        level_30__r0c4: 'struck_from', level_62: 'struck_from', level_65__r0c2: 'struck_from',
+        level_92__r1c7: 'struck_from', level_101__r0c6: 'struck_from',
     });
-    it('⛔ seedling_playthrough_maze: the refused rooms are refused BY NAME, the door never opens them', () => {
+    it('⛓ seedling_playthrough_maze: the rooms S4 refused round-trip byte-equal, and the door refuses them by the lab\'s sentence', { timeout: 120_000 }, () => {
         const rules = rulesOf('seedling_playthrough_maze/AP_1/AP_1_rules.json');
-        for (const [region, says] of Object.entries(REFUSED)) {
+        for (const region of Object.keys(FORMERLY_REFUSED)) {
+            const payload = rules.preset_sidecars['1'][region].playable_payload;
+            const before = bytes(payload);
+            expect(bytes(labRoundTrip(region, payload)), region).toBe(before);
             const lab = fakeLab();
-            const res = openLoadedRoomInLab(stubPanel(rules, region), { bus: lab.bus, transport: lab.transport });
+            const results = [];
+            const res = openLoadedRoomInLab(stubPanel(rules, region), {
+                bus: lab.bus, transport: lab.transport, onDone: (r) => results.push(r),
+            });
             expect(res.ok, region).toBe(false);
-            expect(res.why).toContain(region);
-            expect(res.why).toContain(says);
+            expect(res.why).toContain(`"${region}"`);
+            expect(res.why).toContain('exit_sides');
+            expect(res.why).toMatch(/no boundary side .*the room is NOT changed/);
             expect(lab.transport.record).toBeNull();
+            expect(results).toEqual([]);
+            expect(bytes(payload)).toBe(before);
         }
+    });
+
+    it('⛔ seedling_atlas_maze: every room is refused by the lab\'s sentence, and none is touched', () => {
+        const rules = rulesOf('seedling_atlas_maze/AP_1/AP_1_rules.json');
+        const rooms = Object.entries(rules.preset_sidecars['1'])
+            .filter(([, e]) => e.substrate === 'maze' && e.playable_payload !== undefined);
+        expect(rooms.length).toBeGreaterThan(0);
+        for (const [region, e] of rooms) {
+            const r = roomBaseline(region, e.playable_payload);
+            expect(r.ok, region).toBe(false);
+            expect(r.why).toMatch(/exit_sides.*no boundary side/s);
+        }
+    });
+});
+
+describe('⛔⛔ the door checks its document with the hosted lab\'s REAL validator (a fake transport never hides a refusal)', () => {
+    const docOf = (rel, region) => {
+        const payload = rulesOf(rel).preset_sidecars['1'][region].playable_payload;
+        return mazeRegionRoundTrip.open({ regionId: region, payload }, { captureDeps: LAB_CAPTURE_DEPS }).session.record;
+    };
+    it('a procgen room\'s document is a valid region library; a Seedling room\'s is refused for its sideless exits', () => {
+        const procgen = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+        const pRegion = Object.keys(procgen.preset_sidecars['1'])[0];
+        expect(validateRegionLibrary(docOf('procgen_maze/AP_1/AP_1_rules.json', pRegion)).errors).toEqual([]);
+        expect(labLoadRefusal(docOf('procgen_maze/AP_1/AP_1_rules.json', pRegion), pRegion)).toBeNull();
+        const seed = docOf('seedling_playthrough_maze/AP_1/AP_1_rules.json', 'level_28__r0c6');
+        expect(validateRegionLibrary(seed).errors.join(' ')).toMatch(/exit_sides\[0\] must be one of N\/E\/S\/W, got null/);
+        expect(labLoadRefusal(seed, 'level_28__r0c6')).toMatch(/"level_28__r0c6".*exit_sides.*no boundary side/s);
+    });
+    it('⛔ a forced-invalid document: the refusal reaches the caller as the validator\'s sentence (no silent ok)', () => {
+        const procgen = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+        const region = Object.keys(procgen.preset_sidecars['1'])[0];
+        const doc = docOf('procgen_maze/AP_1/AP_1_rules.json', region);
+        const broken = { ...doc, entries: [{ ...doc.entries[0], substrate: 'not-a-substrate' }] };
+        expect(labLoadRefusal(broken, region)).toMatch(/is not a library substrate/);
     });
 });
 
@@ -239,6 +282,54 @@ describe('⛓⛓⛓ one edit made in the lab comes back as exactly that edit in 
     });
 });
 
+describe('⛓⛓ the rooms S4 refused: one edit in each class comes back as exactly that edit (the round trip)', () => {
+    const SPM = 'seedling_playthrough_maze/AP_1/AP_1_rules.json';
+    /** The keys whose bytes differ, and the tile indices that changed. */
+    const delta = (saved, original) => ({
+        keys: Object.keys({ ...saved, ...original }).filter((k) => bytes(saved[k]) !== bytes(original[k])),
+        tiles: saved.tiles.map((t, i) => (t !== original.tiles[i] ? i : -1)).filter((i) => i >= 0),
+    });
+    const cellsOf = (payload) => [
+        ...(payload.blocks ?? []), ...(payload.buttons ?? []), ...(payload.traps ?? []),
+    ].map((c) => `${c.x},${c.y}`);
+
+    it.each([
+        // both causes at once: a Dark Shield gate (counted, payload-only save) and a fire rock's struck_from
+        ['level_53__r2c2', 'counted + struck_from'],
+        // a strike pole, the full save
+        ['level_62', 'struck_from'],
+    ])('%s (%s): a wall painted in the lab is the ONE tile that changed', (region) => {
+        const original = rulesOf(SPM).preset_sidecars['1'][region].playable_payload;
+        const before = bytes(original);
+        const { x, y, at } = freeFloorCell(original, cellsOf(original));
+        const saved = labRoundTrip(region, original, paintWall(x, y));
+        expect(delta(saved, original)).toEqual({ keys: ['tiles'], tiles: [at] });
+        expect(Object.keys(saved)).toEqual(Object.keys(original));
+        expect(bytes(original)).toBe(before);
+    });
+
+    /**
+     * ⛔⛔ STALENESS (⚖ design-11): a counted room saved payload-only carries NO derived field, and a world built from it
+     * re-derives in the panel's Verifier, which refuses the count with the engine's own sentence (parity: the panel
+     * editor could not analyse it either). Nothing downstream picks the room up without re-deriving.
+     */
+    it('⛔ level_53__r2c2: an edited counted room keeps no derived field, and the Verifier re-derives and refuses', () => {
+        const region = 'level_53__r2c2';
+        const rules = rulesOf(SPM);
+        const original = rules.preset_sidecars['1'][region].playable_payload;
+        const { x, y } = freeFloorCell(original, cellsOf(original));
+        const saved = labRoundTrip(region, original, paintWall(x, y));
+        for (const k of ['extracted_rules', 'access_rule', 'paths', 'locations', 'compiled', 'route_sets_capped']) {
+            expect(Object.hasOwn(saved, k), `stored payload carries ${k}`).toBe(false);
+        }
+        expect(bytes(saved.exits)).toBe(bytes(original.exits));
+        const panel = panelOn(rules, region);
+        panel.adoptRoomFromLab(panel.world, deserialize(saved));
+        expect(panel._rulesReadout).toBeNull();
+        expect(panel._verifierResult?.error).toMatch(/needs 2× 'Progressive Shield'/);
+    });
+});
+
 describe('⛔ a closed room lands only in the panel\'s current room', () => {
     it('no other room, no rules.json, no stored key', () => {
         const rules = rulesOf('procgen_maze/AP_2/AP_2_rules.json');
@@ -289,21 +380,34 @@ describe('⛔ a closed room lands only in the panel\'s current room', () => {
         expect(panel.world).toBe(otherWorld);
     });
 
-    it('⛓ a shared-world alias opens its CARRIER\'s room', () => {
+    /**
+     * ⛓ Shared-world aliases exist only in the Seedling presets, whose rooms the hosted lab cannot load
+     * (lab-maze-refused-rooms-fix): the alias still resolves to its CARRIER, and the refusal names the carrier's room.
+     * The document's own name and id are pinned on a procgen room (`asPanelDocument`, the in-app door row).
+     */
+    it('⛓ a shared-world alias resolves to its CARRIER\'s room (and is refused by name for it)', () => {
         const rules = rulesOf('seedling_playthrough_maze/AP_1/AP_1_rules.json');
         const sidecars = rules.preset_sidecars['1'];
-        const [alias, a] = Object.entries(sidecars).find(([, e]) => e.shared_world && e.playable_payload === undefined
-            && Object.entries(sidecars).some(([id, c]) => c.shared_world === e.shared_world && c.playable_payload
-                && roomBaseline(id, c.playable_payload).ok));
-        const [carrier, c] = Object.entries(sidecars)
+        const [alias, a] = Object.entries(sidecars).find(([, e]) => e.shared_world && e.playable_payload === undefined);
+        const [carrier] = Object.entries(sidecars)
             .find(([, e]) => e.shared_world === a.shared_world && e.playable_payload !== undefined);
+        expect(carrier).not.toBe(alias);
         const lab = fakeLab();
         const res = openLoadedRoomInLab(stubPanel(rules, alias), { bus: lab.bus, transport: lab.transport });
+        expect(res.ok).toBe(false);
+        expect(res.why).toContain(`"${carrier}"`);
+        expect(lab.transport.record).toBeNull();
+    });
+
+    it('⛓ the document is the PANEL\'s, by name and id (the lab files every close under it in Lab sets)', () => {
+        const rules = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+        const region = Object.keys(rules.preset_sidecars['1'])[0];
+        const lab = fakeLab();
+        const res = openLoadedRoomInLab(stubPanel(rules, region), { bus: lab.bus, transport: lab.transport });
         expect(res.ok, res.why).toBe(true);
-        expect(lab.transport.record.entries[0].entry_id).toBe(carrier);
-        // ⛓ the document is the PANEL's, by name and id (the lab files every close under it in Lab sets)
-        expect(lab.transport.record.name).toBe(`${carrier} (from the Maze Room panel)`);
-        expect(lab.transport.record.library_id).toMatch(new RegExp(`^maze-room-${carrier}-[0-9a-f]{8}$`));
+        expect(lab.transport.record.entries[0].entry_id).toBe(region);
+        expect(lab.transport.record.name).toBe(`${region} (from the Maze Room panel)`);
+        expect(lab.transport.record.library_id).toMatch(new RegExp(`^maze-room-${region}-[0-9a-f]{8}$`));
         res.close();
     });
 });

@@ -33,6 +33,8 @@ import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { serializeMazeLevel } from './procgenMaze.js';
+import { captureExtract, captureSerialize } from './mazeLabCapture.js';
+import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
     LIBRARY_FIELDS, MAZE_CAPTURE_DEPS, MazeSetAdapterError, ROOM_FIELDS, SET_OP_KINDS,
     closeRoomSession, createMazeSetAdapter, createSetSession, deriveAtlasOf, downloadLibrary,
@@ -860,11 +862,38 @@ describe('⛓⛓⛓ a maze ROOM session closes into the library as ONE `replace-
     });
 
     /** ⛓ The two serializers are BOTH real, and this file names them so a reader
-     *  meeting `serializeMazeWorld` here can tell it from its twin. */
-    it('the capture composition IS `serializeMazeWorld` + `extractPathsAndObstacles`', () => {
-        expect(MAZE_CAPTURE_DEPS.serialize).toBe(serializeMazeWorld);
-        expect(MAZE_CAPTURE_DEPS.extract).toBe(extractPathsAndObstacles);
+     *  meeting `serializeMazeWorld` here can tell it from its twin.
+     *  ⛓ lab-maze-refused-rooms-fix (⚖ lab-14 / js-32, 2026-12-04, option A): the composition is the LAB's
+     *  (`mazeLabCapture.js`) — `serializeMazeWorld` + `extractPathsAndObstacles` on every room they accept, BYTE-EQUAL
+     *  (a fixed sample here; the whole committed corpus in `mazeLoadedRoomDoor.slow.test.js`, the full proof), and on a
+     *  room they refuse, the action rows a strike obstacle names / a names-only extraction. */
+    it('the capture composition is the lab\'s, and gives `serializeMazeWorld` + `extractPathsAndObstacles`\'s bytes', () => {
+        expect(MAZE_CAPTURE_DEPS.serialize).toBe(captureSerialize);
+        expect(MAZE_CAPTURE_DEPS.extract).toBe(captureExtract);
         expect(MAZE_CAPTURE_DEPS.serialize).not.toBe(serializeMazeLevel);
         expect(MAZE_CAPTURE_DEPS.substrate).toBe('maze');
+        const sample = [
+            ['procgen_maze/AP_1/AP_1_rules.json', null],
+            ['tile_kinds_demo/AP_1/AP_1_rules.json', 'WhiteCastle'],
+            ['seedling_playthrough_maze/AP_1/AP_1_rules.json', 'level_62'],
+        ];
+        for (const [rel, pick] of sample) {
+            const sidecars = JSON.parse(readFileSync(fileURLToPath(new URL(`../../presets/${rel}`, import.meta.url)), 'utf8'))
+                .preset_sidecars['1'];
+            const region = pick ?? Object.keys(sidecars).find((r) => sidecars[r].substrate === 'maze');
+            const world = deserializeMazeWorldWithKinds(sidecars[region].playable_payload);
+            const today = extractPathsAndObstacles(world, { regionId: region });
+            expect(canonicalJson(MAZE_CAPTURE_DEPS.extract(world, { regionId: region })), region).toBe(canonicalJson(today));
+            const lab = MAZE_CAPTURE_DEPS.serialize(world, today);
+            const was = serializeMazeWorld(world, today);
+            if (region === 'level_62') {
+                // ⛓ the action_lib case: today's bytes, plus the document's whole action_lib (its pole's struck_from)
+                const { action_lib: actions, ...rest } = lab;
+                expect(JSON.stringify(rest)).toBe(JSON.stringify(was));
+                expect(JSON.stringify(actions)).toBe(JSON.stringify(sidecars[region].playable_payload.action_lib));
+            } else {
+                expect(JSON.stringify(lab), region).toBe(JSON.stringify(was));
+            }
+        }
     });
 });
