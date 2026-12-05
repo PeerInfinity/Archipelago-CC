@@ -488,10 +488,20 @@ export class SeedlingRegionBinding {
         this.startSet = null;
         this.arrivedByStartHop = false;
         this.restarts = 0;
+        /**
+         * ⛓ seedling-checkpoint-resume — the current region was entered by a CHECKPOINT's resume: its arrival is the
+         * checkpoint's constructor `{level, x, y}` (the spot the recorded arrival booted at), not a door's spawn and not
+         * the start hop's. Set by the load that carries it (`onLoadRegion`'s `arrival`), cleared by any other load.
+         */
+        this.arrivalOverride = null;
     }
 
-    /** Where the current region's arrival lands: a start hop's is `seedlingStartSpawn`, any other the door's. */
+    /**
+     * Where the current region's arrival lands: a checkpoint resume's is its constructor, a start hop's is
+     * `seedlingStartSpawn`, any other the door's.
+     */
     _arrivalSpawn() {
+        if (this.arrivalOverride) return { ...this.arrivalOverride };
         return this.arrivedByStartHop
             ? seedlingStartSpawn({ world: this.world, returnSpawns: this.returnSpawns, set: this.startSet, partition: this.partition })
             : resolveArrivalSpawn(this.world, this.arrivedFrom, this.returnSpawns);
@@ -595,6 +605,7 @@ export class SeedlingRegionBinding {
         this.region = link.to;
         this.world = this.subRegions.worlds.get(link.to) ?? this.world;
         this.arrivedByStartHop = false;
+        this.arrivalOverride = null;
         this.arrivedFrom = { exit_id: link.name, source_region: link.from };
         this.pendingLogical.push({ region: link.to, at: this._now() });
         this.warnedLinks.clear();
@@ -656,7 +667,7 @@ export class SeedlingRegionBinding {
     }
 
     /** procgen loaded a region into this substrate. */
-    onLoadRegion({ region_id: regionId, world, arrivedFrom, startHop = false, restart = false } = {}) {
+    onLoadRegion({ region_id: regionId, world, arrivedFrom, startHop = false, restart = false, arrival = null } = {}) {
         /**
          * ⛓ LOGICAL LINKS — the load a logical move caused is NOT an arrival: the player is already
          * standing where they are, and the binding moved itself when it published the move. Swallowed
@@ -669,6 +680,7 @@ export class SeedlingRegionBinding {
             this.region = regionId;
             this.world = world ?? this.world;
             this.arrivedByStartHop = false;
+            this.arrivalOverride = null;
             return [{ type: 'info', message: `[region atlas] "${regionId}" entered by a logical link — no teleport` }];
         }
         this.pendingLogical = [];
@@ -684,6 +696,10 @@ export class SeedlingRegionBinding {
          * new game. Any other load arrives through the door it came from.
          */
         this.arrivedByStartHop = !!startHop;
+        // ⛓ seedling-checkpoint-resume — only the glue's resume passes `arrival` (a checkpoint's constructor); every
+        // other load leaves it null, so the door's / the start hop's spawn answers as before.
+        this.arrivalOverride = arrival && [arrival.level, arrival.x, arrival.y].every(Number.isInteger)
+            ? { level: arrival.level, x: arrival.x, y: arrival.y, source: 'checkpoint' } : null;
         if (startHop) {
             this.startRegion = this.region;
             this.startWorld = this.world;
@@ -701,6 +717,9 @@ export class SeedlingRegionBinding {
         if (restart) {
             effects.push({ type: 'info', message: `[region atlas] Restart: back to the start region "${this.region}" — `
                 + `level ${spawn.level} (${spawn.x}, ${spawn.y}), ${{ set: 'the delivered set\'s start', boot: 'the game\'s own boot position' }[spawn.source] ?? 'its arrival spawn'}` });
+        } else if (this.arrivalOverride) {
+            effects.push({ type: 'info', message: `[region atlas] checkpoint resume: into "${this.region}" at its recorded arrival — `
+                + `level ${spawn.level} (${spawn.x}, ${spawn.y})` });
         } else if (!startHop && this.arrivedFrom?.exit_id && !spawn.matchedArrivedFrom) {
             // Not a defect, and deliberately not loud: it is what the
             // synthesized Menu -> start-region hop looks like (its exit is
