@@ -1,0 +1,35 @@
+diff --git a/frontend/modules/seedlingDemo/solverBot.js b/frontend/modules/seedlingDemo/solverBot.js
+index b96d8f96b1..cf6e54f64d 100644
+--- a/frontend/modules/seedlingDemo/solverBot.js
++++ b/frontend/modules/seedlingDemo/solverBot.js
+@@ -15885,6 +15885,8 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
+         try {
+             // ⛓ hammer-phase OPP: with `strikeFor` (the press kill under `OPPORTUNISTIC_STRIKE`) the walk strikes as the drive does
+             const armed = strikeFor !== null ? strikeFor() : null;
++            globalThis.__PW_ARMED = armed; // SCRATCH-MEASURE (reverted)
++            globalThis.__PW_CF = { touched: 0, diff: 0 }; // SCRATCH
+             // ⛓ hammer-phase STRIKECACHE (`STRIKE_PREVIEW_LEAN`, OFF ⇒ the two calls as before): a truncated walk is read
+             // as `truncated` only, so the preview defers what only an arrived walk's reader reads
+             const lean = STRIKE_PREVIEW_LEAN.enabled ? { lean: true } : null;
+diff --git a/frontend/modules/seedlingDemo/strikePolicy.js b/frontend/modules/seedlingDemo/strikePolicy.js
+index a0418f2922..c882f6c0f0 100644
+--- a/frontend/modules/seedlingDemo/strikePolicy.js
++++ b/frontend/modules/seedlingDemo/strikePolicy.js
+@@ -1339,6 +1339,9 @@ export function createStrikePolicy({
+                 });
+                 return { held: walkHeld, decision: STRIKE_NONE };
+             }
++            // SCRATCH-MEASURE (reverted): the counterfactual allowDash=true forecast in a dashless walk
++            const __cf = (globalThis.__PW_CF && slash && !allowDash) ? slashPressForecast(slash, { tick, ticksAhead: 1, direction: state.direction ?? 0, vx: state.vx ?? 0, vy: state.vy ?? 0 }) : null;
++            if (__cf) globalThis.__PW_CF.touched += 1;
+             const forecast = (slash && allowDash)
+                 ? slashPressForecast(slash, {
+                     tick, ticksAhead: 1, direction: state.direction ?? 0,
+@@ -1422,6 +1425,7 @@ export function createStrikePolicy({
+             // (harvest merge: a geometry policy — SPEAR_ARM's thrust — has no dash arm, so it never asks)
+             const anyVerb = forecast || ownWouldDash || geometry ? null : pressDashesByRunSlash(slash, state, tick, chosen);
+             const wouldDash = ownWouldDash || anyVerb !== null;
++            if (__cf && (__cf.outcome === 'gated' || __cf.outcome === 'swallowed' || (__cf.scale ?? SLASH_SCALE_NORMAL) !== SLASH_SCALE_NORMAL || (chosen.length > 0 && (__cf.outcome === 'dash') !== wouldDash))) globalThis.__PW_CF.diff += 1; // SCRATCH
+             if (chosen.length > 0 && wouldDash) {
+                 trace.push({
+                     tick,

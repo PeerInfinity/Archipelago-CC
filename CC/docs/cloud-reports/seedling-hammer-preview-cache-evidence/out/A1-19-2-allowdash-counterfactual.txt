@@ -1,0 +1,2 @@
+# probe4.mjs on A1 19:2, SEEDLING_HAMMER_RUNG_STALL_SHARE=1, with scratch-measure.patch applied (since reverted)
+A1.requests-19.jsonl.gz 19:2 {"answer":"313c073d8b95","work":1968,"ms":123470,"trace":"4cbcea83d06a"} {"walks":3308,"armed":3274,"samples":602462,"strictHit":17,"strictSamples":6787,"strictMismatch":0,"looseHit":1654,"looseSamples":301231,"looseMismatch":0,"dashTrue":1637,"dashFalse":1637} {"states":675102,"asked":522,"tripped":0} {"dashless":1637,"touched":1635,"diff":1583,"touchedSamples":285913,"cleanSamples":8531}

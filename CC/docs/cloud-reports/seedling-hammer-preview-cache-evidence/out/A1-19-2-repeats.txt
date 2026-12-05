@@ -1,0 +1,1 @@
+{"answer":"313c073d8b95","work":1968,"ms":113298,"trace":"4cbcea83d06a"} {"walks":3308,"armed":3274,"repeatKey":1654,"repeatMismatch":0,"samples":602462,"repeatSamples":301231,"digestMs":1492.0866970000159,"sameObjRepeat":0,"distinct":1654} {"states":675102,"asked":522,"tripped":0}

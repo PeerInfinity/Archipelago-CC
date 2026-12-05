@@ -1,0 +1,2 @@
+# replay1.mjs on A1 19:2, SEEDLING_HAMMER_RUNG_STALL_SHARE=1, node --cpu-prof (one process, no other load)
+{"answer":"313c073d8b95","work":1968,"trace":"4cbcea83d06a","ms":129184,"rssMB":471}
