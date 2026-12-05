@@ -3069,7 +3069,7 @@
             "id": "seedling-wasm-runtime-checkpoints-js-only",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "seedling-checkpoints-panel (S3). seedling_generated_room on wasm (not the atlas: an atlas wasm panel before the lab door-set rows makes them STUCK): the Checkpoints section is shown, reads 'JS runtime only' (buttons off, no recorder), and Resume is refused by that name. The wasm page is loaded but never started. Batch seedling-wasm."
+            "_comment": "seedling-checkpoints-panel (S3). seedling_generated_room on wasm, registered right after bot-names-refusal (registered last, it ran just before the lab door-set rows and made plays-held-rooms STUCK): the Checkpoints section is shown, reads 'JS runtime only' (buttons off, no recorder), and Resume is refused by that name. The wasm page is loaded but never started. Batch seedling-wasm."
         },
         {
             "id": "seedling-wasm-runtime-p4h-candidate-smoke",
