@@ -43,6 +43,15 @@ import { openRoomEditor } from '../procgenPipeline/regionEditors.js';
 // ⛓ RE2 — the JS runtime's save, one localStorage key per room (the mount key).
 import { createJsSaveController, JS_SAVE_DEFAULT, JS_SAVE_SETTING_KEY } from './seedlingJsSave.js';
 import { createWasmSaveController } from './seedlingWasmSave.js';
+// ⛓ seedling-checkpoints-panel (S3) — the Checkpoints section, its recorder and its store (none loads the JS model).
+import { CHECKPOINTS_DEFAULT, CHECKPOINTS_SETTING_KEY, createCheckpointStore, packCheckpointSet, unpackCheckpointSet } from './seedlingCheckpointStore.js';
+import { createCheckpointRecorder } from './seedlingCheckpointRecorder.js';
+import { buildCheckpointsSection } from './seedlingCheckpointsSection.js';
+import { jsRuntimeOf, resumeSeedlingCheckpoint } from './seedlingCheckpointResume.js';
+import { getGameStateSingleton } from '../gameState/singleton.js';
+import { peekSphereStateSingleton } from '../sphereState/singleton.js';
+import { getBuildInfo } from '../../app/buildInfo.js';
+import { reportStorageWriteFailure } from '../../app/core/storageQuota.js';
 // ⛓ USE THE SAVE / CLEAR for the Flash (Ruffle) save `…/shrumsave` (slice ruffle-save-toggle-clear).
 import {
   clearRuffleSave, endRuffleSaveRun, prepareRuffleSave, ruffleSaveKey, RUFFLE_SAVE_DEFAULT, RUFFLE_SAVE_SETTING_KEY,
@@ -135,8 +144,13 @@ const JS_RUNTIME_CONFIG = 'seedling.json';
  * bottom under the game and its progress line, and the localStorage key that keeps which are open, per viewer
  * (declared in `moduleInfo.storage`). All start closed.
  */
-export const PANEL_SECTIONS = Object.freeze(['solver', 'settings', 'tools']);
-const SECTION_TITLES = Object.freeze({ solver: 'Solver', settings: 'Settings', tools: 'Tools' });
+export const PANEL_SECTIONS = Object.freeze(['solver', 'checkpoints', 'settings', 'tools']);
+const SECTION_TITLES = Object.freeze({ solver: 'Solver', checkpoints: 'Checkpoints', settings: 'Settings', tools: 'Tools' });
+/**
+ * ⛓ seedling-checkpoints-panel (S3) — how long the Resume button waits for the stopped walk to be over (the bot's
+ * `stop` + `reset`, the page's `reset`) before it gives the resume its chance (S2 then refuses a walk still in flight).
+ */
+const CHECKPOINT_STOP_SETTLE_MS = 5000;
 export const SECTIONS_STORAGE_KEY = 'flashPanel_sections';
 /**
  * ⛓ PANEL LAYOUT — the Settings section's controls, in order. Each writes the SAME setting the Settings panel writes
@@ -337,6 +351,8 @@ export class FlashPanelUI {
       if (data?.key === '*' || data?.key?.startsWith?.(SETTING_KEY_PREFIX)) this._syncSettingsControls();
       // ⛓ USE THE SAVE — the switch applies at once (on: written from now on; off: nothing more is written)
       if (data?.key === '*' || data?.key === JS_SAVE_SETTING_KEY) this._onJsSaveSettingChanged();
+      // ⛓ seedling-checkpoints-panel (S3) — Record checkpoints: read at each arrival, cached here
+      if (data?.key === '*' || data?.key === CHECKPOINTS_SETTING_KEY) void this._readCheckpointsSetting().then(() => this._renderCheckpoints());
       // ⛓ USE THE SAVE (Flash) — acts at the game's next load; a running game is told so
       if (data?.key === RUFFLE_SAVE_SETTING_KEY) this._onRuffleSaveSettingChanged(data.value);
       if (data?.key === SOLVER_WALK_SETTING_KEY || data?.key === '*') {
@@ -1074,6 +1090,7 @@ export class FlashPanelUI {
   _teardownForReinit() {
     this._initEpoch = (this._initEpoch ?? 0) + 1;
     this._unbindJsSave();
+    this._unbindCheckpoints();
     this._disposeWasmSave();
     this._initRuntime = undefined;
     this._apLoadKey = undefined;
@@ -1148,6 +1165,7 @@ export class FlashPanelUI {
         <div class="flash-panel-swf" style="position: relative; transform-origin: 0 0;"></div>
       </div>
       ${section('solver', '')}
+      ${section('checkpoints', '')}
       ${section('settings', '<div class="flash-panel-settings" style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px; font-size: 12px;"></div>')}
       ${section('tools', `
         <div class="flash-panel-controls" style="margin-top: 6px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px;">
@@ -1258,6 +1276,15 @@ export class FlashPanelUI {
       .addEventListener('click', () => this._locationTeleport());
 
     this._buildSettingsControls();
+    // ⛓ seedling-checkpoints-panel (S3) — the Checkpoints section (Seedling only; `_renderGameScope` shows it)
+    this._ckptSection = buildCheckpointsSection(document, {
+      onResume: (k, play) => { void this.resumeCheckpoint(k, { play }); },
+      onExport: () => this._downloadCheckpoints(),
+      onImport: (text) => { this.importCheckpoints(text); },
+      onClear: () => { this.clearCheckpoints(); },
+    });
+    this.sections.checkpoints.append(this._ckptSection.element);
+    this._renderCheckpoints();
     this._restoreSections();
     for (const id of PANEL_SECTIONS) {
       this.sections[id].addEventListener('toggle', () => this._onSectionToggle(id));
@@ -1772,6 +1799,8 @@ export class FlashPanelUI {
     const transport = this.isInitialized && this._initRuntime !== undefined ? this.transport : null;
     if (this._solveProgressLine) this._solveProgressLine.element.style.display = seedling ? 'flex' : 'none';
     if (this.sections?.solver) this.sections.solver.style.display = seedling ? '' : 'none';
+    if (this.sections?.checkpoints) this.sections.checkpoints.style.display = seedling ? '' : 'none';
+    this._renderCheckpoints();
     if (this.restartButton) this.restartButton.style.display = seedling && getSeedlingRegionGlue() ? '' : 'none';
     // ⛓ USE THE SAVE — the JS runtime SELECTED: the setting says js (a Seedling game, or none resolved yet), or it runs
     const runtimeSetting = this._settingsControls.find((c) => c.prop === 'runtime')?.input?.value ?? null;
@@ -2307,6 +2336,8 @@ export class FlashPanelUI {
       });
       // ⛓ RE2 — the rooms are mounted (a mount clears the JS save) and the player is at the start: this room's save.
       if (this.adapter === adapter && this.transport === 'js' && this._apLoadResult?.ok) await this._bindJsSave(adapter, glue);
+      // ⛓ seedling-checkpoints-panel (S3) — and the room's checkpoint recorder (JS only; never applies anything)
+      if (this.adapter === adapter && this.transport === 'js' && this._apLoadResult?.ok) await this._bindCheckpoints(adapter, glue);
     } catch (err) {
       this._panelLog(`ap placement: ${err.message}`, 'error');
       this._apLoadRefusal = `the load threw: ${err.message}`;
@@ -2367,6 +2398,172 @@ export class FlashPanelUI {
   /** Are rules loaded at all (else there is no room whose save the Clear button could name)? */
   _rulesLoaded() {
     return !!rulesOfRawPayload(getLastRawJsonData?.());
+  }
+
+  // ── ⛓⛓ seedling-checkpoints-panel (S3 of the Seedling checkpoints plan) — THE CHECKPOINTS ─────────────────────────
+  // The recorder (`seedlingCheckpointRecorder.js`) is bound at each AP load of the JS runtime, for the room `_apLoadKey`;
+  // the store keeps the room's set (`seedlingCheckpoints_<hash>`); the section shows it. Nothing here applies a
+  // checkpoint by itself: only `resumeCheckpoint` (the Resume button) resumes one, through S2's
+  // `resumeSeedlingCheckpoint`.
+
+  async _readCheckpointsSetting() {
+    try { this._ckptRecordOn = (await settingsManager.getSetting(CHECKPOINTS_SETTING_KEY, CHECKPOINTS_DEFAULT)) === true; } catch { this._ckptRecordOn = CHECKPOINTS_DEFAULT; }
+    return this._ckptRecordOn;
+  }
+
+  /** `levelRun.digestOfText(canonicalDigestText(…))`, loaded by a document URL (⛔ never a static import: the bundle). */
+  async _checkpointDigest(identity) {
+    this._levelRunModule ??= import(/* @vite-ignore */ new URL('modules/seedlingDemo/levelRun.js', document.baseURI).href);
+    const { canonicalDigestText, digestOfText } = await this._levelRunModule;
+    return digestOfText(canonicalDigestText(identity));
+  }
+
+  async _playbackBot() {
+    try { return (await import('../playbackBot/index.js')).getActivePanel?.() ?? null; } catch { return null; }
+  }
+
+  async _bindCheckpoints(adapter, glue) {
+    this._unbindCheckpoints();
+    const runtime = jsRuntimeOf({ adapter });
+    const mountKey = this._apLoadKey;
+    if (!runtime?.exportCheckpoint || !glue || typeof mountKey !== 'string') return;
+    await this._readCheckpointsSetting();
+    const botModule = await import('../playbackBot/index.js').catch(() => null);
+    if (this.adapter !== adapter || this._apLoadKey !== mountKey) return;
+    const store = createCheckpointStore({ mountKey, report: reportStorageWriteFailure, log: (m, c) => this._panelLog(m, c) });
+    this._ckptRecorder = createCheckpointRecorder({
+      runtime, glue, mountKey, store,
+      getSnapshot: () => stateManager.getLatestStateSnapshot?.() ?? null,
+      readRegion: () => { try { return getGameStateSingleton()?.getCurrentRegion?.() ?? null; } catch { return null; } },
+      getBot: () => botModule?.getActivePanel?.() ?? null,
+      digestOf: (identity) => this._checkpointDigest(identity),
+      enabled: () => this._ckptRecordOn !== false,
+      facts: {
+        sphere: () => { const s = peekSphereStateSingleton()?.getCurrentSphere?.(); return s ? { integerSphere: s.integerSphere ?? null, fractionalSphere: s.fractionalSphere ?? null } : null; },
+        totalChecks: () => { const l = stateManager.getStaticData?.()?.locations; return l instanceof Map ? l.size : (l ? Object.keys(l).length : null); },
+        build: () => getBuildInfo().commit ?? 'unbundled',
+      },
+      onChange: () => this._renderCheckpoints(),
+      log: (m, c) => this._panelLog(m, c),
+    });
+    this._renderCheckpoints();
+  }
+
+  _unbindCheckpoints() {
+    this._ckptRecorder?.dispose();
+    this._ckptRecorder = null;
+    this._renderCheckpoints();
+  }
+
+  /** The recorder bound to the room playing (null on wasm, or before the AP load) — read by the in-app rows. */
+  get checkpointRecorder() { return this._ckptRecorder ?? null; }
+
+  _checkpointsSupport() {
+    if (this.transport !== 'js') return { supported: false, why: 'JS runtime only — checkpoints are recorded and resumed on the JS runtime (wasm later)' };
+    if (!this._ckptRecorder) return { supported: false, why: 'the game has not loaded its rooms yet (no AP load): nothing is recorded' };
+    return { supported: true };
+  }
+
+  _renderCheckpoints(message) {
+    if (!this._ckptSection) return;
+    const s = this._checkpointsSupport();
+    this._ckptSection.render({ ...s, state: this._ckptRecorder?.state() ?? null, busy: this._ckptBusy === true, message });
+  }
+
+  /**
+   * ⛓ RESUME #k — stop AND reset the walk first (the bot's `stop` only pauses: the page stays `walking`, which S2
+   * refuses as in flight), then S2's `resumeSeedlingCheckpoint`, then (ticked) the Playback Bot's Play, only after
+   * `ok: true`. A refusal is shown by its reason and changes nothing more. Returns S2's result (or a refusal).
+   */
+  async resumeCheckpoint(k, { play = true } = {}) {
+    const refuse = (reason, step = 'panel') => {
+      this._renderCheckpoints(`Resume refused: ${reason}`);
+      if (this.rootElement) this.rootElement.dataset.checkpointResume = 'refused';
+      return { ok: false, reason, step };
+    };
+    const s = this._checkpointsSupport();
+    if (!s.supported) return refuse(s.why);
+    if (this._ckptBusy) return refuse('a resume is already running');
+    const rec = this._ckptRecorder;
+    const entry = rec.entries[k - 1];
+    if (!entry) return refuse(`there is no checkpoint #${k}`);
+    this._ckptBusy = true;
+    this.rootElement.dataset.checkpointResume = 'running';
+    this._renderCheckpoints(`Resuming #${k}…`);
+    let result;
+    try {
+      const bot = await this._playbackBot();
+      const runtime = jsRuntimeOf(this);
+      const glue = getSeedlingRegionGlue();
+      try { bot?.stop?.(); } catch { /* the resume names a walk left in flight */ }
+      try { bot?.reset?.(); } catch { /* idem */ }
+      try { runtime?.playback?.reset?.(); } catch { /* idem */ }
+      const t0 = Date.now();
+      while (Date.now() - t0 < CHECKPOINT_STOP_SETTLE_MS
+        && (glue?.isBotWalking?.() === true || ['walking', 'waiting'].includes(runtime?.playback?.state))) {
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      rec.beginResume();
+      try { result = await resumeSeedlingCheckpoint(this, entry.record); } catch (err) { result = { ok: false, reason: `the resume threw: ${err.message}`, step: 'threw' }; }
+      if (!result.ok) {
+        rec.abortResume();
+        this._ckptBusy = false;
+        return refuse(result.reason, result.step);
+      }
+      rec.markResumed(k, result);
+      this.rootElement.dataset.checkpointResume = 'resumed';
+      this._ckptBusy = false;
+      this._renderCheckpoints(`Resumed #${k}${play ? ' — Play pressed in the Playback Bot' : ''}`);
+      if (play && bot?.play) await bot.play();
+      return result;
+    } finally {
+      this._ckptBusy = false;
+      this._renderCheckpoints();
+    }
+  }
+
+  /** The room's set as the export file's JSON text, or null (nothing loaded). */
+  exportCheckpoints() {
+    const rec = this._ckptRecorder;
+    if (!rec || typeof this._apLoadKey !== 'string') return null;
+    return JSON.stringify(packCheckpointSet(rec.entries, this._apLoadKey), null, 1);
+  }
+
+  _downloadCheckpoints() {
+    const text = this.exportCheckpoints();
+    if (!text) { this._renderCheckpoints('Export: nothing to export'); return; }
+    const blob = new Blob([text], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `seedling-checkpoints-${this._ckptRecorder.entries.length}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    this._renderCheckpoints(`Exported ${this._ckptRecorder.entries.length} checkpoint(s)`);
+  }
+
+  /** Replace the room's set with the file's, every record validated first; a refusal names why and changes nothing. */
+  importCheckpoints(text) {
+    const rec = this._ckptRecorder;
+    if (!rec) {
+      const why = this._checkpointsSupport().why;
+      this._renderCheckpoints(`Import refused: ${why}`);
+      return { ok: false, reason: why };
+    }
+    const r = unpackCheckpointSet(text, this._apLoadKey);
+    if (!r.ok) { this._renderCheckpoints(`Import refused: ${r.reason}`); return r; }
+    rec.replaceAll(r.entries);
+    this._renderCheckpoints(`Imported ${r.entries.length} checkpoint(s)`);
+    return { ok: true, count: r.entries.length };
+  }
+
+  /** Clear this room's checkpoints (the key and nothing else; the RE2 save is not touched). */
+  clearCheckpoints() {
+    const rec = this._ckptRecorder;
+    if (!rec) return { removed: false, reason: this._checkpointsSupport().why };
+    const r = rec.clear();
+    this._renderCheckpoints(r.removed ? 'Cleared this room\'s checkpoints' : 'This room had no checkpoints to clear');
+    return r;
   }
 
   /** The live binding (null when the save is off or nothing is loaded) — read by the in-app rows. */
@@ -3481,6 +3678,7 @@ export class FlashPanelUI {
     this._cancelPlayIt();
     this._initEpoch = (this._initEpoch ?? 0) + 1;
     this._unbindJsSave();
+    this._unbindCheckpoints();
     this._disposeWasmSave();
     if (this._jsSavePageHide) { window.removeEventListener('pagehide', this._jsSavePageHide); this._jsSavePageHide = null; }
     if (this._ruffleSavePageHide) { window.removeEventListener('pagehide', this._ruffleSavePageHide); this._ruffleSavePageHide = null; }

@@ -1682,9 +1682,11 @@ export async function seedlingPanelLayoutSections(tc) {
         if (!ctx) return tc.getOverallResult();
         const { panel } = ctx;
         const root = panel.rootElement;
-        // the order, top to bottom: the title + status, the game, the progress line, Solver, Settings, Tools
+        // the order, top to bottom: the title + status, the game, the progress line, Solver, Checkpoints, Settings, Tools
+        // (⛓ seedling-checkpoints-panel: the Checkpoints section between Solver and Settings)
         const order = [root.querySelector('.flash-panel-header'), root.querySelector('.flash-panel-stage'),
-            root.querySelector('.flash-panel-solve-progress-line'), ...['solver', 'settings', 'tools'].map((id) => panel.sections[id])];
+            root.querySelector('.flash-panel-solve-progress-line'),
+            ...['solver', 'checkpoints', 'settings', 'tools'].map((id) => panel.sections[id])];
         tc.assertEqual('every part is there', true, order.every(Boolean));
         tc.assertEqual('they are the root\'s children in the order asked for', true,
             order.every((el, i) => el.parentNode === root && (i === 0 || (order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))));
@@ -1696,14 +1698,16 @@ export async function seedlingPanelLayoutSections(tc) {
             && panel.sections.tools.contains(root.querySelector('.flash-panel-wirecheck')) && panel.sections.tools.contains(panel.teleportRow)
             && panel.sections.tools.contains(panel.apFoundElement));
         tc.assertEqual('the "Solve Progress" off/auto/always button is gone', null, root.querySelector('.flash-panel-solve-progress-toggle'));
-        tc.assertEqual('a Seedling game shows the progress line and the Solver section', 'flex/',
-            `${panel._solveProgressLine.element.style.display}/${panel.sections.solver.style.display}`);
+        tc.assertEqual('a Seedling game shows the progress line, the Solver section and the Checkpoints section', 'flex//',
+            `${panel._solveProgressLine.element.style.display}/${panel.sections.solver.style.display}/${panel.sections.checkpoints.style.display}`);
 
         // collapse: the section's state is the view's mode, and it is SAVED per viewer
         panel.setSectionOpen('solver', true);
+        panel.setSectionOpen('checkpoints', false);
         panel.setSectionOpen('settings', false);
         panel.setSectionOpen('tools', true);
-        tc.assertEqual('saved: {solver open, settings closed, tools open}', JSON.stringify({ solver: true, settings: false, tools: true }),
+        tc.assertEqual('saved: {solver open, checkpoints closed, settings closed, tools open}',
+            JSON.stringify({ solver: true, checkpoints: false, settings: false, tools: true }),
             JSON.stringify(savedSections()));
         tc.assertEqual('an open Solver section shows the view (mode always)', 'true/always',
             `${panel._solveProgressView.isOpen}/${panel._solveProgressView.mode}`);
@@ -1715,10 +1719,12 @@ export async function seedlingPanelLayoutSections(tc) {
         panel.setSectionOpen('solver', false);
         tc.assertEqual('a closed Solver section hides the view and keeps it listening (mode listen)', 'false/listen/true',
             `${panel._solveProgressView.isOpen}/${panel._solveProgressView.mode}/${panel._solveProgressView.isListening}`);
-        // the saved state is what a panel (re)built for this viewer opens with
+        // the saved state is what a panel (re)built for this viewer opens with — ⛓ seedling-checkpoints-panel: a state
+        // saved BEFORE the Checkpoints section existed (no `checkpoints` entry) restores, with Checkpoints closed
         localStorage.setItem(SECTIONS_STORAGE_KEY, JSON.stringify({ solver: true, settings: false, tools: false }));
         panel._restoreSections();
-        tc.assertEqual('a restore reads the saved state', JSON.stringify({ solver: true, settings: false, tools: false }),
+        tc.assertEqual('a restore reads the saved state (an old state without "checkpoints": that section closed)',
+            JSON.stringify({ solver: true, checkpoints: false, settings: false, tools: false }),
             JSON.stringify(panel.sectionState()));
         tc.assertEqual('the restored Solver section is the view\'s state', true, panel._solveProgressView.isOpen);
     } finally {
@@ -1732,7 +1738,7 @@ registerTest({
     id: 'seedling-panel-layout-sections',
     name: 'Seedling panel layout: the sections, in order, collapsible, saved per viewer',
     description: 'On the JS runtime, seedling_atlas: the panel is the title + status, the game, the solver\'s progress line, '
-        + 'then the Solver, Settings and Tools sections, in that order; the view is in Solver, the log, buttons, teleport rows '
+        + 'then the Solver, Checkpoints, Settings and Tools sections, in that order; the view is in Solver, the log, buttons, teleport rows '
         + 'and AP readout in Tools; the old Solve Progress button is gone; opening/closing a section (by call or a click on '
         + 'its title) is saved in localStorage and read back; the Solver section\'s state is the view\'s (always / listen).',
     testFunction: seedlingPanelLayoutSections,
@@ -1822,7 +1828,7 @@ export async function seedlingPanelLayoutNarrow(tc) {
         const root = panel.rootElement;
         rootCss = root.style.cssText;
         // a phone: the panel alone, 360 px wide, every section open (the widest the panel gets)
-        for (const id of ['solver', 'settings', 'tools']) panel.setSectionOpen(id, true);
+        for (const id of ['solver', 'checkpoints', 'settings', 'tools']) panel.setSectionOpen(id, true);
         root.style.position = 'fixed';
         root.style.left = '0';
         root.style.top = '0';
