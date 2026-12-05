@@ -8419,6 +8419,32 @@ export function withDashKeepPartial(enabled, fn) {
 }
 
 /**
+ * ⛓ SEEDLING HAMMER-PHASE L12-DASH (`seedling-hammer-l12-dash`; ⚖ the user 2026-12-05: *"Investigate why the solver
+ * gives up on finding dash opportunities in L12."*) — **THE DASH-ONLY WINDOW REFILLS ON EVERY ACCEPTED DASH WINDOW.**
+ * OFF by default.
+ *  - OFF (today): the full pass's dash-only window (`DASH_ONLY_WINDOW`, `jsRuntimeSolver.passShouldStop`) trips at the
+ *    pass's 86th `sword-dash` ask, however many windows the scan was still accepting. A corridor longer than ~85/4
+ *    rejected start ticks (four prefixes a tick) keeps only the windows found before the cut (`DASH_KEEP_PARTIAL`).
+ *  - ON: when the window cut a full pass's scan, `jsRuntimeSolver.dashRefillPass` asks that pass ONCE MORE after the
+ *    passes, its window counting the `sword-dash` asks SINCE THE SCAN'S LAST ACCEPTED WINDOW (`dashWindowAcceptCount`),
+ *    to the attempt's budget; its plan replaces the one in hand only when `betterAnswer` prefers it. A scan that keeps
+ *    certifying windows keeps scanning; one that goes a whole window without a certificate stops as OFF's did.
+ * The counter is read only by that pass's window (worker thread: `solveAnytime` → `passShouldStop`); incrementing it
+ * decides nothing. Under the whole-pass window (`DASH_ONLY_WINDOW` OFF) the switch does nothing.
+ */
+export const DASH_WINDOW_REFILL = { enabled: globalThis.process?.env?.SEEDLING_DASH_WINDOW_REFILL === '1' };
+export const DASH_WINDOW_REFILL_DEFAULT = false;
+
+/** Run `fn` with `DASH_WINDOW_REFILL` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashWindowRefill(enabled, fn) {
+    return withSwitch(DASH_WINDOW_REFILL, enabled, fn);
+}
+
+/** How many dash windows `planSwordDash` has accepted in this module instance (monotone; `DASH_WINDOW_REFILL` reads it). */
+let dashWindowAccepts = 0;
+export const dashWindowAcceptCount = () => dashWindowAccepts;
+
+/**
  * ⛓ SEEDLING HAMMER-PHASE DASH (`seedling-hammer-dash-window`; ⚖ the user queued it 2026-10-30, planner
  * `seedling-hammer-phase-planning-2`) — **THE WHOLE-CHAIN DASH IS ASKED UNDER A `stand` TAIL TOO.** OFF by default.
  *  - OFF (today): `walkTo` asks `spinnerDashWhole` (fidelity L40BK2 D2, `dashSpinnerForecast`) only for a corridor with
@@ -9071,6 +9097,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
             if (better) best = got;
         }
         if (best) {
+            dashWindowAccepts += 1; // ⛓ L12-DASH: read only by `DASH_WINDOW_REFILL`'s window
             windows.push({ at, pattern: best.row.prefix });
             current = best.row.ticks;
             bestWalk = best.walk;

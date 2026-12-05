@@ -66,6 +66,7 @@ import {
     GOAL_START_WAIT, withGoalStartWaitLaterPass,
     PRESS_KILL_STRIKE_BOMBS, withPressKillStrikeBombs,
     armStrikeStandLobber, disarmStrikeStandLobber,
+    DASH_WINDOW_REFILL, dashWindowAcceptCount,
 } from './solverBot.js';
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
@@ -328,18 +329,26 @@ export function createWorkClock() {
  *                     `sword-dash` asks (one dash preview = one unit) and trips
  *                     only there; every other site runs on the whole budget.
  *                     The budget still counts every ask. OFF = the rule above.
+ *   `refill`          ⛓ L12-DASH (`DASH_WINDOW_REFILL`'s `dash-refill` pass only; with `dashOnly`): the dash
+ *                     asks are counted since the scan's last ACCEPTED window, so a scan still certifying windows
+ *                     is not cut. Absent = the rules above exactly.
  * `limit` records which bound tripped first ('window' / 'budget'), for the
  * pass row. No budget (the in-place service) → no deadline at all.
  */
-export function passShouldStop(p, { budgetWork = null, windowWork = null, planInHand = false, work, limit = {}, dashOnly = false }) {
+export function passShouldStop(p, { budgetWork = null, windowWork = null, planInHand = false, work, limit = {}, dashOnly = false,
+    refill = false }) {
     if (!(Number.isFinite(budgetWork) && budgetWork > 0)) return null;
     const windowAt = p.stop === 'window' && planInHand ? upgradeWindowWork(budgetWork, windowWork) : null;
     if (dashOnly && windowAt !== null) {
         let dashAsks = 0;
+        // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, OFF ⇒ never asked): an accepted
+        // dash window refills the window
+        let accepts = refill ? dashWindowAcceptCount() : null;
         return (site) => {
             const n = work.tick();
             if (n > budgetWork) { limit.first ??= 'budget'; return true; }
             if (site !== 'sword-dash') return false;
+            if (accepts !== null && dashWindowAcceptCount() !== accepts) { accepts = dashWindowAcceptCount(); dashAsks = 0; }
             dashAsks += 1;
             if (dashAsks > windowAt) { limit.first ??= 'window'; return true; }
             return false;
@@ -554,6 +563,45 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
         ...(answer ? { delay: answer.plan.hitAvoidDelay, modelHits: { ...answer.plan.modelHits } } : {}), ...(cut ? { cut } : {}) };
     return { answer, row };
 }
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE L12-DASH — **A FULL PASS THE DASH-ONLY WINDOW CUT IS ASKED ONCE MORE, WITH A WINDOW THAT
+ * REFILLS** (`DASH_WINDOW_REFILL`, solverBot, OFF; `SEEDLING_DASH_WINDOW_REFILL=1`, `withDashWindowRefill`). ⚖ The user,
+ * 2026-12-05: *"Investigate why the solver gives up on finding dash opportunities in L12."* (the JS runtime page).
+ *
+ * MEASURED (`CC/docs/cloud-reports/seedling-hammer-l12-dash.md`): the long L12 corridors' full pass is cut by the
+ * dash-only window (85 `sword-dash` asks) while its scan is still certifying windows — four previews a start tick, so
+ * the cut lands ~20 rejected start ticks in — and only the windows accepted before it ship (`DASH_KEEP_PARTIAL`).
+ * A window refilled INSIDE that pass was measured and rejected: the fuller dash plan can make the pass refuse later
+ * (its walk leaves the room at another time), which loses the partial the cut pass had kept.
+ *
+ * ON: when the passes are done, the plan in hand came through, and a `stop: 'window'` pass was cut by the window
+ * (`limit: 'window'`) under the dash-only window, that pass's search runs once more on the attempt's work clock to the
+ * BUDGET, its window counting the `sword-dash` asks since the scan's last accepted window (`passShouldStop`'s
+ * `refill`). Its plan replaces the one in hand only when `betterAnswer` prefers it (strictly fewer ticks; a hitless
+ * plan over a hit one under `HIT_AWARE_ANSWER`), so it only ever ADDS a candidate: never a longer plan, never a hit
+ * over a hitless one. Its row is `{pass: 'dash-refill', …, cut}` (never `limit`/`deadline`, which name a cut of the
+ * shipped passes to a held retry). OFF: never runs — byte-identical. ⛓ THE THREAD: inside `solveAnytime`, i.e. the
+ * page's SOLVE WORKER (and node); the worker's env channel is the whole page wiring. It posts no `onPass`.
+ */
+export function dashRefillPass({ tape, pass, budgetWork = null, windowWork = null, work = createWorkClock(), clock = () => Date.now() }) {
+    const t0 = clock();
+    const w0 = work.units;
+    const limit = {};
+    const shouldStop = passShouldStop(pass, { budgetWork, windowWork, planInHand: true, work, limit, dashOnly: true, refill: true });
+    const one = settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode, adds: pass.adds ?? null,
+        shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
+    const answer = one.ok ? { ...one, pass: 'dash-refill', plan: { ...one.plan, pass: 'dash-refill' } } : null;
+    const cut = deadlineOf(one) ? (limit.first ?? 'deadline') : null;
+    const row = { pass: 'dash-refill', ok: one.ok === true, kind: one.kind ?? null, ticks: answer ? answer.plan.solution.length : null,
+        ms: Math.round(clock() - t0), work: work.units - w0, ...(cut ? { cut } : {}),
+        ...(answer && answer.plan.modelHits ? { modelHits: { ...answer.plan.modelHits } } : {}) };
+    return { answer, row };
+}
+
+/** ⛓ L12-DASH — does `DASH_WINDOW_REFILL` ask its pass of these rows? (a `window` pass cut by the dash-only window) */
+export const dashRefillAsks = (rows, best) => best?.ok === true && best.kind !== 'divergence'
+    && rows.some((r) => r.limit === 'window' && r.deadline === 'sword-dash');
 
 /** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
 export { HIT_PLAN_RETRY, HIT_PLAN_RETRY_DEFAULT, hitPlanHeldOpen, hitPlanRetryAsks, withHitPlanRetry } from './hitPlanRetry.js';
@@ -830,6 +878,13 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
                 REFUSAL_STAND_BOMBS_COUNTS.replaced += 1;
             }
         }
+    }
+    // ⛓ L12-DASH (`DASH_WINDOW_REFILL`, OFF): the window cut a full pass's dash scan — that pass once more, the window refilling.
+    if (DASH_WINDOW_REFILL.enabled && DASH_ONLY_WINDOW.enabled && budgetLimited(budgetWork) && dashRefillAsks(rows, best)) {
+        const p = passes.find((q) => q.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window'));
+        const rf = dashRefillPass({ tape, pass: p, budgetWork, windowWork, work, clock });
+        rows.push(rf.row);
+        if (rf.answer && betterAnswer(best, rf.answer)) best = rf.answer;
     }
     // Every pass skipped (a held retry resumed at a pass the run cannot use): the skip itself is the
     // answer — `betterAnswer` never lets it replace what an earlier attempt's passes said.
