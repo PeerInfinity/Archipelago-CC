@@ -318,6 +318,17 @@ and talks to it over the `iframeAdapter` bridge. The vocabulary is defined once 
 
 The in-page half, `mazeLabBridge.js`, is imported dynamically only when `?iframeId=` is present (`check-procgen-lab-hosting.mjs` checks a standalone load never fetches it). `window.__mazeLab.loaded` is true when the state came from a payload.
 
+### A loaded world's current room (the Maze Room panel's door)
+
+`mazeRoom/mazeLoadedRoomDoor.js` exports `openLoadedRoomInLab(panel)`. It opens the room the Maze Room panel is playing, a room of a loaded world, in this page's set arm, and on CLOSE it hands the edited room back to the panel. It uses the same door as the pipeline's Edit ▸ (`procgenLabPanel/labRoomEditor.js`, the registry entry's `roomEditor` page and arm). The document is the maze's own round trip (`mazeRegionRoundTrip.open`): a one-entry region library named `<region> (from the Maze Room panel)`, room 0. A shared-world alias opens the room that carries its world.
+
+- **What a close changes.** The same things the panel's own editor changes. The saved payload is deserialized with the registry's `deserializeWorld` and adopted in place on the world the door opened. That is the procgenPlayer warehouse's object, so the edit lasts for the session and every alias of a shared world sees it. Player, fog and inventory are untouched, and the rules readout and Verifier refresh. The round trip's derived exits and locations are dropped, so the world's rules, the state manager and every file stay as they were. An unedited close changes nothing. The panel's two hooks are `loadedRoomForLab()` and `adoptRoomFromLab(world, next)`.
+- **Three corrections.** The door puts the saved payload back in the room's own form wherever the edit did not decide: the room's own `longestShortestPath` (loop-mode mana per tile, which the panel's editor never recomputes either), no empty `itemLib` the room did not carry, and the room's own key order. `mazeRegionRoundTrip` itself is unchanged.
+- **Refusals.** Before opening, the door runs open → this page's no-edit close → save. A room that does not come back byte-equal is refused with a sentence. Over the committed presets (38, 1,192 maze payloads) it opens 1,179 and refuses 13, all in `seedling_playthrough_maze`.
+- **The library.** This page's writer files the close as it does at every lab door. A lone room derives no atlas, so the close is a won't-play draft under the document's name. It is a record in the document library's IndexedDB database, not a stored key.
+
+Tests: `mazeRoom/mazeLoadedRoomDoor.test.js` (the panel's real hooks, a fake page on the page transport, the lab's own `closeRoomSession`), `mazeLoadedRoomDoor.slow.test.js` (every committed maze payload) and the in-app row `maze-loaded-room-lab-door`.
+
 ## The browser row
 
 ```
