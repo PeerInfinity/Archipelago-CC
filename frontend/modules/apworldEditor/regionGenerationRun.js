@@ -27,7 +27,8 @@
 
 import { SUBSTRATE_LIBRARIES } from '../procgenCore/substrateLibraries.js';
 import {
-    RECORDED_CONTENT_KEY, attachContentSet, browserPackIo, documentContentOf,
+    CONTENT_SET_KEY, RECORDED_CONTENT_KEY, RECORDED_EXISTS_KEY, assertPackListParam, attachContentSet, browserPackIo,
+    documentContentOf, existsForRebuild,
 } from '../procgenPipeline/worldContent.js';
 
 /** ⛓ The setting's key under the module's block, and its full settings path. */
@@ -532,14 +533,33 @@ export function runRegenerateOnPage(args, {
  * @param {{base, readJson}} io the pack io (default `browserPackIo()`)
  */
 export async function attachJobContent(args, io = browserPackIo()) {
-    if (!args || args.job === INITIALISE_JOB) return args;
+    if (!args) return args;
+    if (args.job === INITIALISE_JOB) return attachInitialiseContent(args, io);
     // The two source kinds `workerJobAnswer` and `regenerateRegionEntry` hand to no placer.
     if (args.source?.kind === 'zone' || args.source?.kind === 'library') return args;
     const rp = args.regionParams;
     if (!rp || typeof rp !== 'object') return args;
     const own = rp[RECORDED_CONTENT_KEY] ?? documentContentOf(args.doc, args.player);
-    if (!own.length) return args;
-    const regionParams = await attachContentSet({ ...rp, [RECORDED_CONTENT_KEY]: [...own] },
-        { substrateIds: [args.substrate], ...io });
+    // ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06) — and the world's "what exists" packs: the job's own, else the
+    //   document's recorded list (`existsForRebuild`), loaded the same way. Neither named: `args` itself, as before.
+    const exists = existsForRebuild(rp, args.doc, args.player);
+    if (!own.length && !exists.length) return args;
+    const regionParams = await attachContentSet({
+        ...rp,
+        ...(own.length ? { [RECORDED_CONTENT_KEY]: [...own] } : {}),
+        ...(exists.length ? { [RECORDED_EXISTS_KEY]: [...exists] } : {}),
+    }, { substrateIds: [args.substrate], ...io });
     return { ...args, regionParams };
+}
+
+/**
+ * ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06, "Work like the pipeline") — an INITIALISE whose settings bag names
+ * packs under "what exists" gets the loaded set as `args.contentSet` (the initialise hands it to
+ * `assembleRegionParams`, as the pipeline's entry points do). A bag that names none: `args` itself (no read).
+ */
+async function attachInitialiseContent(args, io) {
+    const exists = assertPackListParam(RECORDED_EXISTS_KEY, args.bag?.[RECORDED_EXISTS_KEY]);
+    if (!exists.length) return args;
+    const rp = await attachContentSet({ [RECORDED_EXISTS_KEY]: [...exists] }, { substrateIds: [args.substrate], ...io });
+    return { ...args, [CONTENT_SET_KEY]: rp[CONTENT_SET_KEY] };
 }

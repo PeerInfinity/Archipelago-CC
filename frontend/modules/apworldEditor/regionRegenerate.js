@@ -44,7 +44,9 @@ import {
     getRegionExits, linkIsAdjacentOnSide, perimeterMidpoint, serializeRegionEntry,
 } from '../procgenPipeline/procgenPipelineEngine.js';
 import { mergeSubstrateItemLib } from '../procgenPipeline/sphereConfigHooks.js';
-import { RECORDED_CONTENT_KEY, documentContentOf } from '../procgenPipeline/worldContent.js';
+import {
+    RECORDED_CONTENT_KEY, RECORDED_EXISTS_KEY, documentContentOf, existsForRebuild,
+} from '../procgenPipeline/worldContent.js';
 import { grantedLibraryItems } from '../procgenPipeline/topDownSteps.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { OPPOSITE_SIDE, SIDES, mirrorTileAcrossSide } from '../shared/procgen/spatialPrimitives.js';
@@ -571,6 +573,13 @@ export function regenerateRegionEntry({
     if (!(RECORDED_CONTENT_KEY in params)) {
         const own = documentContentOf(doc, player);
         if (own.length) params[RECORDED_CONTENT_KEY] = own;
+    }
+    // ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06, "Yes, keep them") — the same for the world's "what exists" packs:
+    //   the document's recorded list when the caller's params name none (`existsForRebuild`), so a rebuilt room keeps
+    //   them (an attached job) or is refused by name (a caller with no set). Nothing when the document records none.
+    if (!(RECORDED_EXISTS_KEY in params)) {
+        const exists = existsForRebuild(null, doc, player);
+        if (exists.length) params[RECORDED_EXISTS_KEY] = exists;
     }
     // ⛓ P5d — the entry gate the document does not carry, recovered (sphere growth's own record first).
     const { spec, gate: entryGate } = withRecoveredEntryGate(doc, player, region,
