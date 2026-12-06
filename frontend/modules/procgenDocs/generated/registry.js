@@ -2789,13 +2789,11 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "7 keys",
+                    "short": "5 keys",
                     "type": "object",
                     "value": [
-                        "enableHazards",
                         "hazardCount",
                         "hazardMaxConsecutiveFails",
-                        "hazardWallOverlapAllowed",
                         "mazeArrival",
                         "mazeRequireSameWall",
                         "mazeRequireTileAlign"
