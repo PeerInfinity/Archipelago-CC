@@ -1,0 +1,9 @@
+# rows whose SOURCE is a LavaTrap's own tile (r3c9 = lavatrap@144,48; r5c6 = lavatrap@96,80; r6c9 = lavatrap@144,96): levelRun
+# refuses a boot inside the trap body, so these boot on the lane's first tile beside the trap (the trap's `wait` is true at
+# load, `LavaTrap.as` `wait = true`, as after a Dark-Suit release)
+78 r3c9-r8c10 DS 9,4
+78 r3c9-r8c8 ARMorDSGS 9,4
+78 r5c6-r8c10 DS 7,5
+78 r5c6-r8c8 ARMorDSGS 7,5
+78 r6c9-r8c10 DS 8,6
+78 r6c9-r8c8 ARMorDSGS 8,6
