@@ -145,7 +145,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): re-recorded from the producers (9a1b10db -> 41ff82ac).
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): re-recorded from the producers (41ff82ac -> 71fd35e4).
         // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs; re-recorded from the producers (71fd35e4 -> b22a7784).
-        expect(c.atlasId).toBe('seedling-b22a7784');
+        // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
+        //   pinch rows; re-recorded from the producers (b22a7784 -> b5341b18).
+        expect(c.atlasId).toBe('seedling-b5341b18');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -199,7 +201,10 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             //   dissolve: their Dark-Suit-and-arm rows go with them).
             // ⛓ tile-t-every-trap: 82 -> 80, both on L80 (rule T's re-cut: r12c4 -> r14c2 is the Suit alone now, the way it
             //   already cost through r13c3, which the gated disc absorbs).
-            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 80 },
+            // ⛓ tile-k-arm-prime (ARM', ⚖ Robert 2026-12-06 "Build + witness in parallel"): 80 -> 71, the 9 And(Suit, arm) rows of
+            //   Rule K's 16 two-body pinch rows lose the Wand (L72 r11c6 -> r5c4, L74 r2c11 -> r2c2, L78 r0c2 -> r6c9 / r8c10,
+            //   r3c9 / r4c2 / r5c6 / r6c9 -> r8c10, r8c8 -> r6c9); they are And(Suit, Or(Sword, Spear, Shield x2)) now (9 rows).
+            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 71 },
         ]);
         expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(32);
     });
