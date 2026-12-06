@@ -39,6 +39,7 @@
 import { NODE_STATES } from './nodeStates.js';
 import { formatClock, poolAmountOf, poolNameOf, unitAmountOf } from './actionModel.js';
 import { prefixLines } from './loopRecord.js';
+import { NOT_NOW, SHOWN } from './knownHours.js';
 
 /** The "completed before" marker's text (AN-TIME-2, ⚖ Robert's Q6: a tag naming the loop, not a grey card). */
 export const completedBeforeText = (loop) => `completed before · loop ${loop}`;
@@ -153,10 +154,12 @@ export function cardVisibility(model, nodeId, isDiscovered) {
  * @param {number|null} [input.completedBefore]  the earlier loop this node was first performed in, or null
  * @param {object|null} [input.loopRecord]  AN-TIME-3: `runtime.loopRecordOf(nodeId)`
  * @param {boolean} [input.recordOpen]      AN-TIME-3: the record box is open
+ * @param {{window: boolean, after: boolean}} [input.hidden]  AN-HOURS-1: what the case keeps back (knownHours.js): a
+ *   hidden window draws no window line and no click wait; its "not now" marks no line
  * @returns {object|null} null: not drawn
  */
 export function nodeCardModel({ payload, state, visibility = 'shown', checked = false, message = null, model = null,
-    completedBefore = null, loopRecord = null, recordOpen = false }) {
+    completedBefore = null, loopRecord = null, recordOpen = false, hidden = SHOWN }) {
     if (!payload || !state || visibility === 'hidden') return null;
     const nodeId = payload.node_id;
     if (visibility === 'placeholder' || state.state === NODE_STATES.UNDISCOVERED) {
@@ -164,7 +167,7 @@ export function nodeCardModel({ payload, state, visibility = 'shown', checked = 
     }
     const isStart = payload.kind === 'start';
     const unmetCode = state.unmet?.code ?? null;
-    const windowed = !!model?.windowed && !isStart;
+    const windowed = !!model?.windowed && !isStart && !hidden?.window;
     const wait = state.wait ?? 0;
     const time = {};
     if (windowed) time.window = windowText(model, payload.window);
@@ -176,7 +179,7 @@ export function nodeCardModel({ payload, state, visibility = 'shown', checked = 
         time.recordOpen = !!recordOpen;
         if (recordOpen) time.record = loopRecordView(model, loopRecord, completedBefore);
     }
-    const unmetLine = unmetCode === 'mana' ? 'mana' : unmetCode === 'too-late' ? 'window'
+    const unmetLine = unmetCode === NOT_NOW.code ? null : unmetCode === 'mana' ? 'mana' : unmetCode === 'too-late' ? 'window'
         : (/below 0/.test(state.unmet?.text ?? '') ? 'gives' : 'needs');
     return {
         nodeId,
@@ -409,6 +412,7 @@ export function createNodeCardProvider({ getView, getStamp = () => null, documen
             completedBefore: v.completedBefore?.(nodeId) ?? null,
             loopRecord: openRecords.has(nodeId) ? (v.loopRecord?.(nodeId) ?? null) : null,
             recordOpen: openRecords.has(nodeId),
+            hidden: v.hidden?.(nodeId) ?? SHOWN,
         });
     };
     const toggleRecord = (nodeId) => {
