@@ -54,7 +54,7 @@ const REFUSED_PER_PRESET = Object.freeze({
 });
 /** Rooms carrying each refused feature (a room may carry several). */
 const ROOMS_PER_FEATURE = Object.freeze({
-    obstacles: 732, shared_world: 66, entry_gates: 55, action_lib: 17, buttons: 14, buttonLib: 14, blocks: 10,
+    obstacles: 733, shared_world: 66, entry_gates: 55, action_lib: 17, buttons: 14, buttonLib: 14, blocks: 10,
     block_sinks: 8, tileKinds: 5, traps: 5, trapLib: 5, pulls: 4, block_lib: 3,
 });
 /** The whole-preset saves that are won't-play drafts naming a refused room. */

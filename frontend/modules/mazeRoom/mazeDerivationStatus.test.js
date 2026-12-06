@@ -228,7 +228,7 @@ describe('the committed corpus', () => {
         for (const pp of corpus) for (const f of mazeFeaturesOf(pp)) census.set(f, (census.get(f) ?? 0) + 1);
         expect(Object.fromEntries([...census].sort())).toEqual({
             arrow_trap: 5, block_kind: 10, block_sink: 8, breakable_rock: 12, button: 14, entry_gate: 50, held_door: 6,
-            interior_exit: 126, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 82,
+            interior_exit: 126, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 83,
             strike_action: 17,
         });
         expect(mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' }, { kind: 'pole', activates: 'x' })).toEqual(['light_pole']);
