@@ -15,7 +15,10 @@
  *  3. the same leg at the request's own window with `DASH_WINDOW_REFILL` ON: OFF the refill refuses and 371 t ships;
  *     ON the refill pass ships 316 t, hits 0;
  *  4. at base defaults (window 85, no refill) the switch changes nothing on that leg: the window cut lands first;
- *  5. control — leg 101 (`… in_L0_304_176 -> exit:out_teleporter_168_368`), refill ON: no wrong-door candidate, ON is OFF.
+ *  5. AT BASE DEFAULTS, `level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_0_80` (sweep capture, atlas cut to
+ *     levels 0/12/35/95): OFF the window-cut full pass accepted a wrong-door window and refuses, the dashless 451 t
+ *     ships; ON the full pass ships 317 t, hits 0;
+ *  6. control — leg 101 (`… in_L0_304_176 -> exit:out_teleporter_168_368`), refill ON: no wrong-door candidate, ON is OFF.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,6 +39,7 @@ const fixture = (...p) => JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixture
 
 const LEG101 = fixture('hammer-l12-dash', 'leg101-l12-request.json.gz');
 const LEG130 = fixture('hammer-l12-dash', 'leg130-l12-request.json.gz');
+const LEG152 = fixture('hammer-l12-door', 'leg152-l12-request.json.gz');
 
 /** A captured leg solved with the door check `on` (refill `refill`; window `w`, null = the request's own). */
 function legAt(F, on, { refill = false, w = null } = {}) {
@@ -94,6 +98,19 @@ describe('DASH_DOOR_CHECK — rows', () => {
         const on = legAt(LEG130, true);
         expect(on).toEqual(off);
         expect([on.ticks, on.door]).toEqual([371, { seen: 0, rejected: 0, acceptedWrong: 0 }]);
+    }, 120000);
+
+    it('AT BASE DEFAULTS: level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_0_80 — OFF full refuses, dashless 451 t ships; ON full 317 t, hits 0', () => {
+        expect(LEG152.key).toBe('level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_0_80');
+        const off = legAt(LEG152, false);
+        const on = legAt(LEG152, true);
+        const dashless = { pass: 'dashless', ok: true, kind: null, ticks: 451, work: 30, modelHits: { hits: 0, deaths: 0 } };
+        expect([off.pass, off.ticks, off.passes]).toEqual(['dashless', 451, [dashless,
+            { pass: 'full', ok: false, kind: 'refusal', ticks: null, work: 137, deadline: 'sword-dash', limit: 'window' }]]);
+        expect(off.door).toEqual({ seen: 2, rejected: 0, acceptedWrong: 1 });
+        expect([on.pass, on.ticks, on.hits, on.passes]).toEqual(['full', 317, 0, [dashless,
+            { pass: 'full', ok: true, kind: null, ticks: 317, work: 111, deadline: 'sword-dash', limit: 'window', modelHits: { hits: 0, deaths: 0 } }]]);
+        expect(on.door).toEqual({ seen: 2, rejected: 2, acceptedWrong: 0 });
     }, 120000);
 
     it('control — level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_168_368, refill ON: no wrong-door candidate, ON is OFF', () => {
