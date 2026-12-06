@@ -1,0 +1,207 @@
+/**
+ * mazeRoom/mazeAtlasDerivation — THE DERIVED EXPORT OVER THE WHOLE CORPUS (slow tier; lab-maze-export-derived-rules,
+ * step 2, ⚖ Robert 0a1abd90; on top of lab-maze-export-refuse-gates, ⚖ 5c184d5c / 5be4aa6b / a96041c3).
+ *
+ * The 38 presets' 1,192 maze payloads (the main rules files; the six multiworld `_P*` copies are not swept). A room
+ * with a feature is judged by C0's table and, where it may export, exports with the engine's own rules.
+ *   · The decision (`exportVerdictsOf`): 71 rooms refuse — `shared_world` (Seedling, 66), off-grid tile kinds (5); in
+ *     those rooms counted rules in a priced room (7) and lava pulls (4) refuse too. 1,121 pass (Refuse-now: 446).
+ *   · Through the REAL compile, each room a one-room library: 1,103 export (Refuse-now's 444 byte-equal, Phase 0 § 4;
+ *     659 newly, with the engine's rules), 9 refuse with the sentence, 80 refuse earlier as at base (49 AP-separator
+ *     region ids, 31 multi-component floors — all Seedling).
+ *   · ⛓ NEVER WEAKER than the extractor: every derived room's exported rule implies the extractor's, every inventory.
+ *   · (NEVER LOOSER than native `step()` over the corpus is the TRAIN tier's: `mazeExportDerived.train.test.js`.)
+ *   · Saved as one-room libraries: 747 VERSIONS, 5 won't-play drafts naming the room (Refuse-now: 418), 440 drafts as
+ *     at base for another reason.
+ *   · Each preset saved as ONE whole set (`generatedMazeLibrary`): none is a draft naming a refused room (Refuse-now:
+ *     26), and no exit is unreachable but under its room's own `False_` gate (design-11 S2 (i)).
+ */
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
+import { evaluateRuleAgainstInventory, evaluateRuleWithInventory } from '../shared/procgen/library.js';
+import { emptyMazeOverlay, exportVerdictsOf, inexpressibleFeaturesOf, rulesJsonOf } from './mazeAtlasDerivation.js';
+import { librarySaveOf } from './mazeLibraryMembers.js';
+import { generatedMazeLibrary } from './mazeSetMap.fixtures.js';
+import { deserializeMazeWorld } from './mazeRoomEngine.js';
+import { axisOf, derive, inventories } from './mazeDerivationStatus.fixture.js';
+
+const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
+
+function rulesFiles() {
+    const out = [];
+    for (const game of readdirSync(PRESETS).sort()) {
+        const g = join(PRESETS, game);
+        if (!statSync(g).isDirectory()) continue;
+        for (const seed of readdirSync(g).sort()) {
+            const f = join(g, seed, `${seed}_rules.json`);
+            if (existsSync(f)) out.push([`${game}/${seed}`, f]);
+        }
+    }
+    return out;
+}
+
+/** ⛓ The PIN — refused rooms per preset (every preset not named refuses none). Refuse-now refused 746 in 29. */
+const REFUSED_PER_PRESET = Object.freeze({
+    'seedling_playthrough_maze/AP_1': 66, 'tile_kinds_demo/AP_1': 5,
+});
+/** Rooms carrying each refusal (a room may carry several). */
+// Train 311 (rule T on every trap) moved the old per-feature pin obstacles 732→733: +1 = maze room level_108__r2c0, whose
+// tongue gates cut the AP sub-region level_108__r14c8. That room already refused here (shared_world, lava_pull), so no pin below moved.
+const ROOMS_PER_REFUSAL = Object.freeze({ shared_world: 66, tileKinds: 5, rule_gate: 7, lava_pull: 4 });
+/** The whole-preset saves that are won't-play drafts naming a refused room. Refuse-now: 26 presets. */
+const WHOLE_SET_REFUSED = Object.freeze([]);
+/** Whole-set exits of derived rooms unreachable under the full inventory — each one under a `False_` gate. */
+const WHOLE_SET_UNREACHABLE = Object.freeze({ 'procgen_topdown/AP_7': 5, 'procgen_topdown/AP_8': 5, 'procgen_topdown/AP_9': 5 });
+const WHOLE_SET_UNDECIDABLE = 192;
+
+const SAYS = /cannot be exported: it carries .* LOOSER than the room/s;
+const TRUE = { rule: 'True_' };
+
+/** A one-room region library holding `payload`, with the library fields a save validates. */
+const oneRoomLibrary = (region, payload) => ({
+    schema_version: 1, library_id: 'corpus', name: 'corpus', description: 'corpus', provenance: { generator: 'corpus' },
+    entries: [{
+        entry_id: region.replace(/[^A-Za-z0-9_]/g, '_'), name: region, substrate: 'maze',
+        region_size: { width: payload.width, height: payload.height },
+        exit_sides: [...new Set((payload.exits ?? []).map((x) => x.side).filter(Boolean))],
+        payload, carried_rules: null, location_slots: (payload.items ?? []).length,
+    }],
+});
+
+/** Every item a rule names (`Has`, `HasAll`, `HasAllCounts`, …), at its highest count — a set's "full inventory". */
+function itemsOf(rule, out = new Map()) {
+    if (!rule || typeof rule !== 'object') return out;
+    const put = (n, c) => out.set(n, Math.max(out.get(n) ?? 0, c));
+    const a = rule.args ?? {};
+    if (typeof a.item_name === 'string') put(a.item_name, a.count ?? 1);
+    for (const n of a.item_names ?? []) put(n, a.count ?? 1);
+    for (const [n, c] of Object.entries(a.item_counts ?? {})) put(n, c);
+    for (const c of rule.children ?? []) itemsOf(c, out);
+    for (const v of Object.values(a)) if (v && typeof v === 'object') itemsOf(v, out);
+    return out;
+}
+
+describe('⛓⛓ every committed maze payload: it exports with the engine\'s rules, or the export refuses it BY NAME', () => {
+    it('the corpus, swept', { timeout: 900_000 }, () => {
+        const presets = new Set();
+        let rooms = 0;
+        const refusedPer = {};
+        const perRefusal = {};
+        const compiled = { ok: 0, refused: 0, other: 0 };
+        const saved = { version: 0, refusedDraft: 0, otherDraft: 0 };
+        const wholeRefused = [];
+        const wholeCompiled = [];
+        const whole = { unreachable: {}, ungated: [], undecidable: 0 };
+        const weaker = [];
+        let derivedRooms = 0;
+        for (const [name, file] of rulesFiles()) {
+            const rules = JSON.parse(readFileSync(file, 'utf8'));
+            let any = false;
+            for (const sidecars of Object.values(rules.preset_sidecars ?? {})) {
+                for (const [region, entry] of Object.entries(sidecars ?? {})) {
+                    if (entry?.substrate !== 'maze' || entry.playable_payload === undefined) continue;
+                    any = true;
+                    rooms += 1;
+                    presets.add(name);
+                    const payload = entry.playable_payload;
+                    const judged = inexpressibleFeaturesOf(payload).length > 0;
+                    const { refusals } = judged ? exportVerdictsOf(payload) : { refusals: [] };
+                    if (refusals.length > 0) {
+                        refusedPer[name] = (refusedPer[name] ?? 0) + 1;
+                        for (const f of new Set(refusals.map((r) => r.feature))) perRefusal[f] = (perRefusal[f] ?? 0) + 1;
+                    }
+                    const library = { library_id: 'corpus', entries: [{ entry_id: region, substrate: 'maze', payload }] };
+                    let out = null;
+                    try {
+                        out = rulesJsonOf({ record: () => ({ library, overlay: emptyMazeOverlay() }) }, {}, { compileRegionAtlas });
+                        compiled.ok += 1;
+                        expect(refusals, `${name} ${region} compiled though the decision refuses it`).toEqual([]);
+                    } catch (e) {
+                        if (SAYS.test(e.message)) {
+                            compiled.refused += 1;
+                            expect(e.message, `${name} ${region}`).toContain(`the room "${region}"`);
+                        } else {
+                            compiled.other += 1;
+                        }
+                    }
+                    if (out && out.derivation.rooms.length > 0) {
+                        derivedRooms += 1;
+                        // ⛓ NEVER WEAKER THAN THE EXTRACTOR: the exported rule implies the extractor's, every inventory
+                        const world = deserializeMazeWorld(structuredClone(payload));
+                        const d = derive(world);
+                        expect(d.ok, `${name} ${region}`).toBe(true);
+                        const want = Object.fromEntries(d.compiled.exits.map((x) => [x.id, x.rule]));
+                        const { list } = inventories(axisOf(world, d.compiled));
+                        for (const exit of out.atlas.regions[0].exits) {
+                            for (const inv of list) {
+                                const items = new Set(inv.keys());
+                                if (evaluateRuleAgainstInventory(exit.access_rule ?? TRUE, items)
+                                    && !evaluateRuleAgainstInventory(want[exit.exit_id], items)) weaker.push(`${name} ${region} ${exit.exit_id}`);
+                            }
+                        }
+                    }
+                    const save = librarySaveOf({ library: oneRoomLibrary(region, payload), overlay: emptyMazeOverlay() }, 'version');
+                    if (!save.draft) saved.version += 1;
+                    else if (SAYS.test(save.wontPlay)) saved.refusedDraft += 1;
+                    else saved.otherDraft += 1;
+                }
+            }
+            if (!any) continue;
+            // ⛓ `seedling_playthrough_maze` cannot become one library at all (its 3 counted-Shield rooms refuse capture,
+            //   `mazeLabCapture.js`) — that is the capture's refusal, not the export's, and the same at base.
+            let gen = null;
+            try { gen = generatedMazeLibrary(rules); } catch { /* not a library */ }
+            if (!gen) continue;
+            const wholeSave = librarySaveOf({ library: gen.library, overlay: gen.overlay }, 'version');
+            if (wholeSave?.draft && SAYS.test(wholeSave.wontPlay)) wholeRefused.push(name);
+            // ⛓ design-11 S2 (i): NO TARGET IS UNREACHABLE BUT BY ITS ROOM'S OWN GATE. Under the set's full inventory, a
+            //   derived room's exit that is decidably unreachable must stand under a gate whose rule is `False_` (the
+            //   procgen_topdown generator lowers a source-world "never" to such a logic gate on the exit tile), never
+            //   an arrival cell priced as a dead end. Helper rules (`can_lift_rocks` …) are undecidable here; counted.
+            //   The atlas is the version's own member (the save compiled it; no second compile here).
+            const atlas = wholeSave.draft ? null : wholeSave.members.find((m) => m.role === 'atlas')?.doc;
+            if (!atlas) continue;
+            wholeCompiled.push(name);
+            const full = new Map();
+            for (const r of atlas.regions) for (const t of [...r.exits, ...r.locations]) itemsOf(t.access_rule, full);
+            for (const r of atlas.regions) {
+                if (inexpressibleFeaturesOf(gen.library.entries[r.map_ref].payload).length === 0) continue;
+                const payload = gen.library.entries[r.map_ref].payload;
+                for (const exit of r.exits) {
+                    const v = evaluateRuleWithInventory(exit.access_rule ?? TRUE, full);
+                    if (v === undefined) { whole.undecidable += 1; continue; }
+                    if (v === true) continue;
+                    whole.unreachable[name] = (whole.unreachable[name] ?? 0) + 1;
+                    const cell = payload.exits.find((x) => x.exit_id === exit.exit_id);
+                    const gated = (payload.obstacles ?? []).some((o) => o.x === cell?.x && o.y === cell?.y
+                        && payload.obstacleLib?.[o.id]?.clear_rule?.rule === 'False_');
+                    if (!gated) whole.ungated.push(`${name} ${r.region_id} ${exit.exit_id}`);
+                }
+            }
+        }
+        // ⛔ non-vacuity: the sweep really read the corpus
+        expect(presets.size).toBe(38);
+        expect(rooms).toBe(1192);
+        // ⛓ the decision
+        expect(refusedPer).toEqual(REFUSED_PER_PRESET);
+        expect(Object.values(refusedPer).reduce((a, b) => a + b, 0)).toBe(71);
+        expect(perRefusal).toEqual(ROOMS_PER_REFUSAL);
+        // ⛓ the REAL compile
+        expect(compiled).toEqual({ ok: 1103, refused: 9, other: 80 });
+        // ⛓ never weaker than the extractor (never looser than native step(): `mazeExportDerived.train.test.js`)
+        expect(derivedRooms).toBe(659);
+        expect(weaker).toEqual([]);
+        // ⛓ ⚖ 5be4aa6b: one-room saves
+        expect(saved).toEqual({ version: 747, refusedDraft: 5, otherDraft: 440 });
+        // ⛓ ⚖ a96041c3: the whole-preset saves whose draft names a refused room
+        expect(wholeRefused.sort()).toEqual([...WHOLE_SET_REFUSED].sort());
+        expect(wholeCompiled.length).toBeGreaterThanOrEqual(20);
+        expect(whole.ungated).toEqual([]);
+        expect(whole.unreachable).toEqual(WHOLE_SET_UNREACHABLE);
+        expect(whole.undecidable).toBe(WHOLE_SET_UNDECIDABLE);
+    });
+});
