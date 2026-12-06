@@ -179,7 +179,8 @@ export function nodeCardModel({ payload, state, visibility = 'shown', checked = 
         time.recordOpen = !!recordOpen;
         if (recordOpen) time.record = loopRecordView(model, loopRecord, completedBefore);
     }
-    const unmetLine = unmetCode === NOT_NOW.code ? null : unmetCode === 'mana' ? 'mana' : unmetCode === 'too-late' ? 'window'
+    // AN-EFFECTS-1: `shut` is about no line of the card (its reason names the shutter).
+    const unmetLine = unmetCode === NOT_NOW.code || unmetCode === 'shut' ? null : unmetCode === 'mana' ? 'mana' : unmetCode === 'too-late' ? 'window'
         : (/below 0/.test(state.unmet?.text ?? '') ? 'gives' : 'needs');
     return {
         nodeId,

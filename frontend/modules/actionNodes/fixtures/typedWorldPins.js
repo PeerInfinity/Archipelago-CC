@@ -7,7 +7,9 @@
  * runtime's record of two loops (the second waiting for a window) is every loop, each act at its start hour.
  *
  * The mapping (each graph's provenance says it too):
- *   - node id = visit id, plus the start; `time` = `cost`; an empty `after` = the start, else the case's own sets;
+ *   - node id = visit id, plus the start; `time` = `cost`; `after` and `shuts` = `mysteryCaseLogic.js` `visitLinksOf`
+ *     (AN-EFFECTS-1: an empty `after` = the start, else the case's own sets, crossed with each `needs.caused` effect's
+ *     causers; the visit's `shuts`);
  *   - `needs.read` = holding that paper (`requires.stats {<paper>: 1}`); `needs.solved` = `requires.solved`;
  *   - a window `{from, to}` (the case's "from <= u < to") = `{from, until: to - 1}` (AN's "starts at most at until");
  *   - `loop.mana` = the export's `day`; `clock.start` = the hour of `clock[0]`, READ BY HAND (the export gives a time id
@@ -26,6 +28,7 @@ import { ActionNodesRuntime } from '../actionNodesRuntime.js';
 import { createHistoryStore } from '../historyStore.js';
 import { committedActionPresets } from '../../../../scripts/procgen/action-nodes-compile.mjs';
 import { GAME_SUBMODULE_PATH } from '../../mysteryArchipelago/mysteryPage.js';
+import { visitLinksOf } from '../mysteryCaseLogic.js';
 import { ResourceLedger } from '../../resourceChannels/resourceLedger.js';
 import { GameState } from '../../gameState/state.js';
 import { WAIT_ACTION, ACT_ACTION } from '../../shared/procgen/loopCustomActions.js';
@@ -82,7 +85,9 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
             expect(n.kind).toBe('check');
             expect(n.time).toBe(v.cost);
             expect(n.limit).toBe(1);
-            expect(n.after).toEqual(v.after.length ? v.after : [[GRAPH.start]]);
+            const links = visitLinksOf(EXPORT, GRAPH.start)[id];
+            expect(n.after).toEqual(links.after);
+            expect(n.shuts ?? []).toEqual(links.shuts);
             expect(n.requires?.stats ?? {}).toEqual(Object.fromEntries(v.needs.read.map((p) => [p, 1])));
             expect(n.requires?.solved ?? []).toEqual(v.needs.solved);
             if (v.window === undefined) {
