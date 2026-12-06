@@ -2732,6 +2732,25 @@ export const CONTACT_FIDELITY = {
      * ⛔ OFF by default (no flip licence).
      */
     blockPressesFallRockButtonSameFrame: false,
+    /**
+     * ⛓ fidelity WANDCHASERHIT (wave 74) — A WAND SHOT THAT STOPS ON A BRIDGED CHASER LANDS `Enemy.hit` (L12DOORS'
+     * residue: `applyWandShotToBoss` threw "… and it is not a BossTotem").
+     * The game. `WandShot.checkEntity` calls `(_e as Enemy).hit(force 3, new Point(x, y), damage, "Wand")` on the first
+     * Enemy its 3×3 box overlaps (damage 0.5, the Fire Wand's 1; `WandShot.as:24,29,53-58,112-124`); `Enemy.hit` is gated
+     * on `hitsTimer <= 0`, `!Game.freezeObjects` and `hits < hitsMax`, adds `hits += d`, sets `hitsTimer = 30` and, short
+     * of `hitsMax`, `knockback(f, p)` from the SHOT's point (`Enemy.as:141-181,247-255`); `hitPlayer` acts only while
+     * `hitsTimer <= 0` (`Enemy.as:211-221`) — the 30-tick harmless window. MEASURED on the game (p4h; the rules-15 witness
+     * tapes at L74 r2c2, `fixtures/wandchaserhit-witness/`): one plain shot puts the Bulb into its window and the player
+     * walks past it to L75 with 0 hits; the opening shot on the LavaRunner lands h0.5 with the window and the shove.
+     * ON (`levelRun.applyWandShotToChaser`): the press's staging with the wand's `{d, f, t: 'Wand', frozen}`, the
+     * knockback angle from the shot's point, a Bulb kill (its `startDeath` is empty: no Explosion) staged as the sword's
+     * drop death. The ledger `run.wandChaserHits` is written ON only. OFF: the shipped throw, byte-identical.
+     * Not modelled, named (REFUSED): a wand KILL of any other class (`dieEffects("Wand")`'s Explosion hits the player and
+     * every Enemy within int(0.65·max(w, h)) px — not placed); a landed hit on a terrain-destroyed or pit-falling body.
+     * Needs `wandShotChaserBodies` (ON by default: without it no shot stops on a chaser). Composes with every key.
+     * `SEEDLING_WAND_SHOT_CHASER_HIT=0|1`. ⛔ OFF by default (no flip licence).
+     */
+    wandShotChaserHit: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3206,6 +3225,9 @@ if (globalThis.process?.env?.SEEDLING_PULSER_DEAD_FRAME_UPDATE === '1') CONTACT_
 if (globalThis.process?.env?.SEEDLING_PULSER_DEAD_FRAME_UPDATE === '0') CONTACT_FIDELITY.pulserDeadFrameUpdate = false;
 if (globalThis.process?.env?.SEEDLING_BLOCK_PRESSES_FALL_ROCK_BUTTON_SAME_FRAME === '1') CONTACT_FIDELITY.blockPressesFallRockButtonSameFrame = true;
 if (globalThis.process?.env?.SEEDLING_BLOCK_PRESSES_FALL_ROCK_BUTTON_SAME_FRAME === '0') CONTACT_FIDELITY.blockPressesFallRockButtonSameFrame = false;
+// ⛓ fidelity WANDCHASERHIT: `SEEDLING_WAND_SHOT_CHASER_HIT=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_HIT === '1') CONTACT_FIDELITY.wandShotChaserHit = true;
+if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_HIT === '0') CONTACT_FIDELITY.wandShotChaserHit = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {
