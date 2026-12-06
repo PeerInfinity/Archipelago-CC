@@ -437,3 +437,36 @@ describe('⛓⛓ real preset rooms through the REAL compile', () => {
         expect(rooms).toBeGreaterThan(0);
     });
 });
+
+/* ══════════════════════ GENERATED MOVING HAZARDS (HAZ-1) ══════════════════════ */
+
+/**
+ * ⛔ A GENERATED hazard room refuses by name through THIS export (lab-15, after train 312). HAZ-1's own pack test
+ * pins the strict `mazeGridFor` path; this row pins `rulesJsonOf`, which the derived export now goes through. The
+ * world is the shipped hazards demo naming the `hazards` pack, built exactly as `mazeHazardsPack.test.js` builds it.
+ */
+describe('⛔⛔ a GENERATED moving-hazard room refuses by name through the derived export', async () => {
+    const { join } = await import('node:path');
+    const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+    const { nodePackIo } = await import('../contentPacks/nodePackIo.js');
+    const { SHIPPED_PRESETS } = await import('../procgenPipeline/presetDefs.js');
+    const { prepareRunFromState, runPresetHeadless } = await import('../procgenPipeline/presetRun.js');
+    const { REGISTRY_LIBRARIES } = await import('../../../scripts/procgen/reference/registry.mjs');
+    for (const rel of REGISTRY_LIBRARIES) await import(join(ROOT, rel)); // eslint-disable-line no-await-in-loop
+    const BASE = SHIPPED_PRESETS.find((p) => p.id === 'shipped:maze-hazards-loop-demo').state;
+
+    it('every room the hazards pack places hazards in refuses as moving_hazard, the whole export', async () => {
+        const rj = (await runPresetHeadless(await prepareRunFromState(
+            { ...clone(BASE), params: { ...BASE.params, enableHazards: false, exists: ['hazards'] } },
+            { io: nodePackIo() }))).rulesJson;
+        const hazardRooms = Object.values(rj.preset_sidecars ?? {}).flatMap((r) => Object.values(r))
+            .filter((s) => s.substrate === 'maze' && s.playable_payload?.hazards?.length);
+        expect(hazardRooms.length).toBeGreaterThan(0);
+        for (const s of hazardRooms) {
+            const msg = refusalOf(() => exportOne(clone(s.playable_payload)));
+            expect(msg).toContain('the room "r0" cannot be exported: it carries ');
+            expect(msg).toMatch(/moving_hazard \(\d+ — (un)?priced room: refuse/);
+            expect(msg).toMatch(/⛔ REFUSED by name/);
+        }
+    }, 120_000);
+});
