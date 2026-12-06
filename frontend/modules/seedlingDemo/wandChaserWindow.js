@@ -21,10 +21,12 @@
  *   1. one fork walks the corridor with the walk's own per-tick choice (`step`, `driveStepHeld`) until it is hit, dies,
  *      crosses or `branchTicks` pass, recording the player and every target body each tick;
  *   2. a CANDIDATE is (branch tick k, body, one of the four `WAND_DIRECTIONS`) with the body AHEAD of the player along
- *      the direction, within the shot's reach plus the stance's slack; ranked by the cross-axis offset the stance must
- *      close (fewest alignment ticks first), then k, then the direction index — a fixed order, no iteration-order ties;
- *   3. each candidate, on its own fork, up to `forks` of them: the walk's first k ticks, then ALIGN (one key on the
- *      cross axis until the shot's line meets the body's centre within `alignTolerance`, at most `alignTicks`), PRESS
+ *      the direction, within the shot's reach plus the stance's slack, times a STANCE (`centre`: the shot's line within
+ *      1 px of the body's centre; `lane`: within `laneHalf - alignMargin`) times a TRACK length from `tracks` (track 0
+ *      only with `centre`); ranked track ascending, then k DESCENDING (the latest branch first), then the direction
+ *      index, the stance, the body id — a fixed order, no iteration-order ties;
+ *   3. each candidate, on its own fork, up to `forks` of them: the walk's first k ticks, then TRACK (the track's ticks,
+ *      each holding the one cross-axis key toward the body's line, nothing while within the stance's tolerance), PRESS
  *      (`primary`), the wind-up with the direction's key held on the tick before the shot leaves (its facing), and
  *      then the caller's `finish(fork, keys)`: the corridor's own walk to the aim, re-planned from where the fork
  *      stands (its drive, its checks);
