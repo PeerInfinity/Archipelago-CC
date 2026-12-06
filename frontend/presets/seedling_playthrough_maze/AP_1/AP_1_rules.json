@@ -11953,12 +11953,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -14300,12 +14294,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -16706,12 +16694,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -16879,12 +16861,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -19194,12 +19170,6 @@
                 {
                   "rule": "Has",
                   "args": {
-                    "item_name": "Wand"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
                     "item_name": "Progressive Shield",
                     "count": 2
                   }
@@ -19376,12 +19346,6 @@
                   "rule": "Has",
                   "args": {
                     "item_name": "Ghost Spear"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Wand"
                   }
                 },
                 {
@@ -19814,12 +19778,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -19854,12 +19812,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -21089,12 +21041,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -21123,12 +21069,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -22517,12 +22457,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -23152,12 +23086,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -23186,12 +23114,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -23713,12 +23635,6 @@
                         {
                           "rule": "Has",
                           "args": {
-                            "item_name": "Wand"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
                             "item_name": "Progressive Shield",
                             "count": 2
                           }
@@ -23743,12 +23659,6 @@
                           "rule": "Has",
                           "args": {
                             "item_name": "Ghost Spear"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
-                            "item_name": "Wand"
                           }
                         },
                         {
@@ -23869,12 +23779,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -24345,12 +24249,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -24379,12 +24277,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -25042,12 +24934,6 @@
                         {
                           "rule": "Has",
                           "args": {
-                            "item_name": "Wand"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
                             "item_name": "Progressive Shield",
                             "count": 2
                           }
@@ -25072,12 +24958,6 @@
                           "rule": "Has",
                           "args": {
                             "item_name": "Ghost Spear"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
-                            "item_name": "Wand"
                           }
                         },
                         {
@@ -25390,12 +25270,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -25557,12 +25431,6 @@
                         {
                           "rule": "Has",
                           "args": {
-                            "item_name": "Wand"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
                             "item_name": "Progressive Shield",
                             "count": 2
                           }
@@ -25587,12 +25455,6 @@
                           "rule": "Has",
                           "args": {
                             "item_name": "Ghost Spear"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
-                            "item_name": "Wand"
                           }
                         },
                         {
@@ -25645,12 +25507,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -25715,12 +25571,6 @@
                         {
                           "rule": "Has",
                           "args": {
-                            "item_name": "Wand"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
                             "item_name": "Progressive Shield",
                             "count": 2
                           }
@@ -25745,12 +25595,6 @@
                           "rule": "Has",
                           "args": {
                             "item_name": "Ghost Spear"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
-                            "item_name": "Wand"
                           }
                         },
                         {
@@ -25808,12 +25652,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -25861,12 +25699,6 @@
                 {
                   "rule": "Has",
                   "args": {
-                    "item_name": "Wand"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
                     "item_name": "Progressive Shield",
                     "count": 2
                   }
@@ -25899,12 +25731,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -26000,12 +25826,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -26090,12 +25910,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -26130,12 +25944,6 @@
                       "rule": "Has",
                       "args": {
                         "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
                       }
                     },
                     {
@@ -26214,12 +26022,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -26293,12 +26095,6 @@
                     {
                       "rule": "Has",
                       "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
                         "item_name": "Progressive Shield",
                         "count": 2
                       }
@@ -26324,12 +26120,6 @@
                   "rule": "Has",
                   "args": {
                     "item_name": "Ghost Spear"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Wand"
                   }
                 },
                 {
@@ -31074,7 +30864,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-0c621aed",
+      "atlas_id": "seedling-c315befb",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
