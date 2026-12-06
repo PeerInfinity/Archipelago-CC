@@ -34,6 +34,7 @@ import {
     waitOf, whyNot,
 } from './actionModel.js';
 import { DEFAULT_STATE_BUDGET, enumerateLoop, planTo } from './actionSearch.js';
+import { NOT_NOW } from './knownHours.js';
 
 /** The kinds of plan `planLoop` returns. */
 export const PLAN_KINDS = Object.freeze({
@@ -49,12 +50,13 @@ const costAt = (model, s, i, costs) => priceOf(model, i, costs) + waitOf(model, 
  * The waits along `plan` from `state`, as a reasoning-line suffix ("; Watch the Ferry waits 2 (opens 12:00)"), or ''
  * when nothing waits — so a windowless graph's lines are exactly what they were.
  */
-function waitsAlong(model, state, plan, costs) {
+function waitsAlong(model, state, plan, costs, hiddenWindow = () => false) {
     if (!model.windowed) return '';
     const notes = [];
     let s = state;
     for (const i of plan) {
-        const note = waitNote(model, s, i);
+        // AN-HOURS-1: a window the case keeps back gets no wait note (it would say when it opens).
+        const note = hiddenWindow(i) ? null : waitNote(model, s, i);
         if (note) notes.push(`${model.nodes[i].name} ${note}`);
         s = perform(model, s, i, { costs });
     }
@@ -214,10 +216,15 @@ export function leastShortPlan(model, state, target, costs, budget = DEFAULT_STA
  * @param {object} [opts.start]        the state to plan from (default: a fresh loop with `items`)
  * @param {Iterable<string>} [opts.solved]  mystery question ids already solved (checked) — AN-MYST-2
  * @param {number} [opts.budget]
+ * @param {Iterable<string>} [opts.hiddenWindows]  AN-HOURS-1: node ids whose window the case keeps back (knownHours.js).
+ *   DISPLAY only: their reasoning lines name no wait and no closing time; the plan is the same with or without it
  * @returns {{kind: string, plan: string[], attempt: string|null, earns: string[], manaLeft: number, lines: string[]}}
  *   `plan` is node ids to perform in order; `attempt` a node to start without the mana to finish (drained as XP).
  */
-export function planLoop(model, { items = {}, checked = [], xp = {}, start, solved = [], budget = DEFAULT_STATE_BUDGET } = {}) {
+export function planLoop(model, { items = {}, checked = [], xp = {}, start, solved = [], budget = DEFAULT_STATE_BUDGET,
+    hiddenWindows = [] } = {}) {
+    const hiddenIds = new Set(hiddenWindows);
+    const hiddenWindow = (i) => hiddenIds.has(model.nodes[i]?.id);
     const done = new Set(checked);
     const solvedSet = new Set(solved);
     const costs = livePrices(model, xp);
@@ -254,7 +261,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
     if (goalAt >= 0) {
         const plan = planTo(entries, goalAt);
         const left = entries[goalAt].state.mana;
-        lines.push(`Goal reachable: ${name(goal)} via ${describePlan(model, plan)} (${plan.length} performance${plan.length === 1 ? '' : 's'}, ${poolAmountOf(model, left)} left)${waitsAlong(model, first, plan, costs)}.`);
+        lines.push(`Goal reachable: ${name(goal)} via ${describePlan(model, plan)} (${plan.length} performance${plan.length === 1 ? '' : 's'}, ${poolAmountOf(model, left)} left)${waitsAlong(model, first, plan, costs, hiddenWindow)}.`);
         return { kind: PLAN_KINDS.GOAL, plan: ids(plan), attempt: null, earns: [name(goal)], manaLeft: left, lines };
     }
 
@@ -276,7 +283,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
     if (best) {
         const plan = planTo(entries, best.k);
         const earnedNames = best.earned.map(name);
-        lines.push(`Chose: ${describePlan(model, plan)}, earning ${earnedNames.join(', ')} (${poolAmountOf(model, best.state.mana)} left)${waitsAlong(model, first, plan, costs)}.`);
+        lines.push(`Chose: ${describePlan(model, plan)}, earning ${earnedNames.join(', ')} (${poolAmountOf(model, best.state.mana)} left)${waitsAlong(model, first, plan, costs, hiddenWindow)}.`);
         for (const c of openChecks) {
             if (best.earned.includes(c)) continue;
             const a = alone.get(c);
@@ -286,7 +293,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
                     : `not together with ${earnedNames.join(', ')}`;
                 lines.push(`  ${name(c)}: ${why} (alone: ${describePlan(model, a.plan)}, ${poolAmountOf(model, a.left)} left).`);
             } else {
-                lines.push(`  ${name(c)}: ${notThisLoop(model, first, c, costs, budget)}.`);
+                lines.push(`  ${name(c)}: ${notThisLoop(model, first, c, costs, budget, hiddenWindow)}.`);
             }
         }
         return { kind: PLAN_KINDS.CHECKS, plan: ids(plan), attempt: null, earns: earnedNames, manaLeft: best.state.mana, lines };
@@ -306,8 +313,8 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
         if (learn) {
             const plan = planTo(entries, learn.k);
             const names = learn.got.map((f) => model.knowledge[f].name);
-            lines.push(`No check can be earned this loop. Learning ${names.join(', ')}: ${describePlan(model, plan)} (${poolAmountOf(model, learn.state.mana)} left)${waitsAlong(model, first, plan, costs)}.`);
-            for (const t of [...openChecks, ...goalTargets]) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget)}.`);
+            lines.push(`No check can be earned this loop. Learning ${names.join(', ')}: ${describePlan(model, plan)} (${poolAmountOf(model, learn.state.mana)} left)${waitsAlong(model, first, plan, costs, hiddenWindow)}.`);
+            for (const t of [...openChecks, ...goalTargets]) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget, hiddenWindow)}.`);
             return { kind: PLAN_KINDS.LEARN, plan: ids(plan), attempt: null, earns: [], learns: names, manaLeft: learn.state.mana, lines };
         }
     }
@@ -337,7 +344,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
         lines.push(`No check can be earned this loop. Closest: ${name(closest.t)}, short by ${poolAmountOf(model, closest.short)} `
             + `(${describePlan(model, closest.plan)}).`);
         lines.push(`Spending it for region XP: ${describePlan(model, plan)}${attempt !== null ? `, then attempting ${name(attempt)} with ${poolAmountOf(model, state.mana)}` : ''}.`);
-        for (const t of targets) if (t !== closest.t) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget)}.`);
+        for (const t of targets) if (t !== closest.t) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget, hiddenWindow)}.`);
         return {
             kind: PLAN_KINDS.XP, plan: ids(plan), attempt: attempt === null ? null : model.nodes[attempt].id,
             earns: [], manaLeft: attempt === null ? state.mana : 0, lines,
@@ -350,7 +357,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
     const plan = planTo(entries, most);
     lines.push(`Waiting for an item: no remaining check can be earned with what is held, whatever the ${poolWordOf(model)}.`);
     lines.push(`Spending ${poolAmountOf(model, entries[most].state.spent)} for region XP: ${describePlan(model, plan)}.`);
-    for (const t of targets) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget)}.`);
+    for (const t of targets) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget, hiddenWindow)}.`);
     return { kind: PLAN_KINDS.WAIT, plan: ids(plan), attempt: null, earns: [], manaLeft: entries[most].state.mana, lines };
 }
 
@@ -370,7 +377,7 @@ function neededKnowledge(model, start, done) {
 }
 
 /** Why target `t` cannot be earned this loop: short of mana by how much, or what requirement no plan meets. */
-function notThisLoop(model, start, t, costs, budget) {
+function notThisLoop(model, start, t, costs, budget, hiddenWindow = () => false) {
     const s = leastShortPlan(model, start, t, costs, budget);
     if (s) return `short by ${poolAmountOf(model, s.short)} (${describePlan(model, s.plan)})`;
     // Not even with unlimited mana: name the first requirement the node itself fails at its best state.
@@ -379,6 +386,8 @@ function notThisLoop(model, start, t, costs, budget) {
     const reached = entries.filter(({ state }) => whyNot(model, state, t, { costs, ignoreMana: true })?.code !== 'not-reached');
     if (!reached.length) return 'not reached this loop with what is held';
     const refusal = whyNot(model, reached[reached.length - 1].state, t, { costs, ignoreMana: true });
+    // AN-HOURS-1: too late for a window the case keeps back is "not now" (the time would say when it shuts).
+    if (refusal?.code === 'too-late' && hiddenWindow(t)) return NOT_NOW.text;
     if (refusal?.code === 'knowledge' || refusal?.code === 'solved' || refusal?.code === 'too-late') return refusal.text;
     return refusal ? `${refusal.text}, needs an item` : 'needs an item';
 }

@@ -40,7 +40,7 @@ import { argvHelp } from './argvHelp.js';
 import { ACTION_GRAPH_DRIVER, ACTION_NODES_GAME, compileActionGraph } from '../../frontend/modules/actionNodes/actionGraphCompiler.js';
 import { stringifyRulesJson } from '../../frontend/modules/shared/rulesJsonBuilder.js';
 import { goalIsMysteryQuestion } from '../../frontend/modules/actionNodes/actionGraph.js';
-import { caseLogicOf, presentOf } from '../../frontend/modules/actionNodes/mysteryCaseLogic.js';
+import { boxOf, caseLogicOf, presentOf } from '../../frontend/modules/actionNodes/mysteryCaseLogic.js';
 import { GAME_SUBMODULE_PATH } from '../../frontend/modules/mysteryArchipelago/mysteryPage.js';
 
 argvHelp(import.meta.url);
@@ -98,6 +98,15 @@ export function caseLogicForGraph(graph, repo = REPO) {
 export function casePresentForGraph(graph, repo = REPO) {
     if (graph?.mystery?.present !== true) return null;
     return presentOf(caseExportOf(graph, repo));
+}
+
+/**
+ * AN-HOURS-1: what the linked case's box keeps back (`boxOf` of its export), for a graph that says `mystery.present`;
+ * null for any other graph, and for a case whose export has no `box`. Display data for the runtime (knownHours.js).
+ */
+export function caseBoxForGraph(graph, repo = REPO) {
+    if (graph?.mystery?.present !== true) return null;
+    return boxOf(caseExportOf(graph, repo));
 }
 
 function caseExportOf(graph, repo) {
@@ -182,6 +191,7 @@ function compileOne({ graphFile, outFile, seed, exists, fillAttempts, check, qui
             seed,
             caseLogic: caseLogicForGraph(graph),
             casePresent: casePresentForGraph(graph),
+            caseBox: caseBoxForGraph(graph),
             graphPath: relative(REPO, graphPath),
             exists,
             ...(fillAttempts === undefined ? {} : { fillAttempts }),
