@@ -603,3 +603,124 @@ registerTest({
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+/* ══════════════════════════════════════════════════════════════════════
+ * lab-maze-export-refuse-gates — A SET HOLDING A GATED ROOM IS REFUSED BY NAME, AND SAVES AS A WON'T-PLAY DRAFT
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * ⚖ Robert 5c184d5c ("Refuse now"), 5be4aa6b ("Won't-play draft"), a96041c3 ("Name room + feature"). The hosted maze
+ * lab, reloaded on the row's OWN library database (asserted absent): the demo pack with ONE key door added to room 2
+ * (a real lock the wall/open map cannot express), ringed, REPORT. MEASURED at base: the REPORT allowed rules.json, every
+ * door FREE, and REPORT saved a version carrying those rules. Now the compile row names the room and the feature, the
+ * rules.json door is disabled, and the REPORT's save is a won't-play DRAFT whose note is the same sentence. The frame
+ * is put back, the world reloaded, the database deleted. Registered after the lab door-set rows and before
+ * `solverRouteTilesTests` (LAST).
+ */
+const GATED_ROW_ID = 'maze-lab-set-gated-room-refused';
+const GATED_ROOM = 2;
+
+async function testMazeLabSetGatedRoomRefused(tc) {
+  const dbName = dbNameOf(GATED_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const L = () => win()?.__labLibrary ?? null;
+  const S = () => win()?.__mazeLab?.set ?? null;
+  try {
+    const { emptyMazeOverlay } = await rowModules();
+    const { stampLibraryIdentity } = await import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js'));
+    const pack = await (await fetch(appUrl('./region-libraries/demo-maze-pack.json'))).json();
+    // ── the row's own document: the demo pack, room 2 given ONE key door on a free floor cell ──
+    const p = pack.entries[GATED_ROOM].payload;
+    const taken = new Set([[p.entrance.x, p.entrance.y], ...p.exits.map((e) => [e.x, e.y]), ...(p.items ?? []).map((i) => [i.x, i.y])]
+      .map(([x, y]) => `${x},${y}`));
+    const free = p.tiles.findIndex((t, i) => t === 0 && !taken.has(`${i % p.width},${Math.floor(i / p.width)}`));
+    const door = { x: free % p.width, y: Math.floor(free / p.width), id: 'door_red' };
+    const { provenance: _drop, ...rest } = pack;
+    const gated = stampLibraryIdentity({
+      ...rest, library_id: 'refuse-gates-row', name: 'Demo pack with one door', provenance: { source: GATED_ROW_ID },
+      entries: pack.entries.map((e, i) => (i === GATED_ROOM ? { ...e, payload: { ...e.payload, obstacles: [door] } } : e)),
+    });
+    const roomId = pack.entries[GATED_ROOM].entry_id;
+    tc.reportCondition(`precondition: room ${GATED_ROOM} ("${roomId}") holds one key door at (${door.x}, ${door.y})`, free >= 0);
+
+    clearCaches();
+    await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
+    lab.iframe.src = `${bootSrc}&source=set&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labSetText') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database, its SET arm ready', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
+    // ── the gated library, then the ring ──
+    doc().getElementById('labSetText').value = json(gated);
+    doc().getElementById('labSetLoad').click();
+    const held = await tc.pollForCondition(() => S()?.library_id === gated.library_id && S()?.mounted === true,
+      'the SET arm holds the gated library', 30000, 100);
+    tc.reportCondition('the SET arm holds the gated library', !!held);
+    if (!held) return tc.getOverallResult();
+    const overlay = { ...emptyMazeOverlay(), links: RING.map(([a, ea, b, eb]) => ({ from: [a, ea], to: [b, eb], one_way: false })) };
+    doc().getElementById('labSetText').value = json(overlay);
+    doc().getElementById('labSetLoad').click();
+    const ringed = await tc.pollForCondition(() => S()?.links === RING.length && S()?.mounted === true,
+      'the ring is drawn (four links)', 30000, 100);
+    tc.reportCondition('the ring is drawn (four links)', !!ringed);
+    if (!ringed) return tc.getOverallResult();
+
+    // ── REPORT: the compile row names the room and the feature; rules.json is disabled ──
+    doc().getElementById('editSetReport').click();
+    const row = await tc.pollForValue(() => [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])]
+      .map((l) => l.textContent).find((t) => t.includes('compileRegionAtlas REFUSED')) ?? null,
+    'the REPORT\'s compile row', WAIT, 100);
+    const says = `the room "${roomId}" cannot be exported: it carries obstacles (1, first "door_red" at [${door.x},${door.y}])`;
+    tc.log(`compile row: ${row}`);
+    tc.reportCondition(`the REPORT refuses the compile BY NAME: ${says}`, !!row && row.includes(says));
+    tc.assertEqual('the rules.json door is disabled', true, doc().getElementById('editDownloadRules')?.disabled ?? null);
+
+    // ── the REPORT's save is a won't-play DRAFT whose note is the same sentence (⚖ 5be4aa6b, a96041c3) ──
+    const saved = await tc.pollForValue(() => {
+      const r = L();
+      return r?.inFlight === 0 ? (r.saves ?? []).find((x) => x.status === 'saved') ?? null : null;
+    }, 'the REPORT\'s save landed', WAIT, 100);
+    tc.assertEqual('the REPORT saved a DRAFT, not a version', true, saved?.draft ?? null);
+    const note = saved ? await withLibrary(dbName, async (lib) => {
+      const got = await lib.getEntry(saved.entry_id);
+      return (got?.entry ?? got)?.wont_play?.why ?? null; // ⛓ the library stores it as `wont_play.why` (`labSetList.js`)
+    }) : null;
+    tc.log(`draft note: ${note}`);
+    tc.reportCondition('the draft\'s won\'t-play note names the room and the feature', !!note && note.includes(says));
+  } catch (e) {
+    tc.reportCondition(`the gated-room row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: GATED_ROW_ID,
+  name: 'Maze lab: a set holding a gated room is refused by name, and saves as a won\'t-play draft',
+  description: 'lab-maze-export-refuse-gates: the hosted maze lab, on the row\'s own database (asserted absent), holds the '
+    + 'demo pack with one key door added to room 2, ringed; REPORT names the room and the door in its compile row (at base '
+    + 'it allowed rules.json with every door free), the rules.json door is disabled, and the REPORT\'s save is a '
+    + 'won\'t-play draft whose note is the same sentence. The frame is put back, the world reloaded, the database deleted.',
+  testFunction: testMazeLabSetGatedRoomRefused,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

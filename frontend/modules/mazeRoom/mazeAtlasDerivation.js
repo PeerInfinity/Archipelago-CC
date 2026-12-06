@@ -266,8 +266,186 @@ export const emptyMazeOverlay = () => ({ ...emptyOverlay(), links: [] });
  * no directional tiles — its geometry is exactly wall-or-floor — so every cell
  * carries the empty ones, and the components the projection recomputes are the
  * connected blobs of floor.
+ *
+ * ⛔⛔⛔ **AND IT REFUSES, BY NAME, A ROOM THAT GRID CANNOT EXPRESS**
+ * (lab-maze-export-refuse-gates; ⚖ Robert 5c184d5c "Refuse now"). Wall-or-open
+ * drops every lock, gate, rock, trap, pull and hazard, so the compile of such a
+ * room is LOOSER than the room. This is THE choke point: every compile of a maze
+ * payload calls it (`rulesJsonOf`, the world compiles and the all-maze download in
+ * `mazeLabView.js`, the library save in `mazeLibraryMembers.js`), and the compiler
+ * does not catch a `gridFor` throw — so the WHOLE export refuses, never a partial
+ * file. `room` is the region id the sentence names.
+ *
+ * ⛓ `deriveAtlas` does NOT go through here (`structuralGridOf`): the derived atlas
+ * also feeds AUTHORING — the `set-access-rule` op and the rule-target picker — and
+ * refusing there would stop an author writing an exit rule anywhere in a set
+ * holding one gated room (⚖ js-33 / lab-15, Phase 0 § 3).
  */
-export function mazeGridFor(payload) {
+export function mazeGridFor(payload, { room = null } = {}) {
+    const grid = structuralGridOf(payload);
+    const why = inexpressibleFeaturesOf(payload);
+    if (why.length > 0) fail(exportRefusalSentence(room, why));
+    return grid;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛔⛔⛔ WHAT THE WALL/OPEN MAP CAN EXPRESS — AN ALLOWLIST, IN ONE PLACE
+ * (lab-maze-export-refuse-gates; ⚖ Robert 2026-12-05 5c184d5c "Refuse now")
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ⛓⛓ **THE FIELDS A ROOM MAY CARRY AND STILL EXPORT.** `mazeGridFor` above
+ * projects a payload onto wall-or-open and nothing else, so a rules file
+ * compiled from it gates only what the overlay's AUTHORED rules gate. Every
+ * other access-affecting field — a lock, a gate, a rock, a button, a trap, a
+ * pull, a moving hazard — would be DROPPED, and the rules file would be LOOSER
+ * than the room.
+ *
+ * ⛔ **FAIL CLOSED: an ALLOWLIST, not a denylist** (design-11's condition). It
+ * names what IS expressible or inert; every OTHER non-empty field refuses by
+ * name, so a field a later slice teaches the engine is refused until somebody
+ * decides it HERE. Each key is a field the maze DECLARES
+ * (`mazeSerializer.TILE_GRID_SIDECAR_FIELDS`, or an envelope field of
+ * `procgenCore/sidecarFields.js`) — `mazeAtlasDerivation.test.js` holds that, so
+ * a misspelt key cannot silently allow anything.
+ *
+ * ⛓ Refused today (the rest of the declared fields): `obstacles`, `entry_gates`,
+ * `blocks`, `buttons`, `buttonLib`, `action_lib`, `block_lib`, `block_sinks`,
+ * `traps`, `trapLib`, `pulls`, `pulsers`, `hazards` (⚖ Robert a96041c3 "Refuse
+ * until hazard-aware": the Maze Room panel's play loop blocks a move into one and
+ * sends the player back to the entrance) and `shared_world` (the room crosses
+ * into ANOTHER AP region mid-room, and the atlas exports it as one region).
+ */
+export const EXPRESSIBLE_PAYLOAD_FIELDS = Object.freeze({
+    width: 'the grid',
+    height: 'the grid',
+    tiles: 'the grid — every cell TILE_FLOOR or TILE_WALL, checked per cell',
+    entrance: 'the start cell',
+    exits: 'the region\'s own exits (a teleporter is an atlas exit kind)',
+    items: 'AP locations — AP mode grants nothing on pickup',
+    itemLib: 'item DEFINITIONS (a placement is `items`)',
+    obstacleLib: 'obstacle DEFINITIONS (a placement is `obstacles`, which refuses)',
+    longestShortestPath: 'a loop-mode cost, derived',
+    fogEnabled: 'a view flag',
+    manaEnabled: 'a loop-mode flag',
+    arrival: 'which cell a visit starts on',
+    consumableTiles: 'loop-mode pickups — not AP, and `step` never reads them',
+    manaTiles: 'loop-mode pickups — not AP, and `step` never reads them',
+    things: 'look-only (`mazeThings.js`)',
+    tileKinds: 'a LOOK whose logic the editor bakes onto `tiles` (blocked → wall) — checked per entry below',
+    level: 'provenance',
+    tile_size: 'provenance',
+    origin: 'provenance',
+    atlas_region: 'provenance',
+    atlas_sub_region: 'provenance',
+});
+
+/**
+ * ⛔ **NEVER EXPRESSIBLE, NOT EVEN AFTER STEP 2** (the tile-derivability census
+ * § 1): an arrow trap with no silencer and a lava pull are LOOSER under the
+ * engine's OWN derivation (a pull is non-monotone — the Suit can remove a
+ * target), so no rule can express them. Neither may ever be allowed: asserted
+ * at load.
+ */
+export const NEVER_EXPRESSIBLE_PAYLOAD_FIELDS = Object.freeze(['traps', 'pulls']);
+for (const f of NEVER_EXPRESSIBLE_PAYLOAD_FIELDS) {
+    if (Object.hasOwn(EXPRESSIBLE_PAYLOAD_FIELDS, f)) {
+        throw new Error(`mazeAtlasDerivation: "${f}" is never expressible and may not be allowed`);
+    }
+}
+
+/**
+ * ⛓ A placed tile kind's baked `pass`, and the only two the wall/open map holds:
+ * none written (walkable — the cell must be FLOOR) and `blocked` (the cell must
+ * be WALL). ⛔ Any other pass (`needs`, `one-way`) IS a gate — its lowered
+ * obstacle or entry gate refuses on its own, and a payload whose lowering is
+ * missing must not export as open floor either (design-11's condition 1).
+ */
+const TILE_KIND_BLOCKED_PASS = 'blocked';
+
+const isEmptyValue = (v) => v === undefined || v === null || (Array.isArray(v) && v.length === 0)
+    || (isPlainObject(v) && Object.keys(v).length === 0);
+
+const cellText = (x, y) => `[${x},${y}]`;
+
+/** The first cell a field's rows name — `{x, y}` or, for a hazard, its first `tiles` cell — or null. */
+function firstCellOf(value) {
+    for (const row of Array.isArray(value) ? value : []) {
+        if (Number.isInteger(row?.x) && Number.isInteger(row?.y)) return cellText(row.x, row.y);
+        const t = Array.isArray(row?.tiles) ? row.tiles[0] : null;
+        if (Number.isInteger(t?.x) && Number.isInteger(t?.y)) return cellText(t.x, t.y);
+    }
+    return null;
+}
+
+/** `tileKinds` entries whose baked pass the wall/open grid does not hold, as `{count, cell, detail}`, or null. */
+function tileKindMismatch(payload) {
+    const { width, tiles, tileKinds } = payload;
+    if (!Array.isArray(tileKinds) || !Array.isArray(tiles)) return null;
+    const bad = tileKinds.filter((k) => {
+        const cell = tiles[k?.y * width + k?.x];
+        if (k?.pass === undefined) return cell !== TILE_FLOOR;
+        if (k.pass === TILE_KIND_BLOCKED_PASS) return cell !== TILE_WALL;
+        return true;
+    });
+    if (bad.length === 0) return null;
+    const [first] = bad;
+    return {
+        count: bad.length,
+        cell: cellText(first?.x, first?.y),
+        detail: `"${first?.kind}" pass ${JSON.stringify(first?.pass ?? 'walkable')}`,
+    };
+}
+
+/**
+ * ⛓ EVERY feature of `payload` the wall/open map cannot express, in payload key
+ * order: `[{feature, count, cell, detail}]`. Empty ⇔ the room exports exactly as
+ * it did before this check existed.
+ */
+export function inexpressibleFeaturesOf(payload) {
+    const out = [];
+    for (const [key, value] of Object.entries(payload ?? {})) {
+        if (key === 'tiles' && Array.isArray(value)) {
+            const odd = (t) => t !== TILE_FLOOR && t !== TILE_WALL;
+            const at = value.findIndex(odd);
+            if (at >= 0) {
+                const w = payload.width;
+                out.push({
+                    feature: 'tiles', count: value.filter(odd).length,
+                    cell: cellText(at % w, Math.floor(at / w)), detail: `tile value ${JSON.stringify(value[at])}`,
+                });
+            }
+            continue;
+        }
+        if (key === 'tileKinds') {
+            const m = tileKindMismatch(payload);
+            if (m) out.push({ feature: 'tileKinds', ...m });
+            continue;
+        }
+        if (Object.hasOwn(EXPRESSIBLE_PAYLOAD_FIELDS, key) || isEmptyValue(value)) continue;
+        const count = Array.isArray(value) ? value.length : isPlainObject(value) ? Object.keys(value).length : 1;
+        const named = Array.isArray(value) ? value.find((r) => typeof r?.id === 'string') : null;
+        out.push({ feature: key, count, cell: firstCellOf(value), detail: named ? `"${named.id}"` : null });
+    }
+    return out;
+}
+
+/**
+ * ⛓⛓ **THE ONE SENTENCE** — the REPORT's compile row, the all-maze download, a
+ * world compile and the maze library's won't-play draft (⚖ Robert a96041c3
+ * "Name room + feature") all print it. It names the room and EVERY feature,
+ * each with its count, its first id and its first cell.
+ */
+export function exportRefusalSentence(room, features) {
+    const listed = features.map((f) => `${f.feature} (${f.count}${f.detail ? `, first ${f.detail}` : ''}`
+        + `${f.cell ? ` at ${f.cell}` : ''})`).join(', ');
+    return `the room ${room === null ? '(unnamed)' : `"${room}"`} cannot be exported: it carries ${listed}, which `
+        + 'the wall/open map cannot express, so a rules file would be LOOSER than the room. ⛔ REFUSED by name '
+        + '(the whole export, never a partial file); a hand rule or a derived rule for the feature will let it through.';
+}
+
+/** The structural half: a well-formed payload's wall/open cells. */
+function structuralGridOf(payload) {
     const { width, height, tiles } = payload ?? {};
     if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
         fail('mazeAtlasDerivation: a payload needs integer width/height, got '
@@ -441,7 +619,7 @@ export function deriveAtlas(entries, overlay = {}, deps = {}) {
         const payload = entry.payload ?? {};
         // ⛔ THE GRID IS BUILT HERE TOO, so a payload the COMPILE would choke on
         // is refused while the reader is still looking at the derivation.
-        mazeGridFor(payload);
+        structuralGridOf(payload);
         const why = multiComponentReason(payload, `entry "${regionId}" (room ${index})`);
         if (why) fail(`mazeAtlasDerivation: ${why}`);
         session.addRegion({
@@ -648,7 +826,7 @@ export function rulesJsonOf(session, deps = {}, { compileRegionAtlas, gameName =
             ...MAZE_CONDITION_DEPS,
             gridFor: (region) => {
                 const entry = entries[region.map_ref];
-                return entry ? mazeGridFor(entry.payload) : null;
+                return entry ? mazeGridFor(entry.payload, { room: region.region_id }) : null;
             },
         },
     });

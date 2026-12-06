@@ -8,7 +8,7 @@ import {
     applyBoost, buildActionModel, describePlan, isReached, loopStartState, perform, whyNot,
 } from './actionModel.js';
 import {
-    ACTION_SEARCH_REFUSALS, combinationByName, deriveActionLogic, enumerateLoop, itemCombinations,
+    ACTION_SEARCH_REFUSALS, DEFAULT_COMBINATION_BUDGET, combinationByName, deriveActionLogic, enumerateLoop, itemCombinations,
     minimalCombinations, planTo,
 } from './actionSearch.js';
 
@@ -67,6 +67,12 @@ describe('the exhaustive enumeration', () => {
         const product = model.boons.reduce((p, b) => p * (b.count + 1), 1);
         expect(itemCombinations(model)).toHaveLength(product);
         expect(() => itemCombinations(model, product - 1)).toThrow(ACTION_SEARCH_REFUSALS.COMBINATION_BUDGET);
+    });
+    it('the default combination budget is a cap: exactly at it enumerates, one over it refuses by name (AN-REC-5)', () => {
+        // One boon whose count + 1 is the product, no knowledge: the lattice is that boon alone.
+        const lattice = (product) => ({ boons: [{ name: 'b', count: product - 1 }], knowledge: [] });
+        expect(itemCombinations(lattice(DEFAULT_COMBINATION_BUDGET))).toHaveLength(DEFAULT_COMBINATION_BUDGET);
+        expect(() => itemCombinations(lattice(DEFAULT_COMBINATION_BUDGET + 1))).toThrow(ACTION_SEARCH_REFUSALS.COMBINATION_BUDGET);
     });
     it('minimal combinations drop every combination above another', () => {
         expect(minimalCombinations([[0, 1], [1, 0], [1, 1], [0, 2]])).toEqual([[0, 1], [1, 0]]);

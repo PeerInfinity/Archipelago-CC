@@ -381,6 +381,7 @@ function spotWindows(spots) {
  * other item assumed held: the question is the suit's own reach). Returns the anchor pairs connected with every disc
  * passable and disconnected with every disc cell removed (`[]` = the discs seal nothing, and a route can always avoid them).
  * The discs are taken TOGETHER, so two discs that each leave a way round but together close the room still seal.
+ * ⛓ tile-t-every-trap: a DIAGNOSTIC only (reported as `sealed`); it never decides which discs `stampTrapTongues` gates.
  */
 export function discsSeal({ grid, discs, anchors, passable }) {
     const { width, height } = grid;
@@ -434,10 +435,14 @@ export function stampTrapTongues({ grid, exempt = new Set(), pulls = [], killArm
     const traps = [];
     const live = pulls.filter((p) => tongueKills(p.tag ?? LAVATRAP_PULL.tag))
         .map((pull) => ({ pull, disc: trapTongueCells(pull, { grid, exempt }) })).filter((t) => t.disc.size > 0);
-    // Only where the live discs together SEAL a route (`discsSeal`): a room whose every route can avoid them is left as
-    // the analyzer had it (no gate, no sub-region split). `passable` null = every disc is gated (the unit rows' shape).
+    // ⛓⛓ tile-t-every-trap — ⚖ Robert 2026-12-05 "Build: gate every trap": EVERY live disc is stamped, as the header says.
+    // The seal test (`discsSeal`) no longer decides: it is a DIAGNOSTIC, still computed when `passable` is given and still
+    // reported as `sealed` (`[]` = no anchor pair is cut, which says nothing about a cell's price). It used to skip a room
+    // whose discs cut no anchor pair (L80, L108), and that left L80's (5,8), 32 px from lavatrap (5,6), priced by rule K's
+    // cut alone: `r8c4 -> r9c5` cost Or(Sword, Ghost Spear, Wand, 2xShield) where the game reels and kills a player without
+    // the Dark Suit (witness: cloud-report-rules-k-wand-rows-witness, § L80 r8c4 → r9c5). A disc a route can avoid still
+    // costs nothing: the analyzer's flood measures that.
     const sealed = passable ? discsSeal({ grid, discs: live.map((t) => t.disc), anchors, passable }) : null;
-    if (sealed && sealed.length === 0) return { grid, traps, sealed };
     for (const { pull, disc } of live) {
         const cls = TONGUE_KILL_CLASSES[pull.tag ?? LAVATRAP_PULL.tag];
         const arms = killArms.get(pull.tile.join(',')) ?? [];
