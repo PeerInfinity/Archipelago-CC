@@ -5,8 +5,11 @@
  * `presetRun.js`; the panel's methods are one-line callers over `this`. These
  * rows hold each builder to a HAND-WRITTEN expected object for one small state
  * (so a builder that silently drops an input goes red — the plan's mutants A
- * and B: the sphere builder dropping `hazardOpts`, the spiral builder dropping a
+ * and B: the sphere builder dropping an input, the spiral builder dropping a
  * library quota), and hold the sparse-params merge to `applyPresetState`'s.
+ * ⛓ CONTENT SETS HAZ-2: no builder hands the engine `hazardOpts` any more (the old
+ * `enableHazards` path is gone, ⚖ Robert 2026-12-05 Q2); a world's hazards come from
+ * the hazards pack under "what exists", on `regionParams`.
  *
  * The registry is populated from `REGISTRY_LIBRARIES` (derived, never a literal
  * list) — the panel registers all eight, and a run assembled against a partial
@@ -23,7 +26,7 @@ import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
     buildRunFromState, runPresetHeadless, panelDefaultParams, DEFAULT_PARAMS,
-    effectiveHazardOpts, activeSubstrateDict,
+    activeSubstrateDict,
     GENERATION_COST, substrateGenerationCost, presetSubstrateIds, heavySubstrateIds,
     gridDimsForSource, pinnedGridKeys, sourceSizedParams, topDownGridSide, TOPDOWN_GRID_KEYS,
     TOPDOWN_GRID_INPUT_MAX, worldContentStackOf,
@@ -81,7 +84,6 @@ describe('buildRunFromState — shuffled spiral', () => {
                     startSubstrate: 'maze',
                     substrateConfig: { 'library:probe-lib': { libraryDoc: LIB.library } },
                 },
-                hazardOpts: null,
             },
             compileIn: {
                 seed: 3,
@@ -104,7 +106,7 @@ describe('buildRunFromState — sphere growth', () => {
     const bundle = {
         mode: 'sphereGrowth',
         params: {
-            seed: 2, sphereCount: 2, enableHazards: true, hazardCount: 2, startSubstrate: 'maze',
+            seed: 2, sphereCount: 2, hazardCount: 2, startSubstrate: 'maze',
         },
         scenario: { items: { victory: 1, key_red: 1 }, obstacles: {} },
         substrateQuotas: { maze: 99 },
@@ -112,7 +114,7 @@ describe('buildRunFromState — sphere growth', () => {
         substrateMode: 'quotas',
     };
 
-    it('builds the runner config ① consumes, hazards included', () => {
+    it('builds the runner config ① consumes (a hazard count with no hazards pack named adds nothing)', () => {
         const { mode, run } = buildRunFromState(bundle);
         expect(mode).toBe('sphereGrowth');
         expect(run.prep).toEqual({
@@ -127,9 +129,6 @@ describe('buildRunFromState — sphere growth', () => {
             seed: 2,
             regionSize: { width: 8, height: 6 },
             regionParams: defaultContentParams(bundle),
-            hazardOpts: {
-                enabled: true, count: 2, maxConsecutiveFails: 10, wallOverlapAllowed: false,
-            },
             maxItemsPerRegion: 2,
             fillerCount: 0,
             revisitRatio: 0.25,
@@ -213,7 +212,6 @@ describe('buildRunFromState — top-down', () => {
             regionSizeBase: { width: 8, height: 6 },
             substrateMix: { maze: 2, text_adventure: 1 },
             regionParams: defaultContentParams(bundle),
-            hazardOpts: null,
             sphereLog: null,
             enableLoopMode: false,
             regionXpEffect: 'cost',
@@ -362,7 +360,6 @@ describe('buildRunFromState — grid growth', () => {
                     asymmetricExits: 'add',
                     substrateMix: { text_adventure: 1 },
                 },
-                hazardOpts: null,
             },
             compile: {
                 seed: 5,
@@ -385,11 +382,15 @@ describe('the normalisation and the shared helpers', () => {
         // The maze's hazard params and its library's connection flags come from
         // the maze entry's own declaration now (C1), not from DEFAULT_PARAMS.
         const mazeDeclared = substrateRegistry.get('maze').defaultProcgenParams;
-        for (const key of ['mazeRequireSameWall', 'mazeRequireTileAlign', 'enableHazards',
-            'hazardCount', 'hazardMaxConsecutiveFails', 'hazardWallOverlapAllowed']) {
+        for (const key of ['mazeRequireSameWall', 'mazeRequireTileAlign', 'hazardCount', 'hazardMaxConsecutiveFails']) {
             expect(DEFAULT_PARAMS).not.toHaveProperty(key);
             expect(mazeDeclared).toHaveProperty(key);
             expect(defaults[key]).toEqual(mazeDeclared[key]);
+        }
+        // ⛓ HAZ-2 (⚖ Q2, Q4): the old switch and the wall-overlap option are gone from every default.
+        for (const key of ['enableHazards', 'hazardWallOverlapAllowed']) {
+            expect(defaults, key).not.toHaveProperty(key);
+            expect(mazeDeclared, key).not.toHaveProperty(key);
         }
         const { run } = buildRunFromState({
             mode: 'gridGrowth', params: { seed: 9 }, scenario: { items: {}, obstacles: {} },
@@ -411,11 +412,21 @@ describe('the normalisation and the shared helpers', () => {
             .toThrow(/the bundle's mode "nope" is not one of gridGrowth, sphereGrowth, shuffledSpiral, topDown/);
     });
 
-    it('hazardOpts is null unless hazards are on with a positive count', () => {
-        expect(effectiveHazardOpts({ enableHazards: false, hazardCount: 3 })).toBeNull();
-        expect(effectiveHazardOpts({ enableHazards: true, hazardCount: 0 })).toBeNull();
-        expect(effectiveHazardOpts({ enableHazards: true, hazardCount: 2.7, hazardMaxConsecutiveFails: 0 }))
-            .toEqual({ enabled: true, count: 2, maxConsecutiveFails: 1, wallOverlapAllowed: false });
+    it('⛓ HAZ-2 — no builder hands the engine hazardOpts, and a stale `enableHazards: true` changes no run (⚖ Q2: not read)', () => {
+        const SOURCE = Object.freeze({ game_name: 'Probe', regions: { 1: {} } });
+        const STATES = [
+            { mode: 'shuffledSpiral', params: { seed: 3, startSubstrate: 'maze' }, substrateQuotas: { maze: 2 } },
+            { mode: 'sphereGrowth', params: { seed: 2, sphereCount: 2, startSubstrate: 'maze' }, substrateQuotas: { maze: 99 } },
+            { mode: 'gridGrowth', params: { seed: 5, gridWidth: 2, maxRegions: 4 }, substrateQuotas: { maze: 3 } },
+            { mode: 'topDown', params: { seed: 4 }, substrateMix: { maze: 1 }, substrateMode: 'mix' },
+        ];
+        for (const st of STATES) {
+            const state = { scenario: { items: { victory: 1 }, obstacles: {} }, substrateMix: {}, substrateMode: 'quotas', ...st };
+            const stale = { ...state, params: { ...state.params, enableHazards: true, hazardCount: 3, hazardWallOverlapAllowed: true } };
+            const plain = JSON.stringify(buildRunFromState(state, { topDownSource: SOURCE }).run);
+            expect(plain, st.mode).not.toContain('hazardOpts');
+            expect(JSON.stringify(buildRunFromState(stale, { topDownSource: SOURCE }).run), st.mode).toBe(plain);
+        }
     });
 
     it('no registry entry declares libraryObstacles: no builder hands the engine an obstacle library beyond DEFAULT_OBSTACLES, so such a vocabulary has no reader', () => {

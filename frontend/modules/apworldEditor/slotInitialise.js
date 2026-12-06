@@ -56,7 +56,8 @@ import {
     layoutTopDown, realiseTopDownGen, resolveTopDownStart, topDownRoomSizes,
 } from '../procgenPipeline/procgenPipelineEngine.js';
 import { assembleRegionParams, mergeSubstrateItemLib } from '../procgenPipeline/sphereConfigHooks.js';
-import { effectiveHazardOpts, topDownGridSide } from '../procgenPipeline/presetRun.js';
+import { CONTENT_SET_KEY, DEFER_CONTENT_SET, RECORDED_EXISTS_KEY } from '../procgenPipeline/worldContent.js';
+import { topDownGridSide } from '../procgenPipeline/presetRun.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { makeTrueRule } from '../shared/rulesJsonBuilder.js';
@@ -225,17 +226,18 @@ export const INITIALISE_SIZE_KEYS = Object.freeze({ width: 'regionWidth', height
  * ⛓ The knobs a target is realised with — the R2 composition over the BAG (S2:
  * the form's; absent = the target's own `defaultProcgenParams`, the pre-S2
  * answer): `regionParams` through its `buildRegionParams` (top-down mode) over
- * top-down's `{maxIterations: 0}`, `hazardOpts` through `effectiveHazardOpts`.
+ * top-down's `{maxIterations: 0}`. (⛓ CONTENT SETS HAZ-2: no `hazardOpts` any more — a maze room's hazards
+ * come from the hazards pack under "what exists", which rides in regionParams; `contentSet` is the set the job
+ * loaded for those packs, `regionGenerationRun.attachJobContent`.)
  */
-export function initialiseKnobs(substrate, bag) {
+export function initialiseKnobs(substrate, bag, contentSet = null) {
     const entry = substrateRegistry.get(substrate);
     if (bag === undefined) bag = { ...(entry?.defaultProcgenParams ?? {}) };
     return {
         regionParams: {
             ...REGENERATE_BASE_REGION_PARAMS,
-            ...assembleRegionParams({ activeIds: [substrate], mode: 'topDown', params: bag }),
+            ...assembleRegionParams({ activeIds: [substrate], mode: 'topDown', params: bag, contentSet }),
         },
-        hazardOpts: effectiveHazardOpts(bag),
     };
 }
 
@@ -496,7 +498,9 @@ export function planInitialise(doc, player, opts = {}) {
         menuExits: menuFedOf(regionsOf(doc, a.player), layout.menuName).size,
         menuRoots: layout.menuRoots.map((r) => ({ ...r })),
         regionSize: { ...layout.uniformSize },
-        ...roomSizesOf(layout, initialiseKnobs(a.substrate, a.bag).regionParams),
+        // ⛓ HAZ-2 — the preview loads no set: a bag naming "what exists" packs composes without one (the build loads it).
+        ...roomSizesOf(layout, initialiseKnobs(a.substrate, a.bag,
+            a.bag?.[RECORDED_EXISTS_KEY]?.length ? DEFER_CONTENT_SET : null).regionParams),
     };
 }
 
@@ -576,7 +580,7 @@ export function initialiseSlot(args) {
     //   with (defs in `items[p]`, names in `starting_items[p]`).
     const candidates = grantedLibraryItems(doc, a.player, [a.substrate], { avoidIds: itemIdsOf(doc, a.player) });
     const freeItems = candidates.startingItems;
-    const { regionParams, hazardOpts } = initialiseKnobs(a.substrate, a.bag);
+    const { regionParams } = initialiseKnobs(a.substrate, a.bag, args[CONTENT_SET_KEY] ?? null);
     let layout;
     let building = null;
     try {
@@ -585,7 +589,6 @@ export function initialiseSlot(args) {
             itemLib: mergeSubstrateItemLib(DEFAULT_ITEMS, [a.substrate]),
             obstacleLib: DEFAULT_OBSTACLES,
             regionParams,
-            hazardOpts,
             consumableTileOpts: null,
             freeItems,
         });
@@ -632,6 +635,9 @@ export function initialiseSlot(args) {
         //   cells' box widened to (0,0) — `max + 1` for cells ≥ 0, as before — and `grid_origin` only when negative.
         ...gridRecordOf(entries),
         ...(configs ? { [SUBSTRATE_CONFIGS_KEY]: configs } : {}),
+        // ⛓ HAZ-2 — the world's "what exists" packs, recorded as the pipeline records them (only when named), so a
+        //   later regenerate keeps them (`existsForRebuild`).
+        ...(regionParams[RECORDED_EXISTS_KEY] ? { [RECORDED_EXISTS_KEY]: [...regionParams[RECORDED_EXISTS_KEY]] } : {}),
     };
     return {
         ok: true,

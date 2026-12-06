@@ -35,7 +35,7 @@ import {
     HAZARD_LAW_MAX_AXIS, HAZARD_ROOM_SKIPS, hazardLawAxis, hazardLawContext, hazardsNeutral, placeNeutralHazards,
 } from './mazeHazardLaw.js';
 import {
-    HAZARDS_KEY, HAZARD_PLAN_FIELD, HAZARD_SHORTFALL_FIELD, hazardRegionParams, hazardReservedTiles,
+    HAZARDS_KEY, HAZARDS_PACK_ID, HAZARD_PLAN_FIELD, HAZARD_SHORTFALL_FIELD, hazardRegionParams, hazardReservedTiles,
 } from './mazeHazardsGen.js';
 import { DEFAULT_MAZE_PROCGEN_PARAMS } from './mazeProcgenParams.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
@@ -64,6 +64,7 @@ describe('HAZ-1 — the hazards pack: registered, no image file, never a theme, 
     it('packs.json lists it; no content stack (theme) names it; it is not the maze\'s default pack', () => {
         const reg = parseRegistry(JSON.parse(readFileSync(join(ROOT, 'frontend/packs/packs.json'), 'utf8')));
         expect(reg.packs).toContain(PACK_ID);
+        expect(HAZARDS_PACK_ID, 'the panel shortcut names this pack (HAZ-2)').toBe(PACK_ID);
         expect(Object.values(reg.contentStacks ?? {}).flat()).not.toContain(PACK_ID);
         expect(substrateRegistryEntry.defaultContentPack).not.toBe(PACK_ID);
         expect(effectiveContentStack({ substrateIds: ['maze'] })).not.toContain(PACK_ID);
@@ -265,19 +266,27 @@ describe('HAZ-1 — the content-module pass', () => {
         expect(hazardsNeutral(w, w.hazards ?? []).neutral).toBe(true);
     });
 
-    it('the old switch on: exactly the old path (same hazards, same draws), the plan dropped', () => {
-        const opts = { hazardOpts: { enabled: true, count: 3 } };
+    it('⛓ HAZ-2 — no plan, no hazards and no draw, whatever options the pass is handed (the old switch is not read, ⚖ Q2)', () => {
         const a = roomWorld();
         const ra = countingRng(9);
-        applyMazeContentModules(a, opts, ra);
+        applyMazeContentModules(a, { hazardOpts: { enabled: true, count: 3 } }, ra);
+        expect(a.hazards ?? []).toEqual([]);
+        expect(ra.draws).toBe(0);
+        expect(HAZARD_SHORTFALL_FIELD in a).toBe(false);
+    });
+
+    it('⛓ HAZ-2 — a plan is placed the same with or without the old option bag beside it', () => {
+        const a = roomWorld();
+        a[HAZARD_PLAN_FIELD] = plan();
+        const ra = countingRng(9);
+        applyMazeContentModules(a, {}, ra);
         const b = roomWorld();
         b[HAZARD_PLAN_FIELD] = plan();
         const rb = countingRng(9);
-        applyMazeContentModules(b, opts, rb);
+        applyMazeContentModules(b, { hazardOpts: { enabled: true, count: 3, wallOverlapAllowed: true } }, rb);
         expect(b.hazards).toEqual(a.hazards);
         expect(rb.draws).toBe(ra.draws);
-        expect(HAZARD_PLAN_FIELD in b).toBe(false);
-        expect(HAZARD_SHORTFALL_FIELD in b).toBe(false);
+        expect(b[HAZARD_SHORTFALL_FIELD]).toEqual(a[HAZARD_SHORTFALL_FIELD]);
     });
 });
 
@@ -313,21 +322,26 @@ describe('HAZ-1 — tile kinds placed after the hazards keep them neutral (⚖ p
     });
 });
 
-describe('HAZ-1 — a whole world naming the pack (the shipped hazards world, the switch off, exists: [hazards])', async () => {
+describe('HAZ-1/HAZ-2 — a whole world naming the pack (the shipped hazards definition, which names it since HAZ-2)', async () => {
     const { SHIPPED_PRESETS } = await import('../procgenPipeline/presetDefs.js');
     const { prepareRunFromState, runPresetHeadless } = await import('../procgenPipeline/presetRun.js');
     const { REGISTRY_LIBRARIES } = await import('../../../scripts/procgen/reference/registry.mjs');
     for (const rel of REGISTRY_LIBRARIES) await import(join(ROOT, rel)); // eslint-disable-line no-await-in-loop
     const BASE = SHIPPED_PRESETS.find((p) => p.id === 'shipped:maze-hazards-loop-demo').state;
-    const build = async (params) => (await runPresetHeadless(await prepareRunFromState(
-        { ...structuredClone(BASE), params: { ...BASE.params, ...params } }, { io }))).rulesJson;
+    const build = async (params) => {
+        const merged = { ...BASE.params, ...params };
+        for (const [k, v] of Object.entries(params)) if (v === undefined) delete merged[k];
+        return (await runPresetHeadless(await prepareRunFromState({ ...structuredClone(BASE), params: merged }, { io }))).rulesJson;
+    };
     const rooms = (rj) => Object.values(rj.preset_sidecars ?? {}).flatMap((r) => Object.values(r))
         .filter((s) => s.substrate === 'maze' && s.playable_payload);
 
     it('places hazards, every room neutral, every hazard room refuses on export; without the pack, none', async () => {
-        const withPack = rooms(await build({ enableHazards: false, exists: [PACK_ID] }));
-        const without = rooms(await build({ enableHazards: false }));
+        const withPack = rooms(await build({ exists: [PACK_ID] }));
+        const without = rooms(await build({ exists: undefined }));
         expect(without.every((s) => !(s.playable_payload.hazards?.length))).toBe(true);
+        // ⛓ HAZ-2 (⚖ Q2): the old switch, still in a stale bag, is not read — the same world as no pack at all.
+        expect(JSON.stringify(rooms(await build({ exists: undefined, enableHazards: true })))).toBe(JSON.stringify(without));
         const hazardRooms = withPack.filter((s) => s.playable_payload.hazards?.length);
         expect(hazardRooms.length).toBeGreaterThan(0);
         for (const s of withPack) {
@@ -343,5 +357,23 @@ describe('HAZ-1 — a whole world naming the pack (the shipped hazards world, th
             expect(mazeFeaturesOf(s.playable_payload)).toContain('moving_hazard');
             expect(derivationStatus('moving_hazard', derivationContext(s.playable_payload)).verdict).toBe('refuse');
         }
+    }, 120_000);
+
+    // ⛓ HAZ-2 — the shipped definition AS SHIPPED (no override): hazards kept per maze room, seeds 1–20. Measured at
+    //   HAZ-2's Phase A; identical, room for room, to HAZ-1's pack arm (`enableHazards: false, exists: [hazards]`)
+    //   on the same seeds. It asks 3 per room ("up to 3", ⚖ Robert 2026-12-06): 240 asked, 121 kept.
+    const SHIPPED_KEPT = [
+        [0, 3, 0, 3], [0, 0, 3, 3], [0, 0, 3, 3], [0, 0, 3, 3], [1, 0, 3, 3], [1, 0, 3, 3], [0, 3, 3, 3], [0, 3, 3, 3],
+        [0, 3, 0, 3], [1, 0, 3, 3], [0, 0, 3, 3], [0, 0, 0, 3], [0, 1, 3, 3], [0, 0, 3, 3], [0, 0, 0, 3], [0, 0, 0, 3],
+        [0, 3, 0, 3], [0, 3, 3, 3], [0, 3, 0, 3], [0, 0, 0, 3],
+    ];
+    it('⛓ HAZ-2 — the shipped definition keeps, per room on seeds 1–20, exactly the pinned counts (never more than 3)', async () => {
+        const kept = [];
+        for (let seed = 1; seed <= 20; seed++) {
+            // eslint-disable-next-line no-await-in-loop
+            kept.push(rooms(await build({ seed })).map((s) => s.playable_payload.hazards?.length ?? 0));
+        }
+        expect(kept).toEqual(SHIPPED_KEPT);
+        expect(kept.flat().reduce((a, b) => a + b, 0)).toBe(121);
     }, 120_000);
 });

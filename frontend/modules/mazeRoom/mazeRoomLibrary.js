@@ -35,7 +35,6 @@ import {
     tileGridLibraryEntryRefusal,
 } from './mazeLibraryEntry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { generateHazards } from '../shared/procgen/contentModules/hazardPathGen.js';
 import {
     generateConsumableTiles,
     consumableTilesActive,
@@ -57,7 +56,7 @@ import {
 import { thingsDeserializer, thingsRegionCore, thingsSerializer } from './mazeThings.js';
 import { tileKindsDeserializer } from './mazeTileKinds.js';
 import {
-    HAZARD_PLAN_FIELD, HAZARDS_KEY, hazardRegionParams, hazardReservedTiles, hazardsRegionCore, placePlannedHazards,
+    HAZARD_PLAN_FIELD, HAZARDS_KEY, hazardRegionParams, hazardsRegionCore, placePlannedHazards,
 } from './mazeHazardsGen.js';
 import { tileKindsRegionCore, tileKindsSerializer } from './mazeTileKindsGen.js';
 import { MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY, mazeBiomeRegionParams, regionBiomeOf } from './mazeRegionBiomes.js';
@@ -85,20 +84,20 @@ import {
  *
  * @param {object} world - target world (must have width/height/tiles)
  * @param {object} opts
- * @param {object|null} opts.hazardOpts - { enabled, count?,
- *   maxConsecutiveFails?, wallOverlapAllowed? }; null/disabled = no-op, unless
- *   ⛓ HAZ-1 the world carries a hazard plan (its "what exists" packs offer hazard
- *   kinds: `mazeHazardsGen.js`), placed under the neutral law
+ * Hazards come only from the world's hazard plan (⛓ HAZ-1/HAZ-2: its "what
+ *   exists" packs offer hazard kinds, `mazeHazardsGen.js`), placed under the
+ *   neutral law. The pass reads no hazard option (⚖ Robert 2026-12-05 Q2: the
+ *   old `hazardOpts.enabled` path is gone, with no compatibility code).
  * @param {object|null} opts.consumableTileOpts - { consumableCount?,
  *   manaCount?, manaAmount?, pool?, countPerTile? } (X1); null/inactive = no-op
  * @param {{next:()=>number}} rng
  */
 export function applyMazeContentModules(
     world,
-    { hazardOpts = null, consumableTileOpts = null } = {},
+    { consumableTileOpts = null } = {},
     rng,
 ) {
-    applyHazards(world, hazardOpts, rng);
+    applyHazards(world, rng);
     // X1 consumable tiles. Deliberately last and deliberately guarded by
     // consumableTilesActive: at the byte-inert defaults this returns
     // before touching `rng`, so the shared stream is identical to a
@@ -109,29 +108,14 @@ export function applyMazeContentModules(
 }
 
 /**
- * The hazard module. ⛓ HAZ-1: a world whose region core recorded a hazard PLAN (its "what exists" packs offer hazard
- * shapes, `mazeHazardsGen.js`) places from the plan under the neutral law — unless the old switch is on
- * (`hazardOpts.enabled`), which runs exactly as before. The plan is removed either way.
+ * The hazard module: a world whose region core recorded a hazard PLAN (its "what exists" packs offer hazard shapes,
+ * `mazeHazardsGen.js`) places from the plan under the neutral law; the plan is removed. No plan: nothing, no draw.
  */
-function applyHazards(world, hazardOpts, rng) {
+function applyHazards(world, rng) {
     const plan = world[HAZARD_PLAN_FIELD] ?? null;
-    if (plan) delete world[HAZARD_PLAN_FIELD];
-    if (!hazardOpts || !hazardOpts.enabled) {
-        if (plan) placePlannedHazards(world, plan, rng);
-        return;
-    }
-    const count = Math.max(0, Math.floor(hazardOpts.count ?? 0));
-    if (count === 0) return;
-    // Keep hazards off entrance / exit / location tiles (`hazardReservedTiles`).
-    const result = generateHazards(world, {
-        count,
-        maxConsecutiveFails: hazardOpts.maxConsecutiveFails ?? 10,
-        wallOverlapAllowed: !!hazardOpts.wallOverlapAllowed,
-        initialReservedTiles: hazardReservedTiles(world),
-    }, rng);
-    if (result.hazards.length > 0) {
-        world.hazards = result.hazards.map((h) => ({ ...h, phase: 0 }));
-    }
+    if (!plan) return;
+    delete world[HAZARD_PLAN_FIELD];
+    placePlannedHazards(world, plan, rng);
 }
 
 export const substrateRegistryEntry = Object.freeze({

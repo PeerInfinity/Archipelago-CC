@@ -62,7 +62,7 @@ What goes into the world.
 | **Enable loop mode** | Builds the world for [Loop mode](../tutorials/procgen-loop-mode-jta.md): each action costs mana, and a run restarts when it runs out. |
 | **Discovery mode** | **Same as loop mode** (default), **On** or **Off**. Same as loop mode: the world is in Discovery mode exactly while it is in Loop mode. On: as in Loop mode while it is on, and walk-to-reveal without it. Off: no Discovery mode, and everything counts as discovered. On and Off are saved in the world. The [Discovery panel guide](discoveryPanel.md#loop-mode-and-a-worlds-own-discovery-mode) has the full table. |
 
-Below these, each substrate you chose has its own parameters (for a maze, for example, **Maze rooms play as** and **Enable hazards**). **Reset Defaults** puts only the parameters and the scenario back.
+Below these, each substrate you chose has its own parameters (for a maze, for example, **Maze rooms play as** and **Hazards (the hazards pack)**). The hazards box adds the *hazards* pack to the world's "what exists" list. Maze rooms then get moving hazards, and **Hazards per region** and **Max consecutive fails** appear beside it. A hazard is kept only where every exit and item stays reachable by waiting, so some rooms get fewer than the count asks. **Reset Defaults** puts only the parameters and the scenario back.
 
 ### Running the pipeline
 

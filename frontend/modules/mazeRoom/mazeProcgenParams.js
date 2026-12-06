@@ -12,11 +12,11 @@
  * behind a `localRenderers = { maze: … }` table). The maze declares:
  *
  *   - defaultProcgenParams       — the panel merges this into its defaults.
- *   - renderProcgenParams        — the hazard controls (maze content modules
- *     Phase 2e), in the panel's per-substrate "maze parameters" subsection.
- *     The hazard params build ENGINE vocabulary (presetRun's
- *     effectiveHazardOpts → hazardOpts, which only a substrate declaring
- *     `applyContentModules` acts on), so the maze has no buildRegionParams.
+ *   - renderProcgenParams        — the maze's controls in the panel's
+ *     per-substrate "maze parameters" subsection, the hazards shortcut among
+ *     them (⛓ CONTENT SETS HAZ-2: it adds / removes the hazards pack in
+ *     "what exists"; the numbers reach the region through the entry's
+ *     buildRegionParams, `mazeHazardsGen.hazardRegionParams`).
  *   - buildLibraryRegionParams   — the regionParams a SELECTED maze library
  *     entry reads. Consulted for the substrates of the selected sphere
  *     libraries, not the active quotas: a maze pack realises maze regions
@@ -36,6 +36,10 @@ import { BIOMES } from '../procgenCore/skeletonKinds.js';
 import {
     MAZE_BIOME_KEY, REGION_BIOMES, TILE_KINDS_DOMAINS, TILE_KINDS_KEY, mazeBiomeIds, placesTileKinds,
 } from './mazeRegionBiomes.js';
+import { HAZARDS_PACK_ID } from './mazeHazardsGen.js';
+
+/** ⛓ CONTENT SETS HAZ-2 — the class the hazards shortcut's checkbox carries (a handle for tests and tutorials). */
+export const HAZARDS_PACK_TOGGLE_CLASS = 'procgen-pipeline-hazards-pack';
 
 // ── Panel parameter defaults ────────────────────────────────────────
 export const DEFAULT_MAZE_PROCGEN_PARAMS = Object.freeze({
@@ -47,14 +51,13 @@ export const DEFAULT_MAZE_PROCGEN_PARAMS = Object.freeze({
     // satisfy tile-align without a carve, so it throws).
     mazeRequireSameWall: false,
     mazeRequireTileAlign: false,
-    // Hazard module (maze content modules Phase 2). When enabled, every maze
-    // region gets `hazardCount` hazards placed by hazardPathGen through the
-    // entry's applyContentModules. Disabled by default — existing presets stay
-    // hazard-free unless the caller opts in.
-    enableHazards: false,
+    // The hazard NUMBERS (⛓ CONTENT SETS HAZ-2). Whether a world has hazards is
+    // whether it names the hazards pack under "what exists" (`params.exists`,
+    // ⚖ Robert 2026-12-05 Q1); these are only how many per region and when
+    // placement gives up. They reach the region as `params.hazards`
+    // (`mazeHazardsGen.hazardRegionParams`), each kept only under the neutral law.
     hazardCount: 3,
     hazardMaxConsecutiveFails: 10,
-    hazardWallOverlapAllowed: false,
     // How a SPIRAL world's maze rooms are entered (⚖ the user, 2026-10-10,
     // tutorial-bugs): 'zone' = every arrival lands on the room's entrance, the
     // point its compiled logic is measured from; 'region' = land on the exit
@@ -176,9 +179,8 @@ function renderMazeBiomeBlock(params, onChange) {
 }
 
 /**
- * The hazard sub-fields shown while hazards are enabled: count per region, max
- * consecutive placement failures before stopping, and the wall-overlap toggle —
- * one container, so the toggle can show / hide them as a unit.
+ * The hazard number fields shown while the world names the hazards pack: count per region and the consecutive
+ * placement failures before a room stops trying. One container, so the shortcut can show / hide them as a unit.
  */
 function renderHazardSubFields(params, onChange) {
     const wrap = document.createElement('div');
@@ -192,22 +194,28 @@ function renderHazardSubFields(params, onChange) {
         key: 'hazardMaxConsecutiveFails', label: 'Max consecutive fails',
         title: 'Stop early after this many failed placement attempts in a row', def: 10, min: 1, integer: true,
     }, onChange));
-
-    const overlapInput = document.createElement('input');
-    overlapInput.type = 'checkbox';
-    overlapInput.checked = !!params.hazardWallOverlapAllowed;
-    overlapInput.addEventListener('change', () => {
-        params.hazardWallOverlapAllowed = !!overlapInput.checked;
-        onChange();
-    });
-    wrap.appendChild(fieldRow('Allow wall overlap',
-        'Hazard paths may include wall tiles (still must contain ≥1 floor tile)', overlapInput));
     return wrap;
 }
 
+/** ⛓ CONTENT SETS HAZ-2 — does the bag's "what exists" list name the hazards pack? */
+export function namesHazardsPack(params) {
+    return Array.isArray(params?.exists) && params.exists.includes(HAZARDS_PACK_ID);
+}
+
 /**
- * The maze's per-substrate panel controls: the hazard toggle, and its sub-fields
- * while it is on (shown / hidden in place on toggle).
+ * ⛓ CONTENT SETS HAZ-2 — **THE HAZARDS SHORTCUT'S WRITE**: add or remove the hazards pack in `params.exists`, every
+ * other entry kept in its order; the key is deleted when the list ends up empty (a default bag stays byte-equal).
+ */
+export function setHazardsPackNamed(params, on) {
+    const others = (Array.isArray(params.exists) ? params.exists : []).filter((id) => id !== HAZARDS_PACK_ID);
+    const next = on ? [...others, HAZARDS_PACK_ID] : others;
+    if (next.length) params.exists = next;
+    else delete params.exists;
+}
+
+/**
+ * The maze's per-substrate panel controls: the arrival row, the biome block, the
+ * hazards shortcut, and its number fields while it is on (shown / hidden in place).
  */
 export function renderMazeProcgenParams({ params, onChange = () => {} } = {}) {
     const wrap = document.createElement('div');
@@ -231,18 +239,22 @@ export function renderMazeProcgenParams({ params, onChange = () => {} } = {}) {
         + 'The APWorld Editor can set it per room.', arrival));
     arrivalRow.className = `${arrivalRow.className} ${MAZE_ARRIVAL_ROW_CLASS}`;
     wrap.appendChild(renderMazeBiomeBlock(params, onChange));
+    // ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-05 Q1/Q2): the old *Enable hazards* switch is gone; a world has hazards
+    // when it names the hazards pack under "what exists", and this box is the shortcut that names it.
     const hazardInput = document.createElement('input');
     hazardInput.type = 'checkbox';
-    hazardInput.checked = !!params.enableHazards;
-    wrap.appendChild(fieldRow('Enable hazards',
-        'Procgen places hazards (2/3/5-tile linear paths or 4/8-tile loops) on every region',
+    hazardInput.className = HAZARDS_PACK_TOGGLE_CLASS;
+    hazardInput.checked = namesHazardsPack(params);
+    wrap.appendChild(fieldRow('Hazards (the hazards pack)',
+        `Names the "${HAZARDS_PACK_ID}" pack under what exists: maze rooms get moving hazards (2/3/5-tile lines, `
+        + '4/8-tile loops), each kept only where every exit and item stays reachable by waiting',
         hazardInput));
-    let subFields = params.enableHazards ? wrap.appendChild(renderHazardSubFields(params, onChange)) : null;
+    let subFields = hazardInput.checked ? wrap.appendChild(renderHazardSubFields(params, onChange)) : null;
     hazardInput.addEventListener('change', () => {
-        params.enableHazards = !!hazardInput.checked;
-        if (params.enableHazards && !subFields) {
+        setHazardsPackNamed(params, !!hazardInput.checked);
+        if (hazardInput.checked && !subFields) {
             subFields = wrap.appendChild(renderHazardSubFields(params, onChange));
-        } else if (!params.enableHazards && subFields) {
+        } else if (!hazardInput.checked && subFields) {
             subFields.remove();
             subFields = null;
         }
