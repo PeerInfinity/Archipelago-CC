@@ -9,7 +9,10 @@ The readers for three content-pack layers (⛓ content packs PL-1; the shared ta
   "needs"` its `needs`, a mechanic concept id, and (PASS-3) with `pass: "one-way"` its `dirs` (and, content sets LEDGE-1, an optional
   `rotate`, `quarter` or `half`: which turns of `dirs` the generator may place, `dirsTurnings`), and (GEN-1) an optional
   `generate: true` that lets the generator place the kind (`terrainGenerates`); read by `terrainOf` — keyed
-  `<pack>:<kind>/<slug>` (the namespace is the pack's id), holding ids and links only. `createStructure(stack)`
+  `<pack>:<kind>/<slug>` (the namespace is the pack's id), holding ids and links only. Content sets HAZ-1 adds
+  `hazard`, a moving hazard's `shape` (`HAZARD_SHAPES`) and `lengths` (`HAZARD_LENGTHS`, `hazardPathGen`'s lists),
+  with an optional `generate: true`. `generatedHazardShapes(structure)` lists the `{shape, length}` pairs the maze
+  generator may place. `createStructure(stack)`
   adds the packs together and resolves every id an entry names. `assertPresentsStructure(packConcepts, structure)`
   checks that every namespaced `presents` in the words names a real entry.
 - `packNumbers.js`: the `numbers` layer, one set per game (`sets.<substrate id>`, its `exists` the pack it

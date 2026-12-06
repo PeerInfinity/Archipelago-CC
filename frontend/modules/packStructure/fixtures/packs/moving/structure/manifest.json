@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "_comment": "A TEST FIXTURE (packStructure.test.js): hazard entries (content sets HAZ-1), one per shape; the bouncer opts in to the generator, the circler does not.",
+  "provenance": {
+    "sources": { "haz1": { "type": "authored", "by": "content sets HAZ-1's parser pins" } },
+    "default": "haz1"
+  },
+  "entries": {
+    "moving:hazard/bouncer": { "kind": "hazard", "shape": "linear", "lengths": [3, 5], "generate": true },
+    "moving:hazard/circler": { "kind": "hazard", "shape": "loop", "lengths": [4] }
+  }
+}
