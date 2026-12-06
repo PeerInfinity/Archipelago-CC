@@ -31,6 +31,16 @@ export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15
  */
 export const OPEN_L63 = 'level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false';
 /**
+ * ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going (Recommended)"): Rule K's ARM' drops the Wand on the 16
+ * two-body pinch rows (a per-ROW atlas term), but K's tile cut is per CELL and keeps the Wand, so the maze derivation still
+ * lets a Wand-only player into these two dead-end sub-regions (GAME NO, rules-k-arms-witness). Both are EXPLAINED in the
+ * derived-rules probe (`EXPLAINED_PROBLEMS`); a tile-level ARM' would close them (backlog).
+ */
+export const OPEN_ARM_PRIME = Object.freeze([
+    'level_77__r18c6 → level_77__r15c6 holding [Wand]: derived true, atlas false',
+    'level_78__r0c16 → level_78__r8c8 holding [Wand]: derived true, atlas false',
+]);
+/**
  * ⛓ `OPEN_L53` and `OPEN_L60` are CLOSED (session tile-encounter-kill-arms; ⚖ Robert 2026-11-10 "A: Encounter-lock kill arms
  * (Recommended)"). Both came from the maze derivation's model of a latched ENCOUNTER (kill-to-open) lock (`RockLock.as`: tSet -1
  * opens when `totalEnemies() == 0`), erring in opposite directions:

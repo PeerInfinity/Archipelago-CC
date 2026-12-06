@@ -494,7 +494,10 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs too;
             //   re-recorded from the producers (97068e4c -> 5bfa702d; atlas id 71fd35e4 -> b22a7784). No location moves; the
             //   overlay fixture is byte-equal to a fresh build.
-            .toBe('5bfa702d02dba495362162886e52cd96');
+            // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16
+            //   two-body pinch rows; re-recorded from the producers (5bfa702d -> fe2659db; atlas id b22a7784 -> b5341b18).
+            //   No sub-region, exit or location moves; the overlay fixture is byte-equal to a fresh build.
+            .toBe('fe2659dbba390218f9657f8c15d245ce');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

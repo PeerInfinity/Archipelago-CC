@@ -65,11 +65,37 @@
  * is; a cell holding T's `Or(Dark Suit, …)` gains the arm beside it (the AND of the two). T is computed on the grid it was
  * computed on before K existed, so its arms and seal test do not move.
  *
+ * ── ARM': THE PINCH TERM (tile-k-arm-prime; ⚖ Robert 2026-12-06 "Build + witness in parallel") ─────────────────────────
+ * The arm above is the kill-lock census's disjunction, and the game passes every disjunct on a lane ONE body reaches. On a
+ * lane TWO bodies reach within one i-frame window it does not: the report slices rules-k-wand-rows-witness and
+ * rules-k-arms-witness (history repo, `CC/docs/cloud-reports/`) witnessed the Wand GAME NO on 14 of the 16 such rows, and
+ * the Sword, the Ghost Spear and Shield x2 GAME YES on every one. The class reason, per arm (`ARM_DELIVERY`):
+ *   - a landed hit makes ITS body harmless for `hitsTimerMax` ticks (`Enemy.as:24,155-156`, `hitPlayer` gated on
+ *     `hitsTimer <= 0` at `:211-221`) — one delivery shields one body for one window;
+ *   - the Sword slash and the Ghost Spear thrust hit every body in their rect on one press, at contact range, with no delay;
+ *     Shield x2 bumps on every moving tick (`Player.as:1691-1709`): each protects at the moment of contact;
+ *   - the Wand's shot stops on the first Enemy (`WandShot.as:70` `solids.push("Enemy")`, one `Enemy.hit` at `:116`) and is
+ *     created 7 ticks after the press (`wandVerb.WAND_WINDOW.fireTick`, `Player.as:834` + the `sprWand` callback): ONE body
+ *     per delivery, and LATE.
+ * So an arm whose delivery is single-target AND delayed (`pinchLimited`) is dropped from a cut cell whose LANE is a PINCH:
+ * at least 2 distinct guard bodies reach the lane within `hitsTimerMax` of a fresh stand. The reach is the production chaser
+ * port's (`chasers.chaserStep` = `Bob.as:55-76`, `LavaRunner.as:17-18,84-93`), stood on by the producer (`reachOf`): the
+ * player boots with no arm on a lane cell and holds still; the first guard body to touch it, and when, is that cell's reach.
+ * The term is PER ROW (a sub-region crossing that charges the arm), as the witness defined it: the row's LANE (`laneOf`) is
+ * its crossing tiles and its two sub-regions' tiles within `PINCH_LANE_RADIUS` of them. On a pinch row the arm inside the
+ * row's rule becomes ARM' = the arm minus its pinch-limited disjuncts: Or(Shield x2, Sword, Ghost Spear, And(Wand, NotC2))
+ * with NotC2 false. It is applied by the producer to the analyzer's rows (`applyChaserPinch`), not stamped on cells: a cell
+ * term pools a cell's neighbourhood across every row through it, and moves rows no witness priced (tile-k-arm-prime's
+ * measurement: 30 rows, 20 of them outside C2). ARM' only REMOVES a disjunct: no row can loosen. No level literal: the inputs
+ * are `hitsTimerMax`, the arm table's delivery, the chaser port, the grid and the analyzer's crossings.
+ *
  * Inputs: the class constants (`ENEMY_CLASSES`, `CHASERS`, `PROFILE`, the census's arm table), the ports, the patched
  * map's bodies, the grid. No level literal, no class-name list.
  */
 import { CHASERS, chaserStep } from '../../frontend/modules/seedlingDemo/chasers.js';
-import { ENEMY_CLASSES } from '../../frontend/modules/seedlingDemo/combat.js';
+import { ENEMY_CLASSES, ENEMY_IFRAMES } from '../../frontend/modules/seedlingDemo/combat.js';
+import { IGNEOUS } from '../../frontend/modules/seedlingDemo/igneousLava.js';
+import { WAND_WINDOW } from '../../frontend/modules/seedlingDemo/wandVerb.js';
 import { newDrill, stepDrill, stepDrillGraphic } from '../../frontend/modules/seedlingDemo/drill.js';
 import * as PP from '../../frontend/modules/seedlingDemo/playerPhysicsV1.js';
 import { KILL_LOCK_BODY_CLASSES, KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
@@ -197,6 +223,86 @@ export function killArmOf(tag, { bodyClasses = KILL_LOCK_BODY_CLASSES, armCondit
     if (row.self) return { free: true };
     if (row.corpse) return { refuse: `${tag}: its corpse stays counted (${row.cite}); a kill arm alone does not clear it` };
     return { arm: armCondition, src: `KILL_LOCK_BODY_CLASSES.${tag} (${row.cite}) + KILL_ARM_CONDITION` };
+}
+
+// ── ARM': the pinch term ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * How each kill-arm flag (`KILL_ARM_ITEMS`) delivers its hit: `delay` = ticks from the press to the first tick the hit can
+ * land; `bodies` = how many bodies one delivery hits (`'all'` = every body in its rect). A flag missing here is REFUSED
+ * (`pinchArmOf`), so a new arm is classified before it is priced.
+ */
+export const ARM_DELIVERY = Object.freeze({
+    hasSword: Object.freeze({ delay: 0, bodies: 'all', cite: 'Player.as:899-952 (the slash rect is tested every tick it plays; genericHit on every body in it)' }),
+    hasSpear: Object.freeze({ delay: 0, bodies: 'all', cite: 'Player.as:954-991 (the thrust line, every 2nd tick; genericHit on every body on it)' }),
+    hasWand: Object.freeze({
+        delay: WAND_WINDOW.fireTick, bodies: 1,
+        cite: 'WandShot.as:70 (`solids.push("Enemy")`: the shot stops on the first Enemy) + :116 (one Enemy.hit); the shot is '
+            + 'created on the `sprWand` callback, `wandVerb.WAND_WINDOW.fireTick` ticks after the press (Player.as:834)',
+    }),
+    hasDarkShield: Object.freeze({ delay: 0, bodies: 1, cite: 'Player.as:1691-1709 (`shieldBump` on every moving tick, at contact)' }),
+});
+
+/** An arm that delivers ONE body per use, LATE: two bodies inside one i-frame window beat it. */
+export const pinchLimited = (d) => d.delay > 0 && d.bodies === 1;
+
+/** The window one landed hit shields its body for (`Enemy.hitsTimerMax`, `Enemy.as:24`). */
+export const PINCH_WINDOW = ENEMY_IFRAMES;
+
+/**
+ * A cut cell's lane: the cell and the player cells within this Chebyshev distance (the classifier of
+ * rules-k-wand-rows-witness: a crossing's tiles and the tiles within 2 cells of them).
+ */
+export const PINCH_LANE_RADIUS = 2;
+
+/** Tiles a stand cannot be held on: lava, and the igneous tile that crumbles into it (`IGNEOUS`). */
+export const STAND_UNSAFE_TILES = Object.freeze([TERRAIN_TILE.lava, IGNEOUS.type]);
+
+/**
+ * ARM' on a pinch cell: `arm` (a `{any: [{flag}…]}` or one `{flag}`) minus its pinch-limited disjuncts. Refuses a flag
+ * `ARM_DELIVERY` does not classify, and an arm left empty.
+ */
+export function pinchArmOf(arm, { delivery = ARM_DELIVERY } = {}) {
+    const flags = arm.any ? arm.any : [arm];
+    for (const f of flags) {
+        if (!f.flag || !delivery[f.flag]) throw new Error(`rule K pinch: arm disjunct ${JSON.stringify(f)} has no ARM_DELIVERY row`);
+    }
+    const kept = flags.filter((f) => !pinchLimited(delivery[f.flag]));
+    if (kept.length === 0) throw new Error(`rule K pinch: ${JSON.stringify(arm)} has no disjunct left on a pinch`);
+    if (kept.length === flags.length) return arm;
+    return kept.length === 1 ? kept[0] : { any: kept };
+}
+
+/**
+ * A row's LANE (`laneOf`): its crossing tiles, and the tiles of its two sub-regions within `PINCH_LANE_RADIUS` (Chebyshev)
+ * of one, that a player can stand on (`STAND_UNSAFE_TILES` and blocking cells left out). `crossing` = `[[x, y]…]`,
+ * `around` = the two sub-regions' tiles; `standable(x, y)` the producer's grid test.
+ */
+export function laneOf(crossing, around, standable, { radius = PINCH_LANE_RADIUS } = {}) {
+    const key = ([x, y]) => `${x},${y}`;
+    const seen = new Set();
+    const lane = [];
+    const near = ([x, y]) => crossing.some(([u, v]) => Math.max(Math.abs(u - x), Math.abs(v - y)) <= radius);
+    for (const t of [...crossing, ...around.filter(near)]) {
+        if (seen.has(key(t)) || !standable(t[0], t[1])) continue;
+        seen.add(key(t));
+        lane.push(t);
+    }
+    return lane;
+}
+
+/**
+ * NotC2 for one row: `reachOf([x, y])` = the first guard body to touch a player standing there with no arm, `{body, tick}`,
+ * or null (the producer's stand on the production chaser port). The row is a PINCH (C2) when at least 2 distinct bodies
+ * reach its lane within `window` ticks. Returns `{pinch, reach: [{body, tick, at}]}` (the reaching stands, for the record).
+ */
+export function pinchOfLane(lane, reachOf, { window = PINCH_WINDOW } = {}) {
+    const reach = [];
+    for (const t of lane) {
+        const r = reachOf(t);
+        if (r && r.tick <= window) reach.push({ body: r.body, tick: r.tick, at: t });
+    }
+    return { pinch: new Set(reach.map((r) => r.body)).size >= 2, reach };
 }
 
 // ── K's cut, with (b) ─────────────────────────────────────────────────────────────────────────────────────────────────
