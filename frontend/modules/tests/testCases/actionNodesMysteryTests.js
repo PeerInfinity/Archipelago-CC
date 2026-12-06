@@ -50,6 +50,7 @@ import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../action
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
 import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
+import { expectedFirstLoops, firstLoopMismatches, paperLoopsOf } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
 
 
 const RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
@@ -333,6 +334,8 @@ async function compileFixture(make) {
  * Sets and puts back what goalByPage does. The snapshot watcher records, besides each question's check order:
  * ⛔ a question checked with no questionSolved (`early`), and (AN-MYST-4) ⛔ a node gated on a solved question
  * (`requires.solved`) checked while that question's `Solved:` event was not held (`gatedEarly`).
+ * AN-REC-6: with `{preset, afterOneLoop}`, the bot first plays ONE loop (its Step) and stops; `afterOneLoop` reads the
+ * page while no loop can move; then the bot plays on to the end as without it.
  */
 async function botPlaysFixture(tc, make, check) {
     const panelWasOpen = panelIsOpen();
@@ -413,6 +416,13 @@ async function botPlaysFixture(tc, make, check) {
         unwrapRoll = () => { if (ls.restartFromStart.name === 'wrapped') ls.restartFromStart = restartFromStart; };
         gs().setLoopModeActive(true);
         restoreSpeed = await startAppBotTestSpeed();
+        if (typeof make?.afterOneLoop === 'function') {
+            await bot.step();
+            const stepped = await tc.pollForCondition(() => !bot.getLoopRunner?.()?.isActive?.(),
+                'the bot\'s one stepped loop ends', 60000, 100);
+            tc.reportCondition(`the bot stepped one loop and stopped (status: "${bot.getStatus()}")`, !!stepped);
+            await make.afterOneLoop({ tc, rules, mystery, seen });
+        }
         await bot.play();
         const ended = await tc.pollForCondition(() => /^(finished|failed)/.test(bot.getStatus() || ''),
             'the bot\'s run ends (finished or failed)', 120000, 200);
@@ -586,13 +596,24 @@ function watchLoops(tc) {
         else if (d?.actionName === WAIT_ACTION) last(loops).push({ wait: Number(d.params?.units ?? 0) });
     };
     const onReset = () => { if (last(loops).length) loops.push([]); };
+    // AN-REC-6: the host's loop when each question was first asked of the page, and when its questionSolved came.
+    const askedIn = new Map();
+    const solvedIn = new Map();
+    const onAsk = (d) => { if (d?.question && !askedIn.has(d.question)) askedIn.set(d.question, runtime().loopNumber); };
+    const onSolved = (d) => { if (d?.questionId && !solvedIn.has(d.questionId)) solvedIn.set(d.questionId, runtime().loopNumber); };
     tc.eventBus.subscribe(ACTION_COMPLETED_EVENT, onDone);
     for (const e of RESET_EVENTS) tc.eventBus.subscribe(e, onReset);
+    tc.eventBus.subscribe('mystery:autoSolve', onAsk);
+    tc.eventBus.subscribe('mystery:questionSolved', onSolved);
     return {
         loops,
+        askedIn,
+        solvedIn,
         stop: () => {
             tc.eventBus.unsubscribe?.(ACTION_COMPLETED_EVENT, onDone);
             for (const e of RESET_EVENTS) tc.eventBus.unsubscribe?.(e, onReset);
+            tc.eventBus.unsubscribe?.('mystery:autoSolve', onAsk);
+            tc.eventBus.unsubscribe?.('mystery:questionSolved', onSolved);
         },
     };
 }
@@ -612,6 +633,62 @@ function expectedRecordOf(loops, payloadOf) {
 }
 
 /**
+ * The loop the page solved each question in, as a bracket: the page's day when it judged q (game ui/world.js l.2723),
+ * which is the loop of the last host state it had. It cannot be before the host's loop when q was first asked of it,
+ * nor after the host's loop when its questionSolved came; the bot plays loops on its own clock, so where those two
+ * differ nothing in between is known (the game's planner, AN-REC-6: "[ask..arrival] is sound"). A question asked whose
+ * questionSolved has not come is `pending`: null, or from its ask to the host's loop now.
+ */
+const solvedBrackets = (watch) => new Map([
+    ...[...watch.solvedIn].map(([q, to]) => {
+        const from = watch.askedIn.get(q) ?? to;
+        return [q, { from, to, how: `asked L${from}, questionSolved L${to}` }];
+    }),
+    // Asked, and no questionSolved yet: the page may already have judged it (its answer on its way; AN-REC-6's first CI
+    // run saw noon-bell's q.how judged in L1 while the bot was stopped) or not.
+    ...[...watch.askedIn].filter(([q]) => !watch.solvedIn.has(q))
+        .map(([q, from]) => [q, { from, to: runtime().loopNumber, pending: true }]),
+]);
+
+/** The case's own data the first loops are derived from (its world/ files, and the game's own present entries). */
+async function caseDataOf(mystery) {
+    const W = `./modules/mystery-clue-game/${mystery?.case}/world`;
+    const get = (f) => fetch(`${W}/${f}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const [header, facts, obs] = await Promise.all([get('case.json'), get('facts.json'), get('observations.json')]);
+    const appUrl = (rel) => new URL(rel, document.baseURI).href;
+    const { presentEntries } = await import(/* @vite-ignore */ appUrl('./modules/mystery-clue-game/engine/present.js'));
+    return {
+        caseFiles: header?.files ?? [],
+        facts: facts?.facts ?? [],
+        presentFacts: header ? presentEntries(header, facts?.facts ?? []).facts : [],
+        observations: obs?.observations ?? [],
+    };
+}
+
+/**
+ * AN-REC-6: the page's `__loops.visit(id)` for every visit the case has, and `__loops.observations()` for every
+ * observation, are the loops derived from the host's record (`expectedFirstLoops`, the game's rule). Waits for the page
+ * to hold the host's record; a mismatch names the id, the loop wanted, the page's and where the wanted one came from.
+ * Returns the expected values.
+ */
+async function pinFirstLoops(t, label, { caseData, states, solvedLoops }) {
+    const record = runtime().mysteryRecord();
+    const visitIds = new Set(caseData.caseFiles.filter((f) => f.visit).map((f) => f.id));
+    const expected = expectedFirstLoops({ ...caseData, record, paperLoops: paperLoopsOf(states, visitIds), solvedLoops });
+    const read = () => {
+        const w = pageWindow();
+        if (!w?.__loops || JSON.stringify(w.__loops.record?.()) !== JSON.stringify(record)) return null;
+        return firstLoopMismatches(expected, { visit: (id) => w.__loops.visit(id), observations: w.__loops.observations?.() ?? {} });
+    };
+    await t.pollForCondition(() => read()?.length === 0, `${label}: the page's first loops are the record's`, TIMEOUT_MS, POLL_MS);
+    const bad = read();
+    t.reportCondition(`⛔ ${label}: the page's first loop of each of ${expected.visits.size} visits and ${expected.observations.size} observations is the one derived from the record${
+        bad == null ? ': the page never held the host\'s record' : bad.length ? `: ${bad.join('; ')}` : ''}`, bad?.length === 0);
+    t.log(`${label}: ${[...expected.visits].map(([id, v]) => `${id}@${v.loop}`).join(' ')} | ${[...expected.observations].map(([id, v]) => `${id}@${v.loop}`).join(' ')}`);
+    return expected;
+}
+
+/**
  * A committed preset whose case has a TYPED present (`mystery.present`: The Noon Bell, AN-REC-3; The Closing Film,
  * AN-REC-5), played by the bot through the real page. The record the host sends holds EVERY loop played, in order;
  * each act's `at` is the hour it began (the time spent this loop, waits included, inside its window); the page's own
@@ -621,8 +698,21 @@ function expectedRecordOf(loops, payloadOf) {
  */
 async function typedRecordByPage(tc, preset) {
     const watch = watchLoops(tc);
+    let caseData = null;
+    // AN-REC-6, the null case: after ONE loop (the bot stopped, no loop can move) a visit not made in it, whose paper is
+    // not held, has no loop (null, not 1), nor has an observation resting on it; every other is the record's.
+    const afterOneLoop = async ({ tc: t, mystery, seen }) => {
+        caseData = await caseDataOf(mystery);
+        t.assertEqual('one loop played before the null pin', 1, runtime().loopNumber);
+        const want = await pinFirstLoops(t, 'after loop 1', { caseData, states: seen.states, solvedLoops: solvedBrackets(watch) });
+        t.log(`after loop 1, solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to}${b.pending ? ' (pending: null allowed)' : ''}`).join('; ') || 'none'}`);
+        const nullVisits = [...want.visits].filter(([, v]) => v.loop == null).map(([id]) => id);
+        const nullObs = [...want.observations].filter(([, v]) => v.loop == null).map(([id]) => id);
+        t.reportCondition(`not vacuous: after loop 1 some visit and some observation read null (visits ${nullVisits.join(', ') || 'none'}; observations ${nullObs.join(', ') || 'none'})`,
+            nullVisits.length > 0 && nullObs.length > 0);
+    };
     try {
-        return await botPlaysFixture(tc, { preset }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
+        return await botPlaysFixture(tc, { preset, afterOneLoop }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
             const block = rules.action_nodes[P];
             const payloadOf = new Map(Object.values(rules.preset_sidecars[P]).map((sc) => sc.playable_payload)
                 .filter((pl) => pl?.node_id).map((pl) => [pl.node_id, pl]));
@@ -691,6 +781,16 @@ async function typedRecordByPage(tc, preset) {
             const unplaced = declared.filter((id) => !(Number.isInteger(obs[id]) && obs[id] >= 1 && obs[id] <= rt.loopNumber));
             t.reportCondition(`⛔ every observation the case declares is placed in 1..${rt.loopNumber} (${declared.length - unplaced.length} of ${declared.length}${unplaced.length ? `; not: ${unplaced.map((id) => `${id}=${obs[id]}`).join(', ')}` : ''})`,
                 declared.length > 0 && unplaced.length === 0);
+            // AN-REC-6: and each in its EXACT first loop (a `{solved}` source in its bracket, solvedBrackets).
+            const unasked = [...watch.solvedIn.keys()].filter((q) => !watch.askedIn.has(q));
+            t.reportCondition(`every question the page solved was asked first (${[...watch.solvedIn].map(([q, l]) => `${q}: asked L${watch.askedIn.get(q)}, questionSolved L${l}`).join('; ')})`,
+                watch.solvedIn.size > 0 && unasked.length === 0);
+            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), states: seen.states, solvedLoops: solvedBrackets(watch) });
+            // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
+            t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
+                + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);
+            const byPaper = [...pinned.visits].filter(([, v]) => v.byPaper).map(([id]) => id);
+            t.reportCondition(`a full run made every visit, so every first loop is the record's (by paper only: ${byPaper.join(', ') || 'none'})`, byPaper.length === 0);
             const hourOf = (at) => {
                 const [h, m] = String(block.clock?.start ?? '00:00').split(':').map(Number);
                 const mins = h * 60 + m + at * (block.clock?.minutesPerUnit ?? 60);
@@ -775,7 +875,10 @@ registerTest({
         + 'the host sends holds every loop played, in order; each act\'s `at` is the time spent before it that loop (waits '
         + 'included, as seen on the bus) and lies in its window; the page\'s __loops.record() is that record; its loop tabs '
         + 'are the loops a visit was first made in and the present one; it places its observations in a loop, and (AN-REC-4) '
-        + 'every observation the case declares (its world/observations.json) is placed, in 1..present.',
+        + 'every observation the case declares (its world/observations.json) is placed, in 1..present. AN-REC-6: each visit\'s '
+        + 'and observation\'s first loop on the page (__loops.visit, __loops.observations) is the one derived from the record '
+        + 'and the case\'s data (a {solved} source within [ask loop .. questionSolved loop]), after one stepped loop (nulls '
+        + 'for what was not made) and at the end.',
     testFunction: noonBellRecordByPage,
     category: 'Playback Bot',
     enabled: false,
@@ -789,7 +892,7 @@ registerTest({
         + 'plays it in Loop mode to Victory (botSolvePace instant). The record the host sends holds every loop played, in '
         + 'order; each act\'s `at` is the time spent before it that loop and lies in its window; the page\'s __loops.record() '
         + 'is that record; its loop tabs follow from it; and every observation the case declares (its world/observations.json) '
-        + 'is placed, in 1..present.',
+        + 'is placed, in 1..present. AN-REC-6: each first loop is the one derived from the record, as for The Noon Bell.',
     testFunction: closingFilmRecordByPage,
     category: 'Playback Bot',
     enabled: false,
