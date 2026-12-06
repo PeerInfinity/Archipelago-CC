@@ -240,6 +240,7 @@ import {
 import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
 // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
 import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
+import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
 // ⛓ hammer-phase D1 — the progress emitter: every count point below is `activeProgress !== null` first.
@@ -33653,6 +33654,72 @@ function solveSegmentUnder({
                 if (timingFirst) {
                     timing = axeTimingCrossing();
                     if (timing.tripped) tripped = true;
+                }
+                /**
+                 * ⛓ AXE_HUB_HUG (OFF: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
+                 * Asked before the stall search when the corridor has an interior bend inside a named axe's reach: the
+                 * corridor pulled toward the hub, walked through its intermediate waypoints without the full stop, from a
+                 * doorstep stall, certified by the probe over every danger; the crossing is DRIVEN and the walk re-plans
+                 * from the far side (`{}`, AXETIMING's contract). MEASURED on L75's U (report §4): the stop at each
+                 * waypoint and the tile-centre line keep the walk in reach past the blade's phase window.
+                 */
+                if (!timing?.crossing && !tripped && AXE_HUB_HUG.enabled) {
+                    AXE_HUB_HUG_COUNTS.asked += 1;
+                    const hubAxes = hit.sources.map((s) => s.axe);
+                    const hug = hubHugCorridor(corridor, run.state, hubAxes,
+                        planLegClear(run.world, allowTeleporter, solverPlanOpts(run, contacts, goalPlanExtra)));
+                    if (hug) {
+                        AXE_HUB_HUG_COUNTS.pulled += 1;
+                        const strikeOpts = axisAligned ? { strike: axisStrikeFor(run, dashMode), axisAligned }
+                            : { strike: strikePolicyFor(run, { dashMode }) };
+                        let asked = 0;
+                        const hubClock = axeVisitClock(run);
+                        const t0Hub = run.ticksCompleted;
+                        const legClear = planLegClear(run.world, allowTeleporter, solverPlanOpts(run, contacts, goalPlanExtra));
+                        const got = hubHugCrossing({ candidates: entryShifts(hug.wps, run.state, hubAxes, legClear),
+                            preview: (w, o) => previewWalkOrDeath(run, w, tolerance, { ...strikeOpts, ...o }),
+                            inReach: (sm) => hubAxes.some((a) => axeCanReach(a, playerBoxAt(sm.x, sm.y))),
+                            clean: (samples) => probeSamples(samples, dangerExcept) === null,
+                            ask: () => {
+                                if (asked >= AXE_HUB_HUG.maxPreviews) return false;
+                                if (deadlineReached('axe-dodge')) { tripped = true; return false; }
+                                asked += 1;
+                                return true;
+                            },
+                            steer: passThroughSteer(tolerance, (st, wp) => waypointReached(st, wp, tolerance, false)),
+                            period: Math.max(...hubAxes.map((a) => a.period)),
+                            offsets: AXE_DODGE_RUNG.offsets, step: AXE_DODGE_RUNG.step, rest: AXE_DODGE_RUNG.rest,
+                            axeHitAt: hubClock.v === null ? null : (sm, i) => {
+                                const u = t0Hub + i + 1 - hubClock.v + AXE_UPDATE_OFFSET;
+                                return u >= 1 && hubAxes.some((a) => axeHitsPlayer(a, u, playerBoxAt(sm.x, sm.y)) !== null);
+                            } });
+                        previews += got.previews;
+                        noteAxeHubHug({ t: run.ticksCompleted, moved: hug.moved, previews: got.previews,
+                            stall: got.crossing ? got.crossing.stall : null, entry: got.crossing?.entry ?? null, why: got.why });
+                        if (got.crossing) {
+                            const c = got.crossing;
+                            AXE_HUB_HUG_COUNTS.crossed += 1;
+                            dodgesSpent += 1;
+                            rowFor('dodge', refused, { hubHug: { stall: c.stall, ticks: c.upto, moved: hug.moved, entry: c.entry },
+                                axe: hit.sources[0].id, previews });
+                            const hitsBefore = run.ledger('playerHits').length;
+                            const from = run.ticksCompleted;
+                            for (const sm of c.walk.samples.slice(0, c.upto)) {
+                                const held = new Set(sm.held);
+                                perTick.push(held);
+                                const { transition } = run.advance(held);
+                                if (transition) break;
+                            }
+                            const took = run.ledger('playerHits').slice(hitsBefore);
+                            if (took.length > 0) {
+                                refuse(`${what}: AXE_HUB_HUG — the pulled crossing of ${hit.sources.map((s) => s.id).join(', ')} `
+                                    + `certified clean (stall ${c.stall.ticks} at sample ${c.stall.at}) was HIT on the run at `
+                                    + `t${took[0].t ?? '?'} by ${took[0].id ?? took[0].source ?? '?'} (driven t${from}..t${run.ticksCompleted}).`,
+                                { goal, obstacle: { kind: 'danger', id: hit.sources[0]?.id ?? null } });
+                            }
+                            return { escalations };
+                        }
+                    }
                 }
                 if (!timing?.crossing && !tripped) dodge = axeStall(corridor, hit, AXE_DODGE_RUNG.offsets);
                 /**
