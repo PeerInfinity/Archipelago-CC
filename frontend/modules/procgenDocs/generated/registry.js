@@ -9238,12 +9238,13 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "mazeBiome, mazeBiomeSeed, tileKinds",
+                    "short": "4 items",
                     "type": "array",
                     "value": [
                         "mazeBiome",
                         "mazeBiomeSeed",
-                        "tileKinds"
+                        "tileKinds",
+                        "hazards"
                     ]
                 },
                 {

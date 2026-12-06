@@ -38,8 +38,11 @@ import { ContentPackError, KEY_PATTERN, mergeKeyed } from '../contentPacks/conte
  *
  * ⛓ PASS-1: `terrain` — a tile kind whose passability a `structure` terrain entry
  * declares (it presents that entry; `STRUCTURE_KINDS`).
+ *
+ * ⛓ HAZ-1: `hazard` — a moving hazard whose shape and lengths a `structure` hazard entry declares (it presents that
+ * entry).
  */
-export const PACK_CONCEPT_KINDS = Object.freeze(['character', 'place', 'object', 'info', 'task', 'stat', 'resource', 'boon', 'terrain']);
+export const PACK_CONCEPT_KINDS = Object.freeze(['character', 'place', 'object', 'info', 'task', 'stat', 'resource', 'boon', 'terrain', 'hazard']);
 
 /**
  * The kinds a structure entry may have (`packStructure` re-uses this list): the four of S6, and `place`.
@@ -48,8 +51,12 @@ export const PACK_CONCEPT_KINDS = Object.freeze(['character', 'place', 'object',
  * TILE KIND's passability (`pass`, one of `TERRAIN_PASSES`). It is LOGIC, so it lives here in `structure` and never on
  * the concept row (Z.1): a tile-kind concept of kind `terrain` PRESENTS a terrain entry, and a concept that presents
  * none is `walkable`.
+ *
+ * ⛓ CONTENT SETS HAZ-1 (⚖ Robert 2026-12-05, Q1 "Hazard kinds in a pack"): `hazard`, a MOVING hazard's shape and
+ * lengths (`packStructure`'s `hazard` entry). Its own kind, never a terrain pass (design-11): a terrain is static and
+ * `step` reads it; a hazard moves and `step` never reads it.
  */
-export const STRUCTURE_KINDS = Object.freeze(['task', 'stat', 'resource', 'boon', 'place', 'terrain']);
+export const STRUCTURE_KINDS = Object.freeze(['task', 'stat', 'resource', 'boon', 'place', 'terrain', 'hazard']);
 
 /**
  * ⛓ PASS-1 — **THE PASSABILITY VALUES A TERRAIN ENTRY MAY DECLARE**, a closed list that grows ONE VALUE PER SLICE
