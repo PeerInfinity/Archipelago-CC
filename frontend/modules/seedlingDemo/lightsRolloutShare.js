@@ -6,8 +6,8 @@
  * held the page's worker ~140 s and timed the divergence sweep's leg 570 (`level_69 <- in_pit_L70_3_8 ->
  * location:Level 069 - Lights`) out of its leg budget.
  *
- * MEASURED (`CC/docs/cloud-reports/seedling-hammer-l69-lights.md` §3, `profile-seedling-solve-wall.mjs`): 94 % of the
- * solve's wall is `lightsVerb.rolloutLightsFight` → `planLightsSortie` → `forecastPlan` → `forecastTick`, run once per
+ * MEASURED (`Archipelago-CC-history:CC/docs/cloud-reports/seedling-hammer-l69-lights.md` §3,
+ * `profile-seedling-solve-wall.mjs`): 94 % of the solve's wall is `lightsVerb.rolloutLightsFight` → `planLightsSortie` → `forecastPlan` → `forecastTick`, run once per
  * tie order (`LIGHTS_VERB.tieOrders`, two) in each anytime pass, inside ONE `walk → walk` gap the work clock never sees.
  *
  * ON, two EXACT shares (the answer, every plan of every rollout, is the one OFF computes):
