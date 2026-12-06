@@ -1,0 +1,61 @@
+### sd74
+L74.r2c11-r8c18.sword1.kf.B12-6.c0.W0.A14.P10.H1.BK20.al.game1.json GAME YES {0: {'hits': [(5, 1), (46, 2)], 'die': 46, 'minD': 10.7}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c0.W0.A14.P10.H1.BK20.al.game2.json GAME YES {0: {'hits': [(5, 1), (46, 2)], 'die': 46, 'minD': 10.7}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c1.W0.A20.P10.H0.BK32.game1.json GAME YES {0: {'hits': [(2, 1), (34, 2)], 'die': 34, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c1.W0.A20.P10.H0.BK32.game2.json GAME YES {0: {'hits': [(1, 1), (33, 2)], 'die': 33, 'minD': 15.5}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c1.W0.A20.P10.H3.BK32.al.game1.json GAME YES {0: {'hits': [(1, 1), (34, 2)], 'die': 34, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c1.W0.A20.P10.H3.BK32.al.game2.json GAME YES {0: {'hits': [(1, 1), (34, 2)], 'die': 34, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c2.W0.A20.P10.H0.BK32.game1.json GAME YES {0: {'hits': [(1, 1), (34, 2)], 'die': 34, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c2.W0.A20.P10.H0.BK32.game2.json GAME YES {0: {'hits': [(1, 1), (34, 2)], 'die': 34, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c2.W0.A20.P16.H2.BK32.al.game1.json GAME YES {0: {'hits': [(1, 1), (32, 2)], 'die': 32, 'minD': 16.0}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c2.W0.A20.P16.H2.BK32.al.game2.json GAME YES {0: {'hits': [(1, 1), (32, 2)], 'die': 32, 'minD': 16.0}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c3.W0.A20.P16.H2.BK32.al.game1.json GAME YES {0: {'hits': [(2, 1), (32, 2)], 'die': 32, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c3.W0.A20.P16.H2.BK32.al.game2.json GAME YES {0: {'hits': [(1, 1), (32, 2)], 'die': 32, 'minD': 16.0}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c3.W0.A20.P16.H2.BK32.game1.json GAME YES {0: {'hits': [(1, 1), (31, 2)], 'die': 31, 'minD': 16.0}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c3.W0.A20.P16.H2.BK32.game2.json GAME YES {0: {'hits': [(2, 1), (32, 2)], 'die': 32, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c4.W0.A20.P10.H2.BK32.al.game1.json GAME YES {0: {'hits': [(1, 1), (34, 2)], 'die': 34, 'minD': 15.5}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c4.W0.A20.P10.H2.BK32.al.game2.json GAME YES {0: {'hits': [(1, 1), (34, 2)], 'die': 34, 'minD': 15.5}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c4.W0.A20.P16.H1.BK32.game1.json GAME YES {0: {'hits': [(1, 1), (33, 2)], 'die': 33, 'minD': 16.0}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c4.W0.A20.P16.H1.BK32.game2.json GAME YES {0: {'hits': [(2, 1), (33, 2)], 'die': 33, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c5.W0.A20.P10.H0.BK32.game1.json GAME YES {0: {'hits': [(2, 1), (34, 2)], 'die': 34, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c5.W0.A20.P10.H0.BK32.game2.json GAME YES {0: {'hits': [(2, 1), (34, 2)], 'die': 34, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c5.W0.A20.P16.H2.BK32.al.game1.json GAME YES {0: {'hits': [(2, 1), (32, 2)], 'die': 32, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c5.W0.A20.P16.H2.BK32.al.game2.json GAME YES {0: {'hits': [(1, 1), (32, 2)], 'die': 32, 'minD': 16.0}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c6.W0.A20.P10.H0.BK20.game1.json GAME YES {0: {'hits': [(1, 1), (35, 2)], 'die': 35, 'minD': 15.2}}
+L74.r2c11-r8c18.sword1.kf.B12-6.c6.W0.A20.P10.H0.BK20.game2.json GAME YES {0: {'hits': [(1, 1), (34, 2)], 'die': 34, 'minD': 16.0}}
+### sd78-r0c2-r6c9
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c0.W30.A20.P10.H0.BK20.al.game1.json GAME YES {2: {'hits': [(67, 1), (394, 2), (536, 1), (571, 2)], 'die': 394, 'minD': 17.7}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c0.W30.A20.P10.H0.BK20.al.game2.json GAME YES {2: {'hits': [(68, 1), (394, 2), (536, 1), (571, 2)], 'die': 394, 'minD': 17.7}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c5.W0.A14.P16.H0.BK32.al.game1.json GAME YES {2: {'hits': [(42, 1), (76, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c5.W0.A14.P16.H0.BK32.al.game2.json GAME YES {2: {'hits': [(42, 1), (76, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c6.W0.A14.P16.H0.BK32.game1.json GAME YES {2: {'hits': [(42, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c6.W0.A14.P16.H0.BK32.game2.json GAME YES {2: {'hits': [(41, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c7.W0.A14.P16.H0.BK32.game1.json GAME NO {0: {'hits': [(703, 1)], 'die': None, 'minD': 9.8}, 1: {'hits': [], 'die': None, 'minD': 11.4}, 2: {'hits': [(42, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c8.W0.A14.P16.H0.BK32.game1.json GAME YES {2: {'hits': [(42, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-0.c8.W0.A14.P16.H0.BK32.game2.json GAME YES {2: {'hits': [(42, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-1.c0.W0.A20.P10.H0.BK20.al.game1.json GAME YES {2: {'hits': [(65, 1), (363, 2), (504, 1), (539, 2)], 'die': 363, 'minD': 19.3}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-1.c0.W0.A20.P10.H0.BK20.al.game2.json GAME YES {2: {'hits': [(66, 1), (363, 2), (505, 1), (539, 2)], 'die': 363, 'minD': 19.3}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-1.c0.W30.A20.P10.H0.BK20.al.game1.json GAME YES {2: {'hits': [(66, 1), (393, 2), (532, 1), (567, 2)], 'die': 393, 'minD': 19.3}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-1.c0.W30.A20.P10.H0.BK20.al.game2.json GAME YES {2: {'hits': [(66, 1), (393, 2), (532, 1), (567, 2)], 'die': 393, 'minD': 19.3}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-1.c3.W0.A14.P10.H0.BK20.game1.json GAME YES {2: {'hits': [(38, 1), (73, 2), (541, 1), (576, 2)], 'die': 73, 'minD': 15.2}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-1.c3.W0.A14.P10.H0.BK20.game2.json GAME YES {2: {'hits': [(38, 1), (73, 2), (541, 1), (576, 2)], 'die': 73, 'minD': 15.2}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-1.c7.W0.A14.P10.H0.BK20.game1.json GAME YES {2: {'hits': [(38, 1), (73, 2), (188, 1), (224, 2)], 'die': 73, 'minD': 15.2}}
+L78.r0c2-r6c9.sword1+suit.kf.B2-1.c7.W0.A14.P10.H0.BK20.game2.json GAME YES {2: {'hits': [(38, 1), (73, 2), (188, 1), (224, 2)], 'die': 73, 'minD': 15.2}}
+### sd78-r0c2-r8c10
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c0.W30.A20.P10.H0.BK20.al.game1.json GAME YES {2: {'hits': [(68, 1), (394, 2), (536, 1), (571, 2)], 'die': 394, 'minD': 17.7}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c0.W30.A20.P10.H0.BK20.al.game2.json GAME YES {1: {'hits': [], 'die': None, 'minD': 39.5}, 2: {'hits': [(68, 1), (394, 2), (536, 1), (571, 2)], 'die': 394, 'minD': 17.7}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c5.W0.A14.P16.H0.BK32.al.game1.json GAME YES {2: {'hits': [(42, 1), (76, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c5.W0.A14.P16.H0.BK32.al.game2.json GAME YES {2: {'hits': [(41, 1), (75, 2)], 'die': 75, 'minD': 15.3}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c6.W0.A14.P16.H0.BK32.game1.json GAME YES {2: {'hits': [(42, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c6.W0.A14.P16.H0.BK32.game2.json GAME YES {2: {'hits': [(42, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c7.W0.A14.P16.H0.BK32.game1.json GAME NO {0: {'hits': [(703, 1)], 'die': None, 'minD': 9.8}, 1: {'hits': [], 'die': None, 'minD': 11.4}, 2: {'hits': [(42, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c8.W0.A14.P16.H0.BK32.game1.json GAME YES {2: {'hits': [(42, 1), (76, 2), (234, 1), (275, 2)], 'die': 76, 'minD': 14.8}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-0.c8.W0.A14.P16.H0.BK32.game2.json GAME YES {2: {'hits': [(42, 1), (75, 2), (234, 1), (275, 2)], 'die': 75, 'minD': 15.3}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-1.c0.W0.A20.P10.H0.BK20.al.game1.json GAME YES {2: {'hits': [(66, 1), (363, 2), (504, 1), (539, 2)], 'die': 363, 'minD': 19.3}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-1.c0.W0.A20.P10.H0.BK20.al.game2.json GAME YES {2: {'hits': [(66, 1), (363, 2), (504, 1), (539, 2)], 'die': 363, 'minD': 19.3}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-1.c0.W30.A20.P10.H0.BK20.al.game1.json GAME YES {2: {'hits': [(66, 1), (393, 2), (532, 1), (567, 2)], 'die': 393, 'minD': 19.3}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-1.c0.W30.A20.P10.H0.BK20.al.game2.json GAME YES {2: {'hits': [(66, 1), (393, 2), (532, 1), (567, 2)], 'die': 393, 'minD': 19.3}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-1.c3.W0.A14.P10.H0.BK20.game1.json GAME YES {2: {'hits': [(37, 1), (73, 2), (541, 1), (576, 2)], 'die': 73, 'minD': 15.2}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-1.c3.W0.A14.P10.H0.BK20.game2.json GAME YES {2: {'hits': [(38, 1), (73, 2), (541, 1), (576, 2)], 'die': 73, 'minD': 15.2}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-1.c7.W0.A14.P10.H0.BK20.game1.json GAME YES {2: {'hits': [(37, 1), (72, 2), (188, 1), (224, 2)], 'die': 72, 'minD': 15.4}}
+L78.r0c2-r8c10.sword1+suit.kf.B2-1.c7.W0.A14.P10.H0.BK20.game2.json GAME YES {2: {'hits': [(38, 1), (73, 2), (188, 1), (224, 2)], 'die': 73, 'minD': 15.2}}

@@ -1,0 +1,1 @@
+{"level":74,"pair":"r2c11-r8c18","hold":"sword1","suit":false,"dst":[[18,8],[18,9]],"exitOk":true,"model":{"line":"L74.r2c11-r8c18.sword1.kf.B12-6.c1.W0.A20.P10.H0.BK32","ticks":518,"verdict":"MODEL-CLEAN","end":{"level":74,"x":295.1,"y":132.6},"contacts":0,"firstContact":null,"presses":2,"duelTicks":360,"pressHits":"t1:lavarunner@208,96:hit t33:lavarunner@208,96:KILL"}}
