@@ -1,0 +1,90 @@
+/**
+ * ⛓⛓ tile-k-arm-prime — ARM', RULE K's PINCH TERM (`seedlingChaserPursuitGuard.js` § ARM'; the producer's
+ * `applyChaserPinch`). ⚖ Robert 2026-12-06: "Build + witness in parallel (Recommended)".
+ *
+ * Unit rows on the pure half (each with a mutant that reds it), then the delivered set through the producer: exactly the 16
+ * rows the report slices rules-k-wand-rows-witness / rules-k-arms-witness priced as C2 (≥ 2 LavaRunners reach the lane
+ * within `hitsTimerMax`) lose the Wand, and no other row of the 165 that carry K's arm moves.
+ */
+import { describe, expect, it } from 'vitest';
+
+import {
+    ARM_DELIVERY, PINCH_LANE_RADIUS, PINCH_WINDOW, STAND_UNSAFE_TILES, laneOf, pinchArmOf, pinchLimited, pinchOfLane,
+} from './seedlingChaserPursuitGuard.js';
+import { KILL_ARM_CONDITION, KILL_ARM_ITEMS } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
+import { ENEMY_DAMAGE_DEFAULTS } from '../../frontend/modules/seedlingDemo/enemyDamage.js';
+import { WAND_WINDOW } from '../../frontend/modules/seedlingDemo/wandVerb.js';
+
+describe('ARM\' — the arm table and the pinch arm', () => {
+    it('classifies every kill-arm flag, and only the Wand is pinch-limited (single target, delayed)', () => {
+        expect(Object.keys(ARM_DELIVERY).sort()).toEqual(Object.keys(KILL_ARM_ITEMS).sort());
+        expect(Object.entries(ARM_DELIVERY).filter(([, d]) => pinchLimited(d)).map(([f]) => f)).toEqual(['hasWand']);
+        expect(ARM_DELIVERY.hasWand.delay).toBe(WAND_WINDOW.fireTick);
+        expect(WAND_WINDOW.fireTick).toBe(7);
+        // mutant: a delay of 0 (the shot taken as instant) makes the Wand a contact arm
+        expect(pinchLimited({ ...ARM_DELIVERY.hasWand, delay: 0 })).toBe(false);
+        // mutant: a multi-body shot (`'all'`) makes it one too
+        expect(pinchLimited({ ...ARM_DELIVERY.hasWand, bodies: 'all' })).toBe(false);
+    });
+    it('the window is Enemy.hitsTimerMax (30)', () => {
+        expect(PINCH_WINDOW).toBe(ENEMY_DAMAGE_DEFAULTS.hitsTimerMax);
+        expect(PINCH_WINDOW).toBe(30);
+    });
+    it('pinchArmOf drops the Wand and keeps the other three; refuses an unclassified flag and an emptied arm', () => {
+        expect(pinchArmOf(KILL_ARM_CONDITION)).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }, { flag: 'hasDarkShield' }] });
+        expect(() => pinchArmOf({ any: [{ flag: 'hasSword' }, { flag: 'hasBoots' }] })).toThrow(/no ARM_DELIVERY row/);
+        expect(() => pinchArmOf({ flag: 'hasWand' })).toThrow(/no disjunct left/);
+        expect(pinchArmOf({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }] })).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }] });
+    });
+});
+
+describe('ARM\' — the lane and NotC2', () => {
+    const crossing = [[5, 5], [6, 5]];
+    const around = [[3, 5], [4, 5], [7, 5], [8, 5], [9, 5], [5, 2], [5, 8]];
+    const unsafe = new Set(['8,5']);
+    const standable = (x, y) => !unsafe.has(`${x},${y}`);
+    it('the lane is the crossing plus its sub-regions\' standable tiles within the radius', () => {
+        const lane = laneOf(crossing, around, standable).map((t) => t.join(','));
+        expect(PINCH_LANE_RADIUS).toBe(2);
+        expect(lane).toEqual(['5,5', '6,5', '3,5', '4,5', '7,5']); // 9,5 is 3 away; 8,5 unsafe; 5,2 / 5,8 are 3 away
+        // mutant: radius 3 widens it
+        expect(laneOf(crossing, around, standable, { radius: 3 }).length).toBeGreaterThan(lane.length);
+        expect(STAND_UNSAFE_TILES).toContain(17);
+    });
+    const reach = { '5,5': { body: 'a', tick: 11 }, '7,5': { body: 'b', tick: 30 }, '3,5': { body: 'a', tick: 2 }, '4,5': { body: 'b', tick: 31 } };
+    const reachOf = ([x, y]) => reach[`${x},${y}`] ?? null;
+    it('two distinct bodies inside the window are a pinch; one body twice is not; a reach at window+1 does not count', () => {
+        const lane = laneOf(crossing, around, standable);
+        expect(pinchOfLane(lane, reachOf).pinch).toBe(true); // a@11, b@30
+        expect(pinchOfLane(lane.filter(([x]) => x !== 7), reachOf).pinch).toBe(false); // a twice, b only at 31
+        // mutant: the window one tick short drops b@30
+        expect(pinchOfLane(lane, reachOf, { window: 29 }).pinch).toBe(false);
+    });
+});
+
+describe('ARM\' on the delivered set (the producer)', async () => {
+    const P = await import('./make-seedling-playthrough-rules.mjs');
+    P.buildPlaythroughAtlas();
+    const rows = P.playthroughChaserPinch;
+    const pinch = rows.filter((r) => r.pinch).map((r) => `${r.region.split('__')[0]} ${r.pair}`).sort();
+    it('prices the 165 rows that carry K\'s arm and narrows exactly the 16 C2 rows the witnesses priced', () => {
+        expect(rows.length).toBe(165);
+        expect(pinch).toEqual([
+            'level_72 r11c6->r5c4', 'level_74 r2c11->r2c2', 'level_77 r15c6->r18c6',
+            'level_78 r0c2->r6c9', 'level_78 r0c2->r8c10', 'level_78 r3c9->r8c10', 'level_78 r3c9->r8c8', 'level_78 r4c2->r8c10',
+            'level_78 r5c12->r8c8', 'level_78 r5c6->r8c10', 'level_78 r5c6->r8c8', 'level_78 r6c11->r8c8', 'level_78 r6c9->r8c10',
+            'level_78 r6c9->r8c8', 'level_78 r8c10->r8c8', 'level_78 r8c8->r6c9',
+        ]);
+    });
+    it('L74 r2c11 -> r8c18 (the single-body exposure row) is NOT a pinch: it stays a named LOOSER row', () => {
+        const r = rows.find((x) => x.region.startsWith('level_74') && x.pair === 'r2c11->r8c18');
+        expect(r?.pinch).toBe(false);
+    });
+    it('a narrowed row keeps the other three arms and loses only the Wand', () => {
+        const doc = P.buildPlaythroughAtlas();
+        const ex = doc.regions.find((g) => g.region_id === 'level_77').subgraph.internal_exits.find((e) => e.from === 'r15c6' && e.to === 'r18c6');
+        const names = JSON.stringify(ex.access_rule);
+        expect(names).not.toMatch(/"Wand"/);
+        for (const n of ['Progressive Sword', 'Ghost Spear', 'Progressive Shield']) expect(names).toContain(n);
+    });
+});
