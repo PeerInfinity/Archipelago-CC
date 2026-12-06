@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, ATLAS, SAMPLE, OPEN_L63, PERMISSIVE } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, ATLAS, SAMPLE, OPEN_L63, OPEN_ARM_PRIME, PERMISSIVE } from './deriveLevelWorldLogic.fixture.js';
 
 describe('seedling_playthrough_maze — the scripted tile definition on the sample', () => {
     it('scripted tile definition on the sample — and it agrees with the native one', () => {
@@ -21,7 +21,10 @@ describe('seedling_playthrough_maze — the scripted tile definition on the samp
         // ⛓ the native lines it is compared with — the same call the slow tier's native case makes for its own sample checks.
         const sampleLines = certifyPlaythroughMaze(RULES, HELPERS, { native: true, regions: SAMPLE, atlas: ATLAS, permissive: PERMISSIVE }).lines;
         const { problems, lines } = certifyPlaythroughMaze(RULES, HELPERS, { native: false, regions: SAMPLE, atlas: ATLAS, permissive: PERMISSIVE });
-        expect(problems).toEqual([OPEN_L63]);
+        // ⛓ tile-k-arm-prime: + the L78 Wand-only reach ARM' (a row term) leaves in the tiles (the sample's level_78__r0c2 certifies
+        //   L78's whole level world, so r0c16 -> r8c8 is in it; no L77 region is sampled, so the L77 row is not).
+        expect(problems).toEqual([OPEN_L63, OPEN_ARM_PRIME[1]]);
+        expect(OPEN_ARM_PRIME[1].startsWith('level_78__r0c16 ')).toBe(true);
         expect(lines).toEqual(sampleLines);
         // ⛓ RULES l63-pole-crossings: the poles' Ghost Sword arm grows L63's subset universe 4x; measured scripted on its two
         // sample regions, main's preset 18.6 + 17.8 s → 61.7 + 58.8 s (+84 s over the ~450 s pass), so 600 s left too thin a margin.
