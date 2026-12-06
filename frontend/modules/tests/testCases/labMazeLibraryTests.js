@@ -616,10 +616,18 @@ registerTest({
  * is put back, the world reloaded, the database deleted. Registered after the lab door-set rows and before
  * `solverRouteTilesTests` (LAST).
  */
-const GATED_ROW_ID = 'maze-lab-set-gated-room-refused';
+const GATED_ROW_ID = 'maze-lab-set-gated-room-derived';
 const GATED_ROOM = 2;
 
-async function testMazeLabSetGatedRoomRefused(tc) {
+/**
+ * lab-maze-export-derived-rules (step 2; ⚖ Robert 0a1abd90): the export CALLS the engine's own analysis. The row's
+ * own document is the demo pack with room 2 given ONE feature on a free floor cell, ringed:
+ *   1. a key door (C0: derives) — REPORT compiles, rules.json is enabled and the downloaded document carries the door's
+ *      `key_red` gate, and the REPORT's save is a VERSION;
+ *   2. the same cell as a never-silenced arrow trap in a path-mode room (C0: refuse) — REPORT refuses by name (kind,
+ *      room, mode, verdict), rules.json is disabled, and the save is a won't-play draft with the same sentence.
+ */
+async function testMazeLabSetGatedRoomDerived(tc) {
   const dbName = dbNameOf(GATED_ROW_ID);
   const ctx = buildContext({ eventBus: tc.eventBus });
   const before = ctx.rulesSource();
@@ -635,19 +643,24 @@ async function testMazeLabSetGatedRoomRefused(tc) {
     const { emptyMazeOverlay } = await rowModules();
     const { stampLibraryIdentity } = await import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js'));
     const pack = await (await fetch(appUrl('./region-libraries/demo-maze-pack.json'))).json();
-    // ── the row's own document: the demo pack, room 2 given ONE key door on a free floor cell ──
+    // ── room 2's free floor cell: no entrance, exit or item stands on it ──
     const p = pack.entries[GATED_ROOM].payload;
     const taken = new Set([[p.entrance.x, p.entrance.y], ...p.exits.map((e) => [e.x, e.y]), ...(p.items ?? []).map((i) => [i.x, i.y])]
       .map(([x, y]) => `${x},${y}`));
     const free = p.tiles.findIndex((t, i) => t === 0 && !taken.has(`${i % p.width},${Math.floor(i / p.width)}`));
-    const door = { x: free % p.width, y: Math.floor(free / p.width), id: 'door_red' };
-    const { provenance: _drop, ...rest } = pack;
-    const gated = stampLibraryIdentity({
-      ...rest, library_id: 'refuse-gates-row', name: 'Demo pack with one door', provenance: { source: GATED_ROW_ID },
-      entries: pack.entries.map((e, i) => (i === GATED_ROOM ? { ...e, payload: { ...e.payload, obstacles: [door] } } : e)),
-    });
+    const cell = { x: free % p.width, y: Math.floor(free / p.width) };
     const roomId = pack.entries[GATED_ROOM].entry_id;
-    tc.reportCondition(`precondition: room ${GATED_ROOM} ("${roomId}") holds one key door at (${door.x}, ${door.y})`, free >= 0);
+    tc.reportCondition(`precondition: room ${GATED_ROOM} ("${roomId}") has a free floor cell at (${cell.x}, ${cell.y})`, free >= 0);
+    const { provenance: _drop, ...rest } = pack;
+    const libraryWith = (id, name, extra) => stampLibraryIdentity({
+      ...rest, library_id: id, name, provenance: { source: GATED_ROW_ID },
+      entries: pack.entries.map((e, i) => (i === GATED_ROOM ? { ...e, payload: { ...e.payload, ...extra } } : e)),
+    });
+    const doored = libraryWith('derived-rules-row-door', 'Demo pack with one key door', { obstacles: [{ ...cell, id: 'door_red' }] });
+    const trapped = libraryWith('derived-rules-row-trap', 'Demo pack with one arrow trap', {
+      trapLib: { t0: { kind: 'arrow_trap', active: 'sw_T', fires: 'unless_active' } },
+      traps: [{ ...cell, id: 't0', lane: [{ ...cell }] }],
+    });
 
     clearCaches();
     await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
@@ -662,43 +675,61 @@ async function testMazeLabSetGatedRoomRefused(tc) {
     tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
     if (!fresh) return tc.getOverallResult();
 
-    // ── the gated library, then the ring ──
-    doc().getElementById('labSetText').value = json(gated);
-    doc().getElementById('labSetLoad').click();
-    const held = await tc.pollForCondition(() => S()?.library_id === gated.library_id && S()?.mounted === true,
-      'the SET arm holds the gated library', 30000, 100);
-    tc.reportCondition('the SET arm holds the gated library', !!held);
-    if (!held) return tc.getOverallResult();
-    const overlay = { ...emptyMazeOverlay(), links: RING.map(([a, ea, b, eb]) => ({ from: [a, ea], to: [b, eb], one_way: false })) };
-    doc().getElementById('labSetText').value = json(overlay);
-    doc().getElementById('labSetLoad').click();
-    const ringed = await tc.pollForCondition(() => S()?.links === RING.length && S()?.mounted === true,
-      'the ring is drawn (four links)', 30000, 100);
-    tc.reportCondition('the ring is drawn (four links)', !!ringed);
-    if (!ringed) return tc.getOverallResult();
+    /** Load `library`, ring it, press REPORT; resolve to the compile row's text (or null) once the save landed. */
+    const reportOn = async (library, label) => {
+      const savedBefore = (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
+      doc().getElementById('labSetText').value = json(library);
+      doc().getElementById('labSetLoad').click();
+      const held = await tc.pollForCondition(() => S()?.library_id === library.library_id && S()?.mounted === true,
+        `the SET arm holds the ${label} library`, 30000, 100);
+      tc.reportCondition(`the SET arm holds the ${label} library`, !!held);
+      if (!held) return null;
+      const overlay = { ...emptyMazeOverlay(), links: RING.map(([a, ea, b, eb]) => ({ from: [a, ea], to: [b, eb], one_way: false })) };
+      doc().getElementById('labSetText').value = json(overlay);
+      doc().getElementById('labSetLoad').click();
+      const ringed = await tc.pollForCondition(() => S()?.links === RING.length && S()?.mounted === true,
+        `the ${label} ring is drawn (four links)`, 30000, 100);
+      tc.reportCondition(`the ${label} ring is drawn (four links)`, !!ringed);
+      if (!ringed) return null;
+      doc().getElementById('editSetReport').click();
+      const saved = await tc.pollForValue(() => {
+        const r = L();
+        const list = (r?.saves ?? []).filter((x) => x.status === 'saved');
+        return r?.inFlight === 0 && list.length > savedBefore ? list[list.length - 1] : null;
+      }, `the ${label} REPORT's save landed`, WAIT, 100);
+      const rows = [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent);
+      return { saved, rows };
+    };
 
-    // ── REPORT: the compile row names the room and the feature; rules.json is disabled ──
-    doc().getElementById('editSetReport').click();
-    const row = await tc.pollForValue(() => [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])]
-      .map((l) => l.textContent).find((t) => t.includes('compileRegionAtlas REFUSED')) ?? null,
-    'the REPORT\'s compile row', WAIT, 100);
-    const says = `the room "${roomId}" cannot be exported: it carries obstacles (1, first "door_red" at [${door.x},${door.y}])`;
-    tc.log(`compile row: ${row}`);
+    // ── 1. the key door DERIVES: rules.json carries the gate, and the save is a VERSION ──
+    const one = await reportOn(doored, 'key-door');
+    if (!one) return tc.getOverallResult();
+    tc.log(`key-door REPORT rows: ${one.rows.join(' | ')}`);
+    tc.reportCondition('the key-door REPORT has no refused compile row', !one.rows.some((t) => t.includes('compileRegionAtlas REFUSED')));
+    tc.assertEqual('the rules.json door is ENABLED', false, doc().getElementById('editDownloadRules')?.disabled ?? null);
+    const presses = win().__editorSetRulesPresses ?? 0;
+    doc().getElementById('editDownloadRules').click();
+    const rules = await tc.pollForValue(() => (win().__editorSetRulesPresses > presses ? win().__editorSetRulesOut ?? null : null),
+      'rules.json was written', WAIT, 100);
+    const bytes = rules ? JSON.stringify(rules) : '';
+    tc.reportCondition('the downloaded rules.json carries the door\'s gate (`key_red` in an access rule)', bytes.includes('"key_red"'));
+    tc.assertEqual('the key-door REPORT saved a VERSION, not a draft', false, one.saved?.draft ?? null);
+
+    // ── 2. a path-mode arrow trap still REFUSES by name: kind, room, mode, verdict ──
+    const two = await reportOn(trapped, 'arrow-trap');
+    if (!two) return tc.getOverallResult();
+    const says = `the room "${roomId}" cannot be exported: it carries arrow_trap (1 — unpriced room: refuse`;
+    const row = two.rows.find((t) => t.includes('compileRegionAtlas REFUSED')) ?? null;
+    tc.log(`arrow-trap compile row: ${row}`);
     tc.reportCondition(`the REPORT refuses the compile BY NAME: ${says}`, !!row && row.includes(says));
     tc.assertEqual('the rules.json door is disabled', true, doc().getElementById('editDownloadRules')?.disabled ?? null);
-
-    // ── the REPORT's save is a won't-play DRAFT whose note is the same sentence (⚖ 5be4aa6b, a96041c3) ──
-    const saved = await tc.pollForValue(() => {
-      const r = L();
-      return r?.inFlight === 0 ? (r.saves ?? []).find((x) => x.status === 'saved') ?? null : null;
-    }, 'the REPORT\'s save landed', WAIT, 100);
-    tc.assertEqual('the REPORT saved a DRAFT, not a version', true, saved?.draft ?? null);
-    const note = saved ? await withLibrary(dbName, async (lib) => {
-      const got = await lib.getEntry(saved.entry_id);
+    tc.assertEqual('the arrow-trap REPORT saved a DRAFT, not a version', true, two.saved?.draft ?? null);
+    const note = two.saved ? await withLibrary(dbName, async (lib) => {
+      const got = await lib.getEntry(two.saved.entry_id);
       return (got?.entry ?? got)?.wont_play?.why ?? null; // ⛓ the library stores it as `wont_play.why` (`labSetList.js`)
     }) : null;
     tc.log(`draft note: ${note}`);
-    tc.reportCondition('the draft\'s won\'t-play note names the room and the feature', !!note && note.includes(says));
+    tc.reportCondition('the draft\'s won\'t-play note names the room, the kind, the mode and the verdict', !!note && note.includes(says));
   } catch (e) {
     tc.reportCondition(`the gated-room row ran without throwing: ${e.message}`, false);
   } finally {
@@ -715,12 +746,13 @@ async function testMazeLabSetGatedRoomRefused(tc) {
 
 registerTest({
   id: GATED_ROW_ID,
-  name: 'Maze lab: a set holding a gated room is refused by name, and saves as a won\'t-play draft',
-  description: 'lab-maze-export-refuse-gates: the hosted maze lab, on the row\'s own database (asserted absent), holds the '
-    + 'demo pack with one key door added to room 2, ringed; REPORT names the room and the door in its compile row (at base '
-    + 'it allowed rules.json with every door free), the rules.json door is disabled, and the REPORT\'s save is a '
-    + 'won\'t-play draft whose note is the same sentence. The frame is put back, the world reloaded, the database deleted.',
-  testFunction: testMazeLabSetGatedRoomRefused,
+  name: 'Maze lab: a set with a key-door room exports its gates; with a path-mode arrow trap it is refused by name',
+  description: 'lab-maze-export-derived-rules: the hosted maze lab, on the row\'s own database (asserted absent), holds the '
+    + 'demo pack with one key door added to room 2, ringed; REPORT compiles, rules.json is enabled and the downloaded '
+    + 'document carries the door\'s key_red gate, and the save is a version. The same cell as a never-silenced arrow trap: '
+    + 'REPORT names the room, the kind, the mode and the verdict in its compile row, rules.json is disabled, and the save '
+    + 'is a won\'t-play draft whose note is the same sentence. The frame is put back, the world reloaded, the database deleted.',
+  testFunction: testMazeLabSetGatedRoomDerived,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
