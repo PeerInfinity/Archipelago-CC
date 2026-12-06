@@ -7072,5 +7072,24 @@
         "has_procgen_data": true
       }
     }
+  },
+  "action_nodes_closing_film": {
+    "name": "Action Nodes The Closing Film",
+    "folders": {
+      "AP_1": {
+        "seed": 1,
+        "games": [
+          {
+            "player": 1,
+            "name": "Player1",
+            "game": "Action Nodes"
+          }
+        ],
+        "files": [
+          "AP_1_rules.json"
+        ],
+        "has_procgen_data": true
+      }
+    }
   }
 }

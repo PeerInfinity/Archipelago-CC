@@ -12,9 +12,14 @@
  */
 import { JS_SAVE_KEY_PREFIX } from '../flashPanel/seedlingJsSave.js';
 import { WASM_SAVE_KEY_PREFIX } from '../flashPanel/seedlingWasmSave.js';
+import { CHECKPOINTS_KEY_PREFIX } from '../flashPanel/seedlingCheckpointStore.js';
 
-/** ⛓ RE3 (i) — the wasm runtime's per-room saves (`seedlingWasmSave_*`) are isolated the same way. */
-export const ISOLATED_SAVE_PREFIXES = Object.freeze([JS_SAVE_KEY_PREFIX, WASM_SAVE_KEY_PREFIX]);
+/**
+ * ⛓ RE3 (i) — the wasm runtime's per-room saves (`seedlingWasmSave_*`) are isolated the same way. ⛓ seedling-checkpoints-
+ * panel (S3) — and the per-room checkpoint sets (`seedlingCheckpoints_*`): recording is ON by default, so every JS row
+ * records, and a row must neither read the set a row before it left nor leave its own (nor touch the person's).
+ */
+export const ISOLATED_SAVE_PREFIXES = Object.freeze([JS_SAVE_KEY_PREFIX, WASM_SAVE_KEY_PREFIX, CHECKPOINTS_KEY_PREFIX]);
 
 function jsSaveKeys(storage) {
     const keys = [];
