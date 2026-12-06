@@ -53,6 +53,7 @@ const REFUSED_PER_PRESET = Object.freeze({
     'tile_kinds_demo/AP_1': 8,
 });
 /** Rooms carrying each refused feature (a room may carry several). */
+// obstacles 732→733 (train 311, rule T on every trap): +1 = maze room level_108__r2c0, whose tongue gates cut the AP sub-region level_108__r14c8.
 const ROOMS_PER_FEATURE = Object.freeze({
     obstacles: 733, shared_world: 66, entry_gates: 55, action_lib: 17, buttons: 14, buttonLib: 14, blocks: 10,
     block_sinks: 8, tileKinds: 5, traps: 5, trapLib: 5, pulls: 4, block_lib: 3,
