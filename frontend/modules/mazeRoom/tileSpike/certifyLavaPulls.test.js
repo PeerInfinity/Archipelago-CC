@@ -14,6 +14,7 @@ import { seedlingLevelEntities } from '../../flashPanel/seedlingAtlasAnalysis.js
 import { deserializeMazeWorld, pullAfterMove } from '../mazeRoomEngine.js';
 import { chainedPull } from '../../procgenPipeline/regionAtlasMazeProjection.js';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+import { EXPLAINED_PROBLEMS } from '../../../../scripts/procgen/probe-seedling-derived-rules.mjs';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
 
 const ATLAS = JSON.parse(readFileSync(new URL('../../flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
@@ -144,6 +145,7 @@ describe('chained pulls are refused by name, and no level of the whole game has 
  * races sit one step further out, by the same first-range-entered rule: (6,5) yields (8,3) → (8,4) to (9,6), (9,3) yields
  * (11,5) → (10,5) to (9,6), and (9,6) yields the lava step (7,8) → (7,7) to (6,5).
  */
+const L78_ARM_PRIME = 'level_78__r0c16 → level_78__r8c8 holding [Wand]: derived true, atlas false';
 describe('L78: the step into two discs goes to the disc entered first', () => {
     const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_77', 'level_78', 'level_79'] }).text);
     const pp = payloadOf(RULES, 'level_78');
@@ -167,7 +169,11 @@ describe('L78: the step into two discs goes to the disc entered first', () => {
 
     it('certifies clean, natively and scripted alike; the crossing is priced as the atlas prices it', () => {
         const native = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions });
-        expect(native.problems).toEqual([]);
+        // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going (Recommended)"): Rule K's ARM' drops the Wand on the
+        //   two-body pinch rows into r8c8 (a per-ROW term), while the tiles keep K's per-cell Wand: exactly this one problem,
+        //   and it must stay an EXPLAINED one (the derived-rules probe's EXPLAINED_PROBLEMS), never an unchecked one.
+        expect(native.problems).toEqual([L78_ARM_PRIME]);
+        expect(EXPLAINED_PROBLEMS.some((x) => L78_ARM_PRIME.startsWith(`${x.label} holding`))).toBe(true);
         expect(native.accepted).toEqual([]);
         // ⛓ rules-lavatrap-neck (rule T): (6,5)'s disc seals the L77 <-> L79 neck and only the Spear kills it from outside its
         //   reach, so the Sword arm leaves the crossing both ways (was [["Dark Suit"],["Ghost Spear"],["Progressive Sword"]]).
@@ -180,7 +186,7 @@ describe('L78: the step into two discs goes to the disc entered first', () => {
             'level_78__r0c16>level_78__r6c11=[["Ghost Spear"],["Progressive Sword"],["Wand"],["Progressive Shield","Progressive Shield"]]',
         ]));
         const scripted = certifyPlaythroughMaze(RULES, HELPERS, { native: false, atlas: ATLAS, regions });
-        expect(scripted.problems).toEqual([]);
+        expect(scripted.problems).toEqual([L78_ARM_PRIME]);
         expect([...scripted.lines].sort()).toEqual([...native.lines].sort());
     });
 

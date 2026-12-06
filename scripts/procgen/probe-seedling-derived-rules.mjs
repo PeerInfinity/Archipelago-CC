@@ -43,6 +43,16 @@ export const EXPLAINED_PROBLEMS = Object.freeze([
         as: 'path-vs-edge',
         why: 'block-state framing: r0c1\'s foothold groups (6,6), which the Spear reaches, with (5,5), which needs L63 flag 1 once the spear block is parked on (5,6) (rules-4 Q4 census, session rules-l63-darktrap-census)',
     },
+    {
+        label: 'level_77__r18c6 → level_77__r15c6',
+        as: 'path-vs-edge',
+        why: 'tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L77 r15c6 -> r18c6, both directions GAME NO for the Wand).',
+    },
+    {
+        label: 'level_78__r0c16 → level_78__r8c8',
+        as: 'path-vs-edge',
+        why: 'tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L78 r5c12 / r6c11 / r8c10 -> r8c8, GAME NO for the Wand).',
+    },
 ]);
 
 /**
