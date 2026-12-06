@@ -1,0 +1,9 @@
+level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96
+level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_112_0
+level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_0_160
+level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_224_304
+level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_96_0
+level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64
+level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144
+level_75__r0c4 <- in_L74_16_144 -> exit:out_teleporter_64_0
+level_75__r13c3 <- in_L71_96_0 -> exit:out_teleporter_64_224
