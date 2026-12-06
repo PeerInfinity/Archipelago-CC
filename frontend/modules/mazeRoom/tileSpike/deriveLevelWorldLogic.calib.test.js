@@ -35,7 +35,9 @@ const PERMISSIVE = playthroughPermissiveLocations();
 // file still expecting no problem at all after OPEN_L63 was named, which would red every P3 calib pass.
 const OPEN_L63 = 'level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false';
 // ⛓ tile-encounter-kill-arms: `OPEN_L53` and `OPEN_L60` closed (deriveLevelWorldLogic.fixture.js's CLOSED_* note).
-const OPEN = [OPEN_L63];
+// ⛓ tile-k-arm-prime: + the two Wand-only reaches Rule K's ARM' (a row term) leaves in the tiles (the fixture's OPEN_ARM_PRIME).
+const OPEN = [OPEN_L63, 'level_77__r18c6 → level_77__r15c6 holding [Wand]: derived true, atlas false',
+    'level_78__r0c16 → level_78__r8c8 holding [Wand]: derived true, atlas false'];
 
 const SIDECARS = RULES.preset_sidecars['1'];
 /** The level that owns sidecar region `name`: its carrier's `atlas_region` (a level world's first sub-region carries it). */
