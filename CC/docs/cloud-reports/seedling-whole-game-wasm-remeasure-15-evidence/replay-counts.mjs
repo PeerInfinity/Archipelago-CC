@@ -54,7 +54,7 @@ console.log(`COUNTS ${id}:${i}${budget ? ' budget=' + budget : ''} env PKSW=${e(
     + ` BOS=${on('BRIDGE_OPEN_STRAY')} GSW=${on('GOAL_START_WAIT')} PM=${on('PREVIEW_METER')} SPL=${on('STRIKE_PREVIEW_LEAN')} KTA=${on('KEYLOCK_TURRET_ARRIVAL')} KTEB=${on('KEYLOCK_TURRET_EDGE_BAIT')} HF=${on('HAMMER_FIGHT')}`);
 console.log(`  result ok=${answer.ok} kind=${answer.kind ?? null} work=${answer.work} answer=${sha(text)} ms=${Date.now() - t0}${play}`);
 console.log(`  live   ok=${req.result?.ok} kind=${req.result?.kind} work=${req.result?.work} answer=${req.result?.answer} solverEnv=${req.result?.solverEnv}`);
-if (!answer.ok) console.log(`  message=${text.slice(0, 700)}`);
+if (!answer.ok) console.log(`  message=${process.env.FULLMSG ? text : text.slice(0, 700)}`);
 if (!answer.ok) console.log(`  obstacle=${JSON.stringify(answer.obstacle ?? null)?.slice(0, 400)}`);
 const j = (v, n = 1500) => JSON.stringify(v)?.slice(0, n);
 console.log(`  PRESS_KILL_START_WAIT_COUNTS.rows=${j(sb.PRESS_KILL_START_WAIT_COUNTS?.rows)}`);
