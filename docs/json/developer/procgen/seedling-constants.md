@@ -295,23 +295,23 @@ The region below is rendered by `--write`; do not edit it by hand.
 
 <!-- CENSUS:seedling-constants BEGIN — by scripts/procgen/census-seedling-constants.mjs --write; do not edit; regenerate -->
 
-**87 files, 7305 literals.** Class × position:
+**87 files, 7331 literals.** Class × position:
 
 | class | scalar | table | inline | total |
 |---|---|---|---|---|
 | physics | 7 | 1720 | 610 | 2337 |
-| rule | 15 | 1200 | 628 | 1843 |
+| rule | 15 | 1200 | 629 | 1844 |
 | cosmetic | 0 | 62 | 14 | 76 |
-| structural | 17 | 404 | 2628 | 3049 |
+| structural | 17 | 404 | 2653 | 3074 |
 | unclassified | 0 | 0 | 0 | 0 |
-| total | 39 | 3386 | 3880 | 7305 |
+| total | 39 | 3386 | 3906 | 7331 |
 
 Class × kind (physics and rule rows only):
 
 | class | magnitude | count | bound | sign | sentinel | derivation | total |
 |---|---|---|---|---|---|---|---|
 | physics | 1813 | 0 | 97 | 123 | 4 | 300 | 2337 |
-| rule | 672 | 148 | 247 | 22 | 628 | 126 | 1843 |
+| rule | 672 | 148 | 247 | 22 | 628 | 127 | 1844 |
 
 Rows whose note starts `REVIEW:`: **127**.
 
