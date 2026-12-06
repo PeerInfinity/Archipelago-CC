@@ -44,7 +44,8 @@
     "tbWeaponArms.js",
     "tentacleBeastPolicy.js",
     "tentacleHitlessGrid.js",
-    "walkBladeArm.js"
+    "walkBladeArm.js",
+    "wandChaserWindow.js"
   ],
   "simulation": {
     "entry": "frontend/modules/seedlingDemo/levelRun.js",
@@ -195,9 +196,10 @@
         "botDriverV2.js": 27,
         "bulbShove.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 87
+        "solverBot.js": 87,
+        "wandChaserWindow.js": 1
       },
-      "sites": 116,
+      "sites": 117,
       "seen": "both",
       "via": [
         "direct",
@@ -595,9 +597,10 @@
         "crusherBait.js": 8,
         "dangerMap.js": 28,
         "lightsVerb.js": 1,
-        "solverBot.js": 266
+        "solverBot.js": 266,
+        "wandChaserWindow.js": 1
       },
-      "sites": 410,
+      "sites": 411,
       "seen": "both",
       "via": [
         "direct",
@@ -659,7 +662,8 @@
         "chasers": {
           "bulbShove.js": 1,
           "dangerMap.js": 2,
-          "solverBot.js": 28
+          "solverBot.js": 28,
+          "wandChaserWindow.js": 1
         },
         "crushers": {
           "botDriverV2.js": 8,
@@ -901,9 +905,10 @@
         "director.js": 4,
         "forcedHit.js": 2,
         "oppFallbackHits.js": 1,
-        "solverBot.js": 163
+        "solverBot.js": 163,
+        "wandChaserWindow.js": 6
       },
-      "sites": 233,
+      "sites": 239,
       "seen": "both",
       "via": [
         "direct",
@@ -971,14 +976,16 @@
           "bulbShove.js": 2,
           "dangerMap.js": 1,
           "forcedHit.js": 1,
-          "solverBot.js": 28
+          "solverBot.js": 28,
+          "wandChaserWindow.js": 3
         },
         "playerHits": {
           "botDriverV2.js": 6,
           "bulbShove.js": 2,
           "forcedHit.js": 1,
           "oppFallbackHits.js": 1,
-          "solverBot.js": 94
+          "solverBot.js": 94,
+          "wandChaserWindow.js": 3
         },
         "presses": {
           "botDriverV2.js": 1,
@@ -1051,9 +1058,10 @@
         "dangerMap.js": 14,
         "director.js": 1,
         "solveProgress.js": 2,
-        "solverBot.js": 139
+        "solverBot.js": 139,
+        "wandChaserWindow.js": 2
       },
-      "sites": 195,
+      "sites": 197,
       "seen": "both",
       "via": [
         "direct",
@@ -1233,10 +1241,10 @@
         "botDriverV2.js": 27,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 192,
+        "solverBot.js": 193,
         "strikePolicy.js": 2
       },
-      "sites": 227,
+      "sites": 228,
       "seen": "both",
       "via": [
         "direct",
@@ -1286,7 +1294,7 @@
         "primaryWeapon": {
           "botDriverV2.js": 3,
           "lightsVerb.js": 1,
-          "solverBot.js": 31
+          "solverBot.js": 32
         },
         "saveState": {
           "director.js": 1
@@ -1481,9 +1489,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 802
+        "solverBot.js": 803
       },
-      "sites": 945,
+      "sites": 946,
       "seen": "both",
       "via": [
         "direct",
@@ -1547,9 +1555,10 @@
         "bulbShove.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 154
+        "solverBot.js": 154,
+        "wandChaserWindow.js": 2
       },
-      "sites": 180,
+      "sites": 182,
       "seen": "both",
       "via": [
         "direct",
@@ -1612,6 +1621,24 @@
         "sites": 2
       },
       "why": "Returns the `transitions` array of `{t, from_level, to_level}` records pushed on each level change — a generic level-transition ledger."
+    },
+    {
+      "surface": "run",
+      "name": "wandChaserHits",
+      "module": "frontend/modules/seedlingDemo/levelRun.js",
+      "line": 23321,
+      "class": "seedling",
+      "form": "event-ledger",
+      "files": {
+        "wandChaserWindow.js": 2
+      },
+      "sites": 2,
+      "seen": "static",
+      "via": [
+        "direct"
+      ],
+      "dynamic": null,
+      "why": "One row per wand shot that stopped on a chaser (id, landed, hits, hitsTimer, knockback); the wand-window rung certifies that its press opened a target's harmless window."
     },
     {
       "surface": "run",
@@ -1683,9 +1710,9 @@
         "dangerMap.js": 3,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 384
+        "solverBot.js": 385
       },
-      "sites": 460,
+      "sites": 461,
       "seen": "both",
       "via": [
         "direct",
@@ -4127,9 +4154,9 @@
         "bulbPlacement.js": 2,
         "dangerMap.js": 4,
         "encounters.js": 1,
-        "solverBot.js": 21
+        "solverBot.js": 22
       },
-      "sites": 28,
+      "sites": 29,
       "seen": "static",
       "via": [
         "import"
@@ -4502,11 +4529,11 @@
         "forcedHit.js": 6,
         "lightsVerb.js": 3,
         "pressEscapeExact.js": 2,
-        "solverBot.js": 156,
+        "solverBot.js": 157,
         "spearArm.js": 1,
         "strikePolicy.js": 3
       },
-      "sites": 199,
+      "sites": 200,
       "seen": "static",
       "via": [
         "import"
@@ -7822,6 +7849,42 @@
     },
     {
       "surface": "import",
+      "name": "WAND_SHOT",
+      "module": "frontend/modules/seedlingDemo/wandShot.js",
+      "line": 160,
+      "class": "seedling",
+      "form": "constant",
+      "files": {
+        "wandChaserWindow.js": 3
+      },
+      "sites": 3,
+      "seen": "static",
+      "via": [
+        "import"
+      ],
+      "dynamic": null,
+      "why": "The WandShot class constants (travel, force, the per-wand damage and box); the wand-window rung sizes a body's lane from the plain wand's box."
+    },
+    {
+      "surface": "import",
+      "name": "wandShotLifeMax",
+      "module": "frontend/modules/seedlingDemo/wandShot.js",
+      "line": 263,
+      "class": "seedling",
+      "form": "function",
+      "files": {
+        "wandChaserWindow.js": 1
+      },
+      "sites": 1,
+      "seen": "static",
+      "via": [
+        "import"
+      ],
+      "dynamic": null,
+      "why": "A WandShot's life in updates from its velocity (WandShot.as); the wand-window rung bounds a candidate's reach with it."
+    },
+    {
+      "surface": "import",
       "name": "wandShotRect",
       "module": "frontend/modules/seedlingDemo/wandShot.js",
       "line": 371,
@@ -7837,6 +7900,24 @@
       ],
       "dynamic": null,
       "why": "The WandShot hitbox (3x3, origin 2; 5x5 for the fire wand) at a point, for the preview's collision probe."
+    },
+    {
+      "surface": "import",
+      "name": "WAND_DIRECTIONS",
+      "module": "frontend/modules/seedlingDemo/wandVerb.js",
+      "line": 334,
+      "class": "seedling",
+      "form": "constant",
+      "files": {
+        "wandChaserWindow.js": 6
+      },
+      "sites": 6,
+      "seen": "static",
+      "via": [
+        "import"
+      ],
+      "dynamic": null,
+      "why": "The four facings `wand()` builds (velocity, spawn offset, key name); the wand-window rung presses each facing at a chaser ahead of it."
     },
     {
       "surface": "import",
@@ -7864,9 +7945,10 @@
       "class": "seedling",
       "form": "constant",
       "files": {
-        "solverBot.js": 1
+        "solverBot.js": 1,
+        "wandChaserWindow.js": 2
       },
-      "sites": 1,
+      "sites": 3,
       "seen": "static",
       "via": [
         "import"

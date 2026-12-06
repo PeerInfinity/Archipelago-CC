@@ -240,6 +240,8 @@ import {
 import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
 // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
 import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
+// ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
+import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
 // ⛓ hammer-phase D1 — the progress emitter: every count point below is `activeProgress !== null` first.
@@ -34456,6 +34458,50 @@ function solveSegmentUnder({
                 return { escalations };
             }
             refused = { rung: 'shove-hazard', why: shove.why };
+        }
+        // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF: not asked) — shoot a chaser into its harmless window, walk past
+        if (WAND_CHASER_WINDOW.enabled && hit.sources.some((sx) => sx.kind === 'chaser')) {
+            const finish = (f, keys) => {
+                try {
+                    const wps = planWaypoints(f.world, f.state, aim, allowTeleporter,
+                        axisAligned ? { ...solverPlanOpts(f, senseContacts(f)), manhattan: true } : solverPlanOpts(f, senseContacts(f)));
+                    for (let wi = 0; wi < wps.length; wi += 1) {
+                        const last = wi === wps.length - 1;
+                        const t = drive(f, wps[wi], keys, {
+                            until: (last && crossTo) ? 'transition' : 'arrival', tolerance, maxTicks: maxTicksPerTarget,
+                            avoidVolumes: true, contacts: senseContacts(f), crossTo, grazes: [], strike: null, axisAligned,
+                            intermediate: !last, what: `${what} (wand window) waypoint ${wi} (${wps[wi].x},${wps[wi].y})`,
+                        });
+                        if (t && crossTo) return { ok: true, transition: t };
+                    }
+                } catch (e) {
+                    if (!(e instanceof BotDriverV2Error)) throw e;
+                    return { ok: false, why: String(e.message).split('\n')[0].slice(0, 160) };
+                }
+                return crossTo ? { ok: false, why: 'reached the exit aim without a transition' } : { ok: true, transition: null };
+            };
+            let wandCorridor = Array.isArray(corridor) && corridor.length > 0 ? corridor : null;
+            if (wandCorridor === null) {
+                try {
+                    wandCorridor = planWaypoints(run.world, run.state, aim, allowTeleporter, solverPlanOpts(run, contacts));
+                } catch (e) {
+                    if (!(e instanceof BotDriverV2Error)) throw e;
+                }
+            }
+            const pass = deriveWandWindowPass(run, {
+                targets: hit.sources.filter((sx) => sx.kind === 'chaser').map((sx) => sx.id),
+                fork, corridor: wandCorridor, tolerance, finish, modelStagesHit: CONTACT_FIDELITY.wandShotChaserHit === true,
+                weapon: run.progress('primaryWeapon'), classes: ENEMY_CLASSES,
+            });
+            if (pass.keys) {
+                rowFor('wand-window', refused, { target: pass.target, direction: pass.direction, branch: pass.branch,
+                    pressAt: pass.pressAt, landedAt: pass.landedAt, ticks: pass.ticks });
+                const rec = driveWandWindowPass(run, perTick, pass, (m) => refuse(`${what}: ${m}`, { goal }));
+                records.push({ goal: goal.kind, strategy: 'wand-window', ...rec });
+                if (rec.transition) return { forced: { transition: rec.transition }, escalations };
+                return { escalations };
+            }
+            refused = { rung: 'wand-window', why: pass.why };
         }
         let baitWhy = null;
         if (body && body.stepped === false) {

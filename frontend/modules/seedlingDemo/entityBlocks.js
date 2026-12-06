@@ -251,7 +251,7 @@ export const FAMILY_BLOCKS = deepFreeze([
             + '`brave` reads `dead`/`removed` to name a corpse\'s range (fidelity PROXIMITY); `dangerMap` skips a dead '
             + 'one\'s placement (fidelity CORPSEBUMP, `corpseBumpWeigh`).' },
     { family: 'chasers', kind: RUN_ENTITIES, blocks: ['chase', 'contact'],
-        solverReads: ['bulbShove', 'dangerMap', 'solverBot'], strategies: [],
+        solverReads: ['bulbShove', 'dangerMap', 'solverBot', 'wandChaserWindow'], strategies: [],
         why: 'the bridged chasers\' live positions (`levelRun.js:10634`; `chasers.bridgedChaserTags()`, Bob today); `dangerMap.chaserDanger` grows each by its step bound.' },
     { family: 'brokenRocks', kind: RUN_ENTITIES, blocks: [],
         solverReads: ['botDriverV2', 'crusherBait', 'solverBot'], strategies: ['break'],
