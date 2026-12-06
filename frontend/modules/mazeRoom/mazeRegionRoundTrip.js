@@ -66,7 +66,6 @@ import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
-import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { reseatThings } from './mazeThings.js';
@@ -171,21 +170,26 @@ function open({ regionId, payload }, { captureDeps = CAPTURE_DEPS } = {}) {
  * F2 (`mazeSetAdapter.viewOnlyRefusal`). Its capture DROPS fields the room carries (`shared_world`, `entry_gates`,
  * `traps`, `buttons`, `blocks`, `block_sinks`, `level`, …), so re-serialising the capture is not the room. ⇒ The save of
  * an untouched close is the ORIGINAL payload, verbatim (a copy); a save whose entry is not one of the room's own
- * captures (either triple: the hub's, the lab's) carries an edit, and is REFUSED by name. Every other room: `null`,
+ * capture (under the opener's triple, `ctx.captureDeps`) carries an edit, and is REFUSED by name. Every other room: `null`,
  * and the save is today's, byte for byte.
  * @returns {null|{payload: object, world: object}}
  */
-function viewOnlySave(saved, { regionId, payload }) {
+function viewOnlySave(saved, { regionId, payload, captureDeps = CAPTURE_DEPS }) {
     if (interiorExitCount(payload?.exits) === 0) return null;
     const entry = saved?.library?.entries?.[0];
     const bytes = (o) => JSON.stringify(o);
-    const own = [CAPTURE_DEPS, LAB_CAPTURE_DEPS].some((deps) => {
-        try {
-            return bytes(open({ regionId, payload }, { captureDeps: deps }).session.record.entries[0]) === bytes(entry);
-        } catch {
-            return false;
-        }
-    });
+    // ⛓ the capture the OPENER used (`ctx.captureDeps`: the Maze Room panel's door passes the lab's; the hub passes
+    //   nothing and keeps today's triple) — this module imports no capture deps of its own.
+    let own;
+    try {
+        own = bytes(open({ regionId, payload }, { captureDeps }).session.record.entries[0]) === bytes(entry);
+    } catch (e) {
+        // ⛔ the room's own capture refuses it (a counted room under the hub's triple): say THAT, by its sentence —
+        //   never "carries an edit", which the save may not
+        throw new Error(`mazeRegionRoundTrip: "${regionId}" has interior exits (teleporters / doors / seams): it is a `
+            + 'Seedling-derived room, VIEW-ONLY until "Make an editable copy" lands (F2), and its save cannot be shown to '
+            + `be unedited because the room's own capture refuses it — ${e.message} — so it is REFUSED; nothing was changed.`);
+    }
     if (!own) {
         throw new Error(`mazeRegionRoundTrip: "${regionId}" has interior exits (teleporters / doors / seams): it is a `
             + 'Seedling-derived room, and it is VIEW-ONLY until "Make an editable copy" lands (F2). The save carries an '
@@ -202,14 +206,14 @@ function viewOnlySave(saved, { regionId, payload }) {
  * this document's wiring is the rules.json's exits, which this door may not
  * move (only `access_rule` travels).
  */
-function savePayload(saved, { regionId, payload }) {
+function savePayload(saved, { regionId, payload, captureDeps }) {
     const edited = saved?.library?.entries?.[0]?.payload;
     if (!edited || typeof edited !== 'object' || Array.isArray(edited)) {
         throw new Error('mazeRegionRoundTrip: the maze lab\'s save carried no room payload '
             + `(\`library.entries[0].payload\`) for "${regionId}" — got `
             + `${JSON.stringify(saved && Object.keys(saved))}.`);
     }
-    const kept = viewOnlySave(saved, { regionId, payload });
+    const kept = viewOnlySave(saved, { regionId, payload, ...(captureDeps ? { captureDeps } : {}) });
     if (kept) return kept;
     // ⛓ CONTENT SETS S2 — the region's `things` (not a tile, so the lab never sees them): `restamp` carries the
     //   document's back, and `reseatThings` keeps each on its cell while that is still free floor, moving one the

@@ -170,7 +170,7 @@ const isCounted = (payload) => countedRequirements(deserializeMazeWorldWithKinds
  * @returns {object} the payload the door would adopt
  */
 export function labRoundTrip(regionId, payload, edit = null) {
-    const ctx = { regionId, payload };
+    const ctx = { regionId, payload, captureDeps: LAB_CAPTURE_DEPS };
     const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
     return savedPayloadOf(labClose(opened.session.record, edit), ctx, isCounted(payload));
 }
@@ -199,7 +199,7 @@ export function labLoadRefusal(document, regionId, registry = substrateRegistry)
  * @returns {{ok: true} | {ok: false, why: string}}
  */
 export function roomBaseline(regionId, payload, { registry = substrateRegistry } = {}) {
-    const ctx = { regionId, payload };
+    const ctx = { regionId, payload, captureDeps: LAB_CAPTURE_DEPS };
     let back;
     try {
         const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
@@ -285,7 +285,7 @@ export function openLoadedRoomInLab(panel, {
     const base = roomBaseline(carrier.regionId, payload, { registry });
     if (!base.ok) return refuse(base.why);
 
-    const ctx = { regionId: carrier.regionId, payload };
+    const ctx = { regionId: carrier.regionId, payload, captureDeps: LAB_CAPTURE_DEPS };
     const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
     const counted = isCounted(payload);
     const note = countedRequirementsNote(deserializeMazeWorldWithKinds(payload));

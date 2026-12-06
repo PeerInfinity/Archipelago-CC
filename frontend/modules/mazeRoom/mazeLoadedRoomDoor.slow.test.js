@@ -134,7 +134,8 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                         if (!loaded.ok) oneEntryRefused.push(`${key}: ${loaded.errors.join(' · ')}`);
                         (wholePreset[name] ??= []).push(doc.entries[0]);
                         // capture → entry → load → save: the side-null exits come back byte-equal
-                        const back = mazeRegionRoundTrip.savePayload({ library: loaded.library ?? doc, overlay: {} }, ctx).payload;
+                        const back = mazeRegionRoundTrip.savePayload({ library: loaded.library ?? doc, overlay: {} },
+                            { ...ctx, captureDeps: LAB_CAPTURE_DEPS }).payload;
                         const sides = (p) => JSON.stringify((p.exits ?? []).map((x) => [x.exit_id, x.side]));
                         if (sides(back) !== sides(entry.playable_payload)) sidesMove.push(key);
                         // …and the LOADED entry itself carries every one, side null (not only the save's copy)
@@ -146,7 +147,7 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                         for (const deps of [undefined, LAB_CAPTURE_DEPS]) {
                             let hub;
                             try { hub = mazeRegionRoundTrip.open(ctx, deps ? { captureDeps: deps } : {}); } catch { continue; }
-                            const saved = mazeRegionRoundTrip.savePayload(hub.unedited, ctx).payload;
+                            const saved = mazeRegionRoundTrip.savePayload(hub.unedited, deps ? { ...ctx, captureDeps: deps } : ctx).payload;
                             if (JSON.stringify(saved) !== JSON.stringify(entry.playable_payload)) viewOnlyMoves.push(key);
                         }
                     }
