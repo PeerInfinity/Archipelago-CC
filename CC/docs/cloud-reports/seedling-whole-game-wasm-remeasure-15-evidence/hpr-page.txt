@@ -1,0 +1,2 @@
+HPR-PAGE A-env {"search":"?seedlingSolverEnv=SEEDLING_APITEM_START_WAIT%3D1%3BSEEDLING_AXE_TIMING_SWORD_SW","HPR":true,"switchOn":true,"asks":true,"expiryAction":"retry"}
+HPR-PAGE none {"search":"","HPR":false,"switchOn":false,"asks":false,"expiryAction":"provisional"}
