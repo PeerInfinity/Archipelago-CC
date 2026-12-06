@@ -64,6 +64,13 @@ import { terrainGenerates, terrainOf } from '../packStructure/packStructure.js';
 import { engineBiomeOf, isRegionBiome, nonDefaultTileKinds, placesTileKinds, resolvedTileKinds, TILE_KINDS_KEY } from './mazeRegionBiomes.js';
 import { fmix32, hash32, hashIndex } from './mazeThings.js';
 import { findPath } from './mazeAutopather.js';
+import { hazardLawContext } from './mazeHazardLaw.js';
+
+/** ⛓ HAZ-1 — are the world's hazards still neutral (`mazeHazardLaw.js`) as it now stands? A skipped room is not. */
+function hazardsStayNeutral(world) {
+    const ctx = hazardLawContext(world);
+    return !ctx.skip && ctx.neutral(world.hazards);
+}
 
 /** How a kept kind's compiled rules must compare with the room's before it (law b, and law d's arrivals). */
 export const RULES_COMPARE = Object.freeze({ bytes: 'byte-equal', equivalent: 'equivalent' });
@@ -473,6 +480,9 @@ export function placeTileKinds(world, plan, regionId) {
                         // sees); the law holds for each placement in turn, so it holds for all of them.
                         base ??= tileKindLawBase(world, regionId, passes);
                         kept = !tileKindLawRefusal(world, x, y, dd, regionId, base);
+                        // ⛓ HAZ-1 — the room's hazards (placed earlier, by the content-module pass) must stay
+                        //   neutral with the kind lowered: the laws above are measured without them.
+                        if (kept && world.hazards?.length) kept = hazardsStayNeutral(world);
                         if (kept) base = null;
                         else liftTileKind(world, x, y);
                     }

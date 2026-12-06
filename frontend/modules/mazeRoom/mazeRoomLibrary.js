@@ -56,6 +56,9 @@ import {
 } from './mazeContent.js';
 import { thingsDeserializer, thingsRegionCore, thingsSerializer } from './mazeThings.js';
 import { tileKindsDeserializer } from './mazeTileKinds.js';
+import {
+    HAZARD_PLAN_FIELD, HAZARDS_KEY, hazardRegionParams, hazardReservedTiles, hazardsRegionCore, placePlannedHazards,
+} from './mazeHazardsGen.js';
 import { tileKindsRegionCore, tileKindsSerializer } from './mazeTileKindsGen.js';
 import { MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY, mazeBiomeRegionParams, regionBiomeOf } from './mazeRegionBiomes.js';
 import { LOCATION_CAPACITY_KINDS } from '../procgenCore/locationCapacity.js';
@@ -83,7 +86,9 @@ import {
  * @param {object} world - target world (must have width/height/tiles)
  * @param {object} opts
  * @param {object|null} opts.hazardOpts - { enabled, count?,
- *   maxConsecutiveFails?, wallOverlapAllowed? }; null/disabled = no-op
+ *   maxConsecutiveFails?, wallOverlapAllowed? }; null/disabled = no-op, unless
+ *   ⛓ HAZ-1 the world carries a hazard plan (its "what exists" packs offer hazard
+ *   kinds: `mazeHazardsGen.js`), placed under the neutral law
  * @param {object|null} opts.consumableTileOpts - { consumableCount?,
  *   manaCount?, manaAmount?, pool?, countPerTile? } (X1); null/inactive = no-op
  * @param {{next:()=>number}} rng
@@ -103,39 +108,26 @@ export function applyMazeContentModules(
     }
 }
 
+/**
+ * The hazard module. ⛓ HAZ-1: a world whose region core recorded a hazard PLAN (its "what exists" packs offer hazard
+ * shapes, `mazeHazardsGen.js`) places from the plan under the neutral law — unless the old switch is on
+ * (`hazardOpts.enabled`), which runs exactly as before. The plan is removed either way.
+ */
 function applyHazards(world, hazardOpts, rng) {
-    if (!hazardOpts || !hazardOpts.enabled) return;
+    const plan = world[HAZARD_PLAN_FIELD] ?? null;
+    if (plan) delete world[HAZARD_PLAN_FIELD];
+    if (!hazardOpts || !hazardOpts.enabled) {
+        if (plan) placePlannedHazards(world, plan, rng);
+        return;
+    }
     const count = Math.max(0, Math.floor(hazardOpts.count ?? 0));
     if (count === 0) return;
-    // Keep hazards off entrance / exit / location tiles. Hazards don't
-    // statically block tiles (the player walks through them when the cycle
-    // phase allows), but a hazard whose path includes one of these "anchor"
-    // tiles would obscure them visually and create UX confusion — entrance is
-    // where the player spawns, exits route between regions, and locations hold
-    // the item sprite.
-    const reservedTiles = new Set();
-    if (world.entrance) {
-        reservedTiles.add(`${world.entrance.x},${world.entrance.y}`);
-    }
-    if (world.exits) {
-        for (const exit of world.exits.values()) {
-            if (typeof exit?.x === 'number' && typeof exit?.y === 'number') {
-                reservedTiles.add(`${exit.x},${exit.y}`);
-            }
-        }
-    }
-    // world.items is a Map<posKey, itemId>; each entry is a location tile.
-    // Reserve them all so hazards stay clear of pickups.
-    if (world.items) {
-        for (const key of world.items.keys()) {
-            reservedTiles.add(key);
-        }
-    }
+    // Keep hazards off entrance / exit / location tiles (`hazardReservedTiles`).
     const result = generateHazards(world, {
         count,
         maxConsecutiveFails: hazardOpts.maxConsecutiveFails ?? 10,
         wallOverlapAllowed: !!hazardOpts.wallOverlapAllowed,
-        initialReservedTiles: reservedTiles,
+        initialReservedTiles: hazardReservedTiles(world),
     }, rng);
     if (result.hazards.length > 0) {
         world.hazards = result.hazards.map((h) => ({ ...h, phase: 0 }));
@@ -310,7 +302,10 @@ export const substrateRegistryEntry = Object.freeze({
     // ⛓ CONTENT SETS S2 — and the region's THING recorded on the world, with no position yet (`mazeThings.js`).
     // ⛓ CONTENT SETS GEN-1 — OUTERMOST: a region biome (`mazeRegionBiomes.js`) hands the engine its base and records
     //   the tile kinds to place (`mazeTileKindsGen.js`); any other biome passes through untouched.
-    generateRegionCore: tileKindsRegionCore(thingsRegionCore(presentingRegionCore(spatialCore))),
+    // ⛓ CONTENT SETS HAZ-1 — OUTERMOST: a region whose "what exists" packs offer hazard kinds records the hazard plan
+    //   the content-module pass places from (`mazeHazardsGen.js`); any other region passes through untouched.
+    generateRegionCore: hazardsRegionCore(
+        tileKindsRegionCore(thingsRegionCore(presentingRegionCore(spatialCore))), DEFAULT_MAZE_PROCGEN_PARAMS),
     placeFromItems: itemBasedPlacer,
     placeFromRules: presentingPlaceFromRules(ruleGatePlacer),
     extractPathsAndObstacles: tileGridPathExtractor,
@@ -388,11 +383,13 @@ export const substrateRegistryEntry = Object.freeze({
     //   mix") — the world's maze biome (one id or a weighted list) and the tile numbers, each in regionParams ONLY when
     //   not the default (refused by name at settings time); `regionBiomeOf` is the pipeline's hook for a region whose
     //   spec names no biome (the mix picked by hash of the seed and the region id, no rng draw).
-    buildRegionParams: mazeBiomeRegionParams,
+    // ⛓ CONTENT SETS HAZ-1 — and the hazard numbers (`hazards`) the same way: only when the world names a pack under
+    //   "what exists" and a number is not the default (`mazeHazardsGen.hazardRegionParams`).
+    buildRegionParams: (args) => ({ ...mazeBiomeRegionParams(args), ...hazardRegionParams(args, DEFAULT_MAZE_PROCGEN_PARAMS) }),
     regionBiomeOf,
     // The regionParams keys the drivers record in `procgen_metadata[p]` (`worldContent.recordedContentOf`); the mix's
     // seed with it, so a rebuilt world (an append) picks every room as before.
-    recordedRegionParams: Object.freeze([MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY]),
+    recordedRegionParams: Object.freeze([MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY, HAZARDS_KEY]),
     renderLibraryProcgenParams: renderMazeLibraryProcgenParams,
 
     // --- Region-atlas content-source hook (region-atlas Phase 6) ---

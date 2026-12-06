@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "_comment": "The hazards pack's two hazard kinds as pack concepts (content sets HAZ-1): each presents its own hazard entry (structure layer). No art: a hazard is drawn by the maze's built-in hazard overlay.",
+  "provenance": {
+    "sources": {
+      "haz1": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-05",
+        "note": "the hazards pack, content sets HAZ-1 (Co-Authored-By: Claude Opus 5.5). No approval of its names or words is recorded"
+      }
+    },
+    "default": "haz1"
+  },
+  "concepts": {
+    "hazards:hazard/linear": { "kind": "hazard", "name": "Moving hazard", "description": "A hazard that moves back and forth along a short path, one cell each turn. You cannot step where it will be next, or walk into it head-on, so you wait for it to pass.", "presents": "hazards:hazard/linear" },
+    "hazards:hazard/loop": { "kind": "hazard", "name": "Circling hazard", "description": "A hazard that goes round a small loop, one cell each turn. You cannot step where it will be next, or walk into it head-on, so you wait for it to pass.", "presents": "hazards:hazard/loop" }
+  }
+}

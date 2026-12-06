@@ -11,7 +11,7 @@ import { createPackConcepts } from '../packConcepts/packConcepts.js';
 import { CONTENT_LAYERS, loadContentSet } from '../procgenPipeline/worldContent.js';
 import {
     DEFAULT_TERRAIN_PASS, MODIFIES_PARTS, RESULT_WHEN, STRUCTURE_FIELDS, STRUCTURE_KINDS, TERRAIN_PASSES,
-    NEEDS_PASS, assertPresentsStructure, terrainGenerates, terrainOf, terrainPassOf, createStructure, parseModifiesPart, parseStructureId, parseStructureManifest,
+    HAZARD_LENGTHS, HAZARD_SHAPES, NEEDS_PASS, assertPresentsStructure, generatedHazardShapes, terrainGenerates, terrainOf, terrainPassOf, createStructure, parseModifiesPart, parseStructureId, parseStructureManifest,
 } from './packStructure.js';
 import { createNumbers, numbersSelectionRefusal, parseNumbersManifest, parseValuePath } from './packNumbers.js';
 import { assertBindingsBind, createBindings, parseBindingsManifest } from './packBindings.js';
@@ -29,9 +29,9 @@ async function omsiStructureWith(edit) {
 }
 
 describe('structure: the fixture packs, read from disk', () => {
-    it('loads omsi, jta and ground together (what exists: packs added together), every entry kind present', async () => {
-        const s = createStructure(await load(['omsi', 'jta', 'ground']));
-        expect(s.packs()).toEqual(['omsi', 'jta', 'ground']);
+    it('loads omsi, jta, ground and moving together (what exists: packs added together), every entry kind present', async () => {
+        const s = createStructure(await load(['omsi', 'jta', 'ground', 'moving']));
+        expect(s.packs()).toEqual(['omsi', 'jta', 'ground', 'moving']);
         for (const kind of STRUCTURE_KINDS) expect(s.ofKind(kind).length).toBeGreaterThan(0);
         expect(STRUCTURE_KINDS.flatMap((k) => s.ofKind(k)).sort()).toEqual(s.keys().sort());
         expect(Object.isFrozen(s.get('omsi:task/pick-locks').requires[0][0])).toBe(true);
@@ -104,7 +104,8 @@ describe('structure: ⛔ refusal by name', () => {
     });
     it('every field each kind takes is one the fixtures use (no field goes unread)', async () => {
         // ⛓ LEDGE-1 — `rotate` is the test-only `tilt` fixture's (no shipped pack writes it until LEDGE-2)
-        const s = createStructure(await load(['omsi', 'jta', 'ground', 'tilt']));
+        // ⛓ HAZ-1 — the `hazard` kind's fields are the test-only `moving` fixture's
+        const s = createStructure(await load(['omsi', 'jta', 'ground', 'tilt', 'moving']));
         const used = new Set(s.keys().flatMap((k) => Object.keys(s.get(k)).map((f) => `${s.get(k).kind}.${f}`)));
         const unused = Object.entries(STRUCTURE_FIELDS).flatMap(([kind, fs]) => fs.map((f) => `${kind}.${f}`))
             .filter((kf) => !used.has(kf) && !kf.endsWith('.src'));
@@ -286,5 +287,44 @@ describe('bindings (Z.4)', () => {
         const omsi = createStructure(await load(['omsi'], ['structure']));
         expect(() => assertBindingsBind(b, omsi))
             .toThrow(/game "jta" binding "jta:task\/beg-for-food" names an entry no structure in the stack holds/);
+    });
+});
+
+describe('⛓ HAZ-1 — hazard: a moving hazard\'s shape and lengths', () => {
+    const moving = async () => structuredClone((await load(['moving'], ['structure']))[0].layers.structure);
+    const parse = (json) => () => parseStructureManifest(json, 'moving');
+
+    it('the shapes and their lengths are hazardPathGen\'s own lists', async () => {
+        const gen = await import('../shared/procgen/contentModules/hazardPathGen.js');
+        expect(HAZARD_SHAPES).toEqual([gen.HAZARD_SHAPE_LINEAR, gen.HAZARD_SHAPE_LOOP]);
+        expect(HAZARD_LENGTHS).toEqual({ [gen.HAZARD_SHAPE_LINEAR]: gen.LINEAR_LENGTHS, [gen.HAZARD_SHAPE_LOOP]: gen.LOOP_LENGTHS });
+        for (const shape of HAZARD_SHAPES) for (const n of HAZARD_LENGTHS[shape]) expect(() => gen.computeCycleLength(shape, n)).not.toThrow();
+    });
+
+    it('the fixture parses; generatedHazardShapes offers each length of each generate: true entry, nothing else', async () => {
+        const s = createStructure(await load(['moving']));
+        expect(s.ofKind('hazard')).toEqual(['moving:hazard/bouncer', 'moving:hazard/circler']);
+        expect(generatedHazardShapes(s)).toEqual([{ shape: 'linear', length: 3 }, { shape: 'linear', length: 5 }]);
+        expect(generatedHazardShapes(null)).toEqual([]);
+        expect(generatedHazardShapes(createStructure(await load(['ground'])))).toEqual([]);
+    });
+
+    it.each([
+        ['a shape that is not one', (e) => { e['moving:hazard/bouncer'].shape = 'zigzag'; }, /entry "moving:hazard\/bouncer": shape "zigzag" is not one of linear, loop/],
+        ['no shape', (e) => { delete e['moving:hazard/bouncer'].shape; }, /entry "moving:hazard\/bouncer": shape undefined is not one of linear, loop/],
+        ['no lengths', (e) => { delete e['moving:hazard/bouncer'].lengths; }, /entry "moving:hazard\/bouncer": lengths undefined must be a non-empty list of distinct lengths a linear hazard takes \(2, 3, 5\)/],
+        ['an empty list', (e) => { e['moving:hazard/bouncer'].lengths = []; }, /lengths \[\] must be a non-empty list/],
+        ['a length the shape does not take', (e) => { e['moving:hazard/circler'].lengths = [5]; }, /entry "moving:hazard\/circler": lengths \[5\] must be a non-empty list of distinct lengths a loop hazard takes \(4, 8\)/],
+        ['a length twice', (e) => { e['moving:hazard/bouncer'].lengths = [3, 3]; }, /lengths \[3,3\] must be a non-empty list of distinct/],
+        ['lengths not a list', (e) => { e['moving:hazard/bouncer'].lengths = 3; }, /lengths 3 must be a non-empty list/],
+        ['generate that is not a boolean', (e) => { e['moving:hazard/bouncer'].generate = 'yes'; }, /entry "moving:hazard\/bouncer": generate must be true or false \(got "yes"\)/],
+        ['a field a hazard does not take (a cycle: it follows from shape and length)', (e) => { e['moving:hazard/bouncer'].cycle = 4; }, /field "cycle" is not one a hazard takes \(kind, src, shape, lengths, generate\)/],
+        ['a terrain pass on a hazard', (e) => { e['moving:hazard/bouncer'].pass = 'blocked'; }, /field "pass" is not one a hazard takes/],
+        ['a shape on a terrain', (e) => { e['moving:terrain/x'] = { kind: 'terrain', pass: 'walkable', shape: 'loop' }; }, /field "shape" is not one a terrain takes/],
+    ])('refused by name: %s', async (_, edit, pattern) => {
+        const json = await moving();
+        edit(json.entries);
+        expect(parse(json)).toThrow(ContentPackError);
+        expect(parse(json)).toThrow(pattern);
     });
 });
