@@ -490,12 +490,13 @@ registerTest({
  *
  * Load `seedling_playthrough_maze` AP_1 and stand the maze panel in `level_53__r2c2`: a Dark Shield gate the lab's
  * block-world search cannot count (`Has('Progressive Shield', count: 2)`) AND a fire rock whose `struck_from` names an
- * action S4's capture dropped — both causes the slice fixed in the round trip. But the room is Seedling-derived: its exits
- * have no boundary side, and the hosted lab's loader (`validateRegionLibrary`) cannot take its document. MEASURED at
- * base: S4's door answered ok and the lab never held the room (a SILENT refusal). Now the door refuses BY NAME with the
- * lab's own sentence, hands the lab nothing, and the panel's room, obstacles, actions and player are untouched; the
- * panel's Verifier still refuses the count with the engine's sentence (parity). The frame runs on the row's OWN library
- * database (asserted absent, deleted at the end).
+ * action S4's capture dropped — both causes the slice fixed in the round trip. The room is Seedling-derived: every exit
+ * is INTERIOR (side null). S4's door answered ok and the lab never held it (a SILENT refusal); fix-13 refused it BY NAME.
+ * F1 lab-maze-interior-exits (⚖ Robert R3; ⚖ design-13 STOP B): a region library declares interior exits, so the lab
+ * LOADS it and opens it VIEW-ONLY until F2 — it says so, lists every exit (interior), refuses a painted wall by name with
+ * no op taken, and the close comes back unchanged; the panel's room, obstacles, actions and player are untouched and its
+ * Verifier still refuses the count with the engine's sentence (parity). The frame runs on the row's OWN library database
+ * (asserted absent, deleted at the end). The row's id is kept (a rename is an enrolment).
  */
 const REFUSED_ROW_ID = 'maze-loaded-room-lab-door-counted-room';
 const REFUSED_PRESET = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
@@ -557,19 +558,56 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
     tc.reportCondition('precondition: the panel\'s Verifier refuses the counted gate with the engine\'s sentence',
       /needs 2× 'Progressive Shield'/.test(panel._verifierResult?.error ?? ''));
 
-    // ── the door: the hosted lab cannot load a Seedling room's document (sideless exits), and the door SAYS so ──
-    //    (S4's door answered ok and the lab never held the room — a silent refusal; lab-maze-refused-rooms-fix,
-    //    ⚖ lab-14 2026-12-05 refuse-by-name.)
+    // ── the door: F1 lab-maze-interior-exits (⚖ Robert R3; ⚖ design-13 STOP B) — a region library declares interior
+    //    exits, so the hosted lab LOADS the Seedling room's document and opens it VIEW-ONLY until F2. (fix-13: the
+    //    door refused it by name, `exit_sides … no boundary side`; S4: ok, then the lab silently never held it.) ──
     const results = [];
     const res = openLoadedRoomInLab(panel, { onDone: (r) => results.push(r) });
-    tc.reportCondition(`the door REFUSES ${REFUSED_ROOM} by name, with the hosted lab's own validator sentence`,
-      res.ok === false && res.why?.includes(`"${REFUSED_ROOM}"`) && /validateRegionLibrary/.test(res.why ?? '')
-      && /exit_sides/.test(res.why ?? '') && /no boundary side/.test(res.why ?? ''));
-    tc.log(`the door said: ${res.why ?? '(ok)'}`);
-    // ⛓ and nothing was handed to the lab, nothing came back, nothing moved
-    const held = await tc.pollForCondition(() => S() !== null, 'the lab holds a document (it must not)', 2000, 100);
-    tc.reportCondition('the lab was handed nothing (its set arm holds no document)', !held);
-    tc.assertEqual('the door answered no close', 0, results.length);
+    tc.reportCondition(`the door OPENS ${REFUSED_ROOM} (${res.why ?? 'ok'})`, res.ok === true && res.regionId === REFUSED_ROOM);
+    if (!res.ok) return tc.getOverallResult();
+    const opened = await tc.pollForCondition(() => S()?.openRoom === 0 && S()?.mounted === true,
+      'the lab holds the room and has it OPEN', WAIT, 100);
+    tc.reportCondition(`the lab opened ${REFUSED_ROOM} in its SET arm (room 0 of the door's one-room library)`, !!opened);
+    if (!opened) return tc.getOverallResult();
+    const status = () => doc()?.getElementById('status')?.textContent ?? '';
+    const VIEW_ONLY = /VIEW-ONLY until "Make an editable copy" lands \(F2\)/;
+    tc.reportCondition('the lab SAYS the room is open view-only, naming its interior exits and F2',
+      /^OPENED room 0 .*VIEW-ONLY — .*has \d+ interior exit\(s\)/s.test(status()) && VIEW_ONLY.test(status()));
+    // ⛓ the exit list names every exit INTERIOR — no side shown or inferred (⚖ design-13 b3)
+    const options = [...(doc()?.getElementById('editSetExitList')?.options ?? [])].map((o) => o.textContent);
+    tc.assertEqual('the exit list holds every exit of the room', committed.exits.length, options.length);
+    tc.reportCondition(`every exit is labelled (interior): ${json(options.slice(0, 3))}`,
+      options.length > 0 && options.every((t) => / \(interior\) → /.test(t)));
+
+    // ── a wall painted on the canvas is REFUSED by name, and the room takes no edit ──
+    const cell = (() => {
+      const taken = new Set([...committed.exits, committed.entrance, ...(committed.items ?? []), ...(committed.blocks ?? []),
+        ...(committed.buttons ?? []), ...(committed.traps ?? []), ...(committed.obstacles ?? [])].map((c) => `${c.x},${c.y}`));
+      const at = committed.tiles.findIndex((t, i) => t === 0 && !taken.has(`${i % committed.width},${Math.floor(i / committed.width)}`));
+      return { x: at % committed.width, y: Math.floor(at / committed.width) };
+    })();
+    doc().querySelector('#labSetPalette button[data-type="wall"]')?.click();
+    const canvas = doc().getElementById('canvas');
+    const r = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new (win().MouseEvent)('click', {
+      bubbles: true,
+      clientX: r.left + ((cell.x + 0.5) * r.width) / committed.width,
+      clientY: r.top + ((cell.y + 0.5) * r.height) / committed.height,
+    }));
+    const said = await tc.pollForCondition(() => /^⛔ /.test(status()) || S()?.openRoomOps > 0,
+      'the paint answered', WAIT, 50);
+    tc.reportCondition(`the painted wall is REFUSED by name (${status().slice(0, 120)})`,
+      !!said && S()?.openRoomOps === 0 && VIEW_ONLY.test(status()));
+
+    // ── CLOSE: an unedited close is a no-op — the panel's room is untouched ──
+    doc().getElementById('editRoomClose').click();
+    const back = await tc.pollForValue(() => (results.length ? results[0] : null), 'the door answered the close', WAIT, 50);
+    tc.assertEqual('the close came back UNCHANGED', `true/false/${REFUSED_ROOM}`, `${back?.ok}/${back?.changed}/${back?.regionId}`);
+    const L = () => win()?.__labLibrary ?? null;
+    // ⛓ ⚖ design-13 b1: the writer files NO version of a view-only room (MEASURED: `saves: []` after the close)
+    const filed = await tc.pollForCondition(() => (L()?.saves ?? []).length > 0, 'the lab filed something (it must not)', 3000, 100);
+    tc.log(`lab writer after the view-only close: ${json({ saves: (L()?.saves ?? []).map((x) => ({ status: x.status, why: x.why, draft: x.draft ?? null })) })}`);
+    tc.reportCondition('the lab\'s writer filed NO version of the view-only room', !filed);
     tc.assertEqual('the panel\'s room tiles are byte-for-byte what they were', tilesBefore, json(Array.from(world.tiles)));
     tc.assertEqual('…its obstacles (the counted Shield gate) are unchanged', libBefore, json(world.obstacleLib));
     tc.assertEqual('…its item actions (the rock\'s strike) are unchanged', actionsBefore, json(world.actionLib));
@@ -593,12 +631,13 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
 
 registerTest({
   id: REFUSED_ROW_ID,
-  name: 'Maze panel → Maze Lab door: a Seedling room the lab cannot load is refused by name, never silently',
-  description: 'lab-maze-refused-rooms-fix: seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a counted '
-    + 'Progressive Shield gate and a fire rock\'s struck_from; its exits have no boundary side). The door refuses it BY NAME '
-    + 'with the hosted lab\'s own validateRegionLibrary sentence (S4: ok, then the lab silently never held it); the lab is '
-    + 'handed nothing; the panel\'s room, obstacles, actions and player are unchanged and its Verifier still refuses the '
-    + 'count with the engine\'s sentence. The frame is put back, the world reloaded, the database deleted.',
+  name: 'Maze panel → Maze Lab door: a Seedling room with interior exits opens view-only, and an edit is refused by name',
+  description: 'F1 lab-maze-interior-exits: seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a counted '
+    + 'Progressive Shield gate, a fire rock\'s struck_from, every exit interior — side null). The door OPENS it in the hosted lab '
+    + 'VIEW-ONLY until F2 (fix-13 refused it by name; S4 failed silently): the lab says so, every exit is listed (interior), a '
+    + 'painted wall is refused by name with no op taken, and the close comes back unchanged; the panel\'s room, obstacles, '
+    + 'actions and player are unchanged and its Verifier still refuses the count with the engine\'s sentence. The frame is '
+    + 'put back, the world reloaded, the database deleted.',
   testFunction: testMazeLoadedRoomLabDoorCountedRoom,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode

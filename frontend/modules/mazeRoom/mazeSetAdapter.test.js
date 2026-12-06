@@ -379,10 +379,10 @@ describe('⛓⛓ the two field ops, and the FOUR values that are DERIVED', () =>
      * `mazeAtlasDerivation`'s side cross-check refuses one layer down, arriving
      * from the editor instead of from a stale file.
      */
-    it('⛔⛔⛔ the six DERIVED entry fields refuse, naming the capture path and the way out', () => {
+    it('⛔⛔⛔ every DERIVED entry field refuses, naming the capture path and the way out', () => {
         const s = sessionOf();
         expect(ROOM_FIELDS).toEqual(['name']);
-        for (const field of ['entry_id', 'substrate', 'region_size', 'exit_sides',
+        for (const field of ['entry_id', 'substrate', 'region_size', 'exit_sides', 'interior_exits',
             'location_slots', 'carried_rules']) {
             const why = refusal(s, { op: 'set-room-field', room: 0, field, value: 'x' });
             expect(why, field).toMatch(/is DERIVED from the room's payload by the library's own capture path/);
@@ -825,28 +825,28 @@ describe('⛓⛓⛓ a maze ROOM session closes into the library as ONE `replace-
 
         /**
          * ⛓⛓⛓ **SO THE MUTANT IS RUN, AND IT IS DISCRIMINATING.** Closing an
-         * UNEDITED session through the lab serializer MINTS AN EDIT — `applied`
-         * flips to `true` — so every look at a room would restamp the library
-         * and every exit in it would lose its `side`.
+         * UNEDITED session through the lab serializer would MINT AN EDIT, and
+         * every exit in it would lose its `side`: the lab spelling never
+         * carries the exit's SIDE, so `deserializeMazeWorld` has none to read
+         * and the re-capture writes `side: null` where the committed entry says
+         * `'N'`. ⛔ A silent downgrade: same shape, same keys, one fact gone.
+         *
+         * ⛓⛓ F1 lab-maze-interior-exits: `side: null` is now a REAL value — an
+         * INTERIOR exit, which a region library declares (`interior_exits`) — so
+         * the downgrade would VALIDATE (an edge exit silently turned interior,
+         * ⚖ design-13 condition 1 broken). `replace-room` therefore refuses an
+         * edit that changes any exit's kind, BY NAME, and the library is not
+         * touched. (Before F1 the mutant landed here and only the validator's
+         * `[null]` refusal stopped the download.)
          */
         const mutantSet = sessionOf();
         const mutantRoom = roomSessionAt(mutantSet, 0);
-        const mutated = closeRoomSession(mutantSet, mutantRoom, 0, {
+        expect(() => closeRoomSession(mutantSet, mutantRoom, 0, {
             capture: { ...MAZE_CAPTURE_DEPS, serialize: (w) => serializeMazeLevel(w) },
-        });
-        expect(mutated.applied).toBe(true);
-        /**
-         * ⛓ AND THE MEASURED SYMPTOM, named rather than left as "different":
-         * `replace-room` re-captures whatever it is handed, so the entry that
-         * lands IS a capture-path payload again — but the lab spelling never
-         * carried the exit's SIDE, so `deserializeMazeWorld` had none to read
-         * and the re-capture writes `side: null` where the committed entry says
-         * `'N'`. ⛔ A silent downgrade: same shape, same keys, one fact gone.
-         */
-        expect(mutantSet.record().library.entries[0].payload.exits[0].side).toBe(null);
-        expect(entryAt(sessionOf(), 0).payload.exits[0].side).toBe('N');
-        expect(mutantSet.record().library.entries[0].exit_sides)
-            .not.toEqual(entryAt(sessionOf(), 0).exit_sides);
+        })).toThrow(/replace-room REFUSED — room 0 \(".*"\): its exit \S+ was an edge exit \(side N\) and the edit returns it with no side; no tool makes an interior exit until F3\. An edit never changes an exit's kind; nothing was changed\./);
+        expect(mutantSet.ops()).toHaveLength(0);
+        expect(mutantSet.record().library.entries[0].payload.exits[0].side).toBe('N');
+        expect(mutantSet.record().library.entries[0].exit_sides).toEqual(entryAt(sessionOf(), 0).exit_sides);
     });
 
     /** ⛓ MUTANT: the guard is dropped — a PAYLOAD handed in would be
@@ -895,5 +895,100 @@ describe('⛓⛓⛓ a maze ROOM session closes into the library as ONE `replace-
                 expect(JSON.stringify(lab), region).toBe(JSON.stringify(was));
             }
         }
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * F1 lab-maze-interior-exits — a room with INTERIOR exits (⚖ Robert R3; ⚖ design-13 STOP B)
+ * ══════════════════════════════════════════════════════════════════════ */
+describe('⛓⛓ F1 — a Seedling-derived room in a library: interior exits, view-only until F2', () => {
+    const SPM = JSON.parse(readFileSync(fileURLToPath(new URL(
+        '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)), 'utf8')).preset_sidecars['1'];
+    const ROOM = 'level_6';
+    const seedSession = () => {
+        const add = sessionOf();
+        const r = add.apply({ op: 'add-room', payload: SPM[ROOM].playable_payload, name: ROOM });
+        expect(r.ok, r.description).toBe(true);
+        return add;
+    };
+    const last = (s) => s.record().library.entries.length - 1;
+    const VIEW_ONLY = /has \d+ interior exit\(s\) \(teleporters \/ doors \/ seams\): it is a Seedling-derived room, and the lab opens it VIEW-ONLY until "Make an editable copy" lands \(F2\)\. Nothing was changed\./;
+
+    it('⛓ the entry declares its interior exits: `exit_sides` edge-only (empty), `interior_exits` counted', () => {
+        const s = seedSession();
+        const e = entryAt(s, last(s));
+        expect(e.exit_sides).toEqual([]);
+        expect(e.interior_exits).toBe(SPM[ROOM].playable_payload.exits.length);
+        expect(e.payload.exits.every((x) => x.side === null)).toBe(true);
+        expect(validateRegionLibrary(downloadLibrary(s).library).errors).toEqual([]);
+        // ⛓ and every committed-pack entry keeps its old bytes: no `interior_exits` written where there is none
+        expect(entryAt(s, 0).interior_exits).toBeUndefined();
+        expect(Object.hasOwn(entryAt(s, 0), 'interior_exits')).toBe(false);
+    });
+
+    /** ⛔ MUTANT (⚖ design-11 condition 2): the atlas hands a side-null exit to `deriveEdgeSide` (measured at base:
+     *  76 of the 342 Seedling exits sit on an edge tile and would be given a side). */
+    it('⛓ the derived atlas makes every interior exit a TELEPORTER — no side derived, even on an edge tile', () => {
+        const s = seedSession();
+        const region = deriveAtlasOf(s.record()).atlas.regions[last(s)];
+        const payload = SPM[ROOM].playable_payload;
+        expect(region.exits.map((x) => x.exit_id)).toEqual(payload.exits.map((x) => x.exit_id));
+        expect(region.exits.every((x) => x.kind === 'teleporter' && x.side === undefined)).toBe(true);
+        // non-vacuity: this room HAS an exit on an edge tile (the one a mutant would give a side)
+        const onEdge = (x) => x.x === 0 || x.y === 0 || x.x === payload.width - 1 || x.y === payload.height - 1;
+        expect(payload.exits.some(onEdge)).toBe(true);
+    });
+
+    it('⛓ an UNEDITED close of the room is a no-op (view-only does not refuse looking)', () => {
+        const s = seedSession();
+        const room = roomSessionAt(s, last(s));
+        const before = s.ops().length;
+        const r = closeRoomSession(s, room, last(s));
+        expect(r.applied).toBe(false);
+        expect(s.ops()).toHaveLength(before);
+    });
+
+    /** ⛔ MUTANT (⚖ design-13 b2): drop the view-only gate → the painted wall lands in the library. */
+    it('⛔ an edit is refused BY NAME at `replace-room`, and `set-room-field` too; the library is untouched', () => {
+        const s = seedSession();
+        const i = last(s);
+        const before = canonicalJson(s.record());
+        const room = roomSessionAt(s, i);
+        const p = entryAt(s, i).payload;
+        const at = p.tiles.findIndex((t, k) => t === 0 && !p.exits.some((x) => x.x + x.y * p.width === k)
+            && !(p.entrance.x + p.entrance.y * p.width === k) && !(p.items ?? []).some((it) => it.x + it.y * p.width === k));
+        expect(room.apply({ op: 'setTile', x: at % p.width, y: Math.floor(at / p.width), tile: 'wall' }).ok).toBe(true);
+        expect(() => closeRoomSession(s, room, i)).toThrow(VIEW_ONLY);
+        expect(refusal(s, { op: 'set-room-field', room: i, field: 'name', value: 'Renamed' })).toMatch(VIEW_ONLY);
+        expect(canonicalJson(s.record())).toBe(before);
+    });
+
+    it('⛓ overlay wiring to and from it stays allowed (set wiring, not room content; ⚖ design-13)', () => {
+        const s = seedSession();
+        const i = last(s);
+        const exitId = entryAt(s, i).payload.exits[0].exit_id;
+        const r = s.apply({ op: 'connect', from: [0, entryAt(s, 0).payload.exits[0].exit_id], to: [i, exitId] });
+        expect(r.ok, r.description).toBe(true);
+        const ex = exitsOfRoom(s.record(), i).find((x) => x.exit_id === exitId);
+        expect(ex.side).toBeNull();
+        expect(ex.to).toBe(0);
+    });
+
+    it('⛔ an edit that turns an interior exit into an edge exit is refused by name (kind change)', () => {
+        const s = seedSession();
+        const i = last(s);
+        const entry = entryAt(s, i);
+        const exits = entry.payload.exits.map((x, k) => (k === 0 ? { ...x, side: 'N' } : x));
+        const desc = refusal(s, { op: 'replace-room', room: i, payload: { ...entry.payload, exits } });
+        // ⛓ view-only answers first for a Seedling room; the kind-change sentence is pinned on a sided room above
+        expect(desc).toMatch(VIEW_ONLY);
+    });
+
+    it('⛔ a sided room handed back with a NEW side-null exit is refused (no tool makes an interior exit until F3)', () => {
+        const s = sessionOf();
+        const entry = entryAt(s, 0);
+        const extra = { ...entry.payload.exits[0], exit_id: 'f1_new', side: null };
+        const desc = refusal(s, { op: 'replace-room', room: 0, payload: { ...entry.payload, exits: [...entry.payload.exits, extra] } });
+        expect(desc).toMatch(/its new exit f1_new has no side \(an interior exit\), and no tool makes an interior exit until F3/);
     });
 });

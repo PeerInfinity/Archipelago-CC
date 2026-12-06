@@ -37,7 +37,8 @@
  * room even with 0 edits — `setEditorView`'s `editRoomClose`) → save → the corrections. A room whose baseline is not
  * byte-equal to the payload it started from — or whose document the hosted lab would not LOAD (below) — is REFUSED BY
  * NAME. MEASURED at lab-maze-refused-rooms-fix: 1,066 committed rooms open; 126 are refused, every one Seedling-derived,
- * for its sideless exits (S4 counted 1,179 / 13 without the lab's load check).
+ * for its sideless exits (S4 counted 1,179 / 13 without the lab's load check). F1 lab-maze-interior-exits (⚖ Robert R3,
+ * "Allow interior exits"): the format takes interior exits, and **all 1,192 open** — the 126 VIEW-ONLY (next block).
  *
  * ── ⛓⛓ THE 13 S4 REFUSED: THEIR ROUND TRIP IS FIXED (lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04) ──────────
  * The door opens through the LAB's capture deps (`mazeLabCapture.LAB_CAPTURE_DEPS`, passed to
@@ -58,6 +59,14 @@
  * boundary crossing), and a region library cannot declare such a room (`exit_sides` must be a non-empty list of
  * N/E/S/W that agrees with the payload's exits). So the baseline runs the SAME validator on the SAME document first and
  * refuses with its sentences. ⛔ The validator is not loosened and no side is invented (⚖ lab-14 / design-11).
+ *
+ * ── ⛓⛓ F1 lab-maze-interior-exits: THE 126 OPEN, VIEW-ONLY (⚖ Robert R3; ⚖ design-13 STOP B, 2026-12-06) ─────────
+ * A region library now declares an INTERIOR exit (`side: null`, a teleporter / door / seam): `exit_sides` lists edge
+ * sides only and `interior_exits` counts the rest (`mazeLibraryEntry.captureTileGridLibraryEntry`), and the validator
+ * takes `exit_sides: []` when interior exits exist. So the lab LOADS every Seedling-derived room. Until F2 ("Make an
+ * editable copy") such a room is VIEW-ONLY: the lab refuses each edit by name (`mazeSetAdapter.viewOnlyRefusal`), and its
+ * save hands back the ORIGINAL payload verbatim (`mazeRegionRoundTrip`'s view-only save) — never a re-serialisation of a
+ * capture that drops its level-world fields. MEASURED: the door opens 1,192 and refuses 0.
  *
  * ⛔ IMPORTS: no panel, no `mazeRoom/index.js`, no `mazeRoomLibrary.js` (which imports `index.js` → `mazeRoomUI.js`):
  * the panel is a PARAMETER and the deserializer comes off the registry at call time, so there is no cycle back into
@@ -180,11 +189,8 @@ const capabilityCheckOn = (registry) => (entry) => {
 export function labLoadRefusal(document, regionId, registry = substrateRegistry) {
     const res = validateRegionLibrary(JSON.parse(JSON.stringify(document)), { entryCapabilityCheck: capabilityCheckOn(registry) });
     if (res.ok) return null;
-    const sideless = res.errors.some((e) => /exit_sides/.test(e));
     return `the Maze Lab cannot open the room "${regionId}": its region-library document is refused by `
-        + `\`validateRegionLibrary\` — ${res.errors.join(' · ')}.`
-        + (sideless ? ' ⛔ The room\'s exits have no boundary side (teleporters / interior seams), and a region library '
-            + 'cannot declare such a room yet; the room is NOT changed.' : '');
+        + `\`validateRegionLibrary\` — ${res.errors.join(' · ')}.`;
 }
 
 /**

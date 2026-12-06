@@ -59,7 +59,9 @@ import { gateabilityOf } from '../procgenCore/setEditorCore.js';
 import {
     stampLibraryIdentity, validateRegionLibrary,
 } from '../procgenPipeline/regionLibraryValidator.js';
-import { blankTileGridLibraryEntry, captureTileGridLibraryEntry } from './mazeLibraryEntry.js';
+import {
+    blankTileGridLibraryEntry, captureTileGridLibraryEntry, interiorExitCount, isInteriorExit,
+} from './mazeLibraryEntry.js';
 import { createWorld } from './mazeRoomEngine.js';
 import { captureExtract, captureSerialize } from './mazeLabCapture.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
@@ -99,8 +101,51 @@ export const ROOM_FIELDS = Object.freeze(['name']);
 
 /** ⛓ The derived entry fields, so the refusal lists them rather than typing them. */
 const DERIVED_ENTRY_FIELDS = Object.freeze([
-    'entry_id', 'substrate', 'region_size', 'exit_sides', 'location_slots', 'carried_rules',
+    'entry_id', 'substrate', 'region_size', 'exit_sides', 'interior_exits', 'location_slots', 'carried_rules',
 ]);
+
+/**
+ * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS IS VIEW-ONLY UNTIL F2** (⚖ design-13 STOP B,
+ * 2026-12-06: "view-only keyed on interior_exits > 0 until F2"). Today exactly the 126 Seedling-derived rooms have
+ * interior exits (no tool places one until F3), and the capture drops their `level` marker, so the interior exits are
+ * the key the lab can see. F2 replaces the key with `level` and adds "Make an editable copy".
+ * ⛓ Overlay wiring (links, locations, rules) to and from such a room stays allowed: it is the SET's, not the room's.
+ * @returns {string|null} the refusal, by name, or null for an editable room
+ */
+export function viewOnlyRefusal(entry, room) {
+    const n = Number.isInteger(entry?.interior_exits) ? entry.interior_exits
+        : interiorExitCount(entry?.payload?.exits);
+    if (!(n > 0)) return null;
+    return `room ${room} ("${entry.name ?? entry.entry_id}") has ${n} interior exit(s) (teleporters / doors / seams): `
+        + 'it is a Seedling-derived room, and the lab opens it VIEW-ONLY until "Make an editable copy" lands (F2). '
+        + 'Nothing was changed.';
+}
+
+/**
+ * ⛓⛓ F1 — **AN EDIT NEVER CHANGES AN EXIT'S KIND** (⚖ design-13 condition 1; check-maze-lab claim 19's mutant). An edge
+ * exit (`side` N/E/S/W) that comes back side-null would VALIDATE after F1 — an edge exit silently turned interior — so the
+ * re-capture is compared exit by exit, and an interior exit the old room did not have is refused too (no tool makes
+ * one until F3).
+ */
+function exitKindChange(before, after) {
+    const was = new Map((before?.exits ?? []).map((e) => [e.exit_id, e]));
+    for (const ex of after?.exits ?? []) {
+        const old = was.get(ex.exit_id);
+        if (old === undefined) {
+            if (isInteriorExit(ex)) {
+                return `its new exit ${ex.exit_id} has no side (an interior exit), and no tool makes an interior exit `
+                    + 'until F3';
+            }
+        } else if (isInteriorExit(old) !== isInteriorExit(ex)) {
+            return isInteriorExit(old)
+                ? `its exit ${ex.exit_id} was an interior exit (no side) and the edit returns it on side `
+                    + `${JSON.stringify(ex.side)}`
+                : `its exit ${ex.exit_id} was an edge exit (side ${old.side}) and the edit returns it with no side; `
+                    + 'no tool makes an interior exit until F3';
+        }
+    }
+    return null;
+}
 
 /** The twelve ops, in §20.4's own vocabulary. */
 export const SET_OP_KINDS = Object.freeze([
@@ -529,6 +574,8 @@ function setField(record, { path, value }) {
 
 function setRoomField(record, { room, field, value }) {
     const entry = roomAt(record, room, 'set-room-field');
+    const viewOnly = viewOnlyRefusal(entry, room);
+    if (viewOnly) fail(`mazeSetAdapter: set-room-field REFUSED — ${viewOnly}`);
     if (!ROOM_FIELDS.includes(field)) {
         if (DERIVED_ENTRY_FIELDS.includes(field)) {
             fail(`mazeSetAdapter: \`${field}\` is DERIVED from the room's payload by the `
@@ -555,6 +602,16 @@ function setRoomField(record, { room, field, value }) {
 function replaceRoom(record, { room, payload }, deps) {
     const entry = roomAt(record, room, 'replace-room');
     const next = entryFromPayload(payload, { entry_id: entry.entry_id, name: entry.name }, deps);
+    // ⛓ F1 — a view-only room may be re-captured UNCHANGED (an unedited close is a no-op), never changed.
+    const viewOnly = viewOnlyRefusal(entry, room);
+    if (viewOnly && canonicalJson(next) !== canonicalJson(entry)) {
+        fail(`mazeSetAdapter: replace-room REFUSED — ${viewOnly}`);
+    }
+    const kindChange = exitKindChange(entry.payload, next.payload);
+    if (kindChange) {
+        fail(`mazeSetAdapter: replace-room REFUSED — room ${room} ("${entry.entry_id}"): ${kindChange}. An edit `
+            + 'never changes an exit\'s kind; nothing was changed.');
+    }
     /**
      * ⛔ AN EXIT THE NEW PAYLOAD NO LONGER HAS IS NAMED. The links live in the
      * overlay and would otherwise survive pointing at an exit that is gone —

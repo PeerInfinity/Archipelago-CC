@@ -368,7 +368,9 @@ export function mazeSetBindings({
          */
         exits: {
             valueOf: (ex) => ex.exit_id,
-            labelOf: (ex) => `${ex.exit_id} (${ex.side ?? '·'}) → `
+            // ⛓ F1 lab-maze-interior-exits — a side-null exit is an INTERIOR exit (teleporter / door / seam), and the
+            //   label says so rather than a bare `·`; no side is shown or inferred for it.
+            labelOf: (ex) => `${ex.exit_id} (${ex.side ?? 'interior'}) → `
                 + `${ex.to === null ? 'unlinked' : `room ${ex.to} ${ex.toExit}`}`,
             addressOf: (value) => String(value),
             targetOptions: (rows) => [...new Set(

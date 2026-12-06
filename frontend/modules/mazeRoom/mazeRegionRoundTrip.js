@@ -65,7 +65,8 @@
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
-import { captureTileGridLibraryEntry } from './mazeLibraryEntry.js';
+import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
+import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { reseatThings } from './mazeThings.js';
@@ -164,6 +165,37 @@ function open({ regionId, payload }, { captureDeps = CAPTURE_DEPS } = {}) {
 }
 
 /**
+ * ⛓⛓ F1 lab-maze-interior-exits — **A VIEW-ONLY ROOM SAVES AS ITSELF** (⚖ design-13 STOP B, condition b1).
+ *
+ * A room with interior exits (teleporters / doors / seams: today the 126 Seedling-derived rooms) opens VIEW-ONLY until
+ * F2 (`mazeSetAdapter.viewOnlyRefusal`). Its capture DROPS fields the room carries (`shared_world`, `entry_gates`,
+ * `traps`, `buttons`, `blocks`, `block_sinks`, `level`, …), so re-serialising the capture is not the room. ⇒ The save of
+ * an untouched close is the ORIGINAL payload, verbatim (a copy); a save whose entry is not one of the room's own
+ * captures (either triple: the hub's, the lab's) carries an edit, and is REFUSED by name. Every other room: `null`,
+ * and the save is today's, byte for byte.
+ * @returns {null|{payload: object, world: object}}
+ */
+function viewOnlySave(saved, { regionId, payload }) {
+    if (interiorExitCount(payload?.exits) === 0) return null;
+    const entry = saved?.library?.entries?.[0];
+    const bytes = (o) => JSON.stringify(o);
+    const own = [CAPTURE_DEPS, LAB_CAPTURE_DEPS].some((deps) => {
+        try {
+            return bytes(open({ regionId, payload }, { captureDeps: deps }).session.record.entries[0]) === bytes(entry);
+        } catch {
+            return false;
+        }
+    });
+    if (!own) {
+        throw new Error(`mazeRegionRoundTrip: "${regionId}" has interior exits (teleporters / doors / seams): it is a `
+            + 'Seedling-derived room, and it is VIEW-ONLY until "Make an editable copy" lands (F2). The save carries an '
+            + 'edit, so it is REFUSED; nothing was changed.');
+    }
+    const kept = JSON.parse(bytes(payload));
+    return { payload: kept, world: deserializeMazeWorldWithKinds(kept) };
+}
+
+/**
  * ⛓⛓ **THE SAVE.** `saved` is the SET arm's own record — `{library, overlay}`
  * — and room 0's payload is what the reader edited. The overlay is IGNORED and
  * that is deliberate: an overlay is the LIBRARY's own inter-room wiring, and
@@ -177,6 +209,8 @@ function savePayload(saved, { regionId, payload }) {
             + `(\`library.entries[0].payload\`) for "${regionId}" — got `
             + `${JSON.stringify(saved && Object.keys(saved))}.`);
     }
+    const kept = viewOnlySave(saved, { regionId, payload });
+    if (kept) return kept;
     // ⛓ CONTENT SETS S2 — the region's `things` (not a tile, so the lab never sees them): `restamp` carries the
     //   document's back, and `reseatThings` keeps each on its cell while that is still free floor, moving one the
     //   edit covered by the hash rule (none where no cell is free). A re-derive (an unedited save) moves nothing.

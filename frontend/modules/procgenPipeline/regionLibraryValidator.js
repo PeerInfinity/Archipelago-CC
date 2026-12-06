@@ -147,9 +147,20 @@ export function validateRegionLibrary(library, opts = {}) {
         } else {
             substrateCounts[entry.substrate] = (substrateCounts[entry.substrate] ?? 0) + 1;
         }
-        // exit_sides — non-empty, valid, no duplicates.
+        // interior_exits (F1, ⚖ Robert R3) — how many INTERIOR exits (side null: teleporter, door, seam) the payload
+        // holds. Optional; when present a positive integer, and only on a procedural (tile) substrate, whose
+        // capability check counts them in the payload. A content substrate's exits are its portals' sides.
+        const interior = entry.interior_exits;
+        const hasInterior = Number.isInteger(interior) && interior > 0;
+        if (interior !== undefined && !hasInterior) {
+            err(`${where}.interior_exits must be a positive integer when present`);
+        } else if (interior !== undefined && kind !== undefined && kind !== 'procedural') {
+            err(`${where}.interior_exits is a tile (procedural) substrate's field; '${entry.substrate}' declares exits by side only`);
+        }
+        // exit_sides — EDGE sides only: valid, no duplicates; non-empty unless the entry has interior exits
+        // (≥ 1 exit of either kind).
         const sides = entry.exit_sides;
-        if (!Array.isArray(sides) || sides.length === 0) {
+        if (!Array.isArray(sides) || (sides.length === 0 && !(hasInterior && kind === 'procedural'))) {
             err(`${where}.exit_sides must be a non-empty array`);
         } else {
             const seen = new Set();
