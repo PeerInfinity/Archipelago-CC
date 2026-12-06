@@ -28,6 +28,8 @@ import {
     discoveryModeOf,
 } from './procgenPipelineEngine.js';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
+import { nodePackIo } from '../contentPacks/nodePackIo.js';
+import { CONTENT_SET_KEY, effectiveContentStack, loadContentSet } from './worldContent.js';
 import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
 
 const TEST_ITEM_LIB = {
@@ -1704,22 +1706,26 @@ describe('buildPresetSidecars', () => {
         expect(restored.manaTiles.get('2,1')).toBe(30);
     });
 
-    it('growMaze places hazards on regions when hazardOpts.enabled is true', () => {
-        // A modest grid + plentiful pool to give the maze room for
-        // hazards. count=3 per region, plenty of fail-budget.
-        const result = growMaze({
-            gridDims: { width: 3, height: 3 },
-            regionSize: { width: 8, height: 6 },
-            itemPool: { key_red: 4 },
-            obstaclePool: { door_red: 4 },
-            seed: 7,
-            hazardOpts: {
-                enabled: true,
-                count: 3,
-                maxConsecutiveFails: 20,
-                wallOverlapAllowed: false,
-            },
-        });
+    // ⛓ CONTENT SETS HAZ-2 — a maze room gets hazards only when its world names the hazards pack under "what exists"
+    //   (⚖ Robert 2026-12-05 Q1); the old `hazardOpts.enabled` switch is gone with no compatibility code (Q2).
+    const HAZARD_EXISTS = Object.freeze(['hazards']);
+    const hazardRegionParams = async () => {
+        const set = await loadContentSet(effectiveContentStack({ substrateIds: ['maze'], exists: HAZARD_EXISTS }),
+            { ...nodePackIo(), exists: HAZARD_EXISTS });
+        return { exists: [...HAZARD_EXISTS], [CONTENT_SET_KEY]: set };
+    };
+    const growHazards = (seed, regionParams, extra = {}) => growMaze({
+        gridDims: { width: 3, height: 3 },
+        regionSize: { width: 8, height: 6 },
+        itemPool: { key_red: 4 },
+        obstaclePool: { door_red: 4 },
+        seed,
+        regionParams,
+        ...extra,
+    });
+
+    it('growMaze places hazards on regions when the world names the hazards pack', async () => {
+        const result = growHazards(7, await hazardRegionParams());
         let regionsWithHazards = 0;
         for (const region of result.grid.allRegions()) {
             const h = region.playable_payload.hazards;
@@ -1732,11 +1738,10 @@ describe('buildPresetSidecars', () => {
                 }
             }
         }
-        // At least one region should have hazards on a non-trivial grid.
         expect(regionsWithHazards).toBeGreaterThan(0);
     });
 
-    it('growMaze without hazardOpts produces no hazards (default)', () => {
+    it('growMaze without the hazards pack produces no hazards (default)', () => {
         const result = growMaze({
             gridDims: { width: 3, height: 3 },
             regionSize: { width: 6, height: 6 },
@@ -1749,61 +1754,32 @@ describe('buildPresetSidecars', () => {
         }
     });
 
-    it('growMaze never places hazards on entrance / exit / location tiles', () => {
-        // Modest grid + plentiful pool + larger region size to give
-        // hazards room to land far from the anchor tiles. Cycle
-        // through several seeds to catch any chance overlap that a
-        // single run would miss.
-        for (const seed of [3, 11, 19, 23, 31, 41]) {
-            const result = growMaze({
-                gridDims: { width: 3, height: 3 },
-                regionSize: { width: 8, height: 6 },
-                itemPool: { key_red: 6 },
-                obstaclePool: { door_red: 6 },
-                seed,
-                hazardOpts: {
-                    enabled: true,
-                    count: 4,
-                    maxConsecutiveFails: 30,
-                },
-            });
-            for (const region of result.grid.allRegions()) {
+    it('growMaze never places hazards on entrance / exit / location tiles', async () => {
+        const regionParams = await hazardRegionParams();
+        let checked = 0;
+        for (const seed of [3, 7, 19, 31]) {
+            for (const region of growHazards(seed, regionParams).grid.allRegions()) {
                 const w = region.playable_payload;
                 if (!Array.isArray(w.hazards) || w.hazards.length === 0) continue;
-                const reserved = new Set();
-                reserved.add(`${w.entrance.x},${w.entrance.y}`);
-                for (const exit of w.exits.values()) {
-                    reserved.add(`${exit.x},${exit.y}`);
-                }
-                for (const key of w.items.keys()) {
-                    reserved.add(key);
-                }
+                const reserved = new Set([`${w.entrance.x},${w.entrance.y}`]);
+                for (const exit of w.exits.values()) reserved.add(`${exit.x},${exit.y}`);
+                for (const key of w.items.keys()) reserved.add(key);
                 for (const h of w.hazards) {
                     for (const t of h.tiles) {
-                        const k = `${t.x},${t.y}`;
-                        if (reserved.has(k)) {
-                            throw new Error(
-                                `Hazard tile ${k} overlaps anchor (entrance / exit / location) in region ${region.region_id} (seed ${seed})`,
-                            );
-                        }
+                        expect(reserved.has(`${t.x},${t.y}`), `hazard tile ${t.x},${t.y} on an anchor in ${region.region_id} (seed ${seed})`).toBe(false);
+                        checked++;
                     }
                 }
             }
         }
+        expect(checked, 'no hazard tile was checked').toBeGreaterThan(0);
     });
 
-    it('growMaze with hazardOpts.enabled=false produces no hazards', () => {
-        const result = growMaze({
-            gridDims: { width: 3, height: 3 },
-            regionSize: { width: 6, height: 6 },
-            itemPool: { key_red: 3 },
-            obstaclePool: { door_red: 3 },
-            seed: 11,
-            hazardOpts: { enabled: false, count: 5 },
-        });
-        for (const region of result.grid.allRegions()) {
-            expect(region.playable_payload.hazards).toBeUndefined();
-        }
+    it('⛓ HAZ-2 — growMaze handed the old hazardOpts (enabled) places none, and builds the world it builds without them (⚖ Q2: not read)', () => {
+        const plain = growHazards(7, undefined);
+        const stale = growHazards(7, undefined, { hazardOpts: { enabled: true, count: 3, maxConsecutiveFails: 20, wallOverlapAllowed: true } });
+        for (const region of stale.grid.allRegions()) expect(region.playable_payload.hazards).toBeUndefined();
+        expect(JSON.stringify(buildPresetSidecars(stale.grid))).toBe(JSON.stringify(buildPresetSidecars(plain.grid)));
     });
 
     it('serializes only itemLib entries that are not in the base library', () => {

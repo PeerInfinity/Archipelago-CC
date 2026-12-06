@@ -25,14 +25,14 @@
  *   f3 (FALLBACK HONESTY) the decline cut to its first line again (`jsRuntimeSolver.take`)
  *        -> 'a refusal the worker answered is the decline said, WHOLE' reds
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker as NodeWorker } from 'node:worker_threads';
 
 import { createJsRuntime } from './jsRuntimeCore.js';
-import { createRuntimeWalker, WALK_STATES } from './jsRuntimeWalker.js';
+import { clockText, createRuntimeWalker, holdNote, limitText, WALK_STATES } from './jsRuntimeWalker.js';
 import {
     ANYTIME_PASSES, createInPlaceSolveService, liveOf, runDigest, SOLVE_BACKSTOP_MS, SOLVER_RETRY_AFTER_TICKS, SOLVER_RETRY_MAX,
     SOLVER_UPGRADE_WINDOW_WORK,
@@ -163,7 +163,8 @@ describe('jsRuntimeSolveService — the worker round-trip ≡ the in-place (S1) 
             const s = rt.playback.solverStats;
             expect(`${rt.playback.state} ${rt.playback.reason ?? ''}`).toBe(`${WALK_STATES.DONE} `);
             expect(out.holds).toBeGreaterThan(0);
-            expect([...reasons].some((r) => /^solving… \(budget 1000000000 work units\)$/.test(r))).toBe(true);
+            // ⛓ SHOW THE HOLD — re-pinned (was `solving… (budget 1000000000 work units)`): elapsed · limit · budget
+            expect([...reasons].some((r) => /^solving… \d+:\d\d · limit 5:00 · budget 1000000000 work units$/.test(r))).toBe(true);
             expect(s).toMatchObject({ solves: 1, refutations: 0, declines: 0, expiries: 0, stale: 0 });
             expect(told).toEqual([{ retry: 0, budgets: [1e9] }]);
             expect(s.lastSolve.where).toBe('worker');
@@ -379,7 +380,8 @@ describe('the decline-retry policy, unit (a scripted solver)', () => {
         w.play();
         expect(w.heldFor(run)).toBeNull();
         expect(w.solverHolding).toBe(true);
-        expect(w.reason).toBe('solving… (budget 400 work units)');
+        // ⛓ SHOW THE HOLD — re-pinned (was `solving… (budget 400 work units)`): a solver with no `hold` reads — and no limit clause
+        expect(w.reason).toBe('solving… — · budget 400 work units');
         expect(w.describe()).toContain('solving…');
         expect(w.heldFor(run)).toBeNull();
         expect(w.stats.driven).toBe(0);
@@ -387,6 +389,42 @@ describe('the decline-retry policy, unit (a scripted solver)', () => {
         expect(w.solverHolding).toBe(false);
         expect(w.reason).toBeNull();
         expect(w.stats.driven).toBe(1);
+    });
+
+    it('⛓ SHOW THE HOLD — the held status: elapsed m:ss and the limit from `solver.hold`, ticking once a second, the ticks flagged', () => {
+        let hold = { elapsedMs: 0, limitMs: SOLVE_BACKSTOP_MS };
+        const solver = { ...scripted(Array(6).fill({ solving: true })), get hold() { return hold; } };
+        const events = [];
+        const w = createRuntimeWalker({ solver, apItemOf: () => null, isCollected: () => false, onEvent: (e) => events.push(e),
+            locationPointOf: () => ({ x: run.state.x + 64, y: run.state.y }) });
+        w.setGoal(GOAL);
+        w.play();
+        const solverNotes = () => events.filter((e) => e.type === 'solver');
+        w.heldFor(run);
+        expect(w.reason).toBe('solving… 0:00 · limit 5:00 · budget 400 work units');
+        hold = { elapsedMs: 900, limitMs: SOLVE_BACKSTOP_MS };
+        w.heldFor(run); // the same second: no new note
+        hold = { elapsedMs: 112400, limitMs: SOLVE_BACKSTOP_MS };
+        w.heldFor(run);
+        expect(w.reason).toBe('solving… 1:52 · limit 5:00 · budget 400 work units');
+        hold = { elapsedMs: 113000, limitMs: 0 };    // the backstop turned OFF mid-hold: never a stale 5:00
+        w.heldFor(run);
+        expect(w.reason).toBe('solving… 1:53 · no limit · budget 400 work units');
+        expect(solverNotes().map((e) => [e.message, e.holdTick, e.hold])).toEqual([
+            ['solving… 0:00 · limit 5:00 · budget 400 work units', false, { elapsedMs: 0, limitMs: SOLVE_BACKSTOP_MS, budgetWork: 400 }],
+            ['solving… 1:52 · limit 5:00 · budget 400 work units', true, { elapsedMs: 112400, limitMs: SOLVE_BACKSTOP_MS, budgetWork: 400 }],
+            ['solving… 1:53 · no limit · budget 400 work units', true, { elapsedMs: 113000, limitMs: 0, budgetWork: 400 }],
+        ]);
+        expect(w.stats.driven).toBe(0);
+    });
+
+    it('⛓ SHOW THE HOLD — the formatters: m:ss, the limit (OFF = no limit), the note', () => {
+        expect([0, 999, 1000, 59999, 60000, 112000, 300000, 3600000 + 5000].map(clockText))
+            .toEqual(['0:00', '0:00', '0:01', '0:59', '1:00', '1:52', '5:00', '60:05']);
+        expect([null, undefined, NaN].map(clockText)).toEqual(['—', '—', '—']);
+        expect([SOLVE_BACKSTOP_MS, 90000, 0, null].map(limitText)).toEqual(['limit 5:00', 'limit 1:30', 'no limit', null]);
+        expect(holdNote({ elapsedMs: 112000, limitMs: SOLVE_BACKSTOP_MS }, 640)).toBe('solving… 1:52 · limit 5:00 · budget 640 work units');
+        expect(holdNote({ elapsedMs: null, limitMs: 0 }, 0)).toBe('solving… — · no limit · budget 0 work units');
     });
 
     it('the in-place service is S1: settled at once', () => {
@@ -636,6 +674,56 @@ describe('⛓ SOLVER LIMIT OFF — Stop, "no work limit" and "backstop off" on t
         rt.playback.setSolverBackstopMs(null);
         expect(rt.playback.solverBackstopMs).toBe(0);
         expect(createJsRuntime().playback.solverBackstopMs).toBe(SOLVE_BACKSTOP_MS);
+    }, 60000);
+
+    it('⛓ SHOW THE HOLD — the held status ticks on the page\'s clock: elapsed, the limit (the setting\'s; OFF = no limit), and Stop ends it', async () => {
+        const realNow = Date.now.bind(Date);
+        let skew = 0;
+        const spy = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew);
+        try {
+            const { service } = silentService();
+            const rt = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: service });
+            const notes = [];
+            rt.playback.onWalk((e) => { if (e.type === 'solver') notes.push(e); });
+            rt.playback.setSolverWalk(true);
+            rt.tick();
+            await sleep(10);   // the worker says `started`: the elapsed time runs from there (the backstop's origin)
+            rt.tick();
+            expect(rt.playback.reason).toBe('solving… 0:00 · limit 5:00 · budget 640 work units');
+            skew += 112000;
+            rt.tick();
+            expect(rt.playback.reason).toBe('solving… 1:52 · limit 5:00 · budget 640 work units');
+            rt.playback.setSolverBackstopMs(200000);       // the setting's value (the panel hands it), not the default
+            rt.tick();
+            expect(rt.playback.reason).toBe('solving… 1:52 · limit 3:20 · budget 640 work units');
+            rt.playback.setSolverBackstopMs(90000);
+            rt.tick();
+            expect(rt.playback.state).toBe(WALK_STATES.FAILED);   // 1:52 is past a 1:30 backstop: the backstop's own failure
+            expect(rt.playback.reason).toMatch(/^the solve exceeded the backstop on this machine \(90 s\)/);
+
+            const second = silentService();
+            const rt2 = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: second.service, solverBackstopMs: 0 });
+            rt2.playback.setSolverWalk(true);
+            rt2.tick();
+            await sleep(10);
+            skew += 400000;    // past the old 5:00, the backstop OFF
+            rt2.tick();
+            expect(rt2.playback.reason).toMatch(/^solving… 0:00 · no limit · budget 640 work units$/);
+            skew += 61000;
+            rt2.tick();
+            expect(rt2.playback.reason).toBe('solving… 1:01 · no limit · budget 640 work units');
+            expect(rt2.playback.stopSolve()).toBe(true);
+            rt2.tick();
+            expect(rt2.playback.state).toBe(WALK_STATES.FAILED);
+            expect(rt2.playback.reason).toMatch(/^the solve was stopped by the player/);
+            // the first page's notes: the hold's first note, then its tick (flagged), each with `hold`; the backstop's
+            // failure came before any `limit 1:30` note (the hold readout decides nothing)
+            expect(notes.filter((e) => e.hold).map((e) => [e.message, e.holdTick, e.hold.limitMs])).toEqual([
+                ['solving… 0:00 · limit 5:00 · budget 640 work units', false, SOLVE_BACKSTOP_MS],
+                ['solving… 1:52 · limit 5:00 · budget 640 work units', true, SOLVE_BACKSTOP_MS],
+                ['solving… 1:52 · limit 3:20 · budget 640 work units', true, 200000],
+            ]);
+        } finally { spy.mockRestore(); }
     }, 60000);
 
     it('no work limit (0): the request carries budgetWork 0, the attempt has no budgets; a stored budget keeps its meaning; null = the page\'s own', async () => {

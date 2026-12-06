@@ -232,7 +232,7 @@ const nextFrame = (fn) => (typeof globalThis.requestAnimationFrame === 'function
  * @param {(state: object) => void} [o.onState]  hears every accepted note's state (⛓ PANEL LAYOUT: the progress line)
  */
 export class SolveProgressView {
-    constructor({ getServices, now = () => Date.now(), frame = nextFrame, onState = null }) {
+    constructor({ getServices, now = () => Date.now(), frame = nextFrame, onState = null, onTick = null }) {
         this.now = now;
         this.onState = onState;
         // the option is named `frame` (an animation frame); kept as `scheduleRender` so it never reads as the
@@ -358,7 +358,11 @@ export class SolveProgressView {
         this.feed = createSolveProgressFeed({
             getServices,
             onNote: (note) => this.receive(note),
-            tick: () => { if (this.visible) this._renderHeader(); },
+            // ⛓ SHOW THE HOLD — `onTick` (the progress line's "last update N s ago") ticks with the header's age
+            tick: () => {
+                if (this.visible) this._renderHeader();
+                try { onTick?.(); } catch { /* a listener's bug is not the feed's */ }
+            },
             intervalMs: () => this.intervalMs,
         });
         this._mirror();
@@ -1006,10 +1010,28 @@ export class SolveProgressLine {
         this.scheduleRender(() => { this._pending = false; this.render(); });
     }
 
-    /** The line's text for the state now. */
+    /**
+     * The line's text for the state now. ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`) — while the solve RUNS,
+     * the time since its last update follows the headline (`last update N s ago`, the page's clock): the view only
+     * moves at the solver's checkpoints, tens of seconds apart on a long solve, so a still line says how still.
+     */
     lineText() {
         const h = headlineOf(this.state, this.memory);
-        return h.sub ? `${h.head} · ${h.sub}` : h.head;
+        const age = this.updateAgeText();
+        const head = age ? `${h.head} · ${age}` : h.head;
+        return h.sub ? `${head} · ${h.sub}` : head;
+    }
+
+    /** ⛓ SHOW THE HOLD — `last update N s ago` while a solve runs (not final), else null. */
+    updateAgeText() {
+        const s = this.state;
+        if (!s?.snapshot || s.final || !Number.isFinite(s.receivedAt)) return null;
+        return `last update ${Math.max(0, Math.round((this.now() - s.receivedAt) / 1000))} s ago`;
+    }
+
+    /** ⛓ SHOW THE HOLD — the feed's once-a-second tick: redraw while a solve runs, so the age advances. */
+    tick() {
+        if (this.updateAgeText() !== null) this.render();
     }
 
     render() {

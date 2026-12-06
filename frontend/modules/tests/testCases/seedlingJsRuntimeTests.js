@@ -33,6 +33,9 @@ const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSave
 const atTestSpeed = (fn) => atSeedlingJsTestSpeed(fn);
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
+// ⛓ seedling-checkpoint-resume — light: the resume module imports nothing statically.
+import { apStateAtArrival, makeCheckpointRecord, resumeSeedlingCheckpoint, solveRequestIdentity } from '../../flashPanel/seedlingCheckpointResume.js';
+import { CHECKPOINT_RESUME_SOURCE } from '../../flashPanel/seedlingRegionGlue.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
 import { SOLVE_AHEAD_EVENT } from '../../seedlingDemo/solveAheadCore.js';
 import { getPanelInstances as regionMapPanelInstances } from '../../regionMap/index.js';
@@ -441,6 +444,19 @@ registerTest({
         + 'controller (⛓ §5.36: the solver serves a location or an exit) and the bot\'s status names it '
         + '— never a silent wait. The wasm page is never started.',
     testFunction: seedlingWasmRuntimeBotNamesItsRefusal,
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+// ⛔ REGISTERED HERE, right after bot-names-refusal (the same never-started generated-room wasm page, the slot whose
+// successor is proven): registered at the end of this file it ran just before the lab door-set rows, and
+// `lab-apworld-door-set-plays-held-rooms` went STUCK ("a fresh adapter") on the atlas AND on the generated room
+// (runs 47550055967, 47553453687). In-app rows run in REGISTRATION order.
+registerTest({
+    id: 'seedling-wasm-runtime-checkpoints-js-only',
+    name: 'Seedling checkpoints (wasm runtime): the section reads "JS runtime only" and Resume is refused by name',
+    description: 'With flashPanel.runtime = wasm on seedling_generated_room: the Checkpoints section is shown (Seedling), reads "JS runtime '
+        + 'only" with its buttons off and no recorder bound, and Resume is refused by that name. The wasm page is never started.',
+    testFunction: seedlingWasmRuntimeCheckpointsJsOnly,
     category: 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -1679,9 +1695,11 @@ export async function seedlingPanelLayoutSections(tc) {
         if (!ctx) return tc.getOverallResult();
         const { panel } = ctx;
         const root = panel.rootElement;
-        // the order, top to bottom: the title + status, the game, the progress line, Solver, Settings, Tools
+        // the order, top to bottom: the title + status, the game, the progress line, Solver, Checkpoints, Settings, Tools
+        // (⛓ seedling-checkpoints-panel: the Checkpoints section between Solver and Settings)
         const order = [root.querySelector('.flash-panel-header'), root.querySelector('.flash-panel-stage'),
-            root.querySelector('.flash-panel-solve-progress-line'), ...['solver', 'settings', 'tools'].map((id) => panel.sections[id])];
+            root.querySelector('.flash-panel-solve-progress-line'),
+            ...['solver', 'checkpoints', 'settings', 'tools'].map((id) => panel.sections[id])];
         tc.assertEqual('every part is there', true, order.every(Boolean));
         tc.assertEqual('they are the root\'s children in the order asked for', true,
             order.every((el, i) => el.parentNode === root && (i === 0 || (order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))));
@@ -1693,14 +1711,16 @@ export async function seedlingPanelLayoutSections(tc) {
             && panel.sections.tools.contains(root.querySelector('.flash-panel-wirecheck')) && panel.sections.tools.contains(panel.teleportRow)
             && panel.sections.tools.contains(panel.apFoundElement));
         tc.assertEqual('the "Solve Progress" off/auto/always button is gone', null, root.querySelector('.flash-panel-solve-progress-toggle'));
-        tc.assertEqual('a Seedling game shows the progress line and the Solver section', 'flex/',
-            `${panel._solveProgressLine.element.style.display}/${panel.sections.solver.style.display}`);
+        tc.assertEqual('a Seedling game shows the progress line, the Solver section and the Checkpoints section', 'flex//',
+            `${panel._solveProgressLine.element.style.display}/${panel.sections.solver.style.display}/${panel.sections.checkpoints.style.display}`);
 
         // collapse: the section's state is the view's mode, and it is SAVED per viewer
         panel.setSectionOpen('solver', true);
+        panel.setSectionOpen('checkpoints', false);
         panel.setSectionOpen('settings', false);
         panel.setSectionOpen('tools', true);
-        tc.assertEqual('saved: {solver open, settings closed, tools open}', JSON.stringify({ solver: true, settings: false, tools: true }),
+        tc.assertEqual('saved: {solver open, checkpoints closed, settings closed, tools open}',
+            JSON.stringify({ solver: true, checkpoints: false, settings: false, tools: true }),
             JSON.stringify(savedSections()));
         tc.assertEqual('an open Solver section shows the view (mode always)', 'true/always',
             `${panel._solveProgressView.isOpen}/${panel._solveProgressView.mode}`);
@@ -1712,10 +1732,12 @@ export async function seedlingPanelLayoutSections(tc) {
         panel.setSectionOpen('solver', false);
         tc.assertEqual('a closed Solver section hides the view and keeps it listening (mode listen)', 'false/listen/true',
             `${panel._solveProgressView.isOpen}/${panel._solveProgressView.mode}/${panel._solveProgressView.isListening}`);
-        // the saved state is what a panel (re)built for this viewer opens with
+        // the saved state is what a panel (re)built for this viewer opens with — ⛓ seedling-checkpoints-panel: a state
+        // saved BEFORE the Checkpoints section existed (no `checkpoints` entry) restores, with Checkpoints closed
         localStorage.setItem(SECTIONS_STORAGE_KEY, JSON.stringify({ solver: true, settings: false, tools: false }));
         panel._restoreSections();
-        tc.assertEqual('a restore reads the saved state', JSON.stringify({ solver: true, settings: false, tools: false }),
+        tc.assertEqual('a restore reads the saved state (an old state without "checkpoints": that section closed)',
+            JSON.stringify({ solver: true, checkpoints: false, settings: false, tools: false }),
             JSON.stringify(panel.sectionState()));
         tc.assertEqual('the restored Solver section is the view\'s state', true, panel._solveProgressView.isOpen);
     } finally {
@@ -1729,7 +1751,7 @@ registerTest({
     id: 'seedling-panel-layout-sections',
     name: 'Seedling panel layout: the sections, in order, collapsible, saved per viewer',
     description: 'On the JS runtime, seedling_atlas: the panel is the title + status, the game, the solver\'s progress line, '
-        + 'then the Solver, Settings and Tools sections, in that order; the view is in Solver, the log, buttons, teleport rows '
+        + 'then the Solver, Checkpoints, Settings and Tools sections, in that order; the view is in Solver, the log, buttons, teleport rows '
         + 'and AP readout in Tools; the old Solve Progress button is gone; opening/closing a section (by call or a click on '
         + 'its title) is saved in localStorage and read back; the Solver section\'s state is the view\'s (always / listen).',
     testFunction: seedlingPanelLayoutSections,
@@ -1819,7 +1841,7 @@ export async function seedlingPanelLayoutNarrow(tc) {
         const root = panel.rootElement;
         rootCss = root.style.cssText;
         // a phone: the panel alone, 360 px wide, every section open (the widest the panel gets)
-        for (const id of ['solver', 'settings', 'tools']) panel.setSectionOpen(id, true);
+        for (const id of ['solver', 'checkpoints', 'settings', 'tools']) panel.setSectionOpen(id, true);
         root.style.position = 'fixed';
         root.style.left = '0';
         root.style.top = '0';
@@ -2423,6 +2445,110 @@ registerTest({
         + 'terminates the worker and the goal FAILS with "the solve was stopped by the player …"; the room is released '
         + '(the game steps again) and Stop greys out. The next walk of the same exit solves in a fresh worker and is done.',
     testFunction: seedlingJsRuntimeSolverStopButton,
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`, ⚖ Robert 2026-12-04 "Show the hold"): while a room is held for
+// a solve, the Playback Bot's status reads `solving… m:ss · limit m:ss · budget N work units`, the elapsed time ticking
+// once a second on the page's clock, with a Stop beside it that is the panel's Stop (`controller.stopSolve`).
+
+/** The bot status's held readout: `[elapsed seconds, the limit's words]`, or null. */
+const HELD_READOUT = /solving… (\d+):(\d\d) · (limit \d+:\d\d|no limit) · budget \d+ work units$/;
+const heldReadout = (text) => {
+    const m = HELD_READOUT.exec(text ?? '');
+    return m ? { seconds: Number(m[1]) * 60 + Number(m[2]), limit: m[3] } : null;
+};
+
+export async function seedlingJsRuntimeHeldSolveReadout(tc) {
+    let previousRuntime = 'auto';
+    let previousSolver = false;
+    try { previousRuntime = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
+    const previousLimits = await readSolverLimits();
+    let rt = null;
+    let hold = null;
+    let bot = null;
+    try {
+        // ⛔ The row's own initial state: both limits at their defaults (640 work, 300 s backstop), the solver mode ON.
+        await writeSolverLimits(SOLVER_LIMIT_DEFAULTS);
+        await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        ({ bot } = ready);
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        ({ rt } = up);
+        const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true,
+            'the setting reached the JS page (playback.solverWalk)', 5000, 100);
+        tc.reportCondition('the page is in solver mode', !!pushed);
+        const start = await tc.pollForCondition(() => bot.getCurrentRegion?.() === 'overworld_start__r8c0' && rt.run?.level === 0,
+            'the bot and the page are in the start region (overworld_start__r8c0, level 0)', 15000, 200);
+        tc.reportCondition('the bot starts in overworld_start__r8c0 on level 0', !!start);
+        if (!start) return tc.getOverallResult();
+        const stopEl = bot.getElement()?.querySelector?.('.playback-bot-solve-stop') ?? null;
+        const statusEl = bot.getElement()?.querySelector?.('.playback-bot-status') ?? null;
+        tc.reportCondition('the bot\'s status has its Stop button, hidden while nothing is held', !!stopEl && stopEl.hidden === true);
+        if (!stopEl || !statusEl) return tc.getOverallResult();
+
+        // ⛓ IN-APP TIMING CONTROLS — the ROW keeps the solve in flight (a real worker that starts and never answers).
+        hold = holdSolveWorker(up.win, rt.playback.solveService, { answer: false });
+        const logBefore = bot.getLog().length;
+        bot.walkToLocation(CHEST_LOCATION);
+        const held = await tc.pollForCondition(() => rt.playback.solving && !!heldReadout(statusEl.textContent) && !stopEl.hidden,
+            'the room is held: the bot\'s status reads the held readout and shows Stop', 20000, 50);
+        tc.log(`held: "${statusEl.textContent}"; walk: ${rt.playback.describe()}; hold ${JSON.stringify(bot.getWalkHold?.())}`);
+        tc.reportCondition('the bot shows the held readout and Stop while the solve runs', !!held);
+        if (!held) return tc.getOverallResult();
+        const first = heldReadout(statusEl.textContent);
+        tc.assertEqual('the limit is the setting\'s (the default backstop, 300 s)', 'limit 5:00', first.limit);
+        // the elapsed readout ADVANCES with the page's clock, nothing else moving: two whole seconds on
+        const advanced = await tc.pollForCondition(() => (heldReadout(statusEl.textContent)?.seconds ?? -1) >= first.seconds + 2,
+            'the elapsed readout advanced by 2 s while the room stayed held', 8000, 100);
+        const later = heldReadout(statusEl.textContent);
+        tc.log(`elapsed ${first.seconds} s → ${later?.seconds} s: "${statusEl.textContent}"`);
+        tc.reportCondition('the elapsed readout advances while the room is held', !!advanced && rt.playback.solving);
+        // the hold's ticks are not logged: one log line carries the held readout (its first note)
+        const heldLines = bot.getLog().slice(logBefore).filter((l) => typeof l === 'string' && l.includes('solving…'));
+        tc.assertEqual('the bot logged the hold ONCE (its ticks are not logged)', 1, heldLines.length);
+
+        // ── Stop: the bot's button, the existing stop (the controller's `stopSolve`) ──
+        stopEl.click();
+        const failed = await tc.pollForCondition(() => rt.playback.state === 'failed', 'the bot\'s Stop failed the goal', 5000, 50);
+        tc.log(`after Stop: ${rt.playback.reason}; bot "${bot.getStatus()}"; service ${JSON.stringify(rt.playback.solveService.stats)}`);
+        tc.reportCondition('the goal FAILED after the bot\'s Stop', !!failed);
+        tc.assertEqual('the failure NAMES the stop', true, /^the solve was stopped by the player /.test(rt.playback.reason ?? ''));
+        tc.assertEqual('the worker was TERMINATED (the service\'s stop count)', 1, rt.playback.solveService.stats.stopped);
+        tc.assertEqual('one stop; no solve, decline, backstop or play', '1/0/0/0/0',
+            (({ stops, solves, declines, backstops, played }) => `${stops}/${solves}/${declines}/${backstops}/${played}`)(rt.playback.solverStats));
+        tc.assertEqual('the room is no longer held', false, rt.playback.solving);
+        const gone = await tc.pollForCondition(() => stopEl.hidden, 'the bot\'s Stop is hidden once the walk failed', 5000, 50);
+        tc.reportCondition('the bot\'s Stop goes when the hold ends', !!gone);
+        tc.assertEqual('the bot names the stopped walk in an error status', true,
+            /^error: .*the solve was stopped by the player/.test(bot.getStatus() ?? ''));
+        tc.assertEqual('0 HALT', null, rt.halted ? rt.halted.message : null);
+    } finally {
+        try { bot?.stop?.(); } catch { /* best effort */ }
+        try { rt?.playback.reset(); } catch { /* best effort */ }
+        try { hold?.restore(); } catch { /* best effort */ }
+        await writeSolverLimits(previousLimits);
+        try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previousRuntime, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-held-solve-readout',
+    name: 'Seedling JS runtime: while a room is held for a solve, the Playback Bot shows the elapsed time, the limit and a Stop that ends it',
+    description: 'With flashPanel.runtime = js and the solver mode ON on seedling_atlas, both solver limits at their defaults: '
+        + 'the ROW keeps the solve in flight (the page\'s next worker starts and never answers) and the Playback Bot walks '
+        + `"${CHEST_LOCATION}". While the room is held the bot's status reads "solving… m:ss · limit 5:00 · budget N work `
+        + 'units" with a Stop beside it; the elapsed time advances (2 s) on the page\'s clock and the hold is logged once. '
+        + 'The bot\'s Stop is the panel\'s (the controller\'s stopSolve): the worker is terminated, the goal FAILS with '
+        + '"the solve was stopped by the player …", the room is released and Stop goes.',
+    testFunction: seedlingJsRuntimeHeldSolveReadout,
     category: 'Seedling JS solver',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -7032,3 +7158,536 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
         return tc.getOverallResult();
     };
 }
+
+// ── ⛓⛓ seedling-checkpoint-resume (S2 of the Seedling checkpoints plan): RESUME A JS CHECKPOINT ─────────────────────
+//
+// ⚖ Robert 2026-12-04 ("Recorded first", "JS now, wasm later"; the S1–S4 launch). On seedling_atlas, JS runtime, the
+// solver mode on. RECORD: a real walk — the Playback Bot takes the Starting House chest (into the house and the check),
+// then the bot walks out of the house (an arrival in the start region) and down the owl's nest stairs (an arrival in
+// owls_nest_entrance). At that arrival, AFTER the glue's arrival boot (S1 as-built: not on regionMove), the row takes
+// the record (`apStateAtArrival` + `exportCheckpoint()` + the arrival staging digest) and then the first Playback Bot
+// target and the first solve request after it (a manual cross-region target: the queue's one location is checked, so
+// the bot's own ROUTE picks the first leg). A FRESH GAME: another preset, then seedling_atlas again (a new page at the
+// start, nothing checked). RESUME: `resumeSeedlingCheckpoint`; then the AP region is the game's room, the checked set
+// is the recorded one, the arrival staging digest and the first request's identity are the recorded ones, and the
+// first Playback Bot target is the recorded one (the plan's §2 (i)).
+// The first request's identity leaves out `perTick` / `live` (`solveRequestIdentity`: the idle ticks between the boot
+// and the ask are wall-clock); their lengths are logged.
+
+const CKPT_HOUSE_EXIT = `starting_house -> ${TOOLS_START}`; // level 86 → the start region (level 0)
+const CKPT_OWLS_EXIT = `${TOOLS_START} -> ${TOOLS_OWLS}`; // the start region (level 0) → owls_nest_entrance (level 2)
+const CKPT_TARGET = Object.freeze({ region: TOOLS_DUNGEON, x: 5, y: 5 }); // the manual target after the arrival
+const loadLevelRun = () => import(/* @vite-ignore */ new URL('modules/seedlingDemo/levelRun.js', document.baseURI).href);
+
+/** The page's boots at `level` since event index `from`. */
+const ckptBootsAt = (rt, level, from) => rt.events.slice(from).filter((e) => e.type === 'boot' && e.level === level);
+
+/** The bot, the atlas preset on the JS page (a FRESH adapter), the page running and gameState in the start region. */
+async function ckptAtlasUp(tc, label, { presetPath = ATLAS_PATH, startRegion = TOOLS_START, startLevel = 0 } = {}) {
+    const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+    const ready = await botOnSeedlingPreset(tc, 'js', { presetPath });
+    if (!ready) return null;
+    const up = await atlasPanelOnJs(tc, staleAdapter);
+    if (!up) return null;
+    const at = await tc.pollForCondition(() => readCurrentRegion() === startRegion && up.rt.run?.level === startLevel
+        && getSeedlingRegionGlue()?.binding?.region === startRegion && !getSeedlingRegionGlue()?.binding?.pendingArrival,
+    `[${label}] the new game stands in ${startRegion} (gameState, the binding, the page at level ${startLevel})`, 20000, 200);
+    tc.reportCondition(`[${label}] the new game stands in ${startRegion}`, !!at);
+    const pushed = await tc.pollForCondition(() => up.rt.playback.solverWalk === true, `[${label}] the solver mode reached the page`, 5000, 100);
+    tc.reportCondition(`[${label}] the page is in solver mode`, !!pushed);
+    return at && pushed ? { ...up, bot: ready.bot } : null;
+}
+
+/**
+ * A REAL walked crossing: the Playback Bot walks the exit `exitName` (the page's solver plays it; the loop-bot atlas
+ * row's route), then the row waits for the crossing AND the glue's arrival boot in `region` (level `toLevel`), and for
+ * the walk to be over. (Keys by `tileRoute` stall on the vanilla overworld: measured, (88,136) → (182,184).)
+ */
+async function ckptCross(tc, rt, bot, { exitName, toLevel, region, label }) {
+    const from = rt.events.length;
+    bot.walkToExit(exitName);
+    const arrived = await tc.pollForValue(() => {
+        const g = getSeedlingRegionGlue();
+        const boots = ckptBootsAt(rt, toLevel, from);
+        return rt.run?.level === toLevel && readCurrentRegion() === region && g?.binding?.region === region
+            && !g.binding.pendingArrival && boots.length > 0 && g.isBotWalking() !== true ? boots.at(-1) : null;
+    }, `${label}: the bot crossed "${exitName}" and the glue's arrival booted (level ${toLevel}, ${region})`, 60000, 100);
+    if (!arrived) {
+        tc.log(`${label}: bot "${bot.getStatus?.()}"; page ${JSON.stringify({ level: rt.run?.level, state: rt.playback.state })}; `
+            + `region ${readCurrentRegion()}; walk ${rt.playback.describe?.()}`, 'error');
+    }
+    tc.reportCondition(`${label}: into ${region}, the arrival booted, the walk over`, !!arrived);
+    return arrived;
+}
+
+/**
+ * The first Playback Bot target and the first solve request after now, for the manual target `CKPT_TARGET`; the walk is
+ * stopped once both are in. `{target, requestDigest, perTick, live}` or null.
+ */
+async function ckptFirstAfter(tc, { bot, rt }, label) {
+    const svc = rt.playback.solveService ?? null;
+    tc.reportCondition(`[${label}] the page has a solve service to tap`, !!svc);
+    if (!svc) return null;
+    let request = null;
+    let target = null;
+    const origStart = svc.start;
+    const origPublish = bot._publishWalkTo;
+    svc.start = function start(req, opts) { if (!request) request = req; return origStart.call(this, req, opts); };
+    bot._publishWalkTo = function publish(t) { if (!target) target = { ...t }; return origPublish.call(this, t); };
+    try {
+        bot.stop?.();
+        const r = bot.walkToTile(CKPT_TARGET.region, CKPT_TARGET.x, CKPT_TARGET.y);
+        tc.assertEqual(`[${label}] the bot took the manual target`, true, !!r?.ok);
+        await tc.pollForCondition(() => !!request && !!target, `[${label}] the first bot target and the first solve request`, 30000, 50);
+    } finally {
+        svc.start = origStart;
+        bot._publishWalkTo = origPublish;
+        bot.stop?.();
+        try { rt.playback.reset?.(); } catch { /* best effort */ }
+    }
+    await tc.pollForCondition(() => !['walking', 'waiting'].includes(rt.playback.state), `[${label}] the walk stopped`, 10000, 100);
+    if (!request || !target) return null;
+    const { canonicalDigestText, digestOfText } = await loadLevelRun();
+    const requestDigest = digestOfText(canonicalDigestText(solveRequestIdentity(request)));
+    const out = { target, requestDigest, goal: request.solverGoal ?? null, perTick: request.perTick?.length ?? null,
+        stagingBoot: request.staging?.boot ?? null };
+    tc.log(`[${label}] FIRST AFTER THE ARRIVAL ${JSON.stringify(out)}`);
+    return out;
+}
+
+export async function seedlingJsRuntimeCheckpointResume(tc) {
+    let previousSolver = true;
+    try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* the default (on) */ }
+    try {
+        await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+        return await withRuntimeRestored(tc, async () => {
+            // ── RECORD: a real walk to a mid-game arrival ──
+            const rec = await ckptAtlasUp(tc, 'record');
+            if (!rec) return;
+            tc.assertEqual('[record] fresh game: the chest is unchecked', false, snapshotFacts(tc).checked.has(CHEST_LOCATION));
+            await rec.bot.play();
+            const chest = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(CHEST_LOCATION) || errorStatuses(rec.bot).length > 0,
+                '[record] the Playback Bot opened the Starting House chest', 90000, 250);
+            tc.assertEqual('[record] the chest is checked, no error status', 'true/[]',
+                `${!!chest && snapshotFacts(tc).checked.has(CHEST_LOCATION)}/${JSON.stringify(errorStatuses(rec.bot))}`);
+            // ⛓ `stop` PAUSES the page's walk (its goal held: still "walking"); `reset` ends it
+            rec.bot.stop?.();
+            rec.rt.playback.reset?.();
+            await tc.pollForCondition(() => !['walking', 'waiting'].includes(rec.rt.playback.state) && rec.rt.run?.level === 86,
+                '[record] the bot is idle in the house (level 86)', 20000, 100);
+            if (!await ckptCross(tc, rec.rt, rec.bot, { exitName: CKPT_HOUSE_EXIT, toLevel: 0, region: TOOLS_START, label: '[record] out of the house' })) return;
+            const arrival = await ckptCross(tc, rec.rt, rec.bot, { exitName: CKPT_OWLS_EXIT, toLevel: 2, region: TOOLS_OWLS,
+                label: '[record] down the owl\'s nest stairs' });
+            if (!arrival) return;
+            const glue = getSeedlingRegionGlue();
+            await tc.stateManager.pingWorker('checkpoint-record', 5000);
+            const ap = apStateAtArrival({ snapshot: tc.stateManager.getSnapshot?.(), glue });
+            const cp = rec.rt.exportCheckpoint();
+            const stagingDigest = rec.rt.arrivalStagingDigest();
+            tc.assertEqual('[record] the checkpoint is the arrival boot\'s (its ctor = the boot\'s spot)',
+                `${arrival.level}:${arrival.x},${arrival.y}`, cp ? `${cp.ctor.level}:${cp.ctor.x},${cp.ctor.y}` : 'none');
+            tc.assertEqual('[record] the AP state at the arrival: the chest checked, in the owl\'s nest', `["${CHEST_LOCATION}"]/${TOOLS_OWLS}`,
+                `${JSON.stringify(ap.checked)}/${ap.regionId}`);
+            const first = await ckptFirstAfter(tc, rec, 'record');
+            if (!cp || !first) return;
+            const record = makeCheckpointRecord({ ap, cp, mountKey: rec.panel._apLoadKey, stagingDigest,
+                firstRequestDigest: first.requestDigest, firstTarget: first.target });
+            tc.log(`[record] RECORD ${JSON.stringify({ ...record, cp: { ctor: cp.ctor, rngState: cp.rngState, time: cp.time, set: cp.set,
+                flags: Object.entries(cp.flags).filter(([, v]) => v).map(([k]) => k) } })}`);
+
+            // ── A FRESH GAME: another preset, then seedling_atlas again ──
+            if (!await generatedPresetOn(tc, 'js')) return;
+            const res = await ckptAtlasUp(tc, 'resume');
+            if (!res) return;
+            tc.assertEqual('[resume] a NEW page, at the start, nothing checked', 'true/0/false',
+                `${res.rt !== rec.rt}/${res.rt.run?.level}/${snapshotFacts(tc).checked.has(CHEST_LOCATION)}`);
+
+            // ── RESUME ──
+            const warningsBefore = glue.stats.warnings;
+            const r = await resumeSeedlingCheckpoint(res.panel, record);
+            tc.log(`[resume] RESULT ${JSON.stringify(r)}`);
+            tc.assertEqual('[resume] the resume took every step', JSON.stringify(['refuse', 'ap', 'items', 'arrival', 'events', 'report']),
+                JSON.stringify(r.steps ?? r.reason));
+            if (!r.ok) return;
+            await tc.stateManager.pingWorker('checkpoint-resumed', 5000);
+            const settled = await tc.pollForCondition(() => readCurrentRegion() === TOOLS_OWLS && glue.binding.region === TOOLS_OWLS
+                && res.rt.run?.level === cp.ctor.level && !glue.binding.pendingArrival,
+            '[resume] the AP region and the game settled in the owl\'s nest', 10000, 100);
+            tc.assertEqual('[resume] AP region = the game\'s room: gameState, the binding, the page\'s level',
+                `${TOOLS_OWLS}/${TOOLS_OWLS}/${cp.ctor.level}`, `${readCurrentRegion()}/${glue.binding.region}/${res.rt.run?.level}`);
+            tc.reportCondition('[resume] settled', !!settled);
+            tc.assertEqual('[resume] the page booted AT the checkpoint\'s ctor (its run\'s worldCtor)', `${cp.ctor.x},${cp.ctor.y}`,
+                `${res.rt.run?.worldCtor?.x},${res.rt.run?.worldCtor?.y}`);
+            const armed = glue.binding._arrivalSpawn();
+            tc.assertEqual('[resume] the binding\'s arrival is the CHECKPOINT\'s ctor (not the start hop\'s, not a door\'s)',
+                `checkpoint:${cp.ctor.level}:${cp.ctor.x},${cp.ctor.y}/startHop false`,
+                `${armed?.source}:${armed?.level}:${armed?.x},${armed?.y}/startHop ${glue.binding.arrivedByStartHop}`);
+            tc.assertEqual('[resume] the checked set equals the recorded one', JSON.stringify(record.ap.checked),
+                JSON.stringify([...snapshotFacts(tc).checked].sort()));
+            tc.assertEqual('[resume] the arrival staging digest equals the recorded one (the resume\'s and the page\'s)',
+                `${record.stagingDigest}/${record.stagingDigest}`, `${r.digest}/${res.rt.arrivalStagingDigest()}`);
+            tc.assertEqual('[resume] the host\'s item flags equal the checkpoint\'s', JSON.stringify(cp.flags),
+                JSON.stringify(Object.fromEntries(Object.keys(cp.flags).map((k) => [k, res.rt.flags[k]]))));
+            tc.assertEqual('[resume] no warning from the resume', warningsBefore, glue.stats.warnings);
+            const again = await ckptFirstAfter(tc, res, 'resume');
+            tc.assertEqual('[resume] the FIRST PLAYBACK BOT TARGET equals the recorded one (§2 (i))',
+                JSON.stringify(record.firstTarget), JSON.stringify(again?.target ?? null));
+            tc.assertEqual('[resume] the FIRST SOLVE REQUEST\'s identity equals the recorded one', record.firstRequestDigest,
+                again?.requestDigest ?? null);
+            assertNoDeathNoHalt(tc, 'js', res.rt);
+        });
+    } finally {
+        try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
+    }
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoint-resume',
+    name: 'Seedling JS runtime: a checkpoint recorded at a walked arrival resumes exactly (AP region, checks, staging, first request, first bot target)',
+    description: 'On seedling_atlas (JS, solver on): the Playback Bot opens the Starting House chest, the bot walks out of the house '
+        + 'and down the owl\'s nest stairs, and at that arrival (after the glue\'s arrival boot) the record is taken: the AP '
+        + 'state, exportCheckpoint(), the arrival staging digest, then the first bot target and first solve request after it. '
+        + 'A fresh game (another preset, then the atlas again), then resumeSeedlingCheckpoint: the AP region is the game\'s '
+        + 'room, the checked set, the staging digest, the first solve request\'s identity and the first bot target equal the recorded ones.',
+    testFunction: seedlingJsRuntimeCheckpointResume,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/** What a refused resume must leave as it was. */
+function ckptFacts(tc, rt) {
+    const glue = getSeedlingRegionGlue();
+    return {
+        region: readCurrentRegion(),
+        binding: glue?.binding?.region ?? null,
+        level: rt.run?.level ?? null,
+        boots: rt.events.filter((e) => e.type === 'boot').length,
+        digest: rt.arrivalStagingDigest(),
+        checked: JSON.stringify([...snapshotFacts(tc).checked].sort()),
+        resumes: glue?.stats?.checkpointResumes ?? null,
+    };
+}
+
+export async function seedlingJsRuntimeCheckpointResumeRefusals(tc) {
+    return withRuntimeRestored(tc, async () => {
+        const up = await ckptAtlasUp(tc, 'refusals');
+        if (!up) return;
+        const { rt, panel, bot } = up;
+        try {
+            if (!await ckptCross(tc, rt, bot, { exitName: CKPT_OWLS_EXIT, toLevel: 2, region: TOOLS_OWLS, label: '[refusals] down the stairs' })) return;
+            const glue = getSeedlingRegionGlue();
+            await tc.stateManager.pingWorker('checkpoint-record', 5000);
+            const record = makeCheckpointRecord({ ap: apStateAtArrival({ snapshot: tc.stateManager.getSnapshot?.(), glue }),
+                cp: rt.exportCheckpoint(), mountKey: panel._apLoadKey, stagingDigest: rt.arrivalStagingDigest() });
+            const moves = toolsMoveRecorder();
+            let restores = 0;
+            const origRestore = rt.restoreCheckpoint;
+            rt.restoreCheckpoint = (...a) => { restores += 1; return origRestore(...a); };
+            try {
+                // ── ANOTHER MOUNT ──
+                const before = ckptFacts(tc, rt);
+                const other = await resumeSeedlingCheckpoint(panel, { ...record, mountKey: `${record.mountKey}-another` });
+                tc.log(`[refusals] another mount: ${JSON.stringify(other)}`);
+                tc.assertEqual('[refusals] ANOTHER MOUNT is refused by name, before anything is written', 'false/refuse/true',
+                    `${other.ok}/${other.step}/${String(other.reason).includes('another mount')}`);
+                tc.assertEqual('[refusals] … and nothing changed (region, binding, level, boots, digest, checks, resumes)',
+                    JSON.stringify(before), JSON.stringify(ckptFacts(tc, rt)));
+                tc.assertEqual('[refusals] … no AP move, no restore', '0/0',
+                    `${moves.moves.filter((m) => m.source === CHECKPOINT_RESUME_SOURCE).length}/${restores}`);
+
+                // ── A WALK IN FLIGHT ──
+                const r = bot.walkToTile(CKPT_TARGET.region, CKPT_TARGET.x, CKPT_TARGET.y);
+                tc.assertEqual('[refusals] the bot took a walk', true, !!r?.ok);
+                const walking = await tc.pollForCondition(() => glue.isBotWalking() === true, '[refusals] a walk is in flight', 15000, 50);
+                tc.reportCondition('[refusals] a walk is in flight', !!walking);
+                const checkedBefore = ckptFacts(tc, rt).checked;
+                const busy = await resumeSeedlingCheckpoint(panel, record);
+                tc.log(`[refusals] walk in flight: ${JSON.stringify(busy)}`);
+                tc.assertEqual('[refusals] A WALK IN FLIGHT is refused by name, before anything is written', 'false/refuse/true',
+                    `${busy.ok}/${busy.step}/${String(busy.reason).includes('walk is in flight')}`);
+                tc.assertEqual('[refusals] … and nothing changed (no AP move, no restore, no check, no resume landed)',
+                    `0/0/${checkedBefore}/${before.resumes}`,
+                    `${moves.moves.filter((m) => m.source === CHECKPOINT_RESUME_SOURCE).length}/${restores}/${ckptFacts(tc, rt).checked}/${glue.stats.checkpointResumes}`);
+            } finally {
+                rt.restoreCheckpoint = origRestore;
+                moves.stop();
+                bot.stop?.();
+                try { rt.playback.reset?.(); } catch { /* best effort */ }
+            }
+            assertNoDeathNoHalt(tc, 'js', rt);
+        } finally { bot.stop?.(); }
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoint-resume-refusals',
+    name: 'Seedling JS runtime: a checkpoint resume refuses another mount and a walk in flight by name, changing nothing',
+    description: 'On seedling_atlas (JS): a record taken at the owl\'s nest arrival (a bot walk, after the glue\'s arrival boot). '
+        + 'resumeSeedlingCheckpoint with another mount key is refused by name and changes nothing (the AP region, the binding, the '
+        + 'level, the boots, the staging digest, the checks); with a Playback Bot walk in flight it is refused by name and '
+        + 'publishes no AP move, restores nothing and checks nothing.',
+    testFunction: seedlingJsRuntimeCheckpointResumeRefusals,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓⛓ seedling-checkpoints-panel (S3 of the Seedling checkpoints plan): THE RECORDER AND THE CHECKPOINTS SECTION ─────
+//
+// ⚖ Robert 2026-12-04 ("New Flash Panel section", "Checkbox, default: play on", "On by default"; the S1–S4 launch). The
+// recorder is the PANEL's (bound at each JS AP load); these rows drive the panel's own API — the one the section's
+// buttons call (`resumeCheckpoint`, `exportCheckpoints`, `importCheckpoints`, `clearCheckpoints`). Every row SETS its
+// state: the Record setting ON and the solver mode ON (session overrides, restored), and no stored set
+// (`isolatesJsSaves` isolates `seedlingCheckpoints_*` too).
+
+const CKPT_RECORD_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRecord';
+const CKPT_KEY_PREFIX = 'seedlingCheckpoints_';
+
+/** Session overrides for the checkpoint rows (Record ON, solver mode ON), restored however the row ends. */
+async function withCheckpointSettings(tc, body) {
+    const prev = {};
+    for (const [k, d] of [[CKPT_RECORD_KEY, true], [SOLVER_WALK_KEY, true]]) {
+        try { prev[k] = await settingsManager.getSetting(k, d); } catch { prev[k] = d; }
+        await settingsManager.updateSetting(k, true, { persist: false });
+    }
+    try {
+        return await withRuntimeRestored(tc, body);
+    } finally {
+        for (const [k, v] of Object.entries(prev)) {
+            try { await settingsManager.updateSetting(k, v, { persist: false }); } catch { /* best effort */ }
+        }
+    }
+}
+
+/** The stored checkpoint keys (the prefix), with their values. */
+const ckptStored = () => {
+    const out = {};
+    for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k?.startsWith(CKPT_KEY_PREFIX)) out[k] = localStorage.getItem(k);
+    }
+    return out;
+};
+
+/** The recorder of a fresh atlas panel (the panel binds it at its AP load). */
+async function ckptRecorderOf(tc, panel, label) {
+    const rec = await tc.pollForValue(() => panel.checkpointRecorder, `[${label}] the panel bound its checkpoint recorder`, 15000, 100);
+    tc.reportCondition(`[${label}] the panel bound its checkpoint recorder (JS, after the AP load)`, !!rec);
+    return rec;
+}
+
+/**
+ * Sample (region → the page's level) while the walk runs: a record's checkpoint must be its ARRIVAL's — the boot at
+ * the level its region is on (⛓ mutant (a): a tap on regionMove takes the previous room's checkpoint).
+ */
+function ckptLevelSampler(rt) {
+    const levels = {};
+    const timer = setInterval(() => {
+        const g = getSeedlingRegionGlue();
+        const region = readCurrentRegion();
+        if (g?.binding?.region === region && !g.binding.pendingArrival && Number.isInteger(rt.run?.level)) levels[region] = rt.run.level;
+    }, 50);
+    return { levels, stop: () => clearInterval(timer) };
+}
+
+export async function seedlingJsRuntimeCheckpointsRecordResume(tc) {
+    return withCheckpointSettings(tc, async () => {
+        // ── RECORD: ONE Playback Bot walk with ≥ 2 arrivals — the manual target in the dungeon from the start: down the
+        // owl's nest stairs (#1), then the descent into the dungeon (#2) (the loop-bot atlas row's route, S2's target) ──
+        const rec0 = await ckptAtlasUp(tc, 'record');
+        if (!rec0) return;
+        const recorder = await ckptRecorderOf(tc, rec0.panel, 'record');
+        if (!recorder) return;
+        tc.assertEqual('[record] a fresh room: no stored set, nothing recorded', '{}/0', `${JSON.stringify(ckptStored())}/${recorder.entries.length}`);
+        const sampler = ckptLevelSampler(rec0.rt);
+        let two = null;
+        try {
+            const w0 = rec0.bot.walkToTile(CKPT_TARGET.region, CKPT_TARGET.x, CKPT_TARGET.y);
+            tc.assertEqual('[record] the bot took the walk', true, !!w0?.ok);
+            two = await tc.pollForValue(() => {
+                const e = recorder.entries;
+                return e.length >= 2 && e[0].record.firstRequestDigest && e[0].record.firstTarget ? e.map((x) => x) : null;
+            }, '[record] the walk recorded ≥ 2 arrivals (#1 with its first request and first target)', 120000, 250);
+        } finally {
+            rec0.bot.stop?.();
+            try { rec0.rt.playback.reset?.(); } catch { /* best effort */ }
+            sampler.stop();
+        }
+        tc.log(`[record] SET ${JSON.stringify(recorder.entries.map((e) => ({ ...e.info, region: e.record.ap.regionId,
+            ctor: e.record.cp.ctor, checked: e.record.ap.checked, staging: e.record.stagingDigest, request: e.record.firstRequestDigest,
+            target: e.record.firstTarget })))}; levels ${JSON.stringify(sampler.levels)}; skips ${JSON.stringify(recorder.skips)}`);
+        tc.reportCondition('[record] ≥ 2 arrivals recorded in one walk', !!two);
+        if (!two) return;
+        tc.assertEqual('[record] #1 is the owl\'s nest, #2 the dungeon', `${TOOLS_OWLS}/${TOOLS_DUNGEON}`,
+            `${two[0].record.ap.regionId}/${two[1].record.ap.regionId}`);
+        tc.assertEqual('[record] each checkpoint is its ARRIVAL\'s: the ctor\'s level is the level its region is on (not the room before)',
+            JSON.stringify(two.map((e) => sampler.levels[e.record.ap.regionId] ?? null)), JSON.stringify(two.map((e) => e.record.cp.ctor.level)));
+        tc.assertEqual('[record] the set is stored under its own prefix, one key', 1, Object.keys(ckptStored()).length);
+        const recordedSet = JSON.stringify(recorder.entries);
+        const first = two[0];
+
+        // ── A FRESH GAME (another preset, then the atlas again): the stored set comes back, nothing applied ──
+        if (!await generatedPresetOn(tc, 'js')) return;
+        const res = await ckptAtlasUp(tc, 'resume');
+        if (!res) return;
+        const recorder2 = await ckptRecorderOf(tc, res.panel, 'resume');
+        if (!recorder2) return;
+        tc.assertEqual('[resume] the new game shows the stored set, as recorded; nothing was applied (the start region)',
+            `${recordedSet}/${TOOLS_START}`, `${JSON.stringify(recorder2.entries)}/${readCurrentRegion()}`);
+        res.panel.setSectionOpen('checkpoints', true);
+        tc.assertEqual('[resume] the section lists the set (a row per checkpoint)', String(recorder2.entries.length),
+            res.panel._ckptSection.element.dataset.count);
+
+        // ── RESUME #1 (A): a walk in flight when Resume is pressed — the panel stops AND resets it first (⛓ mutant (c)) ──
+        const w = res.bot.walkToTile(TOOLS_START, 3, 3);
+        tc.assertEqual('[resume A] the bot took a walk', true, !!w?.ok);
+        const walking = await tc.pollForCondition(() => getSeedlingRegionGlue()?.isBotWalking() === true, '[resume A] a walk is in flight', 15000, 50);
+        tc.reportCondition('[resume A] a walk is in flight when Resume is pressed', !!walking);
+        const a = await res.panel.resumeCheckpoint(1, { play: false });
+        tc.log(`[resume A] RESULT ${JSON.stringify(a)}`);
+        tc.assertEqual('[resume A] Resume #1 took every step (the walk in flight was stopped and reset first)',
+            JSON.stringify(['refuse', 'ap', 'items', 'arrival', 'events', 'report']), JSON.stringify(a.steps ?? a.reason));
+        if (!a.ok) return;
+        tc.assertEqual('[resume A] the game is at #1: the owl\'s nest, its ctor', `${TOOLS_OWLS}/${first.record.cp.ctor.level}`,
+            `${readCurrentRegion()}/${res.rt.run?.level}`);
+        // the recorded walk again, from #1: its first request and first target fill the readout
+        const again = res.bot.walkToTile(CKPT_TARGET.region, CKPT_TARGET.x, CKPT_TARGET.y);
+        tc.assertEqual('[resume A] the bot took the recorded walk again', true, !!again?.ok);
+        const readout = await tc.pollForValue(() => {
+            const ro = recorder2.readout;
+            return ro && ro.k === 1 && ro.request.matches !== null && ro.target.matches !== null ? ro : null;
+        }, '[resume A] the match readout has all three fields', 60000, 100);
+        tc.log(`[resume A] READOUT ${JSON.stringify(readout)}`);
+        tc.assertEqual('[resume A] the readout: staging, first request and first target all MATCH the recording', 'true/true/true',
+            `${readout?.staging.matches}/${readout?.request.matches}/${readout?.target.matches}`);
+        tc.assertEqual('[resume A] … and names what it compared', `${JSON.stringify(first.record.firstTarget)}/${first.record.firstRequestDigest}`,
+            `${JSON.stringify(readout?.target.seen ?? null)}/${readout?.request.seen ?? null}`);
+        tc.assertEqual('[resume A] the section shows it', true,
+            res.panel._ckptSection.el.readout.textContent.includes('staging ✓ · first request ✓ · first target ✓'));
+        // the walk goes on past #1 and records from #2 again (replacing the old #2)
+        const past = await tc.pollForCondition(() => recorder2.entries.length === 2 && recorder2.entries[1].info.at !== two[1].info.at,
+            '[resume A] the walk went past #1 and recorded a new #2', 60000, 250);
+        tc.reportCondition('[resume A] the walk went past #1: a new #2 replaced the old', !!past);
+        res.bot.stop?.();
+        try { res.rt.playback.reset?.(); } catch { /* best effort */ }
+
+        // ── RESUME #1 (B), "then press Play" ticked: Play is pressed only after ok:true, and the walk goes on past #1 ──
+        const origPlay = res.bot.play;
+        const plays = [];
+        res.bot.play = function play(...args) { plays.push(Date.now()); return origPlay.apply(this, args); };
+        let b;
+        let resumedAt = null;
+        try {
+            b = await res.panel.resumeCheckpoint(1, { play: true });
+            resumedAt = b.ok ? res.rt.events.filter((e) => e.type === 'boot').at(-1)?.t ?? null : null;
+            tc.assertEqual('[resume B] Resume #1 with Play took every step, and Play was pressed once', `${JSON.stringify(a.steps)}/1`,
+                `${JSON.stringify(b.steps ?? b.reason)}/${plays.length}`);
+            const on = await tc.pollForCondition(() => readCurrentRegion() !== TOOLS_OWLS && recorder2.entries.length === 2
+                && recorder2.entries[1].record.ap.regionId === readCurrentRegion(),
+            '[resume B] Play continued: the bot left #1\'s region and the arrival was recorded as the new #2', 90000, 250);
+            tc.log(`[resume B] AFTER ${JSON.stringify({ region: readCurrentRegion(), resumedAt, readout: recorder2.readout, set: recorder2.entries.map((e) => e.info) })}`);
+            tc.reportCondition('[resume B] Play continued past #1\'s arrival (recorded as #2)', !!on);
+        } finally {
+            res.bot.play = origPlay;
+            res.bot.stop?.();
+            try { res.rt.playback.reset?.(); } catch { /* best effort */ }
+        }
+        assertNoDeathNoHalt(tc, 'js', res.rt);
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoints-record-resume',
+    name: 'Seedling checkpoints: the recorder records ≥ 2 arrivals of a walk, Resume #1 matches the recording and Play goes on',
+    description: 'On seedling_atlas (JS, solver on, Record on): one Playback Bot walk (start → owl\'s nest → dungeon) and the panel\'s '
+        + 'recorder stores each arrival after the glue\'s arrival boot (the ctor = the region\'s level), with its first solve '
+        + 'request and first bot target. A fresh game shows the stored set and applies nothing. Resume #1 with a walk in flight '
+        + 'stops and resets it first; the same walk again: the readout (staging, first request, first target) matches and a new '
+        + '#2 replaces the old. Resume #1 with "then press Play": Play is pressed once after ok and the walk goes on past #1.',
+    testFunction: seedlingJsRuntimeCheckpointsRecordResume,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+export async function seedlingJsRuntimeCheckpointsExportImport(tc) {
+    return withCheckpointSettings(tc, async () => {
+        const up = await ckptAtlasUp(tc, 'io');
+        if (!up) return;
+        const { rt, panel, bot } = up;
+        const recorder = await ckptRecorderOf(tc, panel, 'io');
+        if (!recorder) return;
+        try {
+            if (!await ckptCross(tc, rt, bot, { exitName: CKPT_OWLS_EXIT, toLevel: 2, region: TOOLS_OWLS, label: '[io] down the stairs' })) return;
+        } finally { bot.stop?.(); }
+        const one = await tc.pollForCondition(() => recorder.entries.length === 1, '[io] the arrival was recorded', 10000, 100);
+        tc.reportCondition('[io] one checkpoint recorded', !!one);
+        if (!one) return;
+        const before = JSON.stringify(recorder.entries);
+        const storedBefore = ckptStored();
+
+        // ── Export → Clear → Import ──
+        const text = panel.exportCheckpoints();
+        tc.assertEqual('[io] the export is the set container, one record, the mount key stored once (hashed)', 'seedling-checkpoint-set/1/false',
+            `${JSON.parse(text).kind}/${JSON.parse(text).entries.length}/${text.includes(panel._apLoadKey.slice(0, 200))}`);
+        const cleared = panel.clearCheckpoints();
+        tc.assertEqual('[io] Clear removed the key and the set', 'true/{}/0', `${cleared.removed}/${JSON.stringify(ckptStored())}/${recorder.entries.length}`);
+        const imp = panel.importCheckpoints(text);
+        tc.assertEqual('[io] Import read it', 'true/1', `${imp.ok}/${imp.count}`);
+        tc.assertEqual('[io] the set after the import is DEEP-EQUAL to the set before', before, JSON.stringify(recorder.entries));
+        tc.assertEqual('[io] … and stored as it was', JSON.stringify(storedBefore), JSON.stringify(ckptStored()));
+
+        // ── negatives: refused by name, the store unchanged ──
+        const set = JSON.parse(text);
+        const otherMount = JSON.parse(text);
+        otherMount.entries[0].record.mountKey = `${panel._apLoadKey}-another`;
+        const badVersion = JSON.parse(text);
+        badVersion.entries[0].record.version = 99;
+        const otherSet = { ...set, mount: '0000000000000000' };
+        for (const [label, data, want] of [
+            ['a record from another mount', otherMount, 'checkpoint #1 is for another mount'],
+            ['a set from another mount', otherSet, 'the set is for another mount'],
+            ['a record with a bad version', badVersion, 'checkpoint #1: the record is version 99, this host reads 1'],
+        ]) {
+            const r = panel.importCheckpoints(JSON.stringify(data));
+            tc.assertEqual(`[io] Import of ${label} is refused by name`, `false/true`, `${r.ok}/${String(r.reason).includes(want)}`);
+            tc.assertEqual(`[io] … and the store is unchanged`, `${before}/${JSON.stringify(storedBefore)}`,
+                `${JSON.stringify(recorder.entries)}/${JSON.stringify(ckptStored())}`);
+        }
+        tc.assertEqual('[io] the section names the last refusal', true,
+            panel._ckptSection.el.message.textContent.startsWith('Import refused: checkpoint #1: the record is version 99'));
+        assertNoDeathNoHalt(tc, 'js', rt);
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoints-export-import',
+    name: 'Seedling checkpoints: Export → Clear → Import round-trips the set; another mount or a bad version is refused by name',
+    description: 'On seedling_atlas (JS, Record on): a recorded arrival (the owl\'s nest stairs), then the panel\'s Export, Clear '
+        + '(the key and the set gone) and Import: the set is deep-equal to the one before. Importing a record from another mount, '
+        + 'a set from another mount, or a record with a bad version is refused by name and the store is unchanged.',
+    testFunction: seedlingJsRuntimeCheckpointsExportImport,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+export async function seedlingWasmRuntimeCheckpointsJsOnly(tc) {
+    let previous = 'auto';
+    try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    try {
+        // The generated room: the preset bot-names-refusal (registered just before this row) leaves; the section's
+        // answer is the runtime's, not the preset's.
+        const ready = await botOnSeedlingPreset(tc, 'wasm', { sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        const { panel } = ready;
+        const section = panel._ckptSection;
+        tc.assertEqual('[wasm] the Checkpoints section is shown for Seedling', '', panel.sections.checkpoints.style.display);
+        tc.assertEqual('[wasm] it reads "JS runtime only", its buttons off, no recorder', 'false/true/true/null',
+            `${section.element.dataset.supported}/${section.el.status.textContent.startsWith('JS runtime only')}/${section.el.import.disabled}/${panel.checkpointRecorder}`);
+        const r = await panel.resumeCheckpoint(1, { play: true });
+        tc.assertEqual('[wasm] Resume is refused by name: "JS runtime only"', 'false/true', `${r.ok}/${String(r.reason).startsWith('JS runtime only')}`);
+        tc.assertEqual('[wasm] nothing was stored', '{}', JSON.stringify(ckptStored()));
+    } finally {
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+

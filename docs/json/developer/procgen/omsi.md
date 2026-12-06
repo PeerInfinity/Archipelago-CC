@@ -237,7 +237,7 @@ Town capacity comes from data: `ActionListXml.getQuantityTotalFns()` / `applyQua
 | `omsi_scaled_test` | `unlockScale` below 1 | `omsiUnlockTests.js` |
 | `omsi_region_split_test` | region split, per-region queues, Record/Playback, Bot, Instant | `omsiRegionSplitTests.js` |
 
-The in-app tests run in `test-substrates` mode, whose config (`frontend/test-configs/playwright_tests_config-substrates.json`) lists test ids, so a new test needs an entry there. The real-time Bot tests are slow by nature (every loop is a host round trip); they run in the `bot-walks` batch.
+The in-app tests run in `test-substrates` mode, whose config (`frontend/test-configs/playwright_tests_config-substrates.json`) lists test ids, so a new test needs an entry there. The real-time Bot tests are slow by nature (every loop is a host round trip); they run in the `bot-walks` batch. There is one real-time Bot walk, `omsi-bot-multi-reset-walk`, seeded one Wander short of the gate: the planner invests first, so it still resets several times before crossing, and the test asserts that a reset lands before the departure rather than assuming it.
 
 Unit tests: `clockGate.test.js` (gate parity, the clamp, yield reasons, and that N ticks land in the same state at every batch size) and `viewRequests.test.js` (collapse correctness and bounded queue length).
 

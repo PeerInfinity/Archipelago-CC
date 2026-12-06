@@ -18,13 +18,18 @@ import { substrateRegistryEntry as atlasEntry, SEEDLING_ATLAS_PLAYBACK_SCOPE } f
 import { parsePendingCheck } from './seedlingCheckBinding.js';
 import { parsePendingExit } from './seedlingRegionBinding.js';
 import { createJsRuntime } from '../seedlingDemo/jsRuntimeCore.js';
-import { createInPlaceSolveService, SOLVER_BUDGET_WORK } from '../seedlingDemo/jsRuntimeSolver.js';
+import { createInPlaceSolveService, SOLVE_BACKSTOP_MS, SOLVE_STOPPED_BY_PLAYER, SOLVER_BUDGET_WORK } from '../seedlingDemo/jsRuntimeSolver.js';
 import { assembleGeneratedSeedlingSet } from '../seedlingDemo/seedlingGeneratedSet.js';
 import { planLevelSetChunks } from '../seedlingDemo/levelSetValidator.js';
 import { CAPABILITY_STATEMENTS, CELL_KINDS } from '../procgenCore/substrateCapabilities.js';
 
-/** ⛓ DETERMINISTIC BUDGET — the walker's status while a solve is in flight names the WORK budget. */
-const SOLVING_NOTE = `solving… (budget ${SOLVER_BUDGET_WORK} work units)`;
+/**
+ * ⛓ DETERMINISTIC BUDGET — the walker's status while a solve is in flight names the WORK budget.
+ * ⛓ SHOW THE HOLD — re-pinned (was `solving… (budget 640 work units)`): the elapsed time (0:00 — two synchronous ticks)
+ * and the limit (the default backstop) lead it; the note carries `hold` too.
+ */
+const SOLVING_NOTE = `solving… 0:00 · limit 5:00 · budget ${SOLVER_BUDGET_WORK} work units`;
+const SOLVING_HOLD = { elapsedMs: expect.any(Number), limitMs: SOLVE_BACKSTOP_MS, budgetWork: SOLVER_BUDGET_WORK };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const GAME_CONFIG = JSON.parse(readFileSync(join(ROOT, 'frontend/modules/flashPanel/games/seedling.json'), 'utf8'));
@@ -375,13 +380,44 @@ describe('SeedlingPlaybackController — the solver mode (solver-walk S1)', () =
         expect(rt.tick(new Set())).toEqual({ stepped: false, solving: true });
         expect(rt.run.ticksCompleted).toBe(ticks);
         expect(notes).toEqual([{ substrate: SEEDLING_ATLAS_PLAYBACK_SUBSTRATE, target: { kind: 'location', name: 'Starting House - Chest' },
-            note: SOLVING_NOTE }]);
+            note: SOLVING_NOTE, hold: SOLVING_HOLD }]);
         expect(c.lastNote).toBe(SOLVING_NOTE);
+        expect(c.lastHold).toEqual(SOLVING_HOLD);
         release();
         expect(rt.tick(new Set()).stepped).toBe(true);
         expect(rt.run.ticksCompleted).toBe(ticks + 1);
         expect(notes.map((n) => n.note)).toEqual([SOLVING_NOTE, null]);
+        expect(notes[1].hold).toBeUndefined();
         expect(c.lastNote).toBeNull();
+        expect(c.lastHold).toBeNull();
+    });
+
+    it('⛓ SHOW THE HOLD — the bot\'s Stop target: `stopSolve()` while the room is held ends the solve by name (the panel\'s Stop)', () => {
+        const { rt } = vanillaAt86();
+        let cancelled = 0;
+        rt.playback.setSolveService({
+            kind: 'deferred', warm() {}, dispose() {},
+            start() { return { settled: false, started: true, result: null, cancel() { cancelled += 1; } }; },
+        });
+        const notes = [];
+        const failed = [];
+        const c = new SeedlingPlaybackController({
+            getSurface: () => ({ transport: 'js', atlas: ATLAS_MAP, jsRuntime: rt, region: 'region_2_2', solverWalk: true }),
+            substrate: SEEDLING_ATLAS_PLAYBACK_SUBSTRATE, resolve: resolveSeedlingAtlasGoal, mapOf: (s) => s.atlas,
+            onWalkNote: (e) => notes.push(e), onWalkFailed: (e) => failed.push(e),
+        });
+        expect(c.walkTo({ kind: 'location', name: 'Starting House - Chest' })).toBe(true);
+        c.play();
+        expect(rt.tick(new Set())).toEqual({ stepped: false, solving: true });
+        expect(c.lastHold).toEqual(SOLVING_HOLD);
+        expect(c.solving).toBe(true);
+        expect(c.stopSolve()).toBe(true);
+        expect(cancelled).toBe(1);                 // the handle has no `stop`: the solver's own stop cancels it
+        expect(c.stopSolve()).toBe(false);         // nothing left in flight
+        rt.tick(new Set());
+        expect(rt.playback.state).toBe('failed');
+        expect(rt.playback.reason).toMatch(new RegExp(`^${SOLVE_STOPPED_BY_PLAYER}`));
+        expect(failed.map((f) => f.reason)).toEqual([expect.stringContaining(SOLVE_STOPPED_BY_PLAYER)]);
     });
 });
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { HAZARDS_PACK_ID } from '../mazeRoom/mazeHazardsGen.js';
 
 import {
     SHIPPED_PRESETS, VALID_MODES, PRESET_GROUPS, PRESET_GROUP_ORDER, LS_PRESETS_KEY,
@@ -111,13 +112,25 @@ describe('SHIPPED_PRESETS', () => {
         const p = getPresetById('shipped:maze-hazards-loop-demo');
         expect(p.state.mode).toBe('sphereGrowth');
         expect(p.state.substrateQuotas).toEqual({ maze: 99 });
+        // ⛓ CONTENT SETS HAZ-2: the world names the hazards pack under "what exists" and still asks for 3 (⚖ Robert
+        //   2026-12-06, "Reword to 'up to 3'"); the old switch is gone (⚖ 2026-12-05 Q2).
         expect(p.state.params).toMatchObject({
-            enableHazards: true, hazardCount: 3, enableLoopMode: true, regionXpEffect: 'cost',
+            exists: [HAZARDS_PACK_ID], hazardCount: 3, enableLoopMode: true, regionXpEffect: 'cost',
         });
+        expect(p.state.params).not.toHaveProperty('enableHazards');
+        expect(p.description).toContain('up to 3 hazards per region');
+        expect(p.description).toContain('some rooms get fewer');
+    });
+
+    it('⛓ HAZ-2 — no shipped definition carries the old hazard switch or the wall-overlap option', () => {
+        for (const p of SHIPPED_PRESETS) {
+            expect(p.state.params ?? {}, p.id).not.toHaveProperty('enableHazards');
+            expect(p.state.params ?? {}, p.id).not.toHaveProperty('hazardWallOverlapAllowed');
+        }
     });
 
     it('hazards ride only a maze-only preset (⚖ user 2026-09-16, Q5: "hazards are only relevant to the maze substrate")', () => {
-        for (const p of SHIPPED_PRESETS.filter((q) => q.state.params?.enableHazards)) {
+        for (const p of SHIPPED_PRESETS.filter((q) => q.state.params?.exists?.includes(HAZARDS_PACK_ID))) {
             const named = Object.keys({ ...p.state.substrateQuotas, ...p.state.substrateMix });
             expect(named, `${p.id} turns hazards on`).toEqual(['maze']);
         }

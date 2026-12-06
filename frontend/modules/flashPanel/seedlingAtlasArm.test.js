@@ -144,7 +144,8 @@ describe('the sixth fact — `atlas`, decided by (iii)\'s own count', () => {
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313 -> 314, the same chest delta (+1) on main's count.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 314 -> 313 — L61 +2 (r5c10, r6c12), L71 +1
         //   (r6c16), L75 -4 (its in-arc r8c4 / r8c6 / r10c4 / r10c6 dissolve).
-        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(313);
+        // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
+        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(312);
         expect(atlasRoomRegions(rulesOf('seedling'))).toHaveLength(0);
         expect(atlasRoomRegions(rulesOf('seedling_generated_room'))).toHaveLength(0);
     });

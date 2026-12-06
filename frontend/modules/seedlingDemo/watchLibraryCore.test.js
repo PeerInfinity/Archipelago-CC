@@ -24,6 +24,7 @@ import {
     createLeaveGuard, createPersistOnce, leaveWarningHandler, PERSIST_LINES, handedLineageVerdict, handedLineageLineOf,
 } from './watchLibraryCore.js';
 import { createLibraryEngine } from './watchLibraryEngine.js';
+import { statusLineAtTake } from './watchSaveLine.js';
 import { librarySaveOf, membersContextOf } from './watchLibraryMembers.js';
 
 const SOURCE = Object.freeze({ page: LIBRARY_PAGE, tab_id: 'tab-a' });
@@ -245,6 +246,19 @@ describe('F3: the handed lineage is checked in this library, then continued', ()
         expect(close).toMatchObject({ status: 'saved', reminted: true, seq: 1, parent: null });
         expect(close.lineage_id).not.toBe(v1.lineage_id);
         expect(statusLineOf(close)).toBe('Saved: version 1 of a set — saved as a new set: the old one was cleared');
+    });
+
+    // ⚖ Robert 2026-12-04 "Every new set" (`watchSaveLine.js`): a load clears the old save line; the next save writes it
+    it('the save after a cleared start (a new set loaded) writes the line as always', async () => {
+        const library = createDocumentLibrary({ backend: createMemoryBackend() });
+        const lab = createSaveQueue({ library, membersOf: fakeMembers(), source: SOURCE });
+        const v1 = await lab.save({ record: { n: 1 }, kind: 'version', savedBecause: 'report' });
+        expect(statusLineOf(v1)).toBe('Saved: version 1 of a set');
+        expect(statusLineAtTake({ fromHost: false })).toBe('');
+        await lab.start({ lineageId: null, parent: null });
+        const next = await lab.save({ record: { n: 2 }, kind: 'version', savedBecause: 'room-close' });
+        expect(statusLineOf(next)).toBe('Saved: version 1 of a set');
+        expect(next.lineage_id).not.toBe(v1.lineage_id);
     });
 });
 

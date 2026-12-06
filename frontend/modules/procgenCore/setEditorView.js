@@ -69,7 +69,7 @@ import {
     DRAG_THRESHOLD_PX, centreOnRect, engagedView, fitFrame, homeView, panScreen, rectToScreen, resizeView, toScreen,
     toWorld, transformOf, zoomAt, zoomAtCentre,
 } from './setMapCamera.js';
-import { stringifyRulesJson } from '../shared/rulesJsonBuilder.js';
+import { stringifyLabRulesJson } from './labRulesText.js';
 import {
     BUNDLE_KINDS, DEFAULT_RULES_JSON_INDENT, writeBundle,
 } from '../presets/documentBundle.js';
@@ -2114,9 +2114,10 @@ export function mountSetEditor({
     });
 
     /**
-     * ⛓⛓ `rules.json` — through `stringifyRulesJson`, the MARKING TOOL's own
-     * writer, so the bytes this page hands a person are the bytes
-     * `region-atlas-compile` would have written for that atlas.
+     * ⛓⛓ `rules.json` — through `stringifyLabRulesJson` (`./labRulesText.js`): the MARKING TOOL's own writer,
+     * `stringifyRulesJson`, so the bytes this page hands a person are the bytes `region-atlas-compile` would have
+     * written for that atlas — except inside the documents a lab world carries (`region_atlas[p]`'s level set and
+     * atlas), whose primitive arrays and tile layers go on one line (⚖ Robert 2026-12-03; same data).
      *
      * ⛔ AND IT IS DISABLED WITH ITS REASON PRINTED while the graph does not
      * close or the set is invalid — "refuse before export" (§16.4). ⚠ The set
@@ -2138,7 +2139,7 @@ export function mountSetEditor({
          * them: the document AND the exact text, so a row can ask node whether
          * they are the same bytes `region-atlas-compile` would have written.
          */
-        const text = stringifyRulesJson(rep.rules, { indent: indentNow() });
+        const text = stringifyLabRulesJson(rep.rules, { indent: indentNow() });
         download('rules.json', text, 'application/json');
         globalThis.__editorSetRulesOut = rep.rules;
         globalThis.__editorSetRulesBytes = text;

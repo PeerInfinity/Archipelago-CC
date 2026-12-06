@@ -190,13 +190,15 @@ Content packs PL-1 added three pack layers for the shared task shape, which the 
 
 | Layer | Holds | Reader |
 |---|---|---|
-| `structure` | what EXISTS: entries of kind `task`, `stat`, `resource`, `boon`, `place` and `terrain`, as ids and links only (no number, no name, no native id) | `createStructure(stack)` |
+| `structure` | what EXISTS: entries of kind `task`, `stat`, `resource`, `boon`, `place`, `terrain` and `hazard`, as ids and links only (no number, no name, no native id) | `createStructure(stack)` |
 | `numbers` | magnitudes, keyed by structure id and value path, one set per game (the `sets` key is a substrate id, its `exists` the pack it prices). Under Z7 these are DEFAULTS | `createNumbers(stack)` |
 | `bindings` | per game, keyed by structure id: what only that game needs (JtA's slot numbers, omsi's multipart segments, a native effect) | `createBindings(stack)` |
 
 A structure key is `<pack>:<kind>/<slug>`, and its namespace must be its pack's id, so packs added together cannot collide. A task has a `place` (optional), a `time` (the clock resource), `requires` (a list of SETS: any one set, all of its members, each `{stat}` or `{resource, consume?}`), `results` (each one of `{stat}`, `{resource, sign}`, `{boon}`, `{opens}`, with `when`: `each`, `last` or `every_nth`), a `limit` (`true`, or `{grows_with: <stat>}`), `after` (sets of task ids) and free `tags`. A stat may have an `owner` and `max: true`; a stat, resource or boon may say which task part it `modifies` (`time`, `limit`, `results.<id>`, `requires.<id>`; `entry: "*"` for every task that has the part; `lasts`: `loop` or `always`). Every id an entry names must be an entry of the stack, of the right kind. A malformed entry is refused by name: the pack, the key and the field.
 
 A `terrain` entry (content sets PASS-1) declares a maze tile kind's passability: `pass`, one of `TERRAIN_PASSES` (`walkable`, `blocked`, `needs`, `one-way`; a closed list that grows one value per slice). With `pass: "needs"` it carries `needs`, the bare id of a mechanic concept (content sets PASS-2), and only then. With `pass: "one-way"` it carries `dirs`, the move directions that may enter (content sets PASS-3), and only then. The tile kind's concept, of kind `terrain`, presents it, and `packStructure.terrainPassOf` reads it (`walkable` when the concept presents none). The maze bakes and lowers it at placement (maze.md, *Declared passability*).
+
+A `hazard` entry (content sets HAZ-1) declares a moving hazard: `shape`, one of `HAZARD_SHAPES` (`linear`, back and forth along a path, or `loop`, round a closed loop), and `lengths`, the cell counts the generator may give it, each one that shape takes (`HAZARD_LENGTHS`: `hazardPathGen`'s own lists). Its cycle follows from shape and length, so it has no field. It is its own kind, not a terrain pass: a terrain is static and `step` reads it, while a hazard moves and `step` never reads it. With `generate: true` the maze generator places it in a world that names its pack under `exists` (`packStructure.generatedHazardShapes`; maze.md, *Content modules*). Its concept, of kind `hazard`, presents it.
 
 A boon may list `results` too (content packs PL-2, an addition to the Z write-up): what holding it gives, each `{stat}` or `{resource, sign}`, with no `when`. Its amounts are numbers, like a task's.
 
@@ -322,6 +324,47 @@ guardian: { tier: 'mechanic', placements: { /* … */ },
 `blocksImplementedBy(entry, concepts)` lists `[{concept, block, family}]` in the entry's declared order, as `conceptsRealisedBy` does for concepts. No chart statement reads it yet. The maze's and the text adventure's realisations implement no block: a skin shows a concept and does not behave as it.
 
 Seedling's entities carry these blocks as labels in `seedlingDemo/entityBlocks.js`, which also says which blocks the Seedling solver models (see [The Seedling Solver's Surface § Which blocks the solver models](./seedling-solver-surface.md#which-blocks-the-solver-models)). `certifiableBlocks(realisation.blocks)` splits a realisation's blocks into the ones the solver models and the ones it does not, so whether a realisation can be certified is a lookup.
+
+## Features and edit halves
+
+The concepts above are what a PLANNER can ask for. The FEATURE concepts are the second family: the mechanisms a level is built from. Examples are a teleporter, an entry gate, a lava pull, an arrow trap, a rope or a latching button. They serve the EDITOR, not the planner. The design is the maze ⇄ Seedling features plan, ruled by the user on 2026-12-05 (R1 "Cross-substrate concepts", R4 "Maze edit half + labels").
+
+Each feature has three halves, in three places:
+
+| Half | Where | What it says |
+|---|---|---|
+| Neutral | `procgenCore/featureConcepts.js` `FEATURE_CONCEPTS` | The kind, a name and a `why`, in no game's words. |
+| The maze's **edit half** | `featureRealisations` on the maze's registry entry (`mazeRoom/mazeFeatureEditHalf.js`) | The payload records the feature lives in (`fields`, with a `match` where a library holds several features' records), the engine primitive it configures (`primitive`: a tile-library key, engine exports, and for moving hazards the play-time `hazardRuntime`), its link-wire role (`presser`, `responder`, or `both` for ropes and poles), whether it claims cells, and the editor slots (`tool`, `ops`, `draw`, `format`). |
+| Seedling's **labels** | `seedlingDemo/featureLabels.js` | Which entity classes (`levelWorld.ENTITY_CLASSES` tags) the game uses for it. These are labels only: no behaviour and no conversion. |
+
+The editor slots start empty. Each empty slot names the slice that fills it in `pending`: F1 the room format, F2 drawing, F3–F6 the tools and ops by feature group, F7 hand rules. Until a slice reads a slot from here, the lab palette, capture, link wires, validator and renderer keep their own code.
+
+The rules of the family:
+
+- **Kinds.** Kinds are referenced, never copied. `obstacle` and `hazard` come from `CONCEPT_KINDS`, and a row of such a kind also passes `assertConcept`. Two kinds are new: `passage` and `mechanism`.
+- **One accessor.** `allConcepts()` is `{...CONCEPTS, ...FEATURE_CONCEPTS}`. It refuses an id that both tables hold; for example, the coloured key door stays `CONCEPTS.door`.
+- **No planner reach.** `conceptSelection`, `presetRun`, the pipeline's item picker and the capability chart read `CONCEPTS` and `conceptRealisations` only. `featureConcepts.test.js` walks their import closures.
+- **Outside the engine closure.** `concepts.js` is in the Seedling derived-rule table's engine closure, so the feature table is a separate module that never writes to `CONCEPTS`. No closure file imports a feature module.
+- **The contract.** `editHalf.assertEditHalf(halves, {concepts, engine, derivationKeys})` checks the edit halves. It refuses by name, with an `EditHalfContractError`:
+  - an unknown concept;
+  - a malformed field claim;
+  - two features claiming one record key unconditionally;
+  - an engine or runtime name that does not resolve in the INJECTED engine;
+  - an empty slot with no owner;
+  - a derivation row that the status table does not hold.
+- **The census pin.** The maze's declared record keys, together with `MAZE_BASE_PAYLOAD_FIELDS`, EQUAL the keys that the committed Seedling-derived maze rooms carry, in both directions. The keys are measured from the presets at test time.
+
+### Derivation status
+
+`mazeRoom/mazeDerivationStatus.js` answers whether the maze can derive a feature's access rule in a given kind of room. It is DATA for the lab's rules export and the hand-rule slice. It is never a rule, and nothing reads it at play time.
+
+The answer depends on which branch the rule extractor takes. A room with blocks, buttons or item actions takes the engine-priced branch. `derivationContext(payload)` asks the engine which branch a room takes.
+
+- `derivationStatus(featureId, {priced, counted?, gated?})` returns `{verdict, why, census}`.
+- The verdicts are `derives`, `stricter`, `refuse`, `not_applicable` and `not_derivable`.
+- `mazeFeaturesOf(payload)` and `mazeFeaturesOfRecord(container, record)` read the edit half to say which features a room or a record carries.
+
+Every verdict is pinned to the engine by a hand-made room. In each room, the extractor's rules are compared with exhaustive `step` reachability, the method of the tile derivability census (2026-12-05). The law is **never looser than the label**: a room is held to the worst label among the features it carries.
 
 ## Related documentation
 

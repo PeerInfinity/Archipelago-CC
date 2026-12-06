@@ -31,6 +31,11 @@
  *      says "saved as a new set: the old one was cleared".
  *   7  HIDE (js-22 L4): an edit, the page hidden inside the debounce window, a reload → "Recent sets" has a draft
  *      with that edit. (Measured and NOT pinned, by ruling: closing the tab inside the window loses that draft.)
+ *   8  THE SAVE LINE ON A NEW SET (⚖ Robert 2026-12-03 Q2, 2026-12-04 "Every new set"; HOSTED, run before part 2's app
+ *      page closes): after a save, each load that starts a new set — the LOAD box, LOAD a FILE, the VANILLA button,
+ *      Recent sets ▸ Open, a hand-over naming no lab set and its `?room=` re-mount — CLEARS "Saved: version N of …"
+ *      to '', and the next save writes it again. NOT cleared: an arm switch with no load (the line stays), and a
+ *      hand-over naming a held version (its "Edits here save as the next version of …" line shows).
  *
  * Prereqs: none (it serves the repo root itself unless --host= is given).
  * Run: node scripts/procgen/check-seedling-lab-library.mjs [--host=http://localhost:8000]
@@ -67,7 +72,7 @@ async function main() {
     const dbOf = (part) => `${DEFAULT_LIBRARY_DB_NAME}-test-lab-${RUN}-${part}`;
     const DBS = Object.freeze({
         hosted: dbOf('hosted'), wontPlay: dbOf('wontplay'), full: dbOf('full'), fork: dbOf('fork'),
-        cleared: dbOf('cleared'), hide: dbOf('hide'),
+        cleared: dbOf('cleared'), hide: dbOf('hide'), saveLine: dbOf('saveline'),
     });
 
     let failed = 0;
@@ -305,6 +310,92 @@ async function main() {
             '2 — …byte-equal: the page\'s own SET download of the opened set IS the stored v6', `${reDownloaded.set_id} · ${stored.status}`);
         check(v7.seq === 7 && v7.lineage_id === v6.lineage_id && v7.parent === v6.entry_id && v7.savedBecause === 'download',
             '2 — the next save point continues THAT lineage: v7, parent v6', json([v7.seq, v7.parent]));
+
+        /* ══ 8 — the save line on a new set (hosted; a fresh app page, its own database) ══ */
+        {
+            seed = await bootApp();
+            await raise(seed);
+            frame = await navigateTo(seed, DBS.saveLine);
+            const SAVED = /^Saved: version \d+ of /;
+            const line = () => statusOf(frameOf());
+            const frameOf = () => app.frames().find((f) => f.url().includes('watch.html'));
+            // ⛓ waits for '' but never throws: a load that does NOT clear is a FAIL row below, not a STUCK
+            const cleared = () => until(frameOf(), () => document.getElementById('editLibraryStatus')?.textContent === '',
+                null, 'the save line to clear', 15000).catch(() => null);
+            const saveThen = async (what) => {
+                const s = await press(frameOf(), 'editSetReport');
+                const after = await line();
+                check(after === `Saved: version ${s.seq} of ${s.label}`, `8 — …and the next save after ${what} writes the line again`, after);
+                return s;
+            };
+            await loadVanilla(frame);
+            const base0 = await press(frame, 'editDownloadSet');
+            const setDoc = await frame.evaluate(() => window.__editorSetOut);
+            check(SAVED.test(await line()), '8 — a save shows "Saved: version N of …" (the line every load below must clear)', await line());
+
+            await frame.evaluate((j) => { document.getElementById('editLoad').value = j; document.getElementById('editLoadGo').click(); }, JSON.stringify(setDoc));
+            await cleared();
+            check(await line() === '', '8 — the LOAD box (a level set) clears the old save line', await line());
+            await saveThen('the LOAD box');
+
+            await frame.setInputFiles('#editLoadFile', { name: 'saveline.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(setDoc)) });
+            await cleared();
+            check(await line() === '', '8 — LOAD a FILE (a .json set) clears it', await line());
+            await saveThen('LOAD a FILE');
+
+            await frame.evaluate(() => document.getElementById('editLoadVanilla').click());
+            await cleared();
+            check(await line() === '', '8 — the VANILLA button clears it', await line());
+            await saveThen('the VANILLA button');
+
+            await frame.evaluate(() => document.getElementById('editLoadRecent').click());
+            await until(frame, () => Array.isArray(window.__labLibrary?.recent), null, 'Recent sets to list');
+            await frame.evaluate((e) => document.querySelector(`#editRecentList button[data-entry="${e}"]`).click(), base0.entry_id);
+            await until(frame, () => window.__labLibrary?.opened, null, 'Open');
+            await cleared();
+            check(await line() === '', '8 — Recent sets ▸ Open clears it', await line());
+            const cont = await saveThen('Recent sets ▸ Open');
+            check(cont.lineage_id === base0.lineage_id && cont.parent === base0.entry_id,
+                '8 — …and that save still continues the opened lineage (Open is unchanged)', json([cont.lineage_id, cont.parent]));
+
+            const held = await line();
+            await app.evaluate(([id]) => window.eventBus.publish('procgenLab:navigate',
+                { substrate: 'seedling', iframeId: id, search: 'source=generate&seed=3&biome=post-sword&count=2' }, 'procgenLabPanel'), [seed]);
+            await until(frameOf(), () => window.location.search.includes('source=generate') && window.__editorGenerate !== undefined, null, 'the GENERATE arm');
+            const inGenerate = await line();
+            frame = await navigateTo(seed, DBS.saveLine);
+            const back = await line();
+            check(SAVED.test(held) && inGenerate === held && back === held,
+                '8 — NOT cleared: an arm switch with no load (to GENERATE and back) leaves the save line', json([held, inGenerate, back]));
+
+            const handOver = async (set, library) => {
+                await frameOf().evaluate(() => { delete window.__editorArm; });
+                await app.evaluate(([id, p, lib]) => window.eventBus.publish('procgenLab:load',
+                    { substrate: 'seedling', iframeId: id, payload: p, ...(lib ? { library: lib } : {}) }, 'procgenLabPanel'), [seed, set, library]);
+                await until(frameOf(), () => window.__editorEdit?.status !== 'loading' && window.__editorEdit?.set
+                    && !window.location.search.includes('generate') && window.__editorArm, null, 'the hand-over to be held');
+                await frameOf().waitForTimeout(500);
+            };
+            await handOver(setDoc, null);
+            check(await line() === '', '8 — a hand-over naming NO lab set clears it', await line());
+            await saveThen('a no-version hand-over');
+            await frameOf().evaluate(() => { delete window.__editorArm; });
+            await app.evaluate(([id, d]) => window.eventBus.publish('procgenLab:navigate',
+                { substrate: 'seedling', iframeId: id, search: `source=edit&level=4&libraryDb=${d}&room=0` }, 'procgenLabPanel'), [seed, DBS.saveLine]);
+            await until(frameOf(), () => window.location.search.includes('room=0') && window.__editorEdit?.status !== 'loading' && window.__editorArm, null, 'the ?room=0 re-mount');
+            check(await line() === '', '8 — …and its ?room= re-mount (which re-takes the handed set as a new session) clears it', await line());
+            await press(frameOf(), 'editRoomClose');
+
+            const named = await press(frameOf(), 'editDownloadSet');
+            const handed = await frameOf().evaluate(() => window.__editorSetOut);
+            await handOver(handed, { lineageId: named.lineage_id, parent: named.entry_id });
+            const lineage = await line();
+            check(lineage === `Edits here save as the next version of "${named.label}" (after version ${named.seq}, the version the game is playing).`,
+                '8 — NOT cleared: a hand-over naming a held version shows its lineage line', lineage);
+            const after = await press(frameOf(), 'editSetReport');
+            check(after.lineage_id === named.lineage_id && after.seq === named.seq + 1 && await line() === `Saved: version ${after.seq} of ${after.label}`,
+                '8 — …and the next save continues that version and writes the line', json([after.seq, after.lineage_id === named.lineage_id, await line()]));
+        }
         await app.close();
 
         /* ══ 3 — WON'T PLAY ══ */

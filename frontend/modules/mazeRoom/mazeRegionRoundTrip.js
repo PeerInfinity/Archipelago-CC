@@ -125,13 +125,16 @@ const obstacleLibOf = (payload) => (payload?.obstacleLib
  * `carried_rules: null` contract all come from the ONE writer of a payload
  * from a world, and a second assembly would drift the day capture's does.
  */
-function open({ regionId, payload }) {
+function open({ regionId, payload }, { captureDeps = CAPTURE_DEPS } = {}) {
     // ⛓ CONTENT SETS TILE-3 — with its placed tile kinds, so the room the lab opens shows (and can edit) them.
     const world = deserializeMazeWorldWithKinds(payload);
+    // ⛓ lab-maze-refused-rooms-fix (⚖ js-32 2026-12-04) — `captureDeps` is the CALLER's: the Maze Room panel's door
+    //   passes the lab's (`mazeLabCapture.LAB_CAPTURE_DEPS`); the hub passes nothing and keeps today's triple, so the
+    //   APWorld editor still refuses a room the engine refuses, with the engine's sentence.
     const entry = captureTileGridLibraryEntry(
         { region_id: regionId, playable_payload: world },
         { entry_id: regionId, name: regionId },
-        CAPTURE_DEPS,
+        captureDeps,
     );
     const library = stampLibraryIdentity({
         schema_version: 1,
@@ -167,7 +170,7 @@ function open({ regionId, payload }) {
  * this document's wiring is the rules.json's exits, which this door may not
  * move (only `access_rule` travels).
  */
-function save(saved, { regionId, payload }) {
+function savePayload(saved, { regionId, payload }) {
     const edited = saved?.library?.entries?.[0]?.payload;
     if (!edited || typeof edited !== 'object' || Array.isArray(edited)) {
         throw new Error('mazeRegionRoundTrip: the maze lab\'s save carried no room payload '
@@ -183,6 +186,18 @@ function save(saved, { regionId, payload }) {
     //   checked by name here (`mazeTileKinds.withTileKinds`: on its cell, a rule obstacle, the concept's rule) before
     //   anything is derived from the payload. The kinds themselves change nothing the extractor reads.
     const world = deserializeMazeWorldWithKinds(next);
+    return { payload: next, world };
+}
+
+/**
+ * ⛓⛓ **THE SAVE** = `savePayload` + the derivation, unchanged (lab-maze-refused-rooms-fix split the payload half out,
+ * ⚖ js-32 2026-12-04: same bytes for every caller). The Maze Room panel's door calls `savePayload` alone ONLY for a room
+ * whose access the block-world search cannot count (`mazeLabCapture.countedRequirements`): the door drops `exits` /
+ * `locations` anyway, and the payload half derives nothing, so nothing stale can ride along.
+ */
+function save(saved, ctx) {
+    const { regionId } = ctx;
+    const { payload: next, world } = savePayload(saved, ctx);
     const extracted = extractPathsAndObstacles(world, { regionId });
     const compiled = compileRegion(extracted, { obstacleLib: obstacleLibOf(next) });
     /**
@@ -316,6 +331,6 @@ function restampItems(edited, original, itemsByTile) {
 }
 
 /** ⛓ The declaration the registry entry carries. ⛔ DATA, like `roomEditor`. */
-export const mazeRegionRoundTrip = Object.freeze({ open, save });
+export const mazeRegionRoundTrip = Object.freeze({ open, save, savePayload });
 
 export default mazeRegionRoundTrip;

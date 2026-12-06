@@ -574,6 +574,19 @@ export function recordedWorldSettingsOf(meta) {
 }
 
 /**
+ * ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06, "Yes, keep them") — **A REBUILT ROOM'S "WHAT EXISTS"**: the
+ * regionParams' own `exists` when they carry the key, else the list the DOCUMENT records for player `p`
+ * (`procgen_metadata[p].exists`; `[]` when none). The APWorld editor's regenerate reads it, so a room rebuilt in a
+ * world that names packs (furniture, ledges, hazards) keeps them.
+ */
+export function existsForRebuild(regionParams, doc, player) {
+    if (regionParams && RECORDED_EXISTS_KEY in regionParams) {
+        return [...assertPackListParam(RECORDED_EXISTS_KEY, regionParams[RECORDED_EXISTS_KEY])];
+    }
+    return documentWorldSettingsOf(doc, player)[RECORDED_EXISTS_KEY];
+}
+
+/**
  * The settings a document records for player `p` (`procgen_metadata[p].exists` / `.numbers` / `.numbersMode`,
  * ⚠ a PER-PLAYER map), validated: `{ exists: [...], numbers: [...], numbersMode }`, the lists `[]` and the mode
  * null when the document records none.

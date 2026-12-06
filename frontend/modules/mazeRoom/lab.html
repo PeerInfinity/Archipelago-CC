@@ -130,8 +130,8 @@
   ?biome=    the PALETTE — `maze-v1` today. ⚠ The same KEY watch.html uses for
              its boot inventory, because one grammar across two pages is worth
              more than a second word for "which set of templates". ⛔ The maze's
-             own biome vocabulary (the wall backends) arrives as `?skeleton=` in
-             slice 5, NOT here.
+             own biome vocabulary (the wall backends) is `?skeleton=` (slice 5)
+             and `?wallmaze=` (below), NOT here.
   ?count=N   obstacle target   ?tries=N per step   ?k=N saturation
   ?anchortries=N  how many of the model's LEGAL anchors one candidate may be
              SOLVED at before it is given up on. ⚠ Not `?anchors=`.
@@ -217,7 +217,17 @@
              against a later palette with many items, and
              `?expansions=1` is how BUDGET_EXHAUSTED is reached on purpose.
 
-  ⛔ THERE IS NO `?skeleton=` YET. Slice 5 lands it in BOTH pages together.
+  ?skeleton=<kind>[;k=v]  the room the LADDER starts from — the wall biomes as
+             `carveSkeleton` carves them (goal from the room stream, no gate, no
+             budgets). Landed in slice 5, on BOTH pages.
+  ?wallmaze=<biome>[;maxIterations=N][;stallLimit=N]  (maze panel redesign S2)
+             THE PANEL'S WALL GENERATOR: `mazeRoomEngine.generateMaze` with the
+             panel's arguments (+ `?seed= ?width= ?height=`), byte for byte the
+             room its Generate press builds — gate, key, corner entrance/exit.
+             Opens in EDIT (implied when `?source=` is absent), UNCERTIFIED until
+             SOLVE. ⛔ No `?gen=`: no ladder built it, so the URL IS its
+             reproduction; it REFUSES beside `?gen=`/`?preset=`, and an unknown
+             biome or knob refuses by name, listing the table.
 
   ── SAVE / LOAD ─────────────────────────────────────────────────────────
 
@@ -499,6 +509,17 @@
         <!-- ⛓⛓ ITS PARAMETERS (slice 7) — mounted from the catalogue's schema,
              re-mounted at their defaults on a kind change, read at the press. -->
         <span id="labSkeletonParams"></span>
+      </div>
+      <!-- ⛓⛓ S2 — THE WALL MAZE: the maze panel's Generator, hosted here. It uses
+           the seed / w / h above, and its biome + knobs below (mounted from
+           `mazeLab.WALL_MAZE_KNOBS` and the biome table; an empty box is the
+           generator's own default). The room opens in EDIT, UNCERTIFIED until
+           SOLVE. ⛔ It is NOT the skeleton: that one is the ladder's room. -->
+      <div class="line">
+        <label for="labWallBiome">wall maze biome</label>
+        <select id="labWallBiome"></select>
+        <span id="labWallKnobs"></span>
+        <button id="labWallMaze">WALL MAZE — the panel's generator</button>
       </div>
       <!-- ⛓⛓⛓ THE AREA GRAPH (PROCGEN ELEMENTS arc 1). `keys` is the HEAD of
            the one area spec; `requires` is the RULE-DIRECTED directive, whose

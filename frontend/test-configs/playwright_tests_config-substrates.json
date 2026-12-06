@@ -178,6 +178,11 @@
             "category": "textAdventureSubstrateWrapper"
         },
         {
+            "id": "tasw-resync-prints-arrival-once",
+            "enabled": true,
+            "category": "textAdventureSubstrateWrapper"
+        },
+        {
             "id": "tasw-exit-label-by-place",
             "enabled": true,
             "category": "textAdventureSubstrateWrapper"
@@ -719,6 +724,12 @@
             "_comment": "Content sets TIDY-1: the committed meta_trial world on the APWorld Editor's Map tab: the maze cell painter loads the recorded stack (browser io, no seam) and draws the concept item, the things and the floor from \"meta#<key>\" sheets; the water gate resolves no art; procgen_maze seed 1 (default stack) loads to no art and its map canvas draws no image. Rides `fast` like the R2b and R4 rows."
         },
         {
+            "id": "maze-room-bot-link-reopens-closed-bot",
+            "enabled": true,
+            "category": "Maze Room panel",
+            "_comment": "maze-panel-bot-link-reopen: closes the Playback Bot tab, clicks the Maze Room's \"Whole world: Playback Bot ▸\" link, and finds the bot enabled with its tab open and focused; restores the fold, the bot tab and the Maze Room. No batch claims this category, so it rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
@@ -921,6 +932,12 @@
             "enabled": true,
             "category": "Seedling JS solver",
             "_comment": "SOLVER LIMIT OFF (the user 2026-11-10: a manual stop button). Runtime js + the solver mode ON on seedling_atlas, both limits at their defaults: level 12's door, the solve held in flight by the ROW (a wrapped page worker that starts and never answers). The Flash panel's Solver-section Stop is disabled, then enabled while the solve runs; pressed, it terminates the worker and the goal FAILS BY NAME (\"the solve was stopped by the player …\"); the game steps again and Stop greys out; the next walk solves in a FRESH worker and is done."
+        },
+        {
+            "id": "seedling-js-runtime-held-solve-readout",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "SHOW THE HOLD (Robert 2026-12-04: show the hold). Runtime js + the solver mode ON on seedling_atlas, both limits at their defaults; the ROW holds the solve in flight (a wrapped page worker that starts and never answers) and the Playback Bot walks the Starting House chest. The bot's status reads 'solving… m:ss · limit 5:00 · budget N work units' with a Stop beside it; the elapsed time advances 2 s on the page's clock and the hold is logged once; the bot's Stop (the controller's stopSolve, the panel's Stop) terminates the worker, the goal FAILS BY NAME and Stop goes."
         },
         {
             "id": "seedling-js-runtime-solver-limits-off",
@@ -1143,6 +1160,24 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "document library B4 (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7'). The hosted maze lab, reloaded on the row's own database (asserted absent), saves v1 (the demo pack ringed, REPORT) and v2 (one wall of room 0 opened, room CLOSE) in one lineage; the Lab sets list shows both; Load v2 then Load v1: the rules and the maze player's room 0 are v1's, both stamped atlases are cached (different ids, same regions), and the Region Map names v1's atlas with v2's cells and extents. Frame put back; Region Map closed if opened; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-loaded-room-lab-door",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze panel redesign S4 (lab-maze-loaded-room-door). procgen_maze AP_1 loaded, the maze panel in its first room; openLoadedRoomInLab(panel) hands that room to the hosted maze lab (reloaded on the row's own library database, asserted absent), one wall painted, room CLOSE; the panel's world (the same object) has exactly that tile changed, the player unmoved, the Verifier re-run; the lab filed the close in the row's database (⚖ Robert 2026-12-04 (A), 'like every lab door'; a lone room is filed as a won't-play draft under '<region> (from the Maze Room panel)'). Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-loaded-room-lab-door-counted-room",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-refused-rooms-fix (⚖ Robert 2026-12-04; ⚖ lab-14 2026-12-05 refuse-by-name). seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a Has('Progressive Shield', 2) gate + a fire rock's struck_from; its exits have no boundary side, like every Seedling-derived room). openLoadedRoomInLab(panel) REFUSES it by name with the hosted lab's own validateRegionLibrary sentence (at base S4 answered ok and the lab never held the room: a silent refusal); the lab is handed nothing; the panel's tiles/obstacleLib/actionLib/player and the loaded rules are unchanged; its Verifier still refuses the count with the engine's sentence (parity). Frame reloaded on the row's own library database (asserted absent) and put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-set-gated-room-refused",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-export-refuse-gates (⚖ Robert 5c184d5c 'Refuse now', 5be4aa6b 'Won't-play draft', a96041c3 'Name room + feature'). The hosted maze lab, reloaded on the row's own database (asserted absent), holds the demo pack with one key door added to room 2, ringed; REPORT's compile row names the room and the door (at base rules.json was allowed with every door free), the rules.json door is disabled, and the REPORT's save is a won't-play draft whose note is the same sentence. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "seedling-js-runtime-lab-edit-play-it",
@@ -2782,7 +2817,13 @@
             "id": "an-mystery-noon-bell-record",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-REC-3 (⚖ Robert 2026-12-03 Q1 'Use noon-bell', Q2 keep every loop): the committed The Noon Bell preset, the first typed mystery world (mystery.present). The bot plays it to Victory through the real page; the record sent holds every loop in order, each act at its start (waits included, inside its window), the page's __loops.record() is that record, its tabs and its observations' first loops follow from it."
+            "_comment": "AN-REC-3 (⚖ Robert 2026-12-03 Q1 'Use noon-bell', Q2 keep every loop): the committed The Noon Bell preset, the first typed mystery world (mystery.present). The bot plays it to Victory through the real page; the record sent holds every loop in order, each act at its start (waits included, inside its window), the page's __loops.record() is that record, its tabs and its observations' first loops follow from it. AN-REC-4 (⚖ Robert 2026-12-04 'Noon-bell 18/18 test'): every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present. AN-REC-6: and each visit's and observation's first loop on the page is the one derived from the record and the case's data (fixtures/mysteryFirstLoops.js, the game's rule), exact, nulls included, after one stepped loop and at the end; a {solved} source within [ask loop .. questionSolved loop]."
+        },
+        {
+            "id": "an-mystery-closing-film-record",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "AN-REC-5 (⚖ Robert 2026-12-04 'A new world, at least the size of The Noon Bell, and told with a modern voice'; 2026-12-05 'I agree with this plan'): the committed The Closing Film preset, the second typed mystery world (mystery.present), played as an-mystery-noon-bell-record plays The Noon Bell (the same row function over its own preset). The record sent holds every loop in order, each act at its start, inside its window; the page's __loops.record() is that record; every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present. AN-REC-6: each first loop is the one derived from the record, as for The Noon Bell (o.empty: L4)."
         },
         {
             "id": "playback-bot-loop-mode-maze",
@@ -3013,10 +3054,40 @@
             "_comment": "CLICK ACTIONS CA-S4 (user 2026-11-20T16:29:00Z, 'Per-map option'): seedling_atlas on js. The Graph's flash.teleport seeds from the box at the registration, then the strip decides (teleports with the box unticked; set false, no teleport with the box ticked); the Map's starts OFF (no teleport, box ticked), turned on it teleports; a non-map originator's location check still follows the box, the maps' never do. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoint-resume",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoint-resume (S2 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on: record at the owl's nest arrival of a real walk (the bot: the chest, out of the house, down the stairs), a fresh game, then resumeSeedlingCheckpoint: AP region = game room, checked set, staging digest, first solve request identity and first bot target equal the recorded ones. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-checkpoint-resume-refusals",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoint-resume (S2). seedling_atlas on js: a resume with another mount key, and one with a Playback Bot walk in flight, are refused by name and change nothing. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-checkpoints-record-resume",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-panel (S3 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on, Record on: one Playback Bot walk (start -> owl's nest -> dungeon) records 2 arrivals (each after the glue's arrival boot, with its first solve request and first bot target); a fresh game shows the stored set and applies nothing; Resume #1 with a walk in flight stops+resets it, the same walk again: staging, first request and first target all match and a new #2 replaces the old; Resume #1 with then-press-Play: Play pressed once after ok, the walk goes on past #1. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-checkpoints-export-import",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear -> Import is deep-equal; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
+        },
+        {
             "id": "seedling-wasm-runtime-tools-restart-teleport",
             "enabled": true,
             "category": "Seedling wasm runtime",
             "_comment": "seedling-js-panel-restart. The JS row's Restart and teleport checks on the WASM runtime (WebGPU). Batch seedling-wasm."
+        },
+        {
+            "id": "seedling-wasm-runtime-checkpoints-js-only",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "seedling-checkpoints-panel (S3). seedling_generated_room on wasm, registered right after bot-names-refusal (registered last, it ran just before the lab door-set rows and made plays-held-rooms STUCK): the Checkpoints section is shown, reads 'JS runtime only' (buttons off, no recorder), and Resume is refused by that name. The wasm page is loaded but never started. Batch seedling-wasm."
         },
         {
             "id": "seedling-wasm-runtime-p4h-candidate-smoke",

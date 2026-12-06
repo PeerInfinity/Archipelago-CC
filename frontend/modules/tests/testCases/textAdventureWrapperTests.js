@@ -33,6 +33,8 @@ import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { exitLabel, processMessageTemplate, thingLines } from '../../textAdventureSubstrateWrapper/templating.js';
 import { presentedProse } from '../../textAdventureSubstrateWrapper/textAdventureRoom.js';
 import { defaultContentSetOf } from '../../procgenPipeline/worldContent.js';
+import appEventBus from '../../../app/core/eventBus.js';
+import { createMessage, MessageTypes } from '../../shared/communicationProtocol.js';
 
 const PROCGEN_RULES_PATH = './presets/procgen_maze/AP_1/AP_1_rules.json';
 
@@ -1957,6 +1959,128 @@ registerTest({
                + 'piece of information); examines the thing twice and asserts both times its lines are shown and '
                + 'content:thingExamined names it, no location is checked, and it stays listed.',
     testFunction: thingExamineInPlay,
+    category: 'textAdventureSubstrateWrapper',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ⛓⛓ TAARR-2 — **A RESYNC IS NOT A MOVE: THE ARRIVAL LINE PRINTS ONCE.**
+ *
+ * gameState and the iframe adapter publish `gameState:regionChanged` with
+ * `resync: true` to EVERY iframe whenever ANY iframe connects or announces
+ * ready. The bridge once applied each one as an arrival, so at boot (9
+ * iframes in the layout) the room's arrival line printed ~7–10 times
+ * (TAARR-1). Loads meta_trial and opens the panel, then asserts:
+ *   1. the panel shows exactly 1 arrival line for its START;
+ *   2. a same-region resync from the REAL producer (another iframe's
+ *      `iframe:appReady` → gameState, as cloudberry P4a's row does) leaves it at 1;
+ *   3. a resync naming a DIFFERENT room still applies (the panel catches up):
+ *      posted straight into this iframe in the adapter's own message shape,
+ *      because a host-bus publish would move every other region subscriber.
+ *      It is then put back with a resync to the START.
+ */
+async function resyncPrintsArrivalOnce(testController) {
+    const doc = await (await fetch(META_TRIAL_PRESET_PATH, { cache: 'no-store' })).json();
+    const slot = '1';
+    const sidecars = doc.preset_sidecars?.[slot] ?? {};
+    const start = doc.regions[slot].Menu.exits[0].connected_region;
+    const startProse = sidecars[start]?.playable_payload?.prose ?? null;
+    const other = Object.keys(sidecars).find((r) => r !== start) ?? null;
+    testController.reportCondition(`⛓ premise: ${META_TRIAL_PRESET_PATH}'s START ${start} is a text-adventure room with a `
+        + `place description, and another sidecar region (${other}) exists`,
+        sidecars[start]?.substrate === 'text_adventure' && !!startProse?.description && !!other);
+    if (!startProse?.description || !other) return testController.getOverallResult();
+
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton();
+    if (gs?.isLoopModeActive) gs.setLoopModeActive(false);
+    const rulesLoaded = testController.waitForEvent('stateManager:rulesLoaded', 10000);
+    testController.eventBus.publish('files:jsonLoaded', {
+        jsonData: doc, selectedPlayerId: slot, sourceName: 'tasw-resync-prints-arrival-once',
+    });
+    await rulesLoaded;
+    await testController.stateManager.pingWorker('after-rules-load', 3000);
+
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel' });
+    const iframeEl = () => document.querySelector('iframe.tasw-iframe');
+    const iframeDoc = () => iframeEl()?.contentDocument ?? null;
+    const messages = () => [...(iframeDoc()?.querySelectorAll('.tae-msg') ?? [])].map((m) => m.textContent);
+    const title = () => iframeDoc()?.querySelector('.tae-actions-title')?.textContent ?? null;
+    // the start's arrival as the panel shows it (HTML → text, in the iframe's own document)
+    const asText = (html) => { const d = iframeDoc().createElement('div'); d.innerHTML = html; return d.textContent; };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    /** Wait until the message log has not changed for `quietMs` (at most `maxMs`); returns the settled log. */
+    const settle = async (quietMs = 1500, maxMs = 8000) => {
+        const until = Date.now() + maxMs;
+        let last = JSON.stringify(messages());
+        let since = Date.now();
+        while (Date.now() < until) {
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(100);
+            const now = JSON.stringify(messages());
+            if (now !== last) { last = now; since = Date.now(); } else if (Date.now() - since >= quietMs) break;
+        }
+        return messages();
+    };
+
+    const shown = await testController.pollForCondition(
+        () => gs.getCurrentRegion() === start && title() === startProse.name && messages().length > 0,
+        `the panel shows ${start} ("${startProse.name}") with its arrival`, 15000, 200);
+    testController.reportCondition(`the panel shows ${start} ("${startProse.name}") with its arrival`, !!shown);
+    if (!shown) return testController.getOverallResult();
+    const arrival = asText(processMessageTemplate(startProse.description, { regionName: start }));
+    const arrivals = (log) => log.filter((m) => m === arrival).length;
+
+    // 1 — after the load settles: one arrival, and it is the start's.
+    const loaded = await settle();
+    testController.reportCondition(`after the load, the panel printed ${start}'s arrival exactly once `
+        + `(${arrivals(loaded)} of ${loaded.length} message(s))`, arrivals(loaded) === 1);
+    if (arrivals(loaded) !== 1) testController.log(`messages: ${JSON.stringify(loaded)}`, 'error');
+
+    // 2 — the real producer's same-region resync: another iframe announces ready.
+    const resyncs = [];
+    const onRegion = (d) => { if (d?.resync === true) resyncs.push(d.newRegion); };
+    testController.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+    try {
+        appEventBus.publish('iframe:appReady', { iframeId: 'tasw-resync-row-other-panel', timestamp: Date.now() }, 'iframeAdapter');
+        const resynced = await testController.pollForCondition(() => resyncs.includes(start),
+            `gameState answered with a resync regionChanged naming ${start}`, 3000, 50);
+        testController.reportCondition(`⛓ premise: another iframe's appReady made gameState publish a resync naming ${start}`, !!resynced);
+    } finally {
+        testController.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+    }
+    const afterSame = await settle();
+    testController.reportCondition(`a same-region resync leaves ${start}'s arrival printed once `
+        + `(${arrivals(afterSame)}; ${afterSame.length} message(s), was ${loaded.length})`,
+    arrivals(afterSame) === 1 && afterSame.length === loaded.length);
+    if (arrivals(afterSame) !== 1) testController.log(`messages: ${JSON.stringify(afterSame)}`, 'error');
+
+    // 3 — a resync naming a DIFFERENT room still applies; then back to the start.
+    const iframeId = new URL(iframeEl().src, location.href).searchParams.get('iframeId');
+    const postResync = (region) => iframeEl().contentWindow.postMessage(createMessage(MessageTypes.EVENT_BUS_MESSAGE, iframeId, {
+        eventName: 'gameState:regionChanged', eventData: { oldRegion: null, newRegion: region, resync: true },
+    }), location.origin);
+    postResync(other);
+    const moved = await testController.pollForCondition(() => title() !== null && title() !== startProse.name,
+        `a resync naming ${other} moved the panel there`, 5000, 100);
+    const afterOther = await settle(800, 4000);
+    testController.reportCondition(`a resync naming a DIFFERENT room (${other}) still applies: the panel shows "${title()}" `
+        + `and printed its arrival (${afterOther.length - afterSame.length} new message(s))`,
+    !!moved && afterOther.length === afterSame.length + 1);
+    postResync(start);
+    const back = await testController.pollForCondition(() => title() === startProse.name,
+        `a resync naming ${start} put the panel back`, 5000, 100);
+    testController.reportCondition(`a resync naming ${start} put the panel back on "${startProse.name}"`, !!back);
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'tasw-resync-prints-arrival-once',
+    name: 'Wrapper: a resync regionChanged to the room already shown does not print its arrival again; one to another room applies',
+    description: 'Loads the committed meta_trial preset and opens the panel (TAARR-2): exactly 1 arrival line; another '
+               + 'iframe\'s appReady (gameState\'s same-region resync) leaves it at 1; a resync naming a different room '
+               + 'still moves the panel there and prints that room\'s arrival.',
+    testFunction: resyncPrintsArrivalOnce,
     category: 'textAdventureSubstrateWrapper',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });

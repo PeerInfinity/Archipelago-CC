@@ -803,6 +803,15 @@ async function main() {
     }
 
     client.subscribeEventBus('gameState:regionChanged', (data) => {
+        // A `resync` is not a move: gameState and the iframe adapter publish one to EVERY iframe whenever ANY
+        // iframe connects or announces ready, naming where the player already is. Applied, each one printed the
+        // room's arrival line again (TAARR-1: ~7–10 copies at boot, one per iframe in the layout). One naming
+        // the room already shown changes nothing, so skip it; one naming a DIFFERENT room still applies (it is
+        // how this panel catches up with the host). Same rule as flashSubstrate/bridge.js and loops/loopState.js.
+        if (data?.resync === true && world && data.newRegion && engine.state?.currentRoomId === data.newRegion) {
+            lastSeenRegion = data.newRegion;
+            return;
+        }
         applyRegionChange(data?.newRegion, 'gameState:regionChanged');
     });
 

@@ -49,6 +49,7 @@
  */
 
 import { RESTART_WARP } from '../procgenCore/restartWarp.js';
+import { settleSeedlingPlayClock } from './seedlingPlayClock.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createFlashSubstrateEntry } from '../flashSubstrate/flashSubstrateLibrary.js';
 import { REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
@@ -827,6 +828,8 @@ export const substrateRegistryEntry = Object.freeze({
         executeVia: 'solver',
         playClock: true,
     }),
+    // ⛓ PLAY CLOCK TAIL — Loops reads the visit's last frames when the park ends (`seedlingPlayClock.js` header).
+    settlePlayClock: settleSeedlingPlayClock,
     // ⛓ RESTART WARP: the Menu panel's Restart re-takes the start hop and warps the game to seedlingStartSpawn
     //   (seedlingRegionGlue), so a world with this room declares exporter[p].return_to_menu (procgenCore/restartWarp.js).
     restartWarp: RESTART_WARP,

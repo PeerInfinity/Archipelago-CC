@@ -13,6 +13,8 @@ import {
 } from './mazeRoomEngine.js';
 import { createRng } from '../shared/rng.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
+import { HAZARDS_PACK_ID, HAZARD_PLAN_FIELD } from './mazeHazardsGen.js';
+import { HAZARDS_PACK_TOGGLE_CLASS, namesHazardsPack, setHazardsPackNamed } from './mazeProcgenParams.js';
 
 /**
  * The few DOM calls a pipeline-param hook makes, without jsdom (the tree has
@@ -37,34 +39,67 @@ function withFakeDocument(fn) {
 const descendants = (el) => (el.children ?? []).flatMap((c) => [c, ...descendants(c)]);
 
 describe('mazeRoomLibrary substrateRegistryEntry', () => {
-    it('renderProcgenParams renders the hazard toggle, and its three sub-fields only while hazards are on', () => {
+    it('⛓ HAZ-2 — renderProcgenParams: the hazards shortcut names the hazards pack under exists, and the two number fields show only while it does', () => {
         withFakeDocument(() => {
-            const params = { enableHazards: true, hazardCount: 2, hazardMaxConsecutiveFails: 10, hazardWallOverlapAllowed: false };
+            const params = { exists: ['furniture'], hazardCount: 2, hazardMaxConsecutiveFails: 10 };
             let saves = 0;
             const node = substrateRegistryEntry.renderProcgenParams({ params, onChange: () => { saves += 1; } });
-            const inputs = () => descendants(node).filter((el) => el.tagName === 'INPUT');
+            const box = () => descendants(node).find((el) => el.className === HAZARDS_PACK_TOGGLE_CLASS);
             const subFields = () => descendants(node).filter((el) => el.className === 'procgen-pipeline-hazard-fields');
-            expect(inputs()[0].checked).toBe(true);
-            expect(subFields()).toHaveLength(1);
-            expect(inputs().map((el) => el.type)).toEqual(['checkbox', 'number', 'number', 'checkbox']);
-            expect(inputs()[1].value).toBe('2');
-
-            inputs()[0].checked = false;
-            inputs()[0].fire('change');
-            expect(params.enableHazards).toBe(false);
+            const numbers = () => subFields().flatMap(descendants).filter((el) => el.tagName === 'INPUT');
+            expect(box().type).toBe('checkbox');
+            expect(box().checked).toBe(false);
             expect(subFields()).toHaveLength(0);
+
+            box().checked = true;
+            box().fire('change');
+            expect(params.exists).toEqual(['furniture', HAZARDS_PACK_ID]);
+            expect(subFields()).toHaveLength(1);
+            // ⚖ Q4: the wall-overlap option is gone — the count and the fail limit only.
+            expect(numbers().map((el) => el.type)).toEqual(['number', 'number']);
+            expect(descendants(node).filter((el) => el.tagName === 'INPUT').map((el) => el.type).filter((t) => t === 'checkbox')).toHaveLength(1);
+            expect(numbers()[0].value).toBe('2');
             expect(saves).toBe(1);
 
-            const off = substrateRegistryEntry.renderProcgenParams({ params: { enableHazards: false } });
-            expect(descendants(off).filter((el) => el.className === 'procgen-pipeline-hazard-fields')).toHaveLength(0);
+            box().checked = false;
+            box().fire('change');
+            expect(params.exists).toEqual(['furniture']);
+            expect(subFields()).toHaveLength(0);
+            expect(saves).toBe(2);
+
+            // ⚖ Q2: a stale `enableHazards: true` draws an unticked box and no fields.
+            const stale = substrateRegistryEntry.renderProcgenParams({ params: { enableHazards: true, hazardCount: 3 } });
+            expect(descendants(stale).find((el) => el.className === HAZARDS_PACK_TOGGLE_CLASS).checked).toBe(false);
+            expect(descendants(stale).filter((el) => el.className === 'procgen-pipeline-hazard-fields')).toHaveLength(0);
         });
+    });
+
+    it('⛓ HAZ-2 — the shortcut\'s write keeps every other exists entry in its order, and deletes the key when the list ends up empty', () => {
+        const p = { exists: ['a', HAZARDS_PACK_ID, 'b'] };
+        expect(namesHazardsPack(p)).toBe(true);
+        setHazardsPackNamed(p, false);
+        expect(p.exists).toEqual(['a', 'b']);
+        setHazardsPackNamed(p, true);
+        expect(p.exists).toEqual(['a', 'b', HAZARDS_PACK_ID]);
+        setHazardsPackNamed(p, true); // idempotent: named once
+        expect(p.exists).toEqual(['a', 'b', HAZARDS_PACK_ID]);
+        const q = {};
+        setHazardsPackNamed(q, true);
+        expect(q).toEqual({ exists: [HAZARDS_PACK_ID] });
+        setHazardsPackNamed(q, false);
+        expect(q).toEqual({});
+        expect('exists' in q).toBe(false);
+        setHazardsPackNamed(q, false);
+        expect(q).toEqual({});
     });
 
     it('declares its pipeline params: hazard and library-connection defaults, the library regionParams in sphere mode only, the two render hooks', () => {
         expect(substrateRegistryEntry.defaultProcgenParams).toMatchObject({
             mazeRequireSameWall: false, mazeRequireTileAlign: false,
-            enableHazards: false, hazardCount: 3, hazardMaxConsecutiveFails: 10, hazardWallOverlapAllowed: false,
+            hazardCount: 3, hazardMaxConsecutiveFails: 10,
         });
+        expect(substrateRegistryEntry.defaultProcgenParams).not.toHaveProperty('enableHazards');
+        expect(substrateRegistryEntry.defaultProcgenParams).not.toHaveProperty('hazardWallOverlapAllowed');
         const build = substrateRegistryEntry.buildLibraryRegionParams;
         expect(build({ params: { mazeRequireSameWall: 1 }, mode: 'sphere' }))
             .toEqual({ mazeRequireSameWall: true, mazeRequireTileAlign: false });
@@ -165,17 +200,20 @@ describe('applyMazeContentModules — X1 consumable tiles', () => {
 
     it('runs strictly after hazards, so enabling it cannot move hazard placement', () => {
         // Hazards draw first from the same rng. Same seed + same hazard
-        // opts must give identical hazards whether or not consumable
-        // tiles are also requested.
-        const hazardOpts = { enabled: true, count: 2 };
+        // plan (⛓ HAZ-2: the only hazard source) must give identical hazards
+        // whether or not consumable tiles are also requested.
+        const plan = { shapeMix: [{ shape: 'linear', length: 2 }], count: 2, maxConsecutiveFails: 10 };
         const a = makeWorld();
         const b = makeWorld();
-        applyMazeContentModules(a, { hazardOpts }, createRng(5));
+        a[HAZARD_PLAN_FIELD] = plan;
+        b[HAZARD_PLAN_FIELD] = plan;
+        applyMazeContentModules(a, {}, createRng(5));
         applyMazeContentModules(
             b,
-            { hazardOpts, consumableTileOpts: { consumableCount: 2, pool: POOL } },
+            { consumableTileOpts: { consumableCount: 2, pool: POOL } },
             createRng(5),
         );
+        expect(a.hazards?.length ?? 0).toBeGreaterThan(0);
         expect(JSON.stringify(b.hazards)).toBe(JSON.stringify(a.hazards));
         expect(b.consumableTiles.size).toBe(2);
     });

@@ -42,13 +42,13 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/cloudberryDemo/cloudberryLibrary.js"
         },
         {
-            "fields": 35,
+            "fields": 36,
             "id": "flash_seedling",
             "label": "Seedling (region atlas)",
             "registeredBy": "frontend/modules/flashPanel/flashSeedlingLibrary.js"
         },
         {
-            "fields": 37,
+            "fields": 38,
             "id": "flash_seedling_gen",
             "label": "Seedling (generated room)",
             "registeredBy": "frontend/modules/flashPanel/flashSeedlingGenBuild.js"
@@ -60,7 +60,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js"
         },
         {
-            "fields": 40,
+            "fields": 41,
             "id": "maze",
             "label": "Maze",
             "registeredBy": "frontend/modules/mazeRoom/mazeRoomLibrary.js"
@@ -163,6 +163,7 @@ export const REGISTRY = frz({
                 "loopSupport.strictQueueActions",
                 "loopSupport.summaryRecording",
                 "priceRegions",
+                "settlePlayClock",
                 "takeLastRecording"
             ],
             "title": "Loop mode"
@@ -193,6 +194,7 @@ export const REGISTRY = frz({
                 "contentRoles",
                 "defaultContentPack",
                 "extractPathsAndObstacles",
+                "featureRealisations",
                 "fillRules",
                 "generateRegionCore",
                 "placeFromItems",
@@ -2787,13 +2789,11 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "7 keys",
+                    "short": "5 keys",
                     "type": "object",
                     "value": [
-                        "enableHazards",
                         "hazardCount",
                         "hazardMaxConsecutiveFails",
-                        "hazardWallOverlapAllowed",
                         "mazeArrival",
                         "mazeRequireSameWall",
                         "mazeRequireTileAlign"
@@ -3684,6 +3684,111 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Build-time — content sources (zone-based substrates)",
             "name": "extractZoneRules"
+        },
+        {
+            "carriedBy": [
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "17 keys",
+                    "type": "object",
+                    "value": [
+                        "arrow_trap",
+                        "block_kind",
+                        "block_sink",
+                        "breakable_rock",
+                        "button",
+                        "entry_gate",
+                        "held_door",
+                        "interior_exit",
+                        "latching_button",
+                        "lava_pull",
+                        "light_pole",
+                        "moving_hazard",
+                        "one_sided_lock",
+                        "pulser",
+                        "rope",
+                        "rule_gate",
+                        "strike_action"
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — procedural substrates",
+            "name": "featureRealisations"
         },
         {
             "carriedBy": [
@@ -9131,12 +9236,13 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "mazeBiome, mazeBiomeSeed, tileKinds",
+                    "short": "4 items",
                     "type": "array",
                     "value": [
                         "mazeBiome",
                         "mazeBiomeSeed",
-                        "tileKinds"
+                        "tileKinds",
+                        "hazards"
                     ]
                 },
                 {
@@ -9504,11 +9610,12 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "{open, save}",
+                    "short": "{open, save, savePayload}",
                     "type": "object",
                     "value": [
                         "open",
-                        "save"
+                        "save",
+                        "savePayload"
                     ]
                 },
                 {
@@ -10201,6 +10308,94 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Runtime",
             "name": "serializeWorld"
+        },
+        {
+            "carriedBy": [
+                "flash_seedling",
+                "flash_seedling_gen"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "settlePlayClock"
         },
         {
             "carriedBy": [

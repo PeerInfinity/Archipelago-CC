@@ -12785,8 +12785,6 @@ import { PROCGEN_PARAMS_ATTR, bagFromPayload } from '../../procgenCore/regionGen
 // eslint-disable-next-line import/first
 import { assembleRegionParams as s2Assemble } from '../../procgenPipeline/sphereConfigHooks.js';
 // eslint-disable-next-line import/first
-import { effectiveHazardOpts as s2Hazards } from '../../procgenPipeline/presetRun.js';
-// eslint-disable-next-line import/first
 import { regionSizeFor as s2RegionSizeFor } from '../../apworldEditor/regionRegenerate.js';
 // eslint-disable-next-line import/first
 import {
@@ -12807,8 +12805,8 @@ const s2Defaults = (id) => ({ ...(substrateRegistry.get(id)?.defaultProcgenParam
 /** ⛓ The first key of a target's defaults whose value is a number or a boolean — never typed. */
 const s2FirstKnob = (id) => Object.keys(s2Defaults(id))
     .find((k) => typeof s2Defaults(id)[k] === 'number' || typeof s2Defaults(id)[k] === 'boolean') ?? null;
-const s2Oracle = (id, bag) => JSON.stringify([s2Assemble({ activeIds: [id], mode: 'topDown', params: bag }), s2Hazards(bag)]);
-/** ⛓ Does moving `id`'s first knob reach its realiser (assembleRegionParams / effectiveHazardOpts the oracle)? */
+const s2Oracle = (id, bag) => JSON.stringify(s2Assemble({ activeIds: [id], mode: 'topDown', params: bag }));
+/** ⛓ Does moving `id`'s first knob reach its realiser (assembleRegionParams the oracle)? */
 const s2KnobReaches = (id) => {
     const k = s2FirstKnob(id);
     if (!k) return false;

@@ -12,6 +12,7 @@
 import { registerTest } from '../testRegistry.js';
 import { startAppBotTestSpeed } from '../botTestSpeed.js';
 import { getActivePanel } from '../../playbackBot/index.js';
+import { restoringBotInstant } from '../botInstantRestore.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { generateLoopCosts } from '../../shared/procgen/loopCostGenerator.js';
@@ -186,7 +187,7 @@ registerTest({
     description: 'Loads the committed mystery_street_test world and lets the Playback Bot play it from its sphere log: the '
         + 'street by the maze, the office by the mystery substrate\'s controller, which asks the page\'s careful '
         + 'reader for each question in one burst. Every sphere-log location ends checked.',
-    testFunction: mysteryPlaybackBotPlaysTheCase,
+    testFunction: restoringBotInstant(mysteryPlaybackBotPlaysTheCase),
     category: CATEGORY,
 });
 
@@ -298,6 +299,6 @@ registerTest({
     name: 'Playback Bot: a spiral world with the office placed whole',
     description: 'Builds a shuffled-spiral world of three maze rooms and one mystery office from the committed case world '
         + '(the case\'s papers on its own questions), and lets the Playback Bot play it to the end.',
-    testFunction: mysterySpiralOfficePlayed,
+    testFunction: restoringBotInstant(mysterySpiralOfficePlayed),
     category: CATEGORY,
 });

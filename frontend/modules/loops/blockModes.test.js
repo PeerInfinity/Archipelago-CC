@@ -22,6 +22,7 @@ import {
 } from './savedQueueStore.js';
 import { hashRulesData, clearRulesHashCache } from '../shared/rulesHash.js';
 import { annotationsAreEmpty } from './blockAnnotations.js';
+import { SeedlingPlayClock } from '../flashPanel/seedlingPlayClock.js';
 import {
   CostDataManager, DEFAULT_REGION_COST, DEFAULT_LOCATION_COST,
 } from './costDataManager.js';
@@ -1471,7 +1472,7 @@ describe('M4 — coarse substrates get an ACTIONS-LESS annotations entry', () =>
 // declared, NO takeLastRecording, and a playback controller shaped like the
 // real runner/bounce PlaybackProxy: walkTo (the M6 bot path) but NO
 // replayActions, by design.
-function registerSummarySubstrate({ regions = ['A'], playClock = false, coarse = false } = {}) {
+function registerSummarySubstrate({ regions = ['A'], playClock = false, coarse = false, settlePlayClock = null } = {}) {
   try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo'); } catch { /* ignore */ }
   try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse'); } catch { /* ignore */ }
   try { substrateRegistry.clear?.(); } catch { /* ignore */ }
@@ -1493,6 +1494,7 @@ function registerSummarySubstrate({ regions = ['A'], playClock = false, coarse =
     getPlaybackController: () => ({
       walkTo: (...args) => { handles.walkToCalls.push(args); return true; },
     }),
+    ...(settlePlayClock ? { settlePlayClock } : {}),
   });
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (region) => (
     regions.includes(region) ? { substrate: 'sum_sub', label: 'Summary', manaEnabled: true } : null
@@ -2102,6 +2104,140 @@ describe('loop-mode-bot — a COARSE region with a play clock drains by game sec
     setUp();
     expect(loopState._calculateActionCost({ type: 'locationCheck', sourceRegion: 'A', locationName: 'Loc1' })).toBe(7);
     expect(loopState._calculateActionCost({ type: 'timeDrain', sourceRegion: 'A' })).toBe(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ⛓ PLAY CLOCK TAIL (loops-play-clock-tail-charge) — a POLLED game clock (Seedling's: `SeedlingPlayClock`, read once a
+// wall second) whose visit ends on a REGION CHANGE while it still runs. N4's "same mana at 1×, 2× and 4×" pin above
+// ends every visit with a STOP report, which settles at once (Noiz2sa's shape: it reports every game second and on
+// every state change); it never ended a visit with the clock running, so the last reported-but-not-ticked seconds
+// and the never-reported ones (up to a wall second each: 4 game seconds apiece at 4×) were dropped unseen.
+// ---------------------------------------------------------------------------
+
+describe('play clock tail — a polled clock\'s visit is charged in full at its region change', () => {
+  const RATE = 3;
+  let loopState, gs, bus, clock;
+
+  /**
+   * A Bot block on coarse region A (Seedling's shape) walks A → B. The page's clock is the REAL `SeedlingPlayClock`
+   * polling a game whose `game_time` advances 30 × `speed` frames a wall second; the drain ticks once a wall second,
+   * the clock polls once a wall second `phaseMs` later. The visit plays `frames` game frames, then the game crosses
+   * (gameState moves to B and publishes the change). → {spent: mana, drained: the game seconds charged as time}.
+   */
+  function walk({ speed, frames, phaseMs, settle = true, holdMs = 0 }) {
+    ({ loopState, gs, bus } = wire());
+    let region = 'A';
+    let ms = 0;
+    let heldAt = null; // the game stops stepping here (a solver hold at the door), or null
+    const gameTime = () => Math.floor(((heldAt ?? ms) * 30 * speed) / 1000);
+    const game = { botStatus: () => JSON.stringify({ game_time: gameTime() }) };
+    clock = new SeedlingPlayClock({
+      eventBus: bus, getSurface: () => ({ transport: 'js' }), getGame: () => game, getRegion: () => region,
+      isLoopModeActive: () => true,
+    });
+    registerSummarySubstrate({
+      regions: ['A', 'B'], playClock: true, coarse: true,
+      settlePlayClock: settle ? (r) => clock.settle(r) : null,
+    });
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: RATE } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, 'bot');
+    gs.setLoopModeActive(true); // the drain's interval starts here (t = 0)
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    makeTicker()(loopState);
+    expect(loopState._botExecutedAction?.destinationRegion).toBe('B');
+    const drained = [];
+    const charge = loopState._chargeLiveAction.bind(loopState);
+    loopState._chargeLiveAction = (action, n) => {
+      if (action?.type === 'timeDrain') drained.push(n ?? 1);
+      return charge(action, n);
+    };
+    const step = (n) => { for (let i = 0; i < n; i += 1) { ms += 1; vi.advanceTimersByTime(1); } };
+    step(phaseMs);
+    clock.start();
+    clock.sampleNow(); // the visit starts at the region's read (game_time = the frames played so far)
+    const startFrames = gameTime();
+    const before = gs.getCurrentMana();
+    while (gameTime() - startFrames < frames) step(1);
+    if (holdMs > 0) { heldAt = ms; step(holdMs); }
+    const drainedBeforeCrossing = drained.reduce((a, b) => a + b, 0);
+    // The crossing: gameState is in B, then publishes (the clock's own read of the change is the NEW visit's).
+    region = 'B';
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+    const spentAtCrossing = before - gs.getCurrentMana();
+    step(3000); // nothing more is owed for A
+    clock.stop();
+    return {
+      spent: before - gs.getCurrentMana(), spentAtCrossing, drainedBeforeCrossing,
+      drained: drained.reduce((a, b) => a + b, 0),
+    };
+  }
+
+  beforeEach(() => { resetSavedQueueStore(); clearRulesHashCache(); vi.useFakeTimers(); });
+  afterEach(() => { clock?.stop(); loopState?.stopTimeDrain(); vi.useRealTimers(); });
+
+  it('the same play costs the same mana at 1×, 2× and 4×: the floor of its game seconds, wherever the ticks fell', () => {
+    const FRAMES = 550; // 18.33 game seconds (the generated-room walk measured 18.3–18.9)
+    for (const phaseMs of [1, 5, 250, 500, 995]) {
+      const runs = [1, 2, 4].map((speed) => walk({ speed, frames: FRAMES, phaseMs }));
+      expect(runs.map((r) => r.drained), `phase ${phaseMs} ms`).toEqual([18, 18, 18]);
+      expect(new Set(runs.map((r) => r.spent)).size, `phase ${phaseMs} ms: ${JSON.stringify(runs)}`).toBe(1);
+      // all of it by the crossing: the tail is charged AT the region change, not later
+      for (const r of runs) expect(r.spentAtCrossing).toBe(r.spent);
+    }
+  });
+
+  it('nothing is charged twice: a visit whose clock already settled gets no extra charge at the crossing', () => {
+    // The game holds at the door for 2.5 wall s before it crosses: the poll sees the clock stop and that report
+    // settles every whole second at once, so the crossing owes nothing — at every speed.
+    for (const speed of [1, 2, 4]) {
+      const r = walk({ speed, frames: 550, phaseMs: 5, holdMs: 2500 });
+      expect([r.drainedBeforeCrossing, r.drained], `${speed}×`).toEqual([18, 18]);
+    }
+  });
+
+  it('NO-OP without the hook: a live summary park (Noiz2sa / Cloudberry shape) leaving with reported, unticked play is charged as before', () => {
+    ({ loopState, gs, bus } = wire());
+    registerSummarySubstrate({ regions: ['A', 'B'], playClock: true }); // summary, no settlePlayClock
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: RATE } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.updatePath('A', 'go', 'Menu');
+    gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, 'manual');
+    gs.setLoopModeActive(true);
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    makeTicker()(loopState);
+    expect(loopState.livePlayRegion()).toBe('A');
+    const settle = vi.spyOn(loopState, '_playClockSettler');
+    bus.publish('substrate:playClock', { region: 'A', running: true, stats: { gameSeconds: 0 } }, 'test');
+    vi.advanceTimersByTime(1000);
+    bus.publish('substrate:playClock', { region: 'A', running: true, stats: { gameSeconds: 2.5 } }, 'test');
+    const before = gs.getCurrentMana();
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+    // The 2 reported-but-unticked seconds are dropped exactly as before this change: no hook, no settle.
+    expect(gs.getCurrentMana()).toBe(before);
+    expect(settle).toHaveBeenCalledWith('A');
+    expect(settle.mock.results.every((r) => r.value === null)).toBe(true);
+  });
+
+  it('the control: without the settle hook the tail is dropped (the measured under-charge)', () => {
+    // The drain ticks 5 ms BEFORE each poll: every report waits a whole wall second for its charge.
+    const r1 = walk({ speed: 1, frames: 550, phaseMs: 5, settle: false });
+    const r4 = walk({ speed: 4, frames: 550, phaseMs: 5, settle: false });
+    // 1×: the last tick took the report of a second earlier (17.0 s); 4×: of a wall second earlier (12.0 game s) —
+    // the in-app row's measured "drain 12 for 16.40 game s".
+    expect([r1.drained, r4.drained]).toEqual([17, 12]);
   });
 });
 

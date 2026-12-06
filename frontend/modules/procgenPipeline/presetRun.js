@@ -238,23 +238,6 @@ export function effectiveSubstrateQuotas(substrateQuotas) {
 }
 
 /**
- * The hazardOpts payload for growMaze / topDownFromRulesJson / the step
- * runners. Null when hazards are disabled — every engine entry treats null as
- * "no hazards."
- */
-export function effectiveHazardOpts(params) {
-    if (!params.enableHazards) return null;
-    const count = Math.max(0, Math.floor(params.hazardCount ?? 0));
-    if (count === 0) return null;
-    return {
-        enabled: true,
-        count,
-        maxConsecutiveFails: Math.max(1, Math.floor(params.hazardMaxConsecutiveFails ?? 10)),
-        wallOverlapAllowed: !!params.hazardWallOverlapAllowed,
-    };
-}
-
-/**
  * The currently-active substrate dictionary — the quotas dict in the modes that
  * count regions (shuffled spiral, sphere growth, grid growth in quotas mode),
  * otherwise the mix dict (grid growth in mix mode, top-down). Returns the
@@ -422,7 +405,6 @@ export function buildSphereConfig(state, resolvedLibraries = []) {
         enableLoopMode: !!params.enableLoopMode,
         regionXpEffect: params.regionXpEffect ?? 'cost',
         ...discoveryModeConfig(params.discoveryMode),
-        hazardOpts: effectiveHazardOpts(params),
     };
 }
 
@@ -448,7 +430,6 @@ export function sphereRunConfig(cfg, prep, itemPool, { params, resolvedLibraries
         regionParams: assembleRegionParams({
             activeIds: cfg.activeIds, mode: 'sphere', params, extra: regionParamsExtra, contentSet,
         }),
-        hazardOpts: cfg.hazardOpts,
         maxItemsPerRegion: cfg.maxItemsPerRegion,
         fillerCount: cfg.fillerCount,
         revisitRatio: cfg.revisitPercent / 100,
@@ -545,7 +526,6 @@ export function buildSpiralRun(state, { resolvedLibraries = [] } = {}) {
             ...(Object.keys(substrateConfig).length
                 ? { substrateConfig } : {}),
         },
-        hazardOpts: effectiveHazardOpts(params),
     };
     const compileIn = {
         seed,
@@ -566,8 +546,8 @@ export function buildSpiralRun(state, { resolvedLibraries = [] } = {}) {
 
 /**
  * The `buildTopDownEnvelope` input: the source rules.json plus the mix,
- * regionParams (the in-mix substrates' `buildRegionParams` hooks), hazardOpts
- * and sphere log. `sphereLog` null = the source's own embedded log, if any.
+ * regionParams (the in-mix substrates' `buildRegionParams` hooks) and sphere
+ * log. `sphereLog` null = the source's own embedded log, if any.
  * The grid is `state.params.gridWidth/gridHeight` VERBATIM (the panel passes
  * its grid inputs); sizing the grid to the source is `sourceSizedParams`'s job,
  * done before this is called (`buildRunFromState`, the panel's apply/adoption).
@@ -588,7 +568,6 @@ export function buildTopDownRun(state, { topDownSource = null, sphereLog = null 
         regionSizeBase: { width: regionWidth, height: regionHeight },
         substrateMix: mix,
         regionParams: assembleRegionParams({ activeIds, mode: 'topDown', params, contentSet: state.contentSet ?? null }),
-        hazardOpts: effectiveHazardOpts(params),
         sphereLog,
         enableLoopMode: !!params.enableLoopMode,
         regionXpEffect: params.regionXpEffect ?? 'cost',
@@ -632,7 +611,6 @@ export function buildGridRun(state) {
                 ...(startSubstrate && startSubstrate !== 'auto'
                     ? { startSubstrate } : {}),
             },
-            hazardOpts: effectiveHazardOpts(params),
         },
         compile: {
             seed,

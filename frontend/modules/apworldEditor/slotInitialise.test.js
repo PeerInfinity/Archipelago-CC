@@ -52,7 +52,6 @@ import {
     initialiseSphereLog,
 } from './slotInitialise.js';
 import { assembleRegionParams } from '../procgenPipeline/sphereConfigHooks.js';
-import { effectiveHazardOpts } from '../procgenPipeline/presetRun.js';
 import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -829,8 +828,7 @@ describe('S1 — the initialise op DECLARES the library items it built with', ()
         for (const t of [NON_GRANTING, NEEDER]) {
             const k = initialiseKnobs(t);
             const env = buildTopDownEnvelope({ source: DOCS.adventure, seed: 1, gridDims: GRID4,
-                regionSizeBase: { width: 8, height: 6 }, substrateMix: { [t]: 1 }, regionParams: k.regionParams,
-                hazardOpts: k.hazardOpts });
+                regionSizeBase: { width: 8, height: 6 }, substrateMix: { [t]: 1 }, regionParams: k.regionParams });
             // eslint-disable-next-line no-await-in-loop
             const pipe = (await runTopDownToStep(env, 'compile', {})).compile.rulesJson;
             const hub = hubInitialised(t).out.doc;
@@ -902,9 +900,7 @@ describe('S2 — the generation settings bag in the build and the op', () => {
     };
     const moved = (v) => (typeof v === 'boolean' ? !v : v + 1);
     const defaultsOf = (id) => ({ ...(substrateRegistry.get(id)?.defaultProcgenParams ?? {}) });
-    const oracle = (id, bag) => bytes([
-        assembleRegionParams({ activeIds: [id], mode: 'topDown', params: bag }), effectiveHazardOpts(bag),
-    ]);
+    const oracle = (id, bag) => bytes(assembleRegionParams({ activeIds: [id], mode: 'topDown', params: bag }));
     const { width: W, height: H } = INITIALISE_SIZE_KEYS;
     const sizeBag = (doc, id, dw = 0) => {
         const s = regionSizeFor(doc, P);
@@ -918,7 +914,7 @@ describe('S2 — the generation settings bag in the build and the op', () => {
         }
     });
 
-    it('⛓⛓ a bag that moves a target\'s first knob moves its knobs exactly when assembleRegionParams / effectiveHazardOpts say so', () => {
+    it('⛓⛓ a bag that moves a target\'s first knob moves its knobs exactly when assembleRegionParams says so', () => {
         const knobbed = initialiseTargets().filter((id) => firstKnob(id));
         expect(knobbed.length).toBeGreaterThan(0);
         let movedAny = 0;

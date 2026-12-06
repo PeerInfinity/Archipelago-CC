@@ -90,13 +90,14 @@
  */
 import { createHash } from 'node:crypto';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
     cellColour, DANGER_GLYPHS, DANGER_KINDS, frameTargetTile, levelColour, recentLevel, shadeLevel, SolveProgressLine,
     SolveProgressView,
 } from './seedlingSolveProgressView.js';
 import { SOLVE_PROGRESS_INTERVAL_MS } from '../seedlingDemo/solveProgressTap.js';
+import { SOLVE_PROGRESS_POLL_MS } from './seedlingSolveProgress.js';
 
 /** A recording DOM: elements with parent links, canvases that count resizes and record their `fillRect`s. */
 function recordingDocument() {
@@ -1450,6 +1451,45 @@ describe('⛓ CACHES VIEW — the view never writes into what was posted', () =>
     });
 });
 
+describe('⛓ SHOW THE HOLD — the progress line says how long since the solver\'s last update', () => {
+    it('the age advances on the feed\'s tick while the solve runs (no new note), and goes when it is final', () => {
+        const t = setup('listen');
+        let now = 0;
+        const line = new SolveProgressLine({ now: () => now, frame: (fn) => t.frames.push(fn) });
+        t.view.onState = (state) => line.update(state);
+        try {
+            t.emit({ solveId: 3, snapshot: snap(1), final: false });
+            t.runFrames();
+            expect(line.text.textContent).toBe('Planning a route on level 4 to its goal… · last update 0 s ago · Looking for a route.');
+            now = 41000;   // a long solve: the next checkpoint is tens of seconds away
+            line.tick();
+            expect(line.text.textContent).toBe('Planning a route on level 4 to its goal… · last update 41 s ago · Looking for a route.');
+            expect(line.updates).toBe(1);   // no note arrived: the tick alone moved it
+            t.emit({ solveId: 3, snapshot: { ...snap(2, { outcome: 'solved' }), best: { ok: true, ticks: 99 } }, final: true });
+            t.runFrames();
+            expect(line.updateAgeText()).toBeNull();
+            expect(line.text.textContent).not.toContain('last update');
+            const renders = line.renders;
+            line.tick();                    // final: nothing to advance, no redraw
+            expect(line.renders).toBe(renders);
+        } finally { t.restore(); }
+    });
+
+    it('the view\'s feed calls `onTick` each poll (the panel wires it to the line\'s `tick`)', () => {
+        vi.useFakeTimers();
+        const { doc } = recordingDocument();
+        const prev = globalThis.document;
+        globalThis.document = doc;
+        let ticks = 0;
+        const view = new SolveProgressView({ getServices: () => [], now: () => 0, frame: () => {}, onTick: () => { ticks += 1; } });
+        try {
+            view.setMode('listen');
+            vi.advanceTimersByTime(3 * SOLVE_PROGRESS_POLL_MS);
+            expect(ticks).toBe(3);
+        } finally { view.close(); globalThis.document = prev; vi.useRealTimers(); }
+    });
+});
+
 describe('⛓ PANEL LAYOUT — the progress line under the game', () => {
     const lineSetup = (mode) => {
         const t = setup(mode);
@@ -1474,7 +1514,8 @@ describe('⛓ PANEL LAYOUT — the progress line under the game', () => {
             expect(t.line.renders - lineRenders).toBe(1);
             expect(t.view.stats.renders).toBe(renders);
             // ⛓ WATCHER VIEW — the line writes the Solver section's headline (was `solver: solving #3 · L4 · work 40 / 640 · best: none yet`)
-            expect(t.line.text.textContent).toBe('Planning a route on level 4 to its goal… · Looking for a route.');
+            // ⛓ SHOW THE HOLD — re-pinned: while the solve runs the age of its last update follows the headline
+            expect(t.line.text.textContent).toBe('Planning a route on level 4 to its goal… · last update 0 s ago · Looking for a route.');
             expect(t.line.fill.style.width).toBe('6.3%');
             // a dropped note (an older seq) is not heard
             t.emit({ solveId: 3, snapshot: snap(2), final: false });

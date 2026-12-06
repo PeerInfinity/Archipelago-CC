@@ -577,8 +577,9 @@ export class SeedlingPlaybackController {
      *   — or null when no panel is mounted
      * @param {(msg:string, level?:string) => void} [deps.log]
      * @param {(e:{substrate:string, target:object, reason:string}) => void} [deps.onWalkFailed]
-     * @param {(e:{substrate:string, target:object, note:string|null}) => void} [deps.onWalkNote]  ⛓ S2 —
-     *   the page's solver-mode notes ("solving…", a decline, a retry; null clears)
+     * @param {(e:{substrate:string, target:object, note:string|null, hold?:object}) => void} [deps.onWalkNote]  ⛓ S2 —
+     *   the page's solver-mode notes ("solving…", a decline, a retry; null clears); ⛓ SHOW THE HOLD — a held JS
+     *   solve's note also carries `hold: {elapsedMs, limitMs, budgetWork}` (the bot's Stop rides on it)
      * @param {object} [deps.timers] `{setInterval, clearInterval}` (tests)
      * @param {() => number} [deps.now]
      * @param {string} [deps.substrate]  ⛓ J3 — which substrate this instance walks
@@ -627,6 +628,8 @@ export class SeedlingPlaybackController {
         this._aheadOff = null;
         /** ⛓ S2 — the last note relayed (null = none). */
         this.lastNote = null;
+        /** ⛓ SHOW THE HOLD — the held solve's `{elapsedMs, limitMs, budgetWork}` with the last note, or null. */
+        this.lastHold = null;
         this._now = now;
         this._watched = null;
         this._unwatch = null;
@@ -880,6 +883,7 @@ export class SeedlingPlaybackController {
 
     _relayNote(note) {
         this.lastNote = note ?? null;
+        this.lastHold = null;   // ⛓ SHOW THE HOLD — the wasm engine's notes carry no hold (JS runtime only)
         try { this._onWalkNote({ substrate: this.substrate, target: this._lastTarget, note: this.lastNote }); } catch { /* a listener's bug */ }
     }
 
@@ -1036,7 +1040,13 @@ export class SeedlingPlaybackController {
         this._unwatch = typeof page.onWalk === 'function' ? page.onWalk((e) => {
             if (e?.type === 'solver') {
                 this.lastNote = e.message ?? null;
-                try { this._onWalkNote({ substrate: this.substrate, target: this._lastTarget, note: this.lastNote }); } catch { /* a listener's bug */ }
+                // ⛓ SHOW THE HOLD — while the room is held, the note carries `hold` ({elapsedMs, limitMs, budgetWork}):
+                // the bot shows Stop beside it, which calls this controller's `stopSolve` (the panel's Stop).
+                this.lastHold = this.lastNote && e.hold ? { ...e.hold } : null;
+                try {
+                    this._onWalkNote({ substrate: this.substrate, target: this._lastTarget, note: this.lastNote,
+                        ...(this.lastHold ? { hold: { ...this.lastHold } } : {}) });
+                } catch { /* a listener's bug */ }
                 return;
             }
             if (e?.state !== 'failed') return;

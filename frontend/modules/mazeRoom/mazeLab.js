@@ -96,7 +96,7 @@ import {
     DEFAULT_ELEMENTS, elementSpecOf, formatElementSpec, normalizeElementSpec,
 } from '../procgenCore/elementSpec.js';
 import {
-    DEFAULT_SKELETON, DEFAULT_SKELETON_KIND, SKELETON_KINDS, formatSkeleton,
+    BIOMES, DEFAULT_BIOME_ID, DEFAULT_SKELETON, DEFAULT_SKELETON_KIND, SKELETON_KINDS, formatSkeleton,
     normalizeSkeleton,
 } from '../procgenCore/skeletonKinds.js';
 import {
@@ -119,6 +119,14 @@ import { moveEntry } from './mazeKeys.js';
 import { executeMazeEntry, expandEntries, isRefused } from './mazeQueueExecutor.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { SEED_MAX, rngFor } from './procgenRng.js';
+/**
+ * ⛓⛓ MAZE PANEL REDESIGN S2 — **THE PANEL'S WALL GENERATOR, CALLED FROM THE LAB.** Two named imports and NO new
+ * module: `mazeRoomEngine.js` is already in this page's graph through `procgenMaze.js` and `mazeSerializer.js` through
+ * `mazeEditAdapter.js`, and both lines sit AFTER those imports, so the module evaluation order (and with it the wall
+ * backends' registration order) cannot move. See `generateWallMaze`.
+ */
+import { generateMaze } from './mazeRoomEngine.js';
+import { serializeMazeWorld } from './mazeSerializer.js';
 
 export class MazeLabError extends Error {
     constructor(message) {
@@ -201,6 +209,165 @@ export { DEFAULT_SKELETON };
 
 /** ⛓ The kinds this page offers — the maze can run every one (§ the simulator). */
 export const SKELETON_KIND_NAMES = MAZE_SKELETON_KINDS;
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ THE WALL MAZE — `?wallmaze=` (maze panel redesign S2)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * The maze panel's Generator section, hosted here so the panel can drop it (S3) with nothing lost: pick a wall biome,
+ * a size, a seed, the two `random_walls` budgets, and get the room `mazeRoomEngine.generateMaze` builds — gate, key,
+ * corner entrance and exit, fallback and all — BYTE FOR BYTE the room the panel's Generate press builds, because it is
+ * the same call with the same arguments. It opens in EDIT, UNCERTIFIED until SOLVE, through `loadPayload` (the one
+ * loader a preset-room link uses).
+ *
+ * ⛔ IT IS NOT `?skeleton=`. Both read the same id table (`skeletonKinds.BIOMES`), but `?skeleton=` is the room the
+ * CONSTRUCTIVE ladder starts from (`carveSkeleton`: goal drawn from the room stream, no gate, no budgets, ladder on
+ * top), and `?wallmaze=` is the panel's whole generator. The same (seed, id) gives two different rooms; neither path
+ * touches the other.
+ *
+ * ⛔ AND IT HAS NO `?gen=`: `?gen=` re-runs the ladder, and no ladder built this room. The URL (`?wallmaze=` +
+ * `?seed=`/`?width=`/`?height=`) IS its reproduction; a saved payload LOADs as it stands.
+ */
+
+/**
+ * ⛓ THE KNOBS THE PANEL EXPOSED, as the ONE list the reader, the writer, the form and the call all walk. Each key is a
+ * `generateMaze` `params` key that `random_walls` reads (`classic` is the biome that reads them; the tree/division
+ * backends ignore them). `mazeLab.test.js` pins that each one CHANGES `generateMaze`'s output, so a key that stopped
+ * being read goes red. ⚠ A NEW knob added to `generateMaze` later is NOT caught here: its `DEFAULT_PARAMS` is not
+ * exported (exporting it would be an edit to the engine closure), so this list is declared, not derived.
+ * The bounds are the panel's own input bounds.
+ */
+export const WALL_MAZE_KNOBS = Object.freeze([
+    Object.freeze({ key: 'maxIterations', label: 'max iterations', min: 1, max: 100000 }),
+    Object.freeze({ key: 'stallLimit', label: 'stall limit', min: 1, max: 10000 }),
+]);
+/** ⛓ The panel's size bounds (its Width/Height inputs). */
+export const WALL_MAZE_SIZE = Object.freeze({ min: 2, max: 80 });
+/** ⛓ The panel's default biome — the REGION default, `classic` (NOT the constructive `empty`). */
+export const DEFAULT_WALL_MAZE_BIOME = DEFAULT_BIOME_ID;
+
+const wallMazeIds = () => Object.keys(BIOMES);
+
+/**
+ * `?wallmaze=<id>[;key=value…]` → `{biome, params}`. ⛔ Every refusal names what was on offer, read off the table at
+ * refusal time — never a respelled list.
+ */
+export function parseWallMaze(value) {
+    const [id, ...pairs] = String(value ?? '').split(';');
+    if (!Object.prototype.hasOwnProperty.call(BIOMES, id)) {
+        fail(`mazeLab: ?wallmaze=${JSON.stringify(value)} — ${JSON.stringify(id)} is not a wall biome. The biomes are `
+            + `[${wallMazeIds().join(', ')}].`);
+    }
+    const params = {};
+    for (const pair of pairs) {
+        const eq = pair.indexOf('=');
+        const key = eq < 0 ? pair : pair.slice(0, eq);
+        const knob = WALL_MAZE_KNOBS.find((k) => k.key === key);
+        if (!knob) {
+            fail(`mazeLab: ?wallmaze= names the knob ${JSON.stringify(key)}, which the wall generator does not take. `
+                + `Its knobs are [${WALL_MAZE_KNOBS.map((k) => k.key).join(', ')}].`);
+        }
+        if (Object.prototype.hasOwnProperty.call(params, key)) {
+            fail(`mazeLab: ?wallmaze= names the knob ${JSON.stringify(key)} twice.`);
+        }
+        const raw = eq < 0 ? '' : pair.slice(eq + 1);
+        const v = /^-?\d+$/.test(raw) ? Number(raw) : NaN;
+        if (!Number.isInteger(v) || v < knob.min || v > knob.max) {
+            fail(`mazeLab: ?wallmaze= ${key}=${JSON.stringify(raw)} — it must be an integer in `
+                + `${knob.min}..${knob.max}.`);
+        }
+        params[key] = v;
+    }
+    return Object.freeze({ biome: id, params: Object.freeze(params) });
+}
+
+/** The inverse: the id, then each knob that is SET, in `WALL_MAZE_KNOBS` order. An unset knob is spelled by absence. */
+export function formatWallMaze(spec) {
+    const parts = [spec.biome];
+    for (const { key } of WALL_MAZE_KNOBS) {
+        if (spec.params?.[key] !== undefined) parts.push(`${key}=${spec.params[key]}`);
+    }
+    return parts.join(';');
+}
+
+/**
+ * ⛓⛓⛓ GENERATE THE PANEL'S ROOM. `generateMaze` with exactly the panel's argument shape, then
+ * `serializeMazeWorld` (the room's sidecar payload) and `loadPayload` (the lab's one loader). Returns the lab state,
+ * carrying `wallMaze` — the recipe and the generator's own stats — tied to the room it built (`base`), so an edit keeps
+ * it and a ladder press or a LOAD of anything else drops it.
+ */
+export function generateWallMaze({ biome = DEFAULT_WALL_MAZE_BIOME, seed, width, height, params = {} } = {}) {
+    const spec = parseWallMaze(formatWallMaze({ biome, params }));
+    for (const [name, v] of [['seed', seed], ['width', width], ['height', height]]) {
+        const lo = name === 'seed' ? 0 : WALL_MAZE_SIZE.min;
+        const hi = name === 'seed' ? SEED_MAX : WALL_MAZE_SIZE.max;
+        if (!Number.isInteger(v) || v < lo || v > hi) {
+            fail(`mazeLab: the wall maze's ${name} must be an integer in ${lo}..${hi}, got ${JSON.stringify(v)}.`);
+        }
+    }
+    const { world, stats } = generateMaze({
+        width, height, seed, biome: { id: spec.biome }, params: { ...spec.params },
+    });
+    const room = serializeMazeWorld(world);
+    const state = loadPayload({ substrate: 'maze', seed, playable_payload: room });
+    return Object.freeze({
+        ...state,
+        wallMaze: Object.freeze({
+            biome: spec.biome, seed, width, height, params: spec.params,
+            stats: Object.freeze({ ...stats }), base: state.baseRecord,
+        }),
+    });
+}
+
+/** ⛓ The state's `wallMaze`, while it is still about the room on screen (the `convertedFrom` rule). */
+export function wallMazeOfState(state) {
+    const w = state?.wallMaze;
+    return w && w.base === state.baseRecord ? w : null;
+}
+
+/**
+ * ⛓ THE PANEL'S STATS LINE, in the panel's words, from the generator's own `stats` (`mazeRoomUI._renderStats`
+ * builds the same parts).
+ */
+export function wallMazeStatsLine(stats) {
+    const parts = [];
+    if (stats.biome) parts.push(`biome ${stats.biome}`);
+    if (stats.usedFallback) parts.push('fallback');
+    parts.push(
+        `iter ${stats.iterations}`,
+        `accepted ${stats.accepted}`,
+        `rej ${stats.rejected}`,
+        `path ${stats.shortestPath ?? '—'}`,
+    );
+    if (stats.gateKeyPlaced) {
+        parts.push('gate+key');
+    } else if (stats.gateKeyReason && stats.gateKeyReason !== 'disabled') {
+        parts.push(`no-gate (${stats.gateKeyReason})`);
+    }
+    parts.push(stats.stalled ? 'stalled' : 'complete');
+    return parts.join(' · ');
+}
+
+/**
+ * A payload's `wall_maze` block → the state's recipe (no `base`), or null when absent or malformed (ignored). ⛔ And
+ * null when the payload carries EDITS: its level is then not the room the recipe builds, and a loaded state claiming
+ * the recipe would put a `?wallmaze=` in the bar that reproduces a different room.
+ */
+function wallMazeOfPayload(payload) {
+    const w = payload?.wall_maze;
+    if (!w || typeof w !== 'object') return null;
+    if ((payload.edits ?? []).length) return null;
+    try {
+        const spec = parseWallMaze(formatWallMaze({ biome: w.biome, params: w.params ?? {} }));
+        if (![w.seed, w.width, w.height].every(Number.isInteger)) return null;
+        return {
+            biome: spec.biome, seed: w.seed, width: w.width, height: w.height, params: spec.params,
+            stats: w.stats && typeof w.stats === 'object' ? Object.freeze({ ...w.stats }) : null,
+        };
+    } catch {
+        return null;
+    }
+}
 
 /**
  * ⛓ THE DIRECTED BOUND. Seedling measured 12 against its own room; the maze's
@@ -334,7 +501,12 @@ export function readPacksParam(raw) {
 
 export function readLabParams(search) {
     const q = new URLSearchParams(search);
-    const source = (q.get('source') || SOURCES.GENERATE).toLowerCase();
+    /**
+     * ⛓ S2 — `?wallmaze=` opens the panel's room in EDIT, so it IMPLIES `?source=edit` when the bar names no arm.
+     * ⛔ Without it the default stays GENERATE, so a URL with no `?wallmaze=` reads exactly as before.
+     */
+    const wallMazeRaw = q.get('wallmaze');
+    const source = (q.get('source') || (wallMazeRaw !== null ? SOURCES.EDIT : SOURCES.GENERATE)).toLowerCase();
     if (!Object.values(SOURCES).includes(source)) {
         fail(`mazeLab: ?source=${JSON.stringify(q.get('source'))} is not one of `
             + `[${Object.values(SOURCES).join(', ')}]. ⛔ It REFUSES rather than falling back `
@@ -435,9 +607,28 @@ export function readLabParams(search) {
          */
         setView: q.get('setView') === 'map' ? 'map' : 'strip',
         ...readPresetLinkParams(q),
+        /** ⛓ S2 — the panel's wall maze (`parseWallMaze`), or null. See `readWallMazeParam`. */
+        wallMaze: readWallMazeParam(q, wallMazeRaw),
         /** RUN-ALL on load. `?run=1` is also how the step encoding is read. */
         run: q.get('run') === '1',
     };
+}
+
+/**
+ * ⛓ S2 — `?wallmaze=` is ONE ROOM'S WHOLE RECIPE, so it refuses beside anything else that names the room on screen:
+ * `?gen=` (a ladder payload) or `?preset=` (a committed room). ⚠ Any ARM is accepted (EDIT when none is named): the
+ * page writes the arm it is in, and a wall maze being SOLVED writes `?source=solve` — a bar the reader must reload.
+ */
+function readWallMazeParam(q, raw) {
+    if (raw === null) return null;
+    const spec = parseWallMaze(raw);
+    for (const other of ['gen', 'preset']) {
+        if (q.has(other)) {
+            fail(`mazeLab: ?wallmaze= and ?${other}= both name the room to open — give one. ⛔ It REFUSES rather `
+                + 'than picking one, because a link that names two rooms is a link to neither.');
+        }
+    }
+    return spec;
 }
 
 /**
@@ -458,10 +649,19 @@ export function readLabParams(search) {
 export function writeLabParams(search, {
     source = SOURCES.GENERATE, seed, biome, width, height, bounds, budget, step,
     roster = null, payloadOwned = false, skeleton = DEFAULT_SKELETON,
-    areas = DEFAULT_AREAS, require = null, elements = DEFAULT_ELEMENTS, presetLink = null,
+    areas = DEFAULT_AREAS, require = null, elements = DEFAULT_ELEMENTS, presetLink = null, wallMaze = null,
 } = {}) {
     const q = new URLSearchParams(search);
     if (payloadOwned) return q.toString();
+    /**
+     * ⛓ S2 — the wall maze's recipe, written while ITS room is on screen and DELETED once a press or a LOAD has
+     * replaced it (the `presetLink` rule). ⛔ Rewritten in place when present; a bar without it is untouched.
+     */
+    if (wallMaze) {
+        q.set('wallmaze', formatWallMaze(wallMaze));
+    } else {
+        q.delete('wallmaze');
+    }
     /**
      * ⛓⛓ MAZE CONVERTED LINK — `presetLink` is the `{preset, region}` the room ON SCREEN was opened by (see
      * `readPresetLinkParams`): written back while it is, DELETED once a press or a LOAD has replaced that room.
@@ -1572,6 +1772,13 @@ export function labPayload(state) {
          * conversion, so a paste of an edited room still says the Seedling level is the ORIGINAL. ⛔ Absent for every
          * other room (generated, directed, a bare sidecar paste), so their payloads are byte-identical to before.
          */
+        /**
+         * ⛓ S2 — THE WALL MAZE'S RECIPE AND THE GENERATOR'S STATS, written only for a room `?wallmaze=` built (and
+         * still about it). ⛔ Absent for every other room, so their payloads are byte-identical to before.
+         */
+        ...(wallMazeOfState(state) ? {
+            wall_maze: (({ base: _b, ...w }) => w)(wallMazeOfState(state)),
+        } : {}),
         ...(convertedFromOfState(state) ? {
             converted_from: {
                 map_document: state.convertedFrom.map_document,
@@ -1912,6 +2119,10 @@ export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
         /** ⛓ MAZE PASTED ROOM LINK — the map/level a lab payload says it was converted from; the key is ABSENT (not
          *  null) for every payload without one, so those states are unchanged. */
         ...(convertedFromOf(payload) ? { convertedFrom: convertedFromFor(convertedFromOf(payload), world) } : {}),
+        /** ⛓ S2 — a saved wall maze says what built it; ABSENT (not null) for every payload without the block. */
+        ...(wallMazeOfPayload(payload) ? {
+            wallMaze: Object.freeze({ ...wallMazeOfPayload(payload), base: world }),
+        } : {}),
     });
 }
 
@@ -1974,6 +2185,8 @@ export function describeState(state, solved = null, walk = null) {
     /** ⛓ ARC 2 SLICE 4 — the element, in the URL's own spelling and through the
      *  SAME formatter, named only when one was asked for. */
     const elementText = formatElementSpec(state.elements ?? DEFAULT_ELEMENTS);
+    /** ⛓ S2 — a wall maze names its recipe and the generator's stats line in place of the LOADED clause. */
+    const wallMaze = wallMazeOfState(state);
     const bits = [
         `seed ${state.seed} · ${state.biome} · ${state.width}x${state.height} · step ${state.step}`
             + (skelText === DEFAULT_SKELETON_KIND
@@ -1983,7 +2196,10 @@ export function describeState(state, solved = null, walk = null) {
             + (requireText === '' ? '' : ` · requires: ${requireText}`)
             + (directives ? `, then ${directives} directed attempt(s)` : '')
             + (edits ? `, then ${editText}` : '')
-            + (state.loaded ? ' · LOADED from a payload' : ''),
+            + (wallMaze
+                ? ` · WALL MAZE ${formatWallMaze(wallMaze)} (the panel's generator)`
+                    + `${wallMaze.stats ? ` — ${wallMazeStatsLine(wallMaze.stats)}` : ''}`
+                : (state.loaded ? ' · LOADED from a payload' : '')),
         /**
          * ⛓⛓⛓ ARC 5, SLICE 6b — **THE DENSITY IDENTITY BLOCK** (§3.6), the same
          * six levers the Seedling page prints and through the SAME function
@@ -2072,7 +2288,8 @@ export function describeState(state, solved = null, walk = null) {
      * exists to state, and the one case where it used to be silent was the
      * case where the level came from somebody else's file.
      */
-    if (directives || edits || state.loaded) {
+    /** ⛓ S2 — ⚠ a wall maze with no edits IS reproduced by its URL (`?wallmaze=` + seed/size), so it is exempt. */
+    if (directives || edits || (state.loaded && !wallMaze)) {
         bits.push('⚠ the URL is NOT a reproduction of this construction — it names the '
             + 'LADDER alone; the PAYLOAD is (download / the save box)');
     }

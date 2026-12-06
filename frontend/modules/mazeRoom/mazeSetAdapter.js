@@ -60,8 +60,8 @@ import {
     stampLibraryIdentity, validateRegionLibrary,
 } from '../procgenPipeline/regionLibraryValidator.js';
 import { blankTileGridLibraryEntry, captureTileGridLibraryEntry } from './mazeLibraryEntry.js';
-import { createWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
-import { serializeMazeWorld } from './mazeSerializer.js';
+import { createWorld } from './mazeRoomEngine.js';
+import { captureExtract, captureSerialize } from './mazeLabCapture.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
     LINK_ONE_WAY_DEFAULT, assertOverlay, deriveAtlasOf, emptyMazeOverlay, exitRuleKey,
@@ -264,8 +264,11 @@ export function setWriteOps(desc, x, y) {
  * an override for a caller that wants the registry's.
  */
 export const MAZE_CAPTURE_DEPS = Object.freeze({
-    serialize: serializeMazeWorld,
-    extract: extractPathsAndObstacles,
+    // ⛓ lab-maze-refused-rooms-fix — the lab's capture deps (`mazeLabCapture.js`): `serializeMazeWorld` and
+    //   `extractPathsAndObstacles` on every room they accept, byte for byte; on a room they refuse, the action rows a
+    //   strike obstacle names and a names-only extraction where the block-world search cannot count.
+    serialize: captureSerialize,
+    extract: captureExtract,
     substrate: 'maze',
 });
 

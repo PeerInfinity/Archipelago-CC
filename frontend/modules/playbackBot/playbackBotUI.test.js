@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 class FakeElement {
     constructor(tag) {
@@ -63,7 +64,8 @@ const fakeDocument = {
 beforeEach(() => { globalThis.document = fakeDocument; });
 afterEach(() => { delete globalThis.document; });
 
-import { PlaybackBotUI, buildLocationIndex, buildSphereQueue, formatSphereTag } from './playbackBotUI.js';
+import { PlaybackBotUI, BOT_STEP_GLYPH, BOT_STEP_TITLE, buildLocationIndex, buildSphereQueue, formatSphereTag } from './playbackBotUI.js';
+import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { regionScopeOf, routeCollectionRows, routeEventsBefore, routeEventsPlan, scopeReads } from './routeEvents.js';
 import { gameStateEventsOf } from '../procgenCore/eventRoute.js';
@@ -1312,6 +1314,57 @@ describe('PlaybackBotUI — an unresolvable walkTo is a NAMED failure, not a sta
         expect(bot.getStatus()).not.toContain('error:');
     });
 
+    it('⛓ SHOW THE HOLD — a held solve\'s note shows Stop beside the status; Stop calls the controller\'s stopSolve (the panel\'s Stop); the ticks are not logged', () => {
+        const controller = makeFakeController();
+        controller.stopSolve = (...args) => { controller.calls.push({ method: 'stopSolve', args }); return true; };
+        const bot = new PlaybackBotUI({
+            getSphereData: () => sphereData,
+            getStaticData: () => staticData,
+            getActiveController: () => controller,
+        });
+        const root = bot.getElement();
+        const stop = root.queryAll((el) => el.className === 'playback-bot-solve-stop')[0];
+        const statusEl = root.queryAll((el) => el.className === 'playback-bot-status')[0];
+        expect(stop?.textContent).toBe('Stop');
+        expect(stop.hidden).toBe(true);
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        bot.play();
+        const status = bot.getStatus();
+        const target = { kind: 'location', name: 'Loc A' };
+        const hold = (elapsedMs, limitMs = 300000) => ({ elapsedMs, limitMs, budgetWork: 640 });
+        const logBefore = bot.getLog().length;
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'solving… 0:00 · limit 5:00 · budget 640 work units', hold: hold(0) });
+        expect(stop.hidden).toBe(false);
+        expect(bot.getWalkHold()).toEqual(hold(0));
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'solving… 0:01 · limit 5:00 · budget 640 work units', hold: hold(1000) });
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'solving… 1:52 · limit 5:00 · budget 640 work units', hold: hold(112000) });
+        expect(statusEl.textContent).toBe(`${status} — solving… 1:52 · limit 5:00 · budget 640 work units`);
+        // the hold's first note is logged once; its ticks are not
+        expect(bot.getLog().slice(logBefore)).toEqual([`${status} — solving… 0:00 · limit 5:00 · budget 640 work units`]);
+        // ⛔ mutant guard: the button's click must reach `stopSolve` (an unwired Stop leaves `calls` without it)
+        for (const fn of stop._listeners.click ?? []) fn({});
+        expect(controller.calls.filter((c) => c.method === 'stopSolve')).toHaveLength(1);
+        expect(bot.getLog().at(-1)).toBe('Stop: the held solve was stopped');
+        // the hold ends: the walk FAILS by name (the stop's own failure) — Stop goes, though no null note came
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'solving… 1:53 · limit 5:00 · budget 640 work units', hold: hold(113000) });
+        expect(stop.hidden).toBe(false);
+        bot.onWalkFailed({ substrate: 'flash_seedling', target, reason: 'the JS runtime\'s walk failed: the solve was stopped by the player on reach-exit in level 0' });
+        expect(stop.hidden).toBe(true);
+        expect(bot.getWalkHold()).toBeNull();
+        expect(bot.getWalkNote()).toBeNull();          // the held note goes with the hold: no frozen clock after the error
+        expect(statusEl.textContent).toBe(bot.getStatus());
+        // … or the note clears: Stop stays gone
+        bot.onWalkNote({ note: null });
+        expect(stop.hidden).toBe(true);
+        expect(bot.getWalkHold()).toBeNull();
+        // a note WITHOUT hold (a decline; the wasm runtime's own notes) never shows Stop
+        bot.onWalkNote({ substrate: 'flash_seedling', target, note: 'the solver declined — x; walking instead' });
+        expect(stop.hidden).toBe(true);
+        // … and a failure after such a note leaves it, as before this slice
+        bot.onWalkFailed({ substrate: 'flash_seedling', target, reason: 'the JS runtime\'s walk failed: not reached' });
+        expect(bot.getWalkNote()).toBe('the solver declined — x; walking instead');
+    });
+
     it('a controller that accepts the target is unaffected', () => {
         const controller = makeFakeController();
         const bot = new PlaybackBotUI({
@@ -2536,5 +2589,208 @@ describe('PlaybackBotUI — connected checks land on the server echo (sdc-bot-co
         await new Promise((r) => setTimeout(r, 150));
         expect(world.checked).toEqual(['Loc A']);
         expect(bot.getLog()).toEqual([]);
+    });
+});
+
+describe('PlaybackBotUI — Instant keeps every leg instant', () => {
+    // A controller with the Seedling controller's clock flag: play() clears `_instant`, instant() sets it
+    // (seedlingPlaybackController.js play/instant).
+    function makeInstantFlagController() {
+        const c = makeFakeController();
+        c._instant = false;
+        const play = c.play;
+        const instant = c.instant;
+        c.play = (...args) => { c._instant = false; play(...args); };
+        c.instant = (...args) => { c._instant = true; instant(...args); };
+        return c;
+    }
+
+    function makeThreeLegBot(controller) {
+        const bot = new PlaybackBotUI({
+            getSphereData: () => [
+                { sphereIndex: 0, fractionalIndex: 1, locations: ['Loc A'] },
+                { sphereIndex: 0, fractionalIndex: 2, locations: ['Loc B'] },
+                { sphereIndex: 1, fractionalIndex: 0, locations: ['Loc C'] },
+            ],
+            getStaticData: () => ({
+                regions: new Map([['region_a', { locations: [{ name: 'Loc A' }, { name: 'Loc B' }, { name: 'Loc C' }] }]]),
+            }),
+            getActiveController: () => controller,
+        });
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        return bot;
+    }
+
+    // The clock command each leg's walkTo was followed by (the leg's kick).
+    function kicksAfterWalkTos(controller) {
+        const kicks = [];
+        controller.calls.forEach((call, i) => {
+            if (call.method !== 'walkTo') return;
+            const next = controller.calls.slice(i + 1).find((c) => c.method === 'play' || c.method === 'instant');
+            kicks.push(next ? { method: next.method, args: next.args } : null);
+        });
+        return kicks;
+    }
+
+    it('with Instant on, legs 2..n are kicked with instant and the controller stays instant', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        await bot.instant();
+        expect(controller._instant).toBe(true);
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(controller.calls.filter((c) => c.method === 'walkTo')).toHaveLength(2));
+        expect(controller._instant).toBe(true);
+        bot.onLocationCheck({ locationName: 'Loc B' });
+        await vi.waitFor(() => expect(controller.calls.filter((c) => c.method === 'walkTo')).toHaveLength(3));
+        expect(controller._instant).toBe(true);
+        expect(controller.calls.some((c) => c.method === 'play')).toBe(false);
+        expect(kicksAfterWalkTos(controller)).toEqual([
+            { method: 'instant', args: [] },
+            { method: 'instant', args: [] },
+            { method: 'instant', args: [] },
+        ]);
+    });
+
+    // ⚖ Robert 2026-12-04 (ed08264e): the ☑ Instant box is the only thing that turns Instant on or off. ▶, ⏯, ⏹, ↺
+    // and the Speed never clear it; `instant()` is "tick the box, then ▶".
+    const lastKick = (controller) => {
+        const i = controller.calls.map((c) => c.method).lastIndexOf('walkTo');
+        const next = controller.calls.slice(i + 1).find((c) => c.method === 'play' || c.method === 'instant');
+        return next ? { method: next.method, args: next.args } : null;
+    };
+    const walkTos = (controller) => controller.calls.filter((c) => c.method === 'walkTo').length;
+    const clockCalls = (controller) => controller.calls.filter((c) => c.method === 'play' || c.method === 'instant');
+
+    it("Instant, Stop, Speed, Step: the step's leg is kicked with instant (⏹ and the Speed keep the box)", async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        await bot.instant();
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(walkTos(controller)).toBe(2));
+        bot.stop();
+        bot.setRate(9);
+        expect(bot.isInstant()).toBe(true);
+        bot.onLocationCheck({ locationName: 'Loc B' });
+        await bot.step();
+        expect(walkTos(controller)).toBe(3);
+        expect(lastKick(controller)).toEqual({ method: 'instant', args: [] });
+        expect(controller._instant).toBe(true);
+    });
+
+    it('▶ Play keeps the box: with it ticked, Play runs every leg instant and never dispatches play', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        await bot.instant();
+        bot.stop();
+        await bot.play(5);
+        expect(bot.isInstant()).toBe(true);
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(walkTos(controller)).toBe(2));
+        expect(lastKick(controller)).toEqual({ method: 'instant', args: [] });
+        expect(clockCalls(controller).every((c) => c.method === 'instant')).toBe(true);
+        expect(controller._instant).toBe(true);
+    });
+
+    it('↺ Reset keeps the box: a later Step is kicked with instant', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        bot.setRate(6);
+        await bot.instant();
+        bot.reset();
+        expect(bot.isInstant()).toBe(true);
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        const before = walkTos(controller);
+        await bot.step();
+        expect(walkTos(controller)).toBe(before + 1);
+        expect(lastKick(controller)).toEqual({ method: 'instant', args: [] });
+    });
+
+    it('the box ticked by setInstant(true): ▶ Play and every leg are instant; unticked, the next leg is play at the rate', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        bot.setInstant(true);
+        await bot.play(7);
+        expect(clockCalls(controller).map((c) => c.method)).toEqual(['instant', 'instant']);
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(walkTos(controller)).toBe(2));
+        expect(lastKick(controller)).toEqual({ method: 'instant', args: [] });
+        bot.setInstant(false);
+        expect(bot.isInstant()).toBe(false);
+        bot.onLocationCheck({ locationName: 'Loc B' });
+        await vi.waitFor(() => expect(walkTos(controller)).toBe(3));
+        expect(lastKick(controller)).toEqual({ method: 'play', args: [7] });
+        expect(controller._instant).toBe(false);
+    });
+
+    it('instant() ticks the box; the box starts off', async () => {
+        const bot = makeThreeLegBot(makeInstantFlagController());
+        expect(bot.isInstant()).toBe(false);
+        await bot.instant();
+        expect(bot.isInstant()).toBe(true);
+    });
+
+    it("the bar's button row carries the ☑ Instant box, and it is the box's state both ways", () => {
+        const bot = makeThreeLegBot(makeInstantFlagController());
+        const root = bot.getElement();
+        const row = root.queryAll((el) => el.className === 'playback-control-bar-buttons')[0];
+        const label = row.children.find((el) => el.className === 'playback-bot-instant-toggle');
+        expect(label).toBeTruthy();
+        const cb = label.children.find((el) => el.tagName === 'INPUT');
+        expect(cb.type).toBe('checkbox');
+        expect(label.children.some((el) => el.textContent === 'Instant')).toBe(true);
+        expect(cb.checked).toBe(false);
+        cb.checked = true;
+        cb._listeners.change.forEach((fn) => fn());
+        expect(bot.isInstant()).toBe(true);
+        bot.setInstant(false);
+        expect(cb.checked).toBe(false);
+    });
+
+    it('⏭ and ↺ are hidden for the bot by its own stylesheet only, scoped to .playback-bot', () => {
+        const css = readFileSync(new URL('./playbackBot.css', import.meta.url), 'utf8');
+        const rule = css.match(/([^{}]*)\{\s*display:\s*none;\s*\}/g)?.find((r) => r.includes('button-reset')) ?? '';
+        expect(rule).toMatch(/\.playback-bot \.playback-control-bar-button-instant\s*,/);
+        expect(rule).toMatch(/\.playback-bot \.playback-control-bar-button-reset\s*\{/);
+        // Scoped: no bare selector that would reach the Maze Room's bar.
+        expect(css).not.toMatch(/(^|[},]\s*)\.playback-control-bar-button-(instant|reset)\b/m);
+    });
+
+    it("⚖ the bot's Step button reads ▶| with the tooltip 'Step: advance one move' (one constant each)", () => {
+        const bot = makeThreeLegBot(makeInstantFlagController());
+        const row = bot.getElement().queryAll((el) => el.className === 'playback-control-bar-buttons')[0];
+        const step = row.children.find((el) => String(el.className).split(' ').includes('playback-control-bar-button-step'));
+        expect(BOT_STEP_GLYPH).toBe('▶|');
+        expect(BOT_STEP_TITLE).toBe('Step: advance one move');
+        expect(step.textContent).toBe(BOT_STEP_GLYPH);
+        expect(step.title).toBe(BOT_STEP_TITLE);
+        // The other buttons keep the shared bar's glyphs: ▶ Play and ⏹ Stop (⏭ and ↺ are in the DOM, hidden by css).
+        const byTitle = (t) => row.children.find((el) => el.title === t);
+        expect(byTitle('Play').textContent).toBe('▶');
+        expect(byTitle('Stop').textContent).toBe('⏹');
+    });
+
+    it('the shared bar is unchanged for its other users (the Maze Room): ⏭ ⏯ ▶ ⏹ ↺, Step titled "Step"', () => {
+        const bar = new PlaybackControlBar({ label: 'Maze', actions: {} });
+        const row = bar.getElement().children.find((el) => el.className === 'playback-control-bar-buttons');
+        expect(row.children.map((el) => el.textContent)).toEqual(['⏭', '⏯', '▶', '⏹', '↺']);
+        expect(row.children.map((el) => el.title)).toEqual(['Instant', 'Step', 'Play', 'Stop', 'Reset']);
+        expect(row.children.some((el) => el.className === 'playback-bot-instant-toggle')).toBe(false);
+    });
+
+    it('with Instant off, every leg is kicked with play at the rate (unchanged)', async () => {
+        const controller = makeInstantFlagController();
+        const bot = makeThreeLegBot(controller);
+        await bot.play(7);
+        bot.onLocationCheck({ locationName: 'Loc A' });
+        await vi.waitFor(() => expect(controller.calls.filter((c) => c.method === 'walkTo')).toHaveLength(2));
+        bot.onLocationCheck({ locationName: 'Loc B' });
+        await vi.waitFor(() => expect(controller.calls.filter((c) => c.method === 'walkTo')).toHaveLength(3));
+        expect(controller._instant).toBe(false);
+        expect(controller.calls.some((c) => c.method === 'instant')).toBe(false);
+        expect(kicksAfterWalkTos(controller)).toEqual([
+            { method: 'play', args: [7] },
+            { method: 'play', args: [7] },
+            { method: 'play', args: [7] },
+        ]);
     });
 });

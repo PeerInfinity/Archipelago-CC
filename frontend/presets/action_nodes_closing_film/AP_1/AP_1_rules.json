@@ -1,0 +1,2533 @@
+{
+  "schema_version": 3,
+  "game_name": "Action Nodes",
+  "game_directory": "action_nodes",
+  "archipelago_version": "0.6.7",
+  "generation_seed": 1,
+  "seed_name": "",
+  "player_names": {
+    "1": "Player1"
+  },
+  "regions": {
+    "1": {
+      "Menu": {
+        "name": "Menu",
+        "exits": [
+          {
+            "name": "Menu -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "Menu -> Case",
+            "connected_region": "Case",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "afternoon": {
+        "name": "afternoon",
+        "exits": [
+          {
+            "name": "afternoon -> booth",
+            "connected_region": "booth",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> roof",
+            "connected_region": "roof",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> office",
+            "connected_region": "office",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> taproom",
+            "connected_region": "taproom",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> gridlock",
+            "connected_region": "gridlock",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> watch",
+            "connected_region": "watch",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> foyer",
+            "connected_region": "foyer",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> tomas",
+            "connected_region": "tomas",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> joss",
+            "connected_region": "joss",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "afternoon -> pitches",
+            "connected_region": "pitches",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "booth": {
+        "name": "booth",
+        "exits": [
+          {
+            "name": "booth -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Look over the projection booth",
+            "id": 40000010,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "14 Weir Street",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "roof": {
+        "name": "roof",
+        "exits": [
+          {
+            "name": "roof -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Go up on the roof and look at the hatch from outside",
+            "id": 40000007,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The bus shelter on Weir Street",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "office": {
+        "name": "office",
+        "exits": [
+          {
+            "name": "office -> basement",
+            "connected_region": "basement",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The projection booth"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "14 Weir Street"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "office -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Farida Aziz in the office about the spare card",
+            "id": 40000000,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The projection booth"
+              }
+            },
+            "item": {
+              "name": "The office",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "taproom": {
+        "name": "taproom",
+        "exits": [
+          {
+            "name": "taproom -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Greg Nolan at the Tap Room",
+            "id": 40000001,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The office"
+              }
+            },
+            "item": {
+              "name": "Gridlock",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "gridlock": {
+        "name": "gridlock",
+        "exits": [
+          {
+            "name": "gridlock -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Mei Tan at Gridlock",
+            "id": 40000002,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The office"
+              }
+            },
+            "item": {
+              "name": "The Tap Room",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "watch": {
+        "name": "watch",
+        "exits": [
+          {
+            "name": "watch -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Watch the basement door of 14 Weir Street from the bus shelter",
+            "id": 40000012,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: Who took the festival drive?"
+              }
+            },
+            "item": {
+              "name": "Tomas at the box office",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "foyer": {
+        "name": "foyer",
+        "exits": [
+          {
+            "name": "foyer -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Look for Tomas Reyes in the foyer",
+            "id": 40000009,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: Who took the festival drive?"
+              }
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "tomas": {
+        "name": "tomas",
+        "exits": [
+          {
+            "name": "tomas -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Tomas Reyes at the box office where he has been today",
+            "id": 40000003,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: Who took the festival drive?"
+              }
+            },
+            "item": {
+              "name": "The basement of 14 Weir Street",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "joss": {
+        "name": "joss",
+        "exits": [
+          {
+            "name": "joss -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street",
+            "id": 40000005,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Solved: Who took the festival drive?"
+              }
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "pitches": {
+        "name": "pitches",
+        "exits": [
+          {
+            "name": "pitches -> basement",
+            "connected_region": "basement",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The projection booth"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "14 Weir Street"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "pitches -> afternoon",
+            "connected_region": "afternoon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text",
+            "id": 40000006,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "14 Weir Street"
+              }
+            },
+            "item": {
+              "name": "The projection booth",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "basement": {
+        "name": "basement",
+        "exits": [
+          {
+            "name": "basement -> office",
+            "connected_region": "office",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "basement -> pitches",
+            "connected_region": "pitches",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Bring Ruth Calder to the basement of 14 Weir Street",
+            "id": 40000004,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The projection booth"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "14 Weir Street"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The Canal Road pitches"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "Case": {
+        "name": "Case",
+        "exits": [],
+        "locations": [
+          {
+            "name": "How was the booth got into?",
+            "id": 40000008,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The projection booth"
+              }
+            },
+            "item": {
+              "name": "The Canal Road pitches",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          },
+          {
+            "name": "Solved: How was the booth got into?",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The projection booth"
+              }
+            },
+            "item": {
+              "name": "Solved: How was the booth got into?",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          },
+          {
+            "name": "Who took the festival drive?",
+            "id": 40000014,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The projection booth"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Gridlock"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The office"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The Tap Room"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: How was the booth got into?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "The roof",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          },
+          {
+            "name": "Solved: Who took the festival drive?",
+            "id": null,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The projection booth"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Gridlock"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The office"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The Tap Room"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: How was the booth got into?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "Solved: Who took the festival drive?",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          },
+          {
+            "name": "Where is the festival drive now?",
+            "id": 40000013,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The basement of 14 Weir Street"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The Canal Road pitches"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: Who took the festival drive?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "Victory",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            },
+            "locked": true
+          },
+          {
+            "name": "Was Tomas Reyes at the box office between one and two this afternoon?",
+            "id": 40000011,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Tomas at the box office"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The bus shelter on Weir Street"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "The foyer",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "start_regions": {
+    "1": {
+      "default": [
+        "Menu"
+      ],
+      "available": []
+    }
+  },
+  "items": {
+    "1": {
+      "The projection booth": {
+        "name": "The projection booth",
+        "id": 40000009,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The roof": {
+        "name": "The roof",
+        "id": 40000010,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The office": {
+        "name": "The office",
+        "id": 40000008,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The Tap Room": {
+        "name": "The Tap Room",
+        "id": 40000004,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Gridlock": {
+        "name": "Gridlock",
+        "id": 40000002,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The bus shelter on Weir Street": {
+        "name": "The bus shelter on Weir Street",
+        "id": 40000006,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The foyer": {
+        "name": "The foyer",
+        "id": 40000007,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "Tomas at the box office": {
+        "name": "Tomas at the box office",
+        "id": 40000011,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "14 Weir Street": {
+        "name": "14 Weir Street",
+        "id": 40000000,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The Canal Road pitches": {
+        "name": "The Canal Road pitches",
+        "id": 40000003,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The basement of 14 Weir Street": {
+        "name": "The basement of 14 Weir Street",
+        "id": 40000005,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "A loose note": {
+        "name": "A loose note",
+        "id": 40000001,
+        "groups": [],
+        "classification": "filler",
+        "type": null,
+        "max_count": 3
+      },
+      "Victory": {
+        "name": "Victory",
+        "id": 40000012,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Solved: How was the booth got into?": {
+        "name": "Solved: How was the booth got into?",
+        "id": null,
+        "groups": [
+          "Event"
+        ],
+        "classification": "progression",
+        "event": true,
+        "type": "Event",
+        "max_count": 1
+      },
+      "Solved: Who took the festival drive?": {
+        "name": "Solved: Who took the festival drive?",
+        "id": null,
+        "groups": [
+          "Event"
+        ],
+        "classification": "progression",
+        "event": true,
+        "type": "Event",
+        "max_count": 1
+      }
+    }
+  },
+  "item_groups": {
+    "1": []
+  },
+  "itempool_counts": {
+    "1": {
+      "The projection booth": 1,
+      "The roof": 1,
+      "The office": 1,
+      "The Tap Room": 1,
+      "Gridlock": 1,
+      "The bus shelter on Weir Street": 1,
+      "The foyer": 1,
+      "Tomas at the box office": 1,
+      "14 Weir Street": 1,
+      "The Canal Road pitches": 1,
+      "The basement of 14 Weir Street": 1,
+      "A loose note": 3,
+      "Victory": 1,
+      "Solved: How was the booth got into?": 1,
+      "Solved: Who took the festival drive?": 1
+    }
+  },
+  "world": {
+    "1": {
+      "game": "Action Nodes",
+      "world_class_name": "ActionNodesWorld",
+      "options": {},
+      "world_directory": "action_nodes",
+      "slot_data": {
+        "mystery": {
+          "story": "closing-film",
+          "version": "81e1f901cadd",
+          "case": "cases/miniatures/closing-film",
+          "goal": "q.where",
+          "locations": {
+            "How was the booth got into?": "q.how",
+            "Who took the festival drive?": "q.who",
+            "Where is the festival drive now?": "q.where",
+            "Was Tomas Reyes at the box office between one and two this afternoon?": "q.afternoon"
+          },
+          "items": {
+            "The projection booth": "booth",
+            "The roof": "roof",
+            "The office": "office",
+            "The Tap Room": "taproom",
+            "Gridlock": "gridlock",
+            "The bus shelter on Weir Street": "watch",
+            "The foyer": "foyer",
+            "Tomas at the box office": "tomas",
+            "14 Weir Street": "joss",
+            "The Canal Road pitches": "pitches",
+            "The basement of 14 Weir Street": "basement"
+          }
+        }
+      }
+    }
+  },
+  "game_info": {
+    "1": {
+      "completion_condition": {
+        "type": "item_check",
+        "item": "Victory"
+      }
+    }
+  },
+  "helpers": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": false
+    }
+  },
+  "canonical_placements": {
+    "1": {}
+  },
+  "progression_mapping": {
+    "1": {}
+  },
+  "starting_items": {
+    "1": []
+  },
+  "preset_sidecars": {
+    "1": {
+      "afternoon": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "afternoon",
+          "name": "Saturday, one in the afternoon",
+          "kind": "start",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "exits": [
+            {
+              "exit_id": "booth",
+              "exitName": "afternoon -> booth",
+              "targetRegion": "booth"
+            },
+            {
+              "exit_id": "roof",
+              "exitName": "afternoon -> roof",
+              "targetRegion": "roof"
+            },
+            {
+              "exit_id": "office",
+              "exitName": "afternoon -> office",
+              "targetRegion": "office"
+            },
+            {
+              "exit_id": "taproom",
+              "exitName": "afternoon -> taproom",
+              "targetRegion": "taproom"
+            },
+            {
+              "exit_id": "gridlock",
+              "exitName": "afternoon -> gridlock",
+              "targetRegion": "gridlock"
+            },
+            {
+              "exit_id": "watch",
+              "exitName": "afternoon -> watch",
+              "targetRegion": "watch"
+            },
+            {
+              "exit_id": "foyer",
+              "exitName": "afternoon -> foyer",
+              "targetRegion": "foyer"
+            },
+            {
+              "exit_id": "tomas",
+              "exitName": "afternoon -> tomas",
+              "targetRegion": "tomas"
+            },
+            {
+              "exit_id": "joss",
+              "exitName": "afternoon -> joss",
+              "targetRegion": "joss"
+            },
+            {
+              "exit_id": "pitches",
+              "exitName": "afternoon -> pitches",
+              "targetRegion": "pitches"
+            }
+          ]
+        }
+      },
+      "booth": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "booth",
+          "name": "Look over the projection booth",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "afternoon",
+              "exitName": "booth -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "location": "Look over the projection booth"
+        }
+      },
+      "roof": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "roof",
+          "name": "Go up on the roof and look at the hatch from outside",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "afternoon",
+              "exitName": "roof -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "location": "Go up on the roof and look at the hatch from outside"
+        }
+      },
+      "office": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "office",
+          "name": "Ask Farida Aziz in the office about the spare card",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "booth": {
+                "name": "Read: The projection booth",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "basement",
+              "exitName": "office -> basement",
+              "targetRegion": "basement"
+            },
+            {
+              "exit_id": "afternoon",
+              "exitName": "office -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 1
+          },
+          "location": "Ask Farida Aziz in the office about the spare card"
+        }
+      },
+      "taproom": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "taproom",
+          "name": "Ask Greg Nolan at the Tap Room",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "office": {
+                "name": "Read: The office",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "afternoon",
+              "exitName": "taproom -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "location": "Ask Greg Nolan at the Tap Room"
+        }
+      },
+      "gridlock": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "gridlock",
+          "name": "Ask Mei Tan at Gridlock",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "office": {
+                "name": "Read: The office",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "afternoon",
+              "exitName": "gridlock -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "location": "Ask Mei Tan at Gridlock"
+        }
+      },
+      "watch": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "watch",
+          "name": "Watch the basement door of 14 Weir Street from the bus shelter",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.who": {
+                "name": "Who took the festival drive?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "afternoon",
+              "exitName": "watch -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 0
+          },
+          "location": "Watch the basement door of 14 Weir Street from the bus shelter"
+        }
+      },
+      "foyer": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "foyer",
+          "name": "Look for Tomas Reyes in the foyer",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.who": {
+                "name": "Who took the festival drive?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "afternoon",
+              "exitName": "foyer -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 0
+          },
+          "location": "Look for Tomas Reyes in the foyer"
+        }
+      },
+      "tomas": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "tomas",
+          "name": "Ask Tomas Reyes at the box office where he has been today",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.who": {
+                "name": "Who took the festival drive?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "afternoon",
+              "exitName": "tomas -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 1,
+            "until": 4
+          },
+          "location": "Ask Tomas Reyes at the box office where he has been today"
+        }
+      },
+      "joss": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "joss",
+          "name": "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {},
+            "solved": {
+              "q.who": {
+                "name": "Who took the festival drive?"
+              }
+            }
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "afternoon",
+              "exitName": "joss -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 2,
+            "until": 4
+          },
+          "location": "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street"
+        }
+      },
+      "pitches": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "pitches",
+          "name": "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "joss": {
+                "name": "Read: 14 Weir Street",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "afternoon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "basement",
+              "exitName": "pitches -> basement",
+              "targetRegion": "basement"
+            },
+            {
+              "exit_id": "afternoon",
+              "exitName": "pitches -> afternoon",
+              "targetRegion": "afternoon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 1
+          },
+          "location": "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text"
+        }
+      },
+      "basement": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "basement",
+          "name": "Bring Ruth Calder to the basement of 14 Weir Street",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "pitches": {
+                "name": "Read: The Canal Road pitches",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "office",
+              "pitches"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "office",
+              "exitName": "basement -> office",
+              "targetRegion": "office",
+              "reverse": true
+            },
+            {
+              "exit_id": "pitches",
+              "exitName": "basement -> pitches",
+              "targetRegion": "pitches",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 2,
+            "until": 4
+          },
+          "location": "Bring Ruth Calder to the basement of 14 Weir Street"
+        }
+      },
+      "Case": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "Case",
+          "name": "Case",
+          "kind": "case",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "story": "closing-film",
+          "questions": [
+            {
+              "question": "q.how",
+              "location": "How was the booth got into?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The projection booth"
+                  ],
+                  "requires": []
+                }
+              ],
+              "solved_event": "Solved: How was the booth got into?"
+            },
+            {
+              "question": "q.who",
+              "location": "Who took the festival drive?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "Gridlock",
+                    "The Tap Room",
+                    "The office",
+                    "The projection booth"
+                  ],
+                  "requires": [
+                    "q.how"
+                  ]
+                }
+              ],
+              "solved_event": "Solved: Who took the festival drive?"
+            },
+            {
+              "question": "q.where",
+              "location": "Where is the festival drive now?",
+              "goal": true,
+              "ways": [
+                {
+                  "items": [
+                    "The Canal Road pitches",
+                    "The basement of 14 Weir Street"
+                  ],
+                  "requires": [
+                    "q.who"
+                  ]
+                }
+              ]
+            },
+            {
+              "question": "q.afternoon",
+              "location": "Was Tomas Reyes at the box office between one and two this afternoon?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The bus shelter on Weir Street",
+                    "Tomas at the box office"
+                  ],
+                  "requires": []
+                }
+              ]
+            }
+          ],
+          "exits": []
+        }
+      }
+    }
+  },
+  "action_nodes": {
+    "1": {
+      "schema_version": 1,
+      "graph_id": "closing-film",
+      "name": "The Closing Film",
+      "loop": {
+        "mana": 5
+      },
+      "stats": {
+        "booth": {
+          "name": "Read: The projection booth"
+        },
+        "roof": {
+          "name": "Read: The roof"
+        },
+        "office": {
+          "name": "Read: The office"
+        },
+        "taproom": {
+          "name": "Read: The Tap Room"
+        },
+        "gridlock": {
+          "name": "Read: Gridlock"
+        },
+        "watch": {
+          "name": "Read: The bus shelter on Weir Street"
+        },
+        "foyer": {
+          "name": "Read: The foyer"
+        },
+        "tomas": {
+          "name": "Read: Tomas at the box office"
+        },
+        "joss": {
+          "name": "Read: 14 Weir Street"
+        },
+        "pitches": {
+          "name": "Read: The Canal Road pitches"
+        },
+        "basement": {
+          "name": "Read: The basement of 14 Weir Street"
+        }
+      },
+      "resources": {},
+      "boosts": {
+        "The projection booth": {
+          "boon_id": "paper-booth",
+          "stats": {
+            "booth": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The roof": {
+          "boon_id": "paper-roof",
+          "stats": {
+            "roof": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The office": {
+          "boon_id": "paper-office",
+          "stats": {
+            "office": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The Tap Room": {
+          "boon_id": "paper-taproom",
+          "stats": {
+            "taproom": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Gridlock": {
+          "boon_id": "paper-gridlock",
+          "stats": {
+            "gridlock": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The bus shelter on Weir Street": {
+          "boon_id": "paper-watch",
+          "stats": {
+            "watch": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The foyer": {
+          "boon_id": "paper-foyer",
+          "stats": {
+            "foyer": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Tomas at the box office": {
+          "boon_id": "paper-tomas",
+          "stats": {
+            "tomas": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "14 Weir Street": {
+          "boon_id": "paper-joss",
+          "stats": {
+            "joss": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The Canal Road pitches": {
+          "boon_id": "paper-pitches",
+          "stats": {
+            "pitches": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The basement of 14 Weir Street": {
+          "boon_id": "paper-basement",
+          "stats": {
+            "basement": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "A loose note": {
+          "boon_id": "loose-note",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: How was the booth got into?": {
+          "boon_id": "Solved: How was the booth got into?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: Who took the festival drive?": {
+          "boon_id": "Solved: Who took the festival drive?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        }
+      },
+      "mana_per_item_default": 10,
+      "start": "afternoon",
+      "goal": "Case",
+      "action": "act",
+      "settings": {
+        "xpGainScale": 1,
+        "xpEffect": "none"
+      },
+      "clock": {
+        "start": "13:00",
+        "minutesPerUnit": 60
+      },
+      "pool": {
+        "name": "Time",
+        "unit": "h"
+      },
+      "mystery": {
+        "present": {
+          "day": 5
+        }
+      }
+    }
+  },
+  "sphere_log": [
+    {
+      "type": "metadata",
+      "seed": 1,
+      "seed_name": "",
+      "event_locations": {},
+      "event_items": {}
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {},
+            "resolved_items": {}
+          },
+          "new_accessible_locations": [
+            "Go up on the roof and look at the hatch from outside",
+            "Look over the projection booth"
+          ],
+          "new_accessible_regions": [
+            "afternoon",
+            "booth",
+            "Case",
+            "foyer",
+            "gridlock",
+            "joss",
+            "Menu",
+            "office",
+            "pitches",
+            "roof",
+            "taproom",
+            "tomas",
+            "watch"
+          ],
+          "sphere_locations": []
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The bus shelter on Weir Street": 1
+            },
+            "resolved_items": {
+              "The bus shelter on Weir Street": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Go up on the roof and look at the hatch from outside"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "14 Weir Street": 1
+            },
+            "resolved_items": {
+              "14 Weir Street": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Look over the projection booth"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The projection booth": 1
+            },
+            "resolved_items": {
+              "The projection booth": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Farida Aziz in the office about the spare card",
+            "How was the booth got into?",
+            "Solved: How was the booth got into?"
+          ],
+          "new_accessible_regions": [
+            "basement"
+          ],
+          "sphere_locations": [
+            "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The office": 1
+            },
+            "resolved_items": {
+              "The office": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Greg Nolan at the Tap Room",
+            "Ask Mei Tan at Gridlock"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Farida Aziz in the office about the spare card"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The Canal Road pitches": 1
+            },
+            "resolved_items": {
+              "The Canal Road pitches": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Bring Ruth Calder to the basement of 14 Weir Street"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "How was the booth got into?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.3",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Solved: How was the booth got into?": 1
+            },
+            "resolved_items": {
+              "Solved: How was the booth got into?": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Solved: How was the booth got into?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "3.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Gridlock": 1
+            },
+            "resolved_items": {
+              "Gridlock": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Greg Nolan at the Tap Room"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "3.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The Tap Room": 1
+            },
+            "resolved_items": {
+              "The Tap Room": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Solved: Who took the festival drive?",
+            "Who took the festival drive?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Mei Tan at Gridlock"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "4.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Solved: Who took the festival drive?": 1
+            },
+            "resolved_items": {
+              "Solved: Who took the festival drive?": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Tomas Reyes at the box office where he has been today",
+            "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street",
+            "Look for Tomas Reyes in the foyer",
+            "Watch the basement door of 14 Weir Street from the bus shelter"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Solved: Who took the festival drive?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "5.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The basement of 14 Weir Street": 1
+            },
+            "resolved_items": {
+              "The basement of 14 Weir Street": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Where is the festival drive now?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Tomas Reyes at the box office where he has been today"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "5.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Tomas at the box office": 1
+            },
+            "resolved_items": {
+              "Tomas at the box office": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Was Tomas Reyes at the box office between one and two this afternoon?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Watch the basement door of 14 Weir Street from the bus shelter"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "6.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Victory": 1
+            },
+            "resolved_items": {
+              "Victory": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Where is the festival drive now?"
+          ]
+        }
+      }
+    }
+  ],
+  "procgen_metadata": {
+    "1": {
+      "driver": "action-graph-compiler",
+      "graph_id": "closing-film",
+      "graph_path": "frontend/modules/actionNodes/graphs/closing-film.json",
+      "region_count": 14,
+      "action_logic": {
+        "search": {
+          "item_combinations": 8192,
+          "max_states_per_combination": 523,
+          "state_budget": 200000
+        },
+        "targets": {
+          "Look over the projection booth": {
+            "node": "booth",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Look over the projection booth",
+                "steps": [
+                  "booth"
+                ],
+                "mana_left": 4
+              }
+            ]
+          },
+          "Go up on the roof and look at the hatch from outside": {
+            "node": "roof",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Go up on the roof and look at the hatch from outside",
+                "steps": [
+                  "roof"
+                ],
+                "mana_left": 4
+              }
+            ]
+          },
+          "Ask Farida Aziz in the office about the spare card": {
+            "node": "office",
+            "kind": "check",
+            "rule": "Has(The projection booth)",
+            "witnesses": [
+              {
+                "items": {
+                  "The projection booth": 1
+                },
+                "plan": "Ask Farida Aziz in the office about the spare card",
+                "steps": [
+                  "office"
+                ],
+                "mana_left": 4
+              }
+            ]
+          },
+          "Ask Greg Nolan at the Tap Room": {
+            "node": "taproom",
+            "kind": "check",
+            "rule": "Has(The office)",
+            "witnesses": [
+              {
+                "items": {
+                  "The office": 1
+                },
+                "plan": "Ask Greg Nolan at the Tap Room",
+                "steps": [
+                  "taproom"
+                ],
+                "mana_left": 4
+              }
+            ]
+          },
+          "Ask Mei Tan at Gridlock": {
+            "node": "gridlock",
+            "kind": "check",
+            "rule": "Has(The office)",
+            "witnesses": [
+              {
+                "items": {
+                  "The office": 1
+                },
+                "plan": "Ask Mei Tan at Gridlock",
+                "steps": [
+                  "gridlock"
+                ],
+                "mana_left": 4
+              }
+            ]
+          },
+          "Watch the basement door of 14 Weir Street from the bus shelter": {
+            "node": "watch",
+            "kind": "check",
+            "rule": "Has(Solved: Who took the festival drive?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: Who took the festival drive?": 1
+                },
+                "plan": "Watch the basement door of 14 Weir Street from the bus shelter",
+                "steps": [
+                  "watch"
+                ],
+                "mana_left": 4
+              }
+            ]
+          },
+          "Look for Tomas Reyes in the foyer": {
+            "node": "foyer",
+            "kind": "check",
+            "rule": "Has(Solved: Who took the festival drive?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: Who took the festival drive?": 1
+                },
+                "plan": "Look for Tomas Reyes in the foyer",
+                "steps": [
+                  "foyer"
+                ],
+                "mana_left": 4
+              }
+            ]
+          },
+          "Ask Tomas Reyes at the box office where he has been today": {
+            "node": "tomas",
+            "kind": "check",
+            "rule": "Has(Solved: Who took the festival drive?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: Who took the festival drive?": 1
+                },
+                "plan": "Ask Tomas Reyes at the box office where he has been today",
+                "steps": [
+                  "tomas"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street": {
+            "node": "joss",
+            "kind": "check",
+            "rule": "Has(Solved: Who took the festival drive?)",
+            "witnesses": [
+              {
+                "items": {
+                  "Solved: Who took the festival drive?": 1
+                },
+                "plan": "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street",
+                "steps": [
+                  "joss"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text": {
+            "node": "pitches",
+            "kind": "check",
+            "rule": "Has(14 Weir Street)",
+            "witnesses": [
+              {
+                "items": {
+                  "14 Weir Street": 1
+                },
+                "plan": "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text",
+                "steps": [
+                  "pitches"
+                ],
+                "mana_left": 4
+              }
+            ]
+          },
+          "Bring Ruth Calder to the basement of 14 Weir Street": {
+            "node": "basement",
+            "kind": "check",
+            "rule": "Has(The projection booth) & Has(14 Weir Street) & Has(The Canal Road pitches)",
+            "witnesses": [
+              {
+                "items": {
+                  "The projection booth": 1,
+                  "14 Weir Street": 1,
+                  "The Canal Road pitches": 1
+                },
+                "plan": "Ask Farida Aziz in the office about the spare card → Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text → Bring Ruth Calder to the basement of 14 Weir Street",
+                "steps": [
+                  "office",
+                  "pitches",
+                  "basement"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "How was the booth got into?": {
+            "question": "q.how",
+            "kind": "question",
+            "rule": "Has(The projection booth)",
+            "checked_by": "the mystery page (mystery:questionSolved)",
+            "solved_event": "Solved: How was the booth got into?"
+          },
+          "Who took the festival drive?": {
+            "question": "q.who",
+            "kind": "question",
+            "rule": "Has(Gridlock) & Has(The Tap Room) & Has(The office) & Has(The projection booth) & Has(Solved: How was the booth got into?)",
+            "checked_by": "the mystery page (mystery:questionSolved)",
+            "solved_event": "Solved: Who took the festival drive?"
+          },
+          "Where is the festival drive now?": {
+            "question": "q.where",
+            "kind": "goal",
+            "rule": "Has(The Canal Road pitches) & Has(The basement of 14 Weir Street) & Has(Solved: Who took the festival drive?)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          },
+          "Was Tomas Reyes at the box office between one and two this afternoon?": {
+            "question": "q.afternoon",
+            "kind": "question",
+            "rule": "Has(The bus shelter on Weir Street) & Has(Tomas at the box office)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          }
+        },
+        "exits": {
+          "afternoon -> booth": "True",
+          "afternoon -> roof": "True",
+          "afternoon -> office": "True",
+          "afternoon -> taproom": "True",
+          "afternoon -> gridlock": "True",
+          "afternoon -> watch": "True",
+          "afternoon -> foyer": "True",
+          "afternoon -> tomas": "True",
+          "afternoon -> joss": "True",
+          "afternoon -> pitches": "True",
+          "office -> basement": "Has(The projection booth) & Has(14 Weir Street)",
+          "pitches -> basement": "Has(The projection booth) & Has(14 Weir Street)"
+        },
+        "placements": {
+          "Watch the basement door of 14 Weir Street from the bus shelter": "Tomas at the box office",
+          "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text": "The projection booth",
+          "Ask Greg Nolan at the Tap Room": "Gridlock",
+          "Ask Tomas Reyes at the box office where he has been today": "The basement of 14 Weir Street",
+          "Go up on the roof and look at the hatch from outside": "The bus shelter on Weir Street",
+          "Ask Farida Aziz in the office about the spare card": "The office",
+          "Look over the projection booth": "14 Weir Street",
+          "Ask Mei Tan at Gridlock": "The Tap Room",
+          "How was the booth got into?": "The Canal Road pitches",
+          "Who took the festival drive?": "The roof",
+          "Was Tomas Reyes at the box office between one and two this afternoon?": "The foyer",
+          "Bring Ruth Calder to the basement of 14 Weir Street": "A loose note",
+          "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street": "A loose note",
+          "Look for Tomas Reyes in the foyer": "A loose note"
+        },
+        "progression_items": [
+          "14 Weir Street",
+          "Gridlock",
+          "The Canal Road pitches",
+          "The Tap Room",
+          "The basement of 14 Weir Street",
+          "The bus shelter on Weir Street",
+          "The office",
+          "The projection booth",
+          "Tomas at the box office"
+        ],
+        "a6": {
+          "every_check_earnable": true,
+          "sphere_log_reaches_goal": true,
+          "sphere_log_advancement_picks": [
+            "Go up on the roof and look at the hatch from outside",
+            "Look over the projection booth",
+            "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text",
+            "Ask Farida Aziz in the office about the spare card",
+            "How was the booth got into?",
+            "Solved: How was the booth got into?",
+            "Ask Greg Nolan at the Tap Room",
+            "Ask Mei Tan at Gridlock",
+            "Solved: Who took the festival drive?",
+            "Ask Tomas Reyes at the box office where he has been today",
+            "Watch the basement door of 14 Weir Street from the bus shelter",
+            "Where is the festival drive now?"
+          ],
+          "spheres": [
+            {
+              "sphere": 0,
+              "open_at_once": 2,
+              "checks": [
+                "Look over the projection booth",
+                "Go up on the roof and look at the hatch from outside"
+              ]
+            },
+            {
+              "sphere": 1,
+              "open_at_once": 1,
+              "checks": [
+                "Find Joss Whitaker at the Canal Road pitches, and tell him what his sister will text"
+              ]
+            },
+            {
+              "sphere": 2,
+              "open_at_once": 2,
+              "checks": [
+                "Ask Farida Aziz in the office about the spare card",
+                "How was the booth got into?"
+              ]
+            },
+            {
+              "sphere": 3,
+              "open_at_once": 3,
+              "checks": [
+                "Ask Greg Nolan at the Tap Room",
+                "Ask Mei Tan at Gridlock",
+                "Bring Ruth Calder to the basement of 14 Weir Street"
+              ]
+            },
+            {
+              "sphere": 4,
+              "open_at_once": 5,
+              "checks": [
+                "Watch the basement door of 14 Weir Street from the bus shelter",
+                "Look for Tomas Reyes in the foyer",
+                "Ask Tomas Reyes at the box office where he has been today",
+                "Call on Joss Whitaker, Tomas's flatmate, at 14 Weir Street",
+                "Who took the festival drive?"
+              ]
+            },
+            {
+              "sphere": 5,
+              "open_at_once": 2,
+              "checks": [
+                "Where is the festival drive now?",
+                "Was Tomas Reyes at the box office between one and two this afternoon?"
+              ]
+            }
+          ],
+          "statement": "A check is in logic exactly when a one-loop plan earns it with the items held; the fill places an unchecked in-logic check whenever the game is not waiting on another world, so every loop not waiting can earn one."
+        }
+      }
+    }
+  },
+  "provenance": {
+    "1": {
+      "generator": "frontend/modules/actionNodes/actionGraphCompiler.js",
+      "graph_id": "closing-film",
+      "graph_provenance": {
+        "sources": {
+          "case": {
+            "type": "game",
+            "name": "The Closing Film (mystery-clue-game miniature)",
+            "repo": "PeerInfinity/mystery-clue-game",
+            "commit": "6ac6469fac",
+            "files": [
+              "cases/miniatures/closing-film/visits.json"
+            ],
+            "note": "the 11 visits (labels, costs in hours, the `after` set, the `needs.read` and `needs.solved` gates, the windows), the 11 paper titles, the day of 5 hours and its first time (\"Saturday, one in the afternoon\"), and the four questions (q.how; q.who, which requires q.how; q.where, the goal, which requires q.who; q.afternoon), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+          },
+          "an-rec5": {
+            "type": "model",
+            "model": "claude-opus-5-5",
+            "date": "2026-12-05",
+            "session": "actionnodes-rec5",
+            "note": "The case as a timed, typed ActionNodes world (slice AN-REC-5), in The Noon Bell's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the eleven papers are the items, shuffled across the eleven visits and the three questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `needs.solved` becomes `requires.solved`; `after` is the case's own (an empty one is the start); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'). The clock starts at one in the afternoon (the case's first time, read by hand). Region XP off (a timed world).",
+            "approved": {
+              "by": "planner concept-library-content-planning-9 (Robert's 2026-12-04 ruling 'A new world, at least the size of The Noon Bell, and told with a modern voice', and 2026-12-05 'I agree with this plan', which OKs its names)",
+              "date": "2026-12-05",
+              "ruling": "closing-film built as the second typed mystery world"
+            }
+          }
+        },
+        "default": "an-rec5"
+      }
+    }
+  },
+  "loop_costs": {
+    "1": {
+      "version": "1.0",
+      "generatedFrom": "action-graph:closing-film",
+      "regions": {
+        "Menu": {
+          "moveCost": 0,
+          "xpEffect": "none"
+        },
+        "afternoon": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 0
+          }
+        },
+        "booth": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "roof": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "office": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "taproom": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "gridlock": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "watch": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "foyer": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "tomas": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "joss": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "pitches": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "basement": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "Case": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1
+        }
+      },
+      "locations": {},
+      "defaultRegionCost": 0,
+      "defaultLocationCost": 10,
+      "defaultRegionXpEffect": "none"
+    }
+  },
+  "discovery_mode": {
+    "1": {
+      "enabled": true,
+      "bundle": "actionNodes"
+    }
+  }
+}
