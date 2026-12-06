@@ -1,0 +1,17 @@
+== A1
+{'solved': 224}
+5:7 'Level 017 - Chest' wasm-continue-exit-16 ans=4ef7e74de551 [('dashless', 1, 0), ('full', 1, 0)]
+24:12 'Level 089 - Feather' wasm-exit-92 ans=7c9a3f164d6c [('dashless', 1, 0), ('full', 0, 0)]
+38:2 'Level 071 - Chest' wasm-exit-63 ans=3aaff030ee8b [('dashless', 2, 0), ('full', 0, 0)]
+== P1
+{'solved': 221}
+5:7 'Level 017 - Chest' wasm-continue-exit-16 ans=4ef7e74de551 [('dashless', 1, 0), ('full', 1, 0)]
+38:2 'Level 071 - Chest' wasm-exit-63 ans=3aaff030ee8b [('dashless', 2, 0), ('full', 0, 0)]
+== L1
+{'solved': 177}
+5:7 'Level 017 - Chest' wasm-continue-exit-16 ans=4ef7e74de551 [('dashless', 1, 0), ('full', 1, 0)]
+== S1
+{'solved': 224}
+5:7 'Level 017 - Chest' wasm-continue-exit-16 ans=4ef7e74de551 [('dashless', 1, 0), ('full', 1, 0)]
+26:8 'Level 040 - Boss Key 2' wasm-location-40 ans=c1508d62bb2c [('full', 1, 0)]
+38:2 'Level 071 - Chest' wasm-exit-63 ans=3aaff030ee8b [('dashless', 2, 0), ('full', 0, 0)]

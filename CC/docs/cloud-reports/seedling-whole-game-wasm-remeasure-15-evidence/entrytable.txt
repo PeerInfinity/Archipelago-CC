@@ -1,0 +1,36 @@
+== A1
+| 18 Level 039 - Totem Part 72,40 | 8 wasm-location-39 | SOLVED `732758026814` | 641 | 3882 | dashless:0 | — |
+| 19 Level 040 - Chest | 2 wasm-location-40 (retry) | SOLVED `84935d272ebb` | 1880 | 1679/1630 | dashless:0/full:0 | 1 |
+| 26 Level 040 - Boss Key 2 | 13 wasm-location-40 (retry) | SOLVED `535a61951b01` | 2561 | 4491 | dashless:0 | 6, 8, 10, 11(retry), 12 |
+| 32 Level 040 - Totem Part 64,144 | 11 wasm-continue-location-40 (retry) | SOLVED `eb1337adcf98` | 1910 | 814 | full:0 | 6, 8, 10 |
+| 37 Level 068 - Health | 9 wasm-location-68 | SOLVED `7aecb8d43c92` | 97 | 184/163 | dashless:0/full:0 | 4, 6 |
+| 38 Level 071 - Chest | 13 wasm-location-71 (retry) | SOLVED `ae47d3cfa4d6` | 2562 | 1052 | dashless:0 | 3, 12 |
+| 39 Level 074 - Darkshield | 6 wasm-location-74 | SOLVED `4b581809f907` | 128 | 330/284 | dashless:0/full:0 | 0, 1(retry), 3 |
+| 40 Level 079 - Darksuit | 2 wasm-exit-75 (retry) | REFUSED `c2ef30e8a5e6` | 2564 | - | - | 1, 2(retry) |
+== P1
+| 18 Level 039 - Totem Part 72,40 | 8 wasm-location-39 | SOLVED `ed1d1f58eb73` | 641 | 3841 | dashless:0 | — |
+| 19 Level 040 - Chest | 2 wasm-location-40 (retry) | SOLVED `3e8db0e41a67` | 2028 | 1686/1651 | dashless:0/full:0 | 1 |
+| 26 Level 040 - Boss Key 2 | 13 wasm-location-40 (retry) | SOLVED `535a61951b01` | 2561 | 4491 | dashless:0 | 6, 8, 10, 11(retry), 12 |
+| 32 Level 040 - Totem Part 64,144 | 10 wasm-continue-location-40 | SOLVED `36dc93c0eff8` | 424 | 727/531 | dashless:0/full:0 | 6, 8 |
+| 37 Level 068 - Health | 9 wasm-location-68 | SOLVED `7aecb8d43c92` | 97 | 184/163 | dashless:0/full:0 | 4, 6 |
+| 38 Level 071 - Chest | 13 wasm-location-71 (retry) | SOLVED `ae47d3cfa4d6` | 2562 | 1052 | dashless:0 | 3, 12 |
+| 39 Level 074 - Darkshield | 4 wasm-exit-72 (retry) | REFUSED `09b91cf503f5` | 2564 | - | - | 0, 1(retry), 3, 4(retry) |
+| 40 | — | not reached |
+== L1
+| 18 Level 039 - Totem Part 72,40 | 8 wasm-location-39 | SOLVED `86da5b893f1d` | 642 | 2743 | dashless:0 | — |
+| 19 Level 040 - Chest | 2 wasm-location-40 (retry) | SOLVED `4eba547702ec` | 1909 | 1638/1609 | dashless:0/full:0 | 1 |
+| 26 Level 040 - Boss Key 2 | 12 wasm-location-40 (retry) | SOLVED `535a61951b01` | 2561 | 4491 | dashless:0 | 7, 9, 10(retry), 11 |
+| 32 Level 040 - Totem Part 64,144 | 12 wasm-location-40 (retry) | REFUSED `4af59f364225` | 2562 | - | - | 6, 8, 10, 11, 12(retry) |
+| 37 | — | not reached |
+| 38 | — | not reached |
+| 39 | — | not reached |
+| 40 | — | not reached |
+== S1
+| 18 Level 039 - Totem Part 72,40 | 8 wasm-location-39 | SOLVED `63606cc20ed6` | 642 | 2831 | dashless:0 | — |
+| 19 Level 040 - Chest | 2 wasm-location-40 (retry) | SOLVED `d3575e6b8828` | 1984 | 1101/1033 | dashless:0/full:0 | 1 |
+| 26 Level 040 - Boss Key 2 | 10 wasm-continue-location-40 (retry) | SOLVED `2db31137e738` | 2561 | 4897 | dashless:0 | 7, 9 |
+| 32 Level 040 - Totem Part 64,144 | 10 wasm-continue-location-40 | SOLVED `48df428d9405` | 435 | 651 | full:0 | 6, 8 |
+| 37 Level 068 - Health | 9 wasm-location-68 | SOLVED `7aecb8d43c92` | 97 | 184/163 | dashless:0/full:0 | 4, 6 |
+| 38 Level 071 - Chest | 13 wasm-location-71 (retry) | SOLVED `ae47d3cfa4d6` | 2562 | 1052 | dashless:0 | 3, 12 |
+| 39 Level 074 - Darkshield | 6 wasm-location-74 | SOLVED `4b581809f907` | 128 | 330/284 | dashless:0/full:0 | 0, 1(retry), 3 |
+| 40 Level 079 - Darksuit | 2 wasm-exit-75 (retry) | REFUSED `c2ef30e8a5e6` | 2564 | - | - | 1, 2(retry) |

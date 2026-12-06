@@ -1,0 +1,48 @@
+== A1
+entry 18 'Level 039 - Totem Part 72,40': head 990s -> next 1245s = ~255 s (passed)
+entry 19 'Level 040 - Chest': head 1245s -> next 1426s = ~181 s (passed)
+entry 32 'Level 040 - Totem Part 64,144': head 3300s -> next 3780s = ~480 s (passed)
+entry 37 'Level 068 - Health': head 4455s -> next 4650s = ~195 s (passed)
+entry 38 'Level 071 - Chest': head 4650s -> next 4965s = ~315 s (passed)
+entry 39 'Level 074 - Darkshield': head 4965s -> next 5070s = ~105 s (passed)
+entry 40 'Level 079 - Darksuit': head 5070s -> end 5089s = ~19 s (the stop)
+== P1
+entry 18 'Level 039 - Totem Part 72,40': head 990s -> next 1245s = ~255 s (passed)
+entry 19 'Level 040 - Chest': head 1245s -> next 1440s = ~195 s (passed)
+entry 32 'Level 040 - Totem Part 64,144': head 3345s -> next 3735s = ~390 s (passed)
+entry 37 'Level 068 - Health': head 4410s -> next 4620s = ~210 s (passed)
+entry 38 'Level 071 - Chest': head 4620s -> next 4950s = ~330 s (passed)
+entry 39 'Level 074 - Darkshield': head 4950s -> end 4991s = ~41 s (the stop)
+entry 40: never head
+== A2
+entry 18 'Level 039 - Totem Part 72,40': head 1035s -> next 1275s = ~240 s (passed)
+entry 19 'Level 040 - Chest': head 1275s -> next 1440s = ~165 s (passed)
+entry 32 'Level 040 - Totem Part 64,144': head 3255s -> next 3720s = ~465 s (passed)
+entry 37 'Level 068 - Health': head 4515s -> next 4755s = ~240 s (passed)
+entry 38 'Level 071 - Chest': head 4755s -> next 5085s = ~330 s (passed)
+entry 39 'Level 074 - Darkshield': head 5085s -> end 5129s = ~44 s (the stop)
+entry 40: never head
+== L1
+entry 18 'Level 039 - Totem Part 72,40': head 990s -> next 1218s = ~228 s (passed)
+entry 19 'Level 040 - Chest': head 1218s -> next 1485s = ~267 s (passed)
+entry 32 'Level 040 - Totem Part 64,144': head 3240s -> end 3666s = ~426 s (the stop)
+entry 37: never head
+entry 38: never head
+entry 39: never head
+entry 40: never head
+== A3
+entry 18 'Level 039 - Totem Part 72,40': head 1005s -> next 1260s = ~255 s (passed)
+entry 19 'Level 040 - Chest': head 1260s -> next 1455s = ~195 s (passed)
+entry 32 'Level 040 - Totem Part 64,144': head 3390s -> next 3870s = ~480 s (passed)
+entry 37 'Level 068 - Health': head 4575s -> next 4770s = ~195 s (passed)
+entry 38 'Level 071 - Chest': head 4770s -> next 5100s = ~330 s (passed)
+entry 39 'Level 074 - Darkshield': head 5100s -> end 5139s = ~39 s (the stop)
+entry 40: never head
+== S1
+entry 18 'Level 039 - Totem Part 72,40': head 960s -> next 1186s = ~226 s (passed)
+entry 19 'Level 040 - Chest': head 1186s -> next 1350s = ~164 s (passed)
+entry 32 'Level 040 - Totem Part 64,144': head 3015s -> next 3407s = ~392 s (passed)
+entry 37 'Level 068 - Health': head 4005s -> next 4200s = ~195 s (passed)
+entry 38 'Level 071 - Chest': head 4200s -> next 4500s = ~300 s (passed)
+entry 39 'Level 074 - Darkshield': head 4500s -> next 4606s = ~106 s (passed)
+entry 40 'Level 079 - Darksuit': head 4606s -> end Nones = ~14 s (the stop)
