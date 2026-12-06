@@ -26,7 +26,6 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 import { bagFromPayload } from '../procgenCore/regionGenerationForm.js';
 import { assembleLibraryRegionParams, assembleRegionParams } from '../procgenPipeline/sphereConfigHooks.js';
-import { effectiveHazardOpts } from '../procgenPipeline/presetRun.js';
 import { DEFER_CONTENT_SET } from '../procgenPipeline/worldContent.js';
 import {
     REGENERATE_BASE_REGION_PARAMS, REGION_SOURCE_KINDS, freeItemsFor, hostsSurplusExitsNatively,
@@ -178,7 +177,7 @@ export function zonePickerFor(doc, player, region, target, { fetched = {} } = {}
 /**
  * ⛓⛓ **THE BAG → THE OP'S ARGUMENTS** — exactly as the pipeline's top-down run
  * composes them (`presetRun.buildTopDownRun`): `assembleRegionParams` over the
- * one target in `topDown` mode, `effectiveHazardOpts`; plus the size for a tiles
+ * one target in `topDown` mode; plus the size for a tiles
  * target and top-down's free-item rule, made EXPLICIT so the provenance records
  * what the realiser was handed.
  */
@@ -216,7 +215,6 @@ export function composeRegenerateArgs(doc, player, region, target, bag, { source
         regionParams: assembleRegionParams({
             activeIds: [target], mode: 'topDown', params: bag, contentSet: DEFER_CONTENT_SET,
         }),
-        hazardOpts: effectiveHazardOpts(bag),
         ...(tiles ? { size: { width: bag.regionWidth, height: bag.regionHeight } } : {}),
         freeItems: freeItemsFor(doc, player, entry),
     };

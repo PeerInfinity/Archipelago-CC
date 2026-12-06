@@ -13,8 +13,9 @@
  *     `params.contentSet` offers hazard shapes it records a PLAN on the world (`HAZARD_PLAN_FIELD`: the shape mix and
  *     the numbers). Never serialized (the serializer copies named fields only) and removed by the pass that reads it;
  *   · `applyMazeContentModules` (`mazeRoomLibrary.js`) places from the plan at the point the hazard module always
- *     drew from the region rng (after the extraction), unless the OLD switch (`hazardOpts.enabled`, the pipeline's
- *     `enableHazards`) is on: then the old path runs exactly as before and the plan is dropped.
+ *     drew from the region rng (after the extraction). ⛓ HAZ-2: this is the ONLY way a maze room gets hazards; the old
+ *     switch (the pipeline's `enableHazards` → `hazardOpts.enabled`) is gone with no compatibility code (⚖ Q2), and a
+ *     bag still carrying that key is simply not read.
  * A world that names no such pack gets no plan and draws nothing: every existing world is byte-equal.
  *
  * THE NUMBERS. The count and the fail limit stay numbers (⚖ Q1: "the count stays a number"): the pipeline's
@@ -34,6 +35,8 @@ export const HAZARD_PLAN_FIELD = 'hazardPlan';
 export const HAZARD_SHORTFALL_FIELD = 'hazardShortfall';
 /** The regionParams key the hazard numbers ride on. */
 export const HAZARDS_KEY = 'hazards';
+/** ⛓ HAZ-2 — the committed pack (`frontend/packs/hazards/`) the panel's hazards shortcut names under "what exists". */
+export const HAZARDS_PACK_ID = 'hazards';
 
 /** The maze's default hazard numbers (`DEFAULT_MAZE_PROCGEN_PARAMS`' `hazardCount` / `hazardMaxConsecutiveFails`). */
 export function defaultHazardNumbers(defaults) {
@@ -98,7 +101,6 @@ export function placePlannedHazards(world, plan, rng) {
         count,
         maxConsecutiveFails: Math.max(1, Math.floor(plan.maxConsecutiveFails ?? 10)),
         shapeMix: plan.shapeMix,
-        wallOverlapAllowed: false,
         initialReservedTiles: hazardReservedTiles(world),
     }, rng);
     if (result.hazards.length > 0) world.hazards = result.hazards.map((h) => ({ ...h, phase: 0 }));

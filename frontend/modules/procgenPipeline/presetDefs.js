@@ -463,9 +463,12 @@ export const SEEDLING_ATLAS_LOCATION_STATE = Object.freeze({
  *   sphere presets and the grid-growth preset (PROCGEN PIPELINE PRESETS P1)
  *   pin only their demo: quotas/mix, start substrate, the sphere or grid
  *   knobs and the pool. maze-hazards-loop-demo is the one hazards preset (⚖
- *   user 2026-09-16, Q5: "hazards are only relevant to the maze substrate");
- *   its filler region is there so every maze region carries hazards at the
- *   default hazard knobs (without it, 1 of 3 regions did).
+ *   user 2026-09-16, Q5: "hazards are only relevant to the maze substrate").
+ *   ⛓ CONTENT SETS HAZ-2: it names the `hazards` pack under "what exists"
+ *   (⚖ Robert 2026-12-05 Q1; the old `enableHazards` switch is gone, Q2) and
+ *   still asks for 3 per region; each hazard is kept only where every exit and
+ *   item stays reachable by waiting (Q3), so some rooms get fewer (⚖ Robert
+ *   2026-12-06, "Reword to 'up to 3'").
  *
  * - The shuffled-spiral and top-down presets (PROCGEN PIPELINE PRESETS P2):
  *   content-spiral-mix and omsi-loop-demo pin quotas (omsi-loop-demo loop
@@ -636,8 +639,9 @@ export const SHIPPED_PRESETS = Object.freeze([
         id: 'shipped:maze-hazards-loop-demo',
         label: 'Maze hazards + loop mode (sphere growth)',
         group: PRESET_GROUPS.sphereGrowth,
-        description: 'Maze-only sphere world with the hazard content module on '
-            + '(3 hazards per region) and loop mode on (region XP effect: cost), '
+        description: 'Maze-only sphere world that names the hazards pack under what exists '
+            + '(up to 3 hazards per region: a hazard is kept only where every exit and item stays '
+            + 'reachable by waiting, so some rooms get fewer) and loop mode on (region XP effect: cost), '
             + '3 spheres and 1 filler. Hazards are a maze feature, so this is the '
             + 'one hazards preset. Look at the hazard paths in the maze cells of '
             + 'the composite map, then Load: the world carries a loop_costs '
@@ -649,7 +653,7 @@ export const SHIPPED_PRESETS = Object.freeze([
                 startSubstrate: 'maze',
                 sphereCount: 3,
                 fillerCount: 1,
-                enableHazards: true,
+                exists: ['hazards'],
                 hazardCount: 3,
                 enableLoopMode: true,
                 regionXpEffect: 'cost',
