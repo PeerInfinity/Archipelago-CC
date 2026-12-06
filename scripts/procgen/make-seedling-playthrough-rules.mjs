@@ -705,6 +705,95 @@ function stampChaserGuards(level, grid, onto) {
     return out.grid;
 }
 /**
+ * ⛓⛓ tile-k-arm-prime — ARM' (`seedlingChaserPursuitGuard.js` § ARM'; ⚖ Robert 2026-12-06 "Build + witness in parallel"):
+ * on every analyzer row (internal exit) whose rule carries K's arm, the row's LANE (its crossing tiles and its two
+ * sub-regions' tiles within `KG.PINCH_LANE_RADIUS`) is stood on (`chaserStandReach`); when 2 or more of the level's guard
+ * bodies reach it inside `KG.PINCH_WINDOW` (`Enemy.hitsTimerMax`), every copy of the arm in the row's rule loses its
+ * pinch-limited disjuncts (`KG.pinchArmOf`: the Wand). It only removes a disjunct, so no row loosens. Runs over the
+ * finished rows (after every charge pass and the hand rulings, the trap-pull rows included), before the derived-rule
+ * table. `playthroughChaserPinch` records each priced row.
+ */
+export const playthroughChaserPinch = [];
+const ruleKey = (r) => JSON.stringify(r);
+// An Or carries the arm when its disjuncts include every disjunct of the arm (the arm itself, or a flattened Or(Suit, arm)).
+const carriesArm = (r, armKeys) => r?.rule === 'Or' && armKeys.every((k) => (r.children ?? []).some((c) => ruleKey(c) === k));
+function narrowArm(rule, armKeys, dropKeys) {
+    if (!rule || typeof rule !== 'object' || !Array.isArray(rule.children)) return rule;
+    if (carriesArm(rule, armKeys)) {
+        const children = rule.children.filter((c) => !dropKeys.has(ruleKey(c)));
+        return children.length === 1 ? children[0] : { ...rule, children };
+    }
+    const children = rule.children.map((c) => narrowArm(c, armKeys, dropKeys));
+    return children.every((c, k) => c === rule.children[k]) ? rule : { ...rule, children };
+}
+const containsArm = (rule, armKeys) => !!rule && typeof rule === 'object'
+    && (carriesArm(rule, armKeys) || (rule.children ?? []).some((c) => containsArm(c, armKeys)));
+function applyChaserPinch(atlas, regionId, level, analysis) {
+    const guards = playthroughChaserGuards.get(level.level)?.guards ?? [];
+    if (guards.length === 0) return;
+    const arm = analyzerOptions.resolveCondition(OV.KILL_ARM_CONDITION);
+    if (arm?.rule !== 'Or') throw new Error(`chaser pinch: K's arm resolved to ${ruleKey(arm)}, not an Or`);
+    const armKeys = arm.children.map(ruleKey);
+    const narrow = analyzerOptions.resolveCondition(KG.pinchArmOf(OV.KILL_ARM_CONDITION));
+    const kept = new Set((narrow.rule === 'Or' ? narrow.children : [narrow]).map(ruleKey));
+    const dropKeys = new Set(armKeys.filter((k) => !kept.has(k)));
+    const region = atlas.regions.find((r) => r.region_id === regionId);
+    const grid = gridFor(level);
+    const tileTypes = HP.tileTypesOf(level, grid.width);
+    const ox = grid.origin?.x ?? 0, oy = grid.origin?.y ?? 0;
+    const standable = (x, y) => {
+        const i = (y - oy) * grid.width + (x - ox);
+        return !KG.STAND_UNSAFE_TILES.includes(tileTypes.get(i)) && grid.cells[i]?.kind !== undefined;
+    };
+    const bodies = guards.map((g) => g.body);
+    const memo = new Map();
+    const reachOf = ([x, y]) => {
+        const k = `${x},${y}`;
+        if (!memo.has(k)) memo.set(k, chaserStandReach(level.level, x, y, bodies));
+        return memo.get(k);
+    };
+    const tilesOf = (id) => analysis.components.find((c) => c.id === id)?.tiles ?? [];
+    for (const e of region?.subgraph?.internal_exits ?? []) {
+        if (!containsArm(e.access_rule, armKeys)) continue;
+        const cr = analysis.crossings.find((c) => (c.from === e.from && c.to === e.to) || (c.from === e.to && c.to === e.from));
+        const lane = KG.laneOf(cr?.tiles ?? [], [...tilesOf(e.from), ...tilesOf(e.to)], standable);
+        const { pinch, reach } = KG.pinchOfLane(lane, reachOf);
+        playthroughChaserPinch.push({ region: regionId, pair: `${e.from}->${e.to}`, pinch, lane: lane.length,
+            reach: reach.map((r) => `${r.body}@${r.at.join(',')}t${r.tick}`) });
+        if (pinch) e.access_rule = narrowArm(e.access_rule, armKeys, dropKeys);
+    }
+}
+/**
+ * tile-k-arm-prime — the STAND behind ARM's pinch term: the player boots on cell `i` holding no item (so no arm and no
+ * suit) and holds still on the production run (`createRunForStaging`: the chaser port `chasers.chaserStep`, `Bob.as:55-76`,
+ * `LavaRunner.as:17-18,84-93`) for `KG.PINCH_WINDOW` ticks. Returns the FIRST guard body (`guardBodies`, `tag@x,y`) whose
+ * hit lands, and its tick, or null (no guard hit, a drown, a level exit, a refusal). Another hazard's hit is ignored and the
+ * stand goes on. The boot point is the tile's top-left pixel, as the witness classifier booted it.
+ */
+let chaserStandSource = null;
+const { PIN_NAMES } = await imp('frontend/modules/seedlingDemo/tapeFormat.js');
+const STAND_ITEMS = Object.freeze(Object.fromEntries(AXE.ITEM_FLAGS.map((f) => [f, false])));
+function chaserStandReach(levelNo, x, y, guardBodies) {
+    chaserStandSource ??= levelSourceFromAtlas(MAP);
+    const staging = bootStaging({ boot: { level: levelNo, x: x * 16, y: y * 16 }, items: STAND_ITEMS, pins: [...PIN_NAMES] });
+    staging.rng = { ...staging.rng, seed: 1, split: true };
+    const run = createRunForStaging(staging, chaserStandSource);
+    const where = guardBodies.map((b) => [b, b.split('@')[1]]);
+    let seen = 0;
+    for (let t = 0; t <= KG.PINCH_WINDOW; t += 1) {
+        try { run.advance(new Set()); } catch { return null; }
+        if (run.level !== levelNo) return null;
+        for (; seen < run.playerHits.length; seen += 1) {
+            const h = run.playerHits[seen];
+            const hit = where.find(([, at]) => String(h.id ?? '').includes(at));
+            if (hit) return { body: hit[0], tick: t };
+        }
+        const d = run.state.drown;
+        if (d && (d.timer > 0 || d.drowning)) return null;
+    }
+    return null;
+}
+/**
  * ⛓⛓ rules-lavatrap-neck — RULE T (`seedlingTrapTongueGuard.js` holds the rule, its terms and its citations; ⚖ Robert
  * 2026-11-17 "T wired + K measured, 2 parallel"): every cell in a killing trap's clear-line reach is a GATED cell costing
  * `Or(Dark Suit, <the arms that kill it from outside its reach>)`, the kill-lock shape, so the analyzer prices a route that
@@ -1405,6 +1494,7 @@ export function buildPlaythroughAtlas() {
     regionAnalyses.clear();
     derivedTableAtlasRows.length = 0;
     pitChains.length = 0;
+    playthroughChaserPinch.length = 0;
     /**
      * ⛓⛓ THE ATLAS IS DERIVED; ONLY THE OVERLAY IS AUTHORED (plan §16.3, ⚖
      * ruled by the user 2026-08-25). Everything this call produces — one region
@@ -1464,6 +1554,11 @@ export function buildPlaythroughAtlas() {
     applyHandRulings(session.atlas);
     // After the hand rulings, so a condition a ruled door already asks for is not written twice (L82's arena door).
     for (const [regionId, analysis] of regionAnalyses) chargeNecessaryApproaches(session.atlas, regionId, analysis);
+    // tile-k-arm-prime: ARM' over the finished rows (the trap-pull and hand rows included), before the table.
+    for (const [regionId, analysis] of regionAnalyses) {
+        const region = session.atlas.regions.find((r) => r.region_id === regionId);
+        if (region) applyChaserPinch(session.atlas, regionId, levelOf(region.map_ref), analysis);
+    }
     // ⛓⛓ THE DERIVED-RULE TABLE OVERRIDES THE COMPOSITION (session tile-rules-automation-r-a3; designer GO, rules-4 PASS):
     // last, over every charge above, and before the id is stamped. A hand term on a table element is refused by name.
     TBL.refuseHandRowsUnderTable(DERIVED_TABLE, playthroughHandInputs(session.atlas));
