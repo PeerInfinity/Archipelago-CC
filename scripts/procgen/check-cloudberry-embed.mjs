@@ -230,7 +230,6 @@ async function main() {
             regionSize: { width: 8, height: 6 }, seed: SEED,
             itemPool: {}, obstaclePool: {}, regionParams: {},
             growthParams: { substrateQuotas: { [srcId]: 4 }, substrateConfig: { [srcId]: { libraryDoc: lib } }, assumeBidirectional: true },
-            hazardOpts: null,
         });
         const regions = [...grid.allRegions()];
         ok(regions.length === 4 && regions.every((r) => r.substrate === 'cloudberry'),

@@ -63,7 +63,6 @@ function buildTaswSpiralRules(driver) {
             maxItemsPerRegion: 2,
             startSubstrate: 'text_adventure',
         },
-        hazardOpts: {},
     });
     const rulesJson = buildRulesJson(grid, {
         startCell,
@@ -638,7 +637,6 @@ async function locationCheckLoopModePassThrough(testController) {
                 maxItemsPerRegion: 2,
                 startSubstrate: 'text_adventure',
             },
-            hazardOpts: {},
         });
         grid = result.grid; startCell = result.startCell; stats = result.stats;
     } catch (e) {

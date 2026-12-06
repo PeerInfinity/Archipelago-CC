@@ -310,7 +310,7 @@ export function grantsUsedBy(grant, used, { substrateIds = [], avoidIds = null }
 
 /**
  * Build a top-down envelope from a source rules.json + already-assembled inputs
- * (substrate mix, regionParams, hazardOpts, consumableTileOpts, sphereLog). Shared by the panel
+ * (substrate mix, regionParams, consumableTileOpts, sphereLog). Shared by the panel
  * (_buildTDEnvelope) and the CLI so the preamble — granting each in-mix
  * substrate's ability items as FREE starting items, and packing the engine opts
  * + compile inputs — lives in ONE place. `regionParams` is wrapped with the
@@ -318,7 +318,7 @@ export function grantsUsedBy(grant, used, { substrateIds = [], avoidIds = null }
  */
 export function buildTopDownEnvelope({
     source, seed = 1, gridDims, regionSizeBase,
-    substrateMix = null, regionParams = null, hazardOpts = null, consumableTileOpts = null,
+    substrateMix = null, regionParams = null, consumableTileOpts = null,
     sphereLog = null, enableLoopMode = false, regionXpEffect = 'cost', discoveryMode = 'follow',
 }) {
     const inMix = Object.entries(substrateMix ?? {}).filter(([, w]) => Number(w) > 0).map(([id]) => id);
@@ -334,7 +334,6 @@ export function buildTopDownEnvelope({
             seed,
             ...(substrateMix ? { substrateMix } : {}),
             ...(resolvedLog ? { sphereLog: resolvedLog } : {}),
-            hazardOpts,
             consumableTileOpts,
             freeItems: startingItems,
             regionParams: { maxIterations: 0, ...(regionParams ?? {}) },

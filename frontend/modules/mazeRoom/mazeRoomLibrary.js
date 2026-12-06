@@ -86,8 +86,8 @@ import {
  * @param {object} opts
  * Hazards come only from the world's hazard plan (⛓ HAZ-1/HAZ-2: its "what
  *   exists" packs offer hazard kinds, `mazeHazardsGen.js`), placed under the
- *   neutral law. The pass reads no hazard option (⚖ Robert 2026-12-05 Q2: the
- *   old `hazardOpts.enabled` path is gone, with no compatibility code).
+ *   neutral law. There is no hazard option (⚖ Robert 2026-12-05 Q2: the old
+ *   `enableHazards` switch is gone, with no compatibility code; HAZ-3 removed its channel).
  * @param {object|null} opts.consumableTileOpts - { consumableCount?,
  *   manaCount?, manaAmount?, pool?, countPerTile? } (X1); null/inactive = no-op
  * @param {{next:()=>number}} rng
