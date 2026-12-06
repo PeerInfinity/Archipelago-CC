@@ -226,9 +226,10 @@ describe('the committed corpus', () => {
     it('mazeFeaturesOf / mazeFeaturesOfRecord read the edit half (no second list)', () => {
         const census = new Map();
         for (const pp of corpus) for (const f of mazeFeaturesOf(pp)) census.set(f, (census.get(f) ?? 0) + 1);
+        // rule_gate 82→83 (train 311, rule T on every trap): +1 = maze room level_108__r2c0, whose tongue gates cut the AP sub-region level_108__r14c8.
         expect(Object.fromEntries([...census].sort())).toEqual({
             arrow_trap: 5, block_kind: 10, block_sink: 8, breakable_rock: 12, button: 14, entry_gate: 50, held_door: 6,
-            interior_exit: 126, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 82,
+            interior_exit: 126, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 83,
             strike_action: 17,
         });
         expect(mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' }, { kind: 'pole', activates: 'x' })).toEqual(['light_pole']);

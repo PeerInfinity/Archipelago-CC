@@ -58,6 +58,9 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
     // ⛓ rules-k-pursuit-resume: rule K re-cuts L80 (its lavarunners' leash cuts are gated at the kill-lock arm), so the
     //   sub-regions re-key (r6c4 -> r6c5, r12c3 -> r12c4/r13c3, the trap (2,14)'s own tile r14c2) and every row that crosses a
     //   leash pays the arm beside the suit. The lift is still priced by the pull: r16c1 -> r14c2 holding the Dark Suit alone.
+    // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's discs, so the far teleporter
+    //   landing's sub-region re-keys r16c1 -> r17c2 ((1,16) and (2,16) are gated now) and r8c4 and r13c3 dissolve. Every line
+    //   is the same under the new name.
     it('certifies clean (main: r16c1 → r12c3, r8c1 → r6c4 and r8c4 → r6c4 "not priced")', () => {
         const regions = Object.keys(RULES.preset_sidecars['1']).filter((n) => n.startsWith('level_80'));
         const out = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions });
@@ -65,11 +68,11 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         expect(out.accepted).toEqual([]);
         // the lift is priced by the pull: r16c1 reaches all of L80 holding the Dark Suit
         expect(out.lines).toEqual(expect.arrayContaining([
-            'level_80__r16c1>level_80__r14c2=[["Dark Suit"]]',
-            'level_80__r16c1>level_80__r6c5=[["Dark Suit","Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
+            'level_80__r17c2>level_80__r14c2=[["Dark Suit"]]',
+            'level_80__r17c2>level_80__r6c5=[["Dark Suit","Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
             // ⛓ rules-ap-chest-solid: the chest's own one-tile sub-region r8c1 is gone (its cell is a one-sided crossing now); the
             //   chest is bound beside its open side, r6c5, at the same price
-            'level_80__r6c5@Level 080 - Chest<level_80__r16c1=[["Dark Suit","Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
+            'level_80__r6c5@Level 080 - Chest<level_80__r17c2=[["Dark Suit","Ghost Spear"],["Dark Suit","Progressive Sword"],["Dark Suit","Wand"],["Dark Suit","Progressive Shield","Progressive Shield"]]',
         ]));
     });
 
@@ -99,8 +102,8 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         expect(native.lines.length).toBeGreaterThan(0);
         const out = certifyPlaythroughMaze(RULES, broken, { native: false, atlas: ATLAS, regions });
         expect([...out.lines].sort()).not.toEqual([...native.lines].sort());
-        expect(out.lines).toContain('level_80__r16c1>level_80__r6c5=[]');
-        expect(native.lines.some((l) => l.startsWith('level_80__r16c1>level_80__r6c5=[["Dark Suit"'))).toBe(true);
+        expect(out.lines).toContain('level_80__r17c2>level_80__r6c5=[]');
+        expect(native.lines.some((l) => l.startsWith('level_80__r17c2>level_80__r6c5=[["Dark Suit"'))).toBe(true);
         expect(out.problems.some((p) => /level_80__r0c2 → level_80__r6c5: witness .* replays to 6,6, not 5,6/.test(p))).toBe(true);
     });
 
@@ -111,9 +114,10 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         const out = certifyPlaythroughMaze(copy, HELPERS, { native: true, atlas: ATLAS, regions });
         // ⛓ rules-k-pursuit-resume: 6 -> 9 — K's re-cut gives r16c1 three more members past the pull (r9c5, r13c3, r14c2);
         //   the cheapest set the atlas grants is now the suit with the arm, so every row reads holding the full set.
-        expect(out.problems).toContain('level_80__r16c1 → level_80__r14c2 holding [Dark Suit,Ghost Spear,Progressive Shield,Progressive Sword,Wand]: derived false, atlas true');
+        expect(out.problems).toContain('level_80__r17c2 → level_80__r14c2 holding [Dark Suit,Ghost Spear,Progressive Shield,Progressive Sword,Wand]: derived false, atlas true');
         // ⛓ rules-ap-chest-solid: 9 -> 8 — r16c1's member r8c1 (the chest's own one-tile sub-region) is gone.
-        expect(out.problems).toHaveLength(8);
+        // ⛓ tile-t-every-trap: 8 -> 6 — r17c2's (was r16c1) members r8c4 and r13c3 dissolve into rule T's gated discs.
+        expect(out.problems).toHaveLength(6);
     });
 });
 

@@ -491,7 +491,10 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   25b1ed2c; atlas id 9a1b10db -> 41ff82ac).
             // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): re-recorded from the producers (25b1ed2c ->
             //   97068e4c; atlas id 41ff82ac -> 71fd35e4). The overlay fixture `--check`s byte-identical.
-            .toBe('97068e4cd8a1d70b1550086c831ec794');
+            // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs too;
+            //   re-recorded from the producers (97068e4c -> 5bfa702d; atlas id 71fd35e4 -> b22a7784). No location moves; the
+            //   overlay fixture is byte-equal to a fresh build.
+            .toBe('5bfa702d02dba495362162886e52cd96');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

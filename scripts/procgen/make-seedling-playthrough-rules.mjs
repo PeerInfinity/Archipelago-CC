@@ -783,7 +783,9 @@ function stampTrapTongues(level, grid) {
     const killArms = new Map(playthroughTrapKillArms(level, grid).map((r) => [r.id, r.arms]));
     // The seal test's anchors: the derived region's exits and locations (the atlas the analyzer prices, as `entryGateOf`
     // reads it) and the landings. A cell is passable WITHOUT the Dark Suit when every condition it holds is satisfied by
-    // every item but the suit.
+    // every item but the suit. ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): the seal test is a
+    // DIAGNOSTIC (`sealed`, recorded in `playthroughTrapTongues`); every live disc is stamped whatever it says, so L80 and
+    // L108 are gated too (witness: cloud-report-rules-k-wand-rows-witness, § L80 r8c4 → r9c5).
     if (!derivedRegionsByLevel) {
         const { atlas } = derivePlaythroughLayer(LEVELS, { quiet: true });
         derivedRegionsByLevel = new Map(atlas.regions.map((r) => [r.map_ref, r]));
