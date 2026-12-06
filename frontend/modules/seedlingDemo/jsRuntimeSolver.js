@@ -569,7 +569,7 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
  * REFILLS** (`DASH_WINDOW_REFILL`, solverBot, OFF; `SEEDLING_DASH_WINDOW_REFILL=1`, `withDashWindowRefill`). ⚖ The user,
  * 2026-12-05: *"Investigate why the solver gives up on finding dash opportunities in L12."* (the JS runtime page).
  *
- * MEASURED (`CC/docs/cloud-reports/seedling-hammer-l12-dash.md`): the long L12 corridors' full pass is cut by the
+ * MEASURED (`Archipelago-CC-history:CC/docs/cloud-reports/seedling-hammer-l12-dash.md`): the long L12 corridors' full pass is cut by the
  * dash-only window (85 `sword-dash` asks) while its scan is still certifying windows — four previews a start tick, so
  * the cut lands ~20 rejected start ticks in — and only the windows accepted before it ship (`DASH_KEEP_PARTIAL`).
  * A window refilled INSIDE that pass was measured and rejected: the fuller dash plan can make the pass refuse later
