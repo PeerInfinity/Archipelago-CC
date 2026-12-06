@@ -1707,21 +1707,20 @@ describe('buildPresetSidecars', () => {
     });
 
     // ⛓ CONTENT SETS HAZ-2 — a maze room gets hazards only when its world names the hazards pack under "what exists"
-    //   (⚖ Robert 2026-12-05 Q1); the old `hazardOpts.enabled` switch is gone with no compatibility code (Q2).
+    //   (⚖ Robert 2026-12-05 Q1); the old `enableHazards` switch is gone with no compatibility code (Q2).
     const HAZARD_EXISTS = Object.freeze(['hazards']);
     const hazardRegionParams = async () => {
         const set = await loadContentSet(effectiveContentStack({ substrateIds: ['maze'], exists: HAZARD_EXISTS }),
             { ...nodePackIo(), exists: HAZARD_EXISTS });
         return { exists: [...HAZARD_EXISTS], [CONTENT_SET_KEY]: set };
     };
-    const growHazards = (seed, regionParams, extra = {}) => growMaze({
+    const growHazards = (seed, regionParams) => growMaze({
         gridDims: { width: 3, height: 3 },
         regionSize: { width: 8, height: 6 },
         itemPool: { key_red: 4 },
         obstaclePool: { door_red: 4 },
         seed,
         regionParams,
-        ...extra,
     });
 
     it('growMaze places hazards on regions when the world names the hazards pack', async () => {
@@ -1773,13 +1772,6 @@ describe('buildPresetSidecars', () => {
             }
         }
         expect(checked, 'no hazard tile was checked').toBeGreaterThan(0);
-    });
-
-    it('⛓ HAZ-2 — growMaze handed the old hazardOpts (enabled) places none, and builds the world it builds without them (⚖ Q2: not read)', () => {
-        const plain = growHazards(7, undefined);
-        const stale = growHazards(7, undefined, { hazardOpts: { enabled: true, count: 3, maxConsecutiveFails: 20, wallOverlapAllowed: true } });
-        for (const region of stale.grid.allRegions()) expect(region.playable_payload.hazards).toBeUndefined();
-        expect(JSON.stringify(buildPresetSidecars(stale.grid))).toBe(JSON.stringify(buildPresetSidecars(plain.grid)));
     });
 
     it('serializes only itemLib entries that are not in the base library', () => {

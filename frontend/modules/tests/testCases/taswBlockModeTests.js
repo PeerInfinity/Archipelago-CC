@@ -68,7 +68,6 @@ async function loadLoopWorld(testController, seed) {
                 maxItemsPerRegion: 2,
                 startSubstrate: 'text_adventure',
             },
-            hazardOpts: {},
         });
         grid = result.grid; startCell = result.startCell; stats = result.stats;
     } catch (e) {

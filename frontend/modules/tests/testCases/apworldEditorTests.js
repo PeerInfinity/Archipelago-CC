@@ -10224,7 +10224,7 @@ export async function apworldGenerateOnAMazeTargetLandsOneOpWithProvenance(testC
         testController.assertEqual('⛓ 0 sidecar issues on the block', '0', String(sidecarBlockFor(region)?.dataset.sidecarIssues));
         const pure = applyRulesDocOp(docObj, {
             op: 'regenerate-region-sidecar', player: '3', region, substrate: target, seed,
-            regionParams: prov.regionParams, hazardOpts: prov.hazardOpts, size: prov.size, freeItems: prov.freeItems,
+            regionParams: prov.regionParams, size: prov.size, freeItems: prov.freeItems,
         });
         testController.reportCondition('the pure op on the same arguments builds', pure.ok);
         testController.assertEqual('⛓⛓ the worker\'s entry is the pure op\'s, byte for byte',
@@ -10693,7 +10693,7 @@ export async function apworldAGenerateAfterAStartingGrantLandsWithTheSatisfiedCl
         const prov = op?.provenance ?? {};
         const { value: pure, used } = collectUsedFreeItems(() => applyRulesDocOp(docObj, {
             op: 'regenerate-region-sidecar', player: '1', region, substrate: own, seed: prov.seed,
-            regionParams: prov.regionParams, hazardOpts: prov.hazardOpts, size: prov.size, freeItems: prov.freeItems,
+            regionParams: prov.regionParams, size: prov.size, freeItems: prov.freeItems,
         }));
         testController.reportCondition('the pure op on the same arguments builds', pure.ok);
         // ⛓ S1 (⚖ Q1b) — plus the grants the same op declares, derived; P5d (⚖ "Only what was

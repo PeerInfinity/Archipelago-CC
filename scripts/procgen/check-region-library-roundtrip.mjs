@@ -110,7 +110,6 @@ try {
             substrateConfig: { [srcId]: { libraryDoc: lib } },
             assumeBidirectional: true,
         },
-        hazardOpts: null,
     });
 
     const regions = [...grid.allRegions()];
