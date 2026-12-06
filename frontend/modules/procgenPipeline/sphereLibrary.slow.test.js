@@ -167,6 +167,26 @@ describe('sphere-growth library placement (F6a, bounce, overlay gates)', () => {
             .toThrow(/no entry fits sphere slot/);
     });
 
+    /**
+     * ⛓ F1 lab-maze-interior-exits (⚖ design-13): an entry carrying `interior_exits` is never a sphere candidate, as in
+     * the spiral (`spiralLibrary.test.js`, on real Seedling rooms). The engine's guard is substrate-neutral, so it is
+     * pinned on the bounce captures this file grows from, each marked with the field (the validator would refuse it
+     * on bounce; the engine reads the field, not the substrate). MUTANT: drop the sphere guard → the world grows.
+     */
+    it('F1: entries with interior exits are never picked — a library of only those fails loudly', () => {
+        const marked = {
+            library_id: 'interior', name: 'Interior',
+            entries: [capture(1, 'bn_tower'), capture(4, 'bn_fork')].map((e) => ({ ...e, interior_exits: 1 })),
+        };
+        expect(() => growMixed(
+            { bounce: 3, 'library:interior': 5 }, { 'library:interior': { libraryDoc: marked } }))
+            .toThrow(/no entry fits sphere slot/);
+        // control: the same entries, unmarked, grow (the refusal is the field's, not the entries')
+        const plain = { ...marked, entries: marked.entries.map(({ interior_exits: _n, ...e }) => e) };
+        expect(() => growMixed(
+            { bounce: 3, 'library:interior': 5 }, { 'library:interior': { libraryDoc: plain } })).not.toThrow();
+    });
+
     it('rejects a library quota with no libraryDoc in substrateConfig', () => {
         expect(() => growMixed({ bounce: 2, 'library:missing': 4 }))
             .toThrow(/no libraryDoc/);
