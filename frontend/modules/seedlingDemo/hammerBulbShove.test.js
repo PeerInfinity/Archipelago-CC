@@ -17,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { levelSourceFromAtlas } from './atlasSource.js';
+// The carry-OFF rows pin step 195's refusal without the rewind carry (bulb-rewind report §9): held OFF here, so an
+// env with `SEEDLING_REWIND_CARRY_DROP_KILL=1` does not move them.
+import { withRewindCarryDropKill } from './bulbPlacement.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import {
     BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_DEFAULT, PROGRAMS, resetBulbShoveCounts, shoveInapplicable,
@@ -104,7 +107,7 @@ describe('hammer-phase BULB SHOVE — the switch', () => {
 
 describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then teleporter@16,144)', () => {
     it('OFF: the walk kills the Bulb on the corridor and the exit refuses on the separated components', async () => {
-        await expect(withBulbShove(false, () => solveStep195()))
+        await expect(withRewindCarryDropKill(false, () => withBulbShove(false, () => solveStep195())))
             .rejects.toThrow(/no corridor for goal reach-exit toward \(24,136\) in level 74\. .*no walkable tile path in level 74 from tile \(4,6\) to \(1,8\)\. The two are in different connected components/);
         expect(BULB_SHOVE_COUNTS.asked).toBe(0);
     });
@@ -124,7 +127,7 @@ describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then 
     });
 
     it('ON, on the game page\'s delivered set (Shield ×1 only): the same shove from (72,88), 368 t hitless — GAME YES ×2 (report §6)', async () => {
-        await expect(withBulbShove(false, () => solveStep195(null, DELIVERED)))
+        await expect(withRewindCarryDropKill(false, () => withBulbShove(false, () => solveStep195(null, DELIVERED))))
             .rejects.toThrow(/no walkable tile path in level 74 from tile \(4,6\) to \(1,9\)/);
         resetBulbShoveCounts();
         const out = await withBulbShove(true, () => solveStep195(null, DELIVERED));
@@ -137,9 +140,11 @@ describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then 
 
     it('control: with no shield staged (the pickup then grants Shield ×1) every shove is hit, nothing is kept, and the step refuses as OFF', async () => {
         const noShield = { hasShield: false, hasDarkShield: false };
-        const off = await withBulbShove(false, () => solveStep195(noShield).then(() => null, (e) => e.message));
+        const off = await withRewindCarryDropKill(false,
+            () => withBulbShove(false, () => solveStep195(noShield).then(() => null, (e) => e.message)));
         resetBulbShoveCounts();
-        const on = await withBulbShove(true, () => solveStep195(noShield).then(() => null, (e) => e.message));
+        const on = await withRewindCarryDropKill(false,
+            () => withBulbShove(true, () => solveStep195(noShield).then(() => null, (e) => e.message)));
         expect(off).toMatch(/no walkable tile path in level 74/);
         expect(on).toBe(off);
         expect(BULB_SHOVE_COUNTS.asked).toBeGreaterThan(0);

@@ -33,12 +33,12 @@
  * shield's bump, an arrow. A Bulb those kill dies where it stands.
  */
 
-import { SHIELD_FORCE, enemyKnockbackV, playerShieldRect } from './bobBossFight.js';
 import { DEFAULT_LATTICE, plansReach } from './botDriverV2.js';
-import { applyFriction, chaserBoxAt } from './chasers.js';
 import {
     CHASERS, ENEMY_CLASSES, SLASH_HIT_TICKS, TILE_SIZE, hasDropDeath, tileUnder, withTileWrites,
+    DEFAULT_FRICTION, SHIELD_FORCE, applyFriction, chaserBoxAt, enemyKnockbackV,
 } from './solverView.js';
+import { SHIELD_ENVELOPE } from './pressKillGuards.js';
 
 /** run → `{ needs: [{what, aims: [{x, y}], allowTeleporter}], planOpts: () => opts }` for the goals the segment still owes. */
 const NEEDS = new WeakMap();
@@ -149,9 +149,9 @@ export function dropTileCandidates(tag, x, y) {
  * plain arm because its i-frame was live). It reached (58.8,121.4) when "drop" began, on (3,7), which nobody asked.
  *
  * ON, the candidates are the tiles the body's centre can be on at "drop", stepped by the model's own arithmetic over
- * the same `SLASH_HIT_TICKS + 2` ticks, starting from the body's CURRENT velocity (`run.chasers`' `v`):
- *   each tick `applyFriction(v)` (`Mobile.friction`); then, when the run holds a shield and the body's box meets the
- *   union of every box `playerShieldRect` can place at the deciding player (any facing, slashing or not), a shove
+ * the same `SLASH_HIT_TICKS + 2` ticks, starting from the body's CURRENT velocity (`run.entities('chasers')`' `v`):
+ *   each tick `applyFriction(v, DEFAULT_FRICTION)` (`Mobile.friction`); then, when the run holds a shield and the body's box meets the
+ *   shield's envelope at the deciding player (`pressKillGuards.SHIELD_ENVELOPE`: every box `playerShieldRect` places), a shove
  *   `enemyKnockbackV(body, v, SHIELD_FORCE, player)` (`Enemy.knockback`, away from the player); then the move. The
  *   chase is the slack: each stepped centre is grown by `k * speed` after `k` ticks, as the walk-speed box is.
  * The union with today's box is returned, so ON never asks fewer tiles than OFF.
@@ -195,18 +195,10 @@ export function resetBulbKnockbackReachCounts() {
     BULB_KNOCKBACK_REACH_COUNTS.rows.length = 0;
 }
 
-/** The bounding box of every box `playerShieldRect` can place at `player` (four facings × slashing, moving or not). */
+/** The shield's envelope (`pressKillGuards.SHIELD_ENVELOPE`: every box `playerShieldRect` places) at `player`. */
 function shieldReachBox(player) {
-    let box = null;
-    for (const [vx, direction] of [[0, 0], [0, 1], [0, 2], [0, 3], [-1, 2], [1, 0]]) {
-        for (const slashing of [false, true]) {
-            const r = playerShieldRect({ x: player.x, y: player.y, vx, direction }, slashing);
-            if (!r) continue;
-            box = box ? { x: Math.min(box.x, r.x), y: Math.min(box.y, r.y), right: Math.max(box.right, r.right),
-                bottom: Math.max(box.bottom, r.bottom) } : { x: r.x, y: r.y, right: r.right, bottom: r.bottom };
-        }
-    }
-    return box;
+    return { x: player.x + SHIELD_ENVELOPE.x, y: player.y + SHIELD_ENVELOPE.y,
+        right: player.x + SHIELD_ENVELOPE.right, bottom: player.y + SHIELD_ENVELOPE.bottom };
 }
 
 /**
@@ -222,7 +214,7 @@ export function steppedDropTileCandidates(tag, x, y, { v = { x: 0, y: 0 }, playe
     let c = { x, y };
     let vel = { x: v.x ?? 0, y: v.y ?? 0 };
     for (let k = 1; k <= n; k += 1) {
-        vel = applyFriction(vel);
+        vel = applyFriction(vel, DEFAULT_FRICTION);
         let shoved = false;
         if (reach) {
             const b = chaserBoxAt(tag, c.x, c.y);
@@ -247,11 +239,11 @@ export function steppedDropTileCandidates(tag, x, y, { v = { x: 0, y: 0 }, playe
 
 /**
  * The velocity of `body`: its row's own `vx`/`vy` when it carries them; else the run's live chaser of that id
- * (`run.chasers`) when the row IS that body now (same centre) — a forecast row of a later tick is not — else zero.
+ * (`run.entities('chasers')`) when the row IS that body now (same centre) — a forecast row of a later tick is not — else zero.
  */
 function bodyVelocity(run, body, cx, cy) {
     if (Number.isFinite(body.vx) && Number.isFinite(body.vy)) return { x: body.vx, y: body.vy };
-    const live = run.chasers?.find?.((ch) => ch.id === body.id);
+    const live = run.entities?.('chasers')?.find?.((ch) => ch.id === body.id);
     const bx = Number.isFinite(body.x) ? body.x : cx;
     const by = Number.isFinite(body.y) ? body.y : cy;
     if (live && live.x === bx && live.y === by) return { x: live.vx ?? 0, y: live.vy ?? 0 };
@@ -283,7 +275,7 @@ export function dropKillVetoFor(run) {
         if (BULB_KNOCKBACK_REACH.enabled) {
             // ON: today's tiles first (so a veto today's set already gives is the same verdict), then the stepped extras.
             const stepped = steppedDropTileCandidates(body.tag, cx, cy, { v: bodyVelocity(run, body, cx, cy), player,
-                shielded: run.inventory?.hasShield === true });
+                shielded: run.progress?.('inventory')?.hasShield === true });
             const walkKeys = new Set(walkTiles.map((q) => `${q.tx},${q.ty}`));
             extra = new Set();
             for (const q of stepped.tiles) if (!walkKeys.has(`${q.tx},${q.ty}`)) extra.add(`${q.tx},${q.ty}`);

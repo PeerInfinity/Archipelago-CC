@@ -46,8 +46,8 @@ export {
 // arrowTrap.js — dangerMap, solverBot · seedling 6
 export { ARROW, arrowLaneForPlacement, arrowLaneRect, arrowRect, arrowTrapFires, stepArrow } from './arrowTrap.js';
 // bobBossFight.js — solverBot, pressKillGuards · seedling 2 (hammer-phase B2: the fight forbids a shield bump; SPIN: the
-// escape's shield envelope)
-export { bobBossRockArms, playerShieldRect, shieldBumpTouches } from './bobBossFight.js';
+// escape's shield envelope; BULB KNOCKBACK REACH: bulbPlacement steps the shield's shove)
+export { bobBossRockArms, enemyKnockbackV, playerShieldRect, SHIELD_FORCE, shieldBumpTouches } from './bobBossFight.js';
 // breakableRocks.js — botDriverV2, solverBot · seedling 3
 export { assertWaitCovers, rockBreaksUnder, WAIT_AFTER_PRESS_TICKS } from './breakableRocks.js';
 // bridges.js — botDriverV2 · seedling 1
