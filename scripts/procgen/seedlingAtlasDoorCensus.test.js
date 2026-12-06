@@ -144,7 +144,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-ap-chest-solid: an AP chest opens only from below (probe S); re-recorded from the producers (b856f0fc -> b156d8a1).
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): re-recorded from the producers (9a1b10db -> 41ff82ac).
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): re-recorded from the producers (41ff82ac -> 71fd35e4).
-        expect(c.atlasId).toBe('seedling-71fd35e4');
+        // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs; re-recorded from the producers (71fd35e4 -> b22a7784).
+        expect(c.atlasId).toBe('seedling-b22a7784');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -180,7 +181,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 261 -> 260 sub-regions,
         //   525 -> 505 internal exits (sub-regions/rows L61 3/1 -> 5/7, L71 5/5 -> 6/7, L75 10/45 -> 6/17: its four in-arc sub-regions
         //   dissolve). Swim rows unmoved.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 62, 260, 505, 208]);
+        // ⛓ tile-t-every-trap: 260 -> 259 sub-regions, 505 -> 501 internal exits (L80: r8c4 and r13c3 dissolve into the gated
+        //   discs, r16c1 -> r17c2; L108: r11c8 splits off r14c8). Swim rows unmoved.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 62, 259, 501, 208]);
         expect(c.swimLevels).toHaveLength(24);
         // ⛓ rules-k-pursuit-resume: the second most common internal rule is now K's lava crossing, the Dark Suit AND the
         //   kill-lock arm (75 rows: a leash cut over lava, mostly L72's and L75's), above Has(Swim, 2) (32, unmoved).
@@ -194,7 +197,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 105 -> 103, the chest's -2 (L80's two rows into r8c1) on main's count.
             // ⛓ rules-remerge-axe (rules-axe-arc-build re-merged onto main 88a2e6bd7a): 103 -> 82 (L75's in-arc sub-regions
             //   dissolve: their Dark-Suit-and-arm rows go with them).
-            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 82 },
+            // ⛓ tile-t-every-trap: 82 -> 80, both on L80 (rule T's re-cut: r12c4 -> r14c2 is the Suit alone now, the way it
+            //   already cost through r13c3, which the gated disc absorbs).
+            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 80 },
         ]);
         expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(32);
     });

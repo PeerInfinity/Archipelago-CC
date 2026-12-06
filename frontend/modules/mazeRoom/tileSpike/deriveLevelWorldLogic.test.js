@@ -223,7 +223,9 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             'level_78__r0c2', 'level_78__r3c12', // ⛓ tile-pixel-pull-disc: the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions)
             'level_78__r3c9', 'level_78__r4c2', 'level_78__r5c12',
             'level_78__r5c6', 'level_78__r6c11', 'level_78__r6c9', 'level_78__r8c10', 'level_78__r8c8', 'level_79__r0c4',
-            'level_79__r8c4', 'level_80__r12c4', 'level_80__r13c3', 'level_80__r14c2', 'level_80__r16c1', 'level_80__r8c4',
+            // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's discs: r8c4 and r13c3
+            //   dissolve, r16c1 -> r17c2 (none freed)
+            'level_79__r8c4', 'level_80__r12c4', 'level_80__r14c2', 'level_80__r17c2',
             'level_80__r9c5',
             // ⛓ rules-k-exempt-fix: L77's L78 doorway (r18c6) splits off r15c6 (none freed)
             'level_77__r18c6'];
@@ -231,7 +233,8 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         const SPHERE102_WEAPON_GATED = ['level_100__r2c3', 'level_100__r4c10', 'level_101__r0c6', 'level_101__r4c2',
             'level_101__r4c9', 'level_102__r5c3', 'level_102__r5c9', 'level_103', 'level_104', 'level_105', 'level_106', 'level_82',
             'level_98', 'level_99__r2c4', 'level_99__r2c7', 'level_99__r6c12', 'level_99__r7c5', 'level_99__r8c10'];
-        const SPHERE116_WEAPON_GATED = ['level_107', 'level_108__r11c8', 'level_108__r2c0', 'level_108__r5c8', 'level_108__r8c8', 'level_109',
+        // ⛓ tile-t-every-trap: rule T gates L108's discs: r11c8 splits off r14c8 (none freed)
+        const SPHERE116_WEAPON_GATED = ['level_107', 'level_108__r11c8', 'level_108__r14c8', 'level_108__r2c0', 'level_108__r5c8', 'level_108__r8c8', 'level_109',
             'level_111', 'level_112__r0c7', 'level_112__r2c2', 'level_113', 'level_114'];
         const SPHERE122_WEAPON_GATED = ['level_110', 'level_115__r2c2', 'level_115__r4c4', 'level_115__r5c1', 'level_115__r6c7',
             'level_115__r8c2', 'level_115__r8c7', 'level_115__r9c4'];

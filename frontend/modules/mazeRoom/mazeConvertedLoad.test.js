@@ -73,7 +73,8 @@ describe('maze converted load: which object is the level', () => {
         // ⛓ rules-ap-chest-solid: the AP chest is a one-sided Solid — L11 and L38 split in two, L25 gains its chest sub-region, L63 loses its chest one-tile sub-region ([306, 116, 190] -> [307, 116, 191])
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313/116/197 -> 314/116/198, the same chest delta (+1) on main's counts.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 314/116/198 -> 313/116/197 (L61 +2, L71 +1, L75 -4: -1 room-less region).
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([313, 116, 197]);
+        // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([312, 116, 196]);
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');

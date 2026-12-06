@@ -3,7 +3,7 @@
   "description": "GENERATED — do not edit. Which tile of a level is in which sub-region, per atlas; one character per tile, the sub-region's index in \"sub_regions\" over \"ABC…\", \".\" for none. Regenerate after either atlas changes.",
   "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
   "atlases": {
-    "seedling-71fd35e4": {
+    "seedling-b22a7784": {
       "atlas": "seedling-playthrough.json",
       "tile_size": 16,
       "regions": {
@@ -1306,7 +1306,7 @@
           "origin": [0,0],
           "width": 10,
           "height": 20,
-          "sub_regions": ["r0c2","r6c5","r8c4","r9c5","r12c4","r13c3","r14c2","r16c1"],
+          "sub_regions": ["r0c2","r6c5","r9c5","r12c4","r14c2","r17c2"],
           "rows": [
             "..A.......",
             "..A.......",
@@ -1316,18 +1316,18 @@
             "..........",
             ".....B....",
             "..........",
-            "....C.....",
-            ".....D....",
-            ".....D....",
             "..........",
-            "....EE....",
-            "...F......",
-            "..G.......",
+            ".....C....",
+            ".....C....",
             "..........",
-            ".HH.......",
-            "..HH......",
-            "..HH......",
-            "..HH......"
+            "....DD....",
+            "..........",
+            "..E.......",
+            "..........",
+            "..........",
+            "..FF......",
+            "..FF......",
+            "..FF......"
           ]
         },
         "level_84": {
@@ -1571,23 +1571,23 @@
           "origin": [0,0],
           "width": 15,
           "height": 18,
-          "sub_regions": ["r2c0","r5c8","r8c8","r11c8"],
+          "sub_regions": ["r2c0","r5c8","r8c8","r11c8","r14c8"],
           "rows": [
             "...............",
             "...............",
             "AAAAAAAAA......",
-            "........A......",
+            "...............",
             "...............",
             "........B......",
-            "........B......",
+            "...............",
             "...............",
             "........C......",
-            "........C......",
+            "...............",
             "...............",
             "........D......",
-            "........D......",
-            "........D......",
-            "........DDDDDDD",
+            "...............",
+            "...............",
+            "........EEEEEEE",
             "...............",
             "...............",
             "..............."

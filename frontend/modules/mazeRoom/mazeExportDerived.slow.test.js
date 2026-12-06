@@ -49,6 +49,8 @@ const REFUSED_PER_PRESET = Object.freeze({
     'seedling_playthrough_maze/AP_1': 66, 'tile_kinds_demo/AP_1': 5,
 });
 /** Rooms carrying each refusal (a room may carry several). */
+// Train 311 (rule T on every trap) moved the old per-feature pin obstacles 732→733: +1 = maze room level_108__r2c0, whose
+// tongue gates cut the AP sub-region level_108__r14c8. That room already refused here (shared_world, lava_pull), so no pin below moved.
 const ROOMS_PER_REFUSAL = Object.freeze({ shared_world: 66, tileKinds: 5, rule_gate: 7, lava_pull: 4 });
 /** The whole-preset saves that are won't-play drafts naming a refused room. Refuse-now: 26 presets. */
 const WHOLE_SET_REFUSED = Object.freeze([]);

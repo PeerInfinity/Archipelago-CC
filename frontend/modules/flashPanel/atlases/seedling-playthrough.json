@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-71fd35e4",
+  "atlas_id": "seedling-b22a7784",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "71fd35e4" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "b22a7784" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -10386,7 +10386,7 @@
           "kind": "teleporter",
           "exit_tiles": [[2,18]],
           "entrance_tile": [2,18],
-          "sub_region": "r16c1"
+          "sub_region": "r17c2"
         },
         {
           "exit_id": "out_teleporter_32_0",
@@ -10400,14 +10400,14 @@
           "kind": "teleporter",
           "exit_tiles": [[2,19]],
           "entrance_tile": [2,19],
-          "sub_region": "r16c1"
+          "sub_region": "r17c2"
         },
         {
           "exit_id": "out_teleporter_48_304",
           "kind": "teleporter",
           "exit_tiles": [[3,19]],
           "entrance_tile": [3,19],
-          "sub_region": "r16c1"
+          "sub_region": "r17c2"
         }
       ],
       "locations": [
@@ -10435,7 +10435,7 @@
       ],
       "annotations": { "rules_source": "mixed" },
       "subgraph": {
-        "sub_regions": ["r0c2","r6c5","r8c4","r9c5","r12c4","r13c3","r14c2","r16c1"],
+        "sub_regions": ["r0c2","r6c5","r9c5","r12c4","r14c2","r17c2"],
         "internal_exits": [
           {
             "from": "r0c2",
@@ -10460,29 +10460,12 @@
           },
           {
             "from": "r12c4",
-            "to": "r13c3",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Wand" } },
-                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-              ]
-            }
-          },
-          {
-            "from": "r12c4",
             "to": "r14c2",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -10490,6 +10473,13 @@
                     { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
                   ]
                 }
               ]
@@ -10500,53 +10490,10 @@
             "to": "r14c2",
             "bidirectional": false,
             "source": "manual",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
+            "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
           },
           {
             "from": "r12c4",
-            "to": "r9c5",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
-          },
-          {
-            "from": "r13c3",
-            "to": "r14c2",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Wand" } },
-                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-              ]
-            }
-          },
-          {
-            "from": "r13c3",
-            "to": "r14c2",
-            "bidirectional": false,
-            "source": "manual",
-            "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
-          },
-          {
-            "from": "r13c3",
             "to": "r9c5",
             "bidirectional": true,
             "source": "analyzer",
@@ -10574,33 +10521,11 @@
             }
           },
           {
-            "from": "r16c1",
+            "from": "r17c2",
             "to": "r14c2",
             "bidirectional": false,
             "source": "manual",
             "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
-          },
-          {
-            "from": "r8c4",
-            "to": "r6c5",
-            "bidirectional": false,
-            "source": "manual",
-            "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
-          },
-          {
-            "from": "r8c4",
-            "to": "r9c5",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Wand" } },
-                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-              ]
-            }
           },
           {
             "from": "r9c5",
@@ -12366,21 +12291,41 @@
           "kind": "teleporter",
           "exit_tiles": [[14,14]],
           "entrance_tile": [14,14],
-          "sub_region": "r11c8"
+          "sub_region": "r14c8"
         },
         {
           "exit_id": "in_L109_0_112",
           "kind": "teleporter",
           "exit_tiles": [[13,14]],
           "entrance_tile": [13,14],
-          "sub_region": "r11c8"
+          "sub_region": "r14c8"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "mixed" },
       "subgraph": {
-        "sub_regions": ["r2c0","r5c8","r8c8","r11c8"],
+        "sub_regions": ["r2c0","r5c8","r8c8","r11c8","r14c8"],
         "internal_exits": [
+          {
+            "from": "r11c8",
+            "to": "r14c8",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
+              ]
+            }
+          },
+          {
+            "from": "r14c8",
+            "to": "r11c8",
+            "bidirectional": false,
+            "source": "manual",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
+          },
           {
             "from": "r2c0",
             "to": "r5c8",
