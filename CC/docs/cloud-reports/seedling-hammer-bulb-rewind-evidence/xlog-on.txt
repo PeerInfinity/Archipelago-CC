@@ -1,0 +1,12 @@
+XREWIND 286
+XCARRY {"t":286,"had":["the exit (16,144)"],"carried":true}
+XREWIND 286
+XCARRY {"t":286,"had":["the exit (16,144)"],"carried":true}
+XREWIND 286
+XCARRY {"t":286,"had":["the exit (16,144)"],"carried":true}
+XREWIND 286
+XCARRY {"t":286,"had":["the exit (16,144)"],"carried":true}
+XREWIND 286
+XCARRY {"t":286,"had":["the exit (16,144)"],"carried":true}
+XREWIND 286
+XCARRY {"t":286,"had":["the exit (16,144)"],"carried":true}

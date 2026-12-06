@@ -237,7 +237,7 @@ import {
     strikeDecideOpts,
 } from './strikePolicy.js';
 // ⛓⛓⛓ seedling-fidelity-bulb D3: a Bulb's kill is PLACED — the strike policy's veto and the segment's needs.
-import { dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
+import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
 // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
 import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
@@ -31577,6 +31577,8 @@ function solveSegmentUnder({
             // ⛔ `SKIRTED` is keyed by the run the walk skirted with — the view — so the view's entry is carried
             run = viewOf(fresh, t);
             if (SKIRTED.has(was.run)) SKIRTED.set(run, SKIRTED.get(was.run));
+            // ⛓ hammer-phase BULB REWIND CARRY (`REWIND_CARRY_DROP_KILL`, OFF: only counted) — the drop-kill needs too
+            carryDropKillNeeds(was.run, run, t);
             rewoundInner = fresh;
             return {
                 run,
