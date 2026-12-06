@@ -604,10 +604,16 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
     const back = await tc.pollForValue(() => (results.length ? results[0] : null), 'the door answered the close', WAIT, 50);
     tc.assertEqual('the close came back UNCHANGED', `true/false/${REFUSED_ROOM}`, `${back?.ok}/${back?.changed}/${back?.regionId}`);
     const L = () => win()?.__labLibrary ?? null;
-    // ⛓ ⚖ design-13 b1: the writer files NO version of a view-only room (MEASURED: `saves: []` after the close)
-    const filed = await tc.pollForCondition(() => (L()?.saves ?? []).length > 0, 'the lab filed something (it must not)', 3000, 100);
-    tc.log(`lab writer after the view-only close: ${json({ saves: (L()?.saves ?? []).map((x) => ({ status: x.status, why: x.why, draft: x.draft ?? null })) })}`);
-    tc.reportCondition('the lab\'s writer filed NO version of the view-only room', !filed);
+    // ⛓ ⚖ design-13 b1 / ⚖ Robert 920710cc: the writer never files a PLAYABLE version of a view-only room — the close
+    //   is filed as a WON'T-PLAY draft, as at every lab door whose set does not export (MEASURED: one save, draft)
+    const filed = await tc.pollForValue(() => {
+      const lib = L();
+      const v = lib?.saves?.find((x) => x.status === 'saved' && x.why === 'close');
+      return v && lib.inFlight === 0 ? v : null;
+    }, 'the lab filed the close', WAIT, 100);
+    tc.log(`lab writer after the view-only close: ${json({ saves: (L()?.saves ?? []).map((x) => ({ status: x.status, why: x.why, draft: x.draft ?? null, wontPlay: x.wontPlay ?? null })) })}`);
+    tc.reportCondition('the lab\'s writer filed the close as a WON\'T-PLAY draft, never a playable version',
+      !!filed && filed.draft === true && (L()?.saves ?? []).every((x) => x.status !== 'saved' || x.draft === true));
     tc.assertEqual('the panel\'s room tiles are byte-for-byte what they were', tilesBefore, json(Array.from(world.tiles)));
     tc.assertEqual('…its obstacles (the counted Shield gate) are unchanged', libBefore, json(world.obstacleLib));
     tc.assertEqual('…its item actions (the rock\'s strike) are unchanged', actionsBefore, json(world.actionLib));
