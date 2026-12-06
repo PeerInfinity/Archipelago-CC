@@ -1,0 +1,187 @@
+L72 r0c11->r10c8 | And(Dark Suit, ARM) | tiles 22 (lava 18) | lavarunner@80,216:CORNER-PIN[oooPooP] lavarunner@136,88:MIXED[LLPPLLP] => MIXED
+L72 r0c11->r11c11 | And(Dark Suit, ARM) | tiles 26 (lava 21) | lavarunner@80,216:MIXED[ooooooooxooxoox] lavarunner@136,88:MIXED[LLPPoLLoxooxoox] lavarunner@216,240:LAVA[ooooLooLxLLxLLx] => MIXED
+L72 r0c11->r11c6 | And(Dark Suit, ARM) | tiles 21 (lava 18) | lavarunner@80,216:MIXED[ooPooPFFFPxFFP] lavarunner@136,88:LAVA[LLoLLoooooxooo] => MIXED
+L72 r0c11->r16c0 | And(Dark Suit, ARM) | tiles 25 (lava 22) | lavarunner@80,216:LAVA[oLLoooL] lavarunner@136,88:LAVA[LooLLoo] => LAVA
+L72 r0c11->r2c10 | ARM | tiles 2 (lava 0) | lavarunner@136,88:LAVA[LLLLLLLLL] => LAVA
+L72 r0c11->r5c4 | And(Dark Suit, ARM) | tiles 6 (lava 5) | lavarunner@136,88:LAVA[xLLxLLLx] => LAVA
+L72 r0c11->r9c10 | And(Dark Suit, ARM) | tiles 23 (lava 19) | lavarunner@80,216:OUT[ooooooo] lavarunner@136,88:MIXED[LLPPLLP] => MIXED
+L72 r0c11->r9c12 | And(Dark Suit, ARM) | tiles 27 (lava 23) | lavarunner@80,216:OUT[ooooooo] lavarunner@136,88:MIXED[LLPPLLP] => MIXED
+L72 r0c11->r9c14 | And(Dark Suit, ARM) | tiles 29 (lava 25) | lavarunner@80,216:OUT[oooooooo] lavarunner@136,88:MIXED[LLPoLLoo] => MIXED
+L72 r10c8->r11c11 | ARM | tiles 4 (lava 0) | lavarunner@80,216:MIXED[xFxoPoxooxoox] lavarunner@136,88:CORNER-PIN[xoxoPoxooxoox] lavarunner@216,240:LAVA[xoxLoLxLLxLLx] => MIXED
+L72 r10c8->r11c6 | ARM | tiles 2 (lava 0) | lavarunner@136,88:CORNER-PIN[xxPooooxo] => CORNER-PIN
+L72 r10c8->r16c0 | And(Dark Suit, ARM) | tiles 15 (lava 12) | lavarunner@80,216:MIXED[oLLPoL] lavarunner@136,88:CORNER-PIN[PooPoo] => MIXED
+L72 r10c8->r2c10 | And(Dark Suit, ARM) | tiles 13 (lava 9) | lavarunner@80,216:CORNER-PIN[ooooPooo] lavarunner@136,88:MIXED[PLLLPLLL] => MIXED
+L72 r10c8->r5c4 | And(Dark Suit, ARM) | tiles 3 (lava 1) | lavarunner@80,216:CORNER-PIN[ooPooooooo] => CORNER-PIN
+L72 r10c8->r6c17 | And(Dark Suit, ARM) | tiles 9 (lava 6) | lavarunner@80,216:CORNER-PIN[ooxPxoo] lavarunner@136,88:MIXED[PLxPxoo] => MIXED
+L72 r10c8->r9c10 | ARM | tiles 5 (lava 0) | lavarunner@80,216:MIXED[xFxooPo] lavarunner@136,88:CORNER-PIN[xoxPPPP] lavarunner@216,240:MIXED[xoxoooo] => MIXED
+L72 r10c8->r9c12 | And(Dark Suit, ARM) | tiles 5 (lava 3) | lavarunner@80,216:CORNER-PIN[ooPo] lavarunner@136,88:CORNER-PIN[PPPP] lavarunner@216,240:OUT[oooo] => MIXED
+L72 r10c8->r9c14 | And(Dark Suit, ARM) | tiles 7 (lava 4) | lavarunner@80,216:CORNER-PIN[oooPoo] lavarunner@136,88:CORNER-PIN[PPoPoo] lavarunner@216,240:OUT[oooooo] => MIXED
+L72 r11c11->r11c6 | ARM | tiles 3 (lava 0) | lavarunner@80,216:MIXED[oPxoxoxoxPFFPxP] lavarunner@216,240:MIXED[PoxLxLxLxooooxo] => MIXED
+L72 r11c11->r16c0 | And(Dark Suit, ARM) | tiles 19 (lava 15) | lavarunner@80,216:LAVA[ooLLoxooxooL] lavarunner@136,88:CORNER-PIN[PPoooxooxooo] lavarunner@216,240:LAVA[ooooLxLLxLoo] => MIXED
+L72 r11c11->r2c10 | And(Dark Suit, ARM) | tiles 17 (lava 12) | lavarunner@80,216:MIXED[ooooooxooxoooo] lavarunner@136,88:MIXED[PPLLLoxooxoLLL] lavarunner@216,240:LAVA[oooooLxLLxLooo] => MIXED
+L72 r11c11->r5c4 | And(Dark Suit, ARM) | tiles 4 (lava 3) | lavarunner@136,88:LAVA[LoxooxoxLLLLx] lavarunner@216,240:LAVA[oLxLLxLxoooox] => LAVA
+L72 r11c11->r6c17 | ARM | tiles 2 (lava 0) | lavarunner@216,240:LAVA[ooLLLLLoooooo] => LAVA
+L72 r11c11->r9c10 | ARM | tiles 3 (lava 0) | lavarunner@80,216:MIXED[xoooxoxoxo] lavarunner@136,88:CORNER-PIN[xPPoxoxoxP] lavarunner@216,240:LAVA[xooLxLxLxo] => MIXED
+L72 r11c11->r9c12 | ARM | tiles 2 (lava 0) | lavarunner@136,88:CORNER-PIN[PPoxoxoxoxP] lavarunner@216,240:LAVA[ooLxLxLxLxo] => MIXED
+L72 r11c11->r9c14 | ARM | tiles 2 (lava 0) | lavarunner@216,240:LAVA[ooxLxLxLxLLoo] => LAVA
+L72 r11c6->r16c0 | ARM | tiles 2 (lava 0) | lavarunner@80,216:MIXED[LLFLFFoL] => MIXED
+L72 r11c6->r2c10 | And(Dark Suit, ARM) | tiles 12 (lava 9) | lavarunner@80,216:MIXED[oooPFFFPxooo] lavarunner@136,88:LAVA[LLLoooooxLLL] => MIXED
+L72 r11c6->r5c4 | And(Dark Suit, ARM) | tiles 3 (lava 2) | lavarunner@80,216:MIXED[oPFFFPxoooooooo] lavarunner@136,88:LAVA[LoooooxLLLLLLLL] => MIXED
+L72 r11c6->r6c17 | And(Dark Suit, ARM) | tiles 11 (lava 8) | lavarunner@80,216:MIXED[ooxPFFFPxxoo] lavarunner@136,88:MIXED[PLxoooooxxoo] => MIXED
+L72 r11c6->r9c10 | ARM | tiles 5 (lava 0) | lavarunner@80,216:MIXED[xFxooPFFPxPo] lavarunner@136,88:CORNER-PIN[xoxPPooooxoP] lavarunner@216,240:MIXED[xoxooooooxoo] => MIXED
+L72 r11c6->r9c12 | And(Dark Suit, ARM) | tiles 7 (lava 3) | lavarunner@80,216:MIXED[xFooPFFPxPo] lavarunner@136,88:CORNER-PIN[xoPPooooxoP] lavarunner@216,240:MIXED[xoooooooxoo] => MIXED
+L72 r11c6->r9c14 | And(Dark Suit, ARM) | tiles 9 (lava 4) | lavarunner@80,216:MIXED[xFoooPFFPxPoo] lavarunner@136,88:CORNER-PIN[xoPPoooooxooo] lavarunner@216,240:MIXED[xooooooooxooo] => MIXED
+L72 r16c0->r2c10 | And(Dark Suit, ARM) | tiles 16 (lava 13) | lavarunner@80,216:LAVA[LoooLooo] lavarunner@136,88:LAVA[oLLooLLL] => LAVA
+L72 r16c0->r5c4 | And(Dark Suit, ARM) | tiles 13 (lava 11) | lavarunner@80,216:LAVA[LooLoooooo] lavarunner@136,88:LAVA[oLooLLLLLL] => LAVA
+L72 r16c0->r6c17 | And(Dark Suit, ARM) | tiles 22 (lava 18) | lavarunner@80,216:LAVA[LooxoLxoo] lavarunner@136,88:MIXED[oPLxooxoo] => MIXED
+L72 r16c0->r9c10 | And(Dark Suit, ARM) | tiles 16 (lava 13) | lavarunner@80,216:LAVA[LoooLo] lavarunner@136,88:CORNER-PIN[oPPooP] => MIXED
+L72 r16c0->r9c12 | And(Dark Suit, ARM) | tiles 20 (lava 17) | lavarunner@80,216:LAVA[LoooLo] lavarunner@136,88:CORNER-PIN[oPPooP] => MIXED
+L72 r16c0->r9c14 | And(Dark Suit, ARM) | tiles 22 (lava 19) | lavarunner@80,216:LAVA[LoooLoo] lavarunner@136,88:CORNER-PIN[oPooooo] => MIXED
+L72 r2c10->r5c4 | Or(Dark Suit, Progressive Sword, Ghost Spear, Wand, Progressive Shield×2) | tiles 2 (lava 1) |  => NO-GUARD-ON-CROSSING
+L72 r2c10->r6c17 | And(Dark Suit, ARM) | tiles 7 (lava 6) | lavarunner@136,88:LAVA[xLLLxoo] => LAVA
+L72 r2c10->r9c10 | And(Dark Suit, ARM) | tiles 14 (lava 10) | lavarunner@80,216:OUT[ooooooo] lavarunner@136,88:MIXED[LLPPLLP] => MIXED
+L72 r2c10->r9c12 | And(Dark Suit, ARM) | tiles 18 (lava 14) | lavarunner@80,216:OUT[ooooooo] lavarunner@136,88:MIXED[LLPPLLP] => MIXED
+L72 r2c10->r9c14 | And(Dark Suit, ARM) | tiles 20 (lava 16) | lavarunner@80,216:OUT[oooooooo] lavarunner@136,88:MIXED[LLPoLLoo] => MIXED
+L72 r5c4->r6c17 | ARM | tiles 2 (lava 0) | lavarunner@136,88:LAVA[LxxLLxxoo] => LAVA
+L72 r5c4->r9c14 | And(Dark Suit, ARM) | tiles 4 (lava 2) | lavarunner@136,88:LAVA[LoxLLxoo] => LAVA
+L72 r6c17->r9c10 | And(Dark Suit, ARM) | tiles 6 (lava 5) | lavarunner@136,88:CORNER-PIN[PxooP] => CORNER-PIN
+L72 r6c17->r9c12 | And(Dark Suit, ARM) | tiles 4 (lava 3) | lavarunner@136,88:CORNER-PIN[PxooP] => CORNER-PIN
+L72 r9c10->r9c14 | And(Dark Suit, ARM) | tiles 6 (lava 5) | lavarunner@136,88:CORNER-PIN[oPoo] => CORNER-PIN
+L72 r9c12->r9c14 | And(Dark Suit, ARM) | tiles 2 (lava 1) | lavarunner@136,88:CORNER-PIN[oPoo] => CORNER-PIN
+GUARD L72 lavarunner@80,216 K0 {"CORNER-PIN":6,"MIXED":15,"LAVA":8,"OUT":6}
+GUARD L72 lavarunner@136,88 K1 {"MIXED":13,"LAVA":12,"CORNER-PIN":19}
+GUARD L72 lavarunner@216,240 K2 {"LAVA":9,"MIXED":5,"OUT":2}
+L73 r0c4->r1c6 | ARM | tiles 2 (lava 0) | lavarunner@32,24:CORNER-PIN[ooPoo] => CORNER-PIN
+L73 r0c4->r2c3 | ARM | tiles 2 (lava 0) | lavarunner@32,24:CORNER-PIN[oPPoP] => CORNER-PIN
+L73 r0c4->r2c5 | ARM | tiles 2 (lava 0) | lavarunner@32,24:CORNER-PIN[ooPoo] => CORNER-PIN
+L73 r0c4->r4c4 | Or(And(Dark Suit, ARM), Progressive Sword, Ghost Spear) | tiles 9 (lava 8) | lavarunner@32,24:CORNER-PIN[xPoPxxP] => CORNER-PIN
+L73 r0c4->r8c2 | And(Dark Suit, ARM) | tiles 14 (lava 13) | lavarunner@32,24:CORNER-PIN[xPoxo] => CORNER-PIN
+L73 r1c6->r2c5 | ARM | tiles 2 (lava 0) | lavarunner@32,24:OUT[oooo] => OUT
+L73 r2c3->r2c5 | ARM | tiles 2 (lava 0) | lavarunner@32,24:CORNER-PIN[ooPo] => CORNER-PIN
+L73 r2c3->r8c2 | And(Dark Suit, ARM) | tiles 11 (lava 10) | lavarunner@32,24:CORNER-PIN[xPxo] => CORNER-PIN
+L73 r3c7->r4c4 | ARM | tiles 2 (lava 0) | lavarunner@32,24:CORNER-PIN[oPoPPPPP] => CORNER-PIN
+L73 r3c7->r5c7 | ARM | tiles 2 (lava 0) | lavarunner@32,24:MIXED[oooooooooxx] => MIXED
+L73 r4c4->r5c7 | ARM | tiles 2 (lava 0) | lavarunner@32,24:CORNER-PIN[ooPPPooooooxx] => CORNER-PIN
+L73 r4c4->r8c2 | And(Dark Suit, ARM) | tiles 7 (lava 6) | lavarunner@32,24:MIXED[xxxxo] => MIXED
+L73 r5c7->r8c2 | Or(Dark Suit, Progressive Sword, Ghost Spear, Wand, Progressive Shield×2) | tiles 2 (lava 1) |  => NO-GUARD-ON-CROSSING
+GUARD L73 lavarunner@32,24 K0 {"CORNER-PIN":9,"OUT":1,"MIXED":2}
+L74 r1c7->r2c11 | ARM | tiles 3 (lava 0) | lavarunner@208,96:OPEN-KITE[FFF] => OPEN-KITE
+L74 r1c7->r2c2 | ARM | tiles 2 (lava 0) | lavarunner@24,56:OPEN-KITE[FFFF] => OPEN-KITE
+L74 r1c7->r8c1 | And(Dark Suit, ARM) | tiles 13 (lava 12) | lavarunner@24,56:CORNER-PIN[oPo] => CORNER-PIN
+L74 r2c11->r2c2 | And(Dark Suit, ARM) | tiles 4 (lava 2) | lavarunner@24,56:OPEN-KITE[oFFFF] lavarunner@208,96:OPEN-KITE[Foooo] => OPEN-KITE
+L74 r2c11->r8c1 | And(Dark Suit, ARM) | tiles 14 (lava 13) | lavarunner@24,56:CORNER-PIN[ooooooooPo] lavarunner@208,96:OPEN-KITE[oFFFFFFFoo] => MIXED
+L74 r2c11->r8c18 | ARM | tiles 2 (lava 0) | lavarunner@208,96:LAVA[oLLoo] => LAVA
+L74 r2c2->r8c1 | ARM | tiles 2 (lava 0) | lavarunner@24,56:CORNER-PIN[xPPxPPo] => CORNER-PIN
+L74 r2c2->r8c18 | And(Dark Suit, ARM) | tiles 18 (lava 16) | lavarunner@24,56:OPEN-KITE[oFoo] lavarunner@208,96:OUT[oooo] => MIXED
+L74 r8c1->r8c18 | And(Dark Suit, ARM) | tiles 17 (lava 16) | lavarunner@24,56:CORNER-PIN[oPooo] lavarunner@208,96:OUT[ooooo] => MIXED
+GUARD L74 lavarunner@24,56 K0 {"OPEN-KITE":3,"CORNER-PIN":4}
+GUARD L74 lavarunner@208,96 K1 {"OPEN-KITE":3,"LAVA":1,"OUT":2}
+L75 r0c4->r11c3 | And(Dark Suit, ARM) | tiles 15 (lava 9) | lavarunner@8,112:LAVA[xxxLLLooL] lavarunner@104,64:MIXED[xxxPooPLo] => MIXED
+L75 r0c4->r11c5 | And(Dark Suit, ARM) | tiles 15 (lava 11) | lavarunner@8,112:MIXED[xxoxoox] lavarunner@104,64:MIXED[xxLxPLx] => MIXED
+L75 r0c4->r13c3 | And(Dark Suit, ARM) | tiles 17 (lava 11) | lavarunner@8,112:LAVA[xxxLooooooo] lavarunner@104,64:MIXED[xxxPooPLooo] => MIXED
+L75 r0c4->r2c5 | ARM | tiles 2 (lava 0) | lavarunner@104,64:MIXED[xxPLxoxP] => MIXED
+L75 r0c4->r3c3 | ARM | tiles 3 (lava 0) | lavarunner@8,112:MIXED[xxxooxLPxxP] lavarunner@104,64:MIXED[xxxPLxPLxxP] => MIXED
+L75 r11c3->r11c5 | ARM | tiles 2 (lava 0) | lavarunner@8,112:LAVA[oxLx] => LAVA
+L75 r11c3->r13c3 | ARM | tiles 2 (lava 0) | lavarunner@8,112:LAVA[ooLooo] => LAVA
+L75 r11c3->r2c5 | And(Dark Suit, ARM) | tiles 13 (lava 10) | lavarunner@8,112:LAVA[LxoLxoxo] lavarunner@104,64:CORNER-PIN[oxPoxoxP] => MIXED
+L75 r11c3->r3c3 | And(Dark Suit, ARM) | tiles 4 (lava 2) | lavarunner@104,64:CORNER-PIN[oPoxxPPP] => CORNER-PIN
+L75 r11c5->r2c5 | And(Dark Suit, ARM) | tiles 11 (lava 9) | lavarunner@104,64:CORNER-PIN[xPxxoxP] => CORNER-PIN
+L75 r11c5->r3c3 | And(Dark Suit, ARM) | tiles 8 (lava 4) | lavarunner@8,112:MIXED[xxxPxxPxxPLL] lavarunner@104,64:MIXED[xxxPxxLxxPPP] => MIXED
+L75 r13c3->r2c5 | And(Dark Suit, ARM) | tiles 14 (lava 12) | lavarunner@104,64:CORNER-PIN[xPoooxoxP] => CORNER-PIN
+L75 r13c3->r3c3 | And(Dark Suit, ARM) | tiles 8 (lava 6) | lavarunner@8,112:MIXED[oLoooxxPLL] lavarunner@104,64:CORNER-PIN[oPoooxxPPP] => MIXED
+L75 r2c5->r3c3 | ARM | tiles 2 (lava 0) | lavarunner@8,112:MIXED[oPxoxoxPxxPLL] => MIXED
+L75 r3c3->r11c3 | ARM | tiles 4 (lava 2) | lavarunner@104,64:CORNER-PIN[oPxxPPPo] => CORNER-PIN
+L75 r3c3->r11c5 | ARM | tiles 8 (lava 4) | lavarunner@8,112:MIXED[xxxPxPxxPLLx] lavarunner@104,64:MIXED[xxxPxLxxPPPx] => MIXED
+GUARD L75 lavarunner@8,112 K0 {"LAVA":5,"MIXED":6}
+GUARD L75 lavarunner@104,64 K1 {"MIXED":7,"CORNER-PIN":6}
+L77 r12c6->r15c6 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | tiles 10 (lava 9) | lavarunner@80,272:MIXED[PxLP] lavarunner@112,256:MIXED[LxPL] => MIXED
+L77 r12c6->r18c6 | And(Dark Suit, ARM) | tiles 12 (lava 11) | lavarunner@80,272:CORNER-PIN[PxPP] lavarunner@112,256:LAVA[LxLL] => MIXED
+L77 r12c6->r2c0 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | tiles 3 (lava 2) | lavarunner@80,272:MIXED[oxooo] lavarunner@112,256:MIXED[oxooo] => MIXED
+L77 r15c6->r18c6 | ARM | tiles 2 (lava 0) | lavarunner@80,272:MIXED[LPLPPP] lavarunner@112,256:MIXED[PLPLLL] => MIXED
+L77 r15c6->r2c0 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | tiles 9 (lava 8) | lavarunner@80,272:MIXED[oLPooo] lavarunner@112,256:MIXED[oPLooo] => MIXED
+L77 r18c6->r2c0 | And(Dark Suit, ARM) | tiles 12 (lava 10) | lavarunner@80,272:MIXED[LoPPooo] lavarunner@112,256:MIXED[PoLLooo] => MIXED
+GUARD L77 lavarunner@80,272 K0 {"MIXED":5,"CORNER-PIN":1}
+GUARD L77 lavarunner@112,256 K1 {"MIXED":5,"LAVA":1}
+L78 r0c16->r0c2 | And(Dark Suit, ARM) | tiles 14 (lava 13) | lavarunner@144,72:OUT[ooooo] lavarunner@96,32:MIXED[LooLP] => MIXED
+L78 r0c16->r3c12 | ARM | tiles 3 (lava 0) | lavarunner@192,144:OUT[oooooo] lavarunner@144,72:OPEN-KITE[FFFoFF] => MIXED
+L78 r0c16->r3c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 7 (lava 0) | lavarunner@192,144:CORNER-PIN[ooPoooxox] lavarunner@144,72:OPEN-KITE[FFFFFFxox] lavarunner@96,32:CORNER-PIN[oooooPxox] => MIXED
+L78 r0c16->r4c2 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 18 (lava 17) | lavarunner@144,72:OUT[oooo] lavarunner@96,32:CORNER-PIN[PooP] lavarunner@56,120:LAVA[LooL] => MIXED
+L78 r0c16->r5c12 | ARM | tiles 3 (lava 0) | lavarunner@192,144:MIXED[LLPoPPL] lavarunner@144,72:MIXED[ooFoFFP] => MIXED
+L78 r0c16->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 10 (lava 0) | lavarunner@192,144:CORNER-PIN[ooPoPPoooxox] lavarunner@144,72:OPEN-KITE[FFFFFFFFFxox] lavarunner@96,32:CORNER-PIN[oooooPoPPxox] lavarunner@56,120:CORNER-PIN[ooooooooPxox] lavarunner@112,136:CORNER-PIN[oooooPoPPxox] => MIXED
+L78 r0c16->r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 8 (lava 4) | lavarunner@192,144:MIXED[LLLPoP] lavarunner@144,72:CORNER-PIN[oPPPoP] lavarunner@112,136:CORNER-PIN[oooPoP] => MIXED
+L78 r0c16->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 8 (lava 0) | lavarunner@192,144:CORNER-PIN[ooPoPPoxox] lavarunner@144,72:OPEN-KITE[FFFFFFFxox] lavarunner@96,32:CORNER-PIN[oooooPoxox] lavarunner@112,136:CORNER-PIN[oooooPoxox] => MIXED
+L78 r0c16->r8c10 | And(Dark Suit, ARM) | tiles 8 (lava 5) | lavarunner@192,144:LAVA[LLLoL] lavarunner@144,72:CORNER-PIN[oPPoP] lavarunner@112,136:CORNER-PIN[ooPoP] => MIXED
+L78 r0c16->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 13 (lava 10) | lavarunner@192,144:MIXED[LPPoP] lavarunner@144,72:CORNER-PIN[oPPoP] lavarunner@56,120:CORNER-PIN[ooPoP] lavarunner@112,136:LAVA[oLLoL] => MIXED
+L78 r0c2->r3c12 | And(Dark Suit, ARM) | tiles 13 (lava 12) | lavarunner@144,72:OPEN-KITE[FooFF] lavarunner@96,32:MIXED[oLPoo] => MIXED
+L78 r0c2->r3c9 | And(Dark Suit, ARM) | tiles 9 (lava 6) | lavarunner@144,72:CORNER-PIN[PPxoox] lavarunner@96,32:MIXED[PPxLPx] => MIXED
+L78 r0c2->r4c2 | Or(And(Dark Suit, ARM), Progressive Sword, Ghost Spear) | tiles 5 (lava 4) | lavarunner@96,32:MIXED[PLPP] lavarunner@56,120:LAVA[LooL] => MIXED
+L78 r0c2->r5c12 | And(Dark Suit, ARM) | tiles 18 (lava 15) | lavarunner@192,144:MIXED[oLPooPPL] lavarunner@144,72:MIXED[FoFooFFP] lavarunner@96,32:MIXED[oooLPooo] => MIXED
+L78 r0c2->r5c6 | And(Dark Suit, ARM) | tiles 8 (lava 6) | lavarunner@144,72:CORNER-PIN[Pxoox] lavarunner@96,32:MIXED[LxLPx] lavarunner@56,120:CORNER-PIN[Pxoox] lavarunner@112,136:CORNER-PIN[Pxoox] => MIXED
+L78 r0c2->r6c11 | And(Dark Suit, ARM) | tiles 22 (lava 17) | lavarunner@192,144:MIXED[oLLLPooP] lavarunner@144,72:CORNER-PIN[oPPPPooP] lavarunner@96,32:MIXED[PooooLPo] lavarunner@56,120:LAVA[Looooooo] lavarunner@112,136:CORNER-PIN[ooooPooP] => MIXED
+L78 r0c2->r6c9 | And(Dark Suit, ARM) | tiles 12 (lava 6) | lavarunner@192,144:MIXED[oooooxoox] lavarunner@144,72:MIXED[PFFFFxoox] lavarunner@96,32:MIXED[LPPooxLPx] lavarunner@56,120:MIXED[oooooxoox] lavarunner@112,136:CORNER-PIN[ooPooxoox] => MIXED
+L78 r0c2->r8c10 | And(Dark Suit, ARM) | tiles 17 (lava 14) | lavarunner@192,144:MIXED[oPooL] lavarunner@144,72:CORNER-PIN[oPooP] lavarunner@96,32:MIXED[PoLPo] lavarunner@56,120:LAVA[Loooo] lavarunner@112,136:MIXED[oLooP] => MIXED
+L78 r0c2->r8c8 | And(Dark Suit, ARM) | tiles 13 (lava 11) | lavarunner@192,144:CORNER-PIN[oPooP] lavarunner@144,72:CORNER-PIN[oPooP] lavarunner@96,32:MIXED[PoLPo] lavarunner@56,120:MIXED[LPooP] lavarunner@112,136:LAVA[oLooL] => MIXED
+L78 r3c12->r3c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 3 (lava 0) | lavarunner@144,72:OPEN-KITE[FFxFFx] lavarunner@96,32:CORNER-PIN[oPxoox] => MIXED
+L78 r3c12->r3c9 | And(Dark Suit, ARM) | tiles 3 (lava 0) | lavarunner@144,72:OPEN-KITE[FFxFFx] lavarunner@96,32:CORNER-PIN[oPxoox] => MIXED
+L78 r3c12->r4c2 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 17 (lava 16) | lavarunner@144,72:OPEN-KITE[oFFo] lavarunner@96,32:CORNER-PIN[PooP] lavarunner@56,120:LAVA[LooL] => MIXED
+L78 r3c12->r5c12 | ARM | tiles 2 (lava 0) | lavarunner@192,144:MIXED[PPooPPL] => MIXED
+L78 r3c12->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 8 (lava 0) | lavarunner@192,144:CORNER-PIN[PoPPoooxoox] lavarunner@144,72:OPEN-KITE[FFFFFFFxFFx] lavarunner@96,32:CORNER-PIN[oooPoPPxoox] lavarunner@56,120:CORNER-PIN[ooooooPxoox] lavarunner@112,136:CORNER-PIN[oooPoPPxoox] => MIXED
+L78 r3c12->r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 9 (lava 4) | lavarunner@192,144:MIXED[oLLLPooP] lavarunner@144,72:MIXED[FoPPPFFP] lavarunner@112,136:CORNER-PIN[ooooPooP] => MIXED
+L78 r3c12->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 6 (lava 0) | lavarunner@192,144:CORNER-PIN[PoPPoxoox] lavarunner@144,72:OPEN-KITE[FFFFFxFFx] lavarunner@96,32:CORNER-PIN[oooPoxoox] lavarunner@112,136:CORNER-PIN[oooPoxoox] => MIXED
+L78 r3c12->r8c10 | And(Dark Suit, ARM) | tiles 9 (lava 5) | lavarunner@192,144:LAVA[oLLLooL] lavarunner@144,72:MIXED[FoPPFFP] lavarunner@112,136:CORNER-PIN[oooPooP] => MIXED
+L78 r3c12->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 14 (lava 10) | lavarunner@192,144:MIXED[oLPPooP] lavarunner@144,72:MIXED[FoPPFFP] lavarunner@56,120:CORNER-PIN[oooPooP] lavarunner@112,136:LAVA[ooLLooL] => MIXED
+L78 r3c9->r4c2 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 10 (lava 0) | lavarunner@144,72:MIXED[FFFPPPooooxo] lavarunner@96,32:MIXED[oPPLLPPPPPxP] lavarunner@56,120:MIXED[ooPPPLLLLLxL] lavarunner@112,136:CORNER-PIN[oPPPPPPoooxo] => MIXED
+L78 r3c9->r5c12 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 5 (lava 0) | lavarunner@192,144:MIXED[oooPPxPPL] lavarunner@144,72:MIXED[FFFFFxFFP] lavarunner@96,32:CORNER-PIN[Pooooxooo] => MIXED
+L78 r3c9->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 5 (lava 0) | lavarunner@192,144:MIXED[ooooxxx] lavarunner@144,72:OPEN-KITE[FFFFxxx] lavarunner@96,32:CORNER-PIN[ooPPxxx] lavarunner@56,120:CORNER-PIN[oooPxxx] lavarunner@112,136:CORNER-PIN[ooPPxxx] => MIXED
+L78 r3c9->r6c11 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 5 (lava 0) | lavarunner@192,144:CORNER-PIN[oooPPxP] lavarunner@144,72:MIXED[FFFFPxP] lavarunner@96,32:CORNER-PIN[Pooooxo] lavarunner@112,136:CORNER-PIN[ooooPxP] => MIXED
+L78 r3c9->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 3 (lava 0) | lavarunner@192,144:MIXED[ooxxx] lavarunner@144,72:OPEN-KITE[FFxxx] lavarunner@96,32:MIXED[ooxxx] lavarunner@112,136:MIXED[ooxxx] => MIXED
+L78 r3c9->r6c9 | And(Dark Suit, ARM) | tiles 3 (lava 0) | lavarunner@192,144:MIXED[ooxxx] lavarunner@144,72:OPEN-KITE[FFxxx] lavarunner@96,32:MIXED[ooxxx] lavarunner@112,136:MIXED[ooxxx] => MIXED
+L78 r3c9->r8c10 | And(Dark Suit, ARM) | tiles 12 (lava 5) | lavarunner@192,144:MIXED[oooPPPxL] lavarunner@144,72:MIXED[FFFFPPxP] lavarunner@96,32:CORNER-PIN[ooPPooxo] lavarunner@56,120:CORNER-PIN[oooPPoxo] lavarunner@112,136:MIXED[ooPPLLxP] => MIXED
+L78 r3c9->r8c8 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 6 (lava 0) | lavarunner@192,144:CORNER-PIN[oooPPPxP] lavarunner@144,72:MIXED[FFFFPPxP] lavarunner@96,32:CORNER-PIN[ooPPooxo] lavarunner@56,120:CORNER-PIN[oooPPPxP] lavarunner@112,136:MIXED[ooPPLLxL] => MIXED
+L78 r4c2->r5c12 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 19 (lava 14) | lavarunner@192,144:MIXED[oLLLPoPPL] lavarunner@144,72:MIXED[oPPPFoFFP] lavarunner@96,32:CORNER-PIN[PooooPooo] lavarunner@56,120:LAVA[LooooLooo] lavarunner@112,136:OUT[ooooooooo] => MIXED
+L78 r4c2->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 5 (lava 0) | lavarunner@144,72:CORNER-PIN[oooPxox] lavarunner@96,32:CORNER-PIN[PPPPxPx] lavarunner@56,120:LAVA[LLLLxLx] lavarunner@112,136:CORNER-PIN[ooPPxox] => MIXED
+L78 r4c2->r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 19 (lava 14) | lavarunner@192,144:MIXED[oLLLPoP] lavarunner@144,72:CORNER-PIN[oPPPPoP] lavarunner@96,32:CORNER-PIN[PooooPo] lavarunner@56,120:LAVA[LooooLo] lavarunner@112,136:CORNER-PIN[ooooPoP] => MIXED
+L78 r4c2->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 11 (lava 0) | lavarunner@192,144:MIXED[ooooooooooxox] lavarunner@144,72:MIXED[ooooPPFFFFxox] lavarunner@96,32:MIXED[PPPLLLPPooxPx] lavarunner@56,120:MIXED[LLLPPPPoooxLx] lavarunner@112,136:CORNER-PIN[ooPoPPPPooxox] => MIXED
+L78 r4c2->r8c10 | And(Dark Suit, ARM) | tiles 14 (lava 11) | lavarunner@192,144:MIXED[oPoL] lavarunner@144,72:CORNER-PIN[oPoP] lavarunner@96,32:CORNER-PIN[PoPo] lavarunner@56,120:LAVA[LoLo] lavarunner@112,136:MIXED[oLoP] => MIXED
+L78 r4c2->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 10 (lava 8) | lavarunner@192,144:CORNER-PIN[oPoP] lavarunner@144,72:CORNER-PIN[oPoP] lavarunner@96,32:CORNER-PIN[PoPo] lavarunner@112,136:LAVA[oLoL] => MIXED
+L78 r5c12->r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 6 (lava 0) | lavarunner@192,144:MIXED[PPoooxPPLx] lavarunner@144,72:MIXED[FFFFFxFFPx] lavarunner@96,32:CORNER-PIN[oPoPPxooox] lavarunner@56,120:CORNER-PIN[ooooPxooox] lavarunner@112,136:CORNER-PIN[oPoPPxooox] => MIXED
+L78 r5c12->r6c11 | ARM | tiles 2 (lava 0) | lavarunner@112,136:CORNER-PIN[oPoooP] => CORNER-PIN
+L78 r5c12->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 4 (lava 0) | lavarunner@192,144:MIXED[PPoxPPLx] lavarunner@144,72:MIXED[FFFxFFPx] lavarunner@96,32:CORNER-PIN[oPoxooox] lavarunner@112,136:CORNER-PIN[oPoxooox] => MIXED
+L78 r5c12->r8c10 | ARM | tiles 4 (lava 0) | lavarunner@112,136:CORNER-PIN[oooPoooP] => CORNER-PIN
+L78 r5c12->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 9 (lava 4) | lavarunner@144,72:MIXED[PPPPPFFPP] lavarunner@56,120:CORNER-PIN[ooooPoooP] lavarunner@112,136:LAVA[oooLLoooL] => MIXED
+L78 r5c6->r6c11 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 6 (lava 0) | lavarunner@192,144:CORNER-PIN[oooPPPxP] lavarunner@144,72:MIXED[FFFFFPxP] lavarunner@96,32:CORNER-PIN[PPoPooxo] lavarunner@56,120:CORNER-PIN[Poooooxo] lavarunner@112,136:CORNER-PIN[PPoPoPxP] => MIXED
+L78 r5c6->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 4 (lava 0) | lavarunner@192,144:MIXED[oooxxx] lavarunner@144,72:OPEN-KITE[FFFxxx] lavarunner@96,32:CORNER-PIN[PPoxxx] lavarunner@56,120:CORNER-PIN[Pooxxx] lavarunner@112,136:CORNER-PIN[PPoxxx] => MIXED
+L78 r5c6->r6c9 | And(Dark Suit, ARM) | tiles 4 (lava 0) | lavarunner@192,144:MIXED[oooxxx] lavarunner@144,72:OPEN-KITE[FFFxxx] lavarunner@96,32:CORNER-PIN[PPoxxx] lavarunner@56,120:CORNER-PIN[Pooxxx] lavarunner@112,136:CORNER-PIN[PPoxxx] => MIXED
+L78 r5c6->r8c10 | And(Dark Suit, ARM) | tiles 9 (lava 5) | lavarunner@192,144:MIXED[ooPxL] lavarunner@144,72:MIXED[FFPxP] lavarunner@96,32:CORNER-PIN[PPoxo] lavarunner@56,120:CORNER-PIN[PPoxo] lavarunner@112,136:MIXED[PPLxP] => MIXED
+L78 r5c6->r8c8 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 5 (lava 0) | lavarunner@192,144:CORNER-PIN[ooPPPxP] lavarunner@144,72:MIXED[FFFPPxP] lavarunner@96,32:CORNER-PIN[PPPooxo] lavarunner@56,120:CORNER-PIN[PoPPPxP] lavarunner@112,136:MIXED[PPPLLxL] => MIXED
+L78 r6c11->r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 4 (lava 0) | lavarunner@192,144:CORNER-PIN[PPoxPx] lavarunner@144,72:MIXED[FFFxPx] lavarunner@96,32:CORNER-PIN[oPoxox] lavarunner@112,136:CORNER-PIN[oPoxPx] => MIXED
+L78 r6c11->r8c10 | ARM | tiles 4 (lava 0) | lavarunner@112,136:CORNER-PIN[oooPPP] => CORNER-PIN
+L78 r6c11->r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | tiles 9 (lava 4) | lavarunner@144,72:CORNER-PIN[PPPPPPP] lavarunner@56,120:CORNER-PIN[ooooPoP] lavarunner@112,136:MIXED[oooLLPL] => MIXED
+L78 r6c9->r3c9 | And(Dark Suit, ARM) | tiles 3 (lava 0) | lavarunner@192,144:MIXED[ooxxx] lavarunner@144,72:OPEN-KITE[FFxxx] lavarunner@96,32:MIXED[ooxxx] lavarunner@112,136:MIXED[ooxxx] => MIXED
+L78 r6c9->r5c6 | And(Dark Suit, ARM) | tiles 4 (lava 0) | lavarunner@192,144:MIXED[oooxxx] lavarunner@144,72:OPEN-KITE[FFFxxx] lavarunner@96,32:CORNER-PIN[PPoxxx] lavarunner@56,120:CORNER-PIN[Pooxxx] lavarunner@112,136:CORNER-PIN[PPoxxx] => MIXED
+L78 r6c9->r8c10 | And(Dark Suit, ARM) | tiles 9 (lava 5) | lavarunner@192,144:MIXED[PPPxL] lavarunner@144,72:MIXED[FPPxP] lavarunner@96,32:CORNER-PIN[Pooxo] lavarunner@56,120:CORNER-PIN[PPoxo] lavarunner@112,136:MIXED[PLLxP] => MIXED
+L78 r6c9->r8c8 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 3 (lava 0) | lavarunner@192,144:CORNER-PIN[PPPxP] lavarunner@144,72:MIXED[FPPxP] lavarunner@96,32:CORNER-PIN[Pooxo] lavarunner@56,120:CORNER-PIN[PPPxP] lavarunner@112,136:MIXED[PLLxL] => MIXED
+L78 r8c10->r8c8 | ARM | tiles 2 (lava 0) | lavarunner@56,120:CORNER-PIN[oPoP] => CORNER-PIN
+L78 r8c8->r6c9 | And(Dark Suit, ARM) | tiles 3 (lava 0) | lavarunner@192,144:CORNER-PIN[PPPPx] lavarunner@144,72:MIXED[FPPPx] lavarunner@96,32:CORNER-PIN[Pooox] lavarunner@56,120:CORNER-PIN[PPPPx] lavarunner@112,136:MIXED[PLLLx] => MIXED
+GUARD L78 lavarunner@192,144 K0 {"OUT":1,"CORNER-PIN":14,"MIXED":27,"LAVA":2}
+GUARD L78 lavarunner@144,72 K1 {"OUT":2,"OPEN-KITE":17,"MIXED":23,"CORNER-PIN":13}
+GUARD L78 lavarunner@96,32 K2 {"MIXED":15,"CORNER-PIN":31}
+GUARD L78 lavarunner@56,120 K3 {"LAVA":9,"CORNER-PIN":21,"MIXED":4}
+GUARD L78 lavarunner@112,136 K4 {"CORNER-PIN":27,"LAVA":5,"MIXED":13,"OUT":1}
+L80 r0c2->r6c5 | And(Dark Suit, ARM) | tiles 8 (lava 6) | lavarunner@80,32:LAVA[LxLLx] lavarunner@0,96:MIXED[oxoox] => MIXED
+L80 r12c4->r14c2 | And(ARM, Or(Dark Suit, Ghost Spear)) | tiles 4 (lava 0) | lavarunner@120,208:MIXED[LLPxLLx] => MIXED
+L80 r14c2->r9c5 | And(Dark Suit, ARM) | tiles 7 (lava 5) | lavarunner@120,208:MIXED[oLxPL] => MIXED
+L80 r9c5->r6c5 | And(Dark Suit, ARM) | tiles 0 (lava 0) |  => NO-GUARD-ON-CROSSING
+GUARD L80 lavarunner@80,32 K0 {"LAVA":1}
+GUARD L80 lavarunner@0,96 K1 {"MIXED":1}
+GUARD L80 lavarunner@120,208 K2 {"MIXED":2}
+GUARD L80 lavarunner@0,144 K3 {}
+L99 r2c7->r6c12 | Or(Progressive Sword, Ghost Spear, Wand, Progressive Shield×2, Dark Suit) | tiles 4 (lava 0) | lavarunner@160,32:CORNER-PIN[PooPPPPPP] => CORNER-PIN
+L99 r2c7->r7c5 | ARM | tiles 4 (lava 0) | lavarunner@192,64:CORNER-PIN[PPooPPPPooooooo] lavarunner@160,32:CORNER-PIN[ooooPPPPooooooo] lavarunner@176,64:MIXED[LLooLLLLPoooooo] => MIXED
+L99 r2c7->r8c10 | ARM | tiles 2 (lava 0) | lavarunner@160,32:CORNER-PIN[PoPPPPoooo] => CORNER-PIN
+L99 r6c12->r7c5 | ARM | tiles 7 (lava 0) | lavarunner@192,64:MIXED[LPPPPooLooooooo] lavarunner@160,32:CORNER-PIN[ooPooooPooooooo] lavarunner@176,64:MIXED[PLLLLooPPoooooo] => MIXED
+L99 r6c12->r8c10 | ARM | tiles 2 (lava 0) | lavarunner@160,32:CORNER-PIN[ooPoooo] => CORNER-PIN
+L99 r7c5->r8c10 | ARM | tiles 2 (lava 0) | lavarunner@192,64:MIXED[oPooooPPLo] lavarunner@176,64:MIXED[oLooooLLPL] => MIXED
+GUARD L99 lavarunner@192,64 K0 {"CORNER-PIN":1,"MIXED":2}
+GUARD L99 lavarunner@160,32 K1 {"CORNER-PIN":5}
+GUARD L99 lavarunner@176,64 K2 {"MIXED":3}

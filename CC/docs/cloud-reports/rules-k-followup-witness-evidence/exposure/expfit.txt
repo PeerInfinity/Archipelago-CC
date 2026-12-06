@@ -1,0 +1,67 @@
+witnessed rows found: 33 of 33 | missing []
+
+== ELR aggregated by min over arrivals
+  YES: [(0, '72 r0c11-r2c10'), (0, '72 r11c11-r11c6'), (0, '72 r11c6-r5c4'), (0, '72 r5c4-r11c6'), (0, '73 r0c4-r2c3'), (0, '73 r3c7-r4c4'), (0, '74 r1c7-r2c11'), (0, '74 r1c7-r2c2'), (0, '74 r2c11-r2c2'), (0, '74 r2c2-r2c11'), (0, '74 r8c18-r2c11'), (0, '75 r11c3-r13c3'), (0, '75 r3c3-r11c3'), (0, '78 r0c16-r3c12'), (0, '78 r8c8-r8c10'), (0, '99 r2c7-r8c10'), (89, '74 r2c2-r8c1')]
+  NO : [(0, '78 r3c9-r8c10', 'C2'), (0, '78 r3c9-r8c8', 'C2'), (0, '78 r5c6-r8c10', 'C2'), (0, '78 r5c6-r8c8', 'C2'), (0, '78 r6c9-r8c10', 'C2'), (0, '78 r6c9-r8c8', 'C2'), (0, '78 r8c8-r6c9', 'C2'), (1, '78 r8c10-r8c8', 'C2'), (7, '77 r18c6-r15c6', 'C2'), (21, '77 r15c6-r18c6', 'C2'), (62, '78 r6c11-r8c8', 'C2'), (63, '78 r5c12-r8c8', 'C2'), (105, '74 r2c11-r8c18', '1b'), (119, '78 r4c2-r8c10', 'C2'), (213, '78 r0c2-r6c9', 'C2'), (258, '78 r0c2-r8c10', 'C2')]
+  lowest th with 0 wrong-YES: E > 89: catches 4/16 NO; misses ['77 r15c6-r18c6', '77 r18c6-r15c6', '78 r8c10-r8c8', '78 r3c9-r8c10', '78 r3c9-r8c8', '78 r5c12-r8c8', '78 r5c6-r8c10', '78 r5c6-r8c8', '78 r6c11-r8c8', '78 r6c9-r8c10', '78 r6c9-r8c8', '78 r8c8-r6c9']
+  E > 23: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 30: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 45: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 53: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 60: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 90: catches 4 NO, wrong YES 0 []
+
+== ELR aggregated by max over arrivals
+  YES: [(0, '72 r0c11-r2c10'), (0, '73 r0c4-r2c3'), (0, '73 r3c7-r4c4'), (0, '74 r1c7-r2c11'), (0, '74 r1c7-r2c2'), (0, '74 r8c18-r2c11'), (0, '75 r11c3-r13c3'), (0, '78 r0c16-r3c12'), (0, '78 r8c8-r8c10'), (0, '99 r2c7-r8c10'), (43, '75 r3c3-r11c3'), (55, '72 r11c11-r11c6'), (110, '74 r2c2-r8c1'), (149, '74 r2c2-r2c11'), (157, '72 r11c6-r5c4'), (194, '72 r5c4-r11c6'), (353, '74 r2c11-r2c2')]
+  NO : [(0, '78 r3c9-r8c10', 'C2'), (0, '78 r3c9-r8c8', 'C2'), (0, '78 r5c6-r8c10', 'C2'), (0, '78 r5c6-r8c8', 'C2'), (0, '78 r6c9-r8c10', 'C2'), (0, '78 r6c9-r8c8', 'C2'), (0, '78 r8c8-r6c9', 'C2'), (8, '78 r8c10-r8c8', 'C2'), (15, '77 r18c6-r15c6', 'C2'), (21, '77 r15c6-r18c6', 'C2'), (62, '78 r6c11-r8c8', 'C2'), (76, '78 r5c12-r8c8', 'C2'), (119, '78 r4c2-r8c10', 'C2'), (138, '74 r2c11-r8c18', '1b'), (235, '78 r0c2-r6c9', 'C2'), (275, '78 r0c2-r8c10', 'C2')]
+  lowest th with 0 wrong-YES: E > 353: catches 0/16 NO; misses ['74 r2c11-r8c18', '77 r15c6-r18c6', '77 r18c6-r15c6', '78 r8c10-r8c8', '78 r0c2-r6c9', '78 r0c2-r8c10', '78 r3c9-r8c10', '78 r3c9-r8c8', '78 r4c2-r8c10', '78 r5c12-r8c8', '78 r5c6-r8c10', '78 r5c6-r8c8', '78 r6c11-r8c8', '78 r6c9-r8c10', '78 r6c9-r8c8', '78 r8c8-r6c9']
+  E > 23: catches 6 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 30: catches 6 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 45: catches 6 NO, wrong YES 6 ['72 r11c11-r11c6', '74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 53: catches 6 NO, wrong YES 6 ['72 r11c11-r11c6', '74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 60: catches 6 NO, wrong YES 5 ['74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 90: catches 4 NO, wrong YES 5 ['74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+
+== E aggregated by min over arrivals
+  YES: [(0, '72 r0c11-r2c10'), (0, '72 r11c11-r11c6'), (0, '72 r11c6-r5c4'), (0, '72 r5c4-r11c6'), (0, '73 r0c4-r2c3'), (0, '73 r3c7-r4c4'), (0, '74 r1c7-r2c11'), (0, '74 r1c7-r2c2'), (0, '74 r2c11-r2c2'), (0, '74 r2c2-r2c11'), (0, '74 r8c18-r2c11'), (0, '75 r11c3-r13c3'), (0, '75 r3c3-r11c3'), (0, '78 r0c16-r3c12'), (0, '78 r8c8-r8c10'), (0, '99 r2c7-r8c10'), (89, '74 r2c2-r8c1')]
+  NO : [(0, '78 r3c9-r8c10', 'C2'), (0, '78 r3c9-r8c8', 'C2'), (0, '78 r5c6-r8c10', 'C2'), (0, '78 r5c6-r8c8', 'C2'), (0, '78 r6c9-r8c10', 'C2'), (0, '78 r6c9-r8c8', 'C2'), (0, '78 r8c8-r6c9', 'C2'), (1, '78 r8c10-r8c8', 'C2'), (7, '77 r18c6-r15c6', 'C2'), (21, '77 r15c6-r18c6', 'C2'), (62, '78 r6c11-r8c8', 'C2'), (63, '78 r5c12-r8c8', 'C2'), (105, '74 r2c11-r8c18', '1b'), (119, '78 r4c2-r8c10', 'C2'), (213, '78 r0c2-r6c9', 'C2'), (258, '78 r0c2-r8c10', 'C2')]
+  lowest th with 0 wrong-YES: E > 89: catches 4/16 NO; misses ['77 r15c6-r18c6', '77 r18c6-r15c6', '78 r8c10-r8c8', '78 r3c9-r8c10', '78 r3c9-r8c8', '78 r5c12-r8c8', '78 r5c6-r8c10', '78 r5c6-r8c8', '78 r6c11-r8c8', '78 r6c9-r8c10', '78 r6c9-r8c8', '78 r8c8-r6c9']
+  E > 23: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 30: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 45: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 53: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 60: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 90: catches 4 NO, wrong YES 0 []
+
+== E aggregated by max over arrivals
+  YES: [(0, '72 r0c11-r2c10'), (0, '73 r0c4-r2c3'), (0, '73 r3c7-r4c4'), (0, '74 r1c7-r2c11'), (0, '74 r1c7-r2c2'), (0, '74 r8c18-r2c11'), (0, '75 r11c3-r13c3'), (0, '78 r0c16-r3c12'), (0, '78 r8c8-r8c10'), (0, '99 r2c7-r8c10'), (43, '75 r3c3-r11c3'), (55, '72 r11c11-r11c6'), (110, '74 r2c2-r8c1'), (157, '72 r11c6-r5c4'), (194, '72 r5c4-r11c6'), (237, '74 r2c2-r2c11'), (353, '74 r2c11-r2c2')]
+  NO : [(0, '78 r3c9-r8c10', 'C2'), (0, '78 r3c9-r8c8', 'C2'), (0, '78 r5c6-r8c10', 'C2'), (0, '78 r5c6-r8c8', 'C2'), (0, '78 r6c9-r8c10', 'C2'), (0, '78 r6c9-r8c8', 'C2'), (0, '78 r8c8-r6c9', 'C2'), (8, '78 r8c10-r8c8', 'C2'), (15, '77 r18c6-r15c6', 'C2'), (21, '77 r15c6-r18c6', 'C2'), (62, '78 r6c11-r8c8', 'C2'), (76, '78 r5c12-r8c8', 'C2'), (119, '78 r4c2-r8c10', 'C2'), (138, '74 r2c11-r8c18', '1b'), (235, '78 r0c2-r6c9', 'C2'), (275, '78 r0c2-r8c10', 'C2')]
+  lowest th with 0 wrong-YES: E > 353: catches 0/16 NO; misses ['74 r2c11-r8c18', '77 r15c6-r18c6', '77 r18c6-r15c6', '78 r8c10-r8c8', '78 r0c2-r6c9', '78 r0c2-r8c10', '78 r3c9-r8c10', '78 r3c9-r8c8', '78 r4c2-r8c10', '78 r5c12-r8c8', '78 r5c6-r8c10', '78 r5c6-r8c8', '78 r6c11-r8c8', '78 r6c9-r8c10', '78 r6c9-r8c8', '78 r8c8-r6c9']
+  E > 23: catches 6 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 30: catches 6 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 45: catches 6 NO, wrong YES 6 ['72 r11c11-r11c6', '74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 53: catches 6 NO, wrong YES 6 ['72 r11c11-r11c6', '74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 60: catches 6 NO, wrong YES 5 ['74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 90: catches 4 NO, wrong YES 5 ['74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+
+== E24LR aggregated by min over arrivals
+  YES: [(0, '72 r0c11-r2c10'), (0, '72 r11c11-r11c6'), (0, '72 r11c6-r5c4'), (0, '73 r3c7-r4c4'), (0, '74 r1c7-r2c11'), (0, '74 r1c7-r2c2'), (0, '74 r2c11-r2c2'), (0, '74 r2c2-r2c11'), (0, '74 r8c18-r2c11'), (0, '75 r11c3-r13c3'), (0, '78 r0c16-r3c12'), (0, '99 r2c7-r8c10'), (1, '73 r0c4-r2c3'), (5, '72 r5c4-r11c6'), (21, '78 r8c8-r8c10'), (38, '75 r3c3-r11c3'), (104, '74 r2c2-r8c1')]
+  NO : [(0, '78 r3c9-r8c10', 'C2'), (0, '78 r3c9-r8c8', 'C2'), (0, '78 r5c6-r8c10', 'C2'), (0, '78 r5c6-r8c8', 'C2'), (0, '78 r6c9-r8c10', 'C2'), (0, '78 r6c9-r8c8', 'C2'), (8, '78 r8c10-r8c8', 'C2'), (21, '77 r18c6-r15c6', 'C2'), (34, '78 r8c8-r6c9', 'C2'), (35, '77 r15c6-r18c6', 'C2'), (70, '78 r6c11-r8c8', 'C2'), (71, '78 r5c12-r8c8', 'C2'), (109, '74 r2c11-r8c18', '1b'), (134, '78 r4c2-r8c10', 'C2'), (226, '78 r0c2-r6c9', 'C2'), (271, '78 r0c2-r8c10', 'C2')]
+  lowest th with 0 wrong-YES: E > 104: catches 4/16 NO; misses ['77 r15c6-r18c6', '77 r18c6-r15c6', '78 r8c10-r8c8', '78 r3c9-r8c10', '78 r3c9-r8c8', '78 r5c12-r8c8', '78 r5c6-r8c10', '78 r5c6-r8c8', '78 r6c11-r8c8', '78 r6c9-r8c10', '78 r6c9-r8c8', '78 r8c8-r6c9']
+  E > 23: catches 8 NO, wrong YES 2 ['74 r2c2-r8c1', '75 r3c3-r11c3']
+  E > 30: catches 8 NO, wrong YES 2 ['74 r2c2-r8c1', '75 r3c3-r11c3']
+  E > 45: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 53: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 60: catches 6 NO, wrong YES 1 ['74 r2c2-r8c1']
+  E > 90: catches 4 NO, wrong YES 1 ['74 r2c2-r8c1']
+
+== E24LR aggregated by max over arrivals
+  YES: [(0, '72 r0c11-r2c10'), (0, '73 r3c7-r4c4'), (0, '74 r1c7-r2c11'), (0, '74 r1c7-r2c2'), (0, '74 r8c18-r2c11'), (0, '75 r11c3-r13c3'), (0, '78 r0c16-r3c12'), (0, '99 r2c7-r8c10'), (1, '73 r0c4-r2c3'), (21, '78 r8c8-r8c10'), (77, '72 r11c11-r11c6'), (87, '75 r3c3-r11c3'), (125, '74 r2c2-r8c1'), (157, '74 r2c2-r2c11'), (167, '72 r11c6-r5c4'), (230, '72 r5c4-r11c6'), (362, '74 r2c11-r2c2')]
+  NO : [(0, '78 r3c9-r8c10', 'C2'), (0, '78 r3c9-r8c8', 'C2'), (0, '78 r5c6-r8c10', 'C2'), (0, '78 r5c6-r8c8', 'C2'), (0, '78 r6c9-r8c10', 'C2'), (0, '78 r6c9-r8c8', 'C2'), (27, '77 r18c6-r15c6', 'C2'), (34, '78 r8c8-r6c9', 'C2'), (35, '77 r15c6-r18c6', 'C2'), (35, '78 r8c10-r8c8', 'C2'), (70, '78 r6c11-r8c8', 'C2'), (83, '78 r5c12-r8c8', 'C2'), (134, '78 r4c2-r8c10', 'C2'), (150, '74 r2c11-r8c18', '1b'), (249, '78 r0c2-r6c9', 'C2'), (289, '78 r0c2-r8c10', 'C2')]
+  lowest th with 0 wrong-YES: E > 362: catches 0/16 NO; misses ['74 r2c11-r8c18', '77 r15c6-r18c6', '77 r18c6-r15c6', '78 r8c10-r8c8', '78 r0c2-r6c9', '78 r0c2-r8c10', '78 r3c9-r8c10', '78 r3c9-r8c8', '78 r4c2-r8c10', '78 r5c12-r8c8', '78 r5c6-r8c10', '78 r5c6-r8c8', '78 r6c11-r8c8', '78 r6c9-r8c10', '78 r6c9-r8c8', '78 r8c8-r6c9']
+  E > 23: catches 10 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 30: catches 9 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 45: catches 6 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 53: catches 6 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 60: catches 6 NO, wrong YES 7 ['72 r11c11-r11c6', '74 r2c2-r8c1', '75 r3c3-r11c3', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
+  E > 90: catches 4 NO, wrong YES 5 ['74 r2c2-r8c1', '72 r11c6-r5c4', '74 r2c11-r2c2', '72 r5c4-r11c6', '74 r2c2-r2c11']
