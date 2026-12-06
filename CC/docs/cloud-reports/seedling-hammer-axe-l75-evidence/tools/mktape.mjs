@@ -1,0 +1,20 @@
+// MEASURE-ONLY: the crossing's keys (prefix + route at a stall) → a staged tape on 40:2's staging; replayed in the model.
+import { writeFileSync } from 'node:fs';
+import { play } from './cross.mjs';
+import { load } from './walk.mjs';
+const R = '/home/user/Archipelago-CC/frontend/modules/seedlingDemo/';
+const { buildStagedTape } = await import(R + 'botDriverV1.js');
+const { replayTape } = await import(R + 'jsRuntimeSolver.js');
+const { parseTape, gameVisibleTape } = await import(R + 'tapeFormat.js');
+const route = JSON.parse(process.argv[2]); const stall = Number(process.argv[3]); const name = process.argv[4];
+const r = await play(route.map((w) => (w.stall ? { ...w, stallN: stall } : w)), null);
+console.log('play', JSON.stringify({ ...r, keys: r.keys.length }));
+const { req, levelSource } = load();
+const perTick = r.keys.map((k) => new Set(k));
+const run = replayTape({ staging: req.staging, perTick, levelSource, capabilities: req.capabilities ?? null });
+console.log('replay', run.ticksCompleted, 'level', run.level, 'hits', run.playerHits.length, 'deaths', run.playerDeaths.length);
+const tape = buildStagedTape({ staging: req.staging, perTick, name });
+parseTape(JSON.stringify(tape)); gameVisibleTape(tape);
+writeFileSync(`/tmp/claude-0/s/558417204513/scratchpad/game/${name}.tape.json`, JSON.stringify(tape, null, 1) + '\n');
+writeFileSync(`/tmp/claude-0/s/558417204513/scratchpad/game/${name}.keys.json`, JSON.stringify(r.keys));
+console.log('wrote', name, tape.tick_count);
