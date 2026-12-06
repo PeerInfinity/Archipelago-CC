@@ -56,7 +56,7 @@ import {
     layoutTopDown, realiseTopDownGen, resolveTopDownStart, topDownRoomSizes,
 } from '../procgenPipeline/procgenPipelineEngine.js';
 import { assembleRegionParams, mergeSubstrateItemLib } from '../procgenPipeline/sphereConfigHooks.js';
-import { effectiveHazardOpts, topDownGridSide } from '../procgenPipeline/presetRun.js';
+import { topDownGridSide } from '../procgenPipeline/presetRun.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { makeTrueRule } from '../shared/rulesJsonBuilder.js';
@@ -225,7 +225,8 @@ export const INITIALISE_SIZE_KEYS = Object.freeze({ width: 'regionWidth', height
  * ⛓ The knobs a target is realised with — the R2 composition over the BAG (S2:
  * the form's; absent = the target's own `defaultProcgenParams`, the pre-S2
  * answer): `regionParams` through its `buildRegionParams` (top-down mode) over
- * top-down's `{maxIterations: 0}`, `hazardOpts` through `effectiveHazardOpts`.
+ * top-down's `{maxIterations: 0}`. (⛓ CONTENT SETS HAZ-2: no `hazardOpts` any more — a maze room's hazards
+ * come from the hazards pack under "what exists", which rides in regionParams.)
  */
 export function initialiseKnobs(substrate, bag) {
     const entry = substrateRegistry.get(substrate);
@@ -235,7 +236,6 @@ export function initialiseKnobs(substrate, bag) {
             ...REGENERATE_BASE_REGION_PARAMS,
             ...assembleRegionParams({ activeIds: [substrate], mode: 'topDown', params: bag }),
         },
-        hazardOpts: effectiveHazardOpts(bag),
     };
 }
 
@@ -576,7 +576,7 @@ export function initialiseSlot(args) {
     //   with (defs in `items[p]`, names in `starting_items[p]`).
     const candidates = grantedLibraryItems(doc, a.player, [a.substrate], { avoidIds: itemIdsOf(doc, a.player) });
     const freeItems = candidates.startingItems;
-    const { regionParams, hazardOpts } = initialiseKnobs(a.substrate, a.bag);
+    const { regionParams } = initialiseKnobs(a.substrate, a.bag);
     let layout;
     let building = null;
     try {
@@ -585,7 +585,6 @@ export function initialiseSlot(args) {
             itemLib: mergeSubstrateItemLib(DEFAULT_ITEMS, [a.substrate]),
             obstacleLib: DEFAULT_OBSTACLES,
             regionParams,
-            hazardOpts,
             consumableTileOpts: null,
             freeItems,
         });

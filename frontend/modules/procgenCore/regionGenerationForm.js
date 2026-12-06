@@ -26,7 +26,7 @@
 //
 // ⛔ It NAMES NO SUBSTRATE and imports no panel: every per-substrate fact is a
 // registry-entry slot, and panels call this, never the other way round. The
-// bag → realiser mapping (`buildRegionParams`, `effectiveHazardOpts`) is not
+// bag → realiser mapping (`buildRegionParams`) is not
 // UI and does not live here.
 //
 // ⛔ The bag is MUTATED IN PLACE and each control binds on the object handed

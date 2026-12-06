@@ -79,7 +79,7 @@ import { CONCEPTS, isConceptRow, realisationsOf } from '../procgenCore/concepts.
 import {
     panelDefaultParams, sourceSizedParams, pinnedGridKeys, TOPDOWN_GRID_KEYS,
     TOPDOWN_GRID_INPUT_MAX, GRID_GROWTH_INPUT_MAX,
-    effectiveSubstrateMix, effectiveSubstrateQuotas, effectiveHazardOpts,
+    effectiveSubstrateMix, effectiveSubstrateQuotas,
     activeSubstrateDict, mergedItemLib, resolveVictoryItemId,
     substrateSphereCapable, librarySphereCapable, sphereRegionLibraries,
     sphereLibrarySubstrateIds, buildSphereConfig, buildSphereRun,
@@ -4939,7 +4939,6 @@ export class ProcgenPipelineUI {
             enableLoopMode: !!config.enableLoopMode,
             regionXpEffect: config.regionXpEffect ?? 'cost',
             ...discoveryModeConfig(config.discoveryMode),
-            hazardOpts: config.hazardOpts ?? null,
         };
         const prep = {
             startingItems: config.startingItems ?? [],
@@ -5029,7 +5028,7 @@ export class ProcgenPipelineUI {
     // The shared buildTopDownEnvelope (topDownSteps.js) owns the preamble (grant
     // each in-mix substrate's ability items as free starting items, pack the
     // engine opts + compile inputs); the panel just resolves the UI-state inputs
-    // (mix, regionParams via the substrate hooks, hazardOpts, sphere log).
+    // (mix, regionParams via the substrate hooks, sphere log).
     _buildTDEnvelope() {
         return buildTopDownEnvelope(buildTopDownRun(this, {
             topDownSource: this.topDownSource,
@@ -5490,15 +5489,6 @@ export class ProcgenPipelineUI {
      */
     _effectiveSubstrateQuotas() {
         return effectiveSubstrateQuotas(this.substrateQuotas);
-    }
-
-    /**
-     * Build the hazardOpts payload for growMaze / topDownFromRulesJson
-     * from the panel's UI state. Returns null when hazards are
-     * disabled — both engine entries treat null as "no hazards."
-     */
-    _effectiveHazardOpts() {
-        return effectiveHazardOpts(this.params);
     }
 
     /**
