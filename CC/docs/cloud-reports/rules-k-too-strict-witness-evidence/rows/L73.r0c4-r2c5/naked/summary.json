@@ -1,0 +1,95 @@
+{
+ "level": 73,
+ "pair": "r0c4-r2c5",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"landing in_L74_288_144@4,1->4,1\",\"from r1c6@4,1->4,1\",\"from r2c3@4,1->4,1\",\"from r4c4@4,0->4,0\",\"from r8c2@4,0->4,0\"]",
+  "GEO {\"level\":73,\"pair\":\"r0c4-r2c5\",\"rule\":242,\"src\":2,\"dst\":[\"5,2\"],\"exitOk\":false,\"crossing\":[\"5,1\",\"5,2\"],\"boots\":[\"4,1\",\"4,0\"],\"lines\":36}"
+ ],
+ "model": {
+  "level": 73,
+  "pair": "r0c4-r2c5",
+  "hold": "naked",
+  "tried": 36,
+  "clean": 33,
+  "byOutcome": {
+   "MODEL-CLEAN": 33,
+   "lava": 3
+  }
+ },
+ "yesLines": [
+  "L73.r0c4-r2c5.naked.g.B4-0.w0A.W0.o0.t0.75",
+  "L73.r0c4-r2c5.naked.g.B4-1.w0A.W0.o0.t0.75"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L73.r0c4-r2c5.naked.g.B4-0.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 40,
+   "end": {
+    "level": 73,
+    "x": 88.54874708491096,
+    "y": 36.35037076309973
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L73.r0c4-r2c5.naked.g.B4-0.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 40,
+   "end": {
+    "level": 73,
+    "x": 88.54874708491096,
+    "y": 36.35037076309973
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L73.r0c4-r2c5.naked.g.B4-1.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 73,
+    "x": 89.5320150446842,
+    "y": 34.85516636393283
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L73.r0c4-r2c5.naked.g.B4-1.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 73,
+    "x": 89.5320150446842,
+    "y": 34.85516636393283
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

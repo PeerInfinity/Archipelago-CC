@@ -1,0 +1,96 @@
+{
+ "level": 99,
+ "pair": "r7c5-r8c10",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"landing in_L98_112_112@6,7->6,7\",\"from r2c4@6,7->6,7\",\"from r2c7@8,9->8,9\",\"from r6c12@8,9->8,9\"]",
+  "GEO {\"level\":99,\"pair\":\"r7c5-r8c10\",\"rule\":242,\"src\":18,\"dst\":[\"10,8\",\"11,8\",\"12,8\",\"11,9\"],\"exitOk\":false,\"crossing\":[\"10,9\",\"10,8\"],\"boots\":[\"6,7\",\"8,9\"],\"lines\":36}"
+ ],
+ "model": {
+  "level": 99,
+  "pair": "r7c5-r8c10",
+  "hold": "naked",
+  "tried": 36,
+  "clean": 15,
+  "byOutcome": {
+   "chaser": 18,
+   "MODEL-CLEAN": 15,
+   "MODEL-NO (stuck)": 3
+  }
+ },
+ "yesLines": [
+  "L99.r7c5-r8c10.naked.g.B8-9.w0A.W0.o0.t0.75",
+  "L99.r7c5-r8c10.naked.g.B8-9.w0A.W0.o0.t3"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L99.r7c5-r8c10.naked.g.B8-9.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 99,
+    "x": 178.75,
+    "y": 152
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L99.r7c5-r8c10.naked.g.B8-9.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 99,
+    "x": 178.75,
+    "y": 152
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L99.r7c5-r8c10.naked.g.B8-9.w0A.W0.o0.t3",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 99,
+    "x": 178.75,
+    "y": 152
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L99.r7c5-r8c10.naked.g.B8-9.w0A.W0.o0.t3",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 99,
+    "x": 178.75,
+    "y": 152
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

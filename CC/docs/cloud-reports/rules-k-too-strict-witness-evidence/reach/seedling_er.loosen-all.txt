@@ -1,0 +1,4 @@
+{"game":"Seedling Playthrough ER","loosenRows":162,"exitsPatched":318,"exitsMissing":[],"spheres":{"before":12,"after":12},"reachable":{"before":92,"after":92},"locMoves":0,"regMoves":0,"armless":{"regionsBefore":160,"regionsAfter":163,"locsBefore":34,"locsAfter":34,"newRegions":3,"newLocations":0}}
+  ARMLESS-REGION level_99__r2c7
+  ARMLESS-REGION level_99__r6c12
+  ARMLESS-REGION level_99__r8c10

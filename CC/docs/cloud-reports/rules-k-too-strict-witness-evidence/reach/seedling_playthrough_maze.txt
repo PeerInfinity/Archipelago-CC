@@ -1,0 +1,1 @@
+{"game":"seedling","loosenRows":19,"exitsPatched":38,"exitsMissing":[],"spheres":{"before":15,"after":15},"reachable":{"before":92,"after":92},"locMoves":0,"regMoves":0,"armless":{"regionsBefore":151,"regionsAfter":151,"locsBefore":35,"locsAfter":35,"newRegions":0,"newLocations":0}}

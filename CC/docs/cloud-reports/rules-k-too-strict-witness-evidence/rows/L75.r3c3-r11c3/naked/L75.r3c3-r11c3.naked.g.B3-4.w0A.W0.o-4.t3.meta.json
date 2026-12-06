@@ -1,0 +1,1 @@
+{"level":75,"pair":"r3c3-r11c3","hold":"naked","dst":[[3,11]],"exitOk":false,"model":{"line":"L75.r3c3-r11c3.naked.g.B3-4.w0A.W0.o-4.t3","ticks":131,"verdict":"MODEL-NO (contact)","end":{"level":75,"x":85.4,"y":165},"contacts":1,"firstContact":{"t":130,"src":"spinningaxe:spinningaxe@80,144","at":[85.4,165]},"shots":0,"wandHits":""}}

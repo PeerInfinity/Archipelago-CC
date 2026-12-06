@@ -1,0 +1,123 @@
+{
+ "level": 77,
+ "pair": "r15c6-r18c6",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"from r12c6@6,15->6,15\",\"from r2c0@6,15->6,15\"]",
+  "GEO {\"level\":77,\"pair\":\"r15c6-r18c6\",\"rule\":199,\"src\":2,\"dst\":[\"6,18\",\"6,19\"],\"exitOk\":true,\"crossing\":[\"6,17\",\"6,18\"],\"boots\":[\"6,15\"],\"lines\":18}"
+ ],
+ "model": {
+  "level": 77,
+  "pair": "r15c6-r18c6",
+  "hold": "naked",
+  "tried": 18,
+  "clean": 0,
+  "byOutcome": {
+   "chaser": 18
+  }
+ },
+ "yesLines": [],
+ "verdict": "GAME NO?",
+ "game": [
+  {
+   "tape": "L77.r15c6-r18c6.naked.g.B6-15.w0A.W30.o4.t0.75",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 36,
+    "level": 77,
+    "x": 109,
+    "y": 252,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 36,
+   "end": {
+    "level": 77,
+    "x": 109.43223304703365,
+    "y": 251.5694101727793
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L77.r15c6-r18c6.naked.g.B6-15.w0A.W30.o4.t3",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 36,
+    "level": 77,
+    "x": 109,
+    "y": 252,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 36,
+   "end": {
+    "level": 77,
+    "x": 109.43223304703365,
+    "y": 251.5694101727793
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L77.r15c6-r18c6.naked.g.B6-15.w0A.W90.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 35,
+    "level": 77,
+    "x": 106,
+    "y": 246,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 35,
+   "end": {
+    "level": 77,
+    "x": 105.82678634225704,
+    "y": 245.9444339806897
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L77.r15c6-r18c6.naked.g.B6-15.w0A.W90.o0.t3",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 35,
+    "level": 77,
+    "x": 106,
+    "y": 246,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 35,
+   "end": {
+    "level": 77,
+    "x": 105.82678634225704,
+    "y": 245.9444339806897
+   },
+   "atGoal": false,
+   "finished": true
+  }
+ ]
+}

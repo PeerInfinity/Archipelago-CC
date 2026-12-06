@@ -1,0 +1,112 @@
+
+== C2-false (production NotC2)
+   loosens 146/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE 10  FALSE  2
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  3  FALSE 14   <- TRUE here = WRONG-YES ['L74 r2c11-r8c18', 'L74 r2c2-r8c1', 'L75 r11c3-r3c3']
+   unwitnessed               : cond TRUE 133  FALSE  0
+   witnessed YES it misses: [(0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2')]
+
+== STAND none (no body touches a still player on the lane, 300 t)
+   loosens 26/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  2  FALSE 10
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  1  FALSE 16   <- TRUE here = WRONG-YES ['L74 r2c2-r8c1']
+   unwitnessed               : cond TRUE 23  FALSE 110
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (6.3, 'L74 r1c7-r2c2'), (12.5, 'L99 r2c7-r8c10'), (30.8, 'L78 r0c16-r3c12'), (76.1, 'L75 r11c3-r13c3')]
+
+== STAND > 30
+   loosens 89/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  5  FALSE  7
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  3  FALSE 14   <- TRUE here = WRONG-YES ['L74 r2c11-r8c18', 'L74 r2c2-r8c1', 'L75 r11c3-r3c3']
+   unwitnessed               : cond TRUE 81  FALSE 52
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (6.3, 'L74 r1c7-r2c2'), (12.5, 'L99 r2c7-r8c10')]
+
+== STAND > 60
+   loosens 50/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  3  FALSE  9
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  1  FALSE 16   <- TRUE here = WRONG-YES ['L74 r2c2-r8c1']
+   unwitnessed               : cond TRUE 46  FALSE 87
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (6.3, 'L74 r1c7-r2c2'), (12.5, 'L99 r2c7-r8c10'), (30.8, 'L78 r0c16-r3c12')]
+
+== STAND > 90
+   loosens 31/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  3  FALSE  9
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  1  FALSE 16   <- TRUE here = WRONG-YES ['L74 r2c2-r8c1']
+   unwitnessed               : cond TRUE 27  FALSE 106
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (6.3, 'L74 r1c7-r2c2'), (12.5, 'L99 r2c7-r8c10'), (30.8, 'L78 r0c16-r3c12')]
+
+== EXP0 some arrival (each dir)
+   loosens 34/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE 11  FALSE  1
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  1  FALSE 16   <- TRUE here = WRONG-YES ['L78 r8c8-r6c9']
+   unwitnessed               : cond TRUE 22  FALSE 111
+   witnessed YES it misses: [(0.1, 'L75 r3c3-r11c3')]
+
+== EXP0 every arrival (no chaser contact on the naked walk)
+   loosens 15/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  4  FALSE  8
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  1  FALSE 16   <- TRUE here = WRONG-YES ['L78 r8c8-r6c9']
+   unwitnessed               : cond TRUE 10  FALSE 123
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (3.7, 'L73 r3c7-r4c4'), (6.3, 'L74 r1c7-r2c2')]
+
+== EXP0-any-source every arrival (no hit of ANY source)
+   loosens 14/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  4  FALSE  8
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  1  FALSE 16   <- TRUE here = WRONG-YES ['L78 r8c8-r6c9']
+   unwitnessed               : cond TRUE  9  FALSE 124
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (3.7, 'L73 r3c7-r4c4'), (6.3, 'L74 r1c7-r2c2')]
+
+== EXP24 every arrival (no chaser within 24 px before arrival)
+   loosens 9/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  2  FALSE 10
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  0  FALSE 17   <- TRUE here = WRONG-YES []
+   unwitnessed               : cond TRUE  7  FALSE 126
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (3.7, 'L73 r3c7-r4c4'), (6.3, 'L74 r1c7-r2c2'), (12.5, 'L99 r2c7-r8c10'), (18.6, 'L73 r0c4-r2c3')]
+
+== EXP0 every arrival AND STAND > 30
+   loosens 13/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  3  FALSE  9
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  0  FALSE 17   <- TRUE here = WRONG-YES []
+   unwitnessed               : cond TRUE 10  FALSE 123
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (3.7, 'L73 r3c7-r4c4'), (6.3, 'L74 r1c7-r2c2'), (12.5, 'L99 r2c7-r8c10')]
+
+== SOME0 NotC2 (each dir: some arrival, naked walk has no chaser contact; and not a pinch)
+   loosens 31/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  9  FALSE  3
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  0  FALSE 17   <- TRUE here = WRONG-YES []
+   unwitnessed               : cond TRUE 22  FALSE 111
+   witnessed YES it misses: [(0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2')]
+
+== SOME24 NotC2 (each dir: some arrival, naked walk, no chaser within 24 px; not a pinch)
+   loosens 20/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  6  FALSE  6
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  0  FALSE 17   <- TRUE here = WRONG-YES []
+   unwitnessed               : cond TRUE 14  FALSE 119
+   witnessed YES it misses: [(0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (3.7, 'L73 r3c7-r4c4'), (12.5, 'L99 r2c7-r8c10'), (18.6, 'L73 r0c4-r2c3')]
+
+== SOMEANY24 NotC2 (each dir: some arrival, no hit of any source, minD >= 24; not a pinch)
+   loosens 19/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  5  FALSE  7
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  0  FALSE 17   <- TRUE here = WRONG-YES []
+   unwitnessed               : cond TRUE 14  FALSE 119
+   witnessed YES it misses: [(0.1, 'L72 r11c11-r11c6'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (3.7, 'L73 r3c7-r4c4'), (12.5, 'L99 r2c7-r8c10'), (18.6, 'L73 r0c4-r2c3')]
+
+== EXPANY every arrival AND minD >= 24 px
+   loosens 9/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  2  FALSE 10
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  0  FALSE 17   <- TRUE here = WRONG-YES []
+   unwitnessed               : cond TRUE  7  FALSE 126
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (3.7, 'L73 r3c7-r4c4'), (6.3, 'L74 r1c7-r2c2'), (12.5, 'L99 r2c7-r8c10'), (18.6, 'L73 r0c4-r2c3')]

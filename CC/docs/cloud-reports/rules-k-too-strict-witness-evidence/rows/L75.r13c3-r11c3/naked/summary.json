@@ -1,0 +1,95 @@
+{
+ "level": 75,
+ "pair": "r13c3-r11c3",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"landing in_L71_96_0@4,13->4,13\",\"from r0c4@4,13->4,13\",\"from r11c5@3,13->3,13\",\"from r2c5@4,13->4,13\",\"from r3c3@3,13->3,13\"]",
+  "GEO {\"level\":75,\"pair\":\"r13c3-r11c3\",\"rule\":242,\"src\":3,\"dst\":[\"3,11\"],\"exitOk\":false,\"crossing\":[\"3,12\",\"3,13\"],\"boots\":[\"4,13\",\"3,13\"],\"lines\":36}"
+ ],
+ "model": {
+  "level": 75,
+  "pair": "r13c3-r11c3",
+  "hold": "naked",
+  "tried": 36,
+  "clean": 30,
+  "byOutcome": {
+   "MODEL-CLEAN": 30,
+   "lava": 6
+  }
+ },
+ "yesLines": [
+  "L75.r13c3-r11c3.naked.g.B3-13.w0A.W0.o0.t0.75",
+  "L75.r13c3-r11c3.naked.g.B4-13.w0A.W0.o0.t0.75"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L75.r13c3-r11c3.naked.g.B3-13.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 75,
+    "x": 56,
+    "y": 188.59999999999997
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L75.r13c3-r11c3.naked.g.B3-13.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 75,
+    "x": 56,
+    "y": 188.59999999999997
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L75.r13c3-r11c3.naked.g.B4-13.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 75,
+    "x": 56.612237136832206,
+    "y": 189.2076774836649
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L75.r13c3-r11c3.naked.g.B4-13.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 75,
+    "x": 56.612237136832206,
+    "y": 189.2076774836649
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

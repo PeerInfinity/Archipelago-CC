@@ -1,0 +1,74 @@
+L72 r0c11-r2c10    naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r0c11-r2c10.naked.g.B11-0.w0A.W0.o0.t0.75 ticks 38 hits 0 contact 0 | model 22/36
+L72 r11c11-r11c6   naked      GAME NO   4/4 lines with contact, first contact t[124, 124, 124, 124] | model 0/72 {'lavachain': 58, 'chaser': 14}
+L72 r11c11-r5c4    naked-suit GAME YES  2 line(s) x 2 pages, e.g. L72.r11c11-r5c4.naked-suit.g.B11-12.w0A.W0.o0.t0.75 ticks 115 hits 0 contact 0 | model 17/90
+L72 r11c11-r6c17   naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r11c11-r6c17.naked.g.B12-11.w0A.W0.o0.t0.75 ticks 106 hits 0 contact 0 | model 12/72
+L72 r11c6-r11c11   naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r11c6-r11c11.naked.g.B6-11.w0A.W30.o0.t0.75 ticks 96 hits 0 contact 0 | model 2/54
+L72 r11c6-r5c4     naked-suit GAME YES  2 line(s) x 2 pages, e.g. L72.r11c6-r5c4.naked-suit.g.B6-11.w0A.W0.o0.t0.75 ticks 66 hits 0 contact 0 | model 30/72
+L72 r2c10-r0c11    naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r2c10-r0c11.naked.g.B11-3.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 12/54
+L72 r2c10-r5c4     naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r2c10-r5c4.naked.g.B5-4.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 22/72
+L72 r5c4-r11c11    naked-suit GAME YES  2 line(s) x 2 pages, e.g. L72.r5c4-r11c11.naked-suit.g.B10-7.w0A.W0.o0.t0.75 ticks 112 hits 0 contact 0 | model 18/108
+L72 r5c4-r11c6     naked-suit GAME YES  2 line(s) x 2 pages, e.g. L72.r5c4-r11c6.naked-suit.g.B5-6.w0A.W0.o0.t0.75 ticks 114 hits 0 contact 0 | model 13/108
+L72 r5c4-r2c10     naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r5c4-r2c10.naked.g.B10-7.w0A.W0.o0.t0.75 ticks 133 hits 0 contact 0 | model 15/90
+L72 r5c4-r6c17     naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r5c4-r6c17.naked.g.B10-7.w0A.W0.o0.t0.75 ticks 52 hits 0 contact 0 | model 20/108
+L72 r6c17-r11c11   naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r6c17-r11c11.naked.g.B14-7.w0A.W0.o0.t0.75 ticks 106 hits 0 contact 0 | model 26/54
+L72 r6c17-r5c4     naked      GAME YES  2 line(s) x 2 pages, e.g. L72.r6c17-r5c4.naked.g.B14-7.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 31/72
+L73 r0c4-r1c6      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r0c4-r1c6.naked.g.B4-0.w0A.W0.o0.t0.75 ticks 39 hits 0 contact 0 | model 27/36
+L73 r0c4-r2c3      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r0c4-r2c3.naked.g.B4-0.w0A.W0.o0.t0.75 ticks 38 hits 0 contact 0 | model 36/36
+L73 r0c4-r2c5      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r0c4-r2c5.naked.g.B4-0.w0A.W0.o0.t0.75 ticks 40 hits 0 contact 0 | model 33/36
+L73 r1c6-r0c4      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r1c6-r0c4.naked.g.B6-1.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 18/18
+L73 r1c6-r2c5      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r1c6-r2c5.naked.g.B6-1.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 18/18
+L73 r2c3-r0c4      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r2c3-r0c4.naked.g.B3-2.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 18/18
+L73 r2c5-r0c4      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r2c5-r0c4.naked.g.B5-2.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 18/18
+L73 r2c5-r1c6      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r2c5-r1c6.naked.g.B5-2.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 18/18
+L73 r3c7-r4c4      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r3c7-r4c4.naked.g.B7-3.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 10/18
+L73 r3c7-r5c7      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r3c7-r5c7.naked.g.B7-3.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 17/18
+L73 r4c4-r3c7      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r4c4-r3c7.naked.g.B5-4.w0A.W0.o0.t0.75 ticks 38 hits 0 contact 0 | model 22/72
+L73 r5c7-r3c7      naked      GAME YES  2 line(s) x 2 pages, e.g. L73.r5c7-r3c7.naked.g.B4-8.w0A.W0.o0.t0.75 ticks 110 hits 0 contact 0 | model 27/36
+L74 r1c7-r2c11     naked      GAME YES  2 line(s) x 2 pages, e.g. L74.r1c7-r2c11.naked.g.B7-2.w0A.W0.o0.t0.75 ticks 52 hits 0 contact 0 | model 11/36
+L74 r1c7-r2c2      naked      GAME YES  2 line(s) x 2 pages, e.g. L74.r1c7-r2c2.naked.g.B7-2.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 17/54
+L74 r2c11-r1c7     naked      GAME YES  2 line(s) x 2 pages, e.g. L74.r2c11-r1c7.naked.g.B10-3.w0A.W0.o0.t0.75 ticks 40 hits 0 contact 0 | model 7/54
+L74 r2c11-r2c2     naked-suit GAME YES  2 line(s) x 2 pages, e.g. L74.r2c11-r2c2.naked-suit.g.B10-3.w0A.W0.o0.t0.75 ticks 79 hits 0 contact 0 | model 12/54
+L74 r2c11-r8c18    naked      GAME NO   4/4 lines with contact, first contact t[43, 41, 38, 38] | model 0/36 {'chaser': 24, 'lava': 12}
+L74 r2c2-r1c7      naked      GAME YES  2 line(s) x 2 pages, e.g. L74.r2c2-r1c7.naked.g.B5-3.w0A.W0.o0.t0.75 ticks 40 hits 0 contact 0 | model 12/72
+L74 r2c2-r2c11     naked-suit GAME YES  2 line(s) x 2 pages, e.g. L74.r2c2-r2c11.naked-suit.g.B5-2.w0A.W0.o0.t0.75 ticks 80 hits 0 contact 0 | model 28/72
+L74 r2c2-r8c1      naked      GAME NO   4/4 lines with contact, first contact t[76, 73, 68, 62] | model 0/72 {'chaser': 36, 'lava': 36}
+L74 r8c18-r2c11    naked      GAME YES  2 line(s) x 2 pages, e.g. L74.r8c18-r2c11.naked.g.B18-8.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 36/36
+L75 r0c4-r2c5      naked      GAME YES  2 line(s) x 2 pages, e.g. L75.r0c4-r2c5.naked.g.B4-1.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 6/18
+L75 r11c3-r11c5    naked      GAME YES  2 line(s) x 2 pages, e.g. L75.r11c3-r11c5.naked.g.B3-11.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 13/18
+L75 r11c3-r13c3    naked      GAME YES  2 line(s) x 2 pages, e.g. L75.r11c3-r13c3.naked.g.B3-11.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 18/18
+L75 r11c3-r3c3     naked-suit GAME NO   4/4 lines with contact, first contact t[101, 98, 96, 96] | model 0/96 {'chaser': 89, 'spinningaxe': 7}
+L75 r11c3-r3c3     naked      GAME NO   4/4 lines with contact, first contact t[135, 133, 132, 131] | model 0/18 {'spinningaxe': 15, 'lava': 3}
+L75 r11c3-r3c3     naked      GAME NO   4/4 lines with contact, first contact t[135, 134, 133, 132] | model 0/156 {'spinningaxe': 80, 'lava': 16, 'chaser': 60}
+L75 r11c5-r11c3    naked      GAME YES  2 line(s) x 2 pages, e.g. L75.r11c5-r11c3.naked.g.B5-11.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 5/18
+L75 r13c3-r11c3    naked      GAME YES  2 line(s) x 2 pages, e.g. L75.r13c3-r11c3.naked.g.B3-13.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 30/36
+L75 r2c5-r0c4      naked      GAME YES  2 line(s) x 2 pages, e.g. L75.r2c5-r0c4.naked.g.B5-3.w0A.W0.o0.t0.75 ticks 39 hits 0 contact 0 | model 4/18
+L75 r3c3-r11c3     naked      GAME YES  1 line(s) x 2 pages, e.g. L75.r3c3-r11c3.naked.g.B4-5.w0A.W0.o4.t3 ticks 150 hits 0 contact 0 | model 1/54
+L77 r15c6-r18c6    naked      GAME NO   4/4 lines with contact, first contact t[36, 36, 35, 35] | model 0/18 {'chaser': 18}
+L77 r18c6-r15c6    naked      GAME NO   4/4 lines with contact, first contact t[55, 55, 55, 55] | model 0/36 {'chaser': 36}
+L78 r0c16-r3c12    naked      GAME YES  2 line(s) x 2 pages, e.g. L78.r0c16-r3c12.naked.g.B15-4.w0A.W0.o0.t0.75 ticks 38 hits 0 contact 0 | model 54/54
+L78 r0c16-r5c12    naked      GAME YES  2 line(s) x 2 pages, e.g. L78.r0c16-r5c12.naked.g.B15-4.w0A.W0.o0.t0.75 ticks 38 hits 0 contact 0 | model 54/54
+L78 r0c2-r6c9      naked-suit UNWITNESSED   2/4 lines with contact, first contact t[None, None, 97, 97] | model 0/36 {'chaser': 34, 'MODEL-NO (stuck)': 2}
+L78 r0c2-r8c10     naked-suit UNWITNESSED   2/4 lines with contact, first contact t[None, None, 97, 97] | model 0/36 {'chaser': 34, 'MODEL-NO (stuck)': 2}
+L78 r3c12-r0c16    naked      GAME YES  2 line(s) x 2 pages, e.g. L78.r3c12-r0c16.naked.g.B12-3.w0A.W0.o0.t0.75 ticks 54 hits 0 contact 0 | model 20/36
+L78 r3c12-r5c12    naked      GAME YES  2 line(s) x 2 pages, e.g. L78.r3c12-r5c12.naked.g.B12-3.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 14/36
+L78 r3c9-r8c10     naked-suit UNWITNESSED   0/4 lines with contact, first contact t[None, None, None, None] | model 0/18 {'error': 18}
+L78 r3c9-r8c8      naked-suit UNWITNESSED   0/4 lines with contact, first contact t[None, None, None, None] | model 0/18 {'error': 18}
+L78 r4c2-r8c10     naked-suit GAME NO   4/4 lines with contact, first contact t[64, 64, 64, 64] | model 0/18 {'chaser': 18}
+L78 r5c12-r0c16    naked      GAME YES  2 line(s) x 2 pages, e.g. L78.r5c12-r0c16.naked.g.B12-5.w0A.W0.o0.t0.75 ticks 52 hits 0 contact 0 | model 33/54
+L78 r5c12-r3c12    naked      GAME YES  2 line(s) x 2 pages, e.g. L78.r5c12-r3c12.naked.g.B12-5.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 24/54
+L78 r5c12-r8c8     naked-suit GAME NO   4/4 lines with contact, first contact t[50, 50, 50, 50] | model 0/54 {'chaser': 54}
+L78 r5c6-r8c10     naked-suit UNWITNESSED   0/4 lines with contact, first contact t[None, None, None, None] | model 0/18 {'error': 18}
+L78 r5c6-r8c8      naked-suit UNWITNESSED   0/4 lines with contact, first contact t[None, None, None, None] | model 0/18 {'error': 18}
+L78 r6c11-r8c8     naked-suit GAME NO   4/4 lines with contact, first contact t[126, 124, 122, 121] | model 0/18 {'chaser': 18}
+L78 r6c9-r8c10     naked-suit UNWITNESSED   0/4 lines with contact, first contact t[None, None, None, None] | model 0/18 {'error': 18}
+L78 r6c9-r8c8      naked-suit UNWITNESSED   0/4 lines with contact, first contact t[None, None, None, None] | model 0/18 {'error': 18}
+L78 r8c10-r8c8     naked      GAME NO   4/4 lines with contact, first contact t[28, 28, 28, 28] | model 0/36 {'chaser': 22, 'lava': 14}
+L78 r8c8-r6c9      naked-suit GAME NO   4/4 lines with contact, first contact t[29, 27, 12, 12] | model 0/18 {'error': 4, 'chaser': 14}
+L78 r8c8-r8c10     naked      GAME YES  2 line(s) x 2 pages, e.g. L78.r8c8-r8c10.naked.g.B8-8.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 5/18
+L99 r2c7-r7c5      naked      GAME YES  2 line(s) x 2 pages, e.g. L99.r2c7-r7c5.naked.g.B10-6.w0A.W0.o0.t0.75 ticks 52 hits 0 contact 0 | model 12/18
+L99 r2c7-r8c10     naked      GAME YES  2 line(s) x 2 pages, e.g. L99.r2c7-r8c10.naked.g.B10-6.w0A.W0.o0.t0.75 ticks 25 hits 0 contact 0 | model 18/36
+L99 r7c5-r2c7      naked      GAME YES  2 line(s) x 2 pages, e.g. L99.r7c5-r2c7.naked.g.B10-10.w0A.W0.o0.t0.75 ticks 52 hits 0 contact 0 | model 36/54
+L99 r7c5-r8c10     naked      GAME YES  2 line(s) x 2 pages, e.g. L99.r7c5-r8c10.naked.g.B8-9.w0A.W0.o0.t0.75 ticks 39 hits 0 contact 0 | model 15/36
+L99 r8c10-r2c7     naked      GAME YES  2 line(s) x 2 pages, e.g. L99.r8c10-r2c7.naked.g.B11-8.w0A.W0.o0.t0.75 ticks 39 hits 0 contact 0 | model 12/36
+L99 r8c10-r7c5     naked      GAME YES  2 line(s) x 2 pages, e.g. L99.r8c10-r7c5.naked.g.B11-8.w0A.W0.o0.t0.75 ticks 39 hits 0 contact 0 | model 12/18
+rows/L72.r11c11-r11c6/retape: retaped no-Wand lines (rules-k-wand-rows-witness ctl), GAME YES on 2 pages: 3 lines, ticks [111, 112, 122]

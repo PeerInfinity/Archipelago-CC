@@ -1,0 +1,108 @@
+{
+ "level": 78,
+ "pair": "r0c2-r8c10",
+ "hold": "naked-suit",
+ "geo": [
+  "ENTRIES [\"landing in_L79_64_224@2,1->2,1\",\"from r0c16@2,1->2,1\",\"from r3c12@2,0->2,0\",\"from r3c9@2,1->2,1\",\"from r4c2@2,1->2,1\",\"from r5c12@2,0->2,0\",\"from r5c6@2,1->2,1\",\"from r6c11@2,1->2,1\",\"from r6c9@2,1->2,1\",\"from r8c8@2,1->2,1\"]",
+  "GEO {\"level\":78,\"pair\":\"r0c2-r8c10\",\"rule\":275,\"src\":2,\"dst\":[\"10,8\",\"11,8\"],\"exitOk\":false,\"crossing\":[\"3,1\",\"3,2\",\"3,3\",\"3,4\",\"3,5\",\"3,6\",\"4,6\",\"5,6\",\"5,7\",\"6,7\",\"7,7\",\"7,8\",\"7,9\",\"8,9\",\"9,9\",\"9,8\",\"10,8\"],\"boots\":[\"2,1\",\"2,0\"],\"lines\":36}"
+ ],
+ "model": {
+  "level": 78,
+  "pair": "r0c2-r8c10",
+  "hold": "naked-suit",
+  "tried": 36,
+  "clean": 0,
+  "byOutcome": {
+   "chaser": 34,
+   "MODEL-NO (stuck)": 2
+  }
+ },
+ "yesLines": [],
+ "verdict": "GAME NO?",
+ "game": [
+  {
+   "tape": "L78.r0c2-r8c10.naked-suit.g.B2-1.w0A.W30.o-4.t3",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 330,
+   "end": {
+    "level": 79,
+    "x": 55.93264428521812,
+    "y": 146.08273459534416
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L78.r0c2-r8c10.naked-suit.g.B2-1.w0A.W0.o-4.t3",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 300,
+   "end": {
+    "level": 79,
+    "x": 55.93264428521812,
+    "y": 146.08273459534416
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L78.r0c2-r8c10.naked-suit.g.B2-1.w0A.W90.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 97,
+    "level": 78,
+    "x": 45,
+    "y": 24,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 97,
+   "end": {
+    "level": 78,
+    "x": 45.29231532411757,
+    "y": 24
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L78.r0c2-r8c10.naked-suit.g.B2-1.w0A.W90.o0.t3",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 97,
+    "level": 78,
+    "x": 45,
+    "y": 24,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 97,
+   "end": {
+    "level": 78,
+    "x": 45.29231532411757,
+    "y": 24
+   },
+   "atGoal": false,
+   "finished": true
+  }
+ ]
+}

@@ -1,0 +1,96 @@
+{
+ "level": 74,
+ "pair": "r2c11-r1c7",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"from r2c2@10,3->10,3\",\"from r8c1@12,6->12,6\",\"from r8c18@17,7->17,7\"]",
+  "GEO {\"level\":74,\"pair\":\"r2c11-r1c7\",\"rule\":242,\"src\":19,\"dst\":[\"7,1\",\"8,1\",\"9,1\",\"7,2\",\"8,2\"],\"exitOk\":false,\"crossing\":[\"9,2\",\"10,2\",\"11,2\"],\"boots\":[\"10,3\",\"12,6\",\"17,7\"],\"lines\":54}"
+ ],
+ "model": {
+  "level": 74,
+  "pair": "r2c11-r1c7",
+  "hold": "naked",
+  "tried": 54,
+  "clean": 7,
+  "byOutcome": {
+   "MODEL-CLEAN": 7,
+   "lava": 13,
+   "chaser": 34
+  }
+ },
+ "yesLines": [
+  "L74.r2c11-r1c7.naked.g.B10-3.w0A.W0.o0.t0.75",
+  "L74.r2c11-r1c7.naked.g.B12-6.w0A.W0.o-4.t0.75"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L74.r2c11-r1c7.naked.g.B10-3.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 40,
+   "end": {
+    "level": 74,
+    "x": 139.6496292369003,
+    "y": 39.45125291508903
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L74.r2c11-r1c7.naked.g.B10-3.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 40,
+   "end": {
+    "level": 74,
+    "x": 139.6496292369003,
+    "y": 39.45125291508903
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L74.r2c11-r1c7.naked.g.B12-6.w0A.W0.o-4.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 91,
+   "end": {
+    "level": 74,
+    "x": 139.89012338369326,
+    "y": 32.00539130404062
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L74.r2c11-r1c7.naked.g.B12-6.w0A.W0.o-4.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 91,
+   "end": {
+    "level": 74,
+    "x": 139.89012338369326,
+    "y": 32.00539130404062
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

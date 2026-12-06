@@ -1,0 +1,197 @@
+{
+ "level": 72,
+ "pair": "r5c4-r11c6",
+ "hold": "naked-suit",
+ "geo": [
+  "ENTRIES [\"from r0c11@13,6->13,6\",\"from r10c8@7,8->7,8\",\"from r11c11@12,7->12,7\",\"from r16c0@5,6->5,6\",\"from r2c10@4,5->4,5\",\"from r6c17@12,7->12,7\",\"from r9c10@10,7->10,7\",\"from r9c12@12,7->12,7\",\"from r9c14@12,7->12,7\"]",
+  "GEO {\"level\":72,\"pair\":\"r5c4-r11c6\",\"rule\":275,\"src\":15,\"dst\":[\"6,11\",\"7,11\",\"5,12\",\"6,12\",\"7,12\",\"8,12\",\"4,13\",\"5,13\",\"6,13\",\"4,14\",\"5,14\",\"2,15\",\"3,15\",\"4,15\"],\"exitOk\":false,\"crossing\":[\"6,10\",\"6,9\",\"6,8\"],\"boots\":[\"13,6\",\"7,8\",\"12,7\",\"5,6\",\"4,5\",\"10,7\"],\"lines\":108}"
+ ],
+ "model": {
+  "level": 72,
+  "pair": "r5c4-r11c6",
+  "hold": "naked-suit",
+  "tried": 108,
+  "clean": 13,
+  "byOutcome": {
+   "chaser": 69,
+   "lavachain": 26,
+   "MODEL-CLEAN": 13
+  }
+ },
+ "yesLines": [
+  "L72.r5c4-r11c6.naked-suit.g.B5-6.w0A.W0.o0.t0.75",
+  "L72.r5c4-r11c6.naked-suit.g.B7-8.w0A.W0.o-4.t0.75"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B10-7.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 119,
+    "level": 72,
+    "x": 122,
+    "y": 179,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 119,
+   "end": {
+    "level": 72,
+    "x": 119.29122779952922,
+    "y": 180.28288715235922
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B10-7.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 119,
+    "level": 72,
+    "x": 122,
+    "y": 179,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 119,
+   "end": {
+    "level": 72,
+    "x": 119.29122779952922,
+    "y": 180.28288715235922
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B5-6.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 114,
+   "end": {
+    "level": 72,
+    "x": 104.16860508446078,
+    "y": 181.23134435889207
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B5-6.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 114,
+   "end": {
+    "level": 72,
+    "x": 104.16860508446078,
+    "y": 181.23134435889207
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B7-8.w0A.W0.o-4.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 64,
+   "end": {
+    "level": 72,
+    "x": 116.69914481323067,
+    "y": 179.42194486673338
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B7-8.w0A.W0.o-4.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 64,
+   "end": {
+    "level": 72,
+    "x": 116.69914481323067,
+    "y": 179.42194486673338
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B10-7.w0A.W0.o0.t3",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 118,
+   "end": {
+    "level": 72,
+    "x": 119.98219042254354,
+    "y": 177.9714785148395
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B5-6.w0A.W0.o0.t3",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 112,
+   "end": {
+    "level": 72,
+    "x": 101.83703423182523,
+    "y": 179.35991501193752
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r5c4-r11c6.naked-suit.g.B7-8.w0A.W0.o-4.t3",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 64,
+   "end": {
+    "level": 72,
+    "x": 113.94026161515443,
+    "y": 179.2782314536412
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

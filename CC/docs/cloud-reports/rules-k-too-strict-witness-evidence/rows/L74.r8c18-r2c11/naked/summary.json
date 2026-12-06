@@ -1,0 +1,94 @@
+{
+ "level": 74,
+ "pair": "r8c18-r2c11",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"landing in_L73_64_0@18,8->18,8\",\"from r1c7@18,9->18,9\",\"from r2c2@18,8->18,8\",\"from r8c1@18,8->18,8\"]",
+  "GEO {\"level\":74,\"pair\":\"r8c18-r2c11\",\"rule\":242,\"src\":2,\"dst\":[\"11,2\",\"10,3\",\"11,3\",\"12,3\",\"13,3\",\"11,4\",\"12,4\",\"13,4\",\"11,5\",\"12,5\",\"13,5\",\"14,5\",\"12,6\",\"13,6\",\"14,6\",\"14,7\",\"15,7\",\"16,7\",\"17,7\"],\"exitOk\":false,\"crossing\":[\"18,7\",\"18,8\"],\"boots\":[\"18,8\",\"18,9\"],\"lines\":36}"
+ ],
+ "model": {
+  "level": 74,
+  "pair": "r8c18-r2c11",
+  "hold": "naked",
+  "tried": 36,
+  "clean": 36,
+  "byOutcome": {
+   "MODEL-CLEAN": 36
+  }
+ },
+ "yesLines": [
+  "L74.r8c18-r2c11.naked.g.B18-8.w0A.W0.o0.t0.75",
+  "L74.r8c18-r2c11.naked.g.B18-9.w0A.W0.o0.t0.75"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L74.r8c18-r2c11.naked.g.B18-8.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 74,
+    "x": 285.1448336360672,
+    "y": 118.46798495531579
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L74.r8c18-r2c11.naked.g.B18-8.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 74,
+    "x": 285.1448336360672,
+    "y": 118.46798495531579
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L74.r8c18-r2c11.naked.g.B18-9.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 38,
+   "end": {
+    "level": 74,
+    "x": 285.21066936449125,
+    "y": 122.02509822851574
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L74.r8c18-r2c11.naked.g.B18-9.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 38,
+   "end": {
+    "level": 74,
+    "x": 285.21066936449125,
+    "y": 122.02509822851574
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

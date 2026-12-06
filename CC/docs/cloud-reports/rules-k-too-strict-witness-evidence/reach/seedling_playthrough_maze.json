@@ -1,0 +1,255 @@
+{
+ "armless": {
+  "regionsBefore": 151,
+  "regionsAfter": 151,
+  "locsBefore": 35,
+  "locsAfter": 35,
+  "newRegions": [],
+  "newLocations": []
+ },
+ "rules": "../../../../frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json",
+ "game": "seedling",
+ "loosenRows": 19,
+ "exitsPatched": 38,
+ "exitsMissing": [],
+ "spheres": {
+  "before": 15,
+  "after": 15
+ },
+ "reachable": {
+  "before": 92,
+  "after": 92
+ },
+ "locMoves": [],
+ "regMoves": [],
+ "exits": [
+  {
+   "exit": "level_72__r0c11>level_72__r2c10",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r2c10>level_72__r0c11",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r11c11>level_72__r5c4",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r5c4>level_72__r11c11",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r11c11>level_72__r6c17",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r6c17>level_72__r11c11",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r2c10>level_72__r5c4",
+   "found": 1,
+   "beforeNoArm": true,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r5c4>level_72__r2c10",
+   "found": 1,
+   "beforeNoArm": true,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r5c4>level_72__r6c17",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_72__r6c17>level_72__r5c4",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_73__r0c4>level_73__r1c6",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_73__r1c6>level_73__r0c4",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_73__r0c4>level_73__r2c5",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_73__r2c5>level_73__r0c4",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_73__r1c6>level_73__r2c5",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_73__r2c5>level_73__r1c6",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_73__r3c7>level_73__r5c7",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_73__r5c7>level_73__r3c7",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_74__r1c7>level_74__r2c11",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_74__r2c11>level_74__r1c7",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_74__r1c7>level_74__r2c2",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_74__r2c2>level_74__r1c7",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_75__r0c4>level_75__r2c5",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_75__r2c5>level_75__r0c4",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_75__r11c3>level_75__r11c5",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_75__r11c5>level_75__r11c3",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_75__r11c3>level_75__r13c3",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_75__r13c3>level_75__r11c3",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_78__r0c16>level_78__r3c12",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_78__r3c12>level_78__r0c16",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_78__r0c16>level_78__r5c12",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_78__r5c12>level_78__r0c16",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_78__r3c12>level_78__r5c12",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_78__r5c12>level_78__r3c12",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_99__r2c7>level_99__r7c5",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_99__r7c5>level_99__r2c7",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_99__r7c5>level_99__r8c10",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  },
+  {
+   "exit": "level_99__r8c10>level_99__r7c5",
+   "found": 1,
+   "beforeNoArm": false,
+   "afterNoArm": true
+  }
+ ]
+}

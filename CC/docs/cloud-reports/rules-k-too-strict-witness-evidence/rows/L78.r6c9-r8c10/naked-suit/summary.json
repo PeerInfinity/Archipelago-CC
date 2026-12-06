@@ -1,0 +1,75 @@
+{
+ "level": 78,
+ "pair": "r6c9-r8c10",
+ "hold": "naked-suit",
+ "geo": [
+  "ENTRIES [\"from r0c16@9,6->9,6\",\"from r0c2@9,6->9,6\",\"from r3c12@9,6->9,6\",\"from r3c9@9,6->9,6\",\"from r4c2@9,6->9,6\",\"from r5c12@9,6->9,6\",\"from r5c6@9,6->9,6\",\"from r6c11@9,6->9,6\",\"from r8c8@9,6->9,6\"]",
+  "GEO {\"level\":78,\"pair\":\"r6c9-r8c10\",\"rule\":275,\"src\":1,\"dst\":[\"10,8\",\"11,8\"],\"exitOk\":false,\"crossing\":[\"8,6\",\"8,7\",\"7,7\",\"7,8\",\"7,9\",\"8,9\",\"9,9\",\"9,8\",\"10,8\"],\"boots\":[\"9,6\"],\"lines\":18}"
+ ],
+ "model": {
+  "level": 78,
+  "pair": "r6c9-r8c10",
+  "hold": "naked-suit",
+  "tried": 18,
+  "clean": 0,
+  "byOutcome": {
+   "error": 18
+  }
+ },
+ "yesLines": [],
+ "verdict": "GAME NO?",
+ "game": [
+  {
+   "tape": "L78.r6c9-r8c10.naked-suit.g.B9-6.w0A.W0.o0.t0.75",
+   "rep": null,
+   "verdict": null,
+   "hits": null,
+   "maxHits": null,
+   "contactTicks": null,
+   "firstContact": null,
+   "tick_count": null,
+   "end": null,
+   "atGoal": null,
+   "finished": null
+  },
+  {
+   "tape": "L78.r6c9-r8c10.naked-suit.g.B9-6.w0A.W0.o0.t3",
+   "rep": null,
+   "verdict": null,
+   "hits": null,
+   "maxHits": null,
+   "contactTicks": null,
+   "firstContact": null,
+   "tick_count": null,
+   "end": null,
+   "atGoal": null,
+   "finished": null
+  },
+  {
+   "tape": "L78.r6c9-r8c10.naked-suit.g.B9-6.w0A.W0.o-4.t0.75",
+   "rep": null,
+   "verdict": null,
+   "hits": null,
+   "maxHits": null,
+   "contactTicks": null,
+   "firstContact": null,
+   "tick_count": null,
+   "end": null,
+   "atGoal": null,
+   "finished": null
+  },
+  {
+   "tape": "L78.r6c9-r8c10.naked-suit.g.B9-6.w0A.W0.o-4.t3",
+   "rep": null,
+   "verdict": null,
+   "hits": null,
+   "maxHits": null,
+   "contactTicks": null,
+   "firstContact": null,
+   "tick_count": null,
+   "end": null,
+   "atGoal": null,
+   "finished": null
+  }
+ ]
+}

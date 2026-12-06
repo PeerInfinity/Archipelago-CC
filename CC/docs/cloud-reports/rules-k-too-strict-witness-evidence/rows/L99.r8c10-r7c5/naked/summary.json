@@ -1,0 +1,95 @@
+{
+ "level": 99,
+ "pair": "r8c10-r7c5",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"from r2c7@11,8->11,8\",\"from r6c12@11,8->11,8\"]",
+  "GEO {\"level\":99,\"pair\":\"r8c10-r7c5\",\"rule\":242,\"src\":4,\"dst\":[\"5,7\",\"6,7\",\"7,7\",\"5,8\",\"6,8\",\"3,9\",\"4,9\",\"5,9\",\"6,9\",\"7,9\",\"8,9\",\"4,10\",\"5,10\",\"6,10\",\"7,10\",\"8,10\",\"9,10\",\"10,10\"],\"exitOk\":false,\"crossing\":[\"10,9\",\"10,8\"],\"boots\":[\"11,8\"],\"lines\":18}"
+ ],
+ "model": {
+  "level": 99,
+  "pair": "r8c10-r7c5",
+  "hold": "naked",
+  "tried": 18,
+  "clean": 12,
+  "byOutcome": {
+   "MODEL-CLEAN": 12,
+   "chaser": 6
+  }
+ },
+ "yesLines": [
+  "L99.r8c10-r7c5.naked.g.B11-8.w0A.W0.o0.t0.75",
+  "L99.r8c10-r7c5.naked.g.B11-8.w0A.W0.o0.t3"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L99.r8c10-r7c5.naked.g.B11-8.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 99,
+    "x": 168.61223713683222,
+    "y": 162.7923225163351
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L99.r8c10-r7c5.naked.g.B11-8.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 99,
+    "x": 168.61223713683222,
+    "y": 162.7923225163351
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L99.r8c10-r7c5.naked.g.B11-8.w0A.W0.o0.t3",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 36,
+   "end": {
+    "level": 99,
+    "x": 165.05793465248934,
+    "y": 162.27391458711742
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L99.r8c10-r7c5.naked.g.B11-8.w0A.W0.o0.t3",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 36,
+   "end": {
+    "level": 99,
+    "x": 165.05793465248934,
+    "y": 162.27391458711742
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

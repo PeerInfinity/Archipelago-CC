@@ -1,0 +1,162 @@
+  L72 r0c11-r10c8    bidir And(Dark Suit, ARM)
+  L72 r0c11-r11c11   bidir And(Dark Suit, ARM)
+  L72 r0c11-r11c6    bidir And(Dark Suit, ARM)
+  L72 r0c11-r16c0    bidir And(Dark Suit, ARM)
+  L72 r0c11-r2c10    bidir ARM
+  L72 r0c11-r5c4     bidir And(Dark Suit, ARM)
+  L72 r0c11-r9c10    bidir And(Dark Suit, ARM)
+  L72 r0c11-r9c12    bidir And(Dark Suit, ARM)
+  L72 r0c11-r9c14    bidir And(Dark Suit, ARM)
+  L72 r10c8-r11c11   bidir ARM
+  L72 r10c8-r11c6    bidir ARM
+  L72 r10c8-r16c0    bidir And(Dark Suit, ARM)
+  L72 r10c8-r2c10    bidir And(Dark Suit, ARM)
+  L72 r10c8-r5c4     bidir And(Dark Suit, ARM)
+  L72 r10c8-r6c17    bidir And(Dark Suit, ARM)
+  L72 r10c8-r9c10    bidir ARM
+  L72 r10c8-r9c12    bidir And(Dark Suit, ARM)
+  L72 r10c8-r9c14    bidir And(Dark Suit, ARM)
+  L72 r11c11-r11c6   bidir ARM
+  L72 r11c11-r16c0   bidir And(Dark Suit, ARM)
+  L72 r11c11-r2c10   bidir And(Dark Suit, ARM)
+  L72 r11c11-r5c4    bidir And(Dark Suit, ARM)
+  L72 r11c11-r6c17   bidir ARM
+  L72 r11c11-r9c10   bidir ARM
+  L72 r11c11-r9c12   bidir ARM
+  L72 r11c11-r9c14   bidir ARM
+  L72 r11c6-r16c0    bidir ARM
+  L72 r11c6-r2c10    bidir And(Dark Suit, ARM)
+  L72 r11c6-r5c4     bidir And(Dark Suit, ARM')
+  L72 r11c6-r6c17    bidir And(Dark Suit, ARM)
+  L72 r11c6-r9c10    bidir ARM
+  L72 r11c6-r9c12    bidir And(Dark Suit, ARM)
+  L72 r11c6-r9c14    bidir And(Dark Suit, ARM)
+  L72 r16c0-r2c10    bidir And(Dark Suit, ARM)
+  L72 r16c0-r5c4     bidir And(Dark Suit, ARM)
+  L72 r16c0-r6c17    bidir And(Dark Suit, ARM)
+  L72 r16c0-r9c10    bidir And(Dark Suit, ARM)
+  L72 r16c0-r9c12    bidir And(Dark Suit, ARM)
+  L72 r16c0-r9c14    bidir And(Dark Suit, ARM)
+  L72 r2c10-r5c4     bidir ARM
+  L72 r2c10-r6c17    bidir And(Dark Suit, ARM)
+  L72 r2c10-r9c10    bidir And(Dark Suit, ARM)
+  L72 r2c10-r9c12    bidir And(Dark Suit, ARM)
+  L72 r2c10-r9c14    bidir And(Dark Suit, ARM)
+  L72 r5c4-r6c17     bidir ARM
+  L72 r5c4-r9c14     bidir And(Dark Suit, ARM)
+  L72 r6c17-r9c10    bidir And(Dark Suit, ARM)
+  L72 r6c17-r9c12    bidir And(Dark Suit, ARM)
+  L72 r9c10-r9c14    bidir And(Dark Suit, ARM)
+  L72 r9c12-r9c14    bidir And(Dark Suit, ARM)
+  L73 r0c4-r1c6      bidir ARM
+  L73 r0c4-r2c3      bidir ARM
+  L73 r0c4-r2c5      bidir ARM
+  L73 r0c4-r4c4      bidir Or(And(Dark Suit, ARM), Progressive Sword, Ghost Spear)
+  L73 r0c4-r8c2      bidir And(Dark Suit, ARM)
+  L73 r1c6-r2c5      bidir ARM
+  L73 r2c3-r2c5      bidir ARM
+  L73 r2c3-r8c2      bidir And(Dark Suit, ARM)
+  L73 r3c7-r4c4      bidir ARM
+  L73 r3c7-r5c7      bidir ARM
+  L73 r4c4-r5c7      bidir ARM
+  L73 r4c4-r8c2      bidir And(Dark Suit, ARM)
+  L73 r5c7-r8c2      bidir ARM
+  L74 r1c7-r2c11     bidir ARM
+  L74 r1c7-r2c2      bidir ARM
+  L74 r1c7-r8c1      bidir And(Dark Suit, ARM)
+  L74 r2c11-r2c2     bidir And(Dark Suit, ARM')
+  L74 r2c11-r8c1     bidir And(Dark Suit, ARM)
+  L74 r2c11-r8c18    bidir ARM
+  L74 r2c2-r8c1      bidir ARM
+  L74 r2c2-r8c18     bidir And(Dark Suit, ARM)
+  L74 r8c1-r8c18     bidir And(Dark Suit, ARM)
+  L75 r0c4-r11c3     bidir And(Dark Suit, ARM)
+  L75 r0c4-r11c5     bidir And(Dark Suit, ARM)
+  L75 r0c4-r13c3     bidir And(Dark Suit, ARM)
+  L75 r0c4-r2c5      bidir ARM
+  L75 r0c4-r3c3      bidir ARM
+  L75 r11c3-r11c5    bidir ARM
+  L75 r11c3-r13c3    bidir ARM
+  L75 r11c3-r2c5     bidir And(Dark Suit, ARM)
+  L75 r11c3-r3c3     dir And(Dark Suit, ARM)
+  L75 r11c5-r2c5     bidir And(Dark Suit, ARM)
+  L75 r11c5-r3c3     dir And(Dark Suit, ARM)
+  L75 r13c3-r2c5     bidir And(Dark Suit, ARM)
+  L75 r13c3-r3c3     bidir And(Dark Suit, ARM)
+  L75 r2c5-r3c3      bidir ARM
+  L75 r3c3-r11c3     dir ARM
+  L75 r3c3-r11c5     dir ARM
+  L77 r12c6-r15c6    bidir Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM))
+  L77 r12c6-r18c6    bidir And(Dark Suit, ARM)
+  L77 r12c6-r2c0     bidir Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM))
+  L77 r15c6-r18c6    bidir ARM'
+  L77 r15c6-r2c0     bidir Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM))
+  L77 r18c6-r2c0     bidir And(Dark Suit, ARM)
+  L78 r0c16-r0c2     bidir And(Dark Suit, ARM)
+  L78 r0c16-r3c12    bidir ARM
+  L78 r0c16-r3c9     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r0c16-r4c2     bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r0c16-r5c12    bidir ARM
+  L78 r0c16-r5c6     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r0c16-r6c11    bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r0c16-r6c9     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r0c16-r8c10    bidir And(Dark Suit, ARM)
+  L78 r0c16-r8c8     bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r0c2-r3c12     bidir And(Dark Suit, ARM)
+  L78 r0c2-r3c9      bidir And(Dark Suit, ARM)
+  L78 r0c2-r4c2      bidir Or(And(Dark Suit, ARM), Progressive Sword, Ghost Spear)
+  L78 r0c2-r5c12     bidir And(Dark Suit, ARM)
+  L78 r0c2-r5c6      bidir And(Dark Suit, ARM)
+  L78 r0c2-r6c11     bidir And(Dark Suit, ARM)
+  L78 r0c2-r6c9      bidir And(Dark Suit, ARM')
+  L78 r0c2-r8c10     bidir And(Dark Suit, ARM')
+  L78 r0c2-r8c8      bidir And(Dark Suit, ARM)
+  L78 r3c12-r3c9     dir And(Dark Suit, ARM)
+  L78 r3c12-r4c2     bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r3c12-r5c12    bidir ARM
+  L78 r3c12-r5c6     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r3c12-r6c11    bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r3c12-r6c9     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r3c12-r8c10    bidir And(Dark Suit, ARM)
+  L78 r3c12-r8c8     bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r3c9-r4c2      bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r3c9-r5c12     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r3c9-r5c6      bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r3c9-r6c11     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r3c9-r6c9      dir And(Dark Suit, ARM)
+  L78 r3c9-r8c10     bidir And(Dark Suit, ARM')
+  L78 r3c9-r8c8      bidir And(ARM', Or(Dark Suit, Ghost Spear))
+  L78 r4c2-r5c12     bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r4c2-r5c6      bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r4c2-r6c11     bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r4c2-r6c9      bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r4c2-r8c10     bidir And(Dark Suit, ARM')
+  L78 r4c2-r8c8      bidir Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear)))
+  L78 r5c12-r5c6     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r5c12-r6c11    bidir ARM
+  L78 r5c12-r6c9     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r5c12-r8c10    bidir ARM
+  L78 r5c12-r8c8     bidir Or(And(Dark Suit, ARM'), And(ARM', Or(Dark Suit, Ghost Spear)))
+  L78 r5c6-r6c11     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r5c6-r6c9      dir And(Dark Suit, ARM)
+  L78 r5c6-r8c10     bidir And(Dark Suit, ARM')
+  L78 r5c6-r8c8      bidir And(ARM', Or(Dark Suit, Ghost Spear))
+  L78 r6c11-r6c9     bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L78 r6c11-r8c10    bidir ARM
+  L78 r6c11-r8c8     bidir Or(And(Dark Suit, ARM'), And(ARM', Or(Dark Suit, Ghost Spear)))
+  L78 r6c9-r3c9      dir And(Dark Suit, ARM)
+  L78 r6c9-r5c6      dir And(Dark Suit, ARM)
+  L78 r6c9-r8c10     bidir And(Dark Suit, ARM')
+  L78 r6c9-r8c8      bidir And(ARM', Or(Dark Suit, Ghost Spear))
+  L78 r8c10-r8c8     bidir ARM'
+  L78 r8c8-r6c9      dir And(Dark Suit, ARM')
+  L80 r0c2-r6c5      bidir And(Dark Suit, ARM)
+  L80 r12c4-r14c2    bidir And(ARM, Or(Dark Suit, Ghost Spear))
+  L80 r14c2-r9c5     bidir And(Dark Suit, ARM)
+  L80 r9c5-r6c5      dir And(Dark Suit, ARM)
+  L99 r2c7-r6c12     bidir ARM
+  L99 r2c7-r7c5      bidir ARM
+  L99 r2c7-r8c10     bidir ARM
+  L99 r6c12-r7c5     bidir ARM
+  L99 r6c12-r8c10    bidir ARM
+  L99 r7c5-r8c10     bidir ARM

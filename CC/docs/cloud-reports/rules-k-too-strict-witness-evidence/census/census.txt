@@ -1,0 +1,165 @@
+L72 r0c11-r10c8 | And(Dark Suit, ARM) | lane 6 | minReach 67 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r0c11-r11c11 | And(Dark Suit, ARM) | lane 14 | minReach 56 (lavarunner@216,240) | bodies30 0 90 2 all 2 | pinch false
+L72 r0c11-r11c6 | And(Dark Suit, ARM) | lane 13 | minReach 0 (lavarunner@80,216) | bodies30 1 90 2 all 2 | pinch false
+L72 r0c11-r16c0 | And(Dark Suit, ARM) | lane 6 | minReach 64 (lavarunner@80,216) | bodies30 0 90 1 all 2 | pinch false
+L72 r0c11-r2c10 | ARM | lane 8 | minReach 21 (lavarunner@136,88) | bodies30 1 90 1 all 1 | pinch false
+L72 r0c11-r5c4 | And(Dark Suit, ARM) | lane 7 | minReach 31 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r0c11-r9c10 | And(Dark Suit, ARM) | lane 6 | minReach 67 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r0c11-r9c12 | And(Dark Suit, ARM) | lane 6 | minReach 67 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r0c11-r9c14 | And(Dark Suit, ARM) | lane 7 | minReach 67 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r10c8-r11c11 | ARM | lane 12 | minReach 56 (lavarunner@216,240) | bodies30 0 90 1 all 2 | pinch false
+L72 r10c8-r11c6 | ARM | lane 8 | minReach 18 (lavarunner@80,216) | bodies30 1 90 1 all 1 | pinch false
+L72 r10c8-r16c0 | And(Dark Suit, ARM) | lane 5 | minReach 64 (lavarunner@80,216) | bodies30 0 90 1 all 1 | pinch false
+L72 r10c8-r2c10 | And(Dark Suit, ARM) | lane 7 | minReach 31 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r10c8-r5c4 | And(Dark Suit, ARM) | lane 9 | minReach 23 (lavarunner@136,88) | bodies30 1 90 1 all 1 | pinch false
+L72 r10c8-r6c17 | And(Dark Suit, ARM) | lane 6 | minReach 92 (lavarunner@136,88) | bodies30 0 90 0 all 1 | pinch false
+L72 r10c8-r9c10 | ARM | lane 6 | minReach 99 (lavarunner@80,216) | bodies30 0 90 0 all 1 | pinch false
+L72 r10c8-r9c12 | And(Dark Suit, ARM) | lane 3 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L72 r10c8-r9c14 | And(Dark Suit, ARM) | lane 5 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L72 r11c11-r11c6 | ARM | lane 14 | minReach 18 (lavarunner@80,216) | bodies30 1 90 2 all 2 | pinch false
+L72 r11c11-r16c0 | And(Dark Suit, ARM) | lane 11 | minReach 56 (lavarunner@216,240) | bodies30 0 90 2 all 2 | pinch false
+L72 r11c11-r2c10 | And(Dark Suit, ARM) | lane 13 | minReach 31 (lavarunner@136,88) | bodies30 0 90 2 all 2 | pinch false
+L72 r11c11-r5c4 | And(Dark Suit, ARM) | lane 12 | minReach 23 (lavarunner@136,88) | bodies30 1 90 2 all 2 | pinch false
+L72 r11c11-r6c17 | ARM | lane 12 | minReach 58 (lavarunner@216,240) | bodies30 0 90 1 all 1 | pinch false
+L72 r11c11-r9c10 | ARM | lane 9 | minReach 65 (lavarunner@216,240) | bodies30 0 90 1 all 1 | pinch false
+L72 r11c11-r9c12 | ARM | lane 10 | minReach 56 (lavarunner@216,240) | bodies30 0 90 1 all 1 | pinch false
+L72 r11c11-r9c14 | ARM | lane 12 | minReach 56 (lavarunner@216,240) | bodies30 0 90 1 all 1 | pinch false
+L72 r11c6-r16c0 | ARM | lane 7 | minReach 8 (lavarunner@80,216) | bodies30 1 90 1 all 1 | pinch false
+L72 r11c6-r2c10 | And(Dark Suit, ARM) | lane 11 | minReach 14 (lavarunner@80,216) | bodies30 1 90 2 all 2 | pinch false
+L72 r11c6-r5c4 | And(Dark Suit, ARM') | lane 14 | minReach 14 (lavarunner@80,216) | bodies30 2 90 2 all 2 | pinch true
+L72 r11c6-r6c17 | And(Dark Suit, ARM) | lane 11 | minReach 14 (lavarunner@80,216) | bodies30 1 90 1 all 2 | pinch false
+L72 r11c6-r9c10 | ARM | lane 11 | minReach 18 (lavarunner@80,216) | bodies30 1 90 1 all 1 | pinch false
+L72 r11c6-r9c12 | And(Dark Suit, ARM) | lane 10 | minReach 18 (lavarunner@80,216) | bodies30 1 90 1 all 1 | pinch false
+L72 r11c6-r9c14 | And(Dark Suit, ARM) | lane 12 | minReach 18 (lavarunner@80,216) | bodies30 1 90 1 all 1 | pinch false
+L72 r16c0-r2c10 | And(Dark Suit, ARM) | lane 7 | minReach 31 (lavarunner@136,88) | bodies30 0 90 2 all 2 | pinch false
+L72 r16c0-r5c4 | And(Dark Suit, ARM) | lane 9 | minReach 50 (lavarunner@136,88) | bodies30 0 90 2 all 2 | pinch false
+L72 r16c0-r6c17 | And(Dark Suit, ARM) | lane 8 | minReach 64 (lavarunner@80,216) | bodies30 0 90 1 all 2 | pinch false
+L72 r16c0-r9c10 | And(Dark Suit, ARM) | lane 5 | minReach 64 (lavarunner@80,216) | bodies30 0 90 1 all 1 | pinch false
+L72 r16c0-r9c12 | And(Dark Suit, ARM) | lane 5 | minReach 64 (lavarunner@80,216) | bodies30 0 90 1 all 1 | pinch false
+L72 r16c0-r9c14 | And(Dark Suit, ARM) | lane 6 | minReach 64 (lavarunner@80,216) | bodies30 0 90 1 all 1 | pinch false
+L72 r2c10-r5c4 | ARM | lane 11 | minReach 31 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r2c10-r6c17 | And(Dark Suit, ARM) | lane 6 | minReach 45 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r2c10-r9c10 | And(Dark Suit, ARM) | lane 6 | minReach 53 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r2c10-r9c12 | And(Dark Suit, ARM) | lane 6 | minReach 53 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r2c10-r9c14 | And(Dark Suit, ARM) | lane 7 | minReach 53 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r5c4-r6c17 | ARM | lane 8 | minReach 64 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r5c4-r9c14 | And(Dark Suit, ARM) | lane 7 | minReach 64 (lavarunner@136,88) | bodies30 0 90 1 all 1 | pinch false
+L72 r6c17-r9c10 | And(Dark Suit, ARM) | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L72 r6c17-r9c12 | And(Dark Suit, ARM) | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L72 r9c10-r9c14 | And(Dark Suit, ARM) | lane 3 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L72 r9c12-r9c14 | And(Dark Suit, ARM) | lane 3 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r0c4-r1c6 | ARM | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r0c4-r2c3 | ARM | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r0c4-r2c5 | ARM | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r0c4-r4c4 | Or(And(Dark Suit, ARM), Progressive Sword, Ghost Spear) | lane 6 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r0c4-r8c2 | And(Dark Suit, ARM) | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r1c6-r2c5 | ARM | lane 3 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r2c3-r2c5 | ARM | lane 3 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r2c3-r8c2 | And(Dark Suit, ARM) | lane 3 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r3c7-r4c4 | ARM | lane 7 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r3c7-r5c7 | ARM | lane 10 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r4c4-r5c7 | ARM | lane 12 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r4c4-r8c2 | And(Dark Suit, ARM) | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L73 r5c7-r8c2 | ARM | lane 6 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L74 r1c7-r2c11 | ARM | lane 3 | minReach 20 (lavarunner@208,96) | bodies30 1 90 1 all 1 | pinch false
+L74 r1c7-r2c2 | ARM | lane 4 | minReach 29 (lavarunner@24,56) | bodies30 1 90 1 all 1 | pinch false
+L74 r1c7-r8c1 | And(Dark Suit, ARM) | lane 2 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L74 r2c11-r2c2 | And(Dark Suit, ARM') | lane 5 | minReach 24 (lavarunner@208,96) | bodies30 2 90 2 all 2 | pinch true
+L74 r2c11-r8c1 | And(Dark Suit, ARM) | lane 9 | minReach 0 (lavarunner@208,96) | bodies30 1 90 1 all 1 | pinch false
+L74 r2c11-r8c18 | ARM | lane 4 | minReach 43 (lavarunner@208,96) | bodies30 0 90 1 all 1 | pinch false
+L74 r2c2-r8c1 | ARM | lane 6 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L74 r2c2-r8c18 | And(Dark Suit, ARM) | lane 3 | minReach 42 (lavarunner@24,56) | bodies30 0 90 1 all 1 | pinch false
+L74 r8c1-r8c18 | And(Dark Suit, ARM) | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L75 r0c4-r11c3 | And(Dark Suit, ARM) | lane 8 | minReach 28 (lavarunner@8,112) | bodies30 1 90 1 all 2 | pinch false
+L75 r0c4-r11c5 | And(Dark Suit, ARM) | lane 6 | minReach 22 (lavarunner@104,64) | bodies30 1 90 1 all 1 | pinch false
+L75 r0c4-r13c3 | And(Dark Suit, ARM) | lane 10 | minReach 28 (lavarunner@8,112) | bodies30 1 90 1 all 2 | pinch false
+L75 r0c4-r2c5 | ARM | lane 7 | minReach 152 (lavarunner@104,64) | bodies30 0 90 0 all 1 | pinch false
+L75 r0c4-r3c3 | ARM | lane 10 | minReach 59 (lavarunner@104,64) | bodies30 0 90 2 all 2 | pinch false
+L75 r11c3-r11c5 | ARM | lane 3 | minReach 95 (lavarunner@8,112) | bodies30 0 90 0 all 1 | pinch false
+L75 r11c3-r13c3 | ARM | lane 5 | minReach 95 (lavarunner@8,112) | bodies30 0 90 0 all 1 | pinch false
+L75 r11c3-r2c5 | And(Dark Suit, ARM) | lane 7 | minReach 48 (lavarunner@8,112) | bodies30 0 90 1 all 1 | pinch false
+L75 r11c3-r3c3 | And(Dark Suit, ARM) | lane 7 | minReach 44 (lavarunner@8,112) | bodies30 0 90 1 all 1 | pinch false
+L75 r11c5-r2c5 | And(Dark Suit, ARM) | lane 6 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L75 r11c5-r3c3 | And(Dark Suit, ARM) | lane 11 | minReach 44 (lavarunner@8,112) | bodies30 0 90 2 all 2 | pinch false
+L75 r13c3-r2c5 | And(Dark Suit, ARM) | lane 8 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L75 r13c3-r3c3 | And(Dark Suit, ARM) | lane 9 | minReach 44 (lavarunner@8,112) | bodies30 0 90 1 all 1 | pinch false
+L75 r2c5-r3c3 | ARM | lane 12 | minReach 22 (lavarunner@104,64) | bodies30 1 90 2 all 2 | pinch false
+L75 r3c3-r11c3 | ARM | lane 7 | minReach 44 (lavarunner@8,112) | bodies30 0 90 1 all 1 | pinch false
+L75 r3c3-r11c5 | ARM | lane 11 | minReach 44 (lavarunner@8,112) | bodies30 0 90 2 all 2 | pinch false
+L77 r12c6-r15c6 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | lane 3 | minReach 11 (lavarunner@112,256) | bodies30 1 90 2 all 2 | pinch false
+L77 r12c6-r18c6 | And(Dark Suit, ARM) | lane 3 | minReach 36 (lavarunner@112,256) | bodies30 0 90 1 all 1 | pinch false
+L77 r12c6-r2c0 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | lane 4 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L77 r15c6-r18c6 | ARM' | lane 5 | minReach 11 (lavarunner@112,256) | bodies30 2 90 2 all 2 | pinch true
+L77 r15c6-r2c0 | Or(And(Dark Suit, ARM), And(Or(Dark Suit, Ghost Spear), ARM)) | lane 5 | minReach 11 (lavarunner@112,256) | bodies30 1 90 2 all 2 | pinch false
+L77 r18c6-r2c0 | And(Dark Suit, ARM) | lane 6 | minReach 12 (lavarunner@80,272) | bodies30 1 90 2 all 2 | pinch false
+L78 r0c16-r0c2 | And(Dark Suit, ARM) | lane 4 | minReach 88 (lavarunner@96,32) | bodies30 0 90 1 all 1 | pinch false
+L78 r0c16-r3c12 | ARM | lane 5 | minReach 40 (lavarunner@144,72) | bodies30 0 90 1 all 1 | pinch false
+L78 r0c16-r3c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 8 | minReach 22 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r0c16-r4c2 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 3 | minReach 63 (lavarunner@56,120) | bodies30 0 90 1 all 1 | pinch false
+L78 r0c16-r5c12 | ARM | lane 6 | minReach 36 (lavarunner@144,72) | bodies30 0 90 2 all 2 | pinch false
+L78 r0c16-r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 11 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r0c16-r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 5 | minReach 24 (lavarunner@192,144) | bodies30 1 90 1 all 1 | pinch false
+L78 r0c16-r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 9 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r0c16-r8c10 | And(Dark Suit, ARM) | lane 4 | minReach 9 (lavarunner@192,144) | bodies30 1 90 1 all 1 | pinch false
+L78 r0c16-r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 4 | minReach 11 (lavarunner@112,136) | bodies30 1 90 1 all 2 | pinch false
+L78 r0c2-r3c12 | And(Dark Suit, ARM) | lane 4 | minReach 40 (lavarunner@144,72) | bodies30 0 90 2 all 2 | pinch false
+L78 r0c2-r3c9 | And(Dark Suit, ARM) | lane 5 | minReach 88 (lavarunner@96,32) | bodies30 0 90 1 all 1 | pinch false
+L78 r0c2-r4c2 | Or(And(Dark Suit, ARM), Progressive Sword, Ghost Spear) | lane 3 | minReach 63 (lavarunner@56,120) | bodies30 0 90 2 all 2 | pinch false
+L78 r0c2-r5c12 | And(Dark Suit, ARM) | lane 7 | minReach 36 (lavarunner@144,72) | bodies30 0 90 3 all 3 | pinch false
+L78 r0c2-r5c6 | And(Dark Suit, ARM) | lane 4 | minReach 34 (lavarunner@96,32) | bodies30 0 90 1 all 1 | pinch false
+L78 r0c2-r6c11 | And(Dark Suit, ARM) | lane 7 | minReach 9 (lavarunner@192,144) | bodies30 1 90 3 all 3 | pinch false
+L78 r0c2-r6c9 | And(Dark Suit, ARM') | lane 8 | minReach 0 (lavarunner@144,72) | bodies30 2 90 2 all 2 | pinch true
+L78 r0c2-r8c10 | And(Dark Suit, ARM') | lane 5 | minReach 16 (lavarunner@192,144) | bodies30 2 90 4 all 4 | pinch true
+L78 r0c2-r8c8 | And(Dark Suit, ARM) | lane 4 | minReach 11 (lavarunner@112,136) | bodies30 1 90 3 all 3 | pinch false
+L78 r3c12-r3c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 5 | minReach 23 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r3c12-r3c9 | And(Dark Suit, ARM) | lane 5 | minReach 23 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r3c12-r4c2 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 3 | minReach 40 (lavarunner@144,72) | bodies30 0 90 2 all 2 | pinch false
+L78 r3c12-r5c12 | ARM | lane 6 | minReach 36 (lavarunner@144,72) | bodies30 0 90 2 all 2 | pinch false
+L78 r3c12-r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 10 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r3c12-r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 7 | minReach 24 (lavarunner@192,144) | bodies30 1 90 2 all 2 | pinch false
+L78 r3c12-r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 8 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r3c12-r8c10 | And(Dark Suit, ARM) | lane 6 | minReach 9 (lavarunner@192,144) | bodies30 1 90 2 all 2 | pinch false
+L78 r3c12-r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 6 | minReach 11 (lavarunner@112,136) | bodies30 1 90 3 all 3 | pinch false
+L78 r3c9-r4c2 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 11 | minReach 0 (lavarunner@144,72) | bodies30 1 90 3 all 3 | pinch false
+L78 r3c9-r5c12 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 8 | minReach 22 (lavarunner@144,72) | bodies30 1 90 2 all 2 | pinch false
+L78 r3c9-r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 6 | minReach 0 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r3c9-r6c11 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 6 | minReach 22 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r3c9-r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 4 | minReach 0 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r3c9-r6c9 | And(Dark Suit, ARM) | lane 4 | minReach 0 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r3c9-r8c10 | And(Dark Suit, ARM') | lane 8 | minReach 0 (lavarunner@144,72) | bodies30 3 90 3 all 3 | pinch true
+L78 r3c9-r8c8 | And(ARM', Or(Dark Suit, Ghost Spear)) | lane 7 | minReach 0 (lavarunner@144,72) | bodies30 2 90 2 all 2 | pinch true
+L78 r4c2-r5c12 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 8 | minReach 9 (lavarunner@192,144) | bodies30 1 90 3 all 3 | pinch false
+L78 r4c2-r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 6 | minReach 45 (lavarunner@56,120) | bodies30 0 90 1 all 1 | pinch false
+L78 r4c2-r6c11 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 6 | minReach 9 (lavarunner@192,144) | bodies30 1 90 2 all 2 | pinch false
+L78 r4c2-r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 12 | minReach 0 (lavarunner@144,72) | bodies30 1 90 3 all 3 | pinch false
+L78 r4c2-r8c10 | And(Dark Suit, ARM') | lane 4 | minReach 16 (lavarunner@192,144) | bodies30 2 90 3 all 3 | pinch true
+L78 r4c2-r8c8 | Or(And(Dark Suit, ARM), And(ARM, Or(Dark Suit, Ghost Spear))) | lane 3 | minReach 11 (lavarunner@112,136) | bodies30 1 90 2 all 2 | pinch false
+L78 r5c12-r5c6 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 9 | minReach 1 (lavarunner@144,72) | bodies30 1 90 2 all 2 | pinch false
+L78 r5c12-r6c11 | ARM | lane 5 | minReach 36 (lavarunner@144,72) | bodies30 0 90 2 all 2 | pinch false
+L78 r5c12-r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 7 | minReach 1 (lavarunner@144,72) | bodies30 1 90 2 all 2 | pinch false
+L78 r5c12-r8c10 | ARM | lane 7 | minReach 9 (lavarunner@192,144) | bodies30 1 90 2 all 2 | pinch false
+L78 r5c12-r8c8 | Or(And(Dark Suit, ARM'), And(ARM', Or(Dark Suit, Ghost Spear))) | lane 8 | minReach 9 (lavarunner@192,144) | bodies30 2 90 3 all 3 | pinch true
+L78 r5c6-r6c11 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 7 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r5c6-r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 5 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r5c6-r6c9 | And(Dark Suit, ARM) | lane 5 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r5c6-r8c10 | And(Dark Suit, ARM') | lane 5 | minReach 16 (lavarunner@192,144) | bodies30 3 90 3 all 3 | pinch true
+L78 r5c6-r8c8 | And(ARM', Or(Dark Suit, Ghost Spear)) | lane 6 | minReach 8 (lavarunner@144,72) | bodies30 2 90 2 all 2 | pinch true
+L78 r6c11-r6c9 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 5 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r6c11-r8c10 | ARM | lane 5 | minReach 9 (lavarunner@192,144) | bodies30 1 90 1 all 1 | pinch false
+L78 r6c11-r8c8 | Or(And(Dark Suit, ARM'), And(ARM', Or(Dark Suit, Ghost Spear))) | lane 6 | minReach 9 (lavarunner@192,144) | bodies30 2 90 2 all 2 | pinch true
+L78 r6c9-r3c9 | And(Dark Suit, ARM) | lane 4 | minReach 0 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r6c9-r5c6 | And(Dark Suit, ARM) | lane 5 | minReach 1 (lavarunner@144,72) | bodies30 1 90 1 all 1 | pinch false
+L78 r6c9-r8c10 | And(Dark Suit, ARM') | lane 5 | minReach 16 (lavarunner@192,144) | bodies30 3 90 3 all 3 | pinch true
+L78 r6c9-r8c8 | And(ARM', Or(Dark Suit, Ghost Spear)) | lane 4 | minReach 11 (lavarunner@112,136) | bodies30 2 90 2 all 2 | pinch true
+L78 r8c10-r8c8 | ARM' | lane 3 | minReach 11 (lavarunner@112,136) | bodies30 2 90 2 all 2 | pinch true
+L78 r8c8-r6c9 | And(Dark Suit, ARM') | lane 4 | minReach 11 (lavarunner@112,136) | bodies30 2 90 2 all 2 | pinch true
+L80 r0c2-r6c5 | And(Dark Suit, ARM) | lane 4 | minReach 37 (lavarunner@80,32) | bodies30 0 90 1 all 1 | pinch false
+L80 r12c4-r14c2 | And(ARM, Or(Dark Suit, Ghost Spear)) | lane 6 | minReach 48 (lavarunner@120,208) | bodies30 0 90 1 all 1 | pinch false
+L80 r14c2-r9c5 | And(Dark Suit, ARM) | lane 4 | minReach 72 (lavarunner@120,208) | bodies30 0 90 1 all 1 | pinch false
+L80 r9c5-r6c5 | And(Dark Suit, ARM) | lane 0 | minReach - () | bodies30 0 90 0 all 0 | pinch false
+L99 r2c7-r6c12 | ARM | lane 8 | minReach 27 (lavarunner@176,64) | bodies30 1 90 2 all 2 | pinch false
+L99 r2c7-r7c5 | ARM | lane 14 | minReach 27 (lavarunner@176,64) | bodies30 1 90 1 all 1 | pinch false
+L99 r2c7-r8c10 | ARM | lane 9 | minReach 27 (lavarunner@176,64) | bodies30 1 90 2 all 2 | pinch false
+L99 r6c12-r7c5 | ARM | lane 14 | minReach 34 (lavarunner@192,64) | bodies30 0 90 2 all 2 | pinch false
+L99 r6c12-r8c10 | ARM | lane 6 | minReach 34 (lavarunner@192,64) | bodies30 0 90 2 all 2 | pinch false
+L99 r7c5-r8c10 | ARM | lane 9 | minReach 62 (lavarunner@192,64) | bodies30 0 90 2 all 2 | pinch false

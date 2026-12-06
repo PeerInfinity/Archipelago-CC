@@ -1,0 +1,124 @@
+{
+ "level": 74,
+ "pair": "r2c11-r8c18",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"from r1c7@10,3->10,3\",\"from r2c2@10,3->10,3\",\"from r8c1@12,6->12,6\"]",
+  "GEO {\"level\":74,\"pair\":\"r2c11-r8c18\",\"rule\":242,\"src\":19,\"dst\":[\"18,8\",\"18,9\"],\"exitOk\":true,\"crossing\":[\"18,7\",\"18,8\"],\"boots\":[\"10,3\",\"12,6\"],\"lines\":36}"
+ ],
+ "model": {
+  "level": 74,
+  "pair": "r2c11-r8c18",
+  "hold": "naked",
+  "tried": 36,
+  "clean": 0,
+  "byOutcome": {
+   "chaser": 24,
+   "lava": 12
+  }
+ },
+ "yesLines": [],
+ "verdict": "GAME NO?",
+ "game": [
+  {
+   "tape": "L74.r2c11-r8c18.naked.g.B10-3.w0A.W0.o-4.t0.75",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 43,
+    "level": 74,
+    "x": 216,
+    "y": 53,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 43,
+   "end": {
+    "level": 74,
+    "x": 216.2005027507336,
+    "y": 52.822964174751405
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L74.r2c11-r8c18.naked.g.B10-3.w0A.W0.o-4.t3",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 41,
+    "level": 74,
+    "x": 217,
+    "y": 52,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 41,
+   "end": {
+    "level": 74,
+    "x": 216.65294477911584,
+    "y": 51.88901683177175
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L74.r2c11-r8c18.naked.g.B10-3.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 38,
+    "level": 74,
+    "x": 214,
+    "y": 54,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 38,
+   "end": {
+    "level": 74,
+    "x": 214.2165591138851,
+    "y": 53.83899811300635
+   },
+   "atGoal": false,
+   "finished": true
+  },
+  {
+   "tape": "L74.r2c11-r8c18.naked.g.B10-3.w0A.W0.o0.t3",
+   "rep": 1,
+   "verdict": "GAME NO",
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 38,
+    "level": 74,
+    "x": 214,
+    "y": 54,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "tick_count": 38,
+   "end": {
+    "level": 74,
+    "x": 214.2165591138851,
+    "y": 53.83899811300635
+   },
+   "atGoal": false,
+   "finished": true
+  }
+ ]
+}

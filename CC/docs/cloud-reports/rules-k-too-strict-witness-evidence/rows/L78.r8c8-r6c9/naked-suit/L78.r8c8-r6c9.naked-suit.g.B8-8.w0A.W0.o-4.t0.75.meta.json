@@ -1,0 +1,1 @@
+{"level":78,"pair":"r8c8-r6c9","hold":"naked-suit","dst":[[9,6]],"exitOk":false,"model":{"line":"L78.r8c8-r6c9.naked-suit.g.B8-8.w0A.W0.o-4.t0.75","ticks":30,"verdict":"MODEL-NO (contact)","end":{"level":78,"x":133.2,"y":102},"contacts":1,"firstContact":{"t":29,"src":"chaser:lavarunner@144,72","at":[133.2,102]},"shots":0,"wandHits":""}}

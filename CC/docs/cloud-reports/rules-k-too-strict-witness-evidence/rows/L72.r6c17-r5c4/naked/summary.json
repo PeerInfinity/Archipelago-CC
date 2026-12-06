@@ -1,0 +1,96 @@
+{
+ "level": 72,
+ "pair": "r6c17-r5c4",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"from r0c11@16,7->16,7\",\"from r10c8@15,7->15,7\",\"from r11c11@18,10->18,10\",\"from r11c6@15,7->15,7\",\"from r16c0@15,7->15,7\",\"from r2c10@15,7->15,7\",\"from r9c10@14,7->14,7\",\"from r9c12@14,7->14,7\",\"from r9c14@14,7->14,7\"]",
+  "GEO {\"level\":72,\"pair\":\"r6c17-r5c4\",\"rule\":242,\"src\":12,\"dst\":[\"4,5\",\"4,6\",\"5,6\",\"12,6\",\"13,6\",\"5,7\",\"6,7\",\"7,7\",\"8,7\",\"9,7\",\"10,7\",\"11,7\",\"12,7\",\"6,8\",\"7,8\"],\"exitOk\":false,\"crossing\":[\"13,7\",\"14,7\"],\"boots\":[\"16,7\",\"15,7\",\"18,10\",\"14,7\"],\"lines\":72}"
+ ],
+ "model": {
+  "level": 72,
+  "pair": "r6c17-r5c4",
+  "hold": "naked",
+  "tried": 72,
+  "clean": 31,
+  "byOutcome": {
+   "MODEL-CLEAN": 31,
+   "lavachain": 32,
+   "lava": 9
+  }
+ },
+ "yesLines": [
+  "L72.r6c17-r5c4.naked.g.B14-7.w0A.W0.o0.t0.75",
+  "L72.r6c17-r5c4.naked.g.B15-7.w0A.W0.o0.t0.75"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L72.r6c17-r5c4.naked.g.B14-7.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 72,
+    "x": 204.59999999999997,
+    "y": 120
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r6c17-r5c4.naked.g.B14-7.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 72,
+    "x": 204.59999999999997,
+    "y": 120
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r6c17-r5c4.naked.g.B15-7.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 72,
+    "x": 205.25,
+    "y": 120
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L72.r6c17-r5c4.naked.g.B15-7.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 39,
+   "end": {
+    "level": 72,
+    "x": 205.25,
+    "y": 120
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

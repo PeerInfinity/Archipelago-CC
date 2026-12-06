@@ -1,0 +1,94 @@
+{
+ "level": 73,
+ "pair": "r1c6-r0c4",
+ "hold": "naked",
+ "geo": [
+  "ENTRIES [\"from r2c5@6,1->6,1\"]",
+  "GEO {\"level\":73,\"pair\":\"r1c6-r0c4\",\"rule\":242,\"src\":1,\"dst\":[\"4,0\",\"4,1\"],\"exitOk\":true,\"crossing\":[\"5,1\",\"6,1\"],\"boots\":[\"6,1\"],\"lines\":18}"
+ ],
+ "model": {
+  "level": 73,
+  "pair": "r1c6-r0c4",
+  "hold": "naked",
+  "tried": 18,
+  "clean": 18,
+  "byOutcome": {
+   "MODEL-CLEAN": 18
+  }
+ },
+ "yesLines": [
+  "L73.r1c6-r0c4.naked.g.B6-1.w0A.W0.o0.t0.75",
+  "L73.r1c6-r0c4.naked.g.B6-1.w0A.W0.o0.t3"
+ ],
+ "verdict": "GAME YES",
+ "game": [
+  {
+   "tape": "L73.r1c6-r0c4.naked.g.B6-1.w0A.W0.o0.t0.75",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 73,
+    "x": 76.6,
+    "y": 24
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L73.r1c6-r0c4.naked.g.B6-1.w0A.W0.o0.t0.75",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 73,
+    "x": 76.6,
+    "y": 24
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L73.r1c6-r0c4.naked.g.B6-1.w0A.W0.o0.t3",
+   "rep": 1,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 73,
+    "x": 76.6,
+    "y": 24
+   },
+   "atGoal": true,
+   "finished": true
+  },
+  {
+   "tape": "L73.r1c6-r0c4.naked.g.B6-1.w0A.W0.o0.t3",
+   "rep": 2,
+   "verdict": "GAME YES",
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "tick_count": 25,
+   "end": {
+    "level": 73,
+    "x": 76.6,
+    "y": 24
+   },
+   "atGoal": true,
+   "finished": true
+  }
+ ]
+}

@@ -1,0 +1,1 @@
+{"game":"Seedling Playthrough ER","loosenRows":11,"exitsPatched":21,"exitsMissing":[],"spheres":{"before":12,"after":12},"reachable":{"before":92,"after":92},"locMoves":0,"regMoves":0,"armless":{"regionsBefore":160,"regionsAfter":160,"locsBefore":34,"locsAfter":34,"newRegions":0,"newLocations":0}}

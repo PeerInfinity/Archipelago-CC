@@ -1,0 +1,30 @@
+rows/L77.r15c6-r18c6/naked lines 4 no-contact 0 max LR hits landed: {0: 4}
+    2 ('LavaRunner', 6, 16, 11)
+    2 ('LavaRunner', 6, 16, 14)
+rows/L77.r18c6-r15c6/naked lines 4 no-contact 0 max LR hits landed: {0: 4}
+    4 ('LavaRunner', 6, 19, 11)
+rows/L78.r0c2-r6c9/naked-suit lines 4 no-contact 2 max LR hits landed: {0: 2, 1: 2}
+    2 ('LavaRunner', 3, 1, 10)
+rows/L78.r0c2-r8c10/naked-suit lines 4 no-contact 2 max LR hits landed: {1: 2, 0: 2}
+    2 ('LavaRunner', 3, 1, 10)
+rows/L78.r3c9-r8c10/naked-suit lines 0 no-contact 0 max LR hits landed: {}
+rows/L78.r3c9-r8c8/naked-suit lines 0 no-contact 0 max LR hits landed: {}
+rows/L78.r4c2-r8c10/naked-suit lines 4 no-contact 0 max LR hits landed: {1: 4}
+    4 ('LavaRunner', 2, 5, 13)
+rows/L78.r5c12-r8c8/naked-suit lines 4 no-contact 0 max LR hits landed: {1: 4}
+    4 ('LavaRunner', 13, 5, 11)
+rows/L78.r5c6-r8c10/naked-suit lines 0 no-contact 0 max LR hits landed: {}
+rows/L78.r5c6-r8c8/naked-suit lines 0 no-contact 0 max LR hits landed: {}
+rows/L78.r6c11-r8c8/naked-suit lines 4 no-contact 0 max LR hits landed: {1: 4}
+    2 ('LavaRunner', 12, 8, 11)
+    1 ('LavaRunner', 12, 8, 10)
+    1 ('LavaRunner', 12, 8, 12)
+rows/L78.r6c9-r8c10/naked-suit lines 0 no-contact 0 max LR hits landed: {}
+rows/L78.r6c9-r8c8/naked-suit lines 0 no-contact 0 max LR hits landed: {}
+rows/L78.r8c8-r6c9/naked-suit lines 4 no-contact 0 max LR hits landed: {1: 4}
+    2 ('LavaTrap', 9, 6, 5)
+    2 ('LavaRunner', 8, 8, 11)
+rows/L78.r8c10-r8c8/naked lines 4 no-contact 0 max LR hits landed: {0: 4}
+    2 ('LavaRunner', 9, 8, 9)
+    1 ('LavaRunner', 9, 8, 10)
+    1 ('LavaRunner', 9, 8, 11)
