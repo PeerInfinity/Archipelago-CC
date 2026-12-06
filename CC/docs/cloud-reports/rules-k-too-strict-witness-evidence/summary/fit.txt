@@ -15,6 +15,14 @@
    unwitnessed               : cond TRUE 23  FALSE 110
    witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L74 r1c7-r2c11'), (0.1, 'L75 r3c3-r11c3'), (0.3, 'L72 r11c6-r5c4'), (0.5, 'L74 r2c11-r2c2'), (6.3, 'L74 r1c7-r2c2'), (12.5, 'L99 r2c7-r8c10'), (30.8, 'L78 r0c16-r3c12'), (76.1, 'L75 r11c3-r13c3')]
 
+== LANE OFF CUT (no standable lane cell is a K cut cell; cut cells lie in the runRange leash)
+   loosens 34/162 atlas rows
+   witnessed YES (both dirs) : cond TRUE  4  FALSE  8
+   witnessed YES (one dir)   : cond TRUE  0  FALSE  0
+   witnessed NO              : cond TRUE  1  FALSE 16   <- TRUE here = WRONG-YES ['L74 r2c11-r8c18']
+   unwitnessed               : cond TRUE 29  FALSE 104
+   witnessed YES it misses: [(0.1, 'L72 r0c11-r2c10'), (0.1, 'L72 r11c11-r11c6'), (0.1, 'L75 r3c3-r11c3'), (3.7, 'L73 r3c7-r4c4'), (12.5, 'L99 r2c7-r8c10'), (18.6, 'L73 r0c4-r2c3'), (30.8, 'L78 r0c16-r3c12'), (76.1, 'L75 r11c3-r13c3')]
+
 == STAND > 30
    loosens 89/162 atlas rows
    witnessed YES (both dirs) : cond TRUE  5  FALSE  7

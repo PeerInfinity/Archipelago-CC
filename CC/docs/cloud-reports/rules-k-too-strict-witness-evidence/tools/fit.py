@@ -51,6 +51,7 @@ ok = lambda w: 'error' not in w and not w.get('refused') and w.get('tEnd') is no
 COND = {
     'C2-false (production NotC2)':    lambda r: not r['pinch'],
     'STAND none (no body touches a still player on the lane, 300 t)': lambda r: r['minReach'] is None,
+    'LANE OFF CUT (no standable lane cell is a K cut cell; cut cells lie in the runRange leash)': lambda r: r['laneOnCut'] == 0,
     'STAND > 30':  lambda r: r['minReach'] is None or r['minReach'] > 30,
     'STAND > 60':  lambda r: r['minReach'] is None or r['minReach'] > 60,
     'STAND > 90':  lambda r: r['minReach'] is None or r['minReach'] > 90,
