@@ -955,8 +955,12 @@ In-app row `apworld-re-roll-opens-the-form-on-the-own-substrate-at-the-next-seed
 
 **Generate.** The bag becomes the op's arguments exactly as the pipeline's
 top-down run composes them (`assembleRegionParams({activeIds: [target], mode:
-'topDown', params})`, `effectiveHazardOpts`, the size for a tiles target, the
-free items made explicit). The op's pre-realiser refusal is asked first (a seed
+'topDown', params})`, the size for a tiles target, the free items made
+explicit). (Content sets HAZ-2: the maze's hazards come from the `hazards` pack
+under "what exists"; the job loads the world's "what exists" packs where it
+runs, `attachJobContent`, and a bag that names none keeps the document's
+recorded `procgen_metadata[p].exists`. The provenance's `hazardOpts` is always
+null now.) The op's pre-realiser refusal is asked first (a seed
 typed as nothing is refused by name). Then the region runs in the **worker**
 under the setting, the block showing *Loading the substrate libraries… 0.4 s*,
 then *Generating as `bounce`… 12.3 s / 60 s* (a `setInterval` on the panel)
@@ -2448,8 +2452,9 @@ settings are the knobs every REGION is built with. They live in one **bag**
 modal payload size, else 8×6). **A substrate change RESETS the bag** to the new
 target's defaults and keeps the size (one target's knobs are nonsense to
 another). The build runs under it — `initialiseKnobs(substrate, bag)` composes
-`regionParams` (`assembleRegionParams`, top-down mode) and `hazardOpts`
-(`effectiveHazardOpts`) exactly as R2's `composeRegenerateArgs` does, and the
+`regionParams` (`assembleRegionParams`, top-down mode, with the set the job
+loaded when the bag names "what exists" packs, which are then recorded in
+`procgen_metadata[p].exists`) exactly as R2's `composeRegenerateArgs` does, and the
 layout's `regionSizeBase` is the bag's size (`initialiseRegionSize`). Only the
 SIZE moves the layout, so only a size edit re-plans the preview; a hook knob
 reaches the realiser alone (a row holds `planInitialise` equal under two bags
