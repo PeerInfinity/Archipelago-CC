@@ -47,13 +47,15 @@ const sha16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 //   b22a7784), measured with this module's own `seedlingMountKey`; the other five hold.
 // ⛓ tile-k-arm-prime (ARM': the Wand dropped on Rule K's 16 two-body pinch rows): the same three rows move again (atlas id
 //   b22a7784 -> b5341b18), measured with this module's own `seedlingMountKey`; the other five hold.
+// ⛓ tile-k-dstar-loosen (the no-weapon term: K's arm dropped on 18 NotC2 rows): the same three rows move again (atlas id
+//   b5341b18 -> ce9cfb45), measured with this module's own `seedlingMountKey`; the other five hold.
 const BASE = [
     ['frontend/presets/seedling_atlas/AP_1/AP_1_rules.json', 'd287026777994457', 'seedlingJsSave_88147be40519edef'],
     ['frontend/presets/seedling_atlas_host/AP_1/AP_1_rules.json', '112958cc5d97e6bc', 'seedlingJsSave_2082008aff958c93'],
     ['frontend/presets/seedling_atlas_location/AP_1/AP_1_rules.json', '20c0032352167969', 'seedlingJsSave_0f911d1fe45d1540'],
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '4282369b3f85d380', 'seedlingJsSave_cc1727eb7f0b08a8'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'dddea32c1305c9c1', 'seedlingJsSave_c95f6f6ec55acbf5'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '03dd1001670a45dc', 'seedlingJsSave_ac172b58bb82e7db'],
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', 'a923585980535379', 'seedlingJsSave_f4e1051a75ca9a31'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'fcaf384d09947cf4', 'seedlingJsSave_83afe66731905f9c'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '99ca3ea04005b816', 'seedlingJsSave_cc6caccd26ea21ee'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];
