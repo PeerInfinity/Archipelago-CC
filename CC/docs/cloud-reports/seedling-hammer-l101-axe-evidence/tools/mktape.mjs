@@ -8,10 +8,10 @@ const { buildStagedTape } = await import(R + 'botDriverV1.js');
 const { replayTape } = await import(R + 'jsRuntimeSolver.js');
 const { parseTape, gameVisibleTape } = await import(R + 'tapeFormat.js');
 const { req, levelSource, make } = load();
-const wps = JSON.parse(process.argv[2]).map(([x, y]) => ({ x, y }));
+const wps = process.env.KEYS ? [] : JSON.parse(process.argv[2]).map(([x, y]) => ({ x, y }));
 const stall = Number(process.argv[3]); const name = process.argv[4];
 const at = Number(process.env.AT ?? 130);
-const w = SB.previewWalk(make(), wps, 1, stall ? { stall: { at, ticks: stall } } : {});
+const w = process.env.KEYS ? { samples: JSON.parse((await import('node:fs')).readFileSync(process.env.KEYS, 'utf8')).map((held) => ({ held })) } : SB.previewWalk(make(), wps, 1, stall ? { stall: { at, ticks: stall } } : {});
 const keys = [];
 const r0 = make();
 for (const sm of w.samples) { keys.push([...sm.held]); if (r0.advance(new Set(sm.held)).transition) break; }
@@ -22,7 +22,7 @@ const run = replayTape({ staging: req.staging, perTick, levelSource, capabilitie
 console.log('replay', run.ticksCompleted, 'level', run.level, 'at', run.state.x.toFixed(1), run.state.y.toFixed(1), 'hits', run.playerHits.length, JSON.stringify(run.playerHits.map((h) => `${h.t}:${h.id}`)), 'deaths', run.playerDeaths.length);
 const tape = buildStagedTape({ staging: req.staging, perTick, name });
 parseTape(JSON.stringify(tape)); gameVisibleTape(tape);
-const D = '/tmp/claude-0/s/782921383221/scratchpad/game/';
+const D = process.env.OUTDIR ?? '/tmp/claude-0/s/782921383221/scratchpad/game/';
 writeFileSync(`${D}${name}.tape.json`, JSON.stringify(tape, null, 1) + '\n');
 writeFileSync(`${D}${name}.keys.json`, JSON.stringify(keys));
 console.log('wrote', name, tape.tick_count);

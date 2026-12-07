@@ -33,6 +33,7 @@ if (answer.ok) {
     const hits = run.playerHits.slice(h0).map((h) => `t${h.t} ${h.source}:${h.id}`);
     play = ` ticks=${answer.plan.solution.length} hits=${hits.length} deaths=${run.playerDeaths.length - d0} level=${run.state?.level ?? run.level} at=(${run.state?.x?.toFixed?.(1)},${run.state?.y?.toFixed?.(1)}) ${JSON.stringify(hits)}`;
 }
+if (answer.ok && process.env.DUMP) (await import('node:fs')).writeFileSync(process.env.DUMP, JSON.stringify(answer.plan.solution.map((k) => [...k])));
 console.log(`REPLAY ${i}${budget ? ' budget=' + budget : ''} ok=${answer.ok} kind=${answer.kind ?? null} work=${answer.work} answer=${sha(text)} ms=${Date.now() - t0}${play}`);
 console.log(`  live ok=${req.result?.ok} kind=${req.result?.kind} work=${req.result?.work} answer=${req.result?.answer ?? '-'}`);
 console.log(`  passes=${JSON.stringify(answer.passes ?? null)?.slice(0, 400)}`);

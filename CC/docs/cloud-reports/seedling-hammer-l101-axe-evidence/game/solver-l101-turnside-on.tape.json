@@ -1,0 +1,153 @@
+{
+ "game": "seedling",
+ "name": "solver-l101-turnside-on",
+ "boot": {
+  "level": 101,
+  "x": 288,
+  "y": 240
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 1515193484,
+  "split": true,
+  "cosmetic": 0
+ },
+ "seam": {
+  "items": {
+   "hasSword": false,
+   "hasGhostSword": false,
+   "hasShield": false,
+   "hasFire": false,
+   "hasWand": false,
+   "hasFireWand": false,
+   "canSwim": false,
+   "hasSpear": false,
+   "hasDarkShield": false,
+   "hasDarkSuit": false,
+   "hasDarkSword": false,
+   "hasFeather": false,
+   "hasTorch": false
+  },
+  "beam": false,
+  "rock_set": false,
+  "hits_max": 3,
+  "time": 4880,
+  "primary": 0,
+  "secondary": 0,
+  "cutscene": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "menu_state": 0
+ },
+ "tick_count": 338,
+ "inputs": [
+  {
+   "key": "left",
+   "from": 0,
+   "to": 150
+  },
+  {
+   "key": "left",
+   "from": 154,
+   "to": 178
+  },
+  {
+   "key": "right",
+   "from": 178,
+   "to": 179
+  },
+  {
+   "key": "left",
+   "from": 179,
+   "to": 180
+  },
+  {
+   "key": "left",
+   "from": 184,
+   "to": 195
+  },
+  {
+   "key": "right",
+   "from": 195,
+   "to": 196
+  },
+  {
+   "key": "left",
+   "from": 196,
+   "to": 197
+  },
+  {
+   "key": "right",
+   "from": 197,
+   "to": 198
+  },
+  {
+   "key": "left",
+   "from": 198,
+   "to": 199
+  },
+  {
+   "key": "right",
+   "from": 201,
+   "to": 203
+  },
+  {
+   "key": "left",
+   "from": 205,
+   "to": 207
+  },
+  {
+   "key": "right",
+   "from": 209,
+   "to": 210
+  },
+  {
+   "key": "up",
+   "from": 184,
+   "to": 303
+  },
+  {
+   "key": "down",
+   "from": 303,
+   "to": 304
+  },
+  {
+   "key": "up",
+   "from": 304,
+   "to": 305
+  },
+  {
+   "key": "down",
+   "from": 305,
+   "to": 306
+  },
+  {
+   "key": "up",
+   "from": 306,
+   "to": 307
+  },
+  {
+   "key": "left",
+   "from": 311,
+   "to": 318
+  }
+ ],
+ "tape_version": 8
+}
