@@ -96,6 +96,8 @@ import { CHASERS, chaserStep } from '../../frontend/modules/seedlingDemo/chasers
 import { ENEMY_CLASSES, ENEMY_IFRAMES } from '../../frontend/modules/seedlingDemo/combat.js';
 import { IGNEOUS } from '../../frontend/modules/seedlingDemo/igneousLava.js';
 import { WAND_WINDOW } from '../../frontend/modules/seedlingDemo/wandVerb.js';
+import { LAVA_CHAIN, TIME_PER_FRAME } from '../../frontend/modules/seedlingDemo/lavaChain.js';
+import { ENTITY_BLOCKS } from '../../frontend/modules/seedlingDemo/entityBlocks.js';
 import { newDrill, stepDrill, stepDrillGraphic } from '../../frontend/modules/seedlingDemo/drill.js';
 import * as PP from '../../frontend/modules/seedlingDemo/playerPhysicsV1.js';
 import { KILL_LOCK_BODY_CLASSES, KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
@@ -308,8 +310,9 @@ export function pinchOfLane(lane, reachOf, { window = PINCH_WINDOW } = {}) {
 // ── D*: the no-weapon term (tile-k-dstar-loosen) ──────────────────────────────────────────────────────────────────────
 
 /** The naked walk's bounds (the witness's `exposure.mjs`): at most `perCell` ticks toward each lane cell centre, `maxTicks`
- * in all; a cell centre is reached within `tol` px on both axes. */
-export const NAKED_WALK = Object.freeze({ maxTicks: 900, perCell: 120, tol: 0.75 });
+ * in all; a cell centre is reached within `tol` px on both axes; the damage-on run stops `afterContact` ticks after its first
+ * chaser hit. */
+export const NAKED_WALK = Object.freeze({ maxTicks: 900, perCell: 120, tol: 0.75, afterContact: 240 });
 
 const condHolds = (c, flags) => (c.flag ? !!flags[c.flag] : c.any ? c.any.some((x) => condHolds(x, flags))
     : c.all ? c.all.every((x) => condHolds(x, flags)) : false);
@@ -394,8 +397,57 @@ export const dStarOf = (dirs) => (dirs.length === 0 ? 0 : Math.min(...dirs.map((
 export const DSTAR_LANE_FLAGS = Object.freeze((KILL_ARM_CONDITION.any ?? [KILL_ARM_CONDITION]).map((c) => c.flag));
 /** The Dark Suit: walked with when the row's rule asks for it (`And(Dark Suit, ARM)`). */
 export const DSTAR_SUIT_FLAG = 'hasDarkSuit';
-/** θ (MEASURE PLACEHOLDER: its derivation is pending). */
-export const DSTAR_THETA = Number(process.env.DSTAR_THETA ?? 24);
+
+/**
+ * The CONTACT GAP of a guard class: the largest centre-to-centre distance, along one axis, at which its box still touches the
+ * player's (FlashPunk `setHitbox(w, h, originX, originY)`: the box spans x−originX … x−originX+w). The player's box is
+ * `normalHitbox = new Rectangle(2, 2, 4, 5)` (`Player.as:295`, set at `:432`; `playerPhysicsV1.HITBOX`): x−2 … x+2,
+ * y−2 … y+3. The LavaRunner's is `setHitbox(12, 12, 6, 6)` (`LavaRunner.as:36`; `ENEMY_CLASSES.lavarunner.hitbox`): ±6.
+ * The four gaps: guard right of the player (4−2)+6 = 8, left 2+(12−6) = 8, below (5−2)+6 = 9, above 2+(12−6) = 8; the
+ * max-axis contact is 9 px. Refuses a class with no hitbox.
+ */
+export function contactGapOf(tag, { classes = ENEMY_CLASSES, player = PP.HITBOX } = {}) {
+    const g = classes[tag]?.hitbox;
+    if (!g) throw new Error(`rule K D*: ${tag} has no ENEMY_CLASSES hitbox; its contact gap is not derivable`);
+    return Math.max(
+        (player.width - player.originX) + g.ox,
+        player.originX + (g.w - g.ox),
+        (player.height - player.originY) + g.oy,
+        player.originY + (g.h - g.oy),
+    );
+}
+
+/**
+ * θ for a level's guards: the largest max-axis contact gap among them (`contactGapOf`) plus one tile (`T`, 16 px: a naked
+ * walk boots on a tile and steers through tile centres, so a real arrival may stand anywhere in a tile of the one walked).
+ * For LavaRunners: 9 + 16 = 25 px (⚖ Robert 2026-12-07 "A: clock-robust, 18 rows", threshold 25 px).
+ */
+export const dstarThetaFor = (tags) => T + Math.max(...tags.map((t) => contactGapOf(t)));
+
+/**
+ * The CLOCK the naked walk is swept over. A scheduled hazard fires on `Game.worldFrame` of the world clock, so where one is
+ * in the room the walk's outcome depends on the boot clock's phase. LavaChain: `if (!Game.worldFrame(Main.FPS, loops))`
+ * (`Puzzlements/LavaChain.as:53`, `loops = 2` at `:25`), `worldFrame` = `int((time % (timePerFrame * loops)) / …)`
+ * (`Game.as:1962-1965`, `timePerFrame = 45` at `:488`): period `TIME_PER_FRAME × LAVA_CHAIN.loops` (lavaChain.js).
+ * A scheduled class without a known period here is REFUSED by name.
+ */
+export const SCHEDULE_PERIOD = Object.freeze({ LavaChain: TIME_PER_FRAME * LAVA_CHAIN.loops });
+
+/** The clock phases to sweep for a level: `[base]` when its room holds no scheduled entity (`ENTITY_BLOCKS` rows whose blocks
+ * include `schedule`), else `base … base + period − 1` (the lcm of the present classes' periods). */
+export function dstarClocksFor(entities, base, { blocks = ENTITY_BLOCKS, periods = SCHEDULE_PERIOD } = {}) {
+    const sched = new Map(blocks.filter((r) => r.blocks.includes('schedule')).map((r) => [r.tag, r.as3]));
+    const present = [...new Set(entities.map((e) => e.type).filter((t) => sched.has(t)))].map((t) => sched.get(t));
+    if (present.length === 0) return [base];
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    let period = 1;
+    for (const as3 of present) {
+        const p = periods[as3];
+        if (!p) throw new Error(`rule K D*: scheduled class ${as3} has no SCHEDULE_PERIOD row; its clock phases are not derivable`);
+        period = (period * p) / gcd(period, p);
+    }
+    return Array.from({ length: period }, (_, k) => base + k);
+}
 
 // ── K's cut, with (b)─────────────────────────────────────────────────────────────────────────────────────────────────
 
