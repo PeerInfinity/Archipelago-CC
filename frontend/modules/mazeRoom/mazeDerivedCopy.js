@@ -30,7 +30,7 @@
  * capture fixed point (an unedited close of it changes nothing).
  */
 
-import { captureSerialize, namesOnlyExtraction } from './mazeLabCapture.js';
+import { captureSerialize, captureSerializeCore, namesOnlyExtraction } from './mazeLabCapture.js';
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 
@@ -162,4 +162,74 @@ export function derivedRoomCopyOf(original, { regionId, mapDocument = null }) {
     // ⛓ a capture fixed point: an unedited close of the copy changes nothing
     if (bytes(captureOf(payload, regionId).payload) !== bytes(payload)) return { ok: false, why: 'not-fixed' };
     return { ok: true, entry };
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ THE DERIVATION'S VIEW OF A VIEW-ONLY ROOM (⚖ js-35, 2026-12-07)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** ⛓ The capture's triple as it was BEFORE F2: (1)/(2) only, no level-world fields. */
+const PRE_F2_CAPTURE_DEPS = Object.freeze({ serialize: captureSerializeCore, extract: namesOnlyExtraction, substrate: 'maze' });
+const preF2Cache = new WeakMap();
+
+/**
+ * ⛓ A view-only room's payload as the capture wrote it BEFORE F2: the same room re-captured through
+ * `captureSerializeCore`. F2's capture keeps a view-only room's features so the lab can DRAW them; the derivation must
+ * not see them, because F2 is a view + copy slice and what the lab derives, reports and exports may not move (a
+ * derived room's export stays refused by F1's sentence; its REPORT atlas, rule targets and exit-rule check stay
+ * pre-F2).
+ * ⛔ ONLY A PAYLOAD THE F2 CAPTURE WROTE is viewed: one that IS its own F2 capture (a fixed point). Any other payload —
+ * a Seedling sidecar's raw payload in a pasted library, which the derivation refused by name before F2 for its
+ * shared_world (`mazeExportRefusal.test.js`'s level_62 row) — is returned AS IS, so it derives exactly as before.
+ * Cached per payload object (a new payload is a new key).
+ * @param {object} payload a view-only room's payload
+ * @param {string} [entryId]
+ * @returns {object} the pre-F2 payload (the same object when the payload is not an F2 capture)
+ */
+export function preF2PayloadOf(payload, entryId = 'room') {
+    if (payload === null || typeof payload !== 'object') return payload;
+    // ⛓ the cache is keyed on the object AND checked on its bytes (⚖ js-35 (2)): a payload mutated in place after a
+    //   derivation is a miss, never served stale. One stringify per hit, against a re-capture per miss.
+    const key = bytes(payload);
+    const hit = preF2Cache.get(payload);
+    if (hit && hit.key === key) return hit.out;
+    const remember = (out) => {
+        preF2Cache.set(payload, { key, out });
+        // ⛓ idempotent: a second pass (rulesJsonOf → deriveExportAtlasOf) costs nothing
+        if (out !== payload) preF2Cache.set(out, { key: bytes(out), out });
+        return out;
+    };
+    const recapture = (deps) => captureTileGridLibraryEntry(
+        { region_id: entryId, playable_payload: deserializeMazeWorldWithKinds(JSON.parse(bytes(payload))) },
+        { entry_id: entryId }, deps).payload;
+    let isF2Capture = false;
+    try {
+        isF2Capture = bytes(recapture(COPY_CAPTURE_DEPS)) === key;
+    } catch {
+        isF2Capture = false; // a payload the capture refuses was not written by it: the derivation judges it as before
+    }
+    return remember(isF2Capture ? recapture(PRE_F2_CAPTURE_DEPS) : payload);
+}
+
+/**
+ * ⛓⛓ **THE RECORD THE DERIVATION READS** — `record` with every VIEW-ONLY maze room's payload replaced by its pre-F2
+ * capture (`preF2PayloadOf`); every other room (an editable copy included: it is maze-native) is the same object.
+ * `mazeAtlasDerivation`'s three entry points (`deriveAtlasOf`, `deriveExportAtlasOf`, `rulesJsonOf`) read through it,
+ * so every consumer — the set REPORT, rule targets, the exit-rule check, a world's parts, the export — sees one view.
+ * A record with no view-only room is returned AS IS (the same object).
+ * @param {object} record a maze set record ({library, overlay})
+ * @returns {object}
+ */
+export function derivationViewOf(record) {
+    const entries = record?.library?.entries;
+    if (!Array.isArray(entries)) return record;
+    const viewOnly = (e) => e?.substrate === 'maze' && viewOnlyKindOf(e) !== null;
+    if (!entries.some(viewOnly)) return record;
+    return {
+        ...record,
+        library: {
+            ...record.library,
+            entries: entries.map((e) => (viewOnly(e) ? { ...e, payload: preF2PayloadOf(e.payload, e.entry_id) } : e)),
+        },
+    };
 }

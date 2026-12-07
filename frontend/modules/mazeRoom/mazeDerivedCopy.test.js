@@ -5,7 +5,9 @@
  * REAL loader (`parseRegionLibrary` with the registry's capability check) and the real set adapter.
  * (⚖ Robert R5; ⚖ design-13 D13-1..6 and Q2; ⚖ js-35 Q1/Q4 and items 1–9, 2026-12-07.)
  */
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -14,11 +16,13 @@ import { createEditSession } from '../procgenCore/editCore.js';
 import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import {
-    ATLAS_PROVENANCE_FIELDS, COPY_MARKER, copyLosses, derivedRoomCopyOf, isEditableCopy, pullsSetEqual, viewOnlyKindOf,
+    ATLAS_PROVENANCE_FIELDS, COPY_CAPTURE_DEPS, COPY_MARKER, copyLosses, derivationViewOf, derivedRoomCopyOf,
+    isEditableCopy, preF2PayloadOf, pullsSetEqual, viewOnlyKindOf,
 } from './mazeDerivedCopy.js';
+import { deriveAtlasOf, deriveExportAtlasOf } from './mazeAtlasDerivation.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
-import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
-import { interiorExitCount } from './mazeLibraryEntry.js';
+import { LAB_CAPTURE_DEPS, captureSerialize, captureSerializeCore, namesOnlyExtraction } from './mazeLabCapture.js';
+import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import {
     closeRoomSession, createMazeSetAdapter, createSetSession, emptyMazeOverlay, viewOnlyRefusal,
@@ -197,5 +201,113 @@ describe('⛓⛓ F2 — every committed derived room: view-only, and an editable
         const r = byRegion('level_4');
         const { entry } = derivedRoomCopyOf(r.payload, { regionId: r.region });
         expect(interiorExportRefusal([entry])).toMatch(/cannot be exported: it carries interior exits/);
+    });
+});
+
+/**
+ * ⛓⛓ THE DERIVATION SEES A VIEW-ONLY ROOM AS THE PRE-F2 CAPTURE WROTE IT (⚖ js-35, 2026-12-07). F2's capture keeps a
+ * derived room's features for the DRAW; `mazeAtlasDerivation`'s entry points read `derivationViewOf(record)`, so the set
+ * REPORT's atlas, the rule targets, the exit-rule check, a world's parts and the export do not move (the base-vs-tip
+ * sweeps in the as-built). MUTANT: `derivationViewOf = (r) => r` → the subject row below reds (level_62's export atlas
+ * is REFUSED for its shared_world), and so does every byte-equal row.
+ */
+describe('⛔ F2 — the derivation\'s input for a VIEW-ONLY room is the pre-F2 capture, byte-equal', () => {
+    const PRE_F2 = Object.freeze({ serialize: captureSerializeCore, extract: namesOnlyExtraction, substrate: 'maze' });
+    const captureWith = (deps, { region, payload }) => captureTileGridLibraryEntry(
+        { region_id: region, playable_payload: deserializeMazeWorldWithKinds(JSON.parse(bytes(payload))) },
+        { entry_id: region }, deps);
+    const recordOf = (entries) => createSetSession(createMazeSetAdapter(), {
+        library: { schema_version: 1, library_id: 'f2-view', entries }, overlay: emptyMazeOverlay() }).record();
+
+    it('all 126: the view of the F2 capture = the pre-F2 capture of the ORIGINAL (names-only triple)', () => {
+        const moved = [];
+        for (const r of DERIVED) {
+            const f2 = captureWith(COPY_CAPTURE_DEPS, r);
+            const view = derivationViewOf(recordOf([f2])).library.entries[0].payload;
+            if (bytes(view) !== bytes(captureWith(PRE_F2, r).payload)) moved.push(r.region);
+        }
+        expect(moved).toEqual([]);
+    });
+
+    it('a sample through the REAL opener (block-world search): the view = the pre-F2 lab capture', () => {
+        for (const region of ['level_4', 'level_62', 'level_90', 'level_53__r2c2']) {
+            const r = byRegion(region);
+            const f2 = labCaptureOf(r);
+            const pre = mazeRegionRoundTrip.open({ regionId: region, payload: r.payload },
+                { captureDeps: { ...LAB_CAPTURE_DEPS, serialize: captureSerializeCore } }).session.record.entries[0];
+            expect(bytes(derivationViewOf(recordOf([f2])).library.entries[0].payload), region).toBe(bytes(pre.payload));
+        }
+    });
+
+    it('the subject: level_62\'s F2 capture carries shared_world; its export atlas derives as before (not refused)', () => {
+        const f2 = labCaptureOf(byRegion('level_62'));
+        expect(Object.hasOwn(f2.payload, 'shared_world')).toBe(true);
+        const record = recordOf([f2]);
+        expect(deriveExportAtlasOf(record).derivation.refused).toBe(null);
+        expect(bytes(deriveAtlasOf(record).atlas)).toBe(bytes(deriveAtlasOf(recordOf([{ ...f2,
+            payload: preF2PayloadOf(f2.payload, f2.entry_id) }])).atlas));
+    });
+
+    it('only VIEW-ONLY rooms are viewed: an editable copy and a record without one pass through AS IS', () => {
+        const { entry: copy } = derivedRoomCopyOf(byRegion('level_4').payload, { regionId: 'level_4' });
+        const withCopy = recordOf([copy]);
+        expect(derivationViewOf(withCopy)).toBe(withCopy);
+        const forged = { ...captureWith(COPY_CAPTURE_DEPS, byRegion('level_4')), [COPY_MARKER]: { level: 4 } };
+        expect(derivationViewOf(recordOf([forged])).library.entries[0].payload).not.toBe(forged.payload);
+    });
+
+    it('⛔ the cache is never served stale: a payload mutated in place after a derivation is viewed afresh (⚖ js-35 (2))', () => {
+        const f2 = captureWith(COPY_CAPTURE_DEPS, byRegion('level_4'));
+        const payload = JSON.parse(bytes(f2.payload));
+        const first = preF2PayloadOf(payload, 'level_4');
+        expect(first).not.toBe(payload); // viewed: an F2 capture
+        payload.mutated_after_derivation = true; // ⛔ no longer an F2 capture
+        expect(preF2PayloadOf(payload, 'level_4')).toBe(payload);
+    });
+
+    /** ⛔ MUTANT: drop the fixed-point test in `preF2PayloadOf` → a raw sidecar payload is re-captured, its shared_world
+     *  stripped, and level_62 COMPILES through the raw derivation (`mazeExportRefusal.test.js`'s row reds too). */
+    it('all 126: a RAW sidecar payload (not an F2 capture) is derived AS IS — the same object', () => {
+        const viewed = DERIVED.filter((r) => preF2PayloadOf(r.payload, r.region) !== r.payload).map((r) => r.region);
+        expect(viewed).toEqual([]);
+    });
+});
+
+/**
+ * ⛔ THE WIDENED CAPTURE REACHES NO NON-DERIVED ROOM (⚖ lab-16, 2026-12-07, the condition on § 1.2's OK): every committed
+ * maze room WITHOUT a `level` — 1,066 — captures into a hub-shaped one-entry library whose STAMPED `library_id` is what it
+ * was before F2. The digest was MEASURED AT BASE 7c5790c0f2 (the same recipe, run on a `git archive` of base: 1,066
+ * rooms, 0 refused). MUTANT: `levelWorldFields` writing a field on a non-derived room (`level: null`) → this row reds. (Ungating it alone moves 0 bytes on the corpus: no non-derived room has entities, a shared world or an atlas — measured.)
+ */
+describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are unchanged (measured at base)', () => {
+    it('digest of every non-derived room\'s stamped library_id = base\'s', () => {
+        const P = fileURLToPath(new URL('../../presets/', import.meta.url));
+        const deps = { serialize: captureSerialize, extract: namesOnlyExtraction, substrate: 'maze' };
+        const lines = [];
+        for (const game of readdirSync(P).sort()) {
+            if (!statSync(join(P, game)).isDirectory()) continue;
+            for (const seed of readdirSync(join(P, game)).sort()) {
+                const f = join(P, game, seed, `${seed}_rules.json`);
+                if (!existsSync(f)) continue;
+                const rules = JSON.parse(readFileSync(f, 'utf8'));
+                for (const [pl, sc] of Object.entries(rules.preset_sidecars ?? {})) {
+                    for (const [region, sd] of Object.entries(sc ?? {})) {
+                        if (sd?.substrate !== 'maze' || sd.playable_payload === undefined
+                            || Number.isInteger(sd.playable_payload?.level)) continue;
+                        const entry = captureTileGridLibraryEntry({ region_id: region,
+                            playable_payload: deserializeMazeWorldWithKinds(JSON.parse(bytes(sd.playable_payload))) },
+                        { entry_id: region, name: region }, deps);
+                        const id = stampLibraryIdentity({ schema_version: 1, library_id: `hub-${region}`,
+                            name: `${region} (from the APWorld editor)`,
+                            description: 'One region, opened from a rules.json document by the APWorld editor. '
+                                + 'Saving returns the room to the document it came from.',
+                            entries: [entry] }, `hub-${region}`).library_id;
+                        lines.push(`${game}/${seed} p${pl} ${region} ${id}`);
+                    }
+                }
+            }
+        }
+        expect(lines.length).toBe(1066);
+        expect(createHash('md5').update(lines.join('\n')).digest('hex')).toBe('7cbccceb421e528dbdd14997aaa3ee24');
     });
 });
