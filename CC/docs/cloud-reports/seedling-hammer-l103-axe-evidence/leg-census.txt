@@ -1,0 +1,17 @@
+legs 896; legs in a level with a spinning axe: 87
+  REACH+after: 5 — the corridor enters an axe reach AND the room holds a non-axe hazard or live body (upper bound of the switch)
+  reach-only: 2 — enters a reach, nothing else in the room (the switch cannot keep a partial)
+  clear: 42 — never enters a reach
+  loc: 22 — location goal
+  noplan: 16 — the static plan fails
+
+REACH+after
+  level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_224_304  — axe@256,144; after: lavarunner@64,224, lavarunner@64,192, lavarunner@72,208, lavarunner@48,200, lavarunner@80,224
+  level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_96_0  — axe@256,144; after: lavarunner@64,224, lavarunner@64,192, lavarunner@72,208, lavarunner@48,200, lavarunner@80,224
+  level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96  — axe@80,224; after: flyer@288,96, flyer@120,240, flyer@224,192, breakablerockghost@224,96
+  level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64  — axe@112,144; after: beamtower@208,248, beamtower@144,200, flyer@192,144
+  level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144  — axe@112,144; after: beamtower@208,248, beamtower@144,200, flyer@192,144
+
+reach-only
+  level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_112_0  — axe@64,144; after: -
+  level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_0_160  — axe@64,144; after: -

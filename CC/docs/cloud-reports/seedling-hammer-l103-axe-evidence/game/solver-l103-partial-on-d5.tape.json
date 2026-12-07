@@ -1,0 +1,158 @@
+{
+ "game": "seedling",
+ "name": "solver-l103-partial-on-d5",
+ "boot": {
+  "level": 103,
+  "x": 16,
+  "y": 64
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 41952357,
+  "split": true,
+  "cosmetic": 0
+ },
+ "seam": {
+  "items": {
+   "hasSword": false,
+   "hasGhostSword": false,
+   "hasShield": false,
+   "hasFire": false,
+   "hasWand": false,
+   "hasFireWand": false,
+   "canSwim": false,
+   "hasSpear": false,
+   "hasDarkShield": false,
+   "hasDarkSuit": false,
+   "hasDarkSword": false,
+   "hasFeather": false,
+   "hasTorch": false
+  },
+  "beam": false,
+  "rock_set": false,
+  "hits_max": 3,
+  "time": 4899,
+  "primary": 0,
+  "secondary": 0,
+  "cutscene": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "menu_state": 0
+ },
+ "tick_count": 640,
+ "inputs": [
+  {
+   "key": "right",
+   "from": 0,
+   "to": 94
+  },
+  {
+   "key": "left",
+   "from": 94,
+   "to": 95
+  },
+  {
+   "key": "right",
+   "from": 95,
+   "to": 96
+  },
+  {
+   "key": "left",
+   "from": 98,
+   "to": 99
+  },
+  {
+   "key": "down",
+   "from": 101,
+   "to": 137
+  },
+  {
+   "key": "down",
+   "from": 149,
+   "to": 167
+  },
+  {
+   "key": "up",
+   "from": 169,
+   "to": 171
+  },
+  {
+   "key": "left",
+   "from": 175,
+   "to": 202
+  },
+  {
+   "key": "right",
+   "from": 202,
+   "to": 203
+  },
+  {
+   "key": "down",
+   "from": 205,
+   "to": 288
+  },
+  {
+   "key": "down",
+   "from": 333,
+   "to": 344
+  },
+  {
+   "key": "up",
+   "from": 346,
+   "to": 348
+  },
+  {
+   "key": "right",
+   "from": 352,
+   "to": 430
+  },
+  {
+   "key": "left",
+   "from": 430,
+   "to": 431
+  },
+  {
+   "key": "right",
+   "from": 431,
+   "to": 434
+  },
+  {
+   "key": "left",
+   "from": 436,
+   "to": 438
+  },
+  {
+   "key": "up",
+   "from": 442,
+   "to": 524
+  },
+  {
+   "key": "down",
+   "from": 525,
+   "to": 527
+  },
+  {
+   "key": "right",
+   "from": 531,
+   "to": 620
+  }
+ ],
+ "tape_version": 8
+}

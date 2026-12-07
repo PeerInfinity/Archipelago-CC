@@ -1,0 +1,36 @@
+level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_112_0
+  OFF: done, 448 t roomHitsMax=0 seam=4883 
+  ON : done, 448 t roomHitsMax=0 seam=4881 
+  ON solverEnv has PARTIAL_STALL: true
+level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_0_160
+  OFF: done, 330 t roomHitsMax=0 seam=5381 
+  ON : done, 330 t roomHitsMax=0 seam=5378 
+  ON solverEnv has PARTIAL_STALL: true
+level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_224_304
+  OFF: done, 415 t roomHitsMax=0 seam=5758 
+  ON : done, 415 t roomHitsMax=0 seam=5755 
+  ON solverEnv has PARTIAL_STALL: true
+level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_96_0
+  OFF: done, 414 t roomHitsMax=0 seam=6220 
+  ON : done, 414 t roomHitsMax=0 seam=6218 
+  ON solverEnv has PARTIAL_STALL: true
+level_75__r0c4 <- in_L74_16_144 -> exit:out_teleporter_64_0
+  OFF: done, 7 t roomHitsMax=0 seam=6683 
+  ON : done, 7 t roomHitsMax=0 seam=6684 
+  ON solverEnv has PARTIAL_STALL: true
+level_75__r13c3 <- in_L71_96_0 -> exit:out_teleporter_64_224
+  OFF: done, 6 t roomHitsMax=0 seam=6737 
+  ON : done, 6 t roomHitsMax=0 seam=6739 
+  ON solverEnv has PARTIAL_STALL: true
+level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96
+  OFF: failed roomHitsMax=0 seam=6788 dodge 286 previews | the solver declined level_101__r4c2 -> level_102__r5c3 in level 101 (refusal): solverBot(wasm-exit-101) reach-exit (48,96)->L102: the combat ladder is EXHAUSTED. The corr
+  ON : failed roomHitsMax=0 seam=6793 dodge 286 previews | the solver declined level_101__r4c2 -> level_102__r5c3 in level 101 (refusal): solverBot(wasm-exit-101) reach-exit (48,96)->L102: the combat ladder is EXHAUSTED. The corr
+  ON solverEnv has PARTIAL_STALL: true
+level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64
+  OFF: failed roomHitsMax=0 seam=6838 | the solver ran out of 640, then 2560 work units on its held retry on exit in level 103: solverBot(wasm-exit-103) reach-exit (0,64)->L104: the combat ladder is EXHAUSTED. 
+  ON : failed roomHitsMax=0 seam=6841 | the solver ran out of 640, then 2560 work units on its held retry on exit in level 103: solverBot(wasm-exit-103) reach-exit (0,64)->L104: the combat ladder is EXHAUSTED. 
+  ON solverEnv has PARTIAL_STALL: true
+level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144
+  OFF: failed roomHitsMax=0 seam=6886 dodge 1027 previews | the solver declined level_103 -> level_102__r5c3 in level 103 (refusal): solverBot(wasm-exit-103) reach-exit (304,144)->L102: the combat ladder is EXHAUSTED. The corridor
+  ON : failed roomHitsMax=0 seam=6890 dodge 261 previews | the solver ran out of 640, then 2560 work units on its held retry on exit in level 103: solverBot(wasm-exit-103) reach-exit (304,144)->L102: the combat ladder is EXHAUSTE
+  ON solverEnv has PARTIAL_STALL: true
