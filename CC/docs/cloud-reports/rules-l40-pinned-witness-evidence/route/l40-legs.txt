@@ -1,0 +1,13 @@
+LEG 6.3  Level 040 - Chest  (+Seal)                              arm={'Progressive Sword': 1, 'Ghost Spear': 0, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r26c13
+LEG 6.4  Level 040 - Totem Part 160,640  (+Totem Shard)          arm={'Progressive Sword': 1, 'Ghost Spear': 0, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r26c13
+LEG 6.5  Level 046 - Chest  (+Seal)                              arm={'Progressive Sword': 1, 'Ghost Spear': 0, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r26c13
+LEG 7.1<flag:L40:12  L40 flag 12: wandlock@480,560 cleared  (+L4 arm={'Progressive Sword': 1, 'Ghost Spear': 0, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r26c13 > level_40__r48c54
+LEG 7.1  Level 040 - Boss Key 2  (+Purple Key)                   arm={'Progressive Sword': 1, 'Ghost Spear': 0, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r48c54 > level_40__r26c13 > level_40__r32c36
+LEG 7.2  Level 057 - Tentacled Beast  (+Seal)                    arm={'Progressive Sword': 1, 'Ghost Spear': 0, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r32c36
+LEG 8.1  Level 041 - Totem Part 240,144  (+Totem Shard)          arm={'Progressive Sword': 1, 'Ghost Spear': 1, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r26c13 > level_40__r23c29 > level_40__r0c53
+LEG 8.2  Level 042 - Totem Part 184,152  (+Totem Shard)          arm={'Progressive Sword': 1, 'Ghost Spear': 1, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r0c53
+LEG 9.1<flag:L40:7  L40 flag 7: wandlock@208,128 cleared  (+L40  arm={'Progressive Sword': 1, 'Ghost Spear': 1, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r26c13 > level_40__r23c29 > level_40__r0c53
+LEG 9.1  Level 040 - Totem Part 64,144  (+Totem Shard)           arm={'Progressive Sword': 1, 'Ghost Spear': 1, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r0c53 > level_40__r4c4
+LEG 9.2  Level 069 - Lights  (+Seal)                             arm={'Progressive Sword': 1, 'Ghost Spear': 1, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r4c4
+LEG 10.1  Level 043 - Wand  (+Wand)                              arm={'Progressive Sword': 1, 'Ghost Spear': 1, 'Wand': 0, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r26c13
+LEG 11.2  Level 043 - Totem of Lacste  (+Seal)                   arm={'Progressive Sword': 1, 'Ghost Spear': 1, 'Wand': 1, 'Progressive Shield': 1} armed=YES fire=True L40: level_40__r26c13

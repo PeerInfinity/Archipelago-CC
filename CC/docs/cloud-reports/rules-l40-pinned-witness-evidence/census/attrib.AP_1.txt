@@ -1,0 +1,63 @@
+== only puncher@128,624 (relaxed 6 other-body edges): 20 pairs moved (TIGHTEN 20, LOOSEN 0)
+  TIGHTEN level_39__r0c9 LOC Level 040 - Totem Part 160,640  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_43__r13c7 LOC Level 040 - Totem Part 160,640  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r26c13 →level_39__r0c9  64 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r26c13 LOC Level 040 - Totem Part 160,640  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r26c13 LOC Level 040 - Chest  64 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r23c29 →level_39__r0c9  64 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r23c29 LOC Level 040 - Totem Part 160,640  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r23c29 LOC Level 040 - Chest  64 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_42 →level_39__r0c9  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_42 LOC Level 040 - Totem Part 160,640  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_42 LOC Level 040 - Chest  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_41__r4c3 →level_39__r0c9  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_41__r4c3 LOC Level 040 - Totem Part 160,640  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_41__r4c3 LOC Level 040 - Chest  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r0c53 →level_39__r0c9  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r0c53 LOC Level 040 - Totem Part 160,640  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r0c53 LOC Level 040 - Chest  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r4c4 →level_39__r0c9  12 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1
+  TIGHTEN level_40__r4c4 LOC Level 040 - Totem Part 160,640  24 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1
+  TIGHTEN level_40__r4c4 LOC Level 040 - Chest  12 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1
+== only bob@192,480 (relaxed 6 other-body edges): 0 pairs moved (TIGHTEN 0, LOOSEN 0)
+== only bob@736,752 (relaxed 6 other-body edges): 8 pairs moved (TIGHTEN 8, LOOSEN 0)
+  TIGHTEN level_39__r0c9 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_43__r13c7 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r26c13 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r23c29 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_42 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_41__r4c3 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r0c53 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r4c4 LOC Level 040 - Chest  24 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1
+== only bob@736,800 (relaxed 6 other-body edges): 8 pairs moved (TIGHTEN 8, LOOSEN 0)
+  TIGHTEN level_39__r0c9 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_43__r13c7 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r26c13 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r23c29 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_42 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_41__r4c3 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r0c53 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r4c4 LOC Level 040 - Chest  24 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1
+== only ALL (relaxed 0 other-body edges): 22 pairs moved (TIGHTEN 22, LOOSEN 0)
+  TIGHTEN level_39__r0c9 LOC Level 040 - Totem Part 160,640  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_39__r0c9 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_43__r13c7 LOC Level 040 - Totem Part 160,640  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_43__r13c7 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r26c13 →level_39__r0c9  64 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r26c13 LOC Level 040 - Totem Part 160,640  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r26c13 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r23c29 →level_39__r0c9  64 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r23c29 LOC Level 040 - Totem Part 160,640  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_40__r23c29 LOC Level 040 - Chest  128 states; e.g. ∅ ; Progressive Shield×1
+  TIGHTEN level_42 →level_39__r0c9  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_42 LOC Level 040 - Totem Part 160,640  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_42 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_41__r4c3 →level_39__r0c9  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_41__r4c3 LOC Level 040 - Totem Part 160,640  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_41__r4c3 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r0c53 →level_39__r0c9  16 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r0c53 LOC Level 040 - Totem Part 160,640  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r0c53 LOC Level 040 - Chest  32 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1
+  TIGHTEN level_40__r4c4 →level_39__r0c9  12 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1
+  TIGHTEN level_40__r4c4 LOC Level 040 - Totem Part 160,640  24 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1
+  TIGHTEN level_40__r4c4 LOC Level 040 - Chest  24 states; e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1

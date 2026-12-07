@@ -1,0 +1,90 @@
+== level 16: items [L16 flag 0: rope@32,16 cleared, Progressive Sword, Ghost Spear, Fire]; regions only-old [] only-new []
+level 16: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 17: items [L16 flag 0: rope@32,16 cleared]; regions only-old [] only-new []
+level 17: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 19: items [L19 flag 1: bosslock@48,32 cleared, Red Key, Progressive Sword]; regions only-old [] only-new []
+level 19: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 20: items [Progressive Shield, L20 flag 4: lock@32,80 cleared, L20 flag 0: shieldlocknorm@176,16 cleared]; regions only-old [] only-new []
+level 20: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 39: items [L39 flag 8: wandlock@144,592 cleared, Progressive Sword, Ghost Spear, Fire]; regions only-old [level_40__r26c13] only-new [level_40__r35c20]
+TIGHTEN  level_39__r0c9 →level_40__r26c13   lost in 16 state(s), e.g. ∅ ; Fire ; Ghost Spear
+LOOSEN   level_39__r0c9 →level_40__r35c20   gained in 16 state(s), e.g. ∅ ; Fire ; Ghost Spear
+TIGHTEN  level_39__r25c9 →level_40__r26c13   lost in 8 state(s), e.g. Fire ; Ghost Spear+Fire ; Progressive Sword+Fire
+LOOSEN   level_39__r25c9 →level_40__r35c20   gained in 8 state(s), e.g. Fire ; Ghost Spear+Fire ; Progressive Sword+Fire
+TIGHTEN  level_39__r2c11 →level_40__r26c13   lost in 8 state(s), e.g. Fire ; Ghost Spear+Fire ; Progressive Sword+Fire
+LOOSEN   level_39__r2c11 →level_40__r35c20   gained in 8 state(s), e.g. Fire ; Ghost Spear+Fire ; Progressive Sword+Fire
+TIGHTEN  level_38__r0c9 →level_40__r26c13   lost in 4 state(s), e.g. L39 flag 8: wandlock@144,592 cleared+Fire ; L39 flag 8: wandlock@144,592 cleared+Ghost Spear+Fire ; L39 flag 8: wandlock@144,592 cleared+Progressive Sword+Fire
+LOOSEN   level_38__r0c9 →level_40__r35c20   gained in 4 state(s), e.g. L39 flag 8: wandlock@144,592 cleared+Fire ; L39 flag 8: wandlock@144,592 cleared+Ghost Spear+Fire ; L39 flag 8: wandlock@144,592 cleared+Progressive Sword+Fire
+level 39: 8 closure pair(s) moved (TIGHTEN 4, LOOSEN 4, MIXED 0)
+== level 40: items [L40 flag 8: bosslock@480,352 cleared, Purple Key, L40 flag 1: wandlock@176,80 cleared, L40 flag 7: wandlock@208,128 cleared, L40 flag 12: wandlock@480,560 cleared, Fire, Progressive Sword, Ghost Spear, Wand, Progressive Shield]; regions only-old [] only-new [level_40__r35c20 level_40__r30c10 level_40__r31c8 level_40__r39c9 level_40__r48c46 level_40__r51c46]
+TIGHTEN  level_39__r0c9 LOC Level 040 - Totem Part 160,640   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_39__r0c9 LOC Level 040 - Chest   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_43__r13c7 LOC Level 040 - Totem Part 160,640   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_43__r13c7 LOC Level 040 - Chest   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r26c13 →level_39__r0c9   lost in 64 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r26c13 LOC Level 040 - Totem Part 160,640   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r26c13 LOC Level 040 - Chest   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r23c29 →level_39__r0c9   lost in 64 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r23c29 LOC Level 040 - Totem Part 160,640   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_40__r23c29 LOC Level 040 - Chest   lost in 128 state(s), e.g. ∅ ; Progressive Shield×1 ; Fire
+TIGHTEN  level_42 →level_39__r0c9   lost in 16 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_42 LOC Level 040 - Totem Part 160,640   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_42 LOC Level 040 - Chest   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_41__r4c3 →level_39__r0c9   lost in 16 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_41__r4c3 LOC Level 040 - Totem Part 160,640   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_41__r4c3 LOC Level 040 - Chest   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_40__r0c53 →level_39__r0c9   lost in 16 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_40__r0c53 LOC Level 040 - Totem Part 160,640   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_40__r0c53 LOC Level 040 - Chest   lost in 32 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+Fire
+TIGHTEN  level_40__r4c4 →level_39__r0c9   lost in 12 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Fire
+TIGHTEN  level_40__r4c4 LOC Level 040 - Totem Part 160,640   lost in 24 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Fire
+TIGHTEN  level_40__r4c4 LOC Level 040 - Chest   lost in 24 state(s), e.g. L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Progressive Shield×1 ; L40 flag 8: bosslock@480,352 cleared+Purple Key+L40 flag 7: wandlock@208,128 cleared+Fire
+level 40: 22 closure pair(s) moved (TIGHTEN 22, LOOSEN 0, MIXED 0)
+== level 41: items [Progressive Sword, Ghost Spear, Fire]; regions only-old [] only-new []
+level 41: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 42: items []; regions only-old [] only-new []
+level 42: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 43: items [Wand, Fire Wand Fusion, Fire, Totem Shard, Progressive Sword, Ghost Spear]; regions only-old [] only-new [level_40__r35c20]
+LOOSEN   level_40__r26c13 →level_40__r35c20   gained in 192 state(s), e.g. ∅ ; Ghost Spear ; Progressive Sword
+TIGHTEN  level_43__r13c7 →level_40__r26c13   lost in 192 state(s), e.g. ∅ ; Ghost Spear ; Progressive Sword
+LOOSEN   level_43__r13c7 →level_40__r35c20   gained in 192 state(s), e.g. ∅ ; Ghost Spear ; Progressive Sword
+TIGHTEN  level_43__r3c8 →level_40__r26c13   lost in 16 state(s), e.g. Wand+Totem Shard×5 ; Wand+Totem Shard×5+Ghost Spear ; Wand+Totem Shard×5+Progressive Sword
+LOOSEN   level_43__r3c8 →level_40__r35c20   gained in 16 state(s), e.g. Wand+Totem Shard×5 ; Wand+Totem Shard×5+Ghost Spear ; Wand+Totem Shard×5+Progressive Sword
+TIGHTEN  level_43__r8c7 →level_40__r26c13   lost in 16 state(s), e.g. Wand+Totem Shard×5 ; Wand+Totem Shard×5+Ghost Spear ; Wand+Totem Shard×5+Progressive Sword
+LOOSEN   level_43__r8c7 →level_40__r35c20   gained in 16 state(s), e.g. Wand+Totem Shard×5 ; Wand+Totem Shard×5+Ghost Spear ; Wand+Totem Shard×5+Progressive Sword
+level 43: 7 closure pair(s) moved (TIGHTEN 3, LOOSEN 4, MIXED 0)
+== level 54: items [Progressive Swim, Progressive Sword, Ghost Spear, Wand, Progressive Shield]; regions only-old [] only-new [level_54__r20c6]
+level 54: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 74: items [Progressive Sword, Ghost Spear, Wand, Progressive Shield, Dark Suit]; regions only-old [] only-new [level_74__r7c2]
+TIGHTEN  level_73__r0c4 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r8c18 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r1c7 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r2c11 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+TIGHTEN  level_74__r2c2 →level_75__r0c4   lost in 22 state(s), e.g. Progressive Shield×2 ; Wand ; Wand+Progressive Shield×1
+level 74: 5 closure pair(s) moved (TIGHTEN 5, LOOSEN 0, MIXED 0)
+== level 93: items [Progressive Swim, Dark Suit, Ghost Spear]; regions only-old [level_98] only-new [level_98__r3c3]
+TIGHTEN  level_93__r5c7 →level_98   lost in 12 state(s), e.g. ∅ ; Ghost Spear ; Dark Suit
+LOOSEN   level_93__r5c7 →level_98__r3c3   gained in 12 state(s), e.g. ∅ ; Ghost Spear ; Dark Suit
+TIGHTEN  level_93__r10c7 →level_98   lost in 4 state(s), e.g. Progressive Swim×2 ; Progressive Swim×2+Ghost Spear ; Progressive Swim×2+Dark Suit
+LOOSEN   level_93__r10c7 →level_98__r3c3   gained in 4 state(s), e.g. Progressive Swim×2 ; Progressive Swim×2+Ghost Spear ; Progressive Swim×2+Dark Suit
+TIGHTEN  level_87__r0c23 →level_98   lost in 1 state(s), e.g. Progressive Swim×2+Dark Suit+Ghost Spear
+LOOSEN   level_87__r0c23 →level_98__r3c3   gained in 1 state(s), e.g. Progressive Swim×2+Dark Suit+Ghost Spear
+TIGHTEN  level_93__r14c7 →level_98   lost in 1 state(s), e.g. Progressive Swim×2+Dark Suit+Ghost Spear
+LOOSEN   level_93__r14c7 →level_98__r3c3   gained in 1 state(s), e.g. Progressive Swim×2+Dark Suit+Ghost Spear
+level 93: 8 closure pair(s) moved (TIGHTEN 4, LOOSEN 4, MIXED 0)
+== level 98: items [Progressive Shield, Ghost Spear, Progressive Sword, Wand, Progressive Swim]; regions only-old [level_98] only-new [level_98__r3c3 level_98__r2c4]
+level 98: 0 closure pair(s) moved (TIGHTEN 0, LOOSEN 0, MIXED 0)
+== level 99: items [Progressive Shield, Ghost Spear, Progressive Sword, Wand, L99 flag 0: lock@80,96 cleared, Dark Suit]; regions only-old [level_98] only-new [level_98__r3c3]
+TIGHTEN  level_99__r7c5 →level_98   lost in 96 state(s), e.g. ∅ ; Dark Suit ; L99 flag 0: lock@80,96 cleared
+LOOSEN   level_99__r7c5 →level_98__r3c3   gained in 96 state(s), e.g. ∅ ; Dark Suit ; L99 flag 0: lock@80,96 cleared
+TIGHTEN  level_99__r2c7 →level_98   lost in 88 state(s), e.g. Wand ; Wand+Dark Suit ; Wand+L99 flag 0: lock@80,96 cleared
+LOOSEN   level_99__r2c7 →level_98__r3c3   gained in 88 state(s), e.g. Wand ; Wand+Dark Suit ; Wand+L99 flag 0: lock@80,96 cleared
+TIGHTEN  level_99__r6c12 →level_98   lost in 88 state(s), e.g. Wand ; Wand+Dark Suit ; Wand+L99 flag 0: lock@80,96 cleared
+LOOSEN   level_99__r6c12 →level_98__r3c3   gained in 88 state(s), e.g. Wand ; Wand+Dark Suit ; Wand+L99 flag 0: lock@80,96 cleared
+TIGHTEN  level_99__r8c10 →level_98   lost in 88 state(s), e.g. Wand ; Wand+Dark Suit ; Wand+L99 flag 0: lock@80,96 cleared
+LOOSEN   level_99__r8c10 →level_98__r3c3   gained in 88 state(s), e.g. Wand ; Wand+Dark Suit ; Wand+L99 flag 0: lock@80,96 cleared
+TIGHTEN  level_100__r2c3 →level_98   lost in 36 state(s), e.g. Progressive Sword+L99 flag 0: lock@80,96 cleared ; Progressive Sword+L99 flag 0: lock@80,96 cleared+Dark Suit ; Progressive Sword+Wand+L99 flag 0: lock@80,96 cleared
+LOOSEN   level_100__r2c3 →level_98__r3c3   gained in 36 state(s), e.g. Progressive Sword+L99 flag 0: lock@80,96 cleared ; Progressive Sword+L99 flag 0: lock@80,96 cleared+Dark Suit ; Progressive Sword+Wand+L99 flag 0: lock@80,96 cleared
+TIGHTEN  level_99__r2c4 →level_98   lost in 36 state(s), e.g. Progressive Sword+L99 flag 0: lock@80,96 cleared ; Progressive Sword+L99 flag 0: lock@80,96 cleared+Dark Suit ; Progressive Sword+Wand+L99 flag 0: lock@80,96 cleared
+LOOSEN   level_99__r2c4 →level_98__r3c3   gained in 36 state(s), e.g. Progressive Sword+L99 flag 0: lock@80,96 cleared ; Progressive Sword+L99 flag 0: lock@80,96 cleared+Dark Suit ; Progressive Sword+Wand+L99 flag 0: lock@80,96 cleared
+level 99: 12 closure pair(s) moved (TIGHTEN 6, LOOSEN 6, MIXED 0)
