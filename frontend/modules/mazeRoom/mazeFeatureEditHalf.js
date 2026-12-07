@@ -7,9 +7,12 @@
  * it claims cells, and the editor slots a later slice fills (`pending`). The contract is
  * `procgenCore/editHalf.assertEditHalf`; the registry entry carries this as `featureRealisations`.
  *
- * C0 DECLARES and migrates nothing: the lab palette, edit ops, capture, link wires, validator and renderer legend
- * keep their own code until the slice named in each `pending` reads them from here (F1 format, F2 draw, F3–F6 tools
- * and ops, by feature group).
+ * C0 DECLARED and migrated nothing: the lab palette, edit ops, capture, link wires, validator and renderer legend
+ * keep their own code until the slice named in each `pending` reads them from here (F2 draw, F3–F7 tools and ops, by
+ * feature group). A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
+ * ⛓ C0-FMT: `interior_exit.format` is filled with what lab slice F1 built (the capture writes `interior_exits`, the
+ * entry's content check and the library validator hold it, the schema declares it). F1 delivered interior_exit ONLY;
+ * any other feature's format rule lands with its tool slice, so its `pending.format` names that slice.
  *
  * The `fields` are pinned EXACTLY, both ways, to the record keys the committed Seedling-derived maze rooms carry
  * (`mazeFeatureEditHalf.test.js`, measured from the presets at test time), together with `MAZE_BASE_PAYLOAD_FIELDS`.
@@ -21,13 +24,18 @@
 
 const freeze = (o) => Object.freeze(o);
 const claim = (c) => freeze({ ...c, keys: freeze([...c.keys]) });
-const pendingTools = (tools) => freeze({ tool: tools, ops: tools, draw: 'F2', format: 'F1' });
+/* ⛓ F1 delivered interior_exit only; any other feature's format rule lands with its tool slice. */
+const pendingTools = (tools, filled = []) => freeze(Object.fromEntries(
+    Object.entries({ tool: tools, ops: tools, draw: 'F2', format: tools }).filter(([slot]) => !filled.includes(slot)),
+));
+const freezeSlot = (v) => (v === null ? null : freeze({ ...v, modules: freeze(Object.fromEntries(
+    Object.entries(v.modules).map(([m, names]) => [m, freeze([...names])]))) }));
 
 /**
  * ⛓ One edit half. `tools` is the slice that adds its palette tool and edit ops (the features plan § 6: F3 exits +
  * entry gates, F4 the strike family, F5 mechanisms, F6 hazards).
  */
-const half = ({ fields, tile, exports, runtime, none, linkRole = null, claimsCells, derivation, tools }) => freeze({
+const half = ({ fields, tile, exports, runtime, none, linkRole = null, claimsCells, derivation, tools, format = null }) => freeze({
     fields: freeze(fields.map(claim)),
     primitive: freeze({
         tile, exports: freeze([...exports]),
@@ -39,8 +47,8 @@ const half = ({ fields, tile, exports, runtime, none, linkRole = null, claimsCel
     tool: null,
     ops: freeze([]),
     draw: null,
-    format: null,
-    pending: pendingTools(tools),
+    format: freezeSlot(format),
+    pending: pendingTools(tools, format === null ? [] : ['format']),
     derivation,
 });
 
@@ -69,6 +77,16 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
             match: (e) => e.side === null,
         }],
         tile: 'cell', exports: ['getExitAt'], claimsCells: true, derivation: 'interior_exit', tools: 'F3',
+        /* ⛓ F1 lab-maze-interior-exits (⚖ Robert R3): the capture writes the count of side-null exits as
+         * `interior_exits` (edge sides only in `exit_sides`), the tile entry's content check holds it equal to the
+         * payload, the library validator and `region-library.schema.json` declare it. The test resolves every name. */
+        format: {
+            modules: {
+                mazeLibraryEntry: ['captureTileGridLibraryEntry', 'interiorExitCount', 'validateTileGridLibraryEntry'],
+                regionLibraryValidator: ['validateRegionLibrary'],
+            },
+            schemaField: 'interior_exits',
+        },
     }),
     entry_gate: half({
         fields: [{ field: 'entry_gates', keys: ['x', 'y', 'dir', 'gate'] }],
