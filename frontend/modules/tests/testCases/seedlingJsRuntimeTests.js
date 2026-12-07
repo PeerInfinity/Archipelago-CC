@@ -7669,6 +7669,81 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── ⛓⛓ seedling-checkpoint-deep-resume (⚖ Robert 2026-12-07, "Retry until settled"): A DEEP CHECKPOINT, A FRESH PAGE ─
+//
+// The record is hammer-l69-s2's: taken on seedling_playthrough seed 1 (JS) at the level_70 → level_69 pit arrival, 64
+// checks (31 item locations, 33 events) at sphere 9.1. Its `ap.checked` is SORTED (`makeCheckpointRecord`), and four
+// chests (L12/L15/L46/L48) sort before the checks that open them: a single sorted publish is rejected `not_accessible`
+// and the resume refused at 'ap'. The resume now re-sends the still-missing names in passes until a pass lands none.
+// The fixture trims `mountKey` (~389 KB of the preset's own rooms) to its sha256: the row checks the page's key against
+// it, so a preset whose rooms moved reds HERE (by name), not as a resume refusal.
+const DEEP_PRESET_PATH = './presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const DEEP_RECORD_PATH = './modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json';
+const DEEP_GATED_CHESTS = Object.freeze(['Level 012 - Chest', 'Level 015 - Chest', 'Level 046 - Chest', 'Level 048 - Chest']);
+
+async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function seedlingJsRuntimeCheckpointDeepResume(tc) {
+    return withRuntimeRestored(tc, async () => {
+        const fixture = await (await fetch(new URL(DEEP_RECORD_PATH, document.baseURI).href)).json();
+        const ready = await botOnLargeSeedlingPreset(tc, DEEP_PRESET_PATH);
+        if (!ready) return;
+        const { panel } = ready;
+        const loaded = await tc.pollForCondition(() => panel._apLoadResult?.ok === true, 'the panel finished its AP load', 90000, 250);
+        tc.reportCondition('the panel\'s AP load finished', !!loaded);
+        if (!loaded) return;
+        const rt = await tc.pollForValue(() => { const r = frameOf(panel)?.__seedlingJsRuntime; return r?.run ? r : null; },
+            'the JS page runs', 60000, 200);
+        tc.reportCondition('the JS page runs', !!rt);
+        if (!rt) return;
+        const glue = getSeedlingRegionGlue();
+        const up = await tc.pollForCondition(() => glue?.binding?.region && readCurrentRegion() === glue.binding.region
+            && !glue.binding.pendingArrival && glue.binding.baselineSeen, 'the fresh game stands at its start, reporting', 60000, 200);
+        tc.reportCondition('the fresh game stands at its start, reporting', !!up);
+        if (!up) return;
+        tc.assertEqual('the page\'s mount key is the record\'s (sha256)', fixture.mountKeySha256, await sha256Hex(panel._apLoadKey ?? ''));
+        const record = { ...fixture.record, mountKey: panel._apLoadKey };
+        const before = snapshotFacts(tc).checked;
+        tc.assertEqual('a FRESH page: none of the record\'s checks is checked', 0, record.ap.checked.filter((n) => before.has(n)).length);
+        // the shape this row exists for: each gated chest sorts before something the record also checks
+        tc.assertEqual('the record sorts the four gated chests among its checks', JSON.stringify(DEEP_GATED_CHESTS),
+            JSON.stringify(DEEP_GATED_CHESTS.filter((n) => record.ap.checked.includes(n))));
+
+        const t0 = performance.now();
+        const r = await resumeSeedlingCheckpoint(panel, record);
+        tc.log(`[deep] RESULT ${JSON.stringify({ ok: r.ok, step: r.step, reason: r.reason, steps: r.steps, digest: r.digest,
+            stagingMatches: r.stagingMatches, landing: r.landing })} in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+        tc.assertEqual('the deep resume took every step', JSON.stringify(['refuse', 'ap', 'items', 'arrival', 'events', 'report']),
+            JSON.stringify(r.ok ? r.steps : `${r.step}: ${r.reason}`));
+        if (!r.ok) return;
+        await tc.stateManager.pingWorker('checkpoint-deep-resumed', 10000);
+        const settled = await tc.pollForCondition(() => readCurrentRegion() === record.ap.regionId && glue.binding.region === record.ap.regionId
+            && rt.run?.level === record.cp.ctor.level && !glue.binding.pendingArrival, 'the AP region and the game settled in level 69', 15000, 100);
+        tc.reportCondition('settled in the record\'s region', !!settled);
+        tc.assertEqual('AP region = the game\'s room: gameState, the binding, the page\'s level',
+            `${record.ap.regionId}/${record.ap.regionId}/${record.cp.ctor.level}`, `${readCurrentRegion()}/${glue.binding.region}/${rt.run?.level}`);
+        tc.assertEqual('the checked set equals the record\'s (the four gated chests included)', JSON.stringify(record.ap.checked),
+            JSON.stringify([...snapshotFacts(tc).checked].sort()));
+        tc.assertEqual('the arrival staging digest equals the recorded one', record.stagingDigest, r.digest);
+        assertNoDeathNoHalt(tc, 'js', rt);
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoint-deep-resume',
+    name: 'Seedling JS runtime: a deep checkpoint (L69, 64 checks, sorted order not an accessible one) resumes on a fresh page',
+    description: 'On seedling_playthrough seed 1 (JS): the L69 pit-arrival checkpoint record (a fixture; its mount key checked '
+        + 'by sha256 against the page\'s), resumed on a FRESH page. Its sorted checks put four chests before what opens them; '
+        + 'the resume re-sends the rejected ones in passes until a pass lands none, and takes all six steps: the checked set, '
+        + 'the AP region and the staging digest equal the record\'s.',
+    testFunction: seedlingJsRuntimeCheckpointDeepResume,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 export async function seedlingWasmRuntimeCheckpointsJsOnly(tc) {
     let previous = 'auto';
     try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
