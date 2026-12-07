@@ -30,8 +30,8 @@
 import { applyRegionXpCostEffect, levelFromXP } from '../shared/procgen/xpFormulas.js';
 import { resolvedSettingsOf } from './actionGraph.js';
 import {
-    applyBoost, describePlan, formatMana, loopStartState, perform, poolAmountOf, poolWordOf, priceOf, questionReady, waitNote,
-    waitOf, whyNot,
+    applyBoost, describePlan, formatMana, loopStartState, perform, poolAmountOf, poolWordOf, priceOf, questionReady, travelOf,
+    waitNote, waitOf, whyNot,
 } from './actionModel.js';
 import { DEFAULT_STATE_BUDGET, enumerateLoop, planTo } from './actionSearch.js';
 import { NOT_NOW } from './knownHours.js';
@@ -43,8 +43,11 @@ export const PLAN_KINDS = Object.freeze({
     PAGE: 'page',
 });
 
-/** What one performance of node `i` takes from the pool at `s`: its price plus any wait for its window. */
-const costAt = (model, s, i, costs) => priceOf(model, i, costs) + waitOf(model, s, i);
+/**
+ * What one performance of node `i` takes from the pool at `s`: its price plus any wait for its window, plus
+ * (AN-REGIONS-1) the way there from where `s` stands.
+ */
+const costAt = (model, s, i, costs) => priceOf(model, i, costs) + waitOf(model, s, i) + travelOf(model, s, i);
 
 /**
  * The waits along `plan` from `state`, as a reasoning-line suffix ("; Watch the Ferry waits 2 (opens 12:00)"), or ''
@@ -109,7 +112,10 @@ export function orderForMana(model, state, plan, costs) {
     // ⛓ AN-TIME-1: the target is checked too. A reorder ends at the same counts, so without windows the target is
     // exactly as legal as in `plan`; with an `until` window a reorder can bring it too late — keep `plan` then.
     if (whyNot(model, s, last, { costs, ignoreMana: true })) return plan;
-    return [...out, last];
+    const reordered = [...out, last];
+    // ⛓ AN-REGIONS-1: a reorder changes the route, so its travel; keep it only when it is short by no more.
+    if (model.regioned && manaShortfall(model, state, reordered, costs) > manaShortfall(model, state, plan, costs) + 1e-9) return plan;
+    return reordered;
 }
 
 /** How many steps of `plan` complete from `state` before one cannot be paid for. */
@@ -155,10 +161,16 @@ export function affordablePrefix(model, state, plan, costs) {
  *     plans padded with any affordable node; the cone returns the unpadded plan. No caller reads that plan: an
  *     affordable target is earned by the main search, and the reasoning lines read only the shortfall there.
  *
+ * Regions (AN-REGIONS-1). Dropping a node from a route replaces the way P→D→Q with P→Q, which is no longer when the
+ * travel table keeps the triangle inequality (`model.metric`); a dropped node still cost its own time, so the argument
+ * holds unchanged. A table that breaks it (a detour cheaper than the direct way) lets an unrelated visit SAVE time as
+ * a stepping stone, so there the cone is every node.
+ *
  * @returns {boolean[]} by node index
  */
 export function relevantNodes(model, state, target, costs) {
     const n = model.nodes.length;
+    if (model.regioned && !model.metric) return new Array(n).fill(true);
     const statProducers = model.statIds.map(() => []);
     const resProducers = model.resourceIds.map(() => []);
     model.nodes.forEach((node, i) => {
@@ -458,7 +470,8 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
                 const i = model.nodeIx.get(id);
                 const refusal = whyNot(model, state, i, { costs });
                 if (refusal) { row.lines.push(`  ✗ ${model.nodes[i].name}: ${refusal.text} (plan abandoned)`); break; }
-                const price = priceOf(model, i, costs);
+                // AN-REGIONS-1: the way there is part of what the node is paid (Loops charges it in the act), so it earns XP too.
+                const price = priceOf(model, i, costs) + travelOf(model, state, i);
                 state = perform(model, state, i, { costs });
                 xp[id] = (xp[id] ?? 0) + price * scale;
                 row.performed.push(id);
