@@ -41,10 +41,12 @@ describe('D* — the clock phases', () => {
         const ph = dstarClocksFor([chain, { type: 'lavarunner' }], 4800);
         expect(ph.length).toBe(90);
         expect([ph[0], ph.at(-1)]).toEqual([4800, 4889]);
-        // mutant: a scheduled class with no period row is refused (beamtower is scheduled in ENTITY_BLOCKS)
+        // mutant: a scheduled class with no period row is refused (beamtower is on the world clock in PUZZLEMENT_HAZARDS)
         expect(() => dstarClocksFor([{ type: 'beamtower' }], 4800)).toThrow(/no SCHEDULE_PERIOD row/);
         // mutant: a second scheduled class's period joins by lcm
         expect(dstarClocksFor([chain, { type: 'beamtower' }], 1, { periods: { LavaChain: 90, BeamTower: 60 } }).length).toBe(180);
+        // a self-timed class (pulser counts from its own spawn) adds no phase
+        expect(dstarClocksFor([{ type: 'pulser' }], 4800)).toEqual([4800]);
     });
 });
 

@@ -93,11 +93,10 @@
  * map's bodies, the grid. No level literal, no class-name list.
  */
 import { CHASERS, chaserStep } from '../../frontend/modules/seedlingDemo/chasers.js';
-import { ENEMY_CLASSES, ENEMY_IFRAMES } from '../../frontend/modules/seedlingDemo/combat.js';
+import { ENEMY_CLASSES, ENEMY_IFRAMES, PUZZLEMENT_HAZARDS } from '../../frontend/modules/seedlingDemo/combat.js';
 import { IGNEOUS } from '../../frontend/modules/seedlingDemo/igneousLava.js';
 import { WAND_WINDOW } from '../../frontend/modules/seedlingDemo/wandVerb.js';
 import { LAVA_CHAIN, TIME_PER_FRAME } from '../../frontend/modules/seedlingDemo/lavaChain.js';
-import { ENTITY_BLOCKS } from '../../frontend/modules/seedlingDemo/entityBlocks.js';
 import { newDrill, stepDrill, stepDrillGraphic } from '../../frontend/modules/seedlingDemo/drill.js';
 import * as PP from '../../frontend/modules/seedlingDemo/playerPhysicsV1.js';
 import { KILL_LOCK_BODY_CLASSES, KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
@@ -433,10 +432,12 @@ export const dstarThetaFor = (tags) => T + Math.max(...tags.map((t) => contactGa
  */
 export const SCHEDULE_PERIOD = Object.freeze({ LavaChain: TIME_PER_FRAME * LAVA_CHAIN.loops });
 
-/** The clock phases to sweep for a level: `[base]` when its room holds no scheduled entity (`ENTITY_BLOCKS` rows whose blocks
- * include `schedule`), else `base … base + period − 1` (the lcm of the present classes' periods). */
-export function dstarClocksFor(entities, base, { blocks = ENTITY_BLOCKS, periods = SCHEDULE_PERIOD } = {}) {
-    const sched = new Map(blocks.filter((r) => r.blocks.includes('schedule')).map((r) => [r.tag, r.as3]));
+/** The clock phases to sweep for a level: `[base]` when its room holds no entity on the world clock
+ * (`combat.PUZZLEMENT_HAZARDS` rows with `timing: 'worldFrame'`; a `self`-timed class counts from its own spawn, so the boot
+ * clock cannot move it), else `base … base + period − 1` (the lcm of the present classes' periods). Not `entityBlocks.js`:
+ * that table is read by nothing but its own test. */
+export function dstarClocksFor(entities, base, { hazards = PUZZLEMENT_HAZARDS, periods = SCHEDULE_PERIOD } = {}) {
+    const sched = new Map(Object.entries(hazards).filter(([, h]) => h.timing === 'worldFrame').map(([tag, h]) => [tag, h.as3]));
     const present = [...new Set(entities.map((e) => e.type).filter((t) => sched.has(t)))].map((t) => sched.get(t));
     if (present.length === 0) return [base];
     const gcd = (a, b) => (b ? gcd(b, a % b) : a);
