@@ -1,0 +1,260 @@
+{
+  "kind": "action-graph",
+  "schema_version": 1,
+  "graph_id": "learnt-box",
+  "name": "A learnt box (fixture)",
+  "provenance": {
+    "sources": {
+      "an-hours1": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-06",
+        "session": "actionnodes-hours1",
+        "note": "A TEST FIXTURE, not a world: a neutral toy typed mystery case whose box tells only what was learnt (AN-HOURS-1), in the shape of the game's four-oclock-alarm export: a window told in the main story (quay), a visit with no window (office), two windows told in one paper (desk_early, desk_late; one is its own paper), a window with no fact (bell), and an `after` told in another visit's paper (yard, told in yard_no; the two share a label). Its export is learnt-box.visits.json beside it. Mapped as typedWorldPins.js maps a case: node id = visit id; time = cost; an empty after = the start; window {from, to} = {from, until: to - 1}. ActionNodes refuses two nodes of one name (duplicate-name), so the two pairs that share a label in the export carry distinct node names here (label grouping is not this slice's: Robert, 2026-12-06, 'Decide later')."
+      }
+    },
+    "default": "an-hours1"
+  },
+  "mystery": {
+    "story": "learnt-box",
+    "version": "000000000000",
+    "case": "fixtures/learnt-box",
+    "present": true,
+    "questions": {
+      "q.when": {
+        "name": "When did the bell ring?"
+      },
+      "q.where": {
+        "name": "Where is the missing ledger?"
+      }
+    },
+    "goal": "q.where",
+    "papers": {
+      "paper-quay": "quay",
+      "paper-office": "office",
+      "paper-desk_early": "desk_early",
+      "paper-desk_late": "desk_late",
+      "paper-bell": "bell",
+      "paper-yard": "yard",
+      "paper-yard_no": "yard_no"
+    }
+  },
+  "clock": {
+    "start": "09:00",
+    "minutesPerUnit": 60
+  },
+  "pool": {
+    "name": "Time",
+    "unit": "h"
+  },
+  "loop": {
+    "mana": 6
+  },
+  "stats": {
+    "quay": {
+      "name": "Read: Walk the quay"
+    },
+    "office": {
+      "name": "Read: Look in at the harbour office"
+    },
+    "desk_early": {
+      "name": "Read: Speak to the clerk at the desk"
+    },
+    "desk_late": {
+      "name": "Read: Speak to the clerk at the desk"
+    },
+    "bell": {
+      "name": "Read: Hear the harbour bell"
+    },
+    "yard": {
+      "name": "Read: Open the boat yard"
+    },
+    "yard_no": {
+      "name": "Read: Open the boat yard"
+    }
+  },
+  "resources": {},
+  "boons": {
+    "paper-quay": {
+      "name": "Paper: quay",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "quay": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-office": {
+      "name": "Paper: office",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "office": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-desk_early": {
+      "name": "Paper: desk_early",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "desk_early": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-desk_late": {
+      "name": "Paper: desk_late",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "desk_late": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-bell": {
+      "name": "Paper: bell",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "bell": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-yard": {
+      "name": "Paper: yard",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "yard": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-yard_no": {
+      "name": "Paper: yard_no",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "yard_no": 1
+        },
+        "mana": 0
+      }
+    },
+    "loose-note": {
+      "name": "A loose note",
+      "count": 1,
+      "gives": {
+        "mana": 0
+      }
+    }
+  },
+  "filler": "loose-note",
+  "start": "dawn",
+  "nodes": {
+    "dawn": {
+      "name": "Morning",
+      "kind": "start",
+      "time": 0,
+      "limit": 1
+    },
+    "quay": {
+      "name": "Walk the quay",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ],
+      "window": {
+        "from": 0,
+        "until": 1
+      }
+    },
+    "office": {
+      "name": "Look in at the harbour office",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ]
+    },
+    "desk_early": {
+      "name": "Speak to the clerk at the desk, early",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ],
+      "window": {
+        "from": 0,
+        "until": 1
+      }
+    },
+    "desk_late": {
+      "name": "Speak to the clerk at the desk",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ],
+      "window": {
+        "from": 3,
+        "until": 5
+      }
+    },
+    "bell": {
+      "name": "Hear the harbour bell",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ],
+      "window": {
+        "from": 2,
+        "until": 3
+      }
+    },
+    "yard": {
+      "name": "Open the boat yard",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "quay",
+          "office"
+        ]
+      ]
+    },
+    "yard_no": {
+      "name": "Open the boat yard, refused",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ]
+    }
+  }
+}

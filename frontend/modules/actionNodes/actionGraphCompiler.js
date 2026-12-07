@@ -55,7 +55,7 @@ import {
     makeAndRule, makeExit, makeHasRule, makeLocation, makeOrRule, makeRegion, makeRulesJsonScaffold, makeTrueRule,
 } from '../shared/rulesJsonBuilder.js';
 import { createRng } from '../shared/rng.js';
-import { checkTypedPresent, questionsOf, solvedRequiredOf } from './mysteryCaseLogic.js';
+import { checkTypedPresent, questionsOf, solvedRequiredOf, toldBoonsOf } from './mysteryCaseLogic.js';
 import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
 import { DEFAULT_LOCATION_COST, DEFAULT_MANA_PER_ITEM, START_REGION_MOVE_COST } from '../shared/procgen/loopCostDefaults.js';
 import { GOAL_ITEM } from '../procgenCore/goalItem.js';
@@ -356,6 +356,8 @@ function payloadOf(graph, model, id, { locationName, exits }) {
  *   (`mysteryCaseLogic.js` `caseLogicOf` of its export); required when the graph's goal is a mystery question
  * @param {{day: number, clock: string[], visits: string[]}|null} [opts.casePresent] - AN-REC-1: the case's typed present
  *   (`mysteryCaseLogic.js` `presentOf` of its export); checked when the graph says `mystery.present`
+ * @param {{kind: string, told: object}|null} [opts.caseBox] - AN-HOURS-1: what the case's box keeps back
+ *   (`mysteryCaseLogic.js` `boxOf` of its export); carried into `action_nodes[p].mystery.box` for a typed graph
  * @param {string[]|null} [opts.exists] - the content packs the graph is the resolved structure of (`frontend/packs/`
  *   ids). Given, `provenance[p]` records these pack ids and NOT the graph's own `provenance` block: a world looks its
  *   sources up through its packs (Z.7; AN-1b). Absent, the graph's block travels with the world (a graph no pack holds).
@@ -363,10 +365,12 @@ function payloadOf(graph, model, id, { locationName, exits }) {
  */
 export function compileActionGraph(graph, {
     playerId = 1, seed = 1, budget = DEFAULT_STATE_BUDGET, graphPath = null, exists = null,
-    fillAttempts = DEFAULT_FILL_ATTEMPTS, caseLogic = null, casePresent = null,
+    fillAttempts = DEFAULT_FILL_ATTEMPTS, caseLogic = null, casePresent = null, caseBox = null,
 } = {}) {
     // AN-REC-1: a typed present is held to the export before anything else (refused by name when they do not fit).
     const presentDay = graph.mystery?.present === true ? checkTypedPresent(graph, casePresent) : null;
+    // AN-HOURS-1: a learnt box, in the graph's boons (display only; refused by name when it does not fit).
+    const box = presentDay != null ? toldBoonsOf(graph, caseBox) : null;
     // AN-MYST-2: the case's questions with their logic, mapped to boons (refused by name when they do not fit).
     const questions = goalIsMysteryQuestion(graph) ? questionsOf(graph, caseLogic) : null;
     const model = buildActionModel(graph, { questions });
@@ -513,7 +517,7 @@ export function compileActionGraph(graph, {
     rules.preset_sidecars = { [p]: sidecars };
 
     // The per-world block the runtime reads (design §1, "Per world").
-    rules.action_nodes = { [p]: actionNodesBlockOf(graph, model, { presentDay }) };
+    rules.action_nodes = { [p]: actionNodesBlockOf(graph, model, { presentDay, box }) };
 
     // The sphere log over the derived rules, and A6 (2): it must reach the goal.
     const sphereLog = generateSphereLog(rules, { playerId: Number(p), metadata: { seed, seed_name: rules.seed_name } });
@@ -678,7 +682,7 @@ export function mysterySlotDataOf(graph) {
  * row of mana 0 (its `boon_id` is its item name, the id the runtime gives a row anyway). Victory arrives when the
  * world is won, so it needs none. `actionEventMana.test.js` holds this for every committed world.
  */
-export function actionNodesBlockOf(graph, model = buildActionModel(graph), { presentDay = null } = {}) {
+export function actionNodesBlockOf(graph, model = buildActionModel(graph), { presentDay = null, box = null } = {}) {
     const boosts = {};
     for (const b of model.boons) {
         const r = resolvedBoostOf(graph.boons[b.id]);
@@ -707,7 +711,9 @@ export function actionNodesBlockOf(graph, model = buildActionModel(graph), { pre
         ...(graph.pool ? { pool: { ...graph.pool } } : {}),
         ...(graph.knowledge ? { knowledge: Object.fromEntries(Object.entries(graph.knowledge).map(([k, v]) => [k, { name: v.name, item: knowledgeItemNameOf(v.name) }])) } : {}),
         // AN-REC-1: only for a case with a typed present (the runtime keeps every loop's visits and gives `record`).
-        ...(presentDay != null ? { mystery: { present: { day: presentDay } } } : {}),
+        // AN-HOURS-1: and, only for a case whose box tells what was learnt, which paper (boon) tells each node's window
+        // and `after` (`toldBoonsOf`; knownHours.js). DISPLAY data: no rule, region or placement reads it.
+        ...(presentDay != null ? { mystery: { present: { day: presentDay }, ...(box ? { box } : {}) } } : {}),
     };
 }
 

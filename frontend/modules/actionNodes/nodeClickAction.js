@@ -79,6 +79,8 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
         at,
         startRegions: gs?.startRegions ?? [],
         unit: runtime.poolUnit?.() ?? '',
+        // AN-HOURS-1: what the case keeps back (a learnt box; nothing for any other world).
+        ...(runtime.hiddenByIndex ? { hidden: runtime.hiddenByIndex() } : {}),
     }, nodeId, { times });
     if (!plan.ok) return done(plan);
     const source = planSourceFor(panelId);
@@ -120,11 +122,12 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
 
 /**
  * A `wait` entry's params before node `nodeId`: its length, the node, and the queue row's text
- * ("Wait 1 h (opens 12:00)").
+ * ("Wait 1 h (opens 12:00)"; AN-HOURS-1: "Wait 1 h" while the case keeps the node's window back).
  */
 export function waitParamsOf(runtime, nodeId, units) {
     const node = runtime.node(nodeId);
-    const opens = node && Number.isFinite(node.from) ? ` (opens ${formatClock(runtime.model, node.from)})` : '';
+    const hidden = runtime.hidden?.(nodeId)?.window === true;
+    const opens = node && Number.isFinite(node.from) && !hidden ? ` (opens ${formatClock(runtime.model, node.from)})` : '';
     const amount = runtime.formatAmount ? runtime.formatAmount(units) : String(units);
     return { nodeId, units, regionName: nodeId, label: `Wait ${amount}${opens}` };
 }

@@ -59,6 +59,7 @@
 import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf, solvedFlagOf } from './actionModel.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
+import { NOT_NOW, hiddenOf, maskWhy, toldOfBlock } from './knownHours.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
 import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
@@ -185,6 +186,9 @@ export function runtimeModelOf(block, payloads) {
         // AN-REC-1: the case has a typed present (the compiler checked the graph's `mystery.present` against the
         // export): the day's length in units, else null (every other world).
         mysteryDay: Number.isInteger(block.mystery?.present?.day) ? block.mystery.present.day : null,
+        // AN-HOURS-1: which paper's item tells each node's window and `after` (a learnt box), else null. DISPLAY only:
+        // the model's rules (`whyNot`) and the planners never read it (knownHours.js).
+        told: toldOfBlock(block),
         startIndex: nodeIx.get(block.start),
         goalIndex: nodes.findIndex((n) => n.kind === 'goal'),
         loopMana: block.loop?.mana ?? 0,
@@ -576,8 +580,8 @@ export class ActionNodesRuntime {
     nodeStates({ running = false, queue = [], isDiscovered } = {}) {
         if (!this.model) return { states: {}, basis: 'live', stoppedAt: null };
         const costs = this.liveCosts();
-        const view = viewStateOf(this.model, this.liveViewState(), { running, queue, costs });
-        return { states: nodeStates(this.model, view.state, { costs, isDiscovered }), basis: view.basis, stoppedAt: view.stoppedAt };
+        const view = viewStateOf(this.model, this.liveViewState(), { running, queue, costs, hidden: this.hiddenByIndex() });
+        return { states: nodeStates(this.model, view.state, { costs, isDiscovered, hidden: this.hiddenByIndex() }), basis: view.basis, stoppedAt: view.stoppedAt };
     }
 
     nodeIndex(nodeId) {
@@ -589,12 +593,37 @@ export class ActionNodesRuntime {
         return i === undefined ? null : this.model.nodes[i];
     }
 
-    /** Why node `nodeId` cannot be performed now, or null. Mana is not considered. */
+    /**
+     * Why node `nodeId` cannot be performed now, or null, as the PLAYER is told it. Mana is not considered.
+     * AN-HOURS-1: while the case keeps the node's window back (`hidden`), an early or late node is "not now" (an early
+     * one is refused, not waited for), and while it keeps the `after` back a node not reached is "not now".
+     */
     whyNotAct(nodeId) {
+        const why = this._whyNotLogic(nodeId);
+        const i = this.nodeIndex(nodeId);
+        if (i === undefined || why?.code === RUNTIME_REFUSALS.noWorld) return why;
+        return maskWhy(why, this.hidden(nodeId), waitOf(this.model, this.liveState(), i));
+    }
+
+    /** The model's own answer (`actionModel.whyNot`), nothing hidden: what an act completing from the queue obeys. */
+    _whyNotLogic(nodeId) {
         if (!this.model) return { code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
         const i = this.nodeIndex(nodeId);
         if (i === undefined) return { code: RUNTIME_REFUSALS.unknownNode, text: `'${nodeId}' is not a node of this world` };
         return whyNot(this.model, this.liveState(), i, { ignoreMana: true });
+    }
+
+    /**
+     * AN-HOURS-1: what the case keeps back of node `nodeId` now, `{window, after}`: each true while the paper that tells
+     * it is not held (its item not in the inventory). Every node of a world without a learnt box: nothing.
+     */
+    hidden(nodeId) {
+        return hiddenOf(this.model?.told ?? null, nodeId, (item) => (this.held.get(item) ?? 0) > 0);
+    }
+
+    /** `hidden` by node index, for the pure display functions (nodeStates, nodePerformPlan, the planners' lines). */
+    hiddenByIndex() {
+        return (i) => this.hidden(this.model?.nodes[i]?.id);
     }
 
     isCleared(nodeId) {
@@ -638,6 +667,8 @@ export class ActionNodesRuntime {
         });
         if (!exit) return this.isCleared(nodeId) ? null : notCleared();
         if (this.isReached(exit.target)) return null;
+        // AN-HOURS-1: the case keeps the target's `after` back: refused, no reason given.
+        if (this.hidden(exit.target).after) return { ...NOT_NOW };
         const t = this.node(exit.target);
         if (exit.reverse) {
             return {
@@ -677,6 +708,7 @@ export class ActionNodesRuntime {
                     reason: `the entry names node '${nodeId}' but is queued in '${action.sourceRegion}'`,
                 };
             }
+            // AN-HOURS-1: as the player is told it — a hidden window early or late, a hidden `after`: "not now".
             const why = this.whyNotAct(nodeId);
             if (why) return { ok: false, reason: why.text, code: why.code };
             // AN-TIME-2: an act never waits silently. Early, it is refused: the click and the bot queue a `wait` first.
@@ -718,7 +750,8 @@ export class ActionNodesRuntime {
      * @returns {{ok: true, cleared: boolean, checkSent: string|null} | {ok: false, code: string, text: string}}
      */
     perform(nodeId, { fromLoop = false } = {}) {
-        const why = this.whyNotAct(nodeId);
+        // The model's own rule (AN-HOURS-1: not the player's "not now"): an act the queue started completes by it.
+        const why = this._whyNotLogic(nodeId);
         if (why) {
             this._log('warn', `[actionNodes] ${nodeId}: not performed — ${why.text}`);
             return { ok: false, ...why };
