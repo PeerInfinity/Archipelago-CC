@@ -18,7 +18,7 @@
  * Pure apart from what `context` hands in: no registry, no DOM, no I/O.
  */
 
-import { formatClock, formatMana, isReached, loopStartState, perform, travelOf, waitOf } from './actionModel.js';
+import { formatClock, formatPoolTime, isReached, loopStartState, perform, travelOf, waitOf } from './actionModel.js';
 import { PLAN_KINDS, livePrices, planLoop } from './actionPlanner.js';
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
@@ -98,7 +98,7 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
     let state = start;
     const wait = (id, units) => {
         const node = model.nodes[model.nodeIx.get(id)];
-        const amount = unit ? `${formatMana(units)} ${unit}` : formatMana(units);
+        const amount = formatPoolTime(units, { unit, minutesPerUnit: model.clock?.minutesPerUnit });
         path.push({
             type: 'customAction', actionName: WAIT_ACTION,
             // AN-HOURS-1: the label names no opening hour for a window the case keeps back (the wait itself is the plan's).

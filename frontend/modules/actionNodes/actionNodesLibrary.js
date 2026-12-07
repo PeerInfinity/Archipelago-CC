@@ -17,7 +17,8 @@
  *     live play, and in Loop mode this substrate's panel QUEUES an `act` (every performance is a queue entry), so a
  *     park would wait for nothing. NOT `record` / `playback`: the strict action gate's pair; the start gate does
  *     that job. NOT `executeVia` / `botActsAtOnce`: they need the playback controller (slice 3).
- *     AN-TIME-2: `pool()`, the loaded world's name and unit for the pool (`{name, unit}`: its `pool`, else "Mana"),
+ *     AN-TIME-2: `pool()`, the loaded world's name and unit for the pool (`{name, unit, amount}`: its `pool`, else "Mana";
+ *     AN-UNITS-1 `amount(n)`, `poolAmountOf`: "30 min" in a world counted in half hours, "2 mana" with no unit),
  *     which the Loops and Resources panels show in place of "Mana" (`resourceChannels/poolName.js`), and `clockLine(mana)`, the Resources panel's Time line (null with no
  *     `clock`). On `loopSupport`, not `sharing.mana`: the registry validates `sharing.mana`'s fields (shared/).
  *   - `sharing`: `mana` (outside Loop mode the runtime charges the shared pool itself), `items` (its resources, so a
@@ -43,6 +44,7 @@ import { SIDE_AGNOSTIC_EXIT_SIDES } from '../procgenCore/exitSides.js';
 import { envelopeExitNames, REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
 import { ACTION_NODE_KINDS, knowledgeLocationNameOf } from './actionGraph.js';
 import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
+import { poolAmountOf } from './actionModel.js';
 import { getActionNodesRuntime } from './actionNodesRuntime.js';
 import { planLiveLoop } from './actionLoopBot.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
@@ -273,7 +275,9 @@ export const substrateRegistryEntry = Object.freeze({
         actionGate: (action) => getActionNodesRuntime().gate(action),
         pool: () => {
             const rt = getActionNodesRuntime();
-            return rt.isLoaded() ? { name: rt.poolName(), unit: rt.poolUnit() } : null;
+            // AN-UNITS-1: `amount`, the world's own printer of an amount in a sentence (clock time in a clocked world;
+            // "2 mana" with no unit — NOT `formatAmount`, whose unit-less form is the bare number).
+            return rt.isLoaded() ? { name: rt.poolName(), unit: rt.poolUnit(), amount: (n) => poolAmountOf(rt.model, n) } : null;
         },
         clockLine: (mana) => getActionNodesRuntime().clockLine(mana),
         // AN-REGIONS-1: the Resources panel's "where you are" line (null in a world without regions).

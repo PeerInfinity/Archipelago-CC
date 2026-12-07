@@ -57,7 +57,7 @@
  */
 
 import {
-    whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf, shutByOf, solvedFlagOf, travelPartOf,
+    whyNot, isCleared, isReached, waitOf, formatClock, unitAmountOf, questionsPartOf, shutByOf, solvedFlagOf, travelPartOf,
     travelModelOf, travelOf, regionNameOf,
 } from './actionModel.js';
 import { travelChangedText, whereYouAreText } from './regionWords.js';
@@ -324,10 +324,9 @@ export class ActionNodesRuntime {
     /** The pool's unit ("h"), or '' when the world names none. */
     poolUnit() { return this.model?.pool?.unit || ''; }
 
-    /** An amount of the pool with its unit: "2 h", or "2" with no unit. */
+    /** An amount of the pool with its unit: "2 h" (clock time in a clocked world: "30 min"), or "2" with no unit. */
     formatAmount(n) {
-        const u = this.poolUnit();
-        return u ? `${formatMana(n)} ${u}` : formatMana(n);
+        return unitAmountOf(this.model, n);
     }
 
     /** The knowledge flag ids learned (this world, every loop so far). */
