@@ -129,6 +129,13 @@ describe('flash_seedling — the atlas install knob (S2 D1)', () => {
             .rejects.toThrow(/^shuffled spiral: \d+ location\(s\) can never be reached.*Victory_pickup.*no region of the world carries: Progressive Swim\b/);
     });
 
+    it('BOUNCE-1, the other side: the STARTER atlas in a shuffled spiral without Progressive Swim compiles — not refused '
+        + '(seed 1; measured 0/20 refused)', async () => {
+        const { atlasId, refs } = await worldOf('shuffledSpiral', {}, { swim: false });
+        expect(atlasId).toBe(SEEDLING_STARTER_ATLAS.atlas_id);
+        expect(refs.length).toBeGreaterThan(0);
+    });
+
     it('sphere growth installs the named atlas in prepareSphereGrowth — BEFORE any room is realised, where the '
         + 'tree\'s gate veto (`canHostExitGates`) reads it', () => {
         entry.prepareSphereGrowth({ params: { [SEEDLING_ATLAS_ID_KEY]: SEEDLING_PLAYTHROUGH_ATLAS.atlas_id } });
