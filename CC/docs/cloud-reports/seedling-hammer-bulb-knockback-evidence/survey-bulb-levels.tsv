@@ -1,0 +1,13 @@
+set	step	level	verdict	ticks	refusal	asks	widened	flipped
+off	194	73	SOLVED	119		0	0	0
+off	195	74	REFUSED		tile (4,6) to (1,8)	0	0	0
+off	199	77	REFUSED		tile (1,2) to (6,19)	0	0	0
+off	203	77	SOLVED	491		0	0	0
+reach	194	73	SOLVED	119		67	0	0
+reach	195	74	REFUSED		tile (4,6) to (1,8)	2849	839	118
+reach	199	77	REFUSED		tile (1,2) to (6,19)	0	0	0
+reach	203	77	SOLVED	491		0	0	0
+both	194	73	SOLVED	119		67	0	0
+both	195	74	REFUSED		tile (2,7) to (1,8)	8956	2278	338
+both	199	77	REFUSED		tile (1,2) to (6,19)	0	0	0
+both	203	77	SOLVED	491		0	0	0
