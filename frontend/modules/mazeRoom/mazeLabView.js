@@ -112,6 +112,8 @@ import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
+import { drawLabFeatures, featureCellsOf } from './mazeLabFeatureDraw.js';
+import { viewOnlyKindOf } from './mazeDerivedCopy.js';
 import { MAZE_CONTENT_ROLES } from './mazeContent.js';
 import { browserPackIo } from '../procgenPipeline/worldContent.js';
 import { browserDecoder, browserRasteriser } from '../artLibrary/artLibrary.js';
@@ -830,6 +832,8 @@ export function main() {
     };
     const linkOverlay = () => linkView()?.shapes ?? [];
 
+    /** ⛓ F2 — what the lab's feature pass drew on the last draw (`mazeLabFeatureDraw.drawLabFeatures`), for the readout. */
+    let lastFeatureDraw = null;
     const draw = () => {
         const canvas = $('canvas');
         if (!state) return;
@@ -879,6 +883,10 @@ export function main() {
             tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, fogEnabled: false, isTileVisible: () => true,
             tileArt: labTileArt, tileKinds: labTileKinds ?? {},
         });
+        // ⛓ F2 lab-maze-derived-view-copy (⚖ Robert R5 "with every feature drawn") — the features `drawWorld` has no art
+        //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
+        //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
+        lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
         // ⛓ CONTENT SETS PASS-1 — a placed kind whose baked pass differs from what `?packs=` declares now is DRIFT,
         //   said by name beside the picker (`mazeTileKinds.placedTileKindDrift`). Never re-lowered: the world is kept.
         const driftNote = $('labTileKindNote');
@@ -3892,6 +3900,19 @@ export function main() {
                  *  core carries a base (it never interprets one). */
                 openRoomBase: setRoomSess ? setRoomSess.payload().base : null,
                 openRoomTool: setRoomTool?.tool ?? null,
+                /**
+                 * ⛓ F2 lab-maze-derived-view-copy — the open room's features: what its WORLD carries
+                 * (`featureCellsOf`) and what the lab's own pass drew of it (`drawn`), so a row compares the two
+                 * without reading pixels; and why it is view-only (`mazeDerivedCopy.viewOnlyKindOf`), or null.
+                 */
+                openRoomFeatures: setRoomSess ? {
+                    cells: featureCellsOf(setRoomSess.record()),
+                    drawn: lastFeatureDraw,
+                    viewOnly: (() => {
+                        const { entry } = mazeEntryAt(setSession.record(), setRoomIndex);
+                        return viewOnlyKindOf(entry);
+                    })(),
+                } : null,
                 /**
                  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE THIRD SESSION.** A world
                  * strip can have a maze room open HERE and a Seedling room open

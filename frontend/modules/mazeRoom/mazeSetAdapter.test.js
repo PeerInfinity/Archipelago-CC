@@ -888,9 +888,15 @@ describe('⛓⛓⛓ a maze ROOM session closes into the library as ONE `replace-
             const was = serializeMazeWorld(world, today);
             if (region === 'level_62') {
                 // ⛓ the action_lib case: today's bytes, plus the document's whole action_lib (its pole's struck_from)
-                const { action_lib: actions, ...rest } = lab;
+                // ⛓ F2 lab-maze-derived-view-copy: a room with INTERIOR exits (level_62 is a Seedling-derived room) also
+                //   keeps its level-world fields (`mazeLabCapture` (3)) — each one byte-equal to the room's own payload;
+                //   today's bytes are unchanged underneath. Every other room of the sample is still exactly today's.
+                const payload = sidecars[region].playable_payload;
+                const added = Object.keys(lab).filter((k) => !Object.hasOwn(was, k));
+                expect(added).toEqual(['action_lib', 'shared_world', 'level', 'tile_size', 'origin']);
+                const rest = Object.fromEntries(Object.entries(lab).filter(([k]) => !added.includes(k)));
                 expect(JSON.stringify(rest)).toBe(JSON.stringify(was));
-                expect(JSON.stringify(actions)).toBe(JSON.stringify(sidecars[region].playable_payload.action_lib));
+                for (const k of added) expect(JSON.stringify(lab[k]), k).toBe(JSON.stringify(payload[k]));
             } else {
                 expect(JSON.stringify(lab), region).toBe(JSON.stringify(was));
             }

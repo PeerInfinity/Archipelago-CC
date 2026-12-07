@@ -60,10 +60,11 @@ import {
     stampLibraryIdentity, validateRegionLibrary,
 } from '../procgenPipeline/regionLibraryValidator.js';
 import {
-    blankTileGridLibraryEntry, captureTileGridLibraryEntry, interiorExitCount, isInteriorExit,
+    blankTileGridLibraryEntry, captureTileGridLibraryEntry, isInteriorExit,
 } from './mazeLibraryEntry.js';
 import { createWorld } from './mazeRoomEngine.js';
 import { captureExtract, captureSerialize } from './mazeLabCapture.js';
+import { COPY_MARKER, viewOnlyKindOf } from './mazeDerivedCopy.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
     LINK_ONE_WAY_DEFAULT, assertOverlay, deriveAtlasOf, emptyMazeOverlay, exitRuleKey,
@@ -113,9 +114,12 @@ const DERIVED_ENTRY_FIELDS = Object.freeze([
  * @returns {string|null} the refusal, by name, or null for an editable room
  */
 export function viewOnlyRefusal(entry, room) {
-    const n = Number.isInteger(entry?.interior_exits) ? entry.interior_exits
-        : interiorExitCount(entry?.payload?.exits);
-    if (!(n > 0)) return null;
+    // ⛓ F2 lab-maze-derived-view-copy (⚖ design-13 D13-5, js-35 Q4): the key is `mazeDerivedCopy.viewOnlyKindOf` — the
+    //   payload's `level` (derived), or interior exits on an entry that is not an editable copy (`converted_from` at
+    //   ENTRY level). The same 126 committed rooms are view-only; a copy is editable; every other room as before.
+    const kind = viewOnlyKindOf(entry);
+    if (!kind) return null;
+    const n = kind.interiorExits;
     return `room ${room} ("${entry.name ?? entry.entry_id}") has ${n} interior exit(s) (teleporters / doors / seams): `
         + 'it is a Seedling-derived room, and the lab opens it VIEW-ONLY until "Make an editable copy" lands (F2). '
         + 'Nothing was changed.';
@@ -601,7 +605,10 @@ function setRoomField(record, { room, field, value }) {
 
 function replaceRoom(record, { room, payload }, deps) {
     const entry = roomAt(record, room, 'replace-room');
-    const next = entryFromPayload(payload, { entry_id: entry.entry_id, name: entry.name }, deps);
+    const captured = entryFromPayload(payload, { entry_id: entry.entry_id, name: entry.name }, deps);
+    // ⛓ F2 — an editable copy's provenance (`converted_from`, ENTRY-level) rides across the close: the payload is
+    //   re-captured from the world, which does not hold it. Provenance only: nothing on the rules path reads it.
+    const next = Object.hasOwn(entry, COPY_MARKER) ? { ...captured, [COPY_MARKER]: entry[COPY_MARKER] } : captured;
     // ⛓ F1 — a view-only room may be re-captured UNCHANGED (an unedited close is a no-op), never changed.
     const viewOnly = viewOnlyRefusal(entry, room);
     if (viewOnly && canonicalJson(next) !== canonicalJson(entry)) {

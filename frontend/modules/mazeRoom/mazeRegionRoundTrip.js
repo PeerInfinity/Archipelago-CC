@@ -66,6 +66,7 @@ import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
+import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { reseatThings } from './mazeThings.js';
@@ -77,6 +78,18 @@ const CAPTURE_DEPS = Object.freeze({
     extract: extractPathsAndObstacles,
     substrate: 'maze',
 });
+
+/**
+ * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ js-35 Q1, 2026-12-07) — **THE TRIPLE A CALLER THAT NAMES NONE GETS.** A room
+ * with INTERIOR exits (today exactly the 126 Seedling-derived rooms) opens through the lab's triple
+ * (`mazeLabCapture.LAB_CAPTURE_DEPS`), which keeps its level-world fields, so the lab DRAWS them on every surface (the
+ * hub's Edit ▸ and the pipeline's included) and the 3 counted rooms open VIEW-ONLY rather than being refused here; their
+ * `save()` still derives and still refuses them by the engine's sentence. ⛔ Every other room keeps `CAPTURE_DEPS`,
+ * byte for byte (js-32's "the hub's round trip is unmoved", narrowed to its subject). A caller that names a triple
+ * (the Maze Room panel's door) gets that one.
+ */
+const depsFor = (payload, captureDeps) => captureDeps
+    ?? (interiorExitCount(payload?.exits) > 0 ? LAB_CAPTURE_DEPS : CAPTURE_DEPS);
 
 /**
  * ⛓ The exit fields GEOMETRY owns — the tile the exit sits on and which wall it
@@ -125,7 +138,7 @@ const obstacleLibOf = (payload) => (payload?.obstacleLib
  * `carried_rules: null` contract all come from the ONE writer of a payload
  * from a world, and a second assembly would drift the day capture's does.
  */
-function open({ regionId, payload }, { captureDeps = CAPTURE_DEPS } = {}) {
+function open({ regionId, payload }, { captureDeps = null } = {}) {
     // ⛓ CONTENT SETS TILE-3 — with its placed tile kinds, so the room the lab opens shows (and can edit) them.
     const world = deserializeMazeWorldWithKinds(payload);
     // ⛓ lab-maze-refused-rooms-fix (⚖ js-32 2026-12-04) — `captureDeps` is the CALLER's: the Maze Room panel's door
@@ -134,7 +147,7 @@ function open({ regionId, payload }, { captureDeps = CAPTURE_DEPS } = {}) {
     const entry = captureTileGridLibraryEntry(
         { region_id: regionId, playable_payload: world },
         { entry_id: regionId, name: regionId },
-        captureDeps,
+        depsFor(payload, captureDeps),
     );
     const library = stampLibraryIdentity({
         schema_version: 1,
@@ -174,15 +187,17 @@ function open({ regionId, payload }, { captureDeps = CAPTURE_DEPS } = {}) {
  * and the save is today's, byte for byte.
  * @returns {null|{payload: object, world: object}}
  */
-function viewOnlySave(saved, { regionId, payload, captureDeps = CAPTURE_DEPS }) {
+function viewOnlySave(saved, { regionId, payload, captureDeps = null }) {
     if (interiorExitCount(payload?.exits) === 0) return null;
     const entry = saved?.library?.entries?.[0];
     const bytes = (o) => JSON.stringify(o);
-    // ⛓ the capture the OPENER used (`ctx.captureDeps`: the Maze Room panel's door passes the lab's; the hub passes
-    //   nothing and keeps today's triple) — this module imports no capture deps of its own.
+    // ⛓ the capture the OPENER used, resolved exactly as `open` resolved it (`depsFor`): the caller's triple when it
+    //   names one (the Maze Room panel's door passes the lab's), else — F2 — the lab's for a room with interior exits
+    //   (every view-only room reaches here with them) and the hub's own `CAPTURE_DEPS` for every other room.
     let own;
     try {
-        own = bytes(open({ regionId, payload }, { captureDeps }).session.record.entries[0]) === bytes(entry);
+        own = bytes(open({ regionId, payload }, { captureDeps: depsFor(payload, captureDeps) }).session.record.entries[0])
+            === bytes(entry);
     } catch (e) {
         // ⛔ the room's own capture refuses it (a counted room under the hub's triple): say THAT, by its sentence —
         //   never "carries an edit", which the save may not

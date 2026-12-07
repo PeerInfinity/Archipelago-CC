@@ -11,7 +11,9 @@ import {
     LAB_CAPTURE_DEPS, captureExtract, captureSerialize, countedRequirements, countedRequirementsNote, namesOnlyExtraction,
 } from './mazeLabCapture.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
-import { MAZE_CAPTURE_DEPS, closeRoomSession, createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
+import {
+    MAZE_CAPTURE_DEPS, closeRoomSession, createMazeSetAdapter, createSetSession, viewOnlyRefusal,
+} from './mazeSetAdapter.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
@@ -90,11 +92,24 @@ describe('⛓ captureExtract / captureSerialize — today\'s functions on every 
         const ex = extractPathsAndObstacles(struck, { regionId: 'level_62' });
         const lab = captureSerialize(struck, ex);
         expect(bytes(lab.action_lib)).toBe(bytes(payloadOf('level_62').action_lib));
-        const { action_lib: _a, ...rest } = lab;
-        expect(bytes(rest)).toBe(bytes(serializeMazeWorld(struck, ex)));
+        // ⛓ F2 lab-maze-derived-view-copy: both rooms have INTERIOR exits (Seedling-derived), so each also keeps its
+        //   level-world fields (`mazeLabCapture` (3)), each byte-equal to the room's own payload; underneath, the
+        //   capture is today's bytes. A room WITHOUT interior exits is pinned unmoved below and corpus-wide in
+        //   `mazeLoadedRoomDoor.slow.test.js` (`captureMoves`).
+        const today = (world, x) => bytes(serializeMazeWorld(world, x));
+        const underneath = (out, was, payload) => {
+            const added = Object.keys(out).filter((k) => !Object.hasOwn(was, k));
+            for (const k of added) expect(bytes(out[k]), k).toBe(bytes(payload[k]));
+            return [added, bytes(Object.fromEntries(Object.entries(out).filter(([k]) => !added.includes(k))))];
+        };
+        const [addedStruck, restStruck] = underneath(lab, serializeMazeWorld(struck, ex), payloadOf('level_62'));
+        expect(addedStruck).toContain('action_lib');
+        expect(restStruck).toBe(today(struck, ex));
         const byOnly = worldOf('level_28__r0c6');
         const ex2 = extractPathsAndObstacles(byOnly, { regionId: 'level_28__r0c6' });
-        expect(bytes(captureSerialize(byOnly, ex2))).toBe(bytes(serializeMazeWorld(byOnly, ex2)));
+        const [addedBy, restBy] = underneath(captureSerialize(byOnly, ex2), serializeMazeWorld(byOnly, ex2), payloadOf('level_28__r0c6'));
+        expect(addedBy).toContain('level');
+        expect(restBy).toBe(today(byOnly, ex2));
     });
 
     it('the lab\'s set arm and the door share the triple', () => {
@@ -104,29 +119,56 @@ describe('⛓ captureExtract / captureSerialize — today\'s functions on every 
     });
 });
 
-describe('⛔ the hub\'s round trip is unmoved (⚖ js-32)', () => {
+/**
+ * ⛓ F2 lab-maze-derived-view-copy (⚖ js-35 Q1, 2026-12-07) — js-32's pins, NARROWED to their subject: a room WITHOUT
+ * interior exits opens through the hub's own triple, unmoved. Every counted / struck_from room in the corpus is
+ * Seedling-derived (it HAS interior exits), so the unmoved subject is the same room with its exits given an edge side —
+ * a room the hub would open exactly as before F2. The derived rooms themselves get the NEW pins below.
+ */
+const asEdgeRoom = (payload) => ({ ...payload, exits: payload.exits.map((x) => ({ ...x, side: 'N' })) });
+
+describe('⛔ the hub\'s round trip is unmoved for a room WITHOUT interior exits (⚖ js-32, narrowed by ⚖ js-35 Q1)', () => {
     it('open() without captureDeps still refuses a counted room with the engine\'s sentence', () => {
-        expect(() => mazeRegionRoundTrip.open({ regionId: 'level_53__r2c2', payload: payloadOf('level_53__r2c2') }))
+        expect(() => mazeRegionRoundTrip.open({ regionId: 'level_53__r2c2', payload: asEdgeRoom(payloadOf('level_53__r2c2')) }))
             .toThrow(SHIELD);
     });
 
     it('open() without captureDeps still hands the lab a struck_from room WITHOUT its action_lib (today\'s capture)', () => {
-        const { session } = mazeRegionRoundTrip.open({ regionId: 'level_62', payload: payloadOf('level_62') });
+        const { session } = mazeRegionRoundTrip.open({ regionId: 'level_62', payload: asEdgeRoom(payloadOf('level_62')) });
         expect(Object.hasOwn(session.record.entries[0].payload, 'action_lib')).toBe(false);
+    });
+});
+
+describe('⛓ F2 — a room WITH interior exits opens through the lab\'s triple on every surface (⚖ js-35 Q1)', () => {
+    it.each(['level_53__r2c2', 'level_71__r0c6', 'level_73__r0c4'])(
+        'the counted room %s opens VIEW-ONLY through the hub (no captureDeps), keeping its level-world fields', (region) => {
+            const { session } = mazeRegionRoundTrip.open({ regionId: region, payload: payloadOf(region) });
+            const entry = session.record.entries[0];
+            expect(entry.payload.level).toBe(payloadOf(region).level);
+            expect(viewOnlyRefusal(entry, 0)).toMatch(/VIEW-ONLY/);
+        },
+    );
+
+    it('a struck_from room\'s hub capture carries its WHOLE action_lib, byte-equal', () => {
+        const { session } = mazeRegionRoundTrip.open({ regionId: 'level_62', payload: payloadOf('level_62') });
+        expect(bytes(session.record.entries[0].payload.action_lib)).toBe(bytes(payloadOf('level_62').action_lib));
     });
 
     it('save() still derives, and refuses a counted room by the engine\'s sentence; savePayload derives nothing', () => {
         const ctx = { regionId: 'level_53__r2c2', payload: payloadOf('level_53__r2c2') };
         const saved = noEditClose(mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS }).session.record);
         expect(() => mazeRegionRoundTrip.save(saved, ctx)).toThrow(SHIELD);
-        // ⛓ F1 lab-maze-interior-exits: a room with interior exits saves VIEW-ONLY against the OPENER's capture, so the
-        //   payload-only save names the lab's triple (as the door's own ctx does); under the hub's it is refused by the
-        //   engine's sentence above, quoted
-        const p = mazeRegionRoundTrip.savePayload(saved, { ...ctx, captureDeps: LAB_CAPTURE_DEPS });
-        expect(Object.keys(p).sort()).toEqual(['payload', 'world']);
-        expect(() => mazeRegionRoundTrip.savePayload(saved, ctx)).toThrow(SHIELD);
+        // ⛓ the payload-only save is the view-only save: the ORIGINAL payload, verbatim (⚖ design-13 b1), under the
+        //   opener's triple and under the hub's default alike (F1 refused the latter by the engine's sentence)
+        for (const c of [{ ...ctx, captureDeps: LAB_CAPTURE_DEPS }, ctx]) {
+            const p = mazeRegionRoundTrip.savePayload(saved, c);
+            expect(Object.keys(p).sort()).toEqual(['payload', 'world']);
+            expect(bytes(p.payload)).toBe(bytes(ctx.payload));
+        }
     });
+});
 
+describe('⛔ the hub\'s save() = savePayload() + the derivation (⚖ js-32)', () => {
     it.each([
         'procgen_maze/AP_1/AP_1_rules.json', 'tile_kinds_demo/AP_1/AP_1_rules.json', 'meta_trial/AP_1/AP_1_rules.json',
     ])('%s: save() = savePayload() + the derivation — the same payload bytes, for every maze room', (rel) => {
@@ -195,10 +237,24 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
         //   (`mazeRoomLibrary`'s instantiate / atlas extractor, the hub, the pipeline)
         const importers = files.filter((f) => /from\s*['"][^'"]*mazeLabCapture\.js['"]/.test(readFileSync(f, 'latin1')))
             .map((f) => relative(ROOT, f)).sort();
+        // ⛓ F2 (⚖ js-35 Q1/Q4): `mazeRegionRoundTrip` takes the lab's triple for a room WITH interior exits, for its
+        //   CAPTURE only (`depsFor` → `open` / `viewOnlySave`); `mazeDerivedCopy` captures a copy with the lab's serializer.
+        //   ⛔ Neither derives with it: the hub's `save` derives with `extractPathsAndObstacles` on the saved world.
         expect(importers).toEqual([
+            'frontend/modules/mazeRoom/mazeDerivedCopy.js',
             'frontend/modules/mazeRoom/mazeLabView.js',
             'frontend/modules/mazeRoom/mazeLoadedRoomDoor.js',
+            'frontend/modules/mazeRoom/mazeRegionRoundTrip.js',
             'frontend/modules/mazeRoom/mazeSetAdapter.js',
         ]);
+        const code = (rel) => readFileSync(join(ROOT, rel), 'latin1').split('\n')
+            .map((l) => l.replace(/\/\/.*$/, '')).filter((l) => !/^\s*\/?\*/.test(l));
+        expect(code('frontend/modules/mazeRoom/mazeRegionRoundTrip.js').filter((l) => l.includes('LAB_CAPTURE_DEPS'))
+            .map((l) => l.trim())).toEqual([
+            "import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';",
+            '?? (interiorExitCount(payload?.exits) > 0 ? LAB_CAPTURE_DEPS : CAPTURE_DEPS);',
+        ]);
+        expect(code('frontend/modules/mazeRoom/mazeDerivedCopy.js').filter((l) => /instantiate|derive|compile|extractPaths/i
+            .test(l) && !/derivedRoomCopyOf|isDerivedPayload/.test(l))).toEqual([]);
     });
 });
