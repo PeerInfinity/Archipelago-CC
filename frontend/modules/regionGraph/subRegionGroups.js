@@ -24,6 +24,11 @@
  *     session-only (`openGroupKeys`). An open group's members keep their own edges; the closed groups merge
  *     (`collapsibleGroups` → `mergeGroupEdges` with the closed groups' `nodeOf` only).
  *   The setting switching between the four values IS option D.
+ *   · ALWAYS BOXED (AN-REGIONS-1; ⚖ Robert 2026-12-07: "in worlds that mix Action Nodes with other substrates, I want
+ *     just the Action Nodes regions to be displayed as boxes"). A group whose every member's substrate declares
+ *     `compositeMap.alwaysBoxed: true` draws as A's box in EVERY view, a group of one too when it folds under a
+ *     key that is not its member (`boxedGroupsOf`); the other groups follow the setting as before. Its box carries
+ *     `alwaysBoxed: true` in its data: no badge, never opened or closed, never in a position store.
  *
  * ⚠ A group node is NOT a region. It has no `regionName`, its id is `GROUP_ID_PREFIX + key` (never a rules region
  * name), and it carries `GROUP_CLASS` (never `region`). Every reader of the graph's nodes finds it through
@@ -98,6 +103,36 @@ export function multiMemberGroups(regionNames, { rules = null, playerId = '1', r
     return out;
 }
 
+/**
+ * ⛓ ALWAYS BOXED (AN-REGIONS-1): split the setting's `groups` (from `multiMemberGroups`, untouched) into the groups
+ * every view draws as a box, `boxed`, and the `rest`, which the view draws as it always did. A display group is boxed
+ * when EVERY member's substrate (its sidecar's `substrate`) declares `compositeMap.alwaysBoxed: true`; a boxed group
+ * of ONE is kept when its key is not its member (a region with one node, folded under the region's name), and a
+ * region that folds to itself is never a box. With no region of such a substrate, `rest` IS `groups` (the same Map)
+ * and `boxed` is empty: every other world builds exactly as before.
+ * @param {Map<string, string[]>} groups - the setting's groups (`multiMemberGroups`)
+ * @param {Iterable<string>} regionNames - every rules region drawn
+ * @param {object} opts - { rules (the raw rules.json), playerId, registry }
+ * @returns {{boxed: Map<string, string[]>, rest: Map<string, string[]>}}
+ */
+export function boxedGroupsOf(groups, regionNames, { rules = null, playerId = '1', registry = null } = {}) {
+    const boxed = new Map();
+    const names = [...regionNames];
+    const sidecars = sidecarIndex(rules, playerId);
+    const flagged = (region) => registry?.get?.(sidecars.get(region)?.substrate)?.compositeMap?.alwaysBoxed === true;
+    if (!registry || !names.some(flagged)) return { boxed, rest: groups };
+    const all = displayGroupsOf(names, { registry, sidecarOf: (n) => sidecars.get(n) ?? null });
+    for (const [key, members] of all) {
+        if (members.every(flagged) && (members.length > 1 || members[0] !== key)) boxed.set(key, members);
+    }
+    if (boxed.size === 0) return { boxed, rest: groups };
+    const rest = new Map([...groups].filter(([key]) => !boxed.has(key)));
+    return { boxed, rest };
+}
+
+/** Is this node an always-boxed group's box (`boxedGroupsOf`)? */
+export const isAlwaysBoxedNode = (node) => isRegionGroupNode(node, 'box') && node.data?.('alwaysBoxed') === true;
+
 /** The parent node's id for display key `key`. */
 export const groupNodeId = (key) => `${GROUP_ID_PREFIX}${key}`;
 
@@ -105,12 +140,14 @@ export const groupNodeId = (key) => `${GROUP_ID_PREFIX}${key}`;
  * The compound parent elements for `groups` (from `multiMemberGroups`) and the member → parent id index. A parent's
  * data: `{ id, label, groupKey, members }` — `members` is the rules regions inside it, in fold order.
  */
-export function groupNodeElements(groups) {
+export function groupNodeElements(groups, { alwaysBoxed = false } = {}) {
     const nodes = [];
     const parentOf = new Map();
     for (const [key, members] of groups) {
         const id = groupNodeId(key);
-        nodes.push({ data: { id, label: key, groupKey: key, members: [...members] }, classes: GROUP_CLASS });
+        const data = { id, label: key, groupKey: key, members: [...members] };
+        if (alwaysBoxed) data.alwaysBoxed = true; // AN-REGIONS-1 (`boxedGroupsOf`); absent on every other box
+        nodes.push({ data, classes: GROUP_CLASS });
         for (const m of members) parentOf.set(m, id);
     }
     return { nodes, parentOf };
