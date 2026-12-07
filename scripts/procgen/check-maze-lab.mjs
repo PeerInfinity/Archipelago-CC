@@ -4748,6 +4748,41 @@ try {
         '⛓ …and the STRIP still names both substrates after the press — nothing was written '
         + 'back', json(afterAllMaze.set.substrates));
 
+    /* ── CLAIM F2: the STANDALONE "Make an editable copy" files the copy and OPENS it ─────────────
+     * ⛓ A raw Seedling-derived sidecar entry (not a lab capture, so the standalone press copies it) in the SET arm:
+     * the banner offers the press; the press files a NEW Lab set in the page's database and opens the copy. ⛔ MEASURED
+     * 2026-12-07 (the F2 shots): without the mount re-render after `openSetRoomAt` the strip said "no room open" and
+     * CLOSE stayed disabled under "It is open here." — this claim reads CLOSE, not only the sentence. */
+    await MAZE('mazeRoomLibrary.js');
+    const { mazeRegionRoundTrip } = await MAZE('mazeRegionRoundTrip.js');
+    const { LAB_CAPTURE_DEPS } = await MAZE('mazeLabCapture.js');
+    const { copyOpenedHereSentence } = await MAZE('mazeDerivedCopy.js');
+    const { stampLibraryIdentity } = await import(join(REPO, 'frontend/modules/procgenPipeline/regionLibraryValidator.js'));
+    const f2Sidecar = JSON.parse(readFileSync(join(REPO,
+        'frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8')).preset_sidecars['1'].level_4;
+    const f2Entry = mazeRegionRoundTrip.open({ regionId: 'level_4', payload: f2Sidecar.playable_payload },
+        { captureDeps: LAB_CAPTURE_DEPS }).session.record.entries[0];
+    const f2Lib = stampLibraryIdentity({ schema_version: 1, library_id: 'check-maze-lab-f2', name: 'level_4',
+        entries: [{ ...f2Entry, payload: f2Sidecar.playable_payload }] }, 'check-maze-lab-f2');
+    await load(`source=set&libraryDb=check-maze-lab-f2&library=/${LIBRARY_PATH}`,
+        () => window.__mazeLab?.set?.mounted === true, 'the SET arm to mount (F2)');
+    await pasteSet(f2Lib, () => (window.__mazeLab?.set?.library_id ?? '').startsWith('check-maze-lab-f2'), 'the F2 library to load');
+    await page.locator('#editSetRooms button').first().click();
+    await settled(() => window.__mazeLab?.set?.openRoom === 0, 'room 0 (level_4) to open VIEW-ONLY');
+    const f2Offered = await page.locator('#labDerivedCopy').isVisible();
+    await page.click('#labDerivedCopy');
+    await settled(() => window.__mazeLab?.set?.copy?.ok === true, 'the press to file the copy');
+    const f2 = await page.evaluate(() => ({
+        status: document.getElementById('status')?.textContent ?? '',
+        open: window.__mazeLab?.set?.openRoom ?? null, library: window.__mazeLab?.set?.library_id ?? null,
+        close: !document.getElementById('editRoomClose')?.disabled,
+        banner: window.__mazeLab?.set?.derivedBanner?.kind ?? null }));
+    check(f2Offered && f2.status.includes(copyOpenedHereSentence('level_4 (editable copy)'))
+        && f2.open === 0 && f2.close === true && /^maze-copy-level_4-/.test(f2.library ?? '') && f2.banner === 'copy',
+        '⛓⛓ **F2 — THE STANDALONE PRESS FILES THE COPY AND OPENS IT**: "It is open here." stands over an OPEN room '
+        + 'whose CLOSE is enabled, the held library is the copy, and the banner is the copy\'s', json(f2));
+    await page.evaluate(() => indexedDB.deleteDatabase('check-maze-lab-f2'));
+
     const deliberate = notFound.filter((u) => u.includes(NO_SUCH_LIBRARY));
     const unexpected404 = notFound.filter(
         (u) => !u.includes(NO_SUCH_LIBRARY) && !u.includes(NO_SUCH_WORLD));
