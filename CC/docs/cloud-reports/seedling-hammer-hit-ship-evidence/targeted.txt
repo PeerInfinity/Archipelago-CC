@@ -16,3 +16,6 @@
   step 24 L16 273t 1h0d passes=solve | t273/273 L17 chaser:bob@96,32 under [t112 walk/dash] | anytime: full 273t hits 1 | dashless:393t/1h full:273t/1h hit-avoid:no(16 tries) | retry: D20:275t/1h D24:272t/1h D32:266t/1h D40:322t/1h D48:266t/1h D64:275t/1h D80:275t/1h D96:275t/1h D128:pre1h 274t/1h D160:pre1h 251t/1h D192:pre2h 266t/1h D240:pre3h 272t/1h
 ## wba-141.json: 1 steps, 1 solved, 1 hit step(s), 1 hit(s), deaths 0
   step 141 L16 231t 1h0d passes=solve | t231/231 L17 chaser:bob@96,32 under [t0 walk/avoid] | anytime: full 231t hits 1 | dashless:287t/1h full:231t/1h hit-avoid:no(16 tries) | retry: D20:231t/1h D24:231t/1h D32:231t/1h D40:231t/1h D48:237t/1h D64:237t/1h D80:266t/1h D96:266t/1h D128:pre1h refused D160:pre1h 243t/1h D192:pre2h 272t/1h D240:pre2h refused
+# wba (cumulative) set, step 152, same probe
+## wba-retry.json: 1 steps, 1 solved, 1 hit step(s), 1 hit(s), deaths 0
+  step 152 L40 2043t 1h0d passes=solve | t1576/2043 L40 bomb:bombpusher@112,128#7 under [t1511 kill/kill] | anytime: full 2043t hits 1 | dashless:no full:2043t/1h hit-avoid:no(16 tries) | retry: D20:refused D24:refused D32:2160t/1h D40:2252t/0h
