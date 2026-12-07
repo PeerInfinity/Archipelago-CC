@@ -68,6 +68,20 @@ export function clockLineOfWorld(mana, substrates = loadedWorldSubstrates(), reg
     return null;
 }
 
+/**
+ * AN-REGIONS-1: the "where you are" line of the loaded world (the first substrate whose `loopSupport.placeLine()`
+ * answers `{text}`), or null — every world whose substrates declare no such hook, or answer null.
+ */
+export function placeLineOfWorld(substrates = loadedWorldSubstrates(), registry = substrateRegistry) {
+    for (const id of candidatesOf(substrates, registry)) {
+        try {
+            const line = registry.get(id)?.loopSupport?.placeLine?.();
+            if (line && typeof line.text === 'string' && line.text) return line;
+        } catch { /* ignore */ }
+    }
+    return null;
+}
+
 /** The pool's name inside a sentence ("mana", "time"). */
 export function poolWord(pool = poolOfWorld()) {
     return pool.name.toLowerCase();

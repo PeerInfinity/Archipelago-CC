@@ -97,7 +97,7 @@ describe('regionLibraryLoader', () => {
         // The engine accepts it end-to-end.
         const { grid } = arrangeShuffledSpiral({
             regionSize: { width: 9, height: 9 }, seed: 1, itemPool: {}, obstaclePool: {},
-            regionParams: {}, growthParams: { substrateQuotas, substrateConfig }, hazardOpts: null,
+            regionParams: {}, growthParams: { substrateQuotas, substrateConfig },
         });
         expect([...grid.allRegions()]).toHaveLength(4);
     });
@@ -139,7 +139,7 @@ describe('regionLibraryLoader', () => {
         const { substrateQuotas, substrateConfig } = buildLibrarySpiralConfig(resolved);
         const { grid } = arrangeShuffledSpiral({
             regionSize: { width: 9, height: 9 }, seed: 1, itemPool: {}, obstaclePool: {},
-            regionParams: {}, growthParams: { substrateQuotas, substrateConfig }, hazardOpts: null,
+            regionParams: {}, growthParams: { substrateQuotas, substrateConfig },
         });
         expect([...grid.allRegions()]).toHaveLength(4);
     });

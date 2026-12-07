@@ -73,6 +73,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `compositeMap.artwork` | boolean (optional) | `true` when the painter draws a picture of the substrate's own content rather than a schematic. The maps' **Substrate art** checkbox (`drawCompositeMap`'s `substrateArt: false`) skips these painters, so their cells get the generic box. `flash_seedling` and `flash_seedling_gen` declare it; maze and text adventure do not, so the checkbox leaves them alone. |
 | `compositeMap.locationTiles` | `(region, { rules, playerId }) → [{ location, x, y, kind }]` (optional) | Where each of the region's locations sits, in the substrate's own tiles. `kind` is `'item'` or `'event'`. A pure data hook for the Region Map panel. Seedling reads an item's tile from the payload's atlas (`locations[].tile`), an event's from its rules `obstacle` (pixels ÷ 16, same level only), and a generated room's from its payload's `locations[].cell`. |
 | `compositeMap.displayRegionOf` | `(regionName, sidecar) → string` (optional) | The display key a whole-level view groups the region under. Seedling answers the payload's `atlas_region`, so `level_7__r0c3` folds onto `level_7` by data, not by name; a generated room answers its own name. The key need not be a region of the rules: a level split into sub-regions has no `level_N` region. |
+| `compositeMap.alwaysBoxed` | `true` (optional) | The Region Graph draws this substrate's display groups (`displayRegionOf`) as labelled boxes in EVERY Sub-regions view, a group of one too when it folds under a key that is not its member; other substrates' groups in the same world follow the setting (`regionGraph/subRegionGroups.js` `boxedGroupsOf`). The box gets no +/− badge and is never saved. ActionNodes declares it (AN-REGIONS-1): its regions are boxes with their node cards inside; a graph without regions forms no group. |
 | `compositeMap.layoutGraph` | `({ rules, player, sidecars, displayRegionOf, start, ...hookCtx }) → { nodes, links, start? }` (optional) | The substrate's half of the Region Map layout ([region-layout.md](region-layout.md)): the world's DISPLAY regions as `nodes`, and its connections as `links` `{ from, to, dir?, kind? }` — `dir` one of `N`/`E`/`S`/`W` or null, `kind` `'join'` (default: an edge transition), `'down'`, `'up'` or `'warp'` (a doorway or teleporter: drawn, never joins). `procgenCore/regionLayoutResolve.js` calls it when no stored `grid_cell` places the world and every sidecar's substrate declares the same hook. Seedling folds sub-regions onto their level, reads `kind` off the `exit_id` prefix (`out_stairsdown`/`out_pit` down, `out_stairsup` up; a join that is not an edge transition is `warp`, `seedlingEdgeTransitionOf`) and `dir` from the door's side (`seedlingSetMap.dirOfExit`), given the level sizes of an atlas it holds (`hookCtx.atlases` adds more). |
 | `compositeMap.regionExtent` | `(region, { rules, playerId, sidecars, displayRegionOf, ...hookCtx }) → { w, h } \| null` (optional) | How big the region's whole level is, in its own tiles. The Region Map panel sizes its cells by it (cells sized by level, the default) and places the location squares against it; with no answer the cell is a uniform box and its squares go on generic places. Seedling answers a generated room's embedded `record` size, else the payload's atlas region `bounds` (the shipped atlases, plus any `hookCtx.atlases`). |
 | `compositeMap.remoteLocationTiles` | `(region, { rules, playerId, sidecars, displayRegionOf }) → [{ location, displayRegion, x, y, kind }]` (optional) | The region's locations whose tile is in ANOTHER display region, with that region's key: the ones `locationTiles` leaves out. Seedling answers the events whose `obstacle.level` is another level, placed in the level that holds the object. A location neither hook places is listed by the Region Map as not on the map. |
@@ -106,6 +107,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.strictQueueActions` | boolean (optional) | ENFORCE `queueActions` (ActionNodes AN-1b). Without it the list only hides controls (the Loops block builder draws no explore button for a region whose entry lists no `explore`). With it, a custom action the list does not hold — an explore, however it was queued — is refused at QUEUE time (`gameState.setCustomActionGuard`, installed by the loops module: `addCustomAction` / `insertCustomActionAt` append nothing and record `gameState.lastQueueRefusal`) and by the entry's start gate, code `action-not-offered` (`loops/strictQueueActions.js`). Opt-in: ActionNodes alone declares it ([action-nodes.md](./action-nodes.md#no-explore)); `loops/strictQueueActions.test.js` holds every other entry's explore unrefused. |
 | `loopSupport.pool` | `() → {name, unit} \| null` (optional) | The loaded world's NAME for the shared pool (ActionNodes AN-TIME-2: a graph's `pool`, e.g. `{name: 'Time', unit: 'h'}`), or null when the substrate's world is not loaded. The Loops and Resources panels and their texts read it through `resourceChannels/poolName.js` in place of "Mana"; with none, every text is the old one. ActionNodes declares it (action-nodes.md § *Time windows, the clock and knowledge*). |
 | `loopSupport.clockLine` | `(mana) → {now, left, leftText, ends} \| null` (optional) | The Resources panel's Time line for a world with a clock: the time now, what is left of the pool, and when the day ends (*Time: 11:00 · 6 h left · the day ends 17:00*); null without a clock. ActionNodes declares it (AN-TIME-2). |
+| `loopSupport.placeLine` | `() → {region, text} \| null` (optional) | The Resources panel's place line for a world with regions: the region the player is in, and its words (*You are at the quay.*); null without regions. ActionNodes declares it (AN-REGIONS-1). |
 | `loopBot` | `{planLoop(context) → {kind, path, reason, lines, key}}` (optional) | The substrate plans whole loops for the Playback Bot. When every region of the loaded world (but its start regions) belongs to this substrate, the bot's loop runner asks it instead of planning one sphere-log target per loop (`playbackBot/substrateLoopPlanner.js`); `path` is the Loops queue to write, `lines` the reasoning log; `done` ends the run. With `context.continueFrom = {region, mana}` it plans the REST of the running loop (the runner's mid-loop replan when an item arrived, AN-3b). ActionNodes declares it ([action-nodes.md](./action-nodes.md#the-bot-planner), AN-3a). |
 | `loopSupport.requiresLoopMode` | boolean | A loop game whose regions only work in loop mode; loops refuses a user loop-mode disable while one is loaded. See [loop-recording.md](./loop-recording.md#requiresloopmode--loop-game-substrates). |
 | `loopSupport.executeVia` | `'solver'` (optional) | A Bot-mode block drives the substrate's PlaybackController and waits for the resulting event: its `perform(target)` where the controller has one, else `walkTo`. An `explore` action engages only a `perform` controller, and loops completes it at once. If absent, actions run on the generic timer. |
@@ -325,7 +327,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 124 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 126 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -372,9 +374,10 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `compositeMap` | — | — | — | 9 keys | 9 keys | — | 5 keys | — | — | — | {drawRegion} |
+| `compositeMap` | {alwaysBoxed, displayRegionOf} | — | — | 9 keys | 9 keys | — | 5 keys | — | — | — | {drawRegion} |
+| `compositeMap.alwaysBoxed` | yes | — | — | — | — | — | — | — | — | — | — |
 | `compositeMap.artwork` | — | — | — | yes | yes | — | — | — | — | — | — |
-| `compositeMap.displayRegionOf` | — | — | — | fn | fn | — | fn | — | — | — | — |
+| `compositeMap.displayRegionOf` | fn | — | — | fn | fn | — | fn | — | — | — | — |
 | `compositeMap.drawRegion` | — | — | — | fn | fn | — | fn | — | — | — | fn |
 | `compositeMap.drawRoute` | — | — | — | fn | fn | — | — | — | — | — | — |
 | `compositeMap.layoutGraph` | — | — | — | fn | fn | — | fn | — | — | — | — |
@@ -388,7 +391,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `loopBot` | {onStop, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 7 keys | 8 keys | 9 keys | 5 keys | 5 keys | 8 keys | 6 keys | 8 keys | 9 keys | 8 keys | 8 keys |
+| `loopSupport` | 8 keys | 8 keys | 9 keys | 5 keys | 5 keys | 8 keys | 6 keys | 8 keys | 9 keys | 8 keys | 8 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -397,6 +400,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.executeVia` | — | solver | solver | solver | solver | solver | — | solver | solver | solver | solver |
 | `loopSupport.instant` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
 | `loopSupport.manual` | no | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `loopSupport.placeLine` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.playClock` | — | — | yes | yes | yes | — | — | — | yes | — | — |
 | `loopSupport.playback` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
 | `loopSupport.pool` | fn | — | — | — | — | — | — | — | — | — | — |

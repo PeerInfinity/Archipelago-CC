@@ -707,7 +707,7 @@ async function editorRegeneratesInOnePress(tc) {
         // the rebuilt region is the pure op's on the same arguments (now cached), byte for byte
         const pure = applyRulesDocOp(docObj, {
             op: 'regenerate-region-sidecar', player: '1', region, substrate: 'cloudberry', seed,
-            regionParams: op?.provenance?.regionParams, hazardOpts: op?.provenance?.hazardOpts,
+            regionParams: op?.provenance?.regionParams,
             size: op?.provenance?.size, freeItems: op?.provenance?.freeItems,
         });
         tc.reportCondition(`the pure op on the same arguments builds (${pure.error ?? 'ok'})`, pure.ok);

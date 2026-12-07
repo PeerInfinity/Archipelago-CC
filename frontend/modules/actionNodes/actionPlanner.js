@@ -30,10 +30,11 @@
 import { applyRegionXpCostEffect, levelFromXP } from '../shared/procgen/xpFormulas.js';
 import { resolvedSettingsOf } from './actionGraph.js';
 import {
-    applyBoost, describePlan, formatMana, loopStartState, perform, poolAmountOf, poolWordOf, priceOf, questionReady, waitNote,
-    waitOf, whyNot,
+    applyBoost, describePlan, formatMana, loopStartState, perform, poolAmountOf, poolWordOf, priceOf, questionReady, travelOf,
+    waitNote, waitOf, whyNot,
 } from './actionModel.js';
 import { DEFAULT_STATE_BUDGET, enumerateLoop, planTo } from './actionSearch.js';
+import { NOT_NOW } from './knownHours.js';
 
 /** The kinds of plan `planLoop` returns. */
 export const PLAN_KINDS = Object.freeze({
@@ -42,19 +43,23 @@ export const PLAN_KINDS = Object.freeze({
     PAGE: 'page',
 });
 
-/** What one performance of node `i` takes from the pool at `s`: its price plus any wait for its window. */
-const costAt = (model, s, i, costs) => priceOf(model, i, costs) + waitOf(model, s, i);
+/**
+ * What one performance of node `i` takes from the pool at `s`: its price plus any wait for its window, plus
+ * (AN-REGIONS-1) the way there from where `s` stands.
+ */
+const costAt = (model, s, i, costs) => priceOf(model, i, costs) + waitOf(model, s, i) + travelOf(model, s, i);
 
 /**
  * The waits along `plan` from `state`, as a reasoning-line suffix ("; Watch the Ferry waits 2 (opens 12:00)"), or ''
  * when nothing waits — so a windowless graph's lines are exactly what they were.
  */
-function waitsAlong(model, state, plan, costs) {
+function waitsAlong(model, state, plan, costs, hiddenWindow = () => false) {
     if (!model.windowed) return '';
     const notes = [];
     let s = state;
     for (const i of plan) {
-        const note = waitNote(model, s, i);
+        // AN-HOURS-1: a window the case keeps back gets no wait note (it would say when it opens).
+        const note = hiddenWindow(i) ? null : waitNote(model, s, i);
         if (note) notes.push(`${model.nodes[i].name} ${note}`);
         s = perform(model, s, i, { costs });
     }
@@ -107,7 +112,10 @@ export function orderForMana(model, state, plan, costs) {
     // ⛓ AN-TIME-1: the target is checked too. A reorder ends at the same counts, so without windows the target is
     // exactly as legal as in `plan`; with an `until` window a reorder can bring it too late — keep `plan` then.
     if (whyNot(model, s, last, { costs, ignoreMana: true })) return plan;
-    return [...out, last];
+    const reordered = [...out, last];
+    // ⛓ AN-REGIONS-1: a reorder changes the route, so its travel; keep it only when it is short by no more.
+    if (model.regioned && manaShortfall(model, state, reordered, costs) > manaShortfall(model, state, plan, costs) + 1e-9) return plan;
+    return reordered;
 }
 
 /** How many steps of `plan` complete from `state` before one cannot be paid for. */
@@ -153,10 +161,16 @@ export function affordablePrefix(model, state, plan, costs) {
  *     plans padded with any affordable node; the cone returns the unpadded plan. No caller reads that plan: an
  *     affordable target is earned by the main search, and the reasoning lines read only the shortfall there.
  *
+ * Regions (AN-REGIONS-1). Dropping a node from a route replaces the way P→D→Q with P→Q, which is no longer when the
+ * travel table keeps the triangle inequality (`model.metric`); a dropped node still cost its own time, so the argument
+ * holds unchanged. A table that breaks it (a detour cheaper than the direct way) lets an unrelated visit SAVE time as
+ * a stepping stone, so there the cone is every node.
+ *
  * @returns {boolean[]} by node index
  */
 export function relevantNodes(model, state, target, costs) {
     const n = model.nodes.length;
+    if (model.regioned && !model.metric) return new Array(n).fill(true);
     const statProducers = model.statIds.map(() => []);
     const resProducers = model.resourceIds.map(() => []);
     model.nodes.forEach((node, i) => {
@@ -214,10 +228,15 @@ export function leastShortPlan(model, state, target, costs, budget = DEFAULT_STA
  * @param {object} [opts.start]        the state to plan from (default: a fresh loop with `items`)
  * @param {Iterable<string>} [opts.solved]  mystery question ids already solved (checked) — AN-MYST-2
  * @param {number} [opts.budget]
+ * @param {Iterable<string>} [opts.hiddenWindows]  AN-HOURS-1: node ids whose window the case keeps back (knownHours.js).
+ *   DISPLAY only: their reasoning lines name no wait and no closing time; the plan is the same with or without it
  * @returns {{kind: string, plan: string[], attempt: string|null, earns: string[], manaLeft: number, lines: string[]}}
  *   `plan` is node ids to perform in order; `attempt` a node to start without the mana to finish (drained as XP).
  */
-export function planLoop(model, { items = {}, checked = [], xp = {}, start, solved = [], budget = DEFAULT_STATE_BUDGET } = {}) {
+export function planLoop(model, { items = {}, checked = [], xp = {}, start, solved = [], budget = DEFAULT_STATE_BUDGET,
+    hiddenWindows = [] } = {}) {
+    const hiddenIds = new Set(hiddenWindows);
+    const hiddenWindow = (i) => hiddenIds.has(model.nodes[i]?.id);
     const done = new Set(checked);
     const solvedSet = new Set(solved);
     const costs = livePrices(model, xp);
@@ -254,7 +273,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
     if (goalAt >= 0) {
         const plan = planTo(entries, goalAt);
         const left = entries[goalAt].state.mana;
-        lines.push(`Goal reachable: ${name(goal)} via ${describePlan(model, plan)} (${plan.length} performance${plan.length === 1 ? '' : 's'}, ${poolAmountOf(model, left)} left)${waitsAlong(model, first, plan, costs)}.`);
+        lines.push(`Goal reachable: ${name(goal)} via ${describePlan(model, plan)} (${plan.length} performance${plan.length === 1 ? '' : 's'}, ${poolAmountOf(model, left)} left)${waitsAlong(model, first, plan, costs, hiddenWindow)}.`);
         return { kind: PLAN_KINDS.GOAL, plan: ids(plan), attempt: null, earns: [name(goal)], manaLeft: left, lines };
     }
 
@@ -276,7 +295,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
     if (best) {
         const plan = planTo(entries, best.k);
         const earnedNames = best.earned.map(name);
-        lines.push(`Chose: ${describePlan(model, plan)}, earning ${earnedNames.join(', ')} (${poolAmountOf(model, best.state.mana)} left)${waitsAlong(model, first, plan, costs)}.`);
+        lines.push(`Chose: ${describePlan(model, plan)}, earning ${earnedNames.join(', ')} (${poolAmountOf(model, best.state.mana)} left)${waitsAlong(model, first, plan, costs, hiddenWindow)}.`);
         for (const c of openChecks) {
             if (best.earned.includes(c)) continue;
             const a = alone.get(c);
@@ -286,7 +305,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
                     : `not together with ${earnedNames.join(', ')}`;
                 lines.push(`  ${name(c)}: ${why} (alone: ${describePlan(model, a.plan)}, ${poolAmountOf(model, a.left)} left).`);
             } else {
-                lines.push(`  ${name(c)}: ${notThisLoop(model, first, c, costs, budget)}.`);
+                lines.push(`  ${name(c)}: ${notThisLoop(model, first, c, costs, budget, hiddenWindow)}.`);
             }
         }
         return { kind: PLAN_KINDS.CHECKS, plan: ids(plan), attempt: null, earns: earnedNames, manaLeft: best.state.mana, lines };
@@ -306,8 +325,8 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
         if (learn) {
             const plan = planTo(entries, learn.k);
             const names = learn.got.map((f) => model.knowledge[f].name);
-            lines.push(`No check can be earned this loop. Learning ${names.join(', ')}: ${describePlan(model, plan)} (${poolAmountOf(model, learn.state.mana)} left)${waitsAlong(model, first, plan, costs)}.`);
-            for (const t of [...openChecks, ...goalTargets]) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget)}.`);
+            lines.push(`No check can be earned this loop. Learning ${names.join(', ')}: ${describePlan(model, plan)} (${poolAmountOf(model, learn.state.mana)} left)${waitsAlong(model, first, plan, costs, hiddenWindow)}.`);
+            for (const t of [...openChecks, ...goalTargets]) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget, hiddenWindow)}.`);
             return { kind: PLAN_KINDS.LEARN, plan: ids(plan), attempt: null, earns: [], learns: names, manaLeft: learn.state.mana, lines };
         }
     }
@@ -337,7 +356,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
         lines.push(`No check can be earned this loop. Closest: ${name(closest.t)}, short by ${poolAmountOf(model, closest.short)} `
             + `(${describePlan(model, closest.plan)}).`);
         lines.push(`Spending it for region XP: ${describePlan(model, plan)}${attempt !== null ? `, then attempting ${name(attempt)} with ${poolAmountOf(model, state.mana)}` : ''}.`);
-        for (const t of targets) if (t !== closest.t) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget)}.`);
+        for (const t of targets) if (t !== closest.t) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget, hiddenWindow)}.`);
         return {
             kind: PLAN_KINDS.XP, plan: ids(plan), attempt: attempt === null ? null : model.nodes[attempt].id,
             earns: [], manaLeft: attempt === null ? state.mana : 0, lines,
@@ -350,7 +369,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
     const plan = planTo(entries, most);
     lines.push(`Waiting for an item: no remaining check can be earned with what is held, whatever the ${poolWordOf(model)}.`);
     lines.push(`Spending ${poolAmountOf(model, entries[most].state.spent)} for region XP: ${describePlan(model, plan)}.`);
-    for (const t of targets) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget)}.`);
+    for (const t of targets) lines.push(`  ${name(t)}: ${notThisLoop(model, first, t, costs, budget, hiddenWindow)}.`);
     return { kind: PLAN_KINDS.WAIT, plan: ids(plan), attempt: null, earns: [], manaLeft: entries[most].state.mana, lines };
 }
 
@@ -370,7 +389,7 @@ function neededKnowledge(model, start, done) {
 }
 
 /** Why target `t` cannot be earned this loop: short of mana by how much, or what requirement no plan meets. */
-function notThisLoop(model, start, t, costs, budget) {
+function notThisLoop(model, start, t, costs, budget, hiddenWindow = () => false) {
     const s = leastShortPlan(model, start, t, costs, budget);
     if (s) return `short by ${poolAmountOf(model, s.short)} (${describePlan(model, s.plan)})`;
     // Not even with unlimited mana: name the first requirement the node itself fails at its best state.
@@ -379,7 +398,10 @@ function notThisLoop(model, start, t, costs, budget) {
     const reached = entries.filter(({ state }) => whyNot(model, state, t, { costs, ignoreMana: true })?.code !== 'not-reached');
     if (!reached.length) return 'not reached this loop with what is held';
     const refusal = whyNot(model, reached[reached.length - 1].state, t, { costs, ignoreMana: true });
-    if (refusal?.code === 'knowledge' || refusal?.code === 'solved' || refusal?.code === 'too-late') return refusal.text;
+    // AN-HOURS-1: too late for a window the case keeps back is "not now" (the time would say when it shuts).
+    if (refusal?.code === 'too-late' && hiddenWindow(t)) return NOT_NOW.text;
+    // AN-EFFECTS-1: a node shut this loop is said as the model says it (no item would open it).
+    if (refusal?.code === 'knowledge' || refusal?.code === 'solved' || refusal?.code === 'too-late' || refusal?.code === 'shut') return refusal.text;
     return refusal ? `${refusal.text}, needs an item` : 'needs an item';
 }
 
@@ -448,7 +470,8 @@ export function playToGoal(model, { placements = {}, xpGainScale, maxLoops = 100
                 const i = model.nodeIx.get(id);
                 const refusal = whyNot(model, state, i, { costs });
                 if (refusal) { row.lines.push(`  ✗ ${model.nodes[i].name}: ${refusal.text} (plan abandoned)`); break; }
-                const price = priceOf(model, i, costs);
+                // AN-REGIONS-1: the way there is part of what the node is paid (Loops charges it in the act), so it earns XP too.
+                const price = priceOf(model, i, costs) + travelOf(model, state, i);
                 state = perform(model, state, i, { costs });
                 xp[id] = (xp[id] ?? 0) + price * scale;
                 row.performed.push(id);

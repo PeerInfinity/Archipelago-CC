@@ -262,7 +262,6 @@ describe('the office placed whole (the shuffled spiral)', () => {
     const { grid, startCell, stats } = arrangeShuffledSpiral({
       regionSize: { width: 7, height: 7 }, itemPool: { victory: 1, key_red: 1, key_green: 1 }, obstaclePool: {}, seed: 5, regionParams: {},
       growthParams: { substrateQuotas: { maze: 3, mystery: 1 }, maxItemsPerRegion: 2, startSubstrate: 'maze', substrateConfig: { mystery: cfg } },
-      hazardOpts: {},
     });
     const rules = buildRulesJson(grid, { startCell, seed: 5, completionConditionItem: 'Victory', procgenMetadata: { driver: 'test', stop_reason: stats.stopReason } });
     const [regionName, sidecar] = Object.entries(rules.preset_sidecars['1']).find(([, s]) => s.substrate === MYSTERY_SUBSTRATE_ID);

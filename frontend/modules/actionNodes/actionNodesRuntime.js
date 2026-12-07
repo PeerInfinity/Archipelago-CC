@@ -56,9 +56,14 @@
  * No DOM. Every effect goes through the injected `env` (index.js wires the app's; the tests a fake).
  */
 
-import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf, solvedFlagOf } from './actionModel.js';
+import {
+    whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf, shutByOf, solvedFlagOf, travelPartOf,
+    travelModelOf, travelOf, regionNameOf,
+} from './actionModel.js';
+import { travelChangedText, whereYouAreText } from './regionWords.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
+import { NOT_NOW, hiddenOf, maskWhy, toldOfBlock } from './knownHours.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
 import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
@@ -81,6 +86,8 @@ export const RUNTIME_REFUSALS = Object.freeze({
     targetNotReached: 'target-not-reached',
     queueElsewhere: 'queue-ends-elsewhere',
     tooEarly: 'too-early',
+    // AN-REGIONS-1: a queued act whose stated way there (`params.travel`) is no longer the way from where the loop stands.
+    travelChanged: 'travel-changed',
 });
 
 const amountPairs = (named, ix) => Object.entries(named ?? {})
@@ -131,9 +138,14 @@ export function runtimeModelOf(block, payloads) {
     const knowIx = new Map(knowledgeIds.map((id, i) => [id, i]));
     const flagsOf = (named, idOf = (k) => k) => Object.keys(named && typeof named === 'object' ? named : {})
         .map((k) => knowIx.get(idOf(k))).filter((k) => k !== undefined);
-    const nodes = nodeIds.map((id) => {
+    // AN-EFFECTS-1: who shuts each node (a payload's `shuts`, written only when the node has it).
+    const shutBy = shutByOf(nodeIds, (id) => (Array.isArray(payloads[id]?.shuts) ? payloads[id].shuts : []));
+    // AN-REGIONS-1: the block's `regions` / `travel` and each payload's `region` (written only for a world with regions).
+    const travelPart = travelPartOf(nodeIds, block.regions, block.travel, (id) => (id === block.start ? undefined : payloads[id]?.region));
+    const nodes = nodeIds.map((id, i) => {
         const p = payloads[id];
         return Object.freeze({
+            ...(travelPart.regioned ? { region: travelPart.nodeRegions[i] } : {}),
             id,
             name: p.name ?? id,
             kind: p.kind,
@@ -150,6 +162,7 @@ export function runtimeModelOf(block, payloads) {
             until: typeof p.window?.until === 'number' ? p.window.until : Infinity,
             reqKnow: [...flagsOf(p.requires?.knowledge), ...flagsOf(p.requires?.solved, solvedFlagIdOf)],
             learns: flagsOf(p.results?.learns),
+            shutBy: shutBy[i],
             exits: (p.exits ?? []).map((e) => ({
                 name: e.exitName ?? e.exit_id, target: e.targetRegion ?? e.exit_id, reverse: e.reverse === true,
             })),
@@ -185,9 +198,13 @@ export function runtimeModelOf(block, payloads) {
         // AN-REC-1: the case has a typed present (the compiler checked the graph's `mystery.present` against the
         // export): the day's length in units, else null (every other world).
         mysteryDay: Number.isInteger(block.mystery?.present?.day) ? block.mystery.present.day : null,
+        // AN-HOURS-1: which paper's item tells each node's window and `after` (a learnt box), else null. DISPLAY only:
+        // the model's rules (`whyNot`) and the planners never read it (knownHours.js).
+        told: toldOfBlock(block),
         startIndex: nodeIx.get(block.start),
         goalIndex: nodes.findIndex((n) => n.kind === 'goal'),
         loopMana: block.loop?.mana ?? 0,
+        ...travelModelOf(travelPart),
         ...questionsPartOf(questionsOfCasePayloads(block, payloads)),
     });
 }
@@ -240,6 +257,7 @@ export class ActionNodesRuntime {
         this.discovered = new Set();
         this.checked = new Set();
         this.clock = 0;
+        this.at = null;
         this.known = new Set();
         this.loopNumber = 1;
         this.completedLoops = new Map();
@@ -332,6 +350,15 @@ export class ActionNodesRuntime {
     }
 
     /**
+     * AN-REGIONS-1: the Resources panel's "where you are" line (`loopSupport.placeLine`), or null in a world without
+     * regions: `{region, text}` — the region's name and the sentence (regionWords.js).
+     */
+    placeLine() {
+        const name = this.model ? regionNameOf(this.model, this.liveState()) : null;
+        return name ? { region: name, text: whereYouAreText(name) } : null;
+    }
+
+    /**
      * Nodes performed in an EARLIER loop than the current one (⚖ Q6, minimal form): `[{nodeId, name, loop}]`, by the
      * loop they were first performed in, then the graph's order.
      */
@@ -415,6 +442,8 @@ export class ActionNodesRuntime {
         this.counts = this.model.nodes.map(() => 0);
         this.counts[this.model.startIndex] = this.model.nodes[this.model.startIndex].limit;
         this.clock = 0;
+        // AN-REGIONS-1: a loop begins in the travel start.
+        this.at = this.model.regioned ? this.model.travelStart : null;
         this._applyLoopPool();
         const totals = { stats: {}, resources: {} };
         for (const b of this.model.boons) {
@@ -552,6 +581,8 @@ export class ActionNodesRuntime {
             spent: 0,
             clock: this.clock,
             known: this.model.knowledge.map((f) => (this.known.has(f.id) ? 1 : 0)),
+            // AN-REGIONS-1: where the loop stands (only in a world with regions).
+            ...(this.model.regioned ? { at: this.at ?? this.model.travelStart } : {}),
         };
     }
 
@@ -576,8 +607,8 @@ export class ActionNodesRuntime {
     nodeStates({ running = false, queue = [], isDiscovered } = {}) {
         if (!this.model) return { states: {}, basis: 'live', stoppedAt: null };
         const costs = this.liveCosts();
-        const view = viewStateOf(this.model, this.liveViewState(), { running, queue, costs });
-        return { states: nodeStates(this.model, view.state, { costs, isDiscovered }), basis: view.basis, stoppedAt: view.stoppedAt };
+        const view = viewStateOf(this.model, this.liveViewState(), { running, queue, costs, hidden: this.hiddenByIndex() });
+        return { states: nodeStates(this.model, view.state, { costs, isDiscovered, hidden: this.hiddenByIndex() }), basis: view.basis, stoppedAt: view.stoppedAt };
     }
 
     nodeIndex(nodeId) {
@@ -589,12 +620,37 @@ export class ActionNodesRuntime {
         return i === undefined ? null : this.model.nodes[i];
     }
 
-    /** Why node `nodeId` cannot be performed now, or null. Mana is not considered. */
+    /**
+     * Why node `nodeId` cannot be performed now, or null, as the PLAYER is told it. Mana is not considered.
+     * AN-HOURS-1: while the case keeps the node's window back (`hidden`), an early or late node is "not now" (an early
+     * one is refused, not waited for), and while it keeps the `after` back a node not reached is "not now".
+     */
     whyNotAct(nodeId) {
+        const why = this._whyNotLogic(nodeId);
+        const i = this.nodeIndex(nodeId);
+        if (i === undefined || why?.code === RUNTIME_REFUSALS.noWorld) return why;
+        return maskWhy(why, this.hidden(nodeId), waitOf(this.model, this.liveState(), i));
+    }
+
+    /** The model's own answer (`actionModel.whyNot`), nothing hidden: what an act completing from the queue obeys. */
+    _whyNotLogic(nodeId) {
         if (!this.model) return { code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
         const i = this.nodeIndex(nodeId);
         if (i === undefined) return { code: RUNTIME_REFUSALS.unknownNode, text: `'${nodeId}' is not a node of this world` };
         return whyNot(this.model, this.liveState(), i, { ignoreMana: true });
+    }
+
+    /**
+     * AN-HOURS-1: what the case keeps back of node `nodeId` now, `{window, after}`: each true while the paper that tells
+     * it is not held (its item not in the inventory). Every node of a world without a learnt box: nothing.
+     */
+    hidden(nodeId) {
+        return hiddenOf(this.model?.told ?? null, nodeId, (item) => (this.held.get(item) ?? 0) > 0);
+    }
+
+    /** `hidden` by node index, for the pure display functions (nodeStates, nodePerformPlan, the planners' lines). */
+    hiddenByIndex() {
+        return (i) => this.hidden(this.model?.nodes[i]?.id);
     }
 
     isCleared(nodeId) {
@@ -638,6 +694,8 @@ export class ActionNodesRuntime {
         });
         if (!exit) return this.isCleared(nodeId) ? null : notCleared();
         if (this.isReached(exit.target)) return null;
+        // AN-HOURS-1: the case keeps the target's `after` back: refused, no reason given.
+        if (this.hidden(exit.target).after) return { ...NOT_NOW };
         const t = this.node(exit.target);
         if (exit.reverse) {
             return {
@@ -677,8 +735,21 @@ export class ActionNodesRuntime {
                     reason: `the entry names node '${nodeId}' but is queued in '${action.sourceRegion}'`,
                 };
             }
+            // AN-HOURS-1: as the player is told it — a hidden window early or late, a hidden `after`: "not now".
             const why = this.whyNotAct(nodeId);
             if (why) return { ok: false, reason: why.text, code: why.code };
+            // AN-REGIONS-1: the entry states the way there it was queued with; Loops charged that. Another way now
+            // (an entry before it was refused, or the queue was reordered) is refused, never charged other than shown.
+            if (this.model.regioned) {
+                const live = this.travelBefore(nodeId);
+                const stated = Math.max(0, Number(action.params?.travel) || 0);
+                if (Math.abs(live - stated) > 1e-9) {
+                    return {
+                        ok: false, code: RUNTIME_REFUSALS.travelChanged,
+                        reason: travelChangedText(this.node(nodeId).name, this.formatAmount(live), this.formatAmount(stated)),
+                    };
+                }
+            }
             // AN-TIME-2: an act never waits silently. Early, it is refused: the click and the bot queue a `wait` first.
             const early = this.waitBefore(nodeId);
             if (early > 0) {
@@ -705,6 +776,12 @@ export class ActionNodesRuntime {
         return { ok: true };
     }
 
+    /** AN-REGIONS-1: the way to node `nodeId` from where the loop stands now (0 without regions). */
+    travelBefore(nodeId) {
+        const i = this.nodeIndex(nodeId);
+        return i === undefined ? 0 : travelOf(this.model, this.liveState(), i);
+    }
+
     /** How long node `nodeId` would wait now before it may start (0 inside or past its window). */
     waitBefore(nodeId) {
         const i = this.nodeIndex(nodeId);
@@ -718,7 +795,8 @@ export class ActionNodesRuntime {
      * @returns {{ok: true, cleared: boolean, checkSent: string|null} | {ok: false, code: string, text: string}}
      */
     perform(nodeId, { fromLoop = false } = {}) {
-        const why = this.whyNotAct(nodeId);
+        // The model's own rule (AN-HOURS-1: not the player's "not now"): an act the queue started completes by it.
+        const why = this._whyNotLogic(nodeId);
         if (why) {
             this._log('warn', `[actionNodes] ${nodeId}: not performed — ${why.text}`);
             return { ok: false, ...why };
@@ -735,17 +813,22 @@ export class ActionNodesRuntime {
         }
         // ⛓ The clock: the wait (outside Loop mode only: in Loop mode a `wait` entry ran first) plus the price paid.
         const firstThisLoop = !this._progressed();
-        const wait = waitOf(this.model, this.liveState(), i);
+        const live = this.liveState();
+        const wait = waitOf(this.model, live, i);
+        // AN-REGIONS-1: the way there first (inside this one performance), then any wait, then the node's own time.
+        const travel = travelOf(this.model, live, i);
         // AN-TIME-3: the log — a wait paid here (outside Loop mode) is its own step, then the act.
-        if (wait > 0) appendStep(this.loopRecords, this.loopNumber, { wait, start: this.clock, end: this.clock + wait });
-        const start = this.clock + wait;
+        if (wait > 0) appendStep(this.loopRecords, this.loopNumber, { wait, start: this.clock + travel, end: this.clock + travel + wait });
+        const start = this.clock + travel + wait;
         this.clock = start + this._livePrice(i);
+        if (this.model.regioned && node.region >= 0) this.at = node.region;
         this.counts[i] += 1;
         const firstEver = !this.completedLoops.has(nodeId);
         if (firstEver) this.completedLoops.set(nodeId, this.loopNumber);
         const learned = this._learn(node);
         const willSend = !!node.location && !this.sentChecks.has(node.location) && !this.checked.has(node.location);
         const step = { node: nodeId, start, end: this.clock };
+        if (travel > 0) step.travel = travel;
         if (willSend) step.check = node.location;
         if (learned.length) step.learned = learned;
         const idx = appendStep(this.loopRecords, this.loopNumber, step);
@@ -830,7 +913,9 @@ export class ActionNodesRuntime {
         const node = this.node(nodeId);
         const gs = this.env.gameState?.();
         // E2: an early start waits for the window and pays the wait (no region-XP discount on it).
-        const price = (this.env.xpAdjustedCost ? this.env.xpAdjustedCost(node.time, nodeId) : node.time) + this.waitBefore(nodeId);
+        // AN-REGIONS-1: the way there too, undiscounted, inside the one performance.
+        const price = (this.env.xpAdjustedCost ? this.env.xpAdjustedCost(node.time, nodeId) : node.time) + this.waitBefore(nodeId)
+            + this.travelBefore(nodeId);
         const have = gs?.getCurrentMana?.() ?? Number.POSITIVE_INFINITY;
         if (have + 1e-9 < price) {
             if (have > 0) this.env.chargeMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: have, regionId: nodeId });
@@ -870,6 +955,7 @@ export class ActionNodesRuntime {
             discovered: [...this.discovered],
             clock: this.clock,
             clockText: this.model.clock || this.model.windowed ? formatClock(this.model, this.clock) : null,
+            ...(this.model.regioned ? { where: regionNameOf(this.model, this.liveState()) } : {}),
             known: this.knownIds(),
             loop: this.loopNumber,
             completedBefore: this.completedBefore(),

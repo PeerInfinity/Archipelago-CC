@@ -26,7 +26,6 @@ function makeConfig(overrides = {}) {
         regionSize: { width: 8, height: 6 },
         itemLib: DEFAULT_ITEMS,
         regionParams: { physicsProfile: 'dj' },
-        hazardOpts: undefined,
         maxItemsPerRegion: 2,
         fillerCount: 0,
         revisitRatio: 0.25,
@@ -59,7 +58,6 @@ function monolithic(config) {
         regionSize: config.regionSize,
         itemLib: config.itemLib,
         seed: config.seed,
-        hazardOpts: config.hazardOpts,
         regionParams: config.regionParams ?? {},
         growthParams: {
             spherePlan: plan,
@@ -101,7 +99,6 @@ function monolithicBatched(config, spheresPerBatch) {
         regionSize: config.regionSize,
         itemLib: config.itemLib,
         seed: config.seed,
-        hazardOpts: config.hazardOpts,
         regionParams: config.regionParams ?? {},
         growthParams: {
             spherePlan: plan,

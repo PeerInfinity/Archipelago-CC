@@ -226,7 +226,7 @@ export const INITIALISE_SIZE_KEYS = Object.freeze({ width: 'regionWidth', height
  * ⛓ The knobs a target is realised with — the R2 composition over the BAG (S2:
  * the form's; absent = the target's own `defaultProcgenParams`, the pre-S2
  * answer): `regionParams` through its `buildRegionParams` (top-down mode) over
- * top-down's `{maxIterations: 0}`. (⛓ CONTENT SETS HAZ-2: no `hazardOpts` any more — a maze room's hazards
+ * top-down's `{maxIterations: 0}`. (⛓ CONTENT SETS HAZ-2/HAZ-3: no hazard option bag any more — a maze room's hazards
  * come from the hazards pack under "what exists", which rides in regionParams; `contentSet` is the set the job
  * loaded for those packs, `regionGenerationRun.attachJobContent`.)
  */

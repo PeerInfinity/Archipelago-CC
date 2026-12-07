@@ -1174,10 +1174,10 @@
             "_comment": "lab-maze-refused-rooms-fix (⚖ Robert 2026-12-04; ⚖ lab-14 2026-12-05 refuse-by-name). seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a Has('Progressive Shield', 2) gate + a fire rock's struck_from; its exits have no boundary side, like every Seedling-derived room). openLoadedRoomInLab(panel) REFUSES it by name with the hosted lab's own validateRegionLibrary sentence (at base S4 answered ok and the lab never held the room: a silent refusal); the lab is handed nothing; the panel's tiles/obstacleLib/actionLib/player and the loaded rules are unchanged; its Verifier still refuses the count with the engine's sentence (parity). Frame reloaded on the row's own library database (asserted absent) and put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
-            "id": "maze-lab-set-gated-room-refused",
+            "id": "maze-lab-set-gated-room-derived",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "lab-maze-export-refuse-gates (⚖ Robert 5c184d5c 'Refuse now', 5be4aa6b 'Won't-play draft', a96041c3 'Name room + feature'). The hosted maze lab, reloaded on the row's own database (asserted absent), holds the demo pack with one key door added to room 2, ringed; REPORT's compile row names the room and the door (at base rules.json was allowed with every door free), the rules.json door is disabled, and the REPORT's save is a won't-play draft whose note is the same sentence. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+            "_comment": "lab-maze-export-derived-rules (step 2; ⚖ Robert 0a1abd90, on top of refuse-gates 5c184d5c / 5be4aa6b / a96041c3). The hosted maze lab, reloaded on the row's own database (asserted absent), holds the demo pack with one key door added to room 2, ringed: REPORT compiles, rules.json is enabled and the downloaded document carries the door's key_red gate (the engine's own rule; at refuse-gates' base the export refused it, before that every door was free), and the save is a version. The same cell as a never-silenced arrow trap in a path-mode room: REPORT's compile row names the room, the kind, the mode and the verdict, rules.json is disabled, and the save is a won't-play draft whose note is the same sentence. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "seedling-js-runtime-lab-edit-play-it",

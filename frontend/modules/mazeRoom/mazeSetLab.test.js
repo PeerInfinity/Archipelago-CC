@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 import {
     LAB_SUBSTRATE, SEEDLING_ATLAS_GAME, bindWorldParts, makeDrawRoomStill, mazeLibraryRows,
     mazeSetBindings, roomBaseTag, sniffSetDocument, worldDoorDisconnectOp, worldDoorOp,
-    roomOpenRefusal,
+    roomOpenRefusal, interiorExportRefusal,
     worldAllMazeRulesJson, worldDoorPreview, worldDoorRows, worldDownloadMembers,
     worldPartDescriptors, worldSetBindings,
 } from './mazeSetLab.js';
@@ -47,7 +47,7 @@ import { emptyLevel } from '../seedlingDemo/procgenLevel.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { emptyOverlay as emptySeedlingOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import { OVERVIEW } from '../procgenCore/setEditorCore.js';
-import { readSetCell, setRecord } from './mazeSetAdapter.js';
+import { createMazeSetAdapter, createSetSession, readSetCell, rulesJsonOf as unboundRulesJsonOf, setRecord } from './mazeSetAdapter.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { deserializeMazeLevel } from './procgenMaze.js';
 import { TILE_PX, drawWorld, plainView } from './mazeRoomRender.js';
@@ -1198,5 +1198,55 @@ describe('⛓⛓⛓ DEDUP M11 — "another room is open", ONE rule for both open
     it('both open ⇒ the FOREIGN guard answers', () => {
         expect(roomOpenRefusal({ foreignRoomIndex: 1, roomIndex: 2, roomOps: 1 }, 3))
             .toBe('foreign');
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * F1 lab-maze-interior-exits — A SET HOLDING A ROOM WITH INTERIOR EXITS DOES NOT EXPORT
+ * (⚖ Robert 920710cc-753b-46a7-8568-2d2444cb1dee, 2026-12-06, STOP A "Refuse by name")
+ * ══════════════════════════════════════════════════════════════════════ */
+describe('⛔⛔ F1 — a set with a Seedling-derived room is refused BY NAME at the export, and nothing else moves', () => {
+    const PACK = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)),
+        '../../region-libraries/demo-maze-pack.json'), 'utf8'));
+    const SPM = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)),
+        '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8')).preset_sidecars['1'];
+    const SAYS = /^the room "room_4" \("level_4"\) cannot be exported: it carries interior exits \(\d+ — teleporters \/ doors \/ seams\)\. It is a Seedling-derived room, .*LOOSER than the room\. ⛔ REFUSED by name \(the whole export, never a partial file\) until "Make an editable copy" \(F2\) and interior-exit export \(F7\) land\.$/s;
+    const RING = [
+        { from: [0, 'exit_1'], to: [1, 'exit_3'] }, { from: [1, 'exit_1'], to: [2, 'exit_3'] },
+        { from: [2, 'exit_1'], to: [3, 'exit_3'] }, { from: [3, 'exit_0'], to: [0, 'exit_2'] },
+    ];
+    const sessionOf = (library) => ({ record: () => ({ library, overlay: { ...emptyMazeOverlay(), links: RING } }), ops: () => [] });
+    const withSeedling = () => {
+        const s = createSetSession(createMazeSetAdapter({}), setRecord(JSON.parse(JSON.stringify(PACK)), { ...emptyMazeOverlay(), links: RING }));
+        const r = s.apply({ op: 'add-room', payload: SPM.level_4.playable_payload, name: 'level_4' });
+        expect(r.ok, r.description).toBe(true);
+        return s;
+    };
+    const b = mazeSetBindings({});
+
+    /** ⛔ MUTANT: the refusal removed → level_4 (shared_world, one of the 4 LOOSER rooms) exports (measured: 54 of
+     *  the 126 door documents export with it removed; 0 with it). */
+    it('the binding\'s `rulesJsonOf` refuses the whole set, naming the room and F2/F7', () => {
+        const s = withSeedling();
+        expect(() => b.adapterFns.rulesJsonOf(s, {}, { compileRegionAtlas })).toThrow(SAYS);
+    });
+
+    it('…and the REPORT\'s compile row says so, with rules.json disabled', () => {
+        const rep = reportOver({
+            session: withSeedling(), deps: {}, adapterFns: b.adapterFns, document: b.document, ruleKeys: b.ruleKeys,
+            compileRegionAtlas, validateRegionAtlas, atlasSchema: loadAtlasSchema(),
+        });
+        expect(rep.download.rules.allowed).toBe(false);
+        expect(rep.rows.filter((r) => r.kind === 'compile').map((r) => r.text)).toEqual([
+            expect.stringMatching(/^compileRegionAtlas REFUSED — the room "room_4" \("level_4"\) cannot be exported: it carries interior exits/),
+        ]);
+    });
+
+    it('a set with no such room compiles exactly as the unbound `rulesJsonOf` does (byte for byte)', () => {
+        const s = sessionOf(JSON.parse(JSON.stringify(PACK)));
+        const bound = b.adapterFns.rulesJsonOf(s, {}, { compileRegionAtlas });
+        const plain = unboundRulesJsonOf(s, {}, { compileRegionAtlas });
+        expect(JSON.stringify(bound.rules)).toBe(JSON.stringify(plain.rules));
+        expect(interiorExportRefusal(PACK.entries)).toBeNull();
     });
 });

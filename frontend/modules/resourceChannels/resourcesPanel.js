@@ -22,7 +22,7 @@ import {
     getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
 } from '../commonUI/rulesPendingNotice.js';
 import { LEDGER_CHANGED_EVENT } from './resourceLedger.js';
-import { DEFAULT_POOL, clockLineOfWorld, loadedWorldSubstrates, poolAmount, poolOfWorld } from './poolName.js';
+import { DEFAULT_POOL, clockLineOfWorld, loadedWorldSubstrates, placeLineOfWorld, poolAmount, poolOfWorld } from './poolName.js';
 
 export const RESOURCES_PANEL_COMPONENT_TYPE = 'resourcesPanel';
 const MODULE = 'resourceChannels';
@@ -41,8 +41,9 @@ export function describeGives(gives = {}, names = { stats: {}, resources: {} }, 
  * @param {{ledger: object, mana: {current, max}|null, substrates: string[], registry?: object}} input
  *        `ledger` is a ledger snapshot; `substrates` the ids present in the loaded world
  * @returns {{mana: object|null, sections: Array<{id, label, rows: Array<{kind, label, value}>}>, empty: boolean,
- *   pool: {name, unit}, manaText: string|null}} `manaText` is the pool line: "Mana: 6 / 8 (starting)", or with a
- *   clock "Time: 11:00 · 6 h left · the day ends 17:00"
+ *   pool: {name, unit}, manaText: string|null, placeText?: string}} `manaText` is the pool line: "Mana: 6 / 8
+ *   (starting)", or with a clock "Time: 11:00 · 6 h left · the day ends 17:00"; `placeText` (AN-REGIONS-1, only when a
+ *   substrate of the world answers `loopSupport.placeLine`) the "where you are" line under it
  */
 export function resourcesPanelModel({ ledger, mana = null, substrates = [], registry = substrateRegistry }) {
     const sections = [];
@@ -74,7 +75,10 @@ export function resourcesPanelModel({ ledger, mana = null, substrates = [], regi
             ? `${pool.name}: ${clock.now} · ${clock.leftText} left · the day ends ${clock.ends}`
             : `${pool.name}: ${Math.round(mana.current * 10) / 10} / ${mana.max} (starting)`;
     }
-    return { mana, sections, empty: sections.length === 0, pool, manaText };
+    // AN-REGIONS-1: where the loop stands, for a world whose substrate says (a key only then: every other world's
+    // model is what it was).
+    const place = placeLineOfWorld([...new Set(substrates)].sort(), registry);
+    return { mana, sections, empty: sections.length === 0, pool, manaText, ...(place ? { placeText: place.text } : {}) };
 }
 
 function el(tag, attrs = {}, text = null) {
@@ -134,6 +138,11 @@ export class ResourcesPanel {
             const m = el('div', { class: 'resources-mana', 'data-testid': 'resources-mana' }, model.manaText);
             m.style.marginBottom = '6px';
             this.root.appendChild(m);
+        }
+        if (model.placeText) {
+            const w = el('div', { class: 'resources-place', 'data-testid': 'resources-place' }, model.placeText);
+            w.style.marginBottom = '6px';
+            this.root.appendChild(w);
         }
         if (model.empty) {
             this.root.appendChild(el('div', { class: 'resources-empty' }, 'No substrate of the loaded world shares resources.'));

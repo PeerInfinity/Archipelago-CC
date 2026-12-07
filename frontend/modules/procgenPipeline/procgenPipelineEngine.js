@@ -1219,7 +1219,6 @@ function buildSubstrateRegion({
     rng,
     params,
     biome = null,
-    hazardOpts = null,
     consumableTileOpts = null,
     // ⛓ REGION HELD ITEMS — optional; handed to the core, read by none today.
     held = null,
@@ -1264,7 +1263,7 @@ function buildSubstrateRegion({
     // Content-module pass: stamp substrate-specific content (maze hazards)
     // onto the world after the base layout. No-op for substrates that don't
     // declare the hook — the engine names no substrate here.
-    adapter.applyContentModules?.(core.world, { hazardOpts, consumableTileOpts }, rng);
+    adapter.applyContentModules?.(core.world, { consumableTileOpts }, rng);
     return {
         substrate,
         region_id,
@@ -1379,7 +1378,6 @@ export function* growMazeGen(config) {
         growthParams = {},
         // Content-module options. Passed through to buildSubstrateRegion
         // — null disables. See mazeRoomLibrary's applyMazeContentModules for the option shape.
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
 
@@ -1500,7 +1498,6 @@ export function* growMazeGen(config) {
         items_to_place: [],
         obstacles_to_place: [],            // start region — no obstacles
         itemLib, obstacleLib, rng, params: regionParams,
-        hazardOpts,
         consumableTileOpts,
         held: heldFromArrivalInventory(grid),
         introduced: introducedFromGrid(grid, startRegionId),
@@ -1619,7 +1616,6 @@ export function* growMazeGen(config) {
             items_to_place: plan.items_to_place,
             obstacles_to_place: plan.obstacles_to_place,
             itemLib, obstacleLib, rng, params: regionParams,
-            hazardOpts,
             consumableTileOpts,
             held: heldFromArrivalInventory(grid),
             introduced: introducedFromGrid(grid, childRegionId),
@@ -2347,7 +2343,6 @@ export function* realiseTopDownGen(layout, opts) {
         // source's locations/exits/entrance). Callers can override.
         regionParams = { maxIterations: 0 },
         biomeByRegion,
-        hazardOpts = null,
         consumableTileOpts = null,
         freeItems = null,
     } = opts;
@@ -2442,7 +2437,6 @@ export function* realiseTopDownGen(layout, opts) {
             rng: regionRng,
             params: regionParams,
             biome: regionBiome,
-            hazardOpts,
             consumableTileOpts,
             useSourceLocationName: true,
             stampEntrance: true,
@@ -3467,7 +3461,7 @@ export function assembleZoneRegion({
 //
 // spec = {
 //   substrate, region_id, size, rng, params, biome, itemLib, obstacleLib,
-//   hazardOpts, consumableTileOpts,
+//   consumableTileOpts,
 //   entrances: [{ side, tile }],                                  // 0 or 1
 //   exits:     [{ exit_id?, exitName?, side?, tile?, target_region?,
 //                 access_rule? }],
@@ -3672,7 +3666,6 @@ function generateRegionProcedural(spec) {
     }
 
     adapter.applyContentModules?.(core.world, {
-        hazardOpts: spec.hazardOpts ?? null,
         consumableTileOpts: spec.consumableTileOpts ?? null,
     }, spec.rng);
 
@@ -4457,6 +4450,10 @@ function buildLibraryContentSource(sourceId, doc) {
         instantiate: ({ region_id, regionSize, exitSides, held = null, introduced = null }) => {
             const need = new Set(exitSides);
             const fitting = entries.filter((e) => {
+                // ⛓ F1 lab-maze-interior-exits (⚖ design-13): an entry with INTERIOR exits (teleporters / doors /
+                //   seams, `interior_exits`) is never a candidate — the stitcher joins EDGE sides only, and today every
+                //   such entry is a Seedling-derived room. Identity on every library without the field.
+                if (e.interior_exits > 0) return false;
                 const has = new Set(e.exit_sides ?? []);
                 for (const s of need) if (!has.has(s)) return false;
                 return true;
@@ -4510,7 +4507,6 @@ export function realiseSpiralRegions(plan, config) {
         obstacleLib = DEFAULT_OBSTACLES,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     const { regionSize } = config;
@@ -4598,7 +4594,6 @@ export function realiseSpiralRegions(plan, config) {
                 items_to_place: itemsToPlace,
                 obstacles_to_place: pairedObstacles(itemsToPlace, pool.obstacles, obstacleLib),
                 itemLib: i === goalCell ? itemLib : baseItemLib, obstacleLib, rng, params: regionParams,
-                hazardOpts,
                 consumableTileOpts,
                 held,
                 introduced,
@@ -5478,7 +5473,6 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         itemLib,
         // ⛓ T0b — the world's recorded concepts come back (`rebuildRegionParams`).
         regionParams: rebuildRegionParams(meta, opts.regionParams),
-        hazardOpts: opts.hazardOpts ?? undefined,
         consumableTileOpts: opts.consumableTileOpts ?? undefined,
         maxItemsPerRegion,
         fillerCount: opts.fillerCount ?? 0,
@@ -5731,7 +5725,7 @@ export function rebuildSphereTopology(plan, nodes, opts = {}) {
 // is left to makeLocationName (sphere ids aren't AP-canonical names).
 function buildSphereProceduralRegion({
     substrate, region_id, size, entrances, exitPlans, locations,
-    itemLib, obstacleLib, rng, params, hazardOpts, consumableTileOpts, held = null, introductionRequests = false,
+    itemLib, obstacleLib, rng, params, consumableTileOpts, held = null, introductionRequests = false,
 }) {
     return generateRegion({
         substrate,
@@ -5742,7 +5736,6 @@ function buildSphereProceduralRegion({
         biome: null,
         itemLib,
         obstacleLib,
-        hazardOpts,
         consumableTileOpts,
         entrances,
         exits: exitPlans.map((e) => ({
@@ -5890,6 +5883,7 @@ function buildSphereLibrarySource(sourceId, doc) {
             // a substrate that declares none is asked nothing.
             const refusals = [];
             const fitting = entries.filter((e) => {
+                if (e.interior_exits > 0) return false; // ⛓ F1 — interior exits are never a candidate (as the spiral's)
                 if ((e.exit_sides?.length ?? 0) < neededSides.length || (e.location_slots ?? 0) < nLocs) return false;
                 const refuse = substrateRegistry.get(e.substrate)?.libraryEntryRefusal;
                 const why = typeof refuse === 'function' ? refuse(e, {
@@ -6997,12 +6991,12 @@ function placeSphereTreeCells(grid, nodes, rng, {
  */
 function* realiseSphereNodes(grid, nodes, tree, rng, {
     fromIndex = 0, total = nodes.length,
-    regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+    regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
     assumeBidirectional, childrenByParent, stats, librarySources = null, spherePlan = null,
 }) {
     for (let i = fromIndex; i < nodes.length; i++) {
         yield* realiseOneSphereNode(grid, nodes[i], tree, rng, {
-            total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+            total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
             assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
         });
     }
@@ -7020,7 +7014,7 @@ function* realiseSphereNodes(grid, nodes, tree, rng, {
  * replace=false this is byte-identical to the prior inline loop body.
  */
 function* realiseOneSphereNode(grid, node, tree, rng, {
-    total = 0, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+    total = 0, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
     assumeBidirectional, childrenByParent, stats, replace = false,
     librarySources = null, spherePlan = null,
 }) {
@@ -7107,7 +7101,7 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
                 entrances,
                 exitPlans,
                 locations,
-                itemLib, obstacleLib, rng, params: regionParams, hazardOpts, consumableTileOpts,
+                itemLib, obstacleLib, rng, params: regionParams, consumableTileOpts,
                 ...heldSpec,
                 ...(Array.isArray(node.introduces) ? { introductionRequests: true } : {}),
             });
@@ -7195,7 +7189,6 @@ export function* growSpheresGen(config) {
         seed = 1,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     if (!regionSize || !regionSize.width || !regionSize.height) {
@@ -7298,7 +7291,7 @@ export function* growSpheresGen(config) {
     // the prior inline loops.
     placeSphereTreeCells(grid, tree.nodes, rng, { startCell, teleporterMinGap, dims });
     yield* realiseSphereNodes(grid, tree.nodes, tree, rng, {
-        regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+        regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
         assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
     });
 
@@ -7343,7 +7336,7 @@ function resolveBatchSize(spheresPerBatch, waves) {
  */
 export function* realiseSphereBatchGen(grid, nodes, tree, rng, {
     prevCount, placed, startCell, teleporterMinGap, dims,
-    total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+    total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
     assumeBidirectional, stats, librarySources = null, spherePlan = null,
 }) {
     // childrenByParent over ALL nodes, in index order (== stable exit-plan
@@ -7363,7 +7356,7 @@ export function* realiseSphereBatchGen(grid, nodes, tree, rng, {
     let realiseStart = prevCount;
     for (const h of touchedPriorHosts) realiseStart = Math.min(realiseStart, h);
     const realiseOpts = {
-        total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+        total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
         assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
     };
     for (let i = realiseStart; i < nodes.length; i++) {
@@ -7404,7 +7397,6 @@ export function* growSpheresBatchedGen(config) {
         seed = 1,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     if (!regionSize || !regionSize.width || !regionSize.height) {
@@ -7513,7 +7505,7 @@ export function* growSpheresBatchedGen(config) {
         yield* realiseSphereBatchGen(grid, nodes, tree, rng, {
             prevCount, placed, startCell, teleporterMinGap, dims,
             total: totalNodes, regionSize, itemLib, obstacleLib, regionParams,
-            hazardOpts, consumableTileOpts, assumeBidirectional, stats, librarySources, spherePlan,
+            consumableTileOpts, assumeBidirectional, stats, librarySources, spherePlan,
         });
     }
 

@@ -106,7 +106,6 @@ function monolithRulesJson() {
             maxItemsPerRegion: MAX_ITEMS,
             ...(Object.keys(substrateConfig).length ? { substrateConfig } : {}),
         },
-        hazardOpts: null,
     };
     const { grid, stats, startCell } = engine.arrangeShuffledSpiral(config);
     return engine.buildRulesJson(grid, {
