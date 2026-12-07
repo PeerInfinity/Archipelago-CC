@@ -7873,11 +7873,11 @@ export function previewWalk(run, wps, tolerance = 0,
             truncated = lethalFloorOf(st);
             if (truncated) return;
             if (st.transition) {
-                truncated = {
+                truncated = withCrossedDoor({
                     kind: 'crossed',
                     at: { x: st.x, y: st.y },
                     why: `the stall crossed to level ${st.transition.to_level}`,
-                };
+                }, st.transition);
                 return;
             }
         }
@@ -8017,12 +8017,12 @@ export function previewWalk(run, wps, tolerance = 0,
                   * it may do across crossings and must never do across a
                   * stall.
                   */
-                truncated = {
+                truncated = withCrossedDoor({
                     kind: 'crossed',
                     at: { x: st.x, y: st.y },
                     why: `the preview crossed to level ${st.transition.to_level}; the `
                         + 'danger map is scoped to one room',
-                };
+                }, st.transition);
                 break;
             }
         }
@@ -8101,12 +8101,12 @@ export function previewWalk(run, wps, tolerance = 0,
             truncated = lethalFloorOf(st);
             if (truncated) break;
             if (st.transition) {
-                truncated = {
+                truncated = withCrossedDoor({
                     kind: 'crossed',
                     at: { x: st.x, y: st.y },
                     why: `the dwell crossed to level ${st.transition.to_level}; a dwell `
                         + 'that leaves the room undoes itself (trap 150)',
-                };
+                }, st.transition);
                 break;
             }
         }
@@ -8444,6 +8444,47 @@ export function withDashWindowRefill(enabled, fn) {
 /** How many dash windows `planSwordDash` has accepted in this module instance (monotone; `DASH_WINDOW_REFILL` reads it). */
 let dashWindowAccepts = 0;
 export const dashWindowAcceptCount = () => dashWindowAccepts;
+
+/**
+ * ⛓ SEEDLING HAMMER-PHASE L12-DOOR (`seedling-hammer-l12-door`; ⚖ the user 2026-12-06: *"L12 wrong-door dash
+ * crossing"*) — **A DASHED CORRIDOR MUST LEAVE THROUGH THE DOOR THE UNDASHED ONE LEAVES THROUGH.** OFF by default.
+ *  - OFF (today): `planSwordDash`'s crossing check compares crossed with not-crossed (`truncated.kind`) only. A dash
+ *    that carries the player through ANOTHER door certifies on its shorter length, and the drive arrives in the
+ *    wrong level (MEASURED: `level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80`, the unwindowed scan's
+ *    window at walk-offset 251 crosses to level 35, the undashed walk to level 0; the re-planned corridor stalls).
+ *  - ON: a candidate whose walk crosses a different door from the undashed walk's is a `wrong-door` row; that window
+ *    is rejected and the scan continues.
+ * The door is `{kind, to, index}` off the step's `transition` (`index` is the teleporter's; a fall has none), kept
+ * beside `truncated` in a WeakMap so `truncated`'s shape is unchanged for its other readers. Worker thread (the
+ * solver; node).
+ */
+export const DASH_DOOR_CHECK = { enabled: globalThis.process?.env?.SEEDLING_DASH_DOOR_CHECK === '1' };
+export const DASH_DOOR_CHECK_DEFAULT = false;
+
+/** Run `fn` with `DASH_DOOR_CHECK` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashDoorCheck(enabled, fn) {
+    return withSwitch(DASH_DOOR_CHECK, enabled, fn);
+}
+
+/** ⛓ L12-DOOR: the door a preview's `kind: 'crossed'` truncation went through, keyed by that truncation object. */
+const CROSSED_DOOR = new WeakMap();
+/** ⛓ L12-DOOR: record the door of a crossing truncation; returns the truncation. */
+function withCrossedDoor(truncated, transition) {
+    CROSSED_DOOR.set(truncated, { kind: transition.kind ?? null, to: transition.to_level ?? null,
+        index: transition.index ?? null });
+    return truncated;
+}
+/** ⛓ L12-DOOR: the door a walk crossed (`{kind, to, index}`), or null when it did not cross or none was recorded. */
+export const crossedDoorOf = (walk) => (walk?.truncated?.kind === 'crossed' ? CROSSED_DOOR.get(walk.truncated) ?? null : null);
+/** ⛓ L12-DOOR: two crossed walks left through different doors (both recorded; false when either is unknown). */
+const crossedDifferentDoor = (a, b) => {
+    const da = crossedDoorOf(a);
+    const db = crossedDoorOf(b);
+    return da !== null && db !== null && (da.kind !== db.kind || da.to !== db.to || da.index !== db.index);
+};
+/** ⛓ L12-DOOR counts (module-wide, monotone; read by rows and the census): wrong-door rows seen, rejected (ON), and
+ * certified-and-accepted windows whose walk left through another door (OFF's defect, ON 0). */
+export const DASH_DOOR_CHECK_COUNTS = { seen: 0, rejected: 0, acceptedWrong: 0 };
 
 /**
  * ⛓ SEEDLING HAMMER-PHASE DASH (`seedling-hammer-dash-window`; ⚖ the user queued it 2026-10-30, planner
@@ -8998,6 +9039,9 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
         row.yieldedFirst = strike.plannedSkipped[0]?.plannedSkipped?.why ?? null;
         const legs = legsOf(walk);
         const longest = Math.max(0, ...legs);
+        // ⛓ L12-DOOR: both walks crossed, through different doors (counted in both arms; rejected below only ON)
+        const wrongDoor = crossed && crossedDifferentDoor(base, walk);
+        if (wrongDoor) DASH_DOOR_CHECK_COUNTS.seen += 1;
         if (walk.truncated && walk.truncated.kind !== 'crossed') {
             row.kind = 'stalled';
             row.why = `the dashed corridor STALLS — ${walk.truncated.why}`;
@@ -9007,6 +9051,13 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
                 ? 'the undashed corridor CROSSED and this one does not — the dash carries '
                     + 'the player past the trigger, so its length is about a different journey'
                 : 'the dashed corridor crosses where the undashed one did not';
+        } else if (wrongDoor && DASH_DOOR_CHECK.enabled) {
+            // ⛓ L12-DOOR (`DASH_DOOR_CHECK`, OFF ⇒ not taken)
+            DASH_DOOR_CHECK_COUNTS.rejected += 1;
+            const d = crossedDoorOf(walk);
+            row.kind = 'wrong-door';
+            row.why = `the dashed corridor leaves through another door (${d.kind} to level ${d.to}) than the undashed `
+                + `one (${crossedDoorOf(base).kind} to level ${crossedDoorOf(base).to}) — its length is about a different journey`;
         } else if (longest > PREVIEW_AGREEMENT_BOUND) {
             row.kind = 'leg-bound';
             row.why = `its longest leg is ${longest} tick(s), past the preview/drive `
@@ -9099,6 +9150,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
         }
         if (best) {
             dashWindowAccepts += 1; // ⛓ L12-DASH: read only by `DASH_WINDOW_REFILL`'s window
+            if (crossedDifferentDoor(base, best.walk)) DASH_DOOR_CHECK_COUNTS.acceptedWrong += 1; // ⛓ L12-DOOR: count only
             windows.push({ at, pattern: best.row.prefix });
             current = best.row.ticks;
             bestWalk = best.walk;
