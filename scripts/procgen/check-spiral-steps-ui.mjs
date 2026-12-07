@@ -27,6 +27,7 @@ import {
     arrangeShuffledSpiral, buildRulesJson,
 } from '../../frontend/modules/procgenPipeline/procgenPipelineEngine.js';
 import { substrateRegistry } from '../../frontend/modules/shared/procgen/substrateRegistry.js';
+import { panelDefaultParams } from '../../frontend/modules/procgenPipeline/presetRun.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { clickPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
 
@@ -41,8 +42,10 @@ import { clickPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
 
 import { argvHelp } from './argvHelp.js';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
+import { preloadScriptContent } from './preloadContent.js';
 
 argvHelp(import.meta.url);
+await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
 takeBoxLockOrExit({ name: 'check-spiral-steps-ui.mjs', kind: 'browser' });
 
 /**
@@ -89,6 +92,9 @@ function monolithRulesJson() {
         regionXpEffect: 'cost',
         completionConditionItem: resolveVictory(QUOTAS),
         procgenMetadata: { driver: 'shuffled-spiral', stop_reason: stats.stopReason },
+        // ⛓ tutorial-bugs (14a7f86429): the panel's compile input stamps maze rooms' `arrival` from the
+        //   panel default `mazeArrival` (presetRun.js compileIn); the monolith mirrors it, read, not typed.
+        ...(panelDefaultParams().mazeArrival === 'zone' ? { arrival: 'zone' } : {}),
     });
 }
 
