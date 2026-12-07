@@ -860,7 +860,7 @@
       "slot_data": {
         "mystery": {
           "story": "closing-film",
-          "version": "81e1f901cadd",
+          "version": "ca93a4e7ffa8",
           "case": "cases/miniatures/closing-film",
           "goal": "q.where",
           "locations": {
@@ -2384,7 +2384,7 @@
             "type": "game",
             "name": "The Closing Film (mystery-clue-game miniature)",
             "repo": "PeerInfinity/mystery-clue-game",
-            "commit": "6ac6469fac",
+            "commit": "99d556bbf5",
             "files": [
               "cases/miniatures/closing-film/visits.json"
             ],

@@ -35,6 +35,7 @@
 import { formatClock, formatMana, perform, waitOf, whyNot } from './actionModel.js';
 import { hopsBetween } from './actionLoopBot.js';
 import { NODE_STATES, nodeStateOf, queueEndState } from './nodeStates.js';
+import { NOT_NOW, SHOWN, maskWhy } from './knownHours.js';
 
 /** The refusal codes `planPerform` adds to the node states' own. */
 export const PERFORM_REFUSALS = Object.freeze({
@@ -47,6 +48,8 @@ export const PERFORM_REFUSALS = Object.freeze({
     blocked: 'blocked',
     queueStops: 'queue-stops',
     noRoute: 'no-route',
+    // AN-HOURS-1: the case keeps the node's window or `after` back: refused, no reason given, no wait.
+    notNow: NOT_NOW.code,
 });
 
 /** "still to clear: A (0/1), B (1/2)" for the `after` set of node `i` closest to cleared, in `state`. */
@@ -80,6 +83,9 @@ export function queueEndRegion(path, fallback = null) {
  * @param {string|null} input.at         where the queue ends (Loop mode) or the player stands
  * @param {string[]} [input.startRegions] the loop start regions (`Menu`): a hop from one goes to the start node
  * @param {string} [input.unit]          the pool's unit for the texts ("h"; default none)
+ * @param {(i: number) => {window: boolean, after: boolean}} [input.hidden]  AN-HOURS-1: what the case keeps back
+ *   (knownHours.js): a node whose hidden window is early or late, or whose hidden `after` is not cleared, is refused
+ *   "not now" (`not-now`), with no reason and no wait; default nothing hidden
  * @param {string} nodeId
  * @param {{times?: 1 | 'remaining'}} [opts]
  * @returns {{ok: false, code: string, text: string, state?: string}
@@ -91,9 +97,9 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
     const i = model.nodeIx.get(nodeId);
     if (i === undefined) return { ok: false, code: PERFORM_REFUSALS.unknownNode, text: `'${nodeId}' is not a node of this world` };
     const node = model.nodes[i];
-    const { live, queue = [], costs, isDiscovered = () => true, at = null, startRegions = [], unit = '' } = input ?? {};
+    const { live, queue = [], costs, isDiscovered = () => true, at = null, startRegions = [], unit = '', hidden = () => SHOWN } = input ?? {};
     const amount = (n) => (unit ? `${formatMana(n)} ${unit}` : formatMana(n));
-    const end = queueEndState(model, live, queue, { costs });
+    const end = queueEndState(model, live, queue, { costs, hidden });
     if (end.stoppedAt) {
         const stop = model.nodes[model.nodeIx.get(end.stoppedAt.nodeId)]?.name ?? end.stoppedAt.nodeId;
         return {
@@ -102,10 +108,13 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
         };
     }
     const state = end.state;
-    const st = nodeStateOf(model, state, i, { costs, isDiscovered });
+    const st = nodeStateOf(model, state, i, { costs, isDiscovered, hidden });
+    const told = hidden(i) ?? SHOWN;
     const refuse = (code, text) => ({ ok: false, code, text, state: st.state });
     if (st.state === NODE_STATES.UNDISCOVERED) return refuse(PERFORM_REFUSALS.undiscovered, 'this node is not discovered yet');
     if (i === model.startIndex) return refuse(PERFORM_REFUSALS.start, `${node.name} is the start: it has no action`);
+    if (st.state === NODE_STATES.NOT_REACHED && told.after) return refuse(PERFORM_REFUSALS.notNow, NOT_NOW.text);
+    if (st.unmet?.code === NOT_NOW.code) return refuse(PERFORM_REFUSALS.notNow, NOT_NOW.text);
     if (st.state === NODE_STATES.NOT_REACHED) {
         return refuse(PERFORM_REFUSALS.notReached, `${node.name} is not reached this loop: ${unclearedAfterTextOf(model, state, i)}`);
     }
@@ -134,7 +143,8 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
     let capped = null;
     const waits = [];
     while (acts < wanted) {
-        const why = whyNot(model, s, i, { costs, ignoreMana: !Number.isFinite(s.mana) });
+        // AN-HOURS-1: a later performance that would wait for (or miss) a hidden window stops the plan, "not now".
+        const why = maskWhy(whyNot(model, s, i, { costs, ignoreMana: !Number.isFinite(s.mana) }), told, waitOf(model, s, i));
         if (why) {
             capped = { by: why.code, text: why.text };
             break;

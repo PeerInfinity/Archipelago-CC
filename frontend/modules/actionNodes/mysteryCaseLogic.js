@@ -21,6 +21,10 @@
  * AN-REC-1: `presentOf(visits)` reads the export's typed present (`clock`, `day`, the visit ids), and
  * `checkTypedPresent(graph, present)` holds a graph's `mystery.present: true` to it.
  *
+ * AN-HOURS-1: `boxOf(visits)` reads what a learnt box keeps back (`box: "learnt"`, `window.told_in`,
+ * `after_told_in`), and `toldBoonsOf(graph, box)` maps it to the graph's boons, for the `action_nodes` block's
+ * display field `mystery.box` (knownHours.js). Display only: no rule reads it.
+ *
  * Pure: no I/O. The compile CLI (`scripts/procgen/action-nodes-compile.mjs`) reads the export and passes it in.
  */
 
@@ -39,6 +43,10 @@ export const MYSTERY_CASE_REFUSALS = Object.freeze({
     NOT_TYPED: 'mystery-present-not-typed',
     DAY_MISMATCH: 'mystery-present-day-mismatch',
     VISIT_NODE_MISMATCH: 'mystery-present-visit-node-mismatch',
+    // AN-HOURS-1: a learnt box's `told_in` / `after_told_in` that the graph cannot carry (`toldBoonsOf`).
+    BOX_UNKNOWN_KIND: 'mystery-box-unknown-kind',
+    BOX_UNMAPPED_PAPER: 'mystery-box-unmapped-paper',
+    BOX_UNKNOWN_VISIT: 'mystery-box-unknown-visit',
 });
 
 export class MysteryCaseError extends Error {
@@ -186,4 +194,57 @@ export function checkTypedPresent(graph, present) {
             + `${missing.length ? `; no node for ${missing.join(', ')}` : ''}${extra.length ? `; no visit for ${extra.join(', ')}` : ''}`);
     }
     return present.day;
+}
+
+/**
+ * AN-HOURS-1: what the case's box keeps back until a paper is held, from its export, or null when the export has no
+ * `box` (every case but one whose `delivery.box` is "learnt": its box says everything, as before). The game's
+ * case-format.md § visits.json: `box: "learnt"`; on a window with a `fact`, `told_in` (the paper that fact is told in;
+ * null: the main story, known from the start); on a visit with `after_from`, `after_told_in` (the same for its
+ * `after`). A window with no `told_in` is told nowhere (its label says the hour) and shows.
+ * @param {object} visits - the parsed export
+ * @returns {{kind: string, told: Object<string, {window?: string|null, after?: string|null}>}|null} by visit id, a key
+ *   only where the export has the field
+ */
+export function boxOf(visits) {
+    if (!isObject(visits) || visits.box === undefined) return null;
+    const told = {};
+    for (const v of visits.visits ?? []) {
+        const row = {};
+        if (isObject(v?.window) && Object.hasOwn(v.window, 'told_in')) row.window = v.window.told_in ?? null;
+        if (Object.hasOwn(v ?? {}, 'after_told_in')) row.after = v.after_told_in ?? null;
+        if (Object.keys(row).length) told[String(v.id)] = row;
+    }
+    return { kind: String(visits.box), told };
+}
+
+/**
+ * AN-HOURS-1: a learnt box in the graph's terms, for `action_nodes[p].mystery.box`: `{kind, told: {<node id>:
+ * {window?: <boon id>|null, after?: <boon id>|null}}}`, the papers mapped to the boons that give them
+ * (`mystery.papers`, inverted). Refused by name: a box of another kind, a paper no boon gives, a visit that is not a
+ * node. Null for no box. The node ids are the visit ids (a typed present, `checkTypedPresent`).
+ * @param {object} graph
+ * @param {ReturnType<typeof boxOf>} box
+ */
+export function toldBoonsOf(graph, box) {
+    const R = MYSTERY_CASE_REFUSALS;
+    if (!box) return null;
+    const where = `graph '${graph.graph_id}' (case '${graph.mystery?.case}')`;
+    if (box.kind !== 'learnt') throw new MysteryCaseError(R.BOX_UNKNOWN_KIND, `${where}: the export's box '${box.kind}' is not one this host knows ("learnt")`);
+    const boonOfPaper = new Map(Object.entries(graph.mystery?.papers ?? {}).map(([boon, paper]) => [paper, boon]));
+    const boon = (visit, paper) => {
+        if (paper === null) return null;
+        if (!boonOfPaper.has(paper)) {
+            throw new MysteryCaseError(R.BOX_UNMAPPED_PAPER, `${where}: visit '${visit}' is told in paper '${paper}', which no boon of mystery.papers gives`);
+        }
+        return boonOfPaper.get(paper);
+    };
+    const told = {};
+    for (const [visit, row] of Object.entries(box.told)) {
+        if (!Object.hasOwn(graph.nodes ?? {}, visit) || visit === graph.start) {
+            throw new MysteryCaseError(R.BOX_UNKNOWN_VISIT, `${where}: the export's box tells visit '${visit}', which is not a node`);
+        }
+        told[visit] = Object.fromEntries(Object.entries(row).map(([k, paper]) => [k, boon(visit, paper)]));
+    }
+    return { kind: box.kind, told };
 }

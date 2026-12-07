@@ -32,6 +32,7 @@ import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { formatClock, poolAmountOf } from './actionModel.js';
 import { windowText, loopRecordView, renderLoopRecord } from './nodeCard.js';
 import { waitParamsOf } from './nodeClickAction.js';
+import { NOT_NOW } from './knownHours.js';
 
 export const ACTION_NODES_PANEL_COMPONENT_TYPE = 'actionNodesPanel';
 export const ACTION_NODES_LOAD_REGION_EVENT = 'actionNodes:loadRegion';
@@ -89,7 +90,9 @@ export function actionNodesPanelModel({ payload, runtime, loopMode, price = null
         // AN-TIME-2
         priceText: poolAmountOf(runtime.model, price ?? node.time),
         loopText: loopTextOf(runtime),
-        window: runtime.model.windowed && node.kind !== 'start' ? windowText(runtime.model, payload.window) : null,
+        // AN-HOURS-1: no window line while the case keeps the window back (no placeholder).
+        window: runtime.model.windowed && node.kind !== 'start' && !runtime.hidden?.(nodeId)?.window
+            ? windowText(runtime.model, payload.window) : null,
         completedBefore: runtime.completedBefore().map((c) => ({ ...c, text: `${c.name} · loop ${c.loop}` })),
         // AN-TIME-3: what led to each of them (kept apart, so the list above stays the runtime's `completedBefore()`).
         loopRecords: Object.fromEntries(runtime.completedBefore()
@@ -293,8 +296,12 @@ export function queueAct(gs, nodeId, label, { runtime = null, queue = [] } = {})
             text: `The queue ends in ${end ?? 'no region'}, not here: queue a move to this node first.`,
         };
     }
+    // AN-HOURS-1: a node the case keeps back (its window early or late, its `after` not cleared) is "not now": nothing
+    // is queued, and it is never waited for.
+    const told = runtime?.isLoaded?.() ? runtime.nodeStates({ queue }).states?.[nodeId] : null;
+    if (told?.unmet?.code === NOT_NOW.code) return { ok: false, code: NOT_NOW.code, text: NOT_NOW.text };
     // AN-TIME-2: early at the queue's end → its `wait` first (the start gate refuses an early act).
-    const wait = runtime?.isLoaded?.() ? (runtime.nodeStates({ queue }).states?.[nodeId]?.wait ?? 0) : 0;
+    const wait = told?.wait ?? 0;
     if (wait > 0) gs.addCustomAction(WAIT_ACTION, waitParamsOf(runtime, nodeId, wait));
     gs.addCustomAction(ACT_ACTION, { nodeId, label, regionName: nodeId });
     return wait > 0 ? { ok: true, wait } : { ok: true };

@@ -51,7 +51,6 @@ function config(lib, quotas) {
             substrateQuotas: quotas(srcId),
             substrateConfig: { [srcId]: { libraryDoc: lib } },
         },
-        hazardOpts: null,
     };
 }
 

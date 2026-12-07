@@ -266,27 +266,13 @@ describe('HAZ-1 — the content-module pass', () => {
         expect(hazardsNeutral(w, w.hazards ?? []).neutral).toBe(true);
     });
 
-    it('⛓ HAZ-2 — no plan, no hazards and no draw, whatever options the pass is handed (the old switch is not read, ⚖ Q2)', () => {
+    it('⛓ HAZ-2 — no plan, no hazards and no draw (the only way a maze room gets hazards is its plan, ⚖ Q2)', () => {
         const a = roomWorld();
         const ra = countingRng(9);
-        applyMazeContentModules(a, { hazardOpts: { enabled: true, count: 3 } }, ra);
+        applyMazeContentModules(a, {}, ra);
         expect(a.hazards ?? []).toEqual([]);
         expect(ra.draws).toBe(0);
         expect(HAZARD_SHORTFALL_FIELD in a).toBe(false);
-    });
-
-    it('⛓ HAZ-2 — a plan is placed the same with or without the old option bag beside it', () => {
-        const a = roomWorld();
-        a[HAZARD_PLAN_FIELD] = plan();
-        const ra = countingRng(9);
-        applyMazeContentModules(a, {}, ra);
-        const b = roomWorld();
-        b[HAZARD_PLAN_FIELD] = plan();
-        const rb = countingRng(9);
-        applyMazeContentModules(b, { hazardOpts: { enabled: true, count: 3, wallOverlapAllowed: true } }, rb);
-        expect(b.hazards).toEqual(a.hazards);
-        expect(rb.draws).toBe(ra.draws);
-        expect(b[HAZARD_SHORTFALL_FIELD]).toEqual(a[HAZARD_SHORTFALL_FIELD]);
     });
 });
 

@@ -45,7 +45,6 @@ function jtaConfig(datasetDoc) {
                 jta: { datasetDoc, emitZoneLocations: true, goalZone: GOAL_ZONE, perkShuffleSeed: null },
             },
         },
-        hazardOpts: null,
     };
 }
 

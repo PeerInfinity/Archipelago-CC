@@ -78,6 +78,22 @@ describe('AN-REC-6: the first loops, The Closing Film', () => {
         expect(one.observations.get('o.empty')).toMatchObject({ loop: 1, byPaper: true });
         expect(one.visits.get('office')).toEqual({ loop: 2, min: 1, why: 'office not made; its paper first held L2', byPaper: true });
     });
+
+    // AN-REC-7 (game 9541b50): o.card's first entry is `{any: [f.card_there, f.spare_card]}`, either card entry, so the
+    // card on its hook comes from the office (Farida, at ten) or from the booth (Ruth: the spare hangs in the office).
+    it('o.card follows its {any} entry: the earlier of f.card_there (office) and f.spare_card (booth)', () => {
+        const first = closingFilm.observations.find((o) => o.id === 'o.card').from[0];
+        expect(first).toEqual({ any: ['f.card_there', 'f.spare_card'] });
+        // In AN-REC-5's record the booth (L1) comes before the office (L2): the {any} is L1, and o.card is the latest
+        // of its parts, the hook empty and back again, both in the office.
+        expect(want.observations.get('o.card')).toEqual({ loop: 2, why: 'f.card_gone in office, first made L2' });
+        // After loop 1 the {any} is met (the booth) but the rest is not: null.
+        const one = expectedFirstLoops({ ...closingFilm, record: REC5_RECORD.slice(0, 1) });
+        expect(one.observations.get('o.card').loop).toBeNull();
+        // The other card entry alone (the office made, the booth never): the {any} takes f.card_there.
+        const officeOnly = expectedFirstLoops({ ...closingFilm, record: [{ loop: 1, actions: [{ visit: 'office', at: 0 }] }] });
+        expect(officeOnly.observations.get('o.card')).toEqual({ loop: 1, why: 'any of f.card_there, f.spare_card: f.card_there in office, first made L1' });
+    });
 });
 
 describe('AN-REC-6: the source kinds and the mismatch text', () => {

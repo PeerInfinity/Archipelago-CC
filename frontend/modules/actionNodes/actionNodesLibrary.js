@@ -285,7 +285,9 @@ export const substrateRegistryEntry = Object.freeze({
             // AN-3b: a continuation (`context.continueFrom`) plans the rest of the running loop from the runtime's
             // live counts, stats and resources.
             const continueFrom = context.continueFrom ? { ...context.continueFrom, state: rt.liveState() } : null;
-            const plan = planLiveLoop({ ...context, model: rt.model, continueFrom, known: rt.knownIds(), unit: rt.poolUnit() });
+            // AN-HOURS-1: the windows the case keeps back now (texts only: the plan is the same).
+            const hiddenWindows = rt.model.nodes.filter((n) => rt.hidden(n.id).window).map((n) => n.id);
+            const plan = planLiveLoop({ ...context, model: rt.model, continueFrom, known: rt.knownIds(), unit: rt.poolUnit(), hiddenWindows });
             return withPageGlue(plan, rt.model, context);
         },
         onStop: () => { mysteryPageGlue?.stop(); },

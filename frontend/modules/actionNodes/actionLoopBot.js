@@ -73,7 +73,8 @@ export function hopsBetween(model, state, from, to) {
  *   pool's unit for a wait's label
  * @returns {object[]}
  */
-export function routeOfPlan(model, start, plan, attempt, { startRegion, from = null, costs, unit = '' }) {
+export function routeOfPlan(model, start, plan, attempt, { startRegion, from = null, costs, unit = '', hiddenWindows = [] }) {
+    const hiddenIds = new Set(hiddenWindows);
     const startNode = model.nodes[model.startIndex].id;
     const instances = new Map();
     const path = [];
@@ -99,7 +100,8 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
         const amount = unit ? `${formatMana(units)} ${unit}` : formatMana(units);
         path.push({
             type: 'customAction', actionName: WAIT_ACTION,
-            params: { nodeId: id, units, regionName: id, label: `Wait ${amount} (opens ${formatClock(model, node.from)})` },
+            // AN-HOURS-1: the label names no opening hour for a window the case keeps back (the wait itself is the plan's).
+            params: { nodeId: id, units, regionName: id, label: hiddenIds.has(id) ? `Wait ${amount}` : `Wait ${amount} (opens ${formatClock(model, node.from)})` },
             sourceRegion: id, instanceNumber: instances.get(id) ?? 1,
         });
     };
@@ -137,7 +139,7 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
  *   attempt: string|null, earns: string[]}}
  */
 export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocations = [], regionXp = () => 0,
-    maxMana, startRegion, continueFrom = null, known = [], unit = '' }) {
+    maxMana, startRegion, continueFrom = null, known = [], unit = '', hiddenWindows = [] }) {
     const model = plannerModelOf(runtimeModel);
     // AN-TIME-2: the knowledge the runtime has learned rides in the item vector after the boons (`itemVectorOf`).
     const knownSet = new Set(known);
@@ -161,7 +163,8 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
         start = { counts: st.counts.slice(), stats: st.stats.slice(), resources: st.resources.slice(),
             mana: Number(continueFrom.mana) || 0, spent: 0, clock: st.clock ?? 0, known: (st.known ?? start.known ?? []).slice() };
     }
-    const p = planLoop(model, { items, checked, xp, start, solved });
+    // AN-HOURS-1: `hiddenWindows` (node ids) changes only the texts — the wait labels and the reasoning lines.
+    const p = planLoop(model, { items, checked, xp, start, solved, hiddenWindows });
     const kind = p.kind;
     if (kind === PLAN_KINDS.DONE) return { ...p, kind, path: [], reason: 'the goal is done', key: 'done', lines: p.lines };
     // AN-MYST-2: nothing to perform; the goal question is the mystery page's. A wait, not a dead end: the loop runner
@@ -172,7 +175,7 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
         return { ...p, kind: 'unreachable', planKind: kind, path: [], reason: `waiting for the mystery page to solve ${which}`, key: 'page', lines: p.lines };
     }
     const path = routeOfPlan(model, start, p.plan, p.attempt, {
-        startRegion, from: continueFrom?.region ?? null, costs: livePrices(model, xp), unit,
+        startRegion, from: continueFrom?.region ?? null, costs: livePrices(model, xp), unit, hiddenWindows,
     });
     const reason = p.lines[0] ?? kind;
     return { ...p, kind, path, reason, key: `${kind}:${p.earns.join('+') || p.attempt || p.plan.join('>')}`, lines: p.lines, prices: livePrices(model, xp) };
