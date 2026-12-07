@@ -2019,9 +2019,11 @@ function sidecarRegions(doc, slot) {
  *    payload. H6b made the assembler read the level's own portal ids, and the
  *    bounce door went 15/25 → **25/25** over the committed corpus — which left
  *    this claim with no bounce subject at all. The ten `seedling_atlas_maze`
- *    rooms are the refusal that remains, so the press-then-refuse arm drives
+ *    rooms were the refusal that remained, so the press-then-refuse arm drove
  *    one of those and slot 3 now asserts the OPPOSITE: every bounce region of
- *    the slot offers its room, `exit_up` regions included.
+ *    the slot offers its room, `exit_up` regions included. ⛓ **F1 (interior
+ *    exits) took that last subject too:** the atlas rooms now open view-only,
+ *    so the atlas arm asserts that the press OPENS `starting_house`.
  */
 export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testController) {
     try {
@@ -2082,31 +2084,34 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
             '⛓ every bounce region of slot 3 offers its room (H6b: was 3 of 5)',
             String(bounceRegions.length), String(bounceEnabled));
 
-        /* ── the check-(1) refusal, on the document that still fails it ──── */
+        /* ── the atlas room: F1 OPENS it (view-only), it is no longer refused ── */
+        // ⛓ F1 (lab-maze-interior-exits) — the ten `seedling_atlas_maze` rooms carry
+        //   interior (side-null) exits; the lab now opens them VIEW-ONLY and an
+        //   unedited close hands back the original payload byte-equal, so check (1)
+        //   no longer refuses them. No committed document fails check (1) any more
+        //   (the door sweep opens 1,192 of 1,192), so this arm asserts the opposite
+        //   of what it used to, as H6b did for slot 3: the press OPENS the room.
         const atlasPanel = await openHub(testController, ATLAS_MAZE_PRESET_PATH);
         if (atlasPanel) {
             selectTab(atlasPanel, 'regions');
-            const refusedRegion = 'starting_house';
+            const atlasRegion = 'starting_house';
             const before = await testController.pollForValue(
-                () => editButtonFor(refusedRegion), `the atlas room "${refusedRegion}"'s button`,
+                () => editButtonFor(atlasRegion), `the atlas room "${atlasRegion}"'s button`,
                 8000, 50);
-            testController.reportCondition(
-                '⛓ it starts ENABLED — the cheap half of the check cannot see the payload',
-                !!before && !before.disabled);
+            testController.reportCondition('the atlas room starts ENABLED', !!before && !before.disabled);
             if (before) before.click();
-            const named = await testController.pollForValue(
-                () => {
-                    const b = editButtonFor(refusedRegion);
-                    return b && b.disabled && b.title ? b : null;
-                },
-                'the pressed button is disabled and names its reason', 8000, 50);
+            const opened = await testController.pollForCondition(
+                () => String(atlasPanel._opMessage ?? '').startsWith(`Editing "${atlasRegion}"`),
+                'the press opens the atlas room (F1: view-only, not refused)', 30000, 50);
             testController.reportCondition(
-                '⛔ …and after the press it is DISABLED with the reason in its title',
-                !!named && named.title.includes('UNCHANGED would already rewrite'));
+                '⛓ the atlas room OPENS — the status line says "Editing", never "Edit refused"',
+                opened && !!atlasPanel.statusLabel
+                    && !atlasPanel.statusLabel.textContent.includes('Edit refused'));
+            const after = editButtonFor(atlasRegion);
             testController.reportCondition(
-                'the status line says the same thing',
-                !!atlasPanel.statusLabel
-                    && atlasPanel.statusLabel.textContent.includes('Edit refused'));
+                '…and its button is not disabled with a refusal',
+                !!after && !after.disabled);
+            atlasPanel._closeRoomEditor?.();
         }
 
         /* ── the jta control: no room editor at all ──────────────────────── */
@@ -2471,7 +2476,8 @@ registerTest({
                + 'bounce region whose payload does not round-trip starts enabled (the cheap '
                + 'half of the check cannot see a payload), and after the press is DISABLED '
                + 'with its own reason in the title while a sibling in the same slot stays '
-               + 'open; and a jta region — a substrate with no roomEditor — is disabled '
+               + 'open; an atlas-maze room (interior exits) OPENS on the press, view-only (F1); '
+               + 'and a jta region — a substrate with no roomEditor — is disabled '
                + 'without being pressed at all; and a Seedling region — a substrate that '
                + 'HAS a room editor and declares `regionRoundTrip: {refused}` — is disabled '
                + 'with the substrate\'s OWN sentence about its payload, which is the one case '
