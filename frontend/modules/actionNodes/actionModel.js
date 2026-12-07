@@ -11,6 +11,7 @@
  *   2. the node is reached: it is the start, or every node of one of its `after` sets is CLEARED this loop
  *      (performed `limit` times — A16: exits open after the Nth performance);
  *   3. its limit is not used up this loop;
+ *   3a. no node performed this loop `shuts` it (AN-EFFECTS-1; the game's visit `shuts`, which last to the loop's end);
  *   4. every stat and resource minimum is met;
  *   5. no resource would go below 0;
  *   5a. every knowledge flag it requires is known (held from an earlier loop, or learned earlier this loop);
@@ -69,7 +70,8 @@ export function buildActionModel(graph, { questions = null } = {}) {
     const knowIx = new Map(knowledgeIds.map((id, i) => [id, i]));
     const pairs = (amounts, ix) => Object.entries(amounts ?? {}).map(([id, n]) => [ix.get(id), n]);
 
-    const nodes = nodeIds.map((id) => {
+    const shutBy = shutByOf(nodeIds, (id) => graph.nodes[id].shuts);
+    const nodes = nodeIds.map((id, i) => {
         const n = graph.nodes[id];
         return Object.freeze({
             id,
@@ -87,6 +89,7 @@ export function buildActionModel(graph, { questions = null } = {}) {
             until: n.window?.until ?? Infinity,
             reqKnow: [...(n.requires?.knowledge ?? []), ...(n.requires?.solved ?? []).map(solvedFlagIdOf)].map((k) => knowIx.get(k)),
             learns: (n.results?.learns ?? []).map((k) => knowIx.get(k)),
+            shutBy: shutBy[i],
         });
     });
     const knowledge = [
@@ -254,6 +257,34 @@ export function unitAmountOf(model, n) {
     return unit ? `${formatMana(n)} ${unit}` : formatMana(n);
 }
 
+/**
+ * AN-EFFECTS-1: for each node (by `ids` order), the indices of the nodes whose `shuts` names it — frozen, `[]` when
+ * none. Shared by `buildActionModel` and the runtime's `runtimeModelOf` (`shutsOf(id)` reads a graph node or a payload).
+ */
+export function shutByOf(ids, shutsOf) {
+    const ix = new Map(ids.map((id, i) => [id, i]));
+    const out = ids.map(() => []);
+    ids.forEach((id, j) => {
+        for (const ref of shutsOf(id) ?? []) if (ix.has(ref)) out[ix.get(ref)].push(j);
+    });
+    return out.map((a) => Object.freeze(a));
+}
+
+/**
+ * ⛓ THE ONE PLACE A SHUT NODE'S REASON IS WORDED (AN-EFFECTS-1): node `j`, the shutter, was performed this loop.
+ * ⚖ Robert 2026-12-06 (uuid a4e63719, "Say which visit shut it (Recommended)"): said, naming the shutter, in every
+ * case, a learnt one included (the game's box "says of a visit that is shut which visit shut it"); never "not now".
+ */
+export function shutWhyOf(model, j) {
+    return { code: 'shut', text: `shut: "${model.nodes[j].name}" was done this loop` };
+}
+
+/** The first node performed this loop that shuts node `i`, or -1. */
+export function shutterOf(model, state, i) {
+    for (const j of model.nodes[i].shutBy ?? []) if (state.counts[j] > 0) return j;
+    return -1;
+}
+
 /** Is flag `k` known in `state`? */
 const knows = (state, k) => (state.known?.[k] ?? 0) > 0;
 
@@ -281,6 +312,9 @@ export function whyNot(model, state, i, { costs, ignoreMana = false } = {}) {
     if (!ignoreMana && state.mana <= EPSILON) return { code: 'loop-over', text: `no ${poolWordOf(model)} left: the loop is over` };
     if (!isReached(model, state, i)) return { code: 'not-reached', text: 'not reached this loop' };
     if (state.counts[i] >= node.limit) return { code: 'limit', text: `done ${node.limit}/${node.limit} this loop` };
+    // AN-EFFECTS-1: a node another node performed this loop `shuts` is refused for the rest of the loop.
+    const shutter = shutterOf(model, state, i);
+    if (shutter >= 0) return shutWhyOf(model, shutter);
     for (const [s, n] of node.reqStats) {
         if (state.stats[s] < n) {
             return { code: 'stat', text: `needs ${model.graph.stats[model.statIds[s]].name} ${n} (has ${state.stats[s]})` };

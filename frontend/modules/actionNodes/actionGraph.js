@@ -100,6 +100,10 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     KNOWLEDGE_NEVER_LEARNED: 'knowledge-never-learned',
     // A node gated on a mystery question being solved (AN-MYST-4: `requires.solved`, the page's `needs.solved`).
     UNKNOWN_SOLVED_QUESTION: 'unknown-solved-question',
+    // `shuts` (AN-EFFECTS-1, the game's visit `shuts`): once the node is performed this loop, these are refused.
+    SHUTS_UNKNOWN_NODE: 'shuts-unknown-node',
+    SHUTS_START: 'shuts-start',
+    SHUTS_SELF: 'shuts-self',
     // Provenance (Z.7): presence and form.
     NO_PROVENANCE: 'no-provenance',
     BAD_PROVENANCE: 'bad-provenance',
@@ -119,7 +123,7 @@ export class ActionGraphError extends Error {
 const TOP_FIELDS = Object.freeze(['kind', 'schema_version', 'graph_id', 'name', 'loop', 'stats', 'resources',
     'boons', 'filler', 'start', 'settings', 'nodes', 'provenance', 'clock', 'knowledge', 'pool', 'mystery']);
 const NODE_FIELDS = Object.freeze(['name', 'kind', 'time', 'requires', 'results', 'limit', 'after', 'position',
-    'src', 'window']);
+    'src', 'window', 'shuts']);
 const BOON_FIELDS = Object.freeze(['name', 'count', 'gives', 'src']);
 const AMOUNT_GROUPS = Object.freeze(['stats', 'resources']);
 const REQUIRE_FIELDS = Object.freeze([...AMOUNT_GROUPS, 'knowledge', 'solved']);
@@ -464,6 +468,20 @@ export function validateActionGraph(graph) {
                     else if (ref === id) err(R.UNKNOWN_NODE, `${path}.after[${i}]`, 'a node cannot open itself');
                 }
             });
+        }
+        // `shuts` (AN-EFFECTS-1): node ids this node shuts for the rest of the loop once performed.
+        if (node.shuts !== undefined) {
+            if (!Array.isArray(node.shuts) || node.shuts.length === 0 || node.shuts.some((ref) => typeof ref !== 'string')
+                || new Set(node.shuts).size !== node.shuts.length) {
+                err(R.BAD_FIELD, `${path}.shuts`, 'a non-empty list of distinct node ids');
+            } else {
+                for (const ref of node.shuts) {
+                    if (!Object.hasOwn(nodes, ref)) err(R.SHUTS_UNKNOWN_NODE, `${path}.shuts`, `no node '${ref}'`);
+                    else if (ref === id) err(R.SHUTS_SELF, `${path}.shuts`, 'a node cannot shut itself');
+                    else if (nodes[ref]?.kind === 'start') err(R.SHUTS_START, `${path}.shuts`, 'the start is not an action');
+                }
+            }
+            if (node.kind === 'start') err(R.SHUTS_START, `${path}.shuts`, 'the start shuts nothing: it is never performed');
         }
         if (node.position !== undefined && !(isPlainObject(node.position)
             && Number.isFinite(node.position.x) && Number.isFinite(node.position.y))) {

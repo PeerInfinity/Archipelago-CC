@@ -52,7 +52,8 @@ export function toldOfBlock(block) {
 }
 
 /**
- * What is hidden of node `nodeId` now: `{window, after}`, each true while its paper is told in a paper not held.
+ * What is hidden of node `nodeId` now: `{window, after}`, each true while its paper is told in a paper not held, or
+ * always when it is told nowhere (`false`, AN-EFFECTS-1: a need for an effect the case never says).
  * @param {Map|null} told - `toldOfBlock(…)`
  * @param {string} nodeId
  * @param {(item: string) => boolean} isHeld - the paper's item is held (the inventory)
@@ -60,7 +61,8 @@ export function toldOfBlock(block) {
 export function hiddenOf(told, nodeId, isHeld) {
     const t = told?.get(nodeId);
     if (!t) return SHOWN;
-    const hidden = (item) => typeof item === 'string' && !isHeld(item);
+    // AN-EFFECTS-1: `false` = told nowhere (a need for an effect with no `after_told_in`): never said.
+    const hidden = (item) => item === false || (typeof item === 'string' && !isHeld(item));
     return { window: hidden(t.window), after: hidden(t.after) };
 }
 

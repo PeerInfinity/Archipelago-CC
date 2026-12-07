@@ -47,6 +47,16 @@ export const MYSTERY_CASE_REFUSALS = Object.freeze({
     BOX_UNKNOWN_KIND: 'mystery-box-unknown-kind',
     BOX_UNMAPPED_PAPER: 'mystery-box-unmapped-paper',
     BOX_UNKNOWN_VISIT: 'mystery-box-unknown-visit',
+    // AN-EFFECTS-1: the export's effects (`causes`, `needs.caused`, `shuts`) mapped to `after` / `shuts`
+    // (`visitLinksOf`), and a graph held to that mapping (`checkCaseLinks`).
+    EFFECT_UNKNOWN: 'mystery-effect-unknown',
+    EFFECT_NEVER_CAUSED: 'mystery-effect-never-caused',
+    EFFECT_CAUSER_LIMIT: 'mystery-effect-causer-limit',
+    LINKS_AFTER_MISMATCH: 'mystery-effects-after-mismatch',
+    LINKS_SHUTS_MISMATCH: 'mystery-effects-shuts-mismatch',
+    // AN-EFFECTS-1 (⚖ planner, mpa-3's ask): what the export says that ActionNodes does not model is refused by name,
+    // never compiled to logic that leaves it out. Finding 204's regions (`travel`, a visit's `region`) add move costs.
+    TRAVEL_NOT_MODELLED: 'travel-not-modelled',
 });
 
 export class MysteryCaseError extends Error {
@@ -201,18 +211,23 @@ export function checkTypedPresent(graph, present) {
  * `box` (every case but one whose `delivery.box` is "learnt": its box says everything, as before). The game's
  * case-format.md § visits.json: `box: "learnt"`; on a window with a `fact`, `told_in` (the paper that fact is told in;
  * null: the main story, known from the start); on a visit with `after_from`, `after_told_in` (the same for its
- * `after`). A window with no `told_in` is told nowhere (its label says the hour) and shows.
+ * `after`). A window with no `told_in` is told nowhere (its label says the hour) and shows. AN-EFFECTS-1: a visit with
+ * `needs.caused` and no `after_told_in` has `after: false` (never said). An export with `travel` is refused by name.
  * @param {object} visits - the parsed export
- * @returns {{kind: string, told: Object<string, {window?: string|null, after?: string|null}>}|null} by visit id, a key
+ * @returns {{kind: string, told: Object<string, {window?: string|null, after?: string|null|false}>}|null} by visit id, a key
  *   only where the export has the field
  */
 export function boxOf(visits) {
+    refuseUnmodelled(visits);
     if (!isObject(visits) || visits.box === undefined) return null;
     const told = {};
     for (const v of visits.visits ?? []) {
         const row = {};
         if (isObject(v?.window) && Object.hasOwn(v.window, 'told_in')) row.window = v.window.told_in ?? null;
         if (Object.hasOwn(v ?? {}, 'after_told_in')) row.after = v.after_told_in ?? null;
+        // AN-EFFECTS-1: a need for an effect with no `after_told_in` is never said in a learnt box ("not now"): `false`
+        // = told nowhere (case-format.md § Effects; `after_told_in` is the reason of `after` and of `needs.caused`).
+        else if ((v?.needs?.caused ?? []).length) row.after = false;
         if (Object.keys(row).length) told[String(v.id)] = row;
     }
     return { kind: String(visits.box), told };
@@ -233,7 +248,7 @@ export function toldBoonsOf(graph, box) {
     if (box.kind !== 'learnt') throw new MysteryCaseError(R.BOX_UNKNOWN_KIND, `${where}: the export's box '${box.kind}' is not one this host knows ("learnt")`);
     const boonOfPaper = new Map(Object.entries(graph.mystery?.papers ?? {}).map(([boon, paper]) => [paper, boon]));
     const boon = (visit, paper) => {
-        if (paper === null) return null;
+        if (paper === null || paper === false) return paper;
         if (!boonOfPaper.has(paper)) {
             throw new MysteryCaseError(R.BOX_UNMAPPED_PAPER, `${where}: visit '${visit}' is told in paper '${paper}', which no boon of mystery.papers gives`);
         }
@@ -247,4 +262,121 @@ export function toldBoonsOf(graph, box) {
         told[visit] = Object.fromEntries(Object.entries(row).map(([k, paper]) => [k, boon(visit, paper)]));
     }
     return { kind: box.kind, told };
+}
+
+/**
+ * AN-EFFECTS-1: refuse by name an export that says what ActionNodes does not model (`TRAVEL_NOT_MODELLED`: finding
+ * 204's `travel`, or a visit's `region`). Every reader of a case export the compiler takes calls it (`boxOf`,
+ * `visitLinksOf`).
+ */
+export function refuseUnmodelled(visits) {
+    if (!isObject(visits)) return;
+    const regioned = (visits.visits ?? []).filter((v) => Object.hasOwn(v ?? {}, 'region')).map((v) => v.id);
+    if (visits.travel !== undefined || regioned.length) {
+        throw new MysteryCaseError(MYSTERY_CASE_REFUSALS.TRAVEL_NOT_MODELLED, `the case export '${visits.case ?? visits.story}' has `
+            + `${visits.travel !== undefined ? '`travel`' : `a \`region\` on ${regioned.join(', ')}`}: moving between regions takes time `
+            + 'in the case, and ActionNodes does not model it yet');
+    }
+}
+
+/** Does the export use effects or shuts at all (`effects`, or a visit's `causes`, `shuts` or `needs.caused`)? */
+export function hasEffects(visits) {
+    return isObject(visits) && ((visits.effects ?? []).length > 0 || (visits.visits ?? []).some((v) =>
+        (v?.causes ?? []).length || (v?.shuts ?? []).length || (v?.needs?.caused ?? []).length));
+}
+
+/**
+ * ⛓ THE MAPPING OF A VISIT'S ORDER (AN-EFFECTS-1; the convention typedWorldPins.js pinned, now code): for each visit
+ * id, the node's `after` and `shuts`, from the export (the game's docs/case-format.md § Effects):
+ *   - `needs.caused: [E…]`: each effect caused earlier this loop by ANY visit whose `causes` has it — AND over the
+ *     effects, OR over each one's causers. ActionNodes' `after` is "some set cleared this loop", and a visit node has
+ *     `limit` 1 (a visit is made at most once a loop), so cleared = made: E becomes the sets `[c]` for each causer c.
+ *   - with the visit's own `after` (both must hold): the CROSS PRODUCT of its own sets with each effect's causer sets
+ *     (an AND of ORs); members de-duplicated and sorted in a set, a set already listed dropped;
+ *   - no own `after` and no `needs.caused`: `[[start]]`. ⚠ With `needs.caused` and no own `after` the start is NOT
+ *     added: it would be logic-equal (the start is always cleared), but discovery reveals a node on the first clear of
+ *     a member of one of its sets, so the node would show from the first moment instead of when a causer is first made.
+ *   - `shuts`: the visit's own, as is (`[]` when none).
+ * Refused by name: an effect `effects` does not name (`EFFECT_UNKNOWN`), a needed effect no visit causes
+ * (`EFFECT_NEVER_CAUSED`), an export with `travel` (`TRAVEL_NOT_MODELLED`).
+ * @param {object} visits - the parsed export
+ * @param {string} start - the graph's start node id
+ * @returns {Object<string, {after: string[][], shuts: string[]}>}
+ */
+export function visitLinksOf(visits, start) {
+    const R = MYSTERY_CASE_REFUSALS;
+    refuseUnmodelled(visits);
+    if (!isObject(visits) || !Array.isArray(visits.visits)) throw new MysteryCaseError(R.BAD_EXPORT, 'the case export has no visits');
+    const named = new Set((visits.effects ?? []).map((e) => String(e?.id)));
+    const where = `the case export '${visits.case ?? visits.story}'`;
+    const known = (visit, e, field) => {
+        if (!named.has(e)) throw new MysteryCaseError(R.EFFECT_UNKNOWN, `${where}: visit '${visit}' ${field} '${e}', which \`effects\` does not name`);
+        return e;
+    };
+    const causers = new Map();
+    for (const v of visits.visits) {
+        for (const e of v.causes ?? []) {
+            known(v.id, e, 'causes');
+            if (!causers.has(e)) causers.set(e, []);
+            causers.get(e).push(String(v.id));
+        }
+    }
+    const out = {};
+    for (const v of visits.visits) {
+        const own = (v.after ?? []).map((set) => set.map(String));
+        let sets = own.length ? own : [[]];
+        for (const e of v.needs?.caused ?? []) {
+            known(v.id, e, 'needs caused');
+            const cs = causers.get(e) ?? [];
+            if (!cs.length) throw new MysteryCaseError(R.EFFECT_NEVER_CAUSED, `${where}: visit '${v.id}' needs '${e}' caused, and no visit causes it`);
+            sets = sets.flatMap((set) => cs.map((c) => [...set, c]));
+        }
+        const seen = new Set();
+        const after = [];
+        for (const set of sets) {
+            const norm = sortedStrings(set);
+            const key = norm.join('\u0000');
+            if (seen.has(key)) continue;
+            seen.add(key);
+            after.push(norm);
+        }
+        out[String(v.id)] = {
+            after: after.length === 1 && after[0].length === 0 ? [[start]] : after,
+            shuts: (v.shuts ?? []).map(String),
+        };
+    }
+    return out;
+}
+
+/**
+ * AN-EFFECTS-1: hold a typed graph to its export's effects (`visitLinksOf`, given as `links`; null = an export with
+ * no effects or shuts: nothing to hold). Refused by name: a node whose `after` (`LINKS_AFTER_MISMATCH`) or `shuts`
+ * (`LINKS_SHUTS_MISMATCH`) is not the mapping's, or a causer or shutter node whose `limit` is not 1
+ * (`EFFECT_CAUSER_LIMIT`: then "cleared" would not be "made", and the mapping would not be exact).
+ * @param {object} graph
+ * @param {ReturnType<typeof visitLinksOf>|null} links
+ * @param {object} [visits] - the export (for the causers); optional when `links` carries none
+ */
+export function checkCaseLinks(graph, links, visits = null) {
+    const R = MYSTERY_CASE_REFUSALS;
+    if (!links) return;
+    const where = `graph '${graph.graph_id}' (case '${graph.mystery?.case}')`;
+    const setsKey = (sets) => JSON.stringify((sets ?? []).map((s) => sortedStrings(s)).map((s) => s.join('\u0000')).sort());
+    for (const [visit, want] of Object.entries(links)) {
+        const node = graph.nodes?.[visit];
+        if (!node) throw new MysteryCaseError(R.VISIT_NODE_MISMATCH, `${where}: no node for visit '${visit}'`);
+        if (setsKey(node.after) !== setsKey(want.after)) {
+            throw new MysteryCaseError(R.LINKS_AFTER_MISMATCH, `${where}: node '${visit}' has after ${JSON.stringify(node.after)}; the export's order is ${JSON.stringify(want.after)}`);
+        }
+        if (JSON.stringify(sortedStrings(node.shuts ?? [])) !== JSON.stringify(sortedStrings(want.shuts))) {
+            throw new MysteryCaseError(R.LINKS_SHUTS_MISMATCH, `${where}: node '${visit}' shuts ${JSON.stringify(node.shuts ?? [])}; the export's visit shuts ${JSON.stringify(want.shuts)}`);
+        }
+    }
+    const causing = new Set((visits?.visits ?? []).filter((v) => (v.causes ?? []).length).map((v) => String(v.id)));
+    for (const [visit, want] of Object.entries(links)) if (want.shuts.length) causing.add(visit);
+    for (const id of causing) {
+        if (graph.nodes?.[id] && graph.nodes[id].limit !== 1) {
+            throw new MysteryCaseError(R.EFFECT_CAUSER_LIMIT, `${where}: node '${id}' causes an effect or shuts a visit, and its limit is ${graph.nodes[id].limit}, not 1 (a visit is made once a loop)`);
+        }
+    }
 }
