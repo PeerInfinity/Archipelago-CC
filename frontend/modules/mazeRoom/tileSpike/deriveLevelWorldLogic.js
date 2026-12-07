@@ -210,7 +210,11 @@ export function latchSandwich(world, reachOf) {
                 + 'reach may shrink holding its event (not proven monotone; not modelled)');
         }
     }
-    const probeOf = (set, minus) => [...new Set([...set, ...E])].filter((i) => i !== minus).sort();
+    // ⛔ The probe stays a MULTISET (tile-k-bprime-lure, ⚖ design-13 2026-12-07): a counted point holds an item n times
+    // (`['Progressive Shield', 'Progressive Shield']`), and a Set would probe it as ×1 — a lower point, so a ×2 gate
+    // (L40's K-b′ Shield×2) read the point as taking nothing new and lost its minimal set. Latch events are binary: add
+    // each once. Pinned by latchSandwich.test.js ("a COUNTED point is probed as a multiset").
+    const probeOf = (set, minus) => [...set, ...E.filter((e) => !set.includes(e))].filter((i) => i !== minus).sort();
     const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
     const judge = (set, target, takenAt) => {
         const own = target?.event && E.includes(target.event) ? target.event : null;
