@@ -1,0 +1,4 @@
+# step 152, WALK_BLADE_ARM=1 + OPP_FALLBACK_HITS=1 (the kill-phase alternative), HITDUMP_ANYTIME
+## ofh-152.json: 1 steps, 1 solved, 1 hit step(s), 1 hit(s), deaths 0
+  step 152 L40 2043t 1h0d passes=solve | t1576/2043 L40 bomb:bombpusher@112,128#7 under [t1511 kill/kill] | anytime: full 2043t hits 1 | dashless:no full:2043t/1h hit-avoid:no(16 tries)
+anytime ms 511276 [{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":44239},{"pass":"full","ok":true,"kind":null,"ticks":2043,"ms":46624,"modelHits":{"hits":1,"deaths":0}},{"pass":"hit-avoid","ok":false,"kind":null,"ticks":null,"ms":420413,"tries":16}]
