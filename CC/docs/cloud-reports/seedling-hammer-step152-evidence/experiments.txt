@@ -1,0 +1,35 @@
+# experiments on step 152 (WALK_BLADE_ARM=1), one request each; tools/exp-*.mjs via HITDUMP_EXP
+## exp1
+{"D":24,"pass":"dashless","preHits":0,"ok":false,"ticks":null,"hits":null,"ms":25058}
+{"D":24,"pass":"full","preHits":0,"ok":false,"ticks":null,"hits":null,"ms":71859}
+{"D":28,"pass":"dashless","preHits":0,"ok":true,"ticks":2290,"hits":{"hits":2,"deaths":0},"ms":441164}
+{"D":28,"pass":"full","preHits":0,"ok":false,"ticks":null,"hits":null,"ms":50805}
+{"D":32,"pass":"dashless","preHits":0,"ok":true,"ticks":2160,"hits":{"hits":1,"deaths":0},"ms":409790}
+{"D":32,"pass":"full","preHits":0,"ok":true,"ticks":1906,"hits":{"hits":0,"deaths":0},"ms":98653}
+{"D":36,"pass":"dashless","preHits":0,"ok":true,"ticks":2387,"hits":{"hits":1,"deaths":0},"ms":647252}
+{"D":36,"pass":"full","preHits":0,"ok":true,"ticks":2087,"hits":{"hits":0,"deaths":0},"ms":455181}
+{"D":40,"pass":"dashless","preHits":0,"ok":false,"ticks":null,"hits":null,"ms":20055}
+{"D":40,"pass":"full","preHits":0,"ok":true,"ticks":2083,"hits":{"hits":0,"deaths":0},"ms":231137}
+{"D":44,"pass":"dashless","preHits":0,"ok":false,"ticks":null,"hits":null,"ms":20628}
+{"D":44,"pass":"full","preHits":0,"ok":true,"ticks":2079,"hits":{"hits":0,"deaths":0},"ms":47207}
+{"D":48,"pass":"dashless","preHits":0,"ok":false,"ticks":null,"hits":null,"ms":21710}
+{"D":48,"pass":"full","preHits":0,"ok":false,"ticks":null,"hits":null,"ms":48018}
+## exp2 (exp-census.mjs, census ON)
+{"ok": true, "ticks": 2041, "hits": {"hits": 0, "deaths": 0}, "opp": {"asked": 1, "solved": 1, "refused": 0}, "census": {"audited": 1, "hitless": 0, "hit": 1, "refused": 0, "rows": [{"t": 1518, "ticks": 200, "bodies": ["spinner@192,128"], "hits": [{"t": 1537, "source": "bomb", "id": "bombpusher@112,128#6"}, {"t": 1629, "source": "bomb", "id": "bombpusher@112,128#8"}], "refused": false}]}}
+## exp3
+{"ok":true,"ticks":2041,"hits":{"hits":0,"deaths":0},"opp":{"asked":1,"solved":1,"refused":0},"census":{"audited":0,"hitless":0,"hit":0,"refused":0,"rows":[]}}
+## exp4
+{"seq":"full","ok":true,"pass":"hit-avoid","ticks":2041,"hits":{"hits":0,"deaths":0},"rows":"full:2043t/1h hit-avoid:2041t/0h","ms":526736}
+{"seq":"dashless","ok":false,"pass":null,"ticks":null,"hits":null,"rows":"dashless:no","ms":39805}
+{"seq":"full","ok":true,"pass":"hit-avoid","ticks":2041,"hits":{"hits":0,"deaths":0},"rows":"full:2043t/1h hit-avoid:2041t/0h","ms":526417}
+{"seq":"dashless,full","ok":true,"pass":"full","ticks":2043,"hits":{"hits":1,"deaths":0},"rows":"dashless:no full:2043t/1h hit-avoid:no","ms":543892}
+## exp-budget
+{"B":640,"on":false,"ok":false,"pass":null,"ticks":null,"hits":null,"work":642,"ms":11045,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":11004,"work":641,"deadline":"crusher-fork","limit":"budget"},{"pass":"full","ok":false,"kind":"refusal","ticks":null,"ms":40,"work":1,"deadline":"stance-hypothesis","limit":"budget"}]}
+{"B":640,"on":true,"ok":false,"pass":null,"ticks":null,"hits":null,"work":642,"ms":12881,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":12854,"work":641,"deadline":"crusher-fork","limit":"budget"},{"pass":"full","ok":false,"kind":"refusal","ticks":null,"ms":27,"work":1,"deadline":"stance-hypothesis","limit":"budget"}]}
+{"B":2560,"on":false,"ok":false,"pass":null,"ticks":null,"hits":null,"work":2562,"ms":78885,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":48416,"work":1288},{"pass":"full","ok":false,"kind":"refusal","ticks":null,"ms":30469,"work":1274,"deadline":"sword-dash","limit":"budget"}]}
+{"B":2560,"on":true,"ok":false,"pass":null,"ticks":null,"hits":null,"work":2562,"ms":77175,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":48911,"work":1288},{"pass":"full","ok":false,"kind":"refusal","ticks":null,"ms":28264,"work":1274,"deadline":"sword-dash","limit":"budget"}]}
+## exp-budget-nowin
+{"B":100000000,"on":false,"ok":true,"pass":"full","ticks":2043,"hits":{"hits":1,"deaths":0},"work":26411,"ms":627737,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":47966,"work":1288},{"pass":"full","ok":true,"kind":null,"ticks":2043,"ms":55648,"work":2625,"modelHits":{"hits":1,"deaths":0}},{"pass":"hit-avoid","ok":false,"kind":null,"ticks":null,"ms":524122,"work":22498,"tries":16}]}
+{"B":100000000,"on":true,"ok":true,"pass":"hit-avoid","ticks":2041,"hits":{"hits":0,"deaths":0},"work":29996,"ms":664544,"passes":[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":45652,"work":1288},{"pass":"full","ok":true,"kind":null,"ticks":2043,"ms":55829,"work":2625,"modelHits":{"hits":1,"deaths":0}},{"pass":"hit-avoid","ok":true,"kind":null,"ticks":2041,"ms":563061,"work":26083,"tries":10,"delay":10,"modelHits":{"hits":0,"deaths":0},"of":"full"}]}
+## exp-tape
+{"fullOnly":{"ok":true,"pass":"full","delay":null,"ticks":2043,"modelHits":{"hits":1,"deaths":0},"equips":[{"t":584,"slot":1},{"t":698,"slot":0},{"t":715,"slot":1},{"t":829,"slot":0}],"replayHits":[{"t":1576,"source":"bomb","id":"bombpusher@112,128#7"}],"endLevel":40},"ladderOn":{"ok":true,"pass":"hit-avoid","delay":10,"ticks":2041,"modelHits":{"hits":0,"deaths":0},"equips":[{"t":594,"slot":1},{"t":708,"slot":0},{"t":725,"slot":1},{"t":839,"slot":0}],"replayHits":[],"endLevel":40}}

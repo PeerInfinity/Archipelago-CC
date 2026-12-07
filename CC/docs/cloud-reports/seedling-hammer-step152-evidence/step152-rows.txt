@@ -1,0 +1,13 @@
+# step 152 rows (survey --through=end --route=full --only=152, HITDUMP_ANYTIME=1, base a832a629 tree)
+## OFF: SEEDLING_WALK_BLADE_ARM=1 alone
+## wba-152.json: 1 steps, 1 solved, 1 hit step(s), 1 hit(s), deaths 0
+  step 152 L40 2043t 1h0d passes=solve | t1576/2043 L40 bomb:bombpusher@112,128#7 under [t1511 kill/kill] | anytime: full 2043t hits 1 | dashless:no full:2043t/1h hit-avoid:no(16 tries)
+## ON: SEEDLING_WALK_BLADE_ARM=1 SEEDLING_HIT_AVOID_PLAN_PASS=1
+## row-wba-on.json: 1 steps, 1 solved, 1 hit step(s), 1 hit(s), deaths 0
+  step 152 L40 2043t 1h0d passes=solve | t1576/2043 L40 bomb:bombpusher@112,128#7 under [t1511 kill/kill] | anytime: hit-avoid 2041t hits 0 delay 10 | dashless:no full:2043t/1h hit-avoid:2041t/0h
+## ON + off6 eight: <off6> SEEDLING_WALK_BLADE_ARM=1 SEEDLING_HIT_AVOID_PLAN_PASS=1
+## row-off6wba-on.json: 1 steps, 1 solved, 1 hit step(s), 1 hit(s), deaths 0
+  step 152 L40 2043t 1h0d passes=solve | t1576/2043 L40 bomb:bombpusher@112,128#7 under [t1511 kill/kill] | anytime: hit-avoid 2041t hits 0 delay 10 | dashless:no full:2043t/1h hit-avoid:2041t/0h
+wba-152 anytime ms 536967 [{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":45151},{"pass":"full","ok":true,"kind":null,"ticks":2043,"ms":47965,"modelHits":{"hits":1,"deaths":0}},{"pass":"hit-avoid","ok":false,"kind":null,"ticks":null,"ms":443850,"tries":16}]
+row-wba-on anytime ms 603893 [{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":45373},{"pass":"full","ok":true,"kind":null,"ticks":2043,"ms":51533,"modelHits":{"hits":1,"deaths":0}},{"pass":"hit-avoid","ok":true,"kind":null,"ticks":2041,"ms":506986,"tries":10,"delay":10,"modelHits":{"hits":0,"deaths":0},"of":"full"}]
+row-off6wba-on anytime ms 585541 [{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":24814},{"pass":"full","ok":true,"kind":null,"ticks":2043,"ms":48248,"modelHits":{"hits":1,"deaths":0}},{"pass":"hit-avoid","ok":true,"kind":null,"ticks":2041,"ms":512479,"tries":10,"delay":10,"modelHits":{"hits":0,"deaths":0},"of":"full"}]
