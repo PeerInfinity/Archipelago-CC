@@ -12,7 +12,7 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
   normaliseSubRegionView, isRegionGroupNode, multiMemberGroups, groupNodeElements, groupState, groupClasses,
   GROUP_STATE_CLASSES, MERGED_CLASS, mergedGroupElements, mergeGroupEdges, mergedEdgeState, mergedGroupLabel,
-  collapsibleGroups, groupNodeId,
+  collapsibleGroups, groupNodeId, boxedGroupsOf, isAlwaysBoxedNode,
 } from './subRegionGroups.js';
 
 const logger = createUniversalLogger('regionGraph');
@@ -216,10 +216,13 @@ export class GraphDataManager {
     const collapsible = view === 'collapsible';
     let boxGroups = null;
     let closedGroups = null;
-    if (view === 'nested') boxGroups = this.multiMemberGroups(regions);
-    if (view === 'merged') closedGroups = this.multiMemberGroups(regions);
+    // ⛓ AN-REGIONS-1 (always boxed): the groups `boxedGroupsOf` says every view boxes are taken out first; the view
+    // treats the `rest` exactly as it treated every group before (with none, `rest` IS the groups).
+    const { boxed, rest } = this.boxedGroups(regions, view === 'separate' ? new Map() : this.multiMemberGroups(regions));
+    if (view === 'nested') boxGroups = rest;
+    if (view === 'merged') closedGroups = rest;
     if (collapsible) {
-      ({ open: boxGroups, closed: closedGroups } = collapsibleGroups(this.multiMemberGroups(regions), this.openGroupKeys()));
+      ({ open: boxGroups, closed: closedGroups } = collapsibleGroups(rest, this.openGroupKeys()));
     }
     // ⛓ subRegionView = merged (region-graph-groups-b): ONE node per display group of 2+, in place of its members
     // (at the first member's place in the node order). `ui.mergedNodeOf` (member → node) is how every reader finds
@@ -246,6 +249,14 @@ export class GraphDataManager {
     }
     if (boxGroups) {
       const { nodes: groupNodes, parentOf } = groupNodeElements(boxGroups);
+      for (const node of elements.nodes) {
+        const parent = parentOf.get(node.data.id);
+        if (parent) node.data.parent = parent;
+      }
+      elements.nodes.unshift(...groupNodes);
+    }
+    if (boxed.size > 0) {
+      const { nodes: groupNodes, parentOf } = groupNodeElements(boxed, { alwaysBoxed: true });
       for (const node of elements.nodes) {
         const parent = parentOf.get(node.data.id);
         if (parent) node.data.parent = parent;
@@ -610,9 +621,11 @@ export class GraphDataManager {
   placeMergedNodes(nodes) {
     const own = this.ui.mergedNodePositions;
     const sep = this.ui.nodePositions;
-    let allSaved = sep.size > 0 && !(own && own.size === nodes.length);
+    const placed = nodes.filter((n) => !n.data.alwaysBoxed).length; // AN-REGIONS-1: a box is never saved
+    let allSaved = sep.size > 0 && !(own && own.size === placed);
     for (const node of nodes) {
       const id = node.data.id;
+      if (node.data.alwaysBoxed) continue; // AN-REGIONS-1: an always-boxed group's box: its members place it
       const mine = own?.get(id);
       if (mine) { node.position = { ...mine }; continue; }
       const members = node.data.merged ? node.data.members : [id];
@@ -755,6 +768,7 @@ export class GraphDataManager {
     const gid = groupNodeId(key);
     const node = cy.getElementById(gid);
     if (!node || node.length === 0) return { changed: false, ms: 0 };
+    if (isAlwaysBoxedNode(node)) return { changed: false, ms: 0 }; // AN-REGIONS-1: never opened or closed
     const t0 = globalThis.performance?.now?.() ?? Date.now();
     const store = this.collapsibleStore();
     // Every drawn node where it stands now (a drag since the last layout is kept). Never a box, a location or the player.
@@ -829,6 +843,16 @@ export class GraphDataManager {
   multiMemberGroups(regions) {
     const last = getLastRawJsonData?.();
     return multiMemberGroups(regions.keys(), {
+      rules: last?.rawJsonData ?? null,
+      playerId: this._loadedPlayerId() ?? '1',
+      registry: substrateRegistry,
+    });
+  }
+
+  /** ⛓ AN-REGIONS-1: `boxedGroupsOf` over the loaded world → { boxed (every view boxes them), rest (= `groups` when none) }. */
+  boxedGroups(regions, groups) {
+    const last = getLastRawJsonData?.();
+    return boxedGroupsOf(groups, regions.keys(), {
       rules: last?.rawJsonData ?? null,
       playerId: this._loadedPlayerId() ?? '1',
       registry: substrateRegistry,
