@@ -3700,8 +3700,12 @@ export function main() {
         } finally {
             libraryOrigin = null;
         }
-        openSetRoomAt(0);
-        say(copyOpenedHereSentence(made.name));
+        // ⛔ The MOUNT re-renders after `openSetRoomAt` (as the URL path does, MEASURED 2026-10-19): without it the strip
+        //   says "no room open" and CLOSE stays disabled. "It is open here." is said only when the room did open.
+        const opened = openSetRoomAt(0);
+        lastCopy = { ...lastCopy, opened: !!opened };
+        if (opened) setUi?.render();
+        say(opened ? copyOpenedHereSentence(made.name) : copyFiledSentence(made.name));
         render();
         return lastCopy;
     };
