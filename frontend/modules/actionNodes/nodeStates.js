@@ -23,7 +23,8 @@
  * Pure: no registry, no DOM, no I/O.
  */
 
-import { applyWait, formatClock, isReached, perform, poolWordOf, priceOf, waitOf, whyNot } from './actionModel.js';
+import { applyWait, formatClock, isReached, perform, poolWordOf, priceOf, travelOf, unitAmountOf, waitOf, whyNot } from './actionModel.js';
+import { travelChangedText } from './regionWords.js';
 import { NOT_NOW, SHOWN, maskWhy } from './knownHours.js';
 
 /** Every state, in precedence order. */
@@ -57,12 +58,14 @@ const EPSILON = 1e-9;
  *   `i` (knownHours.js). A hidden window that is early or late is `blocked` "not now" (an early one is refused, not
  *   waited for, so it is never `ready`), with no `wait`; default: nothing hidden
  * @returns {{state: string, unmet: null | {code: string, text: string}, count: number, limit: number, price: number,
- *   wait?: number}} `wait` (AN-TIME-2, a windowed world only): how long a performance from `state` would wait first
+ *   wait?: number, travel?: number}} `wait` (AN-TIME-2, a windowed world only): how long a performance from `state`
+ *   would wait first; `travel` (AN-REGIONS-1, a world with regions only): the way there from where `state` stands
  */
 export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true, hidden = () => SHOWN } = {}) {
     const node = model.nodes[i];
     const base = { count: state.counts[i] ?? 0, limit: node.limit, price: priceOf(model, i, costs) };
     if (model.windowed) base.wait = waitOf(model, state, i);
+    if (model.regioned) base.travel = travelOf(model, state, i);
     const out = (s, unmet = null) => ({ ...base, state: s, unmet });
     if (!isDiscovered(node.id)) return out(NODE_STATES.UNDISCOVERED);
     if (i === model.startIndex) return out(NODE_STATES.DONE);
@@ -72,7 +75,7 @@ export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true,
     const why = maskWhy(raw, hidden(i) ?? SHOWN, base.wait ?? 0);
     if (why === NOT_NOW) return { ...out(NODE_STATES.BLOCKED, { ...NOT_NOW }), ...(model.windowed ? { wait: 0 } : {}) };
     if (why) return out(NODE_STATES.BLOCKED, { code: why.code, text: why.text });
-    if (state.mana <= EPSILON || state.mana + EPSILON < base.price + (base.wait ?? 0)) return out(NODE_STATES.BLOCKED, notEnoughOf(model));
+    if (state.mana <= EPSILON || state.mana + EPSILON < base.price + (base.wait ?? 0) + (base.travel ?? 0)) return out(NODE_STATES.BLOCKED, notEnoughOf(model));
     return out(NODE_STATES.READY);
 }
 
@@ -119,6 +122,15 @@ export function queueEndState(model, start, entries, { costs, actName = 'act', w
         if (why) {
             const told = maskWhy(why, hidden(i) ?? SHOWN);
             return { state, applied, stoppedAt: { nodeId, code: told.code, text: told.text } };
+        }
+        // AN-REGIONS-1: an act queued with another way there than it has now stops the queue, as the start gate does.
+        if (model.regioned) {
+            const live = travelOf(model, state, i);
+            const stated = Math.max(0, Number(e.params?.travel) || 0);
+            if (Math.abs(live - stated) > EPSILON) {
+                const text = travelChangedText(model.nodes[i].name, unitAmountOf(model, live), unitAmountOf(model, stated));
+                return { state, applied, stoppedAt: { nodeId, code: 'travel-changed', text } };
+            }
         }
         if (waitOf(model, state, i) > 0) {
             if ((hidden(i) ?? SHOWN).window) return { state, applied, stoppedAt: { nodeId, ...NOT_NOW } };
