@@ -133,6 +133,76 @@ describe('validateRegionLibrary', () => {
     });
 });
 
+/**
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3 "Allow interior exits"; ⚖ js-32 edit 1). An exit is an EDGE exit
+ * (`exit_sides`, N/E/S/W) or an INTERIOR exit (side null: a teleporter, door or seam), counted in `interior_exits` on a
+ * tile (procedural) entry. ≥ 1 exit of either kind. The relaxation is keyed ONLY on interior exits: `exit_sides: []`
+ * with none still refuses with TODAY's sentence, for every substrate.
+ */
+describe('F1 — interior exits', () => {
+    const TODAY = '.exit_sides must be a non-empty array';
+    const withEntry = (i, patch) => {
+        const lib = makeLibrary();
+        Object.assign(lib.entries[i], patch);
+        for (const [k, v] of Object.entries(patch)) if (v === undefined) delete lib.entries[i][k];
+        stampLibraryIdentity(lib);
+        return validateRegionLibrary(lib);
+    };
+
+    it('a maze entry with interior exits and NO edge side is accepted (`exit_sides: []` + `interior_exits`)', () => {
+        const r = withEntry(0, { exit_sides: [], interior_exits: 3 });
+        expect(r.errors).toEqual([]);
+        expect(r.ok).toBe(true);
+    });
+
+    it('a maze entry with BOTH kinds is accepted', () => {
+        expect(withEntry(0, { exit_sides: ['N'], interior_exits: 1 }).errors).toEqual([]);
+    });
+
+    /** ⛔ MUTANT: the ≥1-exit check dropped → `[]` alone passes. Each substrate, today's sentence, byte-identical. */
+    it.each([
+        ['maze', 0],
+        ['bounce', 1],
+    ])('⛔ %s: `exit_sides: []` with NO interior exit is refused with today\'s sentence', (_, i) => {
+        const r = withEntry(i, { exit_sides: [] });
+        expect(r.ok).toBe(false);
+        expect(r.errors).toContain(`entries[${i}]${TODAY}`);
+    });
+    it('⛔ cloudberry: `exit_sides: []` with NO interior exit is refused with today\'s sentence', () => {
+        const lib = makeLibrary();
+        lib.entries[1] = { ...lib.entries[1], entry_id: 'cb_01', substrate: 'cloudberry', exit_sides: [] };
+        stampLibraryIdentity(lib);
+        expect(validateRegionLibrary(lib).errors).toContain(`entries[1]${TODAY}`);
+    });
+
+    it('⛔ a content substrate (bounce, cloudberry) may not declare interior exits, even with sides', () => {
+        for (const substrate of ['bounce', 'cloudberry']) {
+            const lib = makeLibrary();
+            lib.entries[1] = { ...lib.entries[1], substrate, interior_exits: 1 };
+            stampLibraryIdentity(lib);
+            const r = validateRegionLibrary(lib);
+            expect(r.errors, substrate).toContain(`entries[1].interior_exits is a tile (procedural) substrate's field; '${substrate}' declares exits by side only`);
+        }
+        // …and `[]` with it is refused with today's sentence as well (the relaxation is the procedural kind's only)
+        expect(withEntry(1, { exit_sides: [], interior_exits: 1 }).errors).toContain(`entries[1]${TODAY}`);
+    });
+
+    it.each([0, -1, 1.5, '2', null])('⛔ interior_exits %j is refused (a positive integer when present)', (n) => {
+        const r = withEntry(0, { exit_sides: [], interior_exits: n });
+        expect(r.errors).toContain('entries[0].interior_exits must be a positive integer when present');
+        expect(r.errors).toContain(`entries[0]${TODAY}`);
+    });
+
+    /** ⛔ MUTANT: `exit_sides` includes null (an interior exit listed as a side) — still refused, by today's sentence. */
+    it.each([[['Q']], [[null]], [['N', null]]])('⛔ exit_sides %j is still refused, interior exits or not', (sides) => {
+        for (const interior of [undefined, 2]) {
+            const r = withEntry(0, { exit_sides: sides, interior_exits: interior });
+            expect(r.ok).toBe(false);
+            expect(r.errors.some((e) => /entries\[0\]\.exit_sides\[\d\] must be one of N\/E\/S\/W, got/.test(e))).toBe(true);
+        }
+    });
+});
+
 describe('content-hash identity', () => {
     it('stamping is idempotent and produces a matching suffix', () => {
         const lib = makeLibrary();

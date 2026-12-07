@@ -921,7 +921,9 @@ export function deriveAtlas(entries, overlay = {}, deps = {}) {
                 //   `deriveEdgeSide` reads off the bounds. ⛔ `kind` is a CLOSED
                 //   enum (edge|teleporter) — 'crossing' would fail the atlas's
                 //   own structural pass.
-                ...(exit.isTeleporter === true ? { kind: 'teleporter' } : {}),
+                //   ⛔ F1: an exit whose `side` is null is INTERIOR (teleporter, door, seam) whatever its tile — it is
+                //   never handed to `deriveEdgeSide` (⚖ design-11 condition 2).
+                ...(exit.isTeleporter === true || exit.side === null ? { kind: 'teleporter' } : {}),
             });
             // ⛔ THE PAYLOAD'S `side` IS A CROSS-CHECK, NOT A CARRIED VALUE. The
             // atlas derives the side from the tile and the bounds; if the two

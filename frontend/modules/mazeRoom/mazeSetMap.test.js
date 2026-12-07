@@ -49,6 +49,39 @@ describe('which way a maze door leads (the census: every committed and generated
     });
 });
 
+/**
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ design-11/13 condition 2): `side: null` is an INTERIOR exit (teleporter, door, seam).
+ * It is on no edge whatever its tile, and NO side is inferred for it — neither from its tile nor from its arrival — and
+ * an interior ARRIVAL gives none either. MUTANT: the null side inferred (the tile/arrival fallback reached).
+ */
+describe('F1 — an interior exit (`side: null`) leads in no direction, and no side is inferred for it', () => {
+    it('its own side is none, from \'interior\', even on an edge tile', () => {
+        expect(sideOfMazeExit({ side: null, x: 10, y: 5 }, size)).toEqual({ side: null, from: 'interior' });
+        expect(dirOfMazeExit({ side: null, x: 10, y: 5 }, size, null, size)).toEqual({ dir: null, from: 'interior' });
+    });
+    it('…and not from its arrival either (sided, edge-tiled or interior)', () => {
+        expect(dirOfMazeExit({ side: null, x: 5, y: 5 }, size, { side: 'W' }, size)).toEqual({ dir: null, from: 'interior' });
+        expect(dirOfMazeExit({ side: null, x: 5, y: 5 }, size, { x: 5, y: 0 }, size)).toEqual({ dir: null, from: 'interior' });
+        // an exit with NO side key whose arrival is interior: the arrival gives no side
+        expect(dirOfMazeExit({ x: 5, y: 5 }, size, { side: null, x: 0, y: 5 }, size)).toEqual({ dir: null, from: null });
+    });
+    it('a link between two Seedling rooms draws undirected, and the census counts it not directed (⚖ design-13 b3)', () => {
+        const sc = read('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json').preset_sidecars['1'];
+        let rec = setRecord({ ...PACK, entries: [] }, emptyMazeOverlay());
+        rec = apply(rec, { op: 'add-room', payload: sc.level_6.playable_payload, name: 'level_6' });
+        rec = apply(rec, { op: 'add-room', payload: sc.level_7.playable_payload, name: 'level_7' });
+        const a = sc.level_6.playable_payload.exits.find((x) => x.targetRegion === 'level_7').exit_id;
+        const b = sc.level_7.playable_payload.exits.find((x) => x.targetRegion === 'level_6').exit_id;
+        rec = apply(rec, { op: 'connect', from: [0, a], to: [1, b] });
+        const { links } = mazeMapLinksOf(rec);
+        expect(links.map((l) => [l.from, l.to, l.dir, l.dirFrom])).toEqual([[0, 1, null, 'interior'], [1, 0, null, 'interior']]);
+        const census = layoutCensus(mazeLayoutGraphOf(rec, links), layoutOf(rec));
+        expect(census.links).toBe(2);
+        expect(census.directed).toBe(0);
+        expect(exitsOfRoom(rec, 0).every((x) => x.side === null)).toBe(true);
+    });
+});
+
 describe('the links a library has', () => {
     /** MUTANT: read a two-way link from its `from` end only (the far room's door would draw no line back). */
     it('a two-way link is one directed link per end; a one-way link only its `from` end', () => {
