@@ -214,6 +214,7 @@ import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPre
 import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.js';
 // ⛓ hammer-phase ENTRY-38 STEP 2: a push chain's glide wait leans toward the next stance (`PRESS_GLIDE_FOLLOW`, a family file, OFF).
 import { PRESS_GLIDE_FOLLOW, blockSettledOn, pressGlideFollowHook } from './pressGlideFollow.js';
+import { PRESS_WAIT_HIT_REFUSED, pressWaitHitRefusal } from './pressWaitHitRefused.js';
 // ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, OFF).
 import { HAMMER_RUNG_STALL_SHARE, stallShareSearch } from './hammerRungStallShare.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
@@ -12959,6 +12960,9 @@ function execSpearPress(run, perTick, p, ctx, what) {
         const { transition } = run.advance(keys);
         if (transition) refuse(`${why} crossed to level ${transition.to_level} — a block is PER VISIT.`);
     };
+    // ⛓ hammer-phase L63 WAND-HIT (`PRESS_WAIT_HIT_REFUSED` ON only): the hits billed before the verb's first tick.
+    const hitRows = () => run.ledger('playerHits') ?? [];
+    const hits0 = PRESS_WAIT_HIT_REFUSED.enabled ? hitRows().length : null;
     const settle = (why) => {
         for (let i = 0; run.state.vx !== 0 || run.state.vy !== 0; i += 1) {
             if (i > 60) refuse(`${why} never came to rest.`);
@@ -13017,6 +13021,11 @@ function execSpearPress(run, perTick, p, ctx, what) {
         refuse(`${SPEAR_PRESS_BOUND} ticks after the thrust (tick ${pressTick}) ${p.blockId} is `
             + `${!l || l.removed ? 'GONE' : `at (${l.rect.x},${l.rect.y})`}, not `
             + `${p.destroys ? 'removed' : `settled on (${p.to.tx},${p.to.ty})`}.`);
+    }
+    // ⛓ hammer-phase L63 WAND-HIT (`PRESS_WAIT_HIT_REFUSED` ON only): a hit billed on the verb's own ticks refuses.
+    if (hits0 !== null) {
+        const why = pressWaitHitRefusal(hitRows().slice(hits0), { from, pressTick });
+        if (why) refuse(why);
     }
     if (prior !== p.slot) ctx.equip(prior);
     return {
