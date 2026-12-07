@@ -69,6 +69,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { argvHelp } from './argvHelp.js';
+import { preloadScriptContent } from './preloadContent.js';
 
 argvHelp(import.meta.url);
 
@@ -179,6 +180,7 @@ async function main() {
     await import(join(MODULES, 'omsiSubstrateWrapper/omsiSubstrateWrapperLibrary.js'));
     await import(join(MODULES, 'textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js'));
     await import(join(MODULES, 'noiz2saSubstrate/noiz2saSubstrateLibrary.js'));
+    await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
 
     ({ generateLoopCosts } = await import(join(MODULES, 'shared/procgen/loopCostGenerator.js')));
     ({ CostPlanner } = await import(join(MODULES, 'loopsCostDebugger/costPlanner.js')));
