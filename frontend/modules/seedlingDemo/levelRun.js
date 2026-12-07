@@ -369,6 +369,19 @@ export function xcSecondCallAdmitted(weapon, { earlier, slashing, firing, wandin
     return true;
 }
 
+/**
+ * ⛓ fidelity WANDCHASERHIT — what a wand KILL of a bridged chaser of class `tag` is, by its class's `startDeath`:
+ * `'drop'` for the Bulb (`Bulb.startDeath` is EMPTY, `Bulb.as:65-68`: no `dieEffects`, no Explosion; the drop-death
+ * staging), else the refusal's reason (`Bob`/`Jellyfish`/`Puncher` `startDeath` and `Enemy.startDeath` call
+ * `dieEffects("Wand")`, which adds an Explosion this run does not place, `Enemy.as:204-205`).
+ */
+export function wandChaserKillStaging(tag) {
+    if (hasDropDeath(tag)) return 'drop';
+    return `\`${CHASERS[tag]?.as3 ?? tag}.startDeath\` calls \`dieEffects("Wand")\`, which adds an \`Explosion(x, y, `
+        + '["Player", "Enemy"], max(width, height), 1)` (its radius ×0.65) that hits the player and every Enemy inside it — '
+        + 'not placed by this run';
+}
+
 /** Apply one item name to an inventory mirror, in place. */
 function applyItem(inventory, name) {
     const spec = ITEM_PROPERTIES[name];
@@ -3322,6 +3335,65 @@ export function createLevelRun({
         event.hits = v.hits;
         event.hitsTimer = v.hitsTimer;
         wandEnemyBodyHits.push({ t: ticksCompleted, level, shot: s.id, id, as3, ...v });
+    }
+    /** ⛓ fidelity WANDCHASERHIT: `{t, level, shot, id, tag, landed, killed, refusedAt, hits, hitsTimer, knockback}` per
+     *  bridged chaser a shot met (empty OFF). */
+    const wandChaserHits = [];
+    /**
+     * ⛓ fidelity WANDCHASERHIT (`wandShotChaserHit`, OFF) — `(_e as Enemy).hit(force, new Point(x, y), damage, "Wand")`
+     * (`WandShot.as:112-124`) on a bridged chaser the shot stopped on, inside the SHOT's update (the shot steps before
+     * the chasers this tick, `stepWandShotsNow` above `stepChasersNow`). The press's staging (`applyThrust`), with the
+     * wand's own `{d, f, t}` and ONE difference: `knockback(f, p)`'s `p` is the SHOT's entity point (`x`, `y` after its
+     * stopped `moveX`/`moveY`), not the player's.
+     *   · `Enemy.hit`'s gates (`hitsTimer`, `!Game.freezeObjects`, `hits < hitsMax`) are `enemyHit`'s: a refused hit
+     *     changes nothing, and the shot is spent all the same (`checkEntity`'s `play("die")` is outside both arms).
+     *   · `knockback` reads `p && !destroy && currentAnim != "die"` (`Enemy.as:247-255`), and a class whose `knockback`
+     *     is an empty override (the puncher) is not moved (`chaserKnocksBack`).
+     *   · The kill: `Bulb.startDeath` is EMPTY (`Bulb.as:65-68`) — no `dieEffects`, no Explosion — so a Bulb kill is the
+     *     sword's drop-death staging. Every other bridged class's `startDeath` calls `dieEffects("Wand")`, which adds an
+     *     `Explosion(x, y, ["Player", "Enemy"], max(width, height), 1)` (`Enemy.as:204-205`) that hits the player and
+     *     every Enemy inside int(0.65·max(w, h)) px. This run does not place it: that kill is REFUSED by name.
+     */
+    function applyWandShotToChaser(s, event, c) {
+        const opts = { d: event.damage, f: event.force, t: 'Wand', frozen: ceremony !== null };
+        if (c.destroy || c.fallInPit) {
+            // `Enemy.hit` has no `destroy` gate; a body a terrain tile destroyed (or one sliding into a pit) would still
+            // count the hit. Unwitnessed — refused by name if it would land.
+            if (enemyHit({ ...c }, opts).landed) {
+                throw new Error(`levelRun: a wand shot (${s.id}) lands on ${c.id} at tick ${ticksCompleted} in level `
+                    + `${level} while it is ${c.destroy ? 'destroyed' : 'falling into a pit'} — not transcribed. Refused by `
+                    + 'name (WANDCHASERHIT).');
+            }
+        }
+        const killStaging = wandChaserKillStaging(c.tag);
+        if (killStaging !== 'drop' && enemyHit({ ...c }, opts).killed) {
+            throw new Error(`levelRun: a wand shot (${s.id}) KILLS ${c.id} at tick ${ticksCompleted} in level ${level} `
+                + `(hits ${c.hits} + ${opts.d} reach hitsMax ${c.hitsMax}): ${killStaging}. Refused by name (WANDCHASERHIT).`);
+        }
+        const before = { vx: c.v.x, vy: c.v.y };
+        const verdict = enemyHit(c, opts);
+        const shoved = verdict.knockedBack && chaserKnocksBack(c.tag) && !c.destroy
+            && !(c.dying && c.bulbPhase !== 'armed');
+        if (shoved) {
+            // `Enemy.knockback(f, p)`: `a = atan2(y - p.y, x - p.x)` from the SHOT's point.
+            const a = Math.atan2(c.y - s.y, c.x - s.x);
+            c.v.x += verdict.force * Math.cos(a);
+            c.v.y += verdict.force * Math.sin(a);
+        }
+        if (verdict.killed) stageChaserKill(c, 'wand', 'a wand kill', { shot: s.id });
+        event.chaser = c.tag;
+        event.landed = verdict.landed;
+        event.killed = verdict.killed;
+        event.spentWithoutDamage = !verdict.landed;
+        event.refusedAt = verdict.refusedAt;
+        event.hits = c.hits;
+        event.hitsTimer = c.hitsTimer;
+        wandChaserHits.push({
+            t: ticksCompleted, level, shot: s.id, id: c.id, tag: c.tag,
+            landed: verdict.landed, killed: verdict.killed, refusedAt: verdict.refusedAt,
+            hits: c.hits, hitsTimer: c.hitsTimer,
+            knockback: shoved ? { dx: c.v.x - before.vx, dy: c.v.y - before.vy } : null,
+        });
     }
     /**
      * ── ⛔⛔ R5 SLICE 15: ONE OPTIONS BUILDER FOR EVERY LIVE-GEOMETRY QUERY
@@ -11003,6 +11075,14 @@ export function createLevelRun({
             return;
         }
         const boss = bossStateFor(level).get(event.id);
+        // ⛓ fidelity WANDCHASERHIT (`wandShotChaserHit`, OFF): a bridged chaser takes `Enemy.hit(3, p, damage, "Wand")`.
+        // Under `noclip || noDamage` no chaser is stepped and none has a box, so a shot never stops on one.
+        const chaser = !boss && CONTACT_FIDELITY.wandShotChaserHit && !noclip && !noDamage
+            ? chaserStateFor(level).get(event.id) : undefined;
+        if (chaser !== undefined) {
+            applyWandShotToChaser(s, event, chaser);
+            return;
+        }
         if (!boss) {
             throw new Error(`levelRun: a wand shot (${s.id}) reached the enemy `
                 + `"${event.id}" at tick ${ticksCompleted} in level ${level}, and it is `
@@ -23237,6 +23317,8 @@ export function createLevelRun({
         get wandShotHits() { return wandShotHits.map((h) => ({ ...h })); },
         /** ⛓ fidelity WANDENEMYBODIES: one record per covered body a shot met, with the body's verdict (empty OFF). */
         get wandEnemyBodyHits() { return wandEnemyBodyHits.map((h) => ({ ...h })); },
+        /** ⛓ fidelity WANDCHASERHIT: one record per bridged chaser a shot met, with its verdict (empty OFF). */
+        get wandChaserHits() { return wandChaserHits.map((h) => ({ ...h, knockback: h.knockback && { ...h.knockback } })); },
         /** ⛓ fidelity WANDENEMYBODIES: the current level's LavaTrap wand damage rows (empty until a shot hits one). */
         get wandLavaTraps() {
             return [...(wandLavaTrapStates.get(level)?.values() ?? [])].map((b) => ({

@@ -240,7 +240,7 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | `spinnerBodies` | `rebound`, `contact`, `sweep`, `hp` | `dangerMap`, `solverBot` |
 | `armedPulsers` | `stationary`, `pulse`, `channel` | `botDriverV2`, `dangerMap`, `solverBot` |
 | `turrets` | `stationary`, `pushable` | `botDriverV2`, `dangerMap`, `solverBot` |
-| `chasers` | `chase`, `contact` | `bulbShove`, `dangerMap`, `solverBot` |
+| `chasers` | `chase`, `contact` | `bulbShove`, `dangerMap`, `solverBot`, `wandChaserWindow` |
 | `brokenRocks` | — | `botDriverV2`, `crusherBait`, `solverBot` |
 | `crushersParked` | `lane-charge` | `botDriverV2`, `crusherBait`, `solverBot` |
 | `pushesSettled` | `pushable` | `botDriverV2`, `solverBot` |
