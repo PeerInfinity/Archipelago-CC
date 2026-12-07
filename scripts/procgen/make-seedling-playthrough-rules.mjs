@@ -764,7 +764,7 @@ function applyChaserPinch(atlas, regionId, level, analysis) {
             reach: reach.map((r) => `${r.body}@${r.at.join(',')}t${r.tick}`) });
         if (pinch) { e.access_rule = narrowArm(e.access_rule, armKeys, dropKeys); continue; }
         // tile-k-dstar-loosen: NotC2 here; the no-weapon term D* ≥ θ drops the arm.
-        const d = chaserDStarOfRow({ region, e, analysis, grid, level, theta, clocks });
+        const d = chaserDStarOfRow({ region, e, analysis, grid, level, theta, clocks, armKeys });
         playthroughChaserDStar.push({ region: regionId, pair: `${e.from}->${e.to}`, bidirectional: e.bidirectional !== false,
             theta, clocks: clocks.length, ...d });
         if (d.loosen) e.access_rule = dropArmTerm(e.access_rule, armKeys);
@@ -832,8 +832,10 @@ export function chaserDStarArrivals({ region, e, analysis, grid, suit }) {
     };
     return (e.bidirectional !== false ? [[e.from, e.to], [e.to, e.from]] : [[e.from, e.to]]).map(([a, b]) => dirOf(a, b));
 }
-function chaserDStarOfRow({ region, e, analysis, grid, level, theta, clocks }) {
-    const suit = holdsItem(e.access_rule, suitItem);
+function chaserDStarOfRow({ region, e, analysis, grid, level, theta, clocks, armKeys }) {
+    // The walk holds what the row still asks for once the arm is dropped: And(Dark Suit, ARM) walks with the suit;
+    // Or(Dark Suit, ARM) (the suit an ALTERNATIVE to the arm) walks naked, since dropping the arm frees it entirely.
+    const suit = holdsItem(dropArmTerm(e.access_rule, armKeys), suitItem);
     const dirs = chaserDStarArrivals({ region, e, analysis, grid, suit });
     const score = (a, dst, time) => (a.path ? KG.nakedWalkScore(chaserNakedWalk(level.level, a.boot, a.path, dst, { suit, time })) : 0);
     const [base, ...rest] = clocks;

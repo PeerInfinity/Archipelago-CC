@@ -127,6 +127,12 @@ describe('D* on the delivered set (the producer)', async () => {
         expect(JSON.stringify(strict.access_rule)).toMatch(/Ghost Spear/);
         expect(rows.find((r) => key(r) === 'level_74 r2c11->r8c18')?.loosen).toBe(false);
     });
+    it('the walk holds the suit only where the row still asks for it once the arm is dropped', () => {
+        // Or(Dark Suit, ARM): the suit is the arm's alternative, so the armless rule is True and the walk is naked
+        expect(rows.find((r) => key(r) === 'level_72 r2c10->r5c4').suit).toBe(false);
+        // And(Dark Suit, ARM): the armless rule is the suit, so the walk wears it
+        expect(rows.find((r) => key(r) === 'level_72 r11c11->r5c4').suit).toBe(true);
+    });
     it('the rows that need timing around a LavaChain pass the base phase and fail a later one', () => {
         for (const k of ['level_72 r11c11->r5c4', 'level_72 r11c11->r6c17', 'level_75 r0c4->r2c5']) {
             const r = rows.find((x) => key(x) === k);
