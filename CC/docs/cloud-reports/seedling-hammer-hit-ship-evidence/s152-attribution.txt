@@ -1,0 +1,6 @@
+off6 + AXE_TIMING_SWORD_SWAP : REFUSED  hits - 
+off6 + PRESS_GLIDE_FOLLOW : REFUSED  hits - 
+off6 + SPEAR_PRESS_GATE_WAIT : REFUSED  hits - 
+off6 + WALK_BLADE_ARM : SOLVED 2043 hits 1 | anytime full 2043t 1h
+off6 + WAND_SHOT_CHASER_HIT : REFUSED  hits - 
+defaults + WALK_BLADE_ARM (no off6): step 152 L40 2043t 1h0d passes=solve | t1576/2043 L40 bomb:bombpusher@112,128#7 under [t1511 kill/kill] | anytime: full 2043t hits 1 | dashless:no full:2043t/1h hit-avoid:no(16 tries)
