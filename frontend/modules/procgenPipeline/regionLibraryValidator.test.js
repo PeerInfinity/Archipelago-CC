@@ -6,7 +6,9 @@ import {
     stampLibraryIdentity,
     computeLibraryContentHash,
     REGION_LIBRARY_SCHEMA_VERSION,
+    uncarriedGateItems,
 } from './regionLibraryValidator.js';
+import { readFileSync } from 'node:fs';
 
 // A minimal valid two-entry library (one procedural maze, one content bounce),
 // stamped so identity checks pass. Deep-cloned per test so mutation is isolated.
@@ -220,5 +222,41 @@ describe('content-hash identity', () => {
         stampLibraryIdentity(lib);
         expect(lib.library_id.startsWith(`${base}-`)).toBe(true);
         expect(validateRegionLibrary(lib).ok).toBe(true);
+    });
+});
+
+// ⛓ BOUNCE-1 (⚖ Robert 2026-12-07) — a gate item no entry of the same pack carries is a WARNING, never an error:
+// sphere growth reassigns captured items; a shuffled spiral keeps them (and its compile refuses the world).
+describe('gate items no entry of the pack carries (a warning)', () => {
+    const served = (file) => JSON.parse(readFileSync(new URL(`../../region-libraries/${file}`, import.meta.url), 'utf8'));
+
+    it('the demo Cloudberry pack warns on its two Jetpack entries, and still validates', () => {
+        const lib = served('demo-cloudberry-pack.json');
+        expect(uncarriedGateItems(lib)).toEqual([
+            { entry_id: 'cb_jetpack', items: ['Jetpack'] },
+            { entry_id: 'cb_jetpack_flyblob', items: ['Jetpack'] },
+        ]);
+        const v = validateRegionLibrary(lib);
+        expect(v.ok).toBe(true);
+        expect(v.warnings.filter((w) => /no entry of this pack carries/.test(w))).toEqual([
+            expect.stringMatching(/^entry "cb_jetpack" gates on "Jetpack", which no entry of this pack carries/),
+            expect.stringMatching(/^entry "cb_jetpack_flyblob" gates on "Jetpack", which no entry of this pack carries/),
+        ]);
+    });
+
+    it('the demo Bounce pack carries every item it gates on (bn_stack carries Right arrow); without bn_stack it warns', () => {
+        const lib = served('demo-bounce-pack.json');
+        expect(uncarriedGateItems(lib)).toEqual([]);
+        const without = { ...lib, entries: lib.entries.filter((e) => e.entry_id !== 'bn_stack') };
+        stampLibraryIdentity(without);
+        expect(uncarriedGateItems(without)).toEqual([
+            { entry_id: 'bn_tower', items: ['Right arrow'] },
+            { entry_id: 'bn_fork', items: ['Right arrow'] },
+        ]);
+        expect(validateRegionLibrary(without).ok).toBe(true);
+    });
+
+    it('a procedural entry (carried_rules null) contributes nothing', () => {
+        expect(uncarriedGateItems(served('demo-maze-pack.json'))).toEqual([]);
     });
 });

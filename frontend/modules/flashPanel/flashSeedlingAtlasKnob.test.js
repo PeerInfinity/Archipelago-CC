@@ -44,10 +44,13 @@ const STATES = Object.freeze({
     sphereGrowth: { seed: 1, startSubstrate: 'maze', sphereCount: 2, fillerCount: 0, maxItemsPerRegion: 1 },
     shuffledSpiral: { seed: 1, regionWidth: 8, regionHeight: 6 },
 });
-async function worldOf(mode, params) {
+async function worldOf(mode, params, { swim = mode === 'shuffledSpiral' } = {}) {
     const state = {
         mode, params: { ...STATES[mode], ...params },
-        scenario: { items: { key_blue: 1, victory: 1 }, obstacles: {} },
+        // ⛓ BOUNCE-1: the spiral KEEPS a room's own gates, and the playthrough atlas's rooms gate on the conch — with no
+        //   Progressive Swim in the pool its spiral world could not be finished (14/20 seeds), which its compile now refuses
+        //   (pinned below).
+        scenario: { items: { key_blue: 1, victory: 1, ...(swim ? { 'Progressive Swim': 1 } : {}) }, obstacles: {} },
         substrateQuotas: { maze: 2, [FLASH_SEEDLING_SUBSTRATE_ID]: 1 }, substrateMix: {}, substrateMode: 'quotas',
     };
     const { rulesJson } = await runPresetHeadless(buildRunFromState(structuredClone(state)));
@@ -118,6 +121,12 @@ describe('flash_seedling — the atlas install knob (S2 D1)', () => {
         expect(picked.atlasId).toBe(SEEDLING_PLAYTHROUGH_ATLAS.atlas_id);
         expect(picked.refs.length).toBeGreaterThan(0);
         expect(new Set(picked.refs)).toEqual(new Set([SEEDLING_PLAYTHROUGH_ATLAS.atlas_id]));
+    });
+
+    it('⛔ BOUNCE-1 (⚖ Robert 2026-12-07, "Keep refusing"): the playthrough atlas in a shuffled spiral WITHOUT Progressive '
+        + 'Swim in the pool cannot be finished, and its compile refuses it by name (seed 1, measured refused)', async () => {
+        await expect(worldOf('shuffledSpiral', { [SEEDLING_ATLAS_ID_KEY]: SEEDLING_PLAYTHROUGH_ATLAS.atlas_id }, { swim: false }))
+            .rejects.toThrow(/^shuffled spiral: \d+ location\(s\) can never be reached.*Victory_pickup.*no region of the world carries: Progressive Swim\b/);
     });
 
     it('sphere growth installs the named atlas in prepareSphereGrowth — BEFORE any room is realised, where the '
