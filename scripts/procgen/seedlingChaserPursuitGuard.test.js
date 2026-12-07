@@ -17,7 +17,7 @@ import {
 } from './seedlingChaserPursuitGuard.js';
 import { stampOccupancy } from './seedlingTrapTongueGuard.js';
 import * as HP from './seedlingHolderParking.js';
-import { PLAYTHROUGH_MAP, playthroughGridFor, playthroughChaserGuards } from './make-seedling-playthrough-rules.mjs';
+import { PLAYTHROUGH_MAP, playthroughGridFor, playthroughChaserGuards, playthroughChaserBottlenecks } from './make-seedling-playthrough-rules.mjs';
 import { ENEMY_CLASSES } from '../../frontend/modules/seedlingDemo/combat.js';
 import { CHASERS } from '../../frontend/modules/seedlingDemo/chasers.js';
 import * as PP from '../../frontend/modules/seedlingDemo/playerPhysicsV1.js';
@@ -224,6 +224,40 @@ describe('the delivered set (through the producer)', () => {
             expect(grid.cells[y * grid.width + x].conditions.map(key)).toContain(ARM);
         }
     });
+});
+
+// ⛓⛓ tile-k-bprime-lure — K-b′ (the moving lure) on the delivered set: every body × side verdict, pinned. The witness
+// rules-l40-pinned-witness (history repo) played the 14 L40 cells (7 sides × {none, Shield×1}); the build agrees on 13. The
+// 14th, bob@736,800 side 1 (46,50) S with Shield×1, is GATED here and FREE in the witness: the witness's YES line stopped at
+// (46,51), before the turn into row 53, where the model's walk is hit by the shoved Bob at the corner (⚖ design-13
+// 2026-12-07: accepted as built, named, pinned; a full-walk tape is queued).
+describe('K-b′ on the delivered set (through the producer)', () => {
+    it('L40: the 14 cells, and L54/L98 Shield×1 disjuncts; the Bulb is out of scope (dropDeath)', () => {
+        for (const n of [40, 54, 74, 98]) playthroughGridFor(PLAYTHROUGH_MAP.levels.find((l) => l.level === n));
+        const got = {};
+        for (const [lv, recs] of playthroughChaserBottlenecks) for (const r of recs) {
+            got[`L${lv} ${r.body}`] = r.scope ?? Object.fromEntries((r.gates ?? []).map((g) => [`(${g.q}) ${g.dir}`, g.verdict]));
+        }
+        expect(got).toEqual({
+            'L40 bob@192,480': {
+                '(8,30) W': 'FREE (standing lure)', '(8,30) N': 'GATED unless Shield×1', '(9,30) W': 'FREE (standing lure)',
+                '(9,30) E': 'GATED unless Shield×1', '(12,30) W': 'FREE (standing lure)', '(12,30) E': 'GATED unless Shield×1',
+            },
+            'L40 bob@736,752': { '(46,47) S': 'GATED', '(46,47) N': 'GATED unless Shield×1' },
+            'L40 bob@736,800': { '(46,50) S': 'GATED', '(46,50) N': 'GATED' },
+            'L40 puncher@128,624': {
+                '(8,39) S': 'GATED', '(8,39) W': 'FREE (standing lure)', '(8,39) N': 'FREE (standing lure)',
+                '(11,42) S': 'FREE (standing lure)', '(11,42) W': 'FREE (moving lure)', '(11,42) E': 'FREE (standing lure)',
+            },
+            'L54 jellyfish@136,360': {
+                '(6,22) S': 'GATED unless Shield×1', '(6,22) W': 'FREE (standing lure)', '(7,22) W': 'FREE (standing lure)',
+                '(7,22) E': 'GATED unless Shield×1', '(9,23) S': 'FREE (standing lure)', '(9,23) N': 'FREE (standing lure)',
+                '(9,23) E': 'FREE (standing lure)',
+            },
+            'L74 bulb@48,112': 'out: dropDeath (CHASERS[tag].dropDeath)',
+            'L98 jellyfish@56,48': { '(4,3) S': 'GATED unless Shield×1', '(4,3) N': 'FREE (standing lure)', '(4,3) E': 'FREE (standing lure)' },
+        });
+    }, 300_000);
 });
 
 // ⛓⛓ rules-k-exempt-fix — the exempt entry (the step off an exempt zone cell), (a) unfollowed entry, (b) exempt chains.
