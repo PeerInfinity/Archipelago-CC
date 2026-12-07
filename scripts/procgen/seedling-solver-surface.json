@@ -5,6 +5,7 @@
     "arrowLaneCrossing.js",
     "axeHubHug.js",
     "axePricedCrossing.js",
+    "axeTurnSide.js",
     "bossTotemPolicy.js",
     "botDriverV1.js",
     "botDriverV2.js",
@@ -1494,9 +1495,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 805
+        "solverBot.js": 808
       },
-      "sites": 948,
+      "sites": 951,
       "seen": "both",
       "via": [
         "direct",
@@ -1561,10 +1562,10 @@
         "bulbShove.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 158,
+        "solverBot.js": 159,
         "wandChaserWindow.js": 2
       },
-      "sites": 187,
+      "sites": 188,
       "seen": "both",
       "via": [
         "direct",
@@ -1716,9 +1717,9 @@
         "dangerMap.js": 3,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 387
+        "solverBot.js": 390
       },
-      "sites": 463,
+      "sites": 466,
       "seen": "both",
       "via": [
         "direct",
@@ -2067,9 +2068,9 @@
       "files": {
         "botDriverV2.js": 1,
         "solveProgress.js": 1,
-        "solverBot.js": 27
+        "solverBot.js": 28
       },
-      "sites": 29,
+      "sites": 30,
       "seen": "both",
       "via": [
         "const-alias",
@@ -2652,9 +2653,9 @@
       "files": {
         "botDriverV2.js": 3,
         "solveProgress.js": 1,
-        "solverBot.js": 27
+        "solverBot.js": 28
       },
-      "sites": 31,
+      "sites": 32,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3010,9 +3011,9 @@
         "crusherBait.js": 2,
         "dangerMap.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 305
+        "solverBot.js": 306
       },
-      "sites": 376,
+      "sites": 377,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3046,9 +3047,9 @@
         "crusherBait.js": 2,
         "dangerMap.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 309
+        "solverBot.js": 310
       },
-      "sites": 383,
+      "sites": 384,
       "seen": "both",
       "via": [
         "const-alias",
@@ -5659,9 +5660,9 @@
         "botDriverV2.js": 54,
         "bulbPlacement.js": 2,
         "crusherBait.js": 4,
-        "solverBot.js": 265
+        "solverBot.js": 267
       },
-      "sites": 325,
+      "sites": 327,
       "seen": "static",
       "via": [
         "import"
@@ -7535,9 +7536,10 @@
       "form": "constant",
       "files": {
         "axeHubHug.js": 3,
+        "axeTurnSide.js": 3,
         "hazards.js": 0
       },
-      "sites": 3,
+      "sites": 6,
       "seen": "static",
       "via": [
         "import"

@@ -241,6 +241,8 @@ import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPla
 // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
 import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
+// ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
+import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
@@ -33710,6 +33712,53 @@ function solveSegmentUnder({
                     if (timing.tripped) tripped = true;
                 }
                 /**
+                 * ⛓ AXE_TURN_SIDE (OFF: not asked) — THE OTHER SIDE OF THE HUB, THE SIDE THE BLADE TURNS TOWARD
+                 * (`axeTurnSide.js`). Asked first when the planner's corridor turns round a hit axe's hub AGAINST its
+                 * blade: the corridors through a via inside the reach that turn WITH every hit blade, shortest first,
+                 * each certified by the bent-via search's own certificate (the walk as it stands, then the stall
+                 * search); the first is the dodge, driven below as a bent corridor is. MEASURED on L101 (report §3):
+                 * against the turn no stall is clean, and the bent-via search spends its leg bound before such a via.
+                 */
+                let turnWhy = null;
+                if (!timing?.crossing && !tripped && AXE_TURN_SIDE.enabled
+                    && turnsAgainst(run.state, corridor, hit.sources.map((s) => s.axe))) {
+                    AXE_TURN_SIDE_COUNTS.asked += 1;
+                    const tsAxes = hit.sources.map((s) => s.axe);
+                    const tsOpts = solverPlanOpts(run, contacts, goalPlanExtra);
+                    const pitch = tsOpts.lattice ?? DEFAULT_LATTICE;
+                    const cands = turnSideCandidates({ from: { x: run.state.x, y: run.state.y }, aim, corridor, axes: tsAxes,
+                        vias: viasNear(tsAxes, pitch, Math.ceil(((run.world.width ?? 0) * TILE_SIZE) / pitch),
+                            Math.ceil(((run.world.height ?? 0) * TILE_SIZE) / pitch)),
+                        plan: (a, b, last) => planWaypointsOrNull(run.world, a, b, last ? allowTeleporter : null, tsOpts) });
+                    AXE_TURN_SIDE_COUNTS.candidates += cands.length;
+                    const before = previews;
+                    const dangerous = (sm) => probeSamples([sm], dangerExcept) !== null;
+                    for (const c of cands) {
+                        if (deadlineReached('axe-dodge')) { tripped = true; break; }
+                        previews += 1;
+                        const walk = previewWalkOrDeath(run, c.wps, tolerance, axisAligned
+                            ? { strike: axisStrikeFor(run, dashMode), axisAligned, stopWhen: dangerous }
+                            : { strike: strikePolicyFor(run, { dashMode }), stopWhen: dangerous });
+                        if (walk.truncated?.kind === 'death') continue;
+                        const h = probeSamples(walk.samples, dangerExcept);
+                        if (!h && (!walk.truncated || walk.truncated.kind === 'crossed')) {
+                            dodge = { at: null, ticks: 0, walk: null, door: null, wps: c.wps, vias: [c.via] };
+                            break;
+                        }
+                        if (h && h.sources.every((s) => s.kind === 'hazard' && s.axe)) {
+                            const st = axeStall(c.wps, h, AXE_DODGE_RUNG.detourOffsets);
+                            if (st) { dodge = { ...st, vias: [c.via] }; break; }
+                            if (tripped) break;
+                        }
+                    }
+                    if (dodge) AXE_TURN_SIDE_COUNTS.crossed += 1;
+                    else turnWhy = `${cands.length} corridor(s) round the other side of the hub, turning with the blade, `
+                        + `certified none (${previews - before} preview(s) and their stall searches)`;
+                    noteAxeTurnSide({ t: run.ticksCompleted, candidates: cands.length, previews: previews - before,
+                        via: dodge?.vias?.[0] ?? null, stall: dodge && dodge.at !== null ? { at: dodge.at, ticks: dodge.ticks } : null,
+                        why: turnWhy });
+                }
+                /**
                  * ⛓ AXE_HUB_HUG (OFF: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
                  * Asked before the stall search when the corridor has an interior bend inside a named axe's reach: the
                  * corridor pulled toward the hub, walked through its intermediate waypoints without the full stop, from a
@@ -33717,7 +33766,7 @@ function solveSegmentUnder({
                  * from the far side (`{}`, AXETIMING's contract). MEASURED on L75's U (report §4): the stop at each
                  * waypoint and the tile-centre line keep the walk in reach past the blade's phase window.
                  */
-                if (!timing?.crossing && !tripped && AXE_HUB_HUG.enabled) {
+                if (!dodge && !timing?.crossing && !tripped && AXE_HUB_HUG.enabled) {
                     AXE_HUB_HUG_COUNTS.asked += 1;
                     const hubAxes = hit.sources.map((s) => s.axe);
                     const hug = hubHugCorridor(corridor, run.state, hubAxes,
@@ -33775,7 +33824,7 @@ function solveSegmentUnder({
                         }
                     }
                 }
-                if (!timing?.crossing && !tripped) dodge = axeStall(corridor, hit, AXE_DODGE_RUNG.offsets);
+                if (!dodge && !timing?.crossing && !tripped) dodge = axeStall(corridor, hit, AXE_DODGE_RUNG.offsets);
                 /**
                  * ⛓ AND WHEN THE PLANNER'S CORRIDOR HAS NO STALL, A BENT ONE MAY.
                  * Measured on L61: the shortest corridor from the L60 door climbs
@@ -33835,7 +33884,8 @@ function solveSegmentUnder({
                             + `${reasonsOf(hit)} (${previews} preview(s))`
                             + `${viaWhy ? `; and bent through via cells: ${viaWhy}` : ''}`
                             + `${timing && !timing.crossing ? `; and on the axe's clock at dash speed (AXETIMING, `
-                                + `${timing.previews} preview(s)): ${timing.why}` : ''}`;
+                                + `${timing.previews} preview(s)): ${timing.why}` : ''}`
+                            + `${turnWhy ? `; and round the other side of the hub (AXE_TURN_SIDE): ${turnWhy}` : ''}`;
                 }
             }
             /**
