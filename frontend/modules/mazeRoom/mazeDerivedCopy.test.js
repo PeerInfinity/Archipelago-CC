@@ -16,9 +16,14 @@ import { createEditSession } from '../procgenCore/editCore.js';
 import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import {
-    ATLAS_PROVENANCE_FIELDS, COPY_CAPTURE_DEPS, COPY_MARKER, copyLosses, derivationViewOf, derivedRoomCopyOf,
-    isEditableCopy, preF2PayloadOf, pullsSetEqual, viewOnlyKindOf,
+    ATLAS_PROVENANCE_FIELDS, COPY_CAPTURE_DEPS, COPY_MARKER, copyFiledSentence, copyInvalidSentence, copyLibraryOf,
+    copyLosses, copyNotFiledSentence, copyOpenedHereSentence,
+    derivationViewOf, derivedBannerOf, derivedRoomCopyOf, editableCopyPress, isEditableCopy, isLabCapture,
+    noOriginalSentence, preF2PayloadOf, pullsSetEqual, unfaithfulCopySentence, viewOnlyKindOf, viewOnlySentence,
 } from './mazeDerivedCopy.js';
+import { createLibraryEngine } from './mazeLibraryEngine.js';
+import { createMemoryBackend } from '../procgenCore/documentLibraryMemory.js';
+import { setRecord } from './mazeSetAdapter.js';
 import { deriveAtlasOf, deriveExportAtlasOf } from './mazeAtlasDerivation.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { LAB_CAPTURE_DEPS, captureSerialize, captureSerializeCore, namesOnlyExtraction } from './mazeLabCapture.js';
@@ -309,5 +314,230 @@ describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are unchanged (me
         }
         expect(lines.length).toBe(1066);
         expect(createHash('md5').update(lines.join('\n')).digest('hex')).toBe('7cbccceb421e528dbdd14997aaa3ee24');
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ F2 — THE SENTENCES, THE BANNER AND THE PRESS (⚖ Robert Q1–Q4, 2026-12-07; ⚖ js-35 (a)–(f))
+ * ══════════════════════════════════════════════════════════════════════ */
+describe('⛓⛓ F2 — the press: a copy from the ORIGINAL the host sent beside the document, else refused by name', () => {
+    const SPM_RULES = JSON.parse(readFileSync(fileURLToPath(new URL(
+        '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)), 'utf8'));
+    const MAP = SPM_RULES.region_atlas['1'].map_document;
+    /** The hub's open (the APWorld editor's Edit ▸ and the pipeline's go through it), with the document's map. */
+    const hubOpen = (region, mapDocument = MAP) => mazeRegionRoundTrip.open(
+        { regionId: region, payload: byRegion(region).payload, mapDocument });
+
+    /** ⛔ MUTANT: any word of a ruled sentence changes — its exact-text pin reds. */
+    it('the ruled sentences, by EXACT text (§ 5.4 #2, #3, #4; the interior residual; Q2 "say where")', () => {
+        const entry = hubOpen('level_4').session.record.entries[0];
+        expect(viewOnlySentence(entry, 0)).toBe('room 0 ("level_4") is derived from Seedling level 4: the lab opens it '
+            + 'VIEW-ONLY (edit the level in the Seedling editor, or press \'Make an editable copy\'). Nothing was changed.');
+        const { level: _l, ...f1Era } = entry.payload;
+        expect(viewOnlySentence({ ...entry, payload: f1Era }, 0)).toBe('room 0 ("level_4") has 2 interior exit(s) '
+            + '(teleporters / doors / seams) and names no Seedling level: it is the lab\'s capture of a Seedling-derived '
+            + 'room, so the lab opens it VIEW-ONLY. To copy the room, open it from its preset (APWorld editor → Edit ▸). '
+            + 'Nothing was changed.');
+        expect(noOriginalSentence(entry, 0)).toBe('\'Make an editable copy\' REFUSED for room 0 (\'level_4\'): this '
+            + 'document holds the lab\'s capture of the room, not the room itself, so a copy cannot be shown to hold every '
+            + 'field of it. Open the room from its preset (APWorld editor → Edit ▸) and copy it there. Nothing was copied.');
+        expect(unfaithfulCopySentence(entry, 0, ['shared_world', 'traps≠'])).toBe('\'Make an editable copy\' REFUSED for '
+            + 'room 0 (\'level_4\'): the copy would not hold shared_world, traps≠ of the room, and a copy is never looser '
+            + 'than the room. Nothing was copied.');
+        expect(copyFiledSentence('level_4 (editable copy)')).toBe('Filed an editable copy in Lab sets as '
+            + '\'level_4 (editable copy)\': open it from Recent sets.');
+        expect(viewOnlyRefusal(entry, 0)).toBe(viewOnlySentence(entry, 0));
+        // ⛓ lab-16's OK'd texts (1)–(4), 2026-12-07
+        expect(copyOpenedHereSentence('level_4 (editable copy)')).toBe('Filed an editable copy in Lab sets as '
+            + '\'level_4 (editable copy)\': open it from Recent sets. It is open here.');
+        const copy = editableCopyPress({ entry, room: 0, original: hubOpen('level_4').session.original }).entry;
+        expect(editableCopyPress({ entry: copy, room: 0 }).sentence).toBe('\'Make an editable copy\' REFUSED for room 0 '
+            + '(\'level_4 (editable copy)\'): the room is not view-only, so it is edited as it is. Nothing was copied.');
+        expect(copyInvalidSentence(entry, 0, ['a', 'b'])).toBe('\'Make an editable copy\' REFUSED for room 0 (\'level_4\'): '
+            + 'the copy does not validate (a · b). Nothing was copied.');
+        expect(copyNotFiledSentence(entry, 0, 'quota')).toBe('\'Make an editable copy\' for room 0 (\'level_4\'): the copy '
+            + 'could not be filed in Lab sets (quota). Nothing was copied.');
+        expect(copyLibraryOf({ entry: copy, name: copy.name }).description).toBe('An editable maze copy of Seedling level 4 '
+            + '(room \'level_4\'), made by "Make an editable copy". The Seedling level is not changed by edits here.');
+    });
+
+    it('the banners (Q4), by EXACT text: derived (link + press), copy (link only), none for any other room', () => {
+        const opened = hubOpen('level_4');
+        const entry = opened.session.record.entries[0];
+        expect(derivedBannerOf(entry, opened.session.original)).toEqual({
+            kind: 'derived', level: 4, room: 'level_4', press: true,
+            convertedFrom: { level: 4, map_document: MAP },
+            text: 'Seedling level 4 (room \'level_4\'): derived from the Seedling game, VIEW-ONLY. Change it in the '
+                + 'Seedling editor, or make an editable maze copy.',
+        });
+        // ⛓ no host original: no map, so the link is decided as for a paste (its reason)
+        expect(derivedBannerOf(entry).convertedFrom).toEqual({ level: 4 });
+        const copy = editableCopyPress({ entry, room: 0, original: opened.session.original }).entry;
+        expect(derivedBannerOf(copy)).toMatchObject({
+            kind: 'copy', level: 4, room: 'level_4', press: false,
+            text: 'Editable maze copy of Seedling level 4 (room \'level_4\'). The Seedling level is not changed by edits '
+                + 'here.',
+        });
+        expect(derivedBannerOf(copy).convertedFrom.map_document).toBe(MAP);
+        const { level: _l, ...f1Era } = entry.payload;
+        expect(derivedBannerOf({ ...entry, payload: f1Era })).toBeNull();
+        expect(derivedBannerOf({ entry_id: 'r', payload: { width: 1, height: 1, tiles: [0] } })).toBeNull();
+    });
+
+    /** ⚖ js-35 (a): `original` on the session for a VIEW-ONLY room only; every other room's session has no such key. */
+    it('the round trip sends `original` ONLY for a view-only room; an editable room\'s session has no `original` key', () => {
+        const opened = hubOpen('level_4');
+        expect(opened.session.original).toEqual({ region_id: 'level_4', playable_payload: byRegion('level_4').payload,
+            map_document: MAP });
+        // ⚖ js-35 (1): the room's bytes, in a DEEP COPY — never the document's own object (MUTANT: pass `payload` → red)
+        const objs = new Set();
+        const walk = (o) => { if (o && typeof o === 'object') { objs.add(o); Object.values(o).forEach(walk); } };
+        walk(byRegion('level_4').payload);
+        const shared = [];
+        const scan = (o) => { if (o && typeof o === 'object') { if (objs.has(o)) shared.push(o); Object.values(o).forEach(scan); } };
+        scan(opened.session.original);
+        expect(shared).toEqual([]);
+        // ⛓ no map on the context: the key is left out, never null
+        expect(Object.hasOwn(mazeRegionRoundTrip.open({ regionId: 'level_4', payload: byRegion('level_4').payload })
+            .session.original, 'map_document')).toBe(false);
+        const demo = JSON.parse(readFileSync(fileURLToPath(new URL('../../region-libraries/demo-maze-pack.json',
+            import.meta.url)), 'utf8')).entries[0];
+        const s = mazeRegionRoundTrip.open({ regionId: demo.entry_id, payload: demo.payload, mapDocument: MAP }).session;
+        expect(Object.keys(s)).toEqual(['record', 'room']);
+    });
+
+    it('with the host\'s original: every one of the 126 copies, named, faithful, maze-native (and 0 refused)', () => {
+        let n = 0;
+        // ⛓ the held entry by the names-only triple (byte-equal to the lab opener's: `mazeLoadedRoomDoor.slow` pins
+        //   names-only = the extractor's names; the real opener runs on level_4 above) — the 126 in seconds, not 30 s
+        for (const r of DERIVED) {
+            const entry = captureTileGridLibraryEntry({ region_id: r.region,
+                playable_payload: deserializeMazeWorldWithKinds(JSON.parse(bytes(r.payload))) },
+            { entry_id: r.region, name: r.region }, COPY_CAPTURE_DEPS);
+            const original = { region_id: r.region, playable_payload: r.payload, map_document: MAP };
+            const made = editableCopyPress({ entry, room: 0, original });
+            expect(made.ok, `${r.region}: ${made.sentence}`).toBe(true);
+            expect(made.name).toBe(`${r.region} (editable copy)`);
+            expect(made.entry.name).toBe(made.name);
+            expect(isEditableCopy(made.entry)).toBe(true);
+            expect(made.entry[COPY_MARKER]).toMatchObject({ level: r.payload.level, map_document: MAP, region: r.region });
+            n += 1;
+        }
+        expect(n).toBe(126);
+    });
+
+    /** ⚖ js-35 (e): a document that holds only the capture — a Lab sets draft, a paste of it — refuses with #2. */
+    it('⛔ no original, the held payload a CAPTURE (F2 or F1-era): refused with #2, nothing copied', () => {
+        const entry = hubOpen('level_4').session.record.entries[0];
+        expect(isLabCapture(entry.payload, 'level_4')).toBe(true);
+        expect(editableCopyPress({ entry, room: 0 })).toEqual({ ok: false, sentence: noOriginalSentence(entry, 0) });
+        const { level: _l, ...f1Era } = entry.payload;
+        const old = { ...entry, payload: f1Era };
+        expect(editableCopyPress({ entry: old, room: 0 })).toEqual({ ok: false, sentence: noOriginalSentence(old, 0) });
+    });
+
+    it('no original, the held payload IS the room (a pasted sidecar, not a capture): copied from it', () => {
+        const entry = { ...hubOpen('level_62').session.record.entries[0], payload: byRegion('level_62').payload };
+        expect(isLabCapture(entry.payload, 'level_62')).toBe(false);
+        const made = editableCopyPress({ entry, room: 0 });
+        expect(made.ok, made.sentence).toBe(true);
+        expect(Object.hasOwn(made.entry[COPY_MARKER], 'map_document')).toBe(false); // a paste names no map
+    });
+
+    /**
+     * ⚖ js-35 (d) — THE IDENTITY CHECK: an original that is not THIS room's is refused with #3, never copied.
+     * MUTANT: drop the check in `editableCopyPress` (copy from whatever original is held) — the level_8 original then
+     * copies level_8 under level_4's name, and this reds.
+     */
+    it('⛔ an original that is another room\'s (or an edited room\'s) is REFUSED with #3 — never a cross-room copy', () => {
+        const entry = hubOpen('level_4').session.record.entries[0];
+        const other = hubOpen('level_8').session.original;
+        const r = editableCopyPress({ entry, room: 0, original: other });
+        expect(r).toEqual({ ok: false, sentence: unfaithfulCopySentence(entry, 0,
+            ['its region (the original is "level_8")', 'level≠']) });
+        // same id, another room's payload
+        const swapped = editableCopyPress({ entry, room: 0, original: { ...other, region_id: 'level_4' } });
+        expect(swapped.ok).toBe(false);
+        expect(swapped.sentence).toMatch(/would not hold level≠ of the room/);
+        // same id and level, the held room differs from the original's capture (a painted tile)
+        const tiles = [...entry.payload.tiles];
+        tiles[tiles.indexOf(0)] = 1;
+        const edited = { ...entry, payload: { ...entry.payload, tiles } };
+        expect(editableCopyPress({ entry: edited, room: 0, original: hubOpen('level_4').session.original }))
+            .toEqual({ ok: false, sentence: unfaithfulCopySentence(edited, 0, ['the held room≠']) });
+    });
+
+    /**
+     * ⚖ js-35 (1) ALIASING — the host's `original` is the APWorld document's OWN payload object (by reference on a
+     * same-window path). The press never writes to it: a DEEP-FROZEN original copies (ES modules are strict, so any
+     * write to it throws), and the copy shares no object with it. MUTANT: a press that writes into its input (e.g.
+     * `delete original.playable_payload.level`) throws here.
+     */
+    it('⛔ the press never mutates the host\'s original: a deep-frozen original copies, and the copy shares no object', () => {
+        const deepFreeze = (o) => {
+            if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); }
+            return o;
+        };
+        const opened = hubOpen('level_4');
+        const original = deepFreeze(JSON.parse(JSON.stringify(opened.session.original)));
+        const before = JSON.stringify(original);
+        const made = editableCopyPress({ entry: opened.session.record.entries[0], room: 0, original });
+        expect(made.ok, made.sentence).toBe(true);
+        expect(JSON.stringify(original)).toBe(before);
+        const objs = new Set();
+        const walk = (o) => { if (o && typeof o === 'object') { objs.add(o); Object.values(o).forEach(walk); } };
+        walk(original);
+        const shared = [];
+        const scan = (o) => { if (o && typeof o === 'object') { if (objs.has(o)) shared.push(o); Object.values(o).forEach(scan); } };
+        scan(made.entry);
+        expect(shared).toEqual([]);
+    });
+
+    it('an editable room is not pressed: it is edited as it is', () => {
+        const entry = hubOpen('level_4').session.record.entries[0];
+        const copy = editableCopyPress({ entry, room: 0, original: hubOpen('level_4').session.original }).entry;
+        const r = editableCopyPress({ entry: copy, room: 0 });
+        expect(r.ok).toBe(false);
+        expect(r.sentence).toMatch(/the room is not view-only, so it is edited as it is/);
+    });
+
+    /**
+     * ⚖ js-35 (c) — THE ORIGINAL IS NEVER PERSISTED: the filed library holds the copy entry alone — no `original`, and
+     * none of the instance identity only the original carries (exit `targetRegion` / `targetExitId`). MUTANT: put the
+     * original in the library (an entry field or a library field) — this reds.
+     */
+    it('⛔ the copy library holds the copy alone: never the host\'s original, never its instance identity', () => {
+        const opened = hubOpen('level_4');
+        const made = editableCopyPress({ entry: opened.session.record.entries[0], room: 0, original: opened.session.original });
+        const lib = copyLibraryOf(made);
+        expect(lib.entries).toEqual([made.entry]);
+        expect(Object.keys(lib).filter((k) => !['description', 'entries', 'library_id', 'name', 'schema_version']
+            .includes(k)).every((k) => !/original|payload/.test(k))).toBe(true);
+        const text = JSON.stringify(lib);
+        // ⛓ the capture nulls the instance identity (`targetRegion: null`); the original holds the real names
+        for (const k of ['"original"', '"playable_payload"', '"targetRegion":"', '"targetExitId":"', '"region_id"']) {
+            expect(text.includes(k), k).toBe(false);
+        }
+        expect(JSON.stringify(opened.session.original).includes('"targetRegion":"')).toBe(true); // the pin can see one
+        expect(parseRegionLibrary(text).ok).toBe(true);
+        expect(lib.name).toBe('level_4 (editable copy)');
+    });
+
+    /** ⚖ js-35 item 3 — two presses are two Lab sets (two lineages), and each is a WON'T-PLAY draft (export refused). */
+    it('two presses file two NEW lineages, each a won\'t-play draft, through the writer\'s own member builder', async () => {
+        const backend = createMemoryBackend();
+        const opened = hubOpen('level_4');
+        const made = editableCopyPress({ entry: opened.session.record.entries[0], room: 0, original: opened.session.original });
+        const answers = [];
+        for (let i = 0; i < 2; i += 1) {
+            const engine = createLibraryEngine({ backend, schemas: {}, source: { page: 'mazeRoom/lab.html', tab_id: `t${i}` } });
+            await engine.start({ lineageId: null, parent: null });
+            answers.push(await engine.save({ record: setRecord(copyLibraryOf(made), emptyMazeOverlay()), kind: 'version',
+                savedBecause: 'room-close' }));
+        }
+        expect(answers.map((a) => a.status)).toEqual(['saved', 'saved']);
+        expect(answers[0].lineage_id).not.toBe(answers[1].lineage_id);
+        expect(answers.every((a) => a.draft === true && /cannot be exported: it carries interior exits/.test(a.wontPlay)))
+            .toBe(true);
     });
 });

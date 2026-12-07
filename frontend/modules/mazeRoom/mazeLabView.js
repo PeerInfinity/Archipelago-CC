@@ -113,7 +113,9 @@ import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
 import { drawLabFeatures, featureCellsOf } from './mazeLabFeatureDraw.js';
-import { viewOnlyKindOf } from './mazeDerivedCopy.js';
+import {
+    copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
+} from './mazeDerivedCopy.js';
 import { MAZE_CONTENT_ROLES } from './mazeContent.js';
 import { browserPackIo } from '../procgenPipeline/worldContent.js';
 import { browserDecoder, browserRasteriser } from '../artLibrary/artLibrary.js';
@@ -512,6 +514,15 @@ export function main() {
     let heldLibrary = null;
     let heldOverlay = null;
     let setSource = null;
+    /**
+     * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ Robert Q2; ⚖ js-35 (a)–(e)) — **THE ORIGINAL ROOM THE HOST SENT BESIDE THE
+     * DOCUMENT** (`procgenLab:load`'s optional `original`, `{region_id, playable_payload, map_document?}`): only a
+     * VIEW-ONLY room 0's, and only the press reads it. ⛔ RUNTIME ONLY: never in the record, never filed, never
+     * downloaded, never stored. `pendingOriginal` rides one host load into `holdLibrary`; every load — a host's without
+     * one, a paste, Recent sets, a world — replaces or drops it.
+     */
+    let heldOriginal = null;
+    let pendingOriginal = null;
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE WORLD, BESIDE THE LIBRARY.** A world
      * is held INSTEAD of a library, never as well: its parts ARE the documents,
@@ -2922,6 +2933,7 @@ export function main() {
      */
     const holdLibrary = (res, how) => {
         if (!res.ok) {
+            pendingOriginal = null;
             setNote(`⛔ REFUSED — \`validateRegionLibrary\` says: ${res.errors.join(' · ')}`, true);
             return false;
         }
@@ -2935,6 +2947,9 @@ export function main() {
         heldWorldDocs = null;
         worldNotes = [];
         heldLibrary = res.library;
+        // ⛓ F2 — the host's original rides THIS load only; any other load drops the one held before
+        heldOriginal = pendingOriginal;
+        pendingOriginal = null;
         setSource = how;
         try {
             openSetSession();
@@ -3032,11 +3047,12 @@ export function main() {
             setNote(`⛔ NOT LOADED — ${bound.errors.join(' · ')}`, true);
             return false;
         }
-        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay };
+        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal };
         heldWorld = world;
         heldWorldDocs = bound.docs;
         heldLibrary = null;
         heldOverlay = null;
+        heldOriginal = null; // ⛓ F2 — a world is another load: the original held beside a library goes
         worldNotes = bound.notes;
         setSource = how;
         try {
@@ -3045,7 +3061,7 @@ export function main() {
             /** ⛔ EVERY HELD DOCUMENT GOES BACK, not just the world: a refusal
              *  must leave the arm exactly as it found it, and the LIBRARY it was
              *  showing is part of that. */
-            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay } = previous);
+            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal } = previous);
             openSetSession();
             remountSetEditor();
             setNote(`⛔ NOT LOADED — this world does not open: ${e.message}`, true);
@@ -3544,6 +3560,152 @@ export function main() {
      * RENDER
      * ══════════════════════════════════════════════════════════════════ */
 
+    /**
+     * ⛓⛓ F2 lab-maze-derived-view-copy — **THE BANNER OVER AN OPEN SEEDLING ROOM** (⚖ Robert Q4, 2026-12-07):
+     * `mazeDerivedCopy.derivedBannerOf`'s text, the Seedling link decided by `seedlingOriginOf` (from the host's map
+     * when it sent one beside a derived room, from a copy's own `converted_from`, else the stated reason), and "Make an
+     * editable copy" on a derived room only. Hidden for every other room, with no room open, and under a world.
+     */
+    let lastBanner = null;
+    let lastCopy = null;
+    const renderDerivedBanner = () => {
+        const box = $('labDerivedBanner');
+        if (!box) return null;
+        const entry = params.source === SOURCES.SET && setSession && !heldWorld && setRoomSess !== null
+            && setRoomIndex !== null ? mazeEntryAt(setSession.record(), setRoomIndex).entry : null;
+        const beside = heldOriginal && entry && heldOriginal.region_id === entry.entry_id ? heldOriginal : null;
+        const b = entry ? derivedBannerOf(entry, beside) : null;
+        box.hidden = b === null;
+        const a = $('labDerivedLink');
+        if (b === null) {
+            lastBanner = null;
+            $('labDerivedText').textContent = '';
+            a.removeAttribute('href');
+            a.textContent = '';
+            $('labDerivedLinkNote').textContent = '';
+            $('labDerivedCopy').hidden = true;
+            return null;
+        }
+        const origin = seedlingOriginOf({ payload: { level: b.level }, rules: null, convertedFrom: b.convertedFrom });
+        $('labDerivedText').textContent = b.text;
+        a.hidden = !origin?.linkable;
+        if (origin?.linkable) {
+            a.href = frontendUrl(origin.url);
+            a.textContent = seedlingLinkLabel(b.level);
+        } else {
+            a.removeAttribute('href');
+            a.textContent = '';
+        }
+        $('labDerivedLinkNote').textContent = origin?.linkable ? '' : (origin?.reason ?? '');
+        $('labDerivedLinkNote').className = origin?.linkable ? 'note' : 'note bad';
+        $('labDerivedCopy').hidden = !b.press;
+        lastBanner = {
+            kind: b.kind, level: b.level, room: b.room, text: b.text,
+            link: origin?.linkable ? a.href : null, linkReason: origin?.linkable ? null : (origin?.reason ?? null),
+            press: b.press,
+        };
+        return lastBanner;
+    };
+
+    /**
+     * ⛓ F2 — FILE ONE RECORD AS A NEW LAB SET, beside the arm's own writer and never through it: a fresh engine over
+     * the same library (`mazeLibraryEngine`, the writer's member builder), started on a NULL lineage, so the copy is a
+     * lineage of its own and the held session's lineage, parent and pending draft are untouched (⚖ design-13 b1). A
+     * copy has interior exits, so it is filed as a WON'T-PLAY draft (its export stays refused, D13-2).
+     */
+    const fileAsNewLabSet = async (library) => {
+        const [{ createLibraryEngine }, { MAZE_LIBRARY_PAGE }, { libraryDbName }, { newTabId }] = await Promise.all([
+            import('./mazeLibraryEngine.js'), import('./mazeLibrary.js'), import('../seedlingDemo/watchLibrary.js'),
+            import('../seedlingDemo/watchLibraryCore.js'),
+        ]);
+        await ensureSetSchemas();
+        // ⛓ THE PAGE'S OWN DATABASE, the one its writer and "Recent sets" use (`libraryDbName`, fixed at first use)
+        const dbName = libraryDbName();
+        const engine = createLibraryEngine({
+            dbName, schemas: { rulesSchema, atlasSchema },
+            source: { page: MAZE_LIBRARY_PAGE, tab_id: newTabId() },
+        });
+        try {
+            await engine.start({ lineageId: null, parent: null });
+            const answer = await engine.save({
+                record: setRecord(library, emptyMazeOverlay()), kind: 'version', savedBecause: 'room-close',
+            });
+            return answer.status === 'saved'
+                ? { ok: true, lineageId: answer.lineage_id, entryId: answer.entry_id, draft: answer.draft,
+                    wontPlay: answer.wontPlay ?? null, dbName }
+                : { ok: false, why: answer.why ?? answer.status };
+        } finally {
+            engine.close?.();
+        }
+    };
+
+    /**
+     * ⛓⛓ F2 — **"MAKE AN EDITABLE COPY"** (⚖ Robert Q1 "Refuse, point to preset", Q2 "New Lab set, say where",
+     * 2026-12-07). `mazeDerivedCopy.editableCopyPress` makes the copy from the ORIGINAL (the host's, beside the
+     * document; or the held payload when it IS the room) or refuses by name (#2 / #3); the copy becomes a NEW one-room
+     * Lab set (`fileAsNewLabSet`), named "<room> (editable copy)", and the lab says where it went. ⛔ HOSTED (a host is
+     * connected): the held document and its session are not touched — the copy is only filed. STANDALONE: the arm then
+     * opens the copy, continuing ITS lineage. Nothing is ever written to a committed preset or a host's document.
+     */
+    const pressEditableCopy = async () => {
+        const index = setRoomIndex;
+        if (!setSession || heldWorld || setRoomSess === null || index === null) {
+            lastCopy = { ok: false, sentence: 'no room of a held library is open' };
+            say('⛔ \'Make an editable copy\' — no room of a held library is open. Nothing was copied.', true);
+            render();
+            return lastCopy;
+        }
+        const { entry } = mazeEntryAt(setSession.record(), index);
+        const made = editableCopyPress({ entry, room: index, original: heldOriginal });
+        if (!made.ok) {
+            lastCopy = { ok: false, sentence: made.sentence };
+            say(`⛔ ${made.sentence}`, true);
+            render();
+            return lastCopy;
+        }
+        const parsed = parseRegionLibrary(JSON.stringify(copyLibraryOf(made)));
+        if (!parsed.ok) {
+            lastCopy = { ok: false, sentence: `the copy does not validate — ${parsed.errors.join(' · ')}` };
+            say(`⛔ ${copyInvalidSentence(entry, index, parsed.errors)}`, true);
+            render();
+            return lastCopy;
+        }
+        let filed;
+        try {
+            filed = await fileAsNewLabSet(parsed.library);
+        } catch (e) {
+            filed = { ok: false, why: `${e?.name ?? 'Error'}: ${e?.message ?? e}` };
+        }
+        if (!filed.ok) {
+            lastCopy = { ok: false, sentence: `the copy could not be filed — ${filed.why}` };
+            say(`⛔ ${copyNotFiledSentence(entry, index, filed.why)}`, true);
+            render();
+            return lastCopy;
+        }
+        const hosted = bridge?.connected === true;
+        lastCopy = {
+            ok: true, name: made.name, libraryId: parsed.library.library_id, lineageId: filed.lineageId,
+            entryId: filed.entryId, draft: filed.draft, hosted, opened: !hosted, dbName: filed.dbName,
+        };
+        if (hosted) {
+            say(copyFiledSentence(made.name));
+            render();
+            return lastCopy;
+        }
+        // ⛓ STANDALONE — the arm opens the copy, continuing the lineage it was filed in (a draft's parent is null)
+        libraryOrigin = { lineageId: filed.lineageId, parent: null };
+        heldOverlay = null;
+        try {
+            holdLibrary(parsed, 'Make an editable copy');
+        } finally {
+            libraryOrigin = null;
+        }
+        openSetRoomAt(0);
+        say(copyOpenedHereSentence(made.name));
+        render();
+        return lastCopy;
+    };
+
     const render = () => {
         const src = params.source;
         $('generatePanel').hidden = src !== SOURCES.GENERATE;
@@ -3602,6 +3764,7 @@ export function main() {
         const witness = witnessOf(state, walkReport);
         $('identity').textContent = describeState(state, lastSolve, witness);
         const seedlingLink = renderSeedlingLink();
+        renderDerivedBanner();
         if (witness.seam) say(witness.seam, true);
         $('status').textContent = message || '—';
         $('status').className = messageBad ? 'bad' : 'ok';
@@ -3914,6 +4077,14 @@ export function main() {
                     })(),
                 } : null,
                 /**
+                 * ⛓ F2 — the banner as drawn (kind, level, room, its text, the link's href or the reason it has none,
+                 * whether the press is offered), or null; whether a host original is held (never its bytes); and
+                 * the last press's answer.
+                 */
+                derivedBanner: lastBanner,
+                heldOriginal: heldOriginal ? { region_id: heldOriginal.region_id } : null,
+                copy: lastCopy,
+                /**
                  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE THIRD SESSION.** A world
                  * strip can have a maze room open HERE and a Seedling room open
                  * in `watch.html` — never both (§9.6 #3), which is what makes
@@ -4181,6 +4352,8 @@ export function main() {
          * documents beside it, as a bundle's), a library through `holdLibrary` with its overlay. The session it opens
          * continues that set's lineage (`libraryOrigin`, for exactly that call).
          */
+        // ⛓ F2 — the banner's "Make an editable copy"
+        lt.on($('labDerivedCopy'), 'click', () => { void pressEditableCopy(); });
         lt.on($('labSetRecent'), 'click', async () => {
             const m = await import('./mazeLibrary.js');
             if (!lt.alive()) return;
@@ -5169,16 +5342,20 @@ export function main() {
      * make the host's next navigate a second, contradictory decision about what
      * the reader is looking at.
      */
-    const loadFromHost = (payload) => {
+    const loadFromHost = (payload, { original = null } = {}) => {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
             $('labSetText').value = JSON.stringify(payload, null, 2);
             ensureSetSchemas().then(() => {
+                // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
+                pendingOriginal = sniff.kind === 'library' ? original : null;
                 takeSetJson(payload, 'the HOST');
+                pendingOriginal = null;
                 render();
             });
             return;
         }
+        heldOriginal = null;
         $('labText').value = JSON.stringify(payload, null, 2);
         loadFromBox();
     };

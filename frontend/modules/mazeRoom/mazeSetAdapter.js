@@ -64,7 +64,7 @@ import {
 } from './mazeLibraryEntry.js';
 import { createWorld } from './mazeRoomEngine.js';
 import { captureExtract, captureSerialize } from './mazeLabCapture.js';
-import { COPY_MARKER, viewOnlyKindOf } from './mazeDerivedCopy.js';
+import { COPY_MARKER, viewOnlySentence } from './mazeDerivedCopy.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
     LINK_ONE_WAY_DEFAULT, assertOverlay, deriveAtlasOf, emptyMazeOverlay, exitRuleKey,
@@ -106,23 +106,16 @@ const DERIVED_ENTRY_FIELDS = Object.freeze([
 ]);
 
 /**
- * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS IS VIEW-ONLY UNTIL F2** (⚖ design-13 STOP B,
- * 2026-12-06: "view-only keyed on interior_exits > 0 until F2"). Today exactly the 126 Seedling-derived rooms have
- * interior exits (no tool places one until F3), and the capture drops their `level` marker, so the interior exits are
- * the key the lab can see. F2 replaces the key with `level` and adds "Make an editable copy".
+ * ⛓⛓ F1 lab-maze-interior-exits — **A SEEDLING-DERIVED ROOM IS VIEW-ONLY** (⚖ design-13 STOP B, 2026-12-06; F2
+ * lab-maze-derived-view-copy, ⚖ design-13 D13-5). The key and the sentence are `mazeDerivedCopy`'s (`viewOnlyKindOf`,
+ * `viewOnlySentence`, ⚖ Robert Q1 2026-12-07): a payload that names its Seedling level, or interior exits on an entry
+ * that is not an editable copy (`converted_from` at ENTRY level). The same 126 committed rooms are view-only; a copy is
+ * editable; every other room as before.
  * ⛓ Overlay wiring (links, locations, rules) to and from such a room stays allowed: it is the SET's, not the room's.
  * @returns {string|null} the refusal, by name, or null for an editable room
  */
 export function viewOnlyRefusal(entry, room) {
-    // ⛓ F2 lab-maze-derived-view-copy (⚖ design-13 D13-5, js-35 Q4): the key is `mazeDerivedCopy.viewOnlyKindOf` — the
-    //   payload's `level` (derived), or interior exits on an entry that is not an editable copy (`converted_from` at
-    //   ENTRY level). The same 126 committed rooms are view-only; a copy is editable; every other room as before.
-    const kind = viewOnlyKindOf(entry);
-    if (!kind) return null;
-    const n = kind.interiorExits;
-    return `room ${room} ("${entry.name ?? entry.entry_id}") has ${n} interior exit(s) (teleporters / doors / seams): `
-        + 'it is a Seedling-derived room, and the lab opens it VIEW-ONLY until "Make an editable copy" lands (F2). '
-        + 'Nothing was changed.';
+    return viewOnlySentence(entry, room);
 }
 
 /**

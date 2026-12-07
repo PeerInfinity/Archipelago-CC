@@ -2101,11 +2101,12 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
         if (atlasPanel) {
             const displaced = labPanelInstances().filter((p) => p.substrate === 'maze');
             for (const p of displaced) unregisterLabPanelInstance(p);
-            const sent = { load: null, navigate: null };
+            const sent = { load: null, navigate: null, beside: null };
             const host = {
                 substrate: 'maze',
                 iframeId: 'apworld-f1-atlas-stub',
-                load: (payload) => { sent.load = payload; return true; },
+                // ⛓ F2 — the second argument is what travels BESIDE the document (`original` for a view-only room)
+                load: (payload, beside) => { sent.load = payload; sent.beside = beside ?? null; return true; },
                 navigate: (search) => { sent.navigate = search; return true; },
                 raise: () => true,
                 _note: () => {},
@@ -2129,7 +2130,7 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
                 });
                 /** press Edit ▸, walk the door to "room 0 open", return the held record */
                 const pressAndOpen = async (label) => {
-                    sent.load = null; sent.navigate = null;
+                    sent.load = null; sent.navigate = null; sent.beside = null;
                     const btn = await testController.pollForValue(
                         () => editButtonFor(atlasRegion),
                         `${label}: the atlas room "${atlasRegion}"'s button`, 8000, 50);
@@ -2143,6 +2144,14 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
                         `${label}: the press OPENS the room — "Editing", never "Edit refused" (F1)`,
                         !!library && String(atlasPanel._opMessage ?? '').startsWith(`Editing "${atlasRegion}"`));
                     if (!library) return null;
+                    // ⛓ F2 (⚖ js-35 (a)) — a VIEW-ONLY room's ORIGINAL travels beside the document: the room's own
+                    //   committed payload, by id, with the map the document declares
+                    const orig = sent.beside?.original ?? null;
+                    testController.reportCondition(
+                        `${label}: the room's ORIGINAL travels beside the document (F2), not inside it`,
+                        !!orig && orig.region_id === atlasRegion && JSON.stringify(orig.playable_payload) === payloadNow()
+                            && orig.map_document === atlasPanel.rulesDoc.region_atlas?.[player]?.map_document
+                            && !JSON.stringify(library).includes('"original"'));
                     const held = { library, overlay: {} };
                     testController.eventBus.publishAs(
                         'procgenLab:levelChanged', envelope(null, held), 'tests');
@@ -2172,8 +2181,8 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
                         'the edited close answered', 8000, 50);
                     const said = String(atlasPanel._opMessage ?? '');
                     testController.reportCondition(
-                        `⛔ an EDITED close is REFUSED by name, VIEW-ONLY until F2 (${said.slice(0, 160)})`,
-                        refused && /VIEW-ONLY until "Make an editable copy" lands \(F2\)/.test(said)
+                        `⛔ an EDITED close is REFUSED by name, VIEW-ONLY (${said.slice(0, 160)})`,
+                        refused && /is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)/.test(said)
                             && /The save carries an edit, so it is REFUSED/.test(said));
                     testController.assertEqual('…the refused edit added no op', String(opsBefore),
                         String(atlasPanel.session.ops().length));

@@ -918,7 +918,7 @@ describe('⛓⛓ F1 — a Seedling-derived room in a library: interior exits, vi
         return add;
     };
     const last = (s) => s.record().library.entries.length - 1;
-    const VIEW_ONLY = /has \d+ interior exit\(s\) \(teleporters \/ doors \/ seams\): it is a Seedling-derived room, and the lab opens it VIEW-ONLY until "Make an editable copy" lands \(F2\)\. Nothing was changed\./;
+    const VIEW_ONLY = /is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. Nothing was changed\./;
 
     it('⛓ the entry declares its interior exits: `exit_sides` edge-only (empty), `interior_exits` counted', () => {
         const s = seedSession();

@@ -310,10 +310,11 @@ export function mazeDisconnectEffectOf(rows, room, value) {
 /**
  * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS DOES NOT EXPORT** (⚖ Robert 920710cc-753b-46a7-8568-
  * 2d2444cb1dee, 2026-12-06, STOP A "Refuse by name"). Its exits are teleporters / doors / seams (today: every
- * Seedling-derived room), and its capture drops fields the room needs (`shared_world`, `entry_gates`, `traps`, …), so a
+ * Seedling-derived room and every editable copy of one), and the lab cannot yet derive rules for interior exits, so a
  * rules file would be LOOSER than the room. The whole export is refused by name — the REPORT's compile row, the
- * `rules.json` download and the writer's version (a won't-play draft, as for every refused set) — until F2's
- * "Make an editable copy" and F7's export. Every set with no such room exports exactly as before.
+ * `rules.json` download and the writer's version (a won't-play draft, as for every refused set) — until F7's export.
+ * Every set with no such room exports exactly as before. ⛓ F2 (⚖ Robert Q3 "Correct it", 2026-12-07): the sentence
+ * no longer says the capture drops the shared-world fields (since F2 it keeps them); the refusal is unchanged.
  * @returns {string|null} the sentence, or null
  */
 export function interiorExportRefusal(entries) {
@@ -324,10 +325,10 @@ export function interiorExportRefusal(entries) {
     const more = rooms.length > 1 ? ` (and ${rooms.length - 1} more room(s) like it)` : '';
     const name = e.name && e.name !== e.entry_id ? ` ("${e.name}")` : '';
     return `the room "${e.entry_id ?? `#${i}`}"${name} cannot be exported: it carries interior exits `
-        + `(${interiorExitCount(e.payload.exits)} — teleporters / doors / seams)${more}. It is a Seedling-derived room, `
-        + 'and its capture keeps neither its interior wiring nor its shared-world fields, so a rules file would be LOOSER '
-        + 'than the room. ⛔ REFUSED by name (the whole export, never a partial file) until "Make an editable copy" (F2) '
-        + 'and interior-exit export (F7) land.';
+        + `(${interiorExitCount(e.payload.exits)} — teleporters / doors / seams)${more}. It is a Seedling-derived room `
+        + 'or an editable copy of one, and the lab cannot yet derive rules for interior exits, so a rules file would be '
+        + 'LOOSER than the room. REFUSED by name (the whole export, never a partial file) until interior-exit export (F7) '
+        + 'lands.';
 }
 const refuseInterior = (entries) => {
     const why = interiorExportRefusal(entries);

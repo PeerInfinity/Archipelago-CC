@@ -164,7 +164,7 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
         level_30__r0c4: 'struck_from', level_62: 'struck_from', level_65__r0c2: 'struck_from',
         level_92__r1c7: 'struck_from', level_101__r0c6: 'struck_from',
     });
-    const VIEW_ONLY = /has \d+ interior exit\(s\) .*VIEW-ONLY until "Make an editable copy" lands \(F2\)/s;
+    const VIEW_ONLY = /is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. Nothing was changed\./s;
     it('⛓ seedling_playthrough_maze: the rooms S4 refused round-trip byte-equal, and the door OPENS them, view-only', { timeout: 120_000 }, () => {
         const rules = rulesOf('seedling_playthrough_maze/AP_1/AP_1_rules.json');
         for (const region of Object.keys(FORMERLY_REFUSED)) {
@@ -222,7 +222,7 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
         lab.announce(null, edited);
         expect(results).toHaveLength(1);
         expect(results[0].ok).toBe(false);
-        expect(results[0].why).toMatch(/"level_6" has interior exits .*VIEW-ONLY until "Make an editable copy" lands \(F2\).*REFUSED/s);
+        expect(results[0].why).toMatch(/"level_6" is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. The save carries an edit, so it is REFUSED; nothing was changed\./s);
         expect(_lastSavedPayloadOf(panel.world)).toBeNull();
     });
 
@@ -343,7 +343,7 @@ describe('⛔⛔ the rooms S4 refused: an edit is refused BY NAME — view-only 
     const cellsOf = (payload) => [
         ...(payload.blocks ?? []), ...(payload.buttons ?? []), ...(payload.traps ?? []),
     ].map((c) => `${c.x},${c.y}`);
-    const VIEW_ONLY = /replace-room REFUSED — room 0 \(".*"\) has \d+ interior exit\(s\) .*VIEW-ONLY until "Make an editable copy" lands \(F2\)\. Nothing was changed\./s;
+    const VIEW_ONLY = /replace-room REFUSED — room 0 \(".*"\) is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. Nothing was changed\./s;
 
     it.each([
         ['level_53__r2c2', 'counted + struck_from'],

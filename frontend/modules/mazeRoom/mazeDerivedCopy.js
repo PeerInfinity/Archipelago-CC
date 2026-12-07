@@ -33,6 +33,7 @@
 import { captureSerialize, captureSerializeCore, namesOnlyExtraction } from './mazeLabCapture.js';
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 
 /** The entry-level provenance block of an editable copy. */
 export const COPY_MARKER = 'converted_from';
@@ -232,4 +233,172 @@ export function derivationViewOf(record) {
             entries: entries.map((e) => (viewOnly(e) ? { ...e, payload: preF2PayloadOf(e.payload, e.entry_id) } : e)),
         },
     };
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ THE SENTENCES AND THE PRESS (⚖ Robert Q1 "Refuse, point to preset", Q2 "New Lab set, say where", 2026-12-07)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** ⛓ The press's own name, spelled once. */
+export const COPY_PRESS = 'Make an editable copy';
+/** ⛓ The copy's name: the room's id plus this. */
+export const COPY_NAME_SUFFIX = ' (editable copy)';
+
+const roomLabel = (entry) => entry?.name ?? entry?.entry_id;
+
+/**
+ * ⛓ Why the lab opens this room VIEW-ONLY, by name (§ 5.4 #4, ⚖ Robert Q1), or null for an editable room.
+ *   · derived (its payload names its Seedling level): edit the level in the Seedling editor, or copy it;
+ *   · interior (a capture that names no level and is not a copy): it can be copied only from its preset.
+ */
+export function viewOnlySentence(entry, room) {
+    const kind = viewOnlyKindOf(entry);
+    if (!kind) return null;
+    if (kind.kind === 'derived') {
+        return `room ${room} ("${roomLabel(entry)}") is derived from Seedling level ${kind.level}: the lab opens it `
+            + `VIEW-ONLY (edit the level in the Seedling editor, or press '${COPY_PRESS}'). Nothing was changed.`;
+    }
+    return `room ${room} ("${roomLabel(entry)}") has ${kind.interiorExits} interior exit(s) (teleporters / doors / seams) `
+        + 'and names no Seedling level: it is the lab\'s capture of a Seedling-derived room, so the lab opens it '
+        + 'VIEW-ONLY. To copy the room, open it from its preset (APWorld editor → Edit ▸). Nothing was changed.';
+}
+
+/** ⛓ § 5.4 #2: the document holds the lab's capture, not the room. */
+export function noOriginalSentence(entry, room) {
+    return `'${COPY_PRESS}' REFUSED for room ${room} ('${roomLabel(entry)}'): this document holds the lab's capture `
+        + 'of the room, not the room itself, so a copy cannot be shown to hold every field of it. Open the room from its '
+        + 'preset (APWorld editor → Edit ▸) and copy it there. Nothing was copied.';
+}
+
+/** ⛓ § 5.4 #3: the copy would be looser than the room. */
+export function unfaithfulCopySentence(entry, room, losses) {
+    return `'${COPY_PRESS}' REFUSED for room ${room} ('${roomLabel(entry)}'): the copy would not hold `
+        + `${losses.join(', ')} of the room, and a copy is never looser than the room. Nothing was copied.`;
+}
+
+/** ⛓ Q2 "say where": the hosted and the standalone press file the copy as a NEW Lab set. */
+export function copyFiledSentence(name) {
+    return `Filed an editable copy in Lab sets as '${name}': open it from Recent sets.`;
+}
+
+/** ⛓ The standalone press also opens the copy (lab-16 (1)). */
+export const copyOpenedHereSentence = (name) => `${copyFiledSentence(name)} It is open here.`;
+
+/** ⛓ The press's failure paths (lab-16 (3)): the copy does not validate; it could not be filed. */
+export function copyInvalidSentence(entry, room, errors) {
+    return `'${COPY_PRESS}' REFUSED for room ${room} ('${entry?.entry_id}'): the copy does not validate `
+        + `(${errors.join(' · ')}). Nothing was copied.`;
+}
+export function copyNotFiledSentence(entry, room, why) {
+    return `'${COPY_PRESS}' for room ${room} ('${entry?.entry_id}'): the copy could not be filed in Lab sets (${why}). `
+        + 'Nothing was copied.';
+}
+
+/**
+ * ⛓ A payload the lab's capture WROTE (a fixed point of `COPY_CAPTURE_DEPS`), as against a room's own payload. A
+ *   capture is never the original: it stripped the room's instance identity and its atlas region (§ 5.4 #2).
+ */
+export function isLabCapture(payload, entryId = 'room') {
+    try {
+        return bytes(captureOf(payload, entryId).payload) === bytes(payload);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * ⛓⛓ **THE PRESS.** The editable copy of the held room `entry` (room `room` of the held library), made from its
+ * ORIGINAL payload:
+ *   · `original` given (`{region_id, playable_payload, map_document?}`: the HOST holds it and sent it beside the
+ *     document, `labProtocol`'s optional `load.original`) — it must be THIS room's: the same region id and level, and
+ *     its capture IS the held entry's payload, byte for byte (⚖ js-35 (d)); otherwise #3, naming what differs;
+ *   · no `original`, and the held payload is the room itself (a derived payload the capture did not write — a pasted
+ *     sidecar) — the held payload is the original;
+ *   · otherwise (the held payload is a capture: an F1-era one, or an F2 one filed in Lab sets) — #2.
+ * Pure: it files nothing. The caller files `entry` as a NEW one-room Lab set named `name`.
+ * @returns {{ok: true, entry: object, name: string} | {ok: false, sentence: string}}
+ */
+export function editableCopyPress({ entry, room, original = null }) {
+    const kind = viewOnlyKindOf(entry);
+    if (!kind) {
+        return { ok: false, sentence: `'${COPY_PRESS}' REFUSED for room ${room} ('${roomLabel(entry)}'): the room is `
+            + 'not view-only, so it is edited as it is. Nothing was copied.' };
+    }
+    const regionId = entry.entry_id;
+    let source = null;
+    let mapDocument = null;
+    if (original !== null && original !== undefined) {
+        const p = original.playable_payload;
+        const differs = [];
+        if (original.region_id !== regionId) differs.push(`its region (the original is "${original.region_id}")`);
+        if (!isDerivedPayload(p) || p.level !== entry?.payload?.level) differs.push('level≠');
+        if (differs.length === 0 && bytes(captureOf(p, regionId).payload) !== bytes(entry.payload)) {
+            differs.push('the held room≠');
+        }
+        if (differs.length) return { ok: false, sentence: unfaithfulCopySentence(entry, room, differs) };
+        source = p;
+        mapDocument = original.map_document ?? null;
+    } else if (kind.kind === 'derived' && !isLabCapture(entry.payload, regionId)) {
+        source = entry.payload;
+    }
+    if (source === null) return { ok: false, sentence: noOriginalSentence(entry, room) };
+    const made = derivedRoomCopyOf(source, { regionId, mapDocument });
+    if (!made.ok) {
+        const losses = made.why === 'losses' ? made.losses
+            : made.why === 'not-fixed' ? ['its own capture (an unedited close would change it)'] : ['its Seedling level'];
+        return { ok: false, sentence: unfaithfulCopySentence(entry, room, losses) };
+    }
+    return { ok: true, entry: { ...made.entry, name: `${regionId}${COPY_NAME_SUFFIX}` }, name: `${regionId}${COPY_NAME_SUFFIX}` };
+}
+
+/** ⛓ Q4: the link's label (both banners). */
+export const seedlingLinkLabel = (level) => `open level ${level} in the Seedling editor ↗`;
+
+/**
+ * ⛓⛓ THE BANNER over the open room (phase0 § 4, ⚖ Robert Q4 "Proposed wording", 2026-12-07), or null for any other
+ * room (an F1-era capture with no level says why in its status sentence, and has no banner).
+ *   · derived: the Seedling link and "Make an editable copy";
+ *   · an editable copy: the link only.
+ * `convertedFrom` is what the link is decided from (`mazeSeedlingLink.seedlingOriginOf`): the copy's own block, or
+ * for a derived room `{level, map_document?}` with the map the host sent beside it.
+ * @param {object} entry  the open room's library entry
+ * @param {{map_document?: string}|null} [beside]  the host's `original`, when it is THIS room's
+ * @returns {null | {kind: 'derived'|'copy', level: number, room: string, text: string, press: boolean,
+ *   convertedFrom: object}}
+ */
+export function derivedBannerOf(entry, beside = null) {
+    if (isEditableCopy(entry)) {
+        const c = entry[COPY_MARKER];
+        const room = c.region ?? entry.entry_id;
+        return {
+            kind: 'copy', level: c.level, room, press: false, convertedFrom: c,
+            text: `Editable maze copy of Seedling level ${c.level} (room '${room}'). The Seedling level is not changed `
+                + 'by edits here.',
+        };
+    }
+    if (!isDerivedPayload(entry?.payload)) return null;
+    const level = entry.payload.level;
+    const room = entry.entry_id;
+    const map = typeof beside?.map_document === 'string' ? { map_document: beside.map_document } : {};
+    return {
+        kind: 'derived', level, room, press: true, convertedFrom: { level, ...map },
+        text: `Seedling level ${level} (room '${room}'): derived from the Seedling game, VIEW-ONLY. Change it in the `
+            + 'Seedling editor, or make an editable maze copy.',
+    };
+}
+
+/**
+ * ⛓ The NEW one-room region library a successful press files (`editableCopyPress`'s `{entry, name}`): stamped, named
+ * "<room> (editable copy)". ⛔ It holds the copy entry and nothing else — never the host's `original` (⚖ js-35 (c)).
+ */
+export function copyLibraryOf({ entry, name }) {
+    const id = `maze-copy-${entry.entry_id}`;
+    return stampLibraryIdentity({
+        schema_version: 1,
+        library_id: id,
+        name,
+        description: `An editable maze copy of Seedling level ${entry[COPY_MARKER].level} (room `
+            + `'${entry.entry_id}'), made by "${COPY_PRESS}". The Seedling level is not changed by edits here.`,
+        entries: [entry],
+    }, id);
 }

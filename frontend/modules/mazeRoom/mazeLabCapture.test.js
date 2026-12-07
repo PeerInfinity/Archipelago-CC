@@ -254,7 +254,11 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
             "import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';",
             '?? (interiorExitCount(payload?.exits) > 0 ? LAB_CAPTURE_DEPS : CAPTURE_DEPS);',
         ]);
+        // ⛓ F2 (the press): the word "derived" as the view-only KIND (`'derived'`), in the ruled sentences ("derived from
+        //   Seedling level N", "a Seedling-derived room") and in `derivedBannerOf` is not a derivation — named, not a regex
+        //   wildcard, so a real derive call on any of those lines still reds
         expect(code('frontend/modules/mazeRoom/mazeDerivedCopy.js').filter((l) => /instantiate|derive|compile|extractPaths/i
-            .test(l) && !/derivedRoomCopyOf|isDerivedPayload/.test(l))).toEqual([]);
+            .test(l.replace(/'derived'|derived from (Seedling|the Seedling)|Seedling-derived|derivedBannerOf/g, ''))
+            && !/derivedRoomCopyOf|isDerivedPayload/.test(l))).toEqual([]);
     });
 });
