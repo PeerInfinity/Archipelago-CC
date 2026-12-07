@@ -575,7 +575,7 @@ Its Procgen Pipeline hooks are in `mazeProcgenParams.js`:
 | `buildLibraryRegionParams` | The two connection flags, in sphere mode |
 | `renderLibraryProcgenParams` | The flags' toggles in the *Region libraries* subsection |
 
-The engine still passes a `hazardOpts` argument to `applyContentModules`, but no builder sets it and the maze does not read it. It is left-over plumbing from the removed switch. The connection flags are read only when a captured maze pack is instantiated into a sphere slot (`mazeLibraryEntry.js`), and the pipeline consults the library-scoped pair for the substrates the selected sphere libraries realise, so a maze pack with no maze quota still gets its flags.
+The content-module pass (`applyContentModules`) takes no hazard option: the removed switch's channel is gone too (HAZ-3). The connection flags are read only when a captured maze pack is instantiated into a sphere slot (`mazeLibraryEntry.js`), and the pipeline consults the library-scoped pair for the substrates the selected sphere libraries realise, so a maze pack with no maze quota still gets its flags.
 
 ## Related documentation
 

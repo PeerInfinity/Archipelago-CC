@@ -187,7 +187,7 @@ export function resolveRegenerateWorkerUrl() {
  * libraries do not register — `{ok: false, unavailable: true, threw, …}`.
  *
  * @param {object} args `{doc, player, region, substrate, seed, regionParams,
- *   hazardOpts, size, freeItems}`
+ *   size, freeItems}`
  * ⛓ R7 — `regenerate(args, {progress})`: a job may post `{type: 'progress', event}`
  * messages (an initialise posts one per region) before its result.
  *

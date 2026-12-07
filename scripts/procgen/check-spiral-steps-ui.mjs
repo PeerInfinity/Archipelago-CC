@@ -80,7 +80,6 @@ function monolithRulesJson() {
         seed: SEED,
         regionParams: {},
         growthParams: { substrateQuotas: QUOTAS, maxItemsPerRegion: MAX_ITEMS },
-        hazardOpts: null,
     };
     const { grid, stats, startCell } = arrangeShuffledSpiral(config);
     return buildRulesJson(grid, {

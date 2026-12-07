@@ -552,7 +552,7 @@ function regenerateZoneOrdinal(doc, player, region, target, reg) {
 }
 
 export function regenerateRegionEntry({
-    doc, player, region, substrate, seed, regionParams, hazardOpts, size, freeItems, source,
+    doc, player, region, substrate, seed, regionParams, size, freeItems, source,
 }) {
     if (source?.kind === REGION_SOURCE_KINDS.LIBRARY) {
         return regenerateFromLibraryEntry({ doc, player, region, substrate, regionParams, source });
@@ -607,7 +607,6 @@ export function regenerateRegionEntry({
             rng: createRng(seed),
             params,
             biome: old.biome ?? null,
-            hazardOpts: hazardOpts ?? null,
             consumableTileOpts: null,
             useSourceLocationName: true,
             stampEntrance: true,

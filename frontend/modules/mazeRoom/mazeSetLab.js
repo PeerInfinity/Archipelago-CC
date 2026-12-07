@@ -48,7 +48,7 @@ import {
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { slotName } from './mazeLibraryEntry.js';
 import { drawWorld, plainView } from './mazeRoomRender.js';
-import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
+import { deriveExportAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import {
     LIBRARY_FIELDS, ROOM_FIELDS, SET_OP_KINDS as MAZE_SET_OP_KINDS, blankMazeRoomPayload,
     closeRoomSession, createMazeSetAdapter, downloadLibrary, exitRuleKey, exitsOfRoom,
@@ -316,7 +316,8 @@ export function mazeSetBindings({
             whatLinksHere,
             bounds: (record) => ({ w: (record?.library?.entries ?? []).length, h: 1 }),
             validateForDownload,
-            deriveAtlasOf,
+            // ⛓ lab-maze-export-derived-rules: the report's atlas IS the export's (the engine's rules on its rooms).
+            deriveAtlasOf: deriveExportAtlasOf,
             rulesJsonOf,
             closeRoomSession,
             download: (session) => {

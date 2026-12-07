@@ -8,14 +8,14 @@
  * each set kept only under THE NEUTRAL LAW (`mazeHazardLaw.js`, ⚖ Q3).
  *
  * WHERE (the GEN-1 idiom, `mazeTileKindsGen.tileKindsRegionCore`). The content-module pass
- * (`applyMazeContentModules`) is handed the world, the hazard options and the rng, never the region's params, so:
+ * (`applyMazeContentModules`) is handed the world, the content options and the rng, never the region's params, so:
  *   · `hazardsRegionCore(core)`, on the registry entry's `generateRegionCore`, OUTERMOST: when the region's
  *     `params.contentSet` offers hazard shapes it records a PLAN on the world (`HAZARD_PLAN_FIELD`: the shape mix and
  *     the numbers). Never serialized (the serializer copies named fields only) and removed by the pass that reads it;
  *   · `applyMazeContentModules` (`mazeRoomLibrary.js`) places from the plan at the point the hazard module always
  *     drew from the region rng (after the extraction). ⛓ HAZ-2: this is the ONLY way a maze room gets hazards; the old
- *     switch (the pipeline's `enableHazards` → `hazardOpts.enabled`) is gone with no compatibility code (⚖ Q2), and a
- *     bag still carrying that key is simply not read.
+ *     switch (the pipeline's `enableHazards`) is gone with no compatibility code (⚖ Q2), and HAZ-3 removed its channel, so an
+ *     option bag still carrying an old key is simply not read.
  * A world that names no such pack gets no plan and draws nothing: every existing world is byte-equal.
  *
  * THE NUMBERS. The count and the fail limit stay numbers (⚖ Q1: "the count stays a number"): the pipeline's
