@@ -1,0 +1,113 @@
+{
+ "game": "seedling",
+ "name": "l101-south-s10",
+ "boot": {
+  "level": 101,
+  "x": 288,
+  "y": 240
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 1515193484,
+  "split": true,
+  "cosmetic": 0
+ },
+ "seam": {
+  "items": {
+   "hasSword": false,
+   "hasGhostSword": false,
+   "hasShield": false,
+   "hasFire": false,
+   "hasWand": false,
+   "hasFireWand": false,
+   "canSwim": false,
+   "hasSpear": false,
+   "hasDarkShield": false,
+   "hasDarkSuit": false,
+   "hasDarkSword": false,
+   "hasFeather": false,
+   "hasTorch": false
+  },
+  "beam": false,
+  "rock_set": false,
+  "hits_max": 3,
+  "time": 4880,
+  "primary": 0,
+  "secondary": 0,
+  "cutscene": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "menu_state": 0
+ },
+ "tick_count": 366,
+ "inputs": [
+  {
+   "key": "left",
+   "from": 0,
+   "to": 130
+  },
+  {
+   "key": "left",
+   "from": 140,
+   "to": 170
+  },
+  {
+   "key": "right",
+   "from": 170,
+   "to": 171
+  },
+  {
+   "key": "left",
+   "from": 173,
+   "to": 200
+  },
+  {
+   "key": "right",
+   "from": 202,
+   "to": 204
+  },
+  {
+   "key": "up",
+   "from": 208,
+   "to": 328
+  },
+  {
+   "key": "down",
+   "from": 328,
+   "to": 329
+  },
+  {
+   "key": "up",
+   "from": 329,
+   "to": 331
+  },
+  {
+   "key": "down",
+   "from": 333,
+   "to": 335
+  },
+  {
+   "key": "left",
+   "from": 339,
+   "to": 346
+  }
+ ],
+ "tape_version": 8
+}
