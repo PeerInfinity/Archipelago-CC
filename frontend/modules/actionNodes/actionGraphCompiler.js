@@ -55,7 +55,7 @@ import {
     makeAndRule, makeExit, makeHasRule, makeLocation, makeOrRule, makeRegion, makeRulesJsonScaffold, makeTrueRule,
 } from '../shared/rulesJsonBuilder.js';
 import { createRng } from '../shared/rng.js';
-import { checkTypedPresent, questionsOf, solvedRequiredOf, toldBoonsOf } from './mysteryCaseLogic.js';
+import { checkCaseLinks, checkTypedPresent, questionsOf, solvedRequiredOf, toldBoonsOf } from './mysteryCaseLogic.js';
 import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
 import { DEFAULT_LOCATION_COST, DEFAULT_MANA_PER_ITEM, START_REGION_MOVE_COST } from '../shared/procgen/loopCostDefaults.js';
 import { GOAL_ITEM } from '../procgenCore/goalItem.js';
@@ -328,6 +328,8 @@ function payloadOf(graph, model, id, { locationName, exits }) {
     // AN-TIME-1: each written only when the node has it, so a graph without windows or knowledge compiles to exactly
     // the bytes it did before.
     if (n.window) payload.window = { ...n.window };
+    // AN-EFFECTS-1: written only when the node shuts others, so a graph without `shuts` compiles to the same bytes.
+    if (n.shuts) payload.shuts = [...n.shuts];
     if (n.requires?.knowledge) {
         payload.requires.knowledge = Object.fromEntries(n.requires.knowledge.map((k) => [k, { name: graph.knowledge[k].name }]));
     }
@@ -357,6 +359,8 @@ function payloadOf(graph, model, id, { locationName, exits }) {
  * @param {{day: number, clock: string[], visits: string[]}|null} [opts.casePresent] - AN-REC-1: the case's typed present
  *   (`mysteryCaseLogic.js` `presentOf` of its export); checked when the graph says `mystery.present`
  * @param {{kind: string, told: object}|null} [opts.caseBox] - AN-HOURS-1: what the case's box keeps back
+ * @param {{links: object, visits: object}|null} [opts.caseLinks] - AN-EFFECTS-1: the export's order mapped (`visitLinksOf`)
+ *   and the export, for a typed graph whose case has effects or shuts; null = nothing to hold the graph to
  *   (`mysteryCaseLogic.js` `boxOf` of its export); carried into `action_nodes[p].mystery.box` for a typed graph
  * @param {string[]|null} [opts.exists] - the content packs the graph is the resolved structure of (`frontend/packs/`
  *   ids). Given, `provenance[p]` records these pack ids and NOT the graph's own `provenance` block: a world looks its
@@ -365,10 +369,12 @@ function payloadOf(graph, model, id, { locationName, exits }) {
  */
 export function compileActionGraph(graph, {
     playerId = 1, seed = 1, budget = DEFAULT_STATE_BUDGET, graphPath = null, exists = null,
-    fillAttempts = DEFAULT_FILL_ATTEMPTS, caseLogic = null, casePresent = null, caseBox = null,
+    fillAttempts = DEFAULT_FILL_ATTEMPTS, caseLogic = null, casePresent = null, caseBox = null, caseLinks = null,
 } = {}) {
     // AN-REC-1: a typed present is held to the export before anything else (refused by name when they do not fit).
     const presentDay = graph.mystery?.present === true ? checkTypedPresent(graph, casePresent) : null;
+    // AN-EFFECTS-1: a typed graph is held to its export's effects and shuts (`visitLinksOf`; null = none to hold).
+    if (presentDay != null) checkCaseLinks(graph, caseLinks?.links ?? null, caseLinks?.visits ?? null);
     // AN-HOURS-1: a learnt box, in the graph's boons (display only; refused by name when it does not fit).
     const box = presentDay != null ? toldBoonsOf(graph, caseBox) : null;
     // AN-MYST-2: the case's questions with their logic, mapped to boons (refused by name when they do not fit).

@@ -56,7 +56,7 @@
  * No DOM. Every effect goes through the injected `env` (index.js wires the app's; the tests a fake).
  */
 
-import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf, solvedFlagOf } from './actionModel.js';
+import { whyNot, isCleared, isReached, waitOf, formatClock, formatMana, questionsPartOf, shutByOf, solvedFlagOf } from './actionModel.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { NOT_NOW, hiddenOf, maskWhy, toldOfBlock } from './knownHours.js';
@@ -132,7 +132,9 @@ export function runtimeModelOf(block, payloads) {
     const knowIx = new Map(knowledgeIds.map((id, i) => [id, i]));
     const flagsOf = (named, idOf = (k) => k) => Object.keys(named && typeof named === 'object' ? named : {})
         .map((k) => knowIx.get(idOf(k))).filter((k) => k !== undefined);
-    const nodes = nodeIds.map((id) => {
+    // AN-EFFECTS-1: who shuts each node (a payload's `shuts`, written only when the node has it).
+    const shutBy = shutByOf(nodeIds, (id) => (Array.isArray(payloads[id]?.shuts) ? payloads[id].shuts : []));
+    const nodes = nodeIds.map((id, i) => {
         const p = payloads[id];
         return Object.freeze({
             id,
@@ -151,6 +153,7 @@ export function runtimeModelOf(block, payloads) {
             until: typeof p.window?.until === 'number' ? p.window.until : Infinity,
             reqKnow: [...flagsOf(p.requires?.knowledge), ...flagsOf(p.requires?.solved, solvedFlagIdOf)],
             learns: flagsOf(p.results?.learns),
+            shutBy: shutBy[i],
             exits: (p.exits ?? []).map((e) => ({
                 name: e.exitName ?? e.exit_id, target: e.targetRegion ?? e.exit_id, reverse: e.reverse === true,
             })),

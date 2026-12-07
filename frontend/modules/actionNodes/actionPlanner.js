@@ -388,7 +388,8 @@ function notThisLoop(model, start, t, costs, budget, hiddenWindow = () => false)
     const refusal = whyNot(model, reached[reached.length - 1].state, t, { costs, ignoreMana: true });
     // AN-HOURS-1: too late for a window the case keeps back is "not now" (the time would say when it shuts).
     if (refusal?.code === 'too-late' && hiddenWindow(t)) return NOT_NOW.text;
-    if (refusal?.code === 'knowledge' || refusal?.code === 'solved' || refusal?.code === 'too-late') return refusal.text;
+    // AN-EFFECTS-1: a node shut this loop is said as the model says it (no item would open it).
+    if (refusal?.code === 'knowledge' || refusal?.code === 'solved' || refusal?.code === 'too-late' || refusal?.code === 'shut') return refusal.text;
     return refusal ? `${refusal.text}, needs an item` : 'needs an item';
 }
 
