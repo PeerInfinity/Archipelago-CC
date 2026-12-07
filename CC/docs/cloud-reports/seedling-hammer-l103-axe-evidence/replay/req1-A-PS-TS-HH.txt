@@ -1,0 +1,5 @@
+REPLAY 1 ok=true kind=null work=321 answer=df31727fa1d2 ms=1326 ticks=621 hits=0 deaths=0 level=102 at=(24.0,104.0) []
+  live ok=false kind=refusal work=1558 answer=-
+  passes=[{"pass":"dashless","ok":true,"kind":null,"ticks":621,"ms":1304,"work":321,"modelHits":{"hits":0,"deaths":0}},{"pass":"full","ok":false,"kind":"skipped","ticks":null,"ms":1,"work":0}]
+  AXE_HUB_HUG enabled=true counts={"asked":1,"pulled":0,"crossed":0,"rows":[]}
+  AXE_PARTIAL_STALL_COUNTS={"asked":1,"kept":1,"driven":1,"rows":[{"t":0,"level":103,"at":137,"ticks":12,"partial":["beamtower@208,248"]}]}

@@ -1,0 +1,8 @@
+REPLAY 1 ok=false kind=refusal work=1558 answer=5fb1b668ad5c ms=5846
+  live ok=false kind=refusal work=1558 answer=-
+  passes=[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":5845,"work":1558},{"pass":"full","ok":false,"kind":"skipped","ticks":null,"ms":0,"work":0}]
+  message=solverBot(wasm-exit-103) reach-exit (304,144)->L102: the combat ladder is EXHAUSTED. The corridor passes through danger at (136.6,131.7) — hazard:spinningaxe@112,144 (a SpinningAxe's 32 px blade on its update 153 of this visit (rate 5, 45°) — the exact `collideLine`/`collideRect` at THIS tick, not the disc) — and every rung of ⚖ §11.8a's order refused:
+  avoid: no admissible corridor with the danger map's 6 volume(s) forbidden — no walkable tile path in level 103 from tile (1,4) to (19,9). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water
+  dodge: no stall of one revolution or less at the doorstep or 7 earlier walk-offset(s) (step 4) clears the corridor of hazard:spinningaxe@112,144 (a SpinningAxe's 32 px blade on its update 153 of this visit (rate 5, 45°) — the exact `collideLine`/`collideRect` at T
+  AXE_HUB_HUG enabled=false counts={"asked":0,"pulled":0,"crossed":0,"rows":[]}
+  AXE_PARTIAL_STALL_COUNTS={"asked":0,"kept":0,"driven":0,"rows":[]}
