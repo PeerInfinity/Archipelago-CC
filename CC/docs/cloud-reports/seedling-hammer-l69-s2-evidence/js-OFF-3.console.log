@@ -1,0 +1,166 @@
+[2026-12-07T08:09:45.346Z] mode resume tag js-OFF-3 env OFF url http://localhost:8000/frontend/
+2026-12-07T08:09:45.374Z log [Loader] Using unbundled mode (local development)
+2026-12-07T08:09:45.465Z info [Init - INFO] [Init] loadCombinedModeData started
+2026-12-07T08:09:45.479Z info [Init - INFO] [Init] Created stateManager module_config with sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json (source: file)
+2026-12-07T08:09:45.488Z info [08:09:45.487] [INFO] [INIT_STEP] Module import and registration phase started
+2026-12-07T08:09:46.235Z WORKER http://localhost:8000/frontend/modules/stateManager/stateManagerWorker.js
+2026-12-07T08:09:46.297Z info [08:09:46.296] [INFO] [INIT_STEP] Module import and registration phase completed
+2026-12-07T08:09:46.311Z log [universalLogger] Worker logger initialized
+2026-12-07T08:09:46.359Z info [08:09:46.354] [INFO] [INIT_STEP] Golden Layout initialization started
+2026-12-07T08:09:46.470Z info [08:09:46.469] [INFO] [INIT_STEP] Golden Layout initialization completed
+2026-12-07T08:09:46.470Z info [08:09:46.470] [INFO] [INIT_STEP] Module initialization phase started (66 modules)
+2026-12-07T08:09:46.501Z info [08:09:46.500] [INFO] [INIT_STEP] Module initialization phase completed (66 modules)
+2026-12-07T08:09:46.501Z info [08:09:46.500] [INFO] [INIT_STEP] Module post-initialization phase started (5 modules)
+2026-12-07T08:09:46.501Z debug [Init - DEBUG] [Init _postInitializeSingleModule] Original genericModuleSpecificConfig FOR stateManager: {rulesConfig: Object, sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json}
+2026-12-07T08:09:46.501Z info [Init - INFO] [Init _postInitializeSingleModule] Derived sourceName for StateManager: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json (source: file)
+2026-12-07T08:09:46.501Z info [Init - INFO] [Init _postInitializeSingleModule] EXACT configForPostInitialize BEING PASSED to stateManager.postInitialize: {rulesConfig: Object, sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json}
+2026-12-07T08:09:46.523Z info [08:09:46.522] [INFO] [INIT_STEP] Module post-initialization phase completed (5 modules)
+2026-12-07T08:09:46.631Z debug [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+2026-12-07T08:09:46.716Z log [flash-placeholder] page ready; __swfBridge contract exposed
+2026-12-07T08:09:47.183Z log Loading game from: idleLoops_substrate inChallenge: undefined
+2026-12-07T08:09:47.183Z log Challenge Mode: 0 In Challenge: false
+2026-12-07T08:09:47.219Z log JSHandle@node SVGRect
+2026-12-07T08:09:47.610Z warning Expected element missing or wrong type! rngModeInput [, , ] null
+2026-12-07T08:09:47.610Z warning Expected element missing or wrong type! plannerTargetsInput [, , ] null
+2026-12-07T08:09:47.611Z log Updating prestige values from load
+2026-12-07T08:09:48.253Z info [tasw-bridge] Connected to host
+2026-12-07T08:09:48.255Z info [tasw-bridge] initial rebuildWorld attempt at connect
+2026-12-07T08:09:48.343Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:48.394Z info [tasw-bridge] world built: 10 rooms, current=Overworld
+2026-12-07T08:09:48.567Z info [jta-bridge] JtA in managed mode (loop paused)
+2026-12-07T08:09:48.610Z info [jta-bridge] connected to host; appReady sent
+2026-12-07T08:09:48.625Z info [omsi-bridge] omsi-loops in managed mode (host-driven clock)
+2026-12-07T08:09:48.627Z info [flash-bridge] connected to host; appReady sent; __swfBridge.sendLocation/sendExit wired; loadRegion event: flash:loadRegion
+2026-12-07T08:09:48.648Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:48.649Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:48.657Z info [omsi-bridge] connected to host; appReady sent
+2026-12-07T08:09:48.662Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:48.662Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:48.663Z info [flash-bridge] connected to host; appReady sent; __swfBridge.sendLocation/sendExit wired; loadRegion event: cloudberry:loadRegion
+2026-12-07T08:09:48.720Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:48.721Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:48.721Z debug [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+2026-12-07T08:09:48.752Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:48.752Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:48.752Z debug [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+2026-12-07T08:09:48.978Z info [flash-bridge] connected to host; appReady sent; __swfBridge.sendLocation/sendExit wired; loadRegion event: noiz2sa:loadRegion
+2026-12-07T08:09:48.985Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:48.985Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:48.985Z debug [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+2026-12-07T08:09:48.986Z info [mazeLabBridge] procgenLab: maze bridge connected as procgenLab-maze-1
+2026-12-07T08:09:48.995Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:48.996Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:48.996Z debug [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+2026-12-07T08:09:49.016Z info [watchBridge] procgenLab: seedling bridge connected as procgenLab-seedling-2
+2026-12-07T08:09:49.016Z info [flash-bridge] connected to host; appReady sent; __swfBridge.sendLocation/sendExit wired; loadRegion event: bounce:loadRegion
+2026-12-07T08:09:49.085Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:49.085Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:49.085Z debug [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+2026-12-07T08:09:49.089Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:49.089Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:49.089Z debug [omsi-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0}
+2026-12-07T08:09:49.446Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:49.446Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:49.447Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:49.447Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: false}
+2026-12-07T08:09:51.990Z error Failed to load resource: the server responded with a status of 404 (File not found)
+2026-12-07T08:09:52.156Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+2026-12-07T08:09:52.193Z debug [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+2026-12-07T08:09:52.607Z warning [tasw-bridge] gameState:regionChanged for unknown room level_0__r7c6
+2026-12-07T08:09:52.608Z info [tasw-bridge] stateManager:rulesLoaded — rebuilding world
+2026-12-07T08:09:52.609Z debug [jta-bridge] stateManager:rulesLoaded — re-requesting static data; re-baselining world state
+2026-12-07T08:09:52.611Z debug [omsi-bridge] stateManager:rulesLoaded — re-baselining world state
+2026-12-07T08:09:52.612Z debug [omsi-bridge] cleared the fork reported-row ledger for the new world
+2026-12-07T08:09:52.722Z info [tasw-bridge] world built: 312 rooms, current=level_0__r7c6
+2026-12-07T08:09:52.980Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:52.980Z debug [jta-bridge] initial state received {_hostCurrentMana: 100, _hostMaxMana: 100, _hostResetCount: 0, _playbackAutomationPolicy: activate, _energyBonusSync: true}
+2026-12-07T08:09:52.980Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+2026-12-07T08:09:52.981Z debug [tasw-bridge] initialState received {discoveryMode: full, discoveredRegions: Array(1), discoveredLocations: Array(0), discoveredExits: Array(1), procgenMode: true}
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-direct-play-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-discovery-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-discovery-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.439Z warning [08:09:53.409] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:53.667Z log [js runtime] vanilla map loaded — 116 level(s)
+2026-12-07T08:09:53.669Z log [js runtime] boot level 0 at (80, 128) — the game's own first frame (Main.as:51)
+2026-12-07T08:09:53.728Z WORKER http://localhost:8000/frontend/modules/seedlingDemo/jsRuntimeSolveWorker.js
+2026-12-07T08:09:53.788Z log [js runtime] boot level 0 at (80, 128) — teleport (new Game)
+2026-12-07T08:09:54.058Z log [js runtime] bot: idle
+2026-12-07T08:09:54.059Z log [js runtime] level set seedling-ap-record-93f13131 mounted — 116 real room(s)
+2026-12-07T08:09:54.135Z warning [08:09:54.135] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.135Z warning [08:09:54.135] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.135Z warning [08:09:54.135] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.135Z warning [08:09:54.135] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.135Z warning [08:09:54.135] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.152Z log [js runtime] boot level 0 at (80, 128) — teleport (new Game)
+2026-12-07T08:09:54.158Z warning [08:09:54.157] [WARN] [testRegistry] Test 'seedling-js-runtime-custom-set-without-flash-panel-starts-no-game' registers a function named 'customSetStartsNoGame', which test 'seedling-js-runtime-custom-set-with-flash-panel-starts-no-game' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.242Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'seedling-atlas-sphere-bot-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'seedling-atlas-sphere-bot-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.243Z warning [08:09:54.242] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'mystery-playback-bot-plays-the-case' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+2026-12-07T08:09:54.263Z log [l69drive] up: region level_0__r7c6 level 0 solverWalk true mountKeyLen 342528
+2026-12-07T08:09:54.263Z log [l69drive] bot region at start: level_0__r7c6
+2026-12-07T08:09:54.263Z log [l69drive] glue event names: 44
+2026-12-07T08:09:54.665Z log [js runtime] delivery {"kind":"flag","property":"hasSword","value":true} — written into the live run
+2026-12-07T08:09:54.665Z log [js runtime] delivery {"kind":"seal","slot":0,"identity":0} — written into the live run
+2026-12-07T08:09:54.665Z log [js runtime] delivery {"kind":"seal","slot":1,"identity":1} — written into the live run
+2026-12-07T08:09:54.801Z log [js runtime] delivery {"kind":"key","key":0} — written into the live run
+2026-12-07T08:09:54.801Z log [js runtime] delivery {"kind":"seal","slot":2,"identity":2} — written into the live run
+2026-12-07T08:09:54.801Z log [js runtime] delivery {"kind":"seal","slot":3,"identity":3} — written into the live run
+2026-12-07T08:09:54.801Z log [js runtime] delivery {"kind":"seal","slot":4,"identity":4} — written into the live run
+2026-12-07T08:09:54.971Z log [js runtime] delivery {"kind":"key","key":1} — written into the live run
+2026-12-07T08:09:54.971Z log [js runtime] delivery {"kind":"flag","property":"hasShield","value":true} — written into the live run
+2026-12-07T08:09:54.971Z log [js runtime] delivery {"kind":"seal","slot":5,"identity":5} — written into the live run
+2026-12-07T08:09:55.179Z log [js runtime] delivery {"kind":"flag","property":"hasFire","value":true} — written into the live run
+2026-12-07T08:09:55.179Z log [js runtime] delivery {"kind":"flag","property":"hasTorch","value":true} — written into the live run
+2026-12-07T08:09:55.179Z log [js runtime] delivery {"kind":"seal","slot":6,"identity":6} — written into the live run
+2026-12-07T08:09:55.288Z log [js runtime] delivery {"kind":"flag","property":"canSwim","value":true} — written into the live run
+2026-12-07T08:09:55.288Z log [js runtime] delivery {"kind":"seal","slot":7,"identity":7} — written into the live run
+2026-12-07T08:09:55.288Z log [js runtime] delivery {"kind":"seal","slot":8,"identity":8} — written into the live run
+2026-12-07T08:09:55.593Z log [js runtime] delivery {"kind":"seal","slot":9,"identity":9} — written into the live run
+2026-12-07T08:09:55.593Z log [js runtime] delivery {"kind":"seal","slot":10,"identity":10} — written into the live run
+2026-12-07T08:09:55.593Z log [js runtime] delivery {"kind":"seal","slot":11,"identity":11} — written into the live run
+2026-12-07T08:09:55.593Z log [js runtime] delivery {"kind":"seal","slot":12,"identity":12} — written into the live run
+2026-12-07T08:09:55.593Z log [js runtime] delivery {"kind":"totem","index":0} — written into the live run
+2026-12-07T08:09:55.593Z log [js runtime] delivery {"kind":"totem","index":1} — written into the live run
+2026-12-07T08:09:55.685Z log [js runtime] delivery {"kind":"key","key":3} — written into the live run
+2026-12-07T08:09:55.685Z log [js runtime] delivery {"kind":"flag","property":"hasFeather","value":true} — written into the live run
+2026-12-07T08:09:55.686Z log [js runtime] delivery {"kind":"seal","slot":13,"identity":13} — written into the live run
+2026-12-07T08:09:55.744Z log [js runtime] delivery {"kind":"flag","property":"hasSpear","value":true} — written into the live run
+2026-12-07T08:09:55.744Z log [js runtime] delivery {"kind":"key","key":2} — written into the live run
+2026-12-07T08:09:55.744Z log [js runtime] delivery {"kind":"seal","slot":14,"identity":14} — written into the live run
+2026-12-07T08:09:55.798Z log [l69drive] staged 31 item checks, 33 event checks
+2026-12-07T08:09:55.832Z log [l69drive] AP settled true; checked 64; missing 
+2026-12-07T08:09:55.832Z log [l69drive] prestaged in route order; the resume's AP step now has 0 missing
+2026-12-07T08:09:55.852Z log [js runtime] delivery {"kind":"key","key":4} — written into the live run
+2026-12-07T08:09:55.852Z log [js runtime] delivery {"kind":"totem","index":2} — written into the live run
+2026-12-07T08:09:55.852Z log [js runtime] delivery {"kind":"totem","index":3} — written into the live run
+2026-12-07T08:09:55.950Z log [js runtime] save restored — 0 clear(s), 0 apitem(s), 5 key(s), 15 seal(s), 4 totem part(s), the clock at 5053
+2026-12-07T08:09:55.951Z log [js runtime] boot level 69 at (48, 128) — a checkpoint was restored
+2026-12-07T08:09:55.965Z log [l69drive] resume {"ok":true,"steps":["refuse","ap","items","arrival","events","report"],"digest":"00d761d3f006ad1c5e48ce1960c1","stagingMatches":true,"landing":{"region":"level_69","arrival":{"level":69,"x":48,"y":128},"teleport":{"level":69,"x":48,"y":128},"pendingArrival":null,"events":[]}} in 0.1s
+2026-12-07T08:09:55.968Z log [l69drive] bot region before fight: level_69
+2026-12-07T08:09:55.970Z log [js runtime] bot: waiting → Level 069 - Lights in level 69 (paused)
+2026-12-07T08:09:55.970Z log [l69drive] resume: bot.walkToLocation(Level 069 - Lights) status "walking to "Level 069 - Lights""
+2026-12-07T08:09:55.984Z log [js runtime] bot: walking → Level 069 - Lights in level 69
+2026-12-07T08:09:55.985Z log [l69drive] REQUEST {"at":10635.800000000047,"level":69,"goal":{"kind":"clear-tag","name":null},"seamTime":5053,"perTick":1,"budgetWork":640,"attempt":{"retry":0,"budgets":[640]},"stagingTime":null,"identity":"1f353123a1b0d9127e62e658fc0d"}
+2026-12-07T08:09:55.990Z log [js runtime] solving clear-tag in level 69 (budget 640 work units) — the room is held while the solver thinks
+2026-12-07T08:09:55.990Z log [js runtime] bot: walking → Level 069 - Lights in level 69 — solving… 0:00 · limit 5:00 · budget 640 work units
+2026-12-07T08:10:22.517Z log [js runtime] solved clear-tag in level 69: 547 tick(s), verbs lights (replay 20 ms over 1 tick(s), solve 5907 ms, worker; pass dashless)
+2026-12-07T08:10:22.517Z log [js runtime] bot: walking → Level 069 - Lights in level 69
+2026-12-07T08:10:41.899Z log [js runtime] persistence cleared — level 69 tag 0
+2026-12-07T08:10:41.961Z log [js runtime] bot: done → Level 069 - Lights in level 69
+2026-12-07T08:10:41.972Z log [js runtime] delivery {"kind":"seal","slot":15,"identity":15} — written into the live run

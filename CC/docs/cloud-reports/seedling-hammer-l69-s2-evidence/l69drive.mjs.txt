@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+// seedling-hammer-l69-s2 — MEASURE-ONLY page driver (evidence; not a test row).
+//   record:  node l69drive.mjs record --out=<dir>            (fresh page, OFF env; stages the leg-570 arrival, records it)
+//   resume:  node l69drive.mjs resume --record=<json> --env=<spec|OFF> --tag=<name> --out=<dir>
+// The page: http://localhost:<port>/frontend/?seedlingSolverEnv=<spec>, the JS runtime, the solver walk ON.
+import { createRequire } from 'node:module';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const REPO = process.env.REPO ?? '/home/user/Archipelago-CC';
+const { chromium } = createRequire(join(REPO, 'package.json'))('playwright');
+const { takeBoxLockOrExit } = await import(join(REPO, 'scripts/procgen/boxLock.js'));
+
+const arg = (k, d = null) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
+const mode = process.argv[2];
+const out = arg('out', '.');
+const env = arg('env', 'OFF');
+const tag = arg('tag', mode);
+const port = Number(arg('port', process.env.TEST_PORT ?? 8000));
+const fightMs = Number(arg('fight-ms', 600000));
+mkdirSync(out, { recursive: true });
+takeBoxLockOrExit({ name: `l69-s2 ${mode} ${tag}`, kind: 'browser', repo: REPO });
+
+const PRESET = './presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const CHECKS = JSON.parse(readFileSync(arg('checks', join(import.meta.dirname, 'checks.json')), 'utf8'));
+const LIGHTS = 'Level 069 - Lights';
+
+const url = `http://localhost:${port}/frontend/${env && env !== 'OFF' ? `?seedlingSolverEnv=${encodeURIComponent(env)}` : ''}`;
+const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--no-sandbox', '--disable-gpu'] });
+const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+const consoleLines = [];
+page.on('console', (m) => { const t = m.text(); consoleLines.push(`${new Date().toISOString()} ${m.type()} ${t.slice(0, 2000)}`); });
+page.on('pageerror', (e) => consoleLines.push(`${new Date().toISOString()} PAGEERROR ${e.message}`));
+page.on('worker', (w) => consoleLines.push(`${new Date().toISOString()} WORKER ${w.url()}`));
+const log = (...a) => { const s = `[${new Date().toISOString()}] ${a.join(' ')}`; console.log(s); consoleLines.push(s); };
+log(`mode ${mode} tag ${tag} env ${env} url ${url}`);
+await page.goto(url, { waitUntil: 'load', timeout: 120000 });
+await page.waitForFunction(() => !!document.querySelector('.lm_goldenlayout, .lm_root, #goldenlayout-container'), null, { timeout: 120000 }).catch(() => {});
+await page.waitForTimeout(3000);
+
+const record = mode === 'resume' ? JSON.parse(readFileSync(arg('record'), 'utf8')) : null;
+
+let result;
+try {
+    result = await page.evaluate(async ({ mode, PRESET, CHECKS, LIGHTS, record, fightMs, prestage }) => {
+        const M = (p) => import(new URL(p, document.baseURI).href);
+        const settingsManager = (await M('app/core/settingsManager.js')).default;
+        const eventBus = (await M('app/core/eventBus.js')).default;
+        const sm = (await M('modules/stateManager/index.js')).stateManagerProxySingleton;
+        const fp = await M('modules/flashPanel/index.js');
+        const bp = await M('modules/playbackBot/index.js');
+        const gsMod = await M('modules/gameState/singleton.js');
+        const ck = await M('modules/flashPanel/seedlingCheckpointResume.js');
+        const lr = await M('modules/seedlingDemo/levelRun.js');
+        const notes = [];
+        const note = (s) => { notes.push(`${(performance.now() / 1000).toFixed(1)}s ${s}`); console.log(`[l69drive] ${s}`); };
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const poll = async (cond, ms, what, every = 200) => {
+            const t0 = performance.now();
+            for (;;) {
+                let v = null; try { v = cond(); } catch { v = null; }
+                if (v) return v;
+                if (performance.now() - t0 > ms) { note(`TIMEOUT ${what}`); return null; }
+                // eslint-disable-next-line no-await-in-loop
+                await sleep(every);
+            }
+        };
+        const region = () => { const g = gsMod.getGameStateSingleton(); return g?.getCurrentRegion?.() ?? g?.currentRegion ?? null; };
+        const checked = () => { const c = sm.getLatestStateSnapshot?.()?.checkedLocations ?? []; return new Set(Array.isArray(c) ? c : [...c]); };
+        const frameOf = (panel) => { const el = panel ? document.getElementById(panel.flashObjectId) : null; try { return el?.contentWindow ?? null; } catch { return null; } };
+
+        // ── the app: JS runtime, solver walk ON, the seed-1 playthrough preset ──
+        await settingsManager.updateSetting('moduleSettings.flashPanel.runtime', 'js', { persist: false });
+        await settingsManager.updateSetting('moduleSettings.flashPanel.seedlingSolverWalk', true, { persist: false });
+        eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' }, 'tests');
+        const botPanel = await poll(() => bp.getActivePanel(), 15000, 'bot panel');
+        const bot = botPanel?.getBot?.();
+        if (!bot) return { ok: false, why: 'no bot', notes };
+        const rulesJson = await (await fetch(PRESET)).json();
+        let rulesLoaded = false;
+        const unsub = eventBus.subscribe?.('stateManager:rulesLoaded', () => { rulesLoaded = true; }, 'l69drive');
+        eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: PRESET }, 'tests');
+        await poll(() => rulesLoaded, 30000, 'rulesLoaded');
+        try { unsub?.(); } catch { /* */ }
+        await sm.pingWorker('after-rules-load', 10000);
+        eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' }, 'tests');
+        const panel = await poll(() => { const p = fp.getActivePanelInstance(); return p?.transport === 'js' && p.adapter && p._apLoadResult?.ok ? p : null; }, 90000, 'js panel AP load');
+        if (!panel) return { ok: false, why: 'no js panel', notes, load: fp.getActivePanelInstance()?._apLoadResult ?? null };
+        const rt = await poll(() => { const r = frameOf(panel)?.__seedlingJsRuntime; return r?.run ? r : null; }, 60000, 'js page run');
+        if (!rt) return { ok: false, why: 'no runtime', notes };
+        const glue = fp.getSeedlingRegionGlue();
+        await poll(() => glue?.binding?.region && region() === glue.binding.region && !glue.binding.pendingArrival && glue.binding.baselineSeen, 60000, 'start settled');
+        note(`up: region ${region()} level ${rt.run?.level} solverWalk ${rt.playback?.solverWalk} mountKeyLen ${panel._apLoadKey?.length}`);
+        note(`bot region at start: ${bot._currentRegion}`);
+
+        // ── taps: every solve request (its seam, perTick) and its answer time ──
+        const requests = [];
+        const svc = rt.playback.solveService ?? null;
+        if (svc) {
+            const orig = svc.start;
+            svc.start = function start(req, opts) {
+                const rec = { at: performance.now(), level: req?.staging?.boot?.level ?? req?.staging?.level ?? null,
+                    goal: req?.solverGoal ? { kind: req.solverGoal.kind, name: req.solverGoal.name ?? null } : null,
+                    seamTime: req?.staging?.seam?.time ?? null, perTick: req?.perTick?.length ?? null,
+                    budgetWork: req?.budgetWork ?? null, attempt: opts?.attempt ?? null,
+                    stagingTime: req?.staging?.time ?? null };
+                try { rec.identity = lr.digestOfText(lr.canonicalDigestText(ck.solveRequestIdentity(req))); } catch (e) { rec.identity = `ERR ${e.message}`; }
+                requests.push(rec);
+                note(`REQUEST ${JSON.stringify(rec)}`);
+                return orig.call(this, req, opts);
+            };
+        }
+        const evFrom = () => rt.events.length;
+        const evText = (from) => rt.events.slice(from).map((e) => `${e.type}${e.level != null ? `@${e.level}` : ''} ${e.message ?? JSON.stringify(e).slice(0, 300)}`);
+
+        const playFight = async (label) => {
+            const from = evFrom();
+            const t0 = performance.now();
+            let maxHits = 0;
+            let lastState = null;
+            const states = [];
+            bot.walkToLocation(LIGHTS);
+            note(`${label}: bot.walkToLocation(${LIGHTS}) status "${bot.getStatus?.()}"`);
+            const stamped = [];
+            let seen = from;
+            const end = await poll(() => {
+                while (seen < rt.events.length) { const e = rt.events[seen++]; stamped.push(`${((performance.now() - t0) / 1000).toFixed(1)}s ${e.type} ${(e.message ?? '').slice(0, 500)}`); }
+                const h = rt.run?.damage?.hits ?? 0;
+                if (h > maxHits) maxHits = h;
+                const st = rt.playback.state;
+                if (st !== lastState) { states.push(`${((performance.now() - t0) / 1000).toFixed(1)}s ${st}`); lastState = st; }
+                if (checked().has(LIGHTS)) return 'lights-checked';
+                if (rt.halted) return 'halted';
+                if (rt.deaths.length) return 'death';
+                const s = bot.getStatus?.() ?? '';
+                if (/^error|gave up|failed/i.test(s)) return `bot: ${s}`;
+                if (st === 'failed') return 'walk-failed';
+                return null;
+            }, fightMs, `${label}: the Lights location`, 100);
+            const wall = (performance.now() - t0) / 1000;
+            await sleep(500);
+            return { end: end ?? 'timeout', wallS: +wall.toFixed(1), maxHits, deaths: rt.deaths.length, halted: rt.halted?.message ?? null,
+                botStatus: bot.getStatus?.() ?? null, botLog: (bot.getLog?.() ?? []).slice(-30), states,
+                level: rt.run?.level, region: region(), events: evText(from), stamped, solverStats: JSON.parse(JSON.stringify(rt.playback?.solverStats ?? rt.playback?.stats ?? null)) };
+        };
+
+        const stageRoute = async () => {
+            // ── stage the AP route's state through sphere 8.8 (the sweep's leg-570 inventory) ──
+            const staticLocs = sm.getStaticData?.()?.locations;
+            const evNames = new Set((glue.eventCollector?.getEvents?.() ?? []).map((e) => e?.location).filter(Boolean));
+            note(`glue event names: ${evNames.size}`);
+            const isEvent = (n) => evNames.has(n) || isEvent0(n);
+            const isEvent0 = (n) => { const l = staticLocs instanceof Map ? staticLocs.get(n) : staticLocs?.[n]; const it = l?.item; return (it?.name ?? it) === n || l?.event === true || l?.type === 'event'; };
+            const dispatcher = glue.getDispatcher();
+            const have0 = checked();
+            const evs = []; const items = [];
+            for (const n of CHECKS) {
+                if (have0.has(n)) continue;
+                if (isEvent(n)) { evs.push(n); try { await glue.collectEvent?.(n); } catch (e) { note(`collectEvent ${n} threw ${e.message}`); } }
+                else { items.push(n); dispatcher.publish('user:locationCheck', { locationName: n, originator: 'FlashPanel', originalDOMEvent: false, reportedByGame: true }, { initialTarget: 'bottom' }); }
+            }
+            note(`staged ${items.length} item checks, ${evs.length} event checks`);
+            await sm.pingWorker('l69-stage', 10000);
+            const apOk = await poll(() => CHECKS.every((n) => checked().has(n)), 30000, 'AP checks settle');
+            note(`AP settled ${!!apOk}; checked ${checked().size}; missing ${CHECKS.filter((n) => !checked().has(n)).join(', ')}`);
+        };
+        if (mode === 'record') {
+            await stageRoute();
+            const queued = () => (panel.adapter?.invokeQueue ?? []).filter((i) => i?.invocation).length;
+            await poll(() => queued() === 0, 30000, 'delivery queue drained');
+            await sleep(2000);
+            note(`page flags ${JSON.stringify(Object.entries(rt.flags ?? {}).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`))}; snap ${JSON.stringify(rt.bootSnapshot?.() ?? null).slice(0, 600)}`);
+            // ── into L70 by the Tools teleport, then a REAL crossing of the pit into L69 ──
+            const tp = glue.teleportTool({ region: 'level_70' });
+            note(`teleportTool level_70 → ${JSON.stringify(tp)}`);
+            const at70 = await poll(() => rt.run?.level === 70 && region() === 'level_70' && glue.binding.region === 'level_70' && !glue.binding.pendingArrival, 30000, 'at L70');
+            note(`at70 ${!!at70} pos ${rt.run?.state?.x},${rt.run?.state?.y}`);
+            await sleep(1500);
+            note(`bot region before walkToExit: ${bot._currentRegion}`);
+            const from = evFrom();
+            bot.walkToExit('level_70 -> level_69');
+            const crossed = await poll(() => {
+                const boots = rt.events.slice(from).filter((e) => e.type === 'boot' && e.level === 69);
+                return rt.run?.level === 69 && region() === 'level_69' && glue.binding.region === 'level_69' && !glue.binding.pendingArrival
+                    && boots.length > 0 && glue.isBotWalking() !== true ? boots.at(-1) : null;
+            }, 300000, 'crossed the pit into L69');
+            note(`crossed ${JSON.stringify(crossed)}; arrivedFrom ${JSON.stringify(glue.binding.arrivedFrom)}; L70 events: ${JSON.stringify(evText(from)).slice(0, 4000)}`);
+            if (!crossed) return { ok: false, why: 'no crossing', notes, events: evText(0).slice(-80) };
+            const cp0 = rt.exportCheckpoint();
+            note(`exportCheckpoint ctor ${JSON.stringify(cp0?.ctor)} time ${cp0?.time} rng ${cp0?.rngState} digest ${rt.arrivalStagingDigest()}`);
+            // the recorder's entry for this arrival (its first request/target fill in once the bot asks)
+            const fight = await playFight('record');
+            await sleep(1500);
+            const sec = panel._seedlingCheckpoints ?? panel.seedlingCheckpoints ?? null;
+            const keys = Object.keys(localStorage).filter((k) => k.startsWith('seedlingCheckpoints_'));
+            const sets = keys.map((k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }).filter(Boolean);
+            const entries = sets.flatMap((s) => s.entries ?? []);
+            const e69 = entries.filter((e) => e.record?.cp?.ctor?.level === 69);
+            note(`recorder: ${keys.length} key(s), ${entries.length} entries, ${e69.length} at L69; info ${JSON.stringify(e69.map((e) => e.info))}`);
+            const recEntry = e69.at(-1) ?? null;
+            const recRecord = recEntry ? { ...recEntry.record, mountKey: panel._apLoadKey } : null;
+            return { ok: !!recRecord, mode, notes, requests, fight, recorderInfo: recEntry?.info ?? null, record: recRecord,
+                exported: cp0, allInfo: entries.map((e) => e.info), sectionKind: typeof sec };
+        }
+
+        // ── resume ──
+        if (prestage) { await stageRoute(); note(`prestaged in route order; the resume's AP step now has ${record.ap.checked.filter((n) => !checked().has(n)).length} missing`); }
+        const t0 = performance.now();
+        const r = await ck.resumeSeedlingCheckpoint(panel, record);
+        note(`resume ${JSON.stringify({ ok: r.ok, reason: r.reason, step: r.step, steps: r.steps, digest: r.digest, stagingMatches: r.stagingMatches, landing: r.landing })} in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+        if (!r.ok) return { ok: false, why: `resume refused: ${r.reason}`, notes };
+        await sm.pingWorker('l69-resumed', 10000);
+        await poll(() => region() === 'level_69' && glue.binding.region === 'level_69' && rt.run?.level === 69 && !glue.binding.pendingArrival, 15000, 'resume settled');
+        note(`bot region before fight: ${bot._currentRegion}`);
+        const fight = await playFight('resume');
+        return { ok: true, mode, notes, requests, fight, resume: { digest: r.digest, stagingMatches: r.stagingMatches, steps: r.steps },
+            rtDigest: rt.arrivalStagingDigest() };
+    }, { mode, PRESET, CHECKS, LIGHTS, record, fightMs, prestage: !process.argv.includes('--no-prestage') });
+} catch (e) {
+    result = { ok: false, why: `driver threw: ${e.message}` };
+}
+writeFileSync(join(out, `${tag}.json`), JSON.stringify(result, null, 1));
+writeFileSync(join(out, `${tag}.console.log`), consoleLines.join('\n'));
+if (result?.record) writeFileSync(join(out, 'l69-checkpoint-record.json'), JSON.stringify(result.record));
+const f = result?.fight;
+log(`RESULT ${tag}: ok ${result?.ok} ${result?.why ?? ''} end ${f?.end} wall ${f?.wallS}s hits ${f?.maxHits} requests ${JSON.stringify((result?.requests ?? []).map((q) => [q.goal?.kind, q.seamTime, q.perTick]))}`);
+await browser.close();
+process.exit(0);

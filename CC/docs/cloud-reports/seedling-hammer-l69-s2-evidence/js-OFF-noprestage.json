@@ -1,0 +1,9 @@
+{
+ "ok": false,
+ "why": "resume refused: the AP state did not settle: Level 012 - Chest, Level 015 - Chest, Level 046 - Chest, Level 048 - Chest still unchecked (the checks that did land stay; the game was not moved)",
+ "notes": [
+  "8.8s up: region level_0__r7c6 level 0 solverWalk true mountKeyLen 342528",
+  "8.8s bot region at start: level_0__r7c6",
+  "25.5s resume {\"ok\":false,\"reason\":\"the AP state did not settle: Level 012 - Chest, Level 015 - Chest, Level 046 - Chest, Level 048 - Chest still unchecked (the checks that did land stay; the game was not moved)\",\"step\":\"ap\",\"steps\":[\"refuse\"]} in 16.7s"
+ ]
+}

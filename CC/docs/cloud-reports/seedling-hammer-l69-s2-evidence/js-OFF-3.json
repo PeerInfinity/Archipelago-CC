@@ -1,0 +1,170 @@
+{
+ "ok": true,
+ "mode": "resume",
+ "notes": [
+  "8.9s up: region level_0__r7c6 level 0 solverWalk true mountKeyLen 342528",
+  "8.9s bot region at start: level_0__r7c6",
+  "8.9s glue event names: 44",
+  "10.4s staged 31 item checks, 33 event checks",
+  "10.5s AP settled true; checked 64; missing ",
+  "10.5s prestaged in route order; the resume's AP step now has 0 missing",
+  "10.6s resume {\"ok\":true,\"steps\":[\"refuse\",\"ap\",\"items\",\"arrival\",\"events\",\"report\"],\"digest\":\"00d761d3f006ad1c5e48ce1960c1\",\"stagingMatches\":true,\"landing\":{\"region\":\"level_69\",\"arrival\":{\"level\":69,\"x\":48,\"y\":128},\"teleport\":{\"level\":69,\"x\":48,\"y\":128},\"pendingArrival\":null,\"events\":[]}} in 0.1s",
+  "10.6s bot region before fight: level_69",
+  "10.6s resume: bot.walkToLocation(Level 069 - Lights) status \"walking to \"Level 069 - Lights\"\"",
+  "10.6s REQUEST {\"at\":10635.800000000047,\"level\":69,\"goal\":{\"kind\":\"clear-tag\",\"name\":null},\"seamTime\":5053,\"perTick\":1,\"budgetWork\":640,\"attempt\":{\"retry\":0,\"budgets\":[640]},\"stagingTime\":null,\"identity\":\"1f353123a1b0d9127e62e658fc0d\"}"
+ ],
+ "requests": [
+  {
+   "at": 10635.800000000047,
+   "level": 69,
+   "goal": {
+    "kind": "clear-tag",
+    "name": null
+   },
+   "seamTime": 5053,
+   "perTick": 1,
+   "budgetWork": 640,
+   "attempt": {
+    "retry": 0,
+    "budgets": [
+     640
+    ]
+   },
+   "stagingTime": null,
+   "identity": "1f353123a1b0d9127e62e658fc0d"
+  }
+ ],
+ "fight": {
+  "end": "lights-checked",
+  "wallS": 46,
+  "maxHits": 0,
+  "deaths": 0,
+  "halted": null,
+  "botStatus": "walking to \"Level 069 - Lights\"",
+  "botLog": [
+   "walking to \"Level 069 - Lights\"",
+   "walking to \"Level 069 - Lights\" — solving… 0:00 · limit 5:00 · budget 640 work units"
+  ],
+  "states": [
+   "0.0s waiting",
+   "0.1s walking",
+   "46.0s done"
+  ],
+  "level": 69,
+  "region": "level_69",
+  "events": [
+   "walk [js runtime] bot: waiting → Level 069 - Lights in level 69 (paused)",
+   "walk [js runtime] bot: walking → Level 069 - Lights in level 69",
+   "solver [js runtime] solving clear-tag in level 69 (budget 640 work units) — the room is held while the solver thinks",
+   "walk [js runtime] bot: walking → Level 069 - Lights in level 69 — solving… 0:00 · limit 5:00 · budget 640 work units",
+   "solver [js runtime] solved clear-tag in level 69: 547 tick(s), verbs lights (replay 20 ms over 1 tick(s), solve 5907 ms, worker; pass dashless)",
+   "walk [js runtime] bot: walking → Level 069 - Lights in level 69",
+   "check@69 [js runtime] persistence cleared — level 69 tag 0",
+   "walk [js runtime] bot: done → Level 069 - Lights in level 69",
+   "delivery@69 [js runtime] delivery {\"kind\":\"seal\",\"slot\":15,\"identity\":15} — written into the live run"
+  ],
+  "stamped": [
+   "0.0s walk [js runtime] bot: waiting → Level 069 - Lights in level 69 (paused)",
+   "0.1s walk [js runtime] bot: walking → Level 069 - Lights in level 69",
+   "0.1s solver [js runtime] solving clear-tag in level 69 (budget 640 work units) — the room is held while the solver thinks",
+   "0.1s walk [js runtime] bot: walking → Level 069 - Lights in level 69 — solving… 0:00 · limit 5:00 · budget 640 work units",
+   "26.6s solver [js runtime] solved clear-tag in level 69: 547 tick(s), verbs lights (replay 20 ms over 1 tick(s), solve 5907 ms, worker; pass dashless)",
+   "26.6s walk [js runtime] bot: walking → Level 069 - Lights in level 69",
+   "46.0s check [js runtime] persistence cleared — level 69 tag 0",
+   "46.0s walk [js runtime] bot: done → Level 069 - Lights in level 69",
+   "46.0s delivery [js runtime] delivery {\"kind\":\"seal\",\"slot\":15,\"identity\":15} — written into the live run"
+  ],
+  "solverStats": {
+   "solves": 1,
+   "refutations": 0,
+   "declines": 0,
+   "played": 546,
+   "lastSolve": {
+    "level": 69,
+    "goal": {
+     "kind": "clear-tag",
+     "tag": {
+      "level": 69,
+      "tag": 0
+     },
+     "at": {
+      "x": 72,
+      "y": 72
+     },
+     "obstacle": "lightbosscontroller@72,72"
+    },
+    "keys": 547,
+    "verbs": [
+     "lights"
+    ],
+    "replayMs": 20,
+    "solveMs": 5907,
+    "prefix": 1,
+    "waitMs": 26525,
+    "where": "worker",
+    "pass": "dashless",
+    "expired": false,
+    "passes": [
+     {
+      "pass": "dashless",
+      "ok": true,
+      "kind": null,
+      "ticks": 547,
+      "ms": 5928,
+      "work": 20,
+      "modelHits": {
+       "hits": 0,
+       "deaths": 0
+      }
+     },
+     {
+      "pass": "full",
+      "ok": true,
+      "kind": null,
+      "ticks": 789,
+      "ms": 20562,
+      "work": 48,
+      "modelHits": {
+       "hits": 0,
+       "deaths": 0
+      }
+     }
+    ],
+    "end": {
+     "level": 69,
+     "x": 65.52026157759025,
+     "y": 65.55480908189502,
+     "deaths": 0
+    }
+   },
+   "lastDecline": null,
+   "lastDeclineObstacle": null,
+   "expiries": 0,
+   "stale": 0,
+   "solving": false,
+   "lastWaitMs": 26525,
+   "provisionalPlays": 0,
+   "backstops": 0,
+   "stops": 0,
+   "retries": 0,
+   "continuations": 0,
+   "fallbacks": [],
+   "current": 0,
+   "lastRefutation": null,
+   "budgetWork": 640
+  }
+ },
+ "resume": {
+  "digest": "00d761d3f006ad1c5e48ce1960c1",
+  "stagingMatches": true,
+  "steps": [
+   "refuse",
+   "ap",
+   "items",
+   "arrival",
+   "events",
+   "report"
+  ]
+ },
+ "rtDigest": "00d761d3f006ad1c5e48ce1960c1"
+}
