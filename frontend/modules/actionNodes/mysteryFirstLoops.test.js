@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { expectedFirstLoops, firstLoopMismatches, paperLoopsOf } from './fixtures/mysteryFirstLoops.js';
+import { expectedFirstLoops, firstLoopMismatches, foreignStates, paperLoopsOf } from './fixtures/mysteryFirstLoops.js';
 import { presentEntries } from '../mystery-clue-game/engine/present.js';
 
 const WORLD = path.resolve(__dirname, '../mystery-clue-game/cases/miniatures/closing-film/world');
@@ -77,6 +77,23 @@ describe('AN-REC-6: the first loops, The Closing Film', () => {
         expect(one.visits.get('foyer')).toEqual({ loop: 1, why: 'foyer not made; its paper first held L1', byPaper: true });
         expect(one.observations.get('o.empty')).toMatchObject({ loop: 1, byPaper: true });
         expect(one.visits.get('office')).toEqual({ loop: 2, min: 1, why: 'office not made; its paper first held L2', byPaper: true });
+    });
+
+    // AN-NOONBELL-1: the row listens from before it frames its page, so the previous case's last state (Before the Poll,
+    // loop 3, its papers holding `yard`, an id The Noon Bell shares) can be among the states. The page drops a state of
+    // another story (mystery-clue-game ui/bridge.js); so does the pin. Train 323 went red on exactly this.
+    it('a state of another story does not move a paper loop (the page drops it too)', () => {
+        const ids = new Set(['yard', 'booth']);
+        const foreign = { story: 'x', loop: 3, papers: ['yard'] };
+        const states = [foreign, { story: 'noon', loop: 1, papers: [] }, { story: 'noon', loop: 1, papers: ['booth'] }];
+        expect(Object.fromEntries(paperLoopsOf(states, ids, { story: 'noon' }))).toEqual({ booth: 1 });
+        expect(foreignStates(states, 'noon')).toEqual([foreign]);
+        // A state with no story is kept, as the page keeps it; no `story` given reads every state (the old call).
+        expect(Object.fromEntries(paperLoopsOf([{ loop: 2, papers: ['yard'] }], ids, { story: 'noon' }))).toEqual({ yard: 2 });
+        expect(Object.fromEntries(paperLoopsOf(states, ids))).toEqual({ yard: 3, booth: 1 });
+        // Through the expectation: a foreign state holding a visit's paper leaves that visit null (train 323's `yard`).
+        const one = expectedFirstLoops({ ...closingFilm, record: [], paperLoops: paperLoopsOf([{ story: 'x', loop: 3, papers: ['foyer'] }], new Set(['foyer']), { story: 'noon' }) });
+        expect(one.visits.get('foyer')).toEqual({ loop: null, why: 'foyer never made, its paper not held' });
     });
 
     // AN-REC-7 (game 9541b50): o.card's first entry is `{any: [f.card_there, f.spare_card]}`, either card entry, so the
