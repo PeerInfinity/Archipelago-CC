@@ -500,7 +500,8 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-k-dstar-loosen (⚖ Robert 2026-12-06 "A: clock-robust, 18 rows"): the no-weapon term drops K's arm on 18 NotC2 rows (D* ≥ 25 px at every LavaChain phase);
             //   re-recorded from the producers (fe2659db -> fde7b396; atlas id b5341b18 -> ce9cfb45). No sub-region, exit or
             //   location moves.
-            .toBe('fde7b3966166c76379750f067acf2ae4');
+            // ⛓ tile-k-bprime-lure (K-b′: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): re-recorded from the producers (fde7b396 -> 79755da9; atlas id ce9cfb45 -> 0bd42147).
+            .toBe('79755da9ca4953f358ceed17a95d8d72');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);
