@@ -305,7 +305,99 @@ export function pinchOfLane(lane, reachOf, { window = PINCH_WINDOW } = {}) {
     return { pinch: new Set(reach.map((r) => r.body)).size >= 2, reach };
 }
 
-// ── K's cut, with (b) ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── D*: the no-weapon term (tile-k-dstar-loosen) ──────────────────────────────────────────────────────────────────────
+
+/** The naked walk's bounds (the witness's `exposure.mjs`): at most `perCell` ticks toward each lane cell centre, `maxTicks`
+ * in all; a cell centre is reached within `tol` px on both axes. */
+export const NAKED_WALK = Object.freeze({ maxTicks: 900, perCell: 120, tol: 0.75 });
+
+const condHolds = (c, flags) => (c.flag ? !!flags[c.flag] : c.any ? c.any.some((x) => condHolds(x, flags))
+    : c.all ? c.all.every((x) => condHolds(x, flags)) : false);
+
+/** The cells a holder of `flags` may enter: open, directional, and gated cells whose every condition `flags` meets. */
+export function walkableCells(grid, flags) {
+    const ok = new Set();
+    const ox = grid.origin?.x ?? 0, oy = grid.origin?.y ?? 0;
+    for (let i = 0; i < grid.cells.length; i += 1) {
+        const c = grid.cells[i];
+        if (c.kind === 'open' || c.kind === 'directional' || (c.kind === 'gated' && c.conditions.every((x) => condHolds(x, flags)))) {
+            ok.add(`${(i % grid.width) + ox},${Math.floor(i / grid.width) + oy}`);
+        }
+    }
+    return ok;
+}
+
+/** The first 4-neighbour BFS path (`'x,y'` keys, neighbours tried E, W, S, N) from `from` to any of `goals` over `ok`. */
+export function lanePath(ok, from, goals) {
+    const G = new Set(goals);
+    const prev = new Map([[from, null]]);
+    const q = [from];
+    let hit = null;
+    while (q.length) {
+        const c = q.shift();
+        if (G.has(c)) { hit = c; break; }
+        const [x, y] = c.split(',').map(Number);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const n = `${x + dx},${y + dy}`;
+            if (ok.has(n) && !prev.has(n)) { prev.set(n, c); q.push(n); }
+        }
+    }
+    if (!hit) return null;
+    const p = [];
+    for (let c = hit; c; c = prev.get(c)) p.unshift(c);
+    return p;
+}
+
+/** Every tile ANY way of a crossing crosses (its Pareto ways, its manual ways and its first way), sorted (y, x): the term reads
+ * all of them, so the order the analyzer lists the ways in cannot move a verdict. */
+export function crossingTilesAllWays(cr) {
+    const seen = new Map();
+    for (const t of [...(cr?.tiles ?? []), ...(cr?.conditionSets ?? []).flatMap((w) => w.tiles ?? []),
+        ...(cr?.manualWays ?? []).flatMap((w) => w.tiles ?? [])]) seen.set(`${t[0]},${t[1]}`, [t[0], t[1]]);
+    return [...seen.values()].sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
+}
+
+/**
+ * The naked walk's ARRIVALS for one direction `from → to` of a row: where a player can be when the row starts. `entries` =
+ * `[{why, c: 'x,y'}]`: the source's door landings, its item-location tiles, and its tiles 4-adjacent to another crossing's
+ * tiles (arrival from that neighbour; arrival from the row's own destination `to` is not a start). Each entry boots on its
+ * tile when a holder can stand there, else on the nearest (Manhattan) source tile a holder can stand on. With no entry, the
+ * source's first three standable tiles. Returns `[[cell, why]…]`, one per distinct cell.
+ */
+export function nakedArrivals({ src, entries, ok, to }) {
+    const srcOk = src.map(([x, y]) => `${x},${y}`).filter((c) => ok.has(c));
+    const standOn = (c) => {
+        if (srcOk.includes(c)) return c;
+        const [x, y] = c.split(',').map(Number);
+        const d = (z) => { const [u, v] = z.split(',').map(Number); return Math.abs(u - x) + Math.abs(v - y); };
+        return [...srcOk].sort((p, q) => d(p) - d(q))[0];
+    };
+    const out = new Map();
+    for (const e of entries) {
+        if (e.why === `from ${to}`) continue;
+        const c = standOn(e.c);
+        if (c && !out.has(c)) out.set(c, e.why);
+    }
+    if (out.size === 0) return srcOk.slice(0, 3).map((c) => [c, 'source tile']);
+    return [...out.entries()];
+}
+
+/** One naked walk's score: the closest a live chaser came before arrival, px; 0 for a walk that never arrives, is refused by
+ * the model, or takes a hit from ANY source. */
+export const nakedWalkScore = (w) => (!w || w.error || w.refused || w.tEnd === null || w.tEnd === undefined || (w.hits ?? 0) > 0
+    ? 0 : w.minD);
+
+/** D* of a row: per direction the BEST arrival's score, and the WORSE direction. `dirs` = `[[walk…]…]`, one list per direction. */
+export const dStarOf = (dirs) => (dirs.length === 0 ? 0 : Math.min(...dirs.map((ws) => Math.max(0, ...ws.map(nakedWalkScore)))));
+
+/** The lane's cells are those a holder of K's arm may enter (the cut under test is crossed): the arm's own flags. */
+export const DSTAR_LANE_FLAGS = Object.freeze((KILL_ARM_CONDITION.any ?? [KILL_ARM_CONDITION]).map((c) => c.flag));
+/** The Dark Suit: walked with when the row's rule asks for it (`And(Dark Suit, ARM)`). */
+export const DSTAR_SUIT_FLAG = 'hasDarkSuit';
+/** θ (MEASURE PLACEHOLDER: its derivation is pending). */
+export const DSTAR_THETA = Number(process.env.DSTAR_THETA ?? 24);
+
+// ── K's cut, with (b)─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The default `doorwayOf`: every exempt cell names one doorway, so no exempt run is ever a chain of two. */
 export const ONE_DOORWAY = () => ['doorway'];
