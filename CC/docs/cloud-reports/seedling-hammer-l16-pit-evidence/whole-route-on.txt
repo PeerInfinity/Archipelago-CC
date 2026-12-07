@@ -1,0 +1,9 @@
+# OFF = CI merged survey run 47726636732 (hammer-stack-off6@780c7673ce; the hit-ship slice reproduced its counts locally at off7 23865d97a0). ON = local, SEEDLING_PIT_LANDING_PICK=1, at 983601f1.
+## END full
+OFF {"steps":254,"solved":230,"hits":5,"hitSteps":"24,206,224"} 
+ON  {"steps":254,"solved":230,"hits":4,"hitSteps":"206,224"}
+DIFF step 24 {"v":"SOLVED","t":273,"h":1} -> {"v":"SOLVED","t":311,"h":0}
+## END route-only
+OFF {"steps":227,"solved":187,"hits":4,"hitSteps":"103,141,158"} 
+ON  {"steps":227,"solved":187,"hits":3,"hitSteps":"103,158"}
+DIFF step 141 {"v":"SOLVED","t":231,"h":1} -> {"v":"SOLVED","t":291,"h":0}

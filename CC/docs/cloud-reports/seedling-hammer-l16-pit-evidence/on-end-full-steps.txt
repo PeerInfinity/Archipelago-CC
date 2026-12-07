@@ -1,0 +1,255 @@
+== step 1 — L0 ... SOLVED 183 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 89 ms
+== step 2 — L2 ... SOLVED 47 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 33 ms
+== step 3 — L3 ... SOLVED 245 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 53 ms
+== step 4 — L4 ... SOLVED 255 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 100 ms
+== step 5 — L5 ... SOLVED 403 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 3 pass(es) — 177 ms
+== step 6 — L6 ... SOLVED 294 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 108 ms
+== step 7 — L7 ... SOLVED 146 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 45 ms
+== step 8 — L8 ... SOLVED 827 ticks, 7 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 185 ms
+== step 9 — L9 ... SOLVED 122 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 40 ms
+== step 10 — L10 ... SOLVED 83 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 62 ms
+== step 11 — L11 ... SOLVED 35 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 65 ms
+== step 12 — L3 ... SOLVED 152 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 135 ms
+== step 13 — L2 ... SOLVED 23 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 73 ms
+== step 14 — L0 ... SOLVED 111 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 181 ms
+== step 15 — L86 ... SOLVED 32 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 51 ms
+== step 16 — L0 ... SOLVED 186 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 301 ms
+== step 17 — L12 ... SOLVED 328 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1147 ms
+== step 18 — L36 ... SOLVED 264 ticks, 5 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 7247 ms
+== step 19 — L12 ... SOLVED 311 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 787 ms
+== step 20 — L0 ... SOLVED 198 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 325 ms
+== step 21 — L13 ... SOLVED 36 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 81 ms
+== step 22 — L14 ... SOLVED 103 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 892 ms
+== step 23 — L15 ... SOLVED 456 ticks, 7 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 240 ms
+== step 24 — L16 ... SOLVED 311 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 4277 ms
+== step 25 — L17 ... SOLVED 62 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 171 ms
+== step 26 — L16 ... SOLVED 516 ticks, 4 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1364 ms
+== step 27 — L18 ... SOLVED 467 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 3 pass(es) — 2951 ms
+== step 28 — L19 ... SOLVED 746 ticks, 5 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 419 ms
+== step 29 — L20 ... SOLVED 161 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 202 ms
+== step 30 — L0 ... SOLVED 239 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 685 ms
+== step 31 — L12 ... SOLVED 2364 ticks, 4 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 23113 ms
+== step 32 — L21 ... SOLVED 26 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 56 ms
+== step 33 — L22 ... SOLVED 113 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3846 ms
+== step 34 — L25 ... SOLVED 156 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1671 ms
+== step 35 — L26 ... SOLVED 508 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 3 pass(es) — 1541 ms
+== step 36 — L28 ... SOLVED 58 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 128 ms
+== step 37 — L25 ... SOLVED 72 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 260 ms
+== step 38 — L22 ... SOLVED 539 ticks, 4 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 16355 ms
+== step 39 — L29 ... SOLVED 257 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 382 ms
+== step 40 — L31 ... SOLVED 336 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 308 ms
+== step 41 — L30 ... SOLVED 395 ticks, 5 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 818 ms
+== step 42 — L32 ... REFUSED — solverBot(survey-step-42) encounter (80,128)->Seal: the arena's exit (burnabletree@64,0) burns only with Fire, and under `apReportBosses` the Fire pickup grants
+== step 43 — L30 ... SOLVED 320 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 520 ms
+== step 44 — L22 ... SOLVED 126 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3890 ms
+== step 45 — L21 ... SOLVED 31 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 99 ms
+== step 46 — L23 ... SOLVED 11 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 41 ms
+== step 47 — L24 ... SOLVED 124 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 129 ms
+== step 48 — L12 ... SOLVED 3111 ticks, 7 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 9819 ms
+== step 49 — L37 ... SOLVED 316 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 510 ms
+== step 50 — L38 ... SOLVED 323 ticks, 5 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 303 ms
+== step 51 — L37 ... SOLVED 332 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 513 ms
+== step 52 — L44 ... SOLVED 212 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 166 ms
+== step 53 — L45 ... SOLVED 239 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1310 ms
+== step 54 — L46 ... SOLVED 208 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 380 ms
+== step 55 — L47 ... SOLVED 204 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 337 ms
+== step 56 — L48 ... SOLVED 330 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2051 ms
+== step 57 — L49 ... REFUSED — solverBot(survey-step-57) collect (32,80) stance: the re-planned corridor failed too — solverBot(survey-step-57) collect (32,80) stance waypoint 0 (40,72): not 
+== step 58 — L0 ... SOLVED 74 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 180 ms
+== step 59 — L13 ... SOLVED 36 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 60 ms
+== step 60 — L14 ... SOLVED 117 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 325 ms
+== step 61 — L15 ... SOLVED 626 ticks, 4 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 567 ms
+== step 62 — L14 ... SOLVED 55 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 182 ms
+== step 63 — L13 ... SOLVED 48 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 86 ms
+== step 64 — L0 ... SOLVED 169 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 343 ms
+== step 65 — L12 ... SOLVED 953 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1806 ms
+== step 66 — L37 ... SOLVED 314 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1873 ms
+== step 67 — L38 ... SOLVED 418 ticks, 6 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 397 ms
+== step 68 — L39 ... SOLVED 2740 ticks, 25 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 4158 ms
+== step 69 — L40 ... SOLVED 2636 ticks, 10 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 180161 ms
+== step 70 — L0 ... SOLVED 204 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 590 ms
+== step 71 — L12 ... SOLVED 953 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1665 ms
+== step 72 — L37 ... SOLVED 36 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 65 ms
+== step 73 — L44 ... SOLVED 120 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 234 ms
+== step 74 — L45 ... SOLVED 358 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2889 ms
+== step 75 — L46 ... SOLVED 852 ticks, 4 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 3948 ms
+== step 76 — L47 ... SOLVED 300 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2359 ms
+== step 77 — L48 ... SOLVED 355 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 914 ms
+== step 78 — L49 ... REFUSED — solverBot(survey-step-78): no corridor for goal reach-exit toward (40,136) in level 49. Obstacle: pickup:conch (conch@32,80). Strategy 'collect' failed to apply
+== step 79 — L50 ... SOLVED 608 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 4238 ms
+== step 80 — L51 ... SOLVED 101 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 286 ms
+== step 81 — L53 ... SOLVED 784 ticks, 6 decision(s), 0 re-plan(s), 0 hit(s), 3 pass(es) — 5258 ms
+== step 82 — L54 ... SOLVED 579 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 16373 ms
+== step 83 — L52 ... SOLVED 208 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1041 ms
+== step 84 — L55 ... SOLVED 46 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 116 ms
+== step 85 — L0 ... SOLVED 204 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 663 ms
+== step 86 — L12 ... SOLVED 232 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 553 ms
+== step 87 — L88 ... SOLVED 246 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 12790 ms
+== step 88 — L87 ... SOLVED 398 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3982 ms
+== step 89 — L92 ... SOLVED 395 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1583 ms
+== step 90 — L91 ... SOLVED 223 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 11104 ms
+== step 91 — L89 ... SOLVED 544 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1912 ms
+== step 92 — L90 ... SOLVED 68 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 64 ms
+== step 93 — L89 ... SOLVED 291 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1335 ms
+== step 94 — L87 ... SOLVED 250 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 504 ms
+== step 95 — L44 ... SOLVED 149 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 485 ms
+== step 96 — L37 ... SOLVED 522 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 9158 ms
+== step 97 — L38 ... SOLVED 265 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 287 ms
+== step 98 — L39 ... SOLVED 2624 ticks, 23 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 4077 ms
+== step 99 — L40 ... REFUSED — solverBot(survey-step-99) clear-tag {40,12} wandlock@480,560: 'hold' could not be resolved from (488,904): solverBot: no REACHABLE stance inside buttonroom@880,
+== step 100 — L0 ... SOLVED 392 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2528 ms
+== step 101 — L89 ... SOLVED 135 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 368 ms
+== step 102 — L87 ... SOLVED 250 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 503 ms
+== step 103 — L44 ... SOLVED 71 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 88 ms
+== step 104 — L45 ... SOLVED 358 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3104 ms
+== step 105 — L46 ... SOLVED 347 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2555 ms
+== step 106 — L47 ... SOLVED 300 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1593 ms
+== step 107 — L48 ... SOLVED 295 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 612 ms
+== step 108 — L49 ... REFUSED — solverBot(survey-step-108): no corridor for goal reach-exit toward (40,136) in level 49. Obstacle: pickup:conch (conch@32,80). Strategy 'collect' failed to appl
+== step 109 — L50 ... SOLVED 608 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 4770 ms
+== step 110 — L51 ... SOLVED 378 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2683 ms
+== step 111 — L52 ... SOLVED 381 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2238 ms
+== step 112 — L56 ... SOLVED 262 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 309 ms
+== step 113 — L57 ... SOLVED 1491 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 714 ms
+== step 114 — L58 ... REFUSED — solverBot(survey-step-114) reach-exit (80,16)->L46: the re-planned corridor failed too — solverBot(survey-step-114) reach-exit (80,16)->L46 waypoint 1 (72,56): 
+== step 115 — L46 ... SOLVED 342 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2656 ms
+== step 116 — L45 ... SOLVED 360 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3335 ms
+== step 117 — L44 ... SOLVED 92 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 112 ms
+== step 118 — L87 ... SOLVED 148 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 295 ms
+== step 119 — L88 ... SOLVED 192 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1262 ms
+== step 120 — L12 ... SOLVED 208 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 563 ms
+== step 121 — L95 ... SOLVED 490 ticks, 2 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 219 ms
+== step 122 — L59 ... SOLVED 150 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 226 ms
+== step 123 — L60 ... SOLVED 418 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 3 pass(es) — 1196 ms
+== step 124 — L61 ... SOLVED 296 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1429 ms
+== step 125 — L63 ... SOLVED 86 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 165 ms
+== step 126 — L62 ... SOLVED 266 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1094 ms
+== step 127 — L64 ... SOLVED 150 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 268 ms
+== step 128 — L62 ... SOLVED 263 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 724 ms
+== step 129 — L61 ... SOLVED 303 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 174 ms
+== step 130 — L60 ... SOLVED 226 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2245 ms
+== step 131 — L59 ... SOLVED 150 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 280 ms
+== step 132 — L95 ... SOLVED 511 ticks, 2 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 132 ms
+== step 133 — L12 ... SOLVED 957 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2124 ms
+== step 134 — L37 ... SOLVED 314 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2123 ms
+== step 135 — L38 ... SOLVED 265 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 311 ms
+== step 136 — L39 ... SOLVED 2624 ticks, 23 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3961 ms
+== step 137 — L40 ... SOLVED 1384 ticks, 4 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3529 ms
+== step 138 — L41 ... SOLVED 2112 ticks, 12 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2374 ms
+== step 139 — L40 ... SOLVED 70 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 540 ms
+== step 140 — L42 ... SOLVED 1285 ticks, 5 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2054 ms
+== step 141 — L0 ... SOLVED 204 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 645 ms
+== step 142 — L12 ... SOLVED 274 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 751 ms
+== step 143 — L95 ... SOLVED 490 ticks, 2 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 343 ms
+== step 144 — L59 ... SOLVED 143 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 246 ms
+== step 145 — L67 ... SOLVED 957 ticks, 8 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1079 ms
+== step 146 — L59 ... SOLVED 131 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 188 ms
+== step 147 — L95 ... SOLVED 511 ticks, 2 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 134 ms
+== step 148 — L12 ... SOLVED 957 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2145 ms
+== step 149 — L37 ... SOLVED 314 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1920 ms
+== step 150 — L38 ... SOLVED 265 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 361 ms
+== step 151 — L39 ... SOLVED 2624 ticks, 23 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3554 ms
+== step 152 — L40 ... REFUSED — solverBot(survey-step-152) collect (64,144) stance (ladder-routed: no corridor from (280.3669873047385,216.60071614521746) to a stance that can collect totempar
+== step 153 — L0 ... SOLVED 204 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 646 ms
+== step 154 — L12 ... SOLVED 274 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 866 ms
+== step 155 — L95 ... SOLVED 490 ticks, 2 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 284 ms
+== step 156 — L59 ... SOLVED 150 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 232 ms
+== step 157 — L60 ... SOLVED 224 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2005 ms
+== step 158 — L61 ... SOLVED 317 ticks, 4 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 400 ms
+== step 159 — L63 ... SOLVED 89 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 252 ms
+== step 160 — L65 ... SOLVED 63 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 143 ms
+== step 161 — L66 ... SOLVED 241 ticks, 4 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 397 ms
+== step 162 — L70 ... SOLVED 105 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 58 ms
+== step 163 — L69 ... SOLVED 826 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 59209 ms
+== step 164 — L36 ... SOLVED 50 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 77 ms
+== step 165 — L12 ... SOLVED 1040 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1588 ms
+== step 166 — L37 ... SOLVED 314 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1790 ms
+== step 167 — L38 ... SOLVED 265 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 302 ms
+== step 168 — L39 ... SOLVED 2624 ticks, 23 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3719 ms
+== step 169 — L40 ... SOLVED 172 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1425 ms
+== step 170 — L43 ... REFUSED — solverBot(survey-step-170) reach-exit (144,64)->L37 -> wand stance (magicallock@144,112): the re-planned corridor failed too — solverBot(survey-step-170) reach-
+== step 171 — L37 ... SOLVED 234 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 663 ms
+== step 172 — L12 ... SOLVED 2987 ticks, 4 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1828 ms
+== step 173 — L37 ... SOLVED 314 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1994 ms
+== step 174 — L38 ... SOLVED 265 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 321 ms
+== step 175 — L39 ... SOLVED 2626 ticks, 23 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 3650 ms
+== step 176 — L40 ... SOLVED 172 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1483 ms
+== step 177 — L43 ... REFUSED — solverBot(survey-step-177) clear-tag {43,5} bosstotem@152,168: 'totem' cannot act on bosstotem@152,168 with this run's bag — bosstotem@152,168 sleeps while wand
+== step 178 — L37 ... SOLVED 234 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 678 ms
+== step 179 — L12 ... SOLVED 1269 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1452 ms
+== step 180 — L95 ... SOLVED 490 ticks, 2 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 249 ms
+== step 181 — L59 ... SOLVED 150 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 277 ms
+== step 182 — L60 ... SOLVED 222 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1768 ms
+== step 183 — L61 ... SOLVED 296 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1372 ms
+== step 184 — L63 ... SOLVED 497 ticks, 5 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1547 ms
+== step 185 — L65 ... SOLVED 546 ticks, 5 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 653 ms
+== step 186 — L68 ... REFUSED — solverBot(survey-step-186): no corridor for goal collect-placement toward (8,8) in level 68. Obstacle: pickup:health (health@16,16). Strategy 'collect' failed t
+== step 187 — L0 ... SOLVED 204 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 623 ms
+== step 188 — L12 ... SOLVED 1825 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1163 ms
+== step 189 — L83 ... SOLVED 85 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 75 ms
+== step 190 — L84 ... SOLVED 100 ticks, 0 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 24 ms
+== step 191 — L85 ... SOLVED 18 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 49 ms
+== step 192 — L71 ... REFUSED — solverBot(survey-step-192) chest (160,256) stance -> kill: the count is still waiting on [lavarunner@64,224] and no stance kills one of them in 1 attempt(s), ea
+== step 193 — L72 ... REFUSED — solverBot(survey-step-193): no corridor for goal reach-exit toward (184,8) in level 72. Obstacle: solid:lavachain (lavachain@192,160); also on the frontier: lav
+== step 194 — L73 ... SOLVED 119 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 249 ms
+== step 195 — L74 ... REFUSED — solverBot(survey-step-195): no corridor for goal reach-exit toward (24,136) in level 74. Obstacle: pickup:darkshield (darkshield@48,32). Strategy 'collect' fail
+== step 196 — L75 ... REFUSED — solverBot(survey-step-196) reach-exit (64,224)->L71: the danger map forbids (78.24124278936391,35.24504871165134) — hazard:lavachain@96,32 (avoid (phase-band) —
+== step 197 — L71 ... SOLVED 327 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 978 ms
+== step 198 — L76 ... SOLVED 496 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2594 ms
+== step 199 — L77 ... REFUSED — solverBot(survey-step-199): no corridor for goal reach-exit toward (104,312) in level 77. Obstacle: proximity-hazard:lavatrap (lavatrap@96,192). No strategy row
+== step 200 — L78 ... REFUSED — solverBot(survey-step-200): no corridor for goal reach-exit toward (40,8) in level 78. Obstacle: proximity-hazard:lavatrap (lavatrap@144,48); also on the fronti
+== step 201 — L79 ... SOLVED 97 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 94 ms
+== step 202 — L78 ... SOLVED 392 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 8906 ms
+== step 203 — L77 ... SOLVED 491 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 6481 ms
+== step 204 — L76 ... SOLVED 434 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 135 ms
+== step 205 — L71 ... SOLVED 193 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 417 ms
+== step 206 — L82 ... SOLVED 1363 ticks, 2 decision(s), 0 re-plan(s), 2 hit(s), 1 pass(es) — 1221 ms
+== step 207 — L96 ... SOLVED 5 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 37 ms
+== step 208 — L97 ... SOLVED 5 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 37 ms
+== step 209 — L37 ... SOLVED 780 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 10839 ms
+== step 210 — L12 ... SOLVED 1269 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1638 ms
+== step 211 — L95 ... SOLVED 490 ticks, 2 decision(s), 1 re-plan(s), 0 hit(s), 1 pass(es) — 227 ms
+== step 212 — L59 ... SOLVED 150 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 230 ms
+== step 213 — L60 ... SOLVED 222 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1963 ms
+== step 214 — L61 ... SOLVED 296 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1507 ms
+== step 215 — L63 ... SOLVED 438 ticks, 4 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1719 ms
+== step 216 — L0 ... SOLVED 204 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 635 ms
+== step 217 — L12 ... SOLVED 1825 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1011 ms
+== step 218 — L83 ... SOLVED 85 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 103 ms
+== step 219 — L84 ... SOLVED 100 ticks, 0 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 25 ms
+== step 220 — L85 ... SOLVED 18 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 48 ms
+== step 221 — L71 ... REFUSED — solverBot(survey-step-221) reach-exit (224,304)->L80 -> kill: the count is still waiting on [lavarunner@64,224] and no stance kills one of them in 1 attempt(s),
+== step 222 — L80 ... SOLVED 550 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 5811 ms
+== step 223 — L71 ... SOLVED 171 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 585 ms
+== step 224 — L82 ... SOLVED 1363 ticks, 2 decision(s), 0 re-plan(s), 2 hit(s), 1 pass(es) — 1320 ms
+== step 225 — L96 ... SOLVED 5 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 48 ms
+== step 226 — L97 ... SOLVED 5 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 37 ms
+== step 227 — L37 ... SOLVED 767 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 9873 ms
+== step 228 — L44 ... SOLVED 86 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 182 ms
+== step 229 — L87 ... SOLVED 223 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 489 ms
+== step 230 — L93 ... SOLVED 362 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 1687 ms
+== step 231 — L98 ... SOLVED 507 ticks, 5 decision(s), 0 re-plan(s), 0 hit(s), 3 pass(es) — 5455 ms
+== step 232 — L99 ... REFUSED — levelRun: whether lavarunner lavarunner@176,64 is on screen at tick 586 depends on where inside `Game.shake`'s jiggle the camera landed, and the band was opened
+== step 233 — L100 ... SOLVED 327 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2423 ms
+== step 234 — L101 ... SOLVED 287 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 2940 ms
+== step 235 — L102 ... SOLVED 16 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 46 ms
+== step 236 — L103 ... REFUSED — solverBot(survey-step-236) reach-exit (0,64)->L104: the combat ladder is EXHAUSTED. The corridor passes through danger at (103.0,247.5) — hazard:beamtower@208,2
+== step 237 — L104 ... SOLVED 261 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 681 ms
+== step 238 — L105 ... SOLVED 413 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 145 ms
+== step 239 — L106 ... SOLVED 185 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 220 ms
+== step 240 — L101 ... REFUSED — solverBot(survey-step-240) reach-exit (144,96)->L102 -> wand: magicallockfire@112,48 cannot be opened by this run — magicallockfire@112,48 is a FIRE MagicalLock
+== step 241 — L102 ... SOLVED 20 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 46 ms
+== step 242 — L107 ... REFUSED — solverBot(survey-step-242) reach-exit (304,176)->L108 -> hold stance (buttonroom@288,176): the combat ladder is EXHAUSTED. The corridor passes through danger at
+== step 243 — L108 ... REFUSED — solverBot(survey-step-243): no corridor for goal reach-exit toward (232,232) in level 108. Obstacle: proximity-hazard:lavatrap (lavatrap@128,80). No strategy ro
+== step 244 — L109 ... SOLVED 158 ticks, 3 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 190 ms
+== step 245 — L101 ... REFUSED — solverBot(survey-step-245) reach-exit (104,24)->L110 -> wand: magicallockfire@96,48 cannot be opened by this run — magicallockfire@96,48 needs the FIRE WAND's s
+== step 246 — L110 ... SOLVED 173 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 167 ms
+== step 247 — L2 ... SOLVED 26 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 58 ms
+== step 248 — L3 ... SOLVED 82 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 98 ms
+== step 249 — L111 ... SOLVED 112 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 160 ms
+== step 250 — L112 ... REFUSED — solverBot(survey-step-250): no corridor for goal reach-exit toward (120,8) in level 112. Obstacle: solid:rocklock (rocklock@112,16); also on the frontier: plant
+== step 251 — L113 ... SOLVED 87 ticks, 1 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 118 ms
+== step 252 — L114 ... SOLVED 406 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 62 ms
+== step 253 — L113 ... SOLVED 166 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 104 ms
+== step 254 — L115 ... SOLVED 173 ticks, 2 decision(s), 0 re-plan(s), 0 hit(s), 1 pass(es) — 396 ms
+## HEADLINE: 230/254 route steps SOLVE today
