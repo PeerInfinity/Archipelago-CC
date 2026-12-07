@@ -243,6 +243,9 @@ import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js'
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
+// ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings } from './pitLandingPick.js';
+import { planTilePath } from './botDriverV2.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
 // ⛓ hammer-phase D1 — the progress emitter: every count point below is `activeProgress !== null` first.
@@ -38392,6 +38395,104 @@ function solveSegmentUnder({
                 } : {}),
             });
         };
+        /**
+         * ⛓⛓⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF; `pitLandingPick.js`) — the goal's own pit first; when that
+         * landing billed a hit in the destination level, each sibling pit tile of the level (same destination) is
+         * tried from the same tick on the rewind, and the fewest-ticks sibling that bills no hit and lands where the
+         * goal's landing is reachable by a static tile path is driven instead. None: the goal's own attempt stands.
+         */
+        const execReachPitLandingPick = (goal) => {
+            const t0 = perTick.length;
+            const rec0 = records.length;
+            const hitsNow = () => run.ledger('playerHits') ?? [];
+            const hits0 = hitsNow().length;
+            const own = (run.world.pitTiles ?? []).find((p) => p.tx === goal.pit.tx && p.ty === goal.pit.ty);
+            let dest = null;
+            let ownLanding = null;
+            if (own) {
+                try {
+                    const f = fallDestination(run.world, { x: own.rect.x + own.rect.w / 2, y: own.rect.y + own.rect.h / 2 });
+                    dest = f.to_level;
+                    ownLanding = { x: f.ctor.x + TILE_SIZE / 2, y: f.ctor.y + TILE_SIZE / 2 };
+                } catch (e) {
+                    if (!(e instanceof PhysicsV2Error)) throw e;
+                }
+            }
+            const world0 = run.world;
+            const siblings = dest === null ? []
+                : pitLandingSiblings(world0, goal.pit, (c) => fallDestination(world0, c).to_level);
+            execReachPit(goal, goal);
+            const hit = dest === null ? [] : landingHits(hitsNow(), hits0, dest);
+            if (hit.length === 0 || siblings.length === 0) return;
+            PIT_LANDING_PICK_COUNTS.asked += 1;
+            const attempt = (s) => {
+                const back = rewind.to(t0);
+                const cut = records.splice(rec0);
+                const h0 = hitsNow().length;
+                const row = { tile: [s.tx, s.ty], ok: false };
+                const undo = () => {
+                    records.splice(rec0);
+                    records.push(...cut);
+                    back.undo();
+                };
+                try {
+                    execReachPit(goal, { pit: { tx: s.tx, ty: s.ty, x: s.tx * TILE_SIZE, y: s.ty * TILE_SIZE } });
+                    row.ticks = perTick.length - t0;
+                    row.hits = hitsNow().length - h0;
+                    row.level = run.level;
+                    let joined = false;
+                    if (row.hits === 0 && run.level === dest) {
+                        try {
+                            planTilePath(run.world, { x: run.state.x, y: run.state.y }, ownLanding);
+                            joined = true;
+                        } catch { /* no static tile path: not the goal's landing place */ }
+                    }
+                    row.joined = joined;
+                    row.ok = joined;
+                    if (joined) {
+                        // the landing's look-ahead: the rewind's fork at this tick, idle for `settleTicks`
+                        const f = rewind.replay(perTick.length);
+                        const fh0 = (f.playerHits ?? []).length;
+                        for (let k = 0; k < PIT_LANDING_PICK.settleTicks; k += 1) f.advance(NO_HELD_PREVIEW);
+                        row.settleHits = (f.playerHits ?? []).length - fh0;
+                    }
+                } catch (e) {
+                    goalPlanExtra = {};
+                    goalRides = new Set();
+                    if (!(e instanceof SolverRefusal)) {
+                        undo();
+                        throw e;
+                    }
+                    row.refused = String(e.message).split('\n')[0].slice(0, 200);
+                }
+                return { row, undo };
+            };
+            const tries = [];
+            for (const s of siblings) {
+                PIT_LANDING_PICK_COUNTS.tried += 1;
+                const a = attempt(s);
+                tries.push({ ...a.row, s });
+                a.undo();
+            }
+            const best = pickPitLanding(tries);
+            const note = { goal: [goal.pit.tx, goal.pit.ty], hits: hit, ownTicks: perTick.length - t0,
+                tried: tries.map(({ s, ...r }) => r) };
+            if (!best) {
+                notePitLandingPick({ ...note, picked: null });
+                return;
+            }
+            const a = attempt(best.s);
+            if (!a.row.ok || a.row.ticks !== best.ticks) {
+                a.undo();
+                notePitLandingPick({ ...note, picked: null, redrive: a.row });
+                return;
+            }
+            PIT_LANDING_PICK_COUNTS.picked += 1;
+            const landingPick = { ...note, tile: [best.s.tx, best.s.ty], ticks: best.ticks };
+            notePitLandingPick(landingPick);
+            const last = records.findLast((r) => r.goal === 'reach-pit');
+            if (last) last.landingPick = landingPick;
+        };
         if (goal.kind === 'reach-pit') {
             const prefix = arenaPrefixFor(run, goal);
             if (prefix) {
@@ -38401,7 +38502,9 @@ function solveSegmentUnder({
                 });
                 records.push(...enc.records);
             }
-            execReachPit(goal, goal);
+            // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a landing that is hit tries a sibling pit tile's landing.
+            if (PIT_LANDING_PICK.enabled && rewind) execReachPitLandingPick(goal);
+            else execReachPit(goal, goal);
             continue;
         }
         if (goal.kind === 'clear-tag') {
