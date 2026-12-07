@@ -4450,6 +4450,10 @@ function buildLibraryContentSource(sourceId, doc) {
         instantiate: ({ region_id, regionSize, exitSides, held = null, introduced = null }) => {
             const need = new Set(exitSides);
             const fitting = entries.filter((e) => {
+                // ⛓ F1 lab-maze-interior-exits (⚖ design-13): an entry with INTERIOR exits (teleporters / doors /
+                //   seams, `interior_exits`) is never a candidate — the stitcher joins EDGE sides only, and today every
+                //   such entry is a Seedling-derived room. Identity on every library without the field.
+                if (e.interior_exits > 0) return false;
                 const has = new Set(e.exit_sides ?? []);
                 for (const s of need) if (!has.has(s)) return false;
                 return true;
@@ -5879,6 +5883,7 @@ function buildSphereLibrarySource(sourceId, doc) {
             // a substrate that declares none is asked nothing.
             const refusals = [];
             const fitting = entries.filter((e) => {
+                if (e.interior_exits > 0) return false; // ⛓ F1 — interior exits are never a candidate (as the spiral's)
                 if ((e.exit_sides?.length ?? 0) < neededSides.length || (e.location_slots ?? 0) < nLocs) return false;
                 const refuse = substrateRegistry.get(e.substrate)?.libraryEntryRefusal;
                 const why = typeof refuse === 'function' ? refuse(e, {

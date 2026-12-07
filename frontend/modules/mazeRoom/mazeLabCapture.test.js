@@ -119,8 +119,12 @@ describe('⛔ the hub\'s round trip is unmoved (⚖ js-32)', () => {
         const ctx = { regionId: 'level_53__r2c2', payload: payloadOf('level_53__r2c2') };
         const saved = noEditClose(mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS }).session.record);
         expect(() => mazeRegionRoundTrip.save(saved, ctx)).toThrow(SHIELD);
-        const p = mazeRegionRoundTrip.savePayload(saved, ctx);
+        // ⛓ F1 lab-maze-interior-exits: a room with interior exits saves VIEW-ONLY against the OPENER's capture, so the
+        //   payload-only save names the lab's triple (as the door's own ctx does); under the hub's it is refused by the
+        //   engine's sentence above, quoted
+        const p = mazeRegionRoundTrip.savePayload(saved, { ...ctx, captureDeps: LAB_CAPTURE_DEPS });
         expect(Object.keys(p).sort()).toEqual(['payload', 'world']);
+        expect(() => mazeRegionRoundTrip.savePayload(saved, ctx)).toThrow(SHIELD);
     });
 
     it.each([

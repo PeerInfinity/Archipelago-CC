@@ -55,8 +55,11 @@ export const MYSTERY_CASE_REFUSALS = Object.freeze({
     LINKS_AFTER_MISMATCH: 'mystery-effects-after-mismatch',
     LINKS_SHUTS_MISMATCH: 'mystery-effects-shuts-mismatch',
     // AN-EFFECTS-1 (⚖ planner, mpa-3's ask): what the export says that ActionNodes does not model is refused by name,
-    // never compiled to logic that leaves it out. Finding 204's regions (`travel`, a visit's `region`) add move costs.
+    // never compiled to logic that leaves it out. AN-REGIONS-1 models finding 204's regions (`travel: {start, cost,
+    // regions: [{id, label}], between?: [{a, b, cost}]}`, a visit's `region`); anything else in them is still refused.
     TRAVEL_NOT_MODELLED: 'travel-not-modelled',
+    // AN-REGIONS-1: a typed graph held to its export's regions (`checkCaseTravel`).
+    TRAVEL_MISMATCH: 'mystery-travel-mismatch',
 });
 
 export class MysteryCaseError extends Error {
@@ -212,7 +215,7 @@ export function checkTypedPresent(graph, present) {
  * case-format.md § visits.json: `box: "learnt"`; on a window with a `fact`, `told_in` (the paper that fact is told in;
  * null: the main story, known from the start); on a visit with `after_from`, `after_told_in` (the same for its
  * `after`). A window with no `told_in` is told nowhere (its label says the hour) and shows. AN-EFFECTS-1: a visit with
- * `needs.caused` and no `after_told_in` has `after: false` (never said). An export with `travel` is refused by name.
+ * `needs.caused` and no `after_told_in` has `after: false` (never said). An export's `travel` beyond what is modelled is refused by name (`refuseUnmodelled`).
  * @param {object} visits - the parsed export
  * @returns {{kind: string, told: Object<string, {window?: string|null, after?: string|null|false}>}|null} by visit id, a key
  *   only where the export has the field
@@ -264,18 +267,102 @@ export function toldBoonsOf(graph, box) {
     return { kind: box.kind, told };
 }
 
+const TRAVEL_KEYS = Object.freeze(['start', 'cost', 'regions', 'between']);
+const REGION_KEYS = Object.freeze(['id', 'label']);
+const PAIR_KEYS = Object.freeze(['a', 'b', 'cost']);
+
 /**
- * AN-EFFECTS-1: refuse by name an export that says what ActionNodes does not model (`TRAVEL_NOT_MODELLED`: finding
- * 204's `travel`, or a visit's `region`). Every reader of a case export the compiler takes calls it (`boxOf`,
- * `visitLinksOf`).
+ * AN-EFFECTS-1, narrowed by AN-REGIONS-1: refuse by name (`TRAVEL_NOT_MODELLED`) an export that says what ActionNodes
+ * does not model. Modelled (the game's docs/case-format.md § Regions, finding 204): `travel: {start, cost, regions:
+ * [{id, label}], between?: [{a, b, cost}]}` and a visit's `region` naming one of those regions. Refused: any other
+ * key in `travel`, a region or a pair (a region's `places`, should the export ever carry them); a visit `region`
+ * with no `travel`, or one `travel` does not list; a `travel` without its start, cost or regions. Every reader of a
+ * case export the compiler takes calls it (`boxOf`, `visitLinksOf`, `caseTravelOf`).
  */
 export function refuseUnmodelled(visits) {
     if (!isObject(visits)) return;
-    const regioned = (visits.visits ?? []).filter((v) => Object.hasOwn(v ?? {}, 'region')).map((v) => v.id);
-    if (visits.travel !== undefined || regioned.length) {
-        throw new MysteryCaseError(MYSTERY_CASE_REFUSALS.TRAVEL_NOT_MODELLED, `the case export '${visits.case ?? visits.story}' has `
-            + `${visits.travel !== undefined ? '`travel`' : `a \`region\` on ${regioned.join(', ')}`}: moving between regions takes time `
-            + 'in the case, and ActionNodes does not model it yet');
+    const where = `the case export '${visits.case ?? visits.story}'`;
+    const refuse = (what) => {
+        throw new MysteryCaseError(MYSTERY_CASE_REFUSALS.TRAVEL_NOT_MODELLED, `${where} has ${what}: ActionNodes does not model it`);
+    };
+    const t = visits.travel;
+    const regioned = (visits.visits ?? []).filter((v) => Object.hasOwn(v ?? {}, 'region'));
+    if (t === undefined) {
+        if (regioned.length) refuse(`a \`region\` on ${regioned.map((v) => v.id).join(', ')} and no \`travel\``);
+        return;
+    }
+    if (!isObject(t)) refuse('a `travel` that is not an object');
+    const extra = Object.keys(t).filter((k) => !TRAVEL_KEYS.includes(k));
+    if (extra.length) refuse(`\`travel.${extra.join('`, `travel.')}\``);
+    if (typeof t.start !== 'string' || typeof t.cost !== 'number' || !Array.isArray(t.regions)) refuse('a `travel` without its start, cost or regions');
+    for (const r of t.regions) {
+        const k = Object.keys(isObject(r) ? r : {}).filter((x) => !REGION_KEYS.includes(x));
+        if (!isObject(r) || k.length) refuse(`a region with \`${k.join('`, `') || 'no fields'}\``);
+    }
+    for (const b of t.between ?? []) {
+        const k = Object.keys(isObject(b) ? b : {}).filter((x) => !PAIR_KEYS.includes(x));
+        if (!isObject(b) || k.length) refuse(`a \`between\` pair with \`${k.join('`, `') || 'no fields'}\``);
+    }
+    const ids = new Set(t.regions.map((r) => String(r.id)));
+    if (!ids.has(String(t.start))) refuse(`a \`travel.start\` ('${t.start}') that \`travel.regions\` does not list`);
+    const badPair = (t.between ?? []).find((b) => !ids.has(String(b.a)) || !ids.has(String(b.b)));
+    if (badPair) refuse(`a \`between\` pair ('${badPair.a}', '${badPair.b}') that \`travel.regions\` does not list`);
+    const unlisted = regioned.filter((v) => !ids.has(String(v.region)));
+    if (unlisted.length) refuse(`a \`region\` that \`travel.regions\` does not list, on ${unlisted.map((v) => v.id).join(', ')}`);
+    const homeless = (visits.visits ?? []).filter((v) => !Object.hasOwn(v ?? {}, 'region'));
+    if (homeless.length) refuse(`a \`travel\` and no \`region\` on ${homeless.map((v) => v?.id).join(', ')}`);
+}
+
+/**
+ * AN-REGIONS-1 (⚖ Robert 2026-12-07, "General feature": the mystery export's `travel` maps onto the graph's regions):
+ * the export's regions in the graph's terms, or null for an export without `travel`:
+ * `{regions: {<id>: {name: <label>}}, travel: {start, cost, between?}, nodeRegions: {<visit id>: <region id>}}`.
+ * The node ids are the visit ids (a typed present). A visit with no `region` maps to none (the validator then asks
+ * for one on its node: the graph refuses it, `node-region-missing`).
+ * @param {object} visits - the parsed export
+ */
+export function caseTravelOf(visits) {
+    refuseUnmodelled(visits);
+    if (!isObject(visits) || visits.travel === undefined) return null;
+    const t = visits.travel;
+    const between = (t.between ?? []).map((b) => ({ a: String(b.a), b: String(b.b), cost: b.cost }));
+    return {
+        regions: Object.fromEntries(t.regions.map((r) => [String(r.id), { name: String(r.label ?? r.id) }])),
+        travel: { start: String(t.start), cost: t.cost, ...(between.length ? { between } : {}) },
+        nodeRegions: Object.fromEntries((visits.visits ?? []).filter((v) => v.region != null).map((v) => [String(v.id), String(v.region)])),
+    };
+}
+
+/**
+ * AN-REGIONS-1: hold a typed graph to its export's regions (`caseTravelOf`, given as `travel`). Null with a graph that
+ * declares no regions: nothing to hold. Refused by name (`TRAVEL_MISMATCH`), each naming the field: the graph has
+ * regions the export does not (or the reverse), another region set or name, another start, default cost or pair
+ * table (pairs compared unordered), or a node in another region than its visit.
+ * @param {object} graph
+ * @param {ReturnType<typeof caseTravelOf>} travel
+ */
+export function checkCaseTravel(graph, travel) {
+    const R = MYSTERY_CASE_REFUSALS;
+    const where = `graph '${graph.graph_id}' (case '${graph.mystery?.case}')`;
+    const has = graph.regions !== undefined || graph.travel !== undefined;
+    if (!travel && !has) return;
+    const bad = (field, mine, theirs) => {
+        throw new MysteryCaseError(R.TRAVEL_MISMATCH, `${where}: ${field} is ${JSON.stringify(mine)}; the export's is ${JSON.stringify(theirs)}`);
+    };
+    if (!travel) bad('`regions`', graph.regions, null);
+    if (!has) bad('`regions`', null, travel.regions);
+    const names = (rs) => Object.fromEntries(Object.entries(rs ?? {}).map(([k, v]) => [k, v?.name]).sort(([a], [b]) => a.localeCompare(b)));
+    if (JSON.stringify(names(graph.regions)) !== JSON.stringify(names(travel.regions))) bad('`regions`', names(graph.regions), names(travel.regions));
+    if (graph.travel?.start !== travel.travel.start) bad('`travel.start`', graph.travel?.start, travel.travel.start);
+    if (graph.travel?.cost !== travel.travel.cost) bad('`travel.cost`', graph.travel?.cost, travel.travel.cost);
+    const pairs = (bs) => (bs ?? []).map((b) => `${[b.a, b.b].sort().join('–')}:${b.cost}`).sort();
+    if (JSON.stringify(pairs(graph.travel?.between)) !== JSON.stringify(pairs(travel.travel.between))) {
+        bad('`travel.between`', pairs(graph.travel?.between), pairs(travel.travel.between));
+    }
+    for (const [visit, region] of Object.entries(travel.nodeRegions)) {
+        const node = graph.nodes?.[visit];
+        if (!node) throw new MysteryCaseError(R.VISIT_NODE_MISMATCH, `${where}: no node for visit '${visit}'`);
+        if (node.region !== region) bad(`node '${visit}' \`region\``, node.region, region);
     }
 }
 
@@ -298,7 +385,7 @@ export function hasEffects(visits) {
  *     a member of one of its sets, so the node would show from the first moment instead of when a causer is first made.
  *   - `shuts`: the visit's own, as is (`[]` when none).
  * Refused by name: an effect `effects` does not name (`EFFECT_UNKNOWN`), a needed effect no visit causes
- * (`EFFECT_NEVER_CAUSED`), an export with `travel` (`TRAVEL_NOT_MODELLED`).
+ * (`EFFECT_NEVER_CAUSED`), an export's `travel` beyond what is modelled (`TRAVEL_NOT_MODELLED`).
  * @param {object} visits - the parsed export
  * @param {string} start - the graph's start node id
  * @returns {Object<string, {after: string[][], shuts: string[]}>}

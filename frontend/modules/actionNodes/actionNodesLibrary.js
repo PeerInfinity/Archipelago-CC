@@ -27,7 +27,9 @@
  * ⛓ WHAT IT DOES NOT DECLARE YET:
  *   - `getPlaybackController`: not needed by the live bot (it plays through the Loops queue).
  *   - The click: AN-3b, a registered click action (after the click-actions series), not a `regionClick` hook.
- *   - `compositeMap.layoutGraph`: with the Region Map panel's click step (the panel is not on main).
+ *   - `compositeMap.layoutGraph`: with the Region Map panel's click step (the panel is not on main). (AN-REGIONS-1
+ *     declares `compositeMap.displayRegionOf` and `alwaysBoxed` for the Region Graph's boxes, and
+ *     `loopSupport.placeLine`.)
  *   - `rulesJsonBlocks`: the `action_nodes[p]` block is graph-dependent and written by the compiler, which is the
  *     only producer; no pipeline driver realises an ActionNodes region.
  * The panel named by `panelComponentType` is `actionNodesPanel.js`.
@@ -274,6 +276,18 @@ export const substrateRegistryEntry = Object.freeze({
             return rt.isLoaded() ? { name: rt.poolName(), unit: rt.poolUnit() } : null;
         },
         clockLine: (mana) => getActionNodesRuntime().clockLine(mana),
+        // AN-REGIONS-1: the Resources panel's "where you are" line (null in a world without regions).
+        placeLine: () => getActionNodesRuntime().placeLine(),
+    }),
+    // ⛓ AN-REGIONS-1 (⚖ Robert 2026-12-07: "nodes are sub-regions, grouped into regions"; "Nested boxes for AN"). A node
+    // of a world with regions folds under its region's NAME (the payload's `region_name`, written only for such a
+    // world), so the Region Graph's group box is labelled by it; any other node is its own group. Those groups draw as
+    // boxes in every Sub-regions view (`alwaysBoxed`; regionGraph/subRegionGroups.js `boxedGroupsOf`; ⚖ Robert
+    // 2026-12-07: "just the Action Nodes regions to be displayed as boxes"), other substrates' groups by the setting. A
+    // world without regions forms no group (each node folds to itself), so nothing is boxed.
+    compositeMap: Object.freeze({
+        displayRegionOf: (regionName, sidecar) => regionDisplayKeyOf(sidecar) ?? regionName,
+        alwaysBoxed: true,
     }),
     // ⛓ The live bot (design §7, AN-3a). `context`: {startRegion, maxMana, inventory, checkedLocations, regionXp}.
     // AN-MYST-2: after each plan, the mystery page glue (mysteryPageGlue.js, installed by index.js) asks the page to
@@ -299,6 +313,12 @@ export const substrateRegistryEntry = Object.freeze({
         resources: Object.freeze({ getTypes: () => getActionNodesRuntime().resourceIds() }),
     }),
 });
+
+/** The display key of an ActionNodes sidecar: its node's region name (AN-REGIONS-1), or null. */
+export function regionDisplayKeyOf(sidecar) {
+    const name = sidecar?.playable_payload?.region_name;
+    return typeof name === 'string' && name ? name : null;
+}
 
 if (!substrateRegistry.has(substrateRegistryEntry.id)) {
     substrateRegistry.register(substrateRegistryEntry);

@@ -31,7 +31,8 @@
  *   --skip-refusals= the skip probe (TEST_MEASURE_SKIP_REFUSALS): on a bot error, count the head as seen
  *                    and play on, K times. A lower bound on what lies past a stop; it fixes nothing.
  *   --capture-requests=<jsonl>  MEASUREMENT-ONLY (TEST_MEASURE_CAPTURE_REQUESTS): every solve request the wasm
- *                    engine's worker got, with the page's answer, one row per walk entry, in the input format of
+ *                    engine's worker got (with --runtime=js: the JS runtime page's live and ahead services', each row
+ *                    `ahead: true` for the latter), serialized when it was posted, with the page's answer, one row per walk entry, in the input format of
  *                    replay-seedling-solve-request.mjs ({id: entry, key: location, requests: [{i, request, passes, result}]}).
  *   --solver-env=NAME=V,NAME=V  MEASUREMENT-ONLY (TEST_MEASURE_SOLVER_ENV, remeasure-7): the page's
  *                    `?seedlingSolverEnv=` (`solverEnvChannel.js`; entries joined with `;`), so the solve worker

@@ -328,6 +328,15 @@ export function classifyError(e) {
         }
         // ⛓ a by-name refusal of a code that was a plain MODEL throw before it was coded (the Ghost-Sword-only swing,
         // `GHOST_SWING_NO_SWORD`, 2026-11-12) keeps its verdict: the model refusing the state, not the game.
+        // ⛓ hammer-phase MODEL-LIMIT REFUSAL (`MODEL_LIMIT_REFUSAL` ON): a `levelRun` `ModelLimit` the solver named is
+        // the model refusing the state too — the verdict it had as a plain throw, read off the cause's class name.
+        // `byName` is the serialized `{ name, code }` record `solverBot` writes when it wraps a by-name throw into a
+        // `SolverRefusal` (it crosses the worker boundary, where `instanceof` does not), so this compares the class's
+        // name FIELD, not the message text.
+        if (e.byName?.name === 'ModelLimit') {
+            return { verdict: 'model-refused', cause: { kind: 'model', basis: 'field', name: 'ModelLimit',
+                limit: e.obstacle?.limit ?? null } };
+        }
         if (MODEL_REFUSED_CODES.has(e.byName?.code)) {
             return { verdict: 'model-refused', cause: { kind: 'model', basis: 'field', name: e.byName.name ?? 'Error',
                 code: e.byName.code } };

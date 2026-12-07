@@ -193,7 +193,7 @@ import {
     loadServedIndex, loadServedLibrary, parseRegionLibrary,
 } from '../procgenPipeline/regionLibraryLoader.js';
 import {
-    createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord,
+    createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
 } from './mazeSetAdapter.js';
 import { readBundle } from '../presets/documentBundle.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
@@ -227,6 +227,17 @@ const $ = (id) => document.getElementById(id);
  * of pages and arms typed here would be the second place W3 §9.2's three field
  * names live, and `arm` is deliberately not the same word on the two pages.
  */
+/**
+ * ⛓ F1 lab-maze-interior-exits — the room adapter of a VIEW-ONLY room: the lab's own, with every op refused by the
+ * sentence (`reason: 'view-only'`). Reading, drawing and the cell space are the lab adapter's, unchanged.
+ */
+export function viewOnlyEditAdapter(adapter, sentence) {
+    return Object.freeze({
+        ...adapter,
+        apply: () => ({ ok: false, description: `⛔ ${sentence}`, reason: 'view-only' }),
+    });
+}
+
 const ROOM_EDITOR_DECLARATIONS = Object.freeze({
     [FLASH_SEEDLING_ENTRY.id]: FLASH_SEEDLING_ENTRY.roomEditor,
 });
@@ -2616,7 +2627,15 @@ export function main() {
         }
         discardSetRoom();
         setRoomIndex = index;
-        setRoomSess = createEditSession(labEditAdapter, world, {
+        /**
+         * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS OPENS VIEW-ONLY UNTIL F2** (⚖ design-13 STOP B).
+         * It opens and draws; every edit is refused BY NAME at the session (its adapter refuses each op), so a close
+         * mints nothing and the room comes back as it went in. The set adapter refuses a changing `replace-room` too
+         * (`mazeSetAdapter.viewOnlyRefusal`), so no other route edits it either.
+         */
+        const viewOnly = viewOnlyRefusal(entry, index);
+        const roomAdapter = viewOnly ? viewOnlyEditAdapter(labEditAdapter, viewOnly) : labEditAdapter;
+        setRoomSess = createEditSession(roomAdapter, world, {
             base: roomBaseTag(library, local, entry),
         });
         /**
@@ -2634,7 +2653,7 @@ export function main() {
         setRoomTool = mountEditorView({
             canvas: $('canvas'),
             session: setRoomSess,
-            adapter: labEditAdapter,
+            adapter: roomAdapter,
             // ⛔ THE GEOMETRY STAYS THIS PAGE'S, and it is the SAME `cellAt` the
             //   EDIT arm uses — it reads `canvasWorld()`, which is this room.
             cellAt,
@@ -2679,8 +2698,10 @@ export function main() {
         // ⛓ lab-maze-refused-rooms-fix (⚖ design-11 condition 1) — a room whose access the block-world search cannot
         //   count (a Dark Shield gate) opens and edits, and the lab SAYS it does not analyse its access.
         const countedNote = countedRequirementsNote(world);
-        say(`OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
-            + 'CLOSE to fold every edit into ONE `replace-room`' + (countedNote ? ` ${countedNote}` : ''));
+        say(viewOnly
+            ? `OPENED room ${index} ("${entry?.entry_id}") VIEW-ONLY — ${viewOnly}`
+            : `OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
+                + 'CLOSE to fold every edit into ONE `replace-room`' + (countedNote ? ` ${countedNote}` : ''));
         /**
          * ⛔ **THE PAGE RENDERS HERE, AND THE MOUNT'S OWN `render()` IS NOT THE
          * SAME ONE.** `editSetRowOpen` calls `openRoomAt` and then the MOUNT's

@@ -3349,13 +3349,16 @@ try {
     /**
      * ⛓⛓ **THE PRESS IS ASKED WHETHER IT WROTE, BEFORE THE READOUT IS WAITED
      * FOR.** ⛔ MUTANT: `mazeSetAdapter.closeRoomSession` re-spelled with
-     * `serializeMazeLevel` (§28.5). `replace-room` RE-CAPTURES whatever it is
-     * handed, so a lab-spelled payload comes back with `exit_sides: [null]` and
-     * `validateRegionLibrary` REFUSES the whole library —
-     * *"entries[1].exit_sides[0] must be one of N/E/S/W, got null"* (measured in
-     * node). The press then prints `⛔ NOT DOWNLOADED` and writes no blob, and
-     * without this row the only symptom is a 60-second STUCK wait for a readout
-     * that is never coming. A red that names itself beats a red that hangs.
+     * `serializeMazeLevel` (§28.5). The lab spelling carries no exit SIDE, so the
+     * re-capture would turn every edge exit into `side: null`. Before F1
+     * (lab-maze-interior-exits) `validateRegionLibrary` refused that library at
+     * the download (`exit_sides[0] … got null`); since F1 `side: null` is a real
+     * INTERIOR exit, so `replace-room` refuses the kind change itself, BY NAME —
+     * *"replace-room REFUSED — room 1 (…): its exit … was an edge exit (side N)
+     * and the edit returns it with no side; …"* (measured in node,
+     * `mazeSetAdapter.test.js`) — the CLOSE above lands no op, and the
+     * `ONE PAINT, ONE replace-room` check is the one that goes red. The settle
+     * here stays: a download that never answers is a red that names itself.
      */
     await settled(() => /^(DOWNLOADED|⛔)/.test(
         document.getElementById('editSetNote')?.textContent ?? ''), 'the DOWNLOAD to answer');

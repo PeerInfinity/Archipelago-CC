@@ -16,6 +16,8 @@
 // (keeping the spiral ③ step deterministic — the plan's rng-free-instantiate
 // discipline).
 
+import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+
 // Deterministic slot order: top-to-bottom, left-to-right.
 function byPosition(a, b) {
     return (a.position.y - b.position.y) || (a.position.x - b.position.x);
@@ -24,6 +26,19 @@ function byPosition(a, b) {
 function sideOf(exit) {
     return exit.side;
 }
+
+/**
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3, 2026-12-05 "Allow interior exits") — an exit whose `side` is `null` is an
+ * INTERIOR exit (a teleporter, door or seam; ⚖ design-11 condition 1: never "unknown, pick one"). It is not an edge side:
+ * `exit_sides` lists EDGE sides only, and the interior exits are COUNTED in `interior_exits`, written only when > 0, so
+ * every entry without one is byte-identical to before (no committed library or preset byte moves).
+ * ⛔ No side is inferred for it, here or anywhere (⚖ design-11 condition 2).
+ * ⛓ ONE definition: C0's realisation (`MAZE_FEATURE_REALISATIONS.interior_exit`'s `match`), read, never re-spelled.
+ */
+export const isInteriorExit = MAZE_FEATURE_REALISATIONS.interior_exit.fields[0].match;
+
+/** ⛓ F1 — how many interior exits a payload's (or a world's) exit list holds. */
+export const interiorExitCount = (exits) => [...(exits ?? [])].filter(isInteriorExit).length;
 
 /**
  * ⛓ DEDUP M13 — **THE SLOT NAME IS MINTED IN ONE PLACE.** `mazeSetLab`'s
@@ -69,13 +84,16 @@ export function captureTileGridLibraryEntry(region, meta = {}, deps) {
         x: s.x, y: s.y, id: slotName(i), locationName: null,
     }));
 
-    const exit_sides = [...new Set((sidecar.exits ?? []).map(sideOf))];
+    const exits = sidecar.exits ?? [];
+    const exit_sides = [...new Set(exits.filter((x) => !isInteriorExit(x)).map(sideOf))];
+    const interior_exits = interiorExitCount(exits);
     return {
         entry_id: meta.entry_id ?? region.region_id,
         ...(meta.name ? { name: meta.name } : {}),
         substrate,
         region_size: { width: world.width, height: world.height },
         exit_sides,
+        ...(interior_exits > 0 ? { interior_exits } : {}),
         payload: sidecar,
         carried_rules: null,
         location_slots: slots.length,
@@ -508,10 +526,16 @@ export function validateTileGridLibraryEntry(entry, deps) {
     if (rs.width !== world.width || rs.height !== world.height) {
         errors.push(`region_size ${rs.width}x${rs.height} contradicts payload ${world.width}x${world.height}`);
     }
-    const actual = [...new Set([...world.exits.values()].map((e) => e.side))].sort();
+    const worldExits = [...world.exits.values()];
+    const actual = [...new Set(worldExits.filter((e) => !isInteriorExit(e)).map((e) => e.side))].sort();
     const declared = [...(entry.exit_sides ?? [])].sort();
     if (JSON.stringify(actual) !== JSON.stringify(declared)) {
         errors.push(`exit_sides [${declared.join(',')}] contradict payload exit sides [${actual.join(',')}]`);
+    }
+    const interior = interiorExitCount(worldExits);
+    if ((entry.interior_exits ?? 0) !== interior) {
+        errors.push(`interior_exits ${entry.interior_exits ?? 0} contradicts the payload's ${interior} interior `
+            + '(side-null) exit(s)');
     }
     if (entry.location_slots !== world.items.size) {
         errors.push(`location_slots ${entry.location_slots} contradicts payload slot count ${world.items.size}`);

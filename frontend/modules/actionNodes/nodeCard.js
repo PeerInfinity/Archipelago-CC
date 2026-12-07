@@ -12,6 +12,7 @@
  *                               AN-TIME-3: a role=button tag opening what led to it (`.an-card__loop-record`, height capped)
  * available 12:00–13:00       ← AN-TIME-2, a windowed world only: the node's window ("any time" without one)
  * 5 mana                      ← the live price (region-XP discounted), in the world's pool name ("1 h")
+ * +2 h to get to the boatyard ← AN-REGIONS-1: the way there from where the loop stands (only when it costs something)
  * click: waits 1 h (opens 12:00), then 1 h   ← AN-TIME-2: what a click queues when the node is early
  * needs  –                    ← minimums; the unmet line is marked when the node is blocked
  * gives  Gold +3
@@ -40,6 +41,7 @@ import { NODE_STATES } from './nodeStates.js';
 import { formatClock, poolAmountOf, poolNameOf, unitAmountOf } from './actionModel.js';
 import { prefixLines } from './loopRecord.js';
 import { NOT_NOW, SHOWN } from './knownHours.js';
+import { travelCardText, travelClickText } from './regionWords.js';
 
 /** The "completed before" marker's text (AN-TIME-2, ⚖ Robert's Q6: a tag naming the loop, not a grey card). */
 export const completedBeforeText = (loop) => `completed before · loop ${loop}`;
@@ -169,10 +171,15 @@ export function nodeCardModel({ payload, state, visibility = 'shown', checked = 
     const unmetCode = state.unmet?.code ?? null;
     const windowed = !!model?.windowed && !isStart && !hidden?.window;
     const wait = state.wait ?? 0;
+    // AN-REGIONS-1: the way there (a world with regions; 0 in the region the loop stands in).
+    const travel = isStart ? 0 : (state.travel ?? 0);
+    const regionName = payload.region_name ?? '';
     const time = {};
     if (windowed) time.window = windowText(model, payload.window);
+    if (travel > 0 && model) time.travel = travelCardText(unitAmountOf(model, travel), regionName);
     if (windowed && wait > 0 && state.state === NODE_STATES.READY) {
-        time.click = `click: waits ${unitAmountOf(model, wait)} (opens ${formatClock(model, payload.window.from)}), then ${poolAmountOf(model, state.price)}`;
+        const way = travel > 0 ? `${travelClickText(unitAmountOf(model, travel), regionName)}, ` : '';
+        time.click = `click: ${way}waits ${unitAmountOf(model, wait)} (opens ${formatClock(model, payload.window.from)}), then ${poolAmountOf(model, state.price)}`;
     }
     if (completedBefore !== null && completedBefore !== undefined && !isStart) {
         time.completedBefore = completedBeforeText(completedBefore);
@@ -281,6 +288,7 @@ export function updateNodeCard(el, card, { onPerformAll = null, onToggleRecord =
     };
     if (card.window) el.appendChild(mark('window', line(doc, 'an-card__window', card.window)));
     if (card.mana) el.appendChild(mark('mana', line(doc, 'an-card__mana', card.mana)));
+    if (card.travel) el.appendChild(line(doc, 'an-card__travel', card.travel));
     el.appendChild(mark('needs', line(doc, 'an-card__needs', `needs  ${card.needs}`)));
     el.appendChild(mark('gives', line(doc, 'an-card__gives', `gives  ${card.gives}`)));
     if (card.click) el.appendChild(line(doc, 'an-card__click', card.click));
