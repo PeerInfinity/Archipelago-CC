@@ -39,7 +39,8 @@ const byName = Object.fromEntries(WITNESSES.map((w) => [w.name, w]));
 const GAPS = new Set(['swing-wand-1', 'swing-wand-2', 'swing-wand-3', 'swing-wand-4', 'swing-wand-5', 'swing-wand-held',
     'swing-fire-2', 'c1-wand-87', 'c1-wand-88', 'c1-wand-89',
     'drill-l88-e', 'drill-l88-se', 'drill-l88-nw', 'drill-l91-e', 'drill-l91-w']);
-/** The base's OFF tail (wave 68's tip): the last ten keys before this slice's, all OFF by default. */
+/** The base's tail (wave 68's tip): the last keys before this slice's, OFF by default when it was cut. A key since flipped ON is in
+ * the default arm already, so the composition turns ON only the ones still OFF (`offTail()`). */
 const OFF_TAIL = ['plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter',
     'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies',
     'wandShotEnemyBodies'];
@@ -53,8 +54,8 @@ describe('fidelity WANDSWINGDRILL — the keys', () => {
     it('both ship OFF, appended last in this order, each with a worker env name', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[ITEM]).toBe(false);
         expect(CONTACT_FIDELITY_DEFAULTS[DRILL]).toBe(false);
-        // ⛓ wave 69 (DEADFRAME2) landed its three keys first.
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual(['freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', ITEM, DRILL]);
+        // ⛓ wave 69 (DEADFRAME2) landed its three keys first, then wave 74 (WANDCHASERHIT) its one.
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual(['freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', ITEM, DRILL]);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_ITEM_PRESS_HELD_BY_SLASH');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_DRILL_SIGHT_LINE_GAME');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
@@ -236,8 +237,9 @@ describe('fidelity WANDSWINGDRILL — composition', () => {
     }, 240000);
 
     it('every witness is the game with both keys ON beside the base\'s OFF tail', async () => {
-        const tail = Object.fromEntries(OFF_TAIL.map((k) => [k, true]));
-        for (const k of OFF_TAIL) expect(CONTACT_FIDELITY_DEFAULTS[k], k).toBe(false);
+        const still = OFF_TAIL.filter((k) => CONTACT_FIDELITY_DEFAULTS[k] === false);
+        expect(still.length).toBeGreaterThan(0);
+        const tail = Object.fromEntries(still.map((k) => [k, true]));
         for (const w of WITNESSES) {
             const on = await replay(w, { ...tail, [ITEM]: true, [DRILL]: true });
             expect(on.error, w.name).toBe(null);
