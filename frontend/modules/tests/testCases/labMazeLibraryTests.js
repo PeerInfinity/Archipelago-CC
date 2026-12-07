@@ -25,7 +25,7 @@ import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labL
 
 const ROW_ID = 'maze-lab-sets-two-versions';
 const WAIT = 20000;
-const PACK_ID = 'demo-maze-pack-3dd25239';
+const PACK_ID = 'demo-maze-pack-a5a4a62d';
 /** The demo pack closed into a ring (each room's east exit to the next room's west), so a REPORT compiles rules. */
 const RING = [[0, 'exit_1', 1, 'exit_3'], [1, 'exit_1', 2, 'exit_3'], [2, 'exit_1', 3, 'exit_3'], [3, 'exit_0', 0, 'exit_2']];
 /** v2's edit: room 0's wall at (1, 0) becomes floor (still one floor component; the derived regions do not move). */
@@ -39,11 +39,11 @@ const ROOM0_SIZE = Object.freeze({ width: 11, height: 11 });
  */
 const appUrl = (rel) => new URL(rel, document.baseURI).href;
 const rowModules = async () => {
-  const [{ emptyMazeOverlay }, { memberReadsOf }] = await Promise.all([
+  const [{ emptyMazeOverlay }, { memberReadsOf, loadBlockOf }] = await Promise.all([
     import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeAtlasDerivation.js')),
     import(/* @vite-ignore */ appUrl('./modules/procgenCore/labSetList.js')),
   ]);
-  return { emptyMazeOverlay, memberReadsOf };
+  return { emptyMazeOverlay, memberReadsOf, loadBlockOf };
 };
 const rawRules = () => getLastRawJsonData()?.rawJsonData ?? null;
 const tilesOf = (rules) => rules?.preset_sidecars?.['1']?.[ROOM0_REGION]?.playable_payload?.tiles ?? null;
@@ -798,6 +798,142 @@ registerTest({
     + 'REPORT names the room, the kind, the mode and the verdict in its compile row, rules.json is disabled, and the save '
     + 'is a won\'t-play draft whose note is the same sentence. The frame is put back, the world reloaded, the database deleted.',
   testFunction: testMazeLabSetGatedRoomDerived,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * maze-lab-set-exit-pocket-opens — A POCKETED LIBRARY OPENS IN THE LAB, WON'T PLAY, AND CARVED SAVES A VERSION
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * tile-d3-exit-pocket (⚖ Robert 2026-12-07 "Repair pack + validator", "Won't-play draft"; ⚖ design-13 ruling (C)). The
+ * hosted maze lab, on the row's OWN library database (asserted absent). A saved copy of the demo pack from BEFORE its
+ * repair (demo-maze-pack-3dd25239, rebuilt here: every carve walled back, its identity re-stamped back to the old id)
+ * is PASTED: the lab LOADS it (not "NOT LOADED") and its note names the 4 exit pockets and says it won't play; ringed,
+ * REPORT's save is a won't-play DRAFT whose note names the pocket, and the Lab sets list refuses to PLAY it
+ * (`loadBlockOf`, the same sentence). The repaired pack, pasted and ringed: REPORT saves a
+ * VERSION. The frame is put back, the world reloaded, the database deleted.
+ */
+const POCKET_ROW_ID = 'maze-lab-set-exit-pocket-opens';
+const POCKET_CARVES = { mz_cross: [[1, 5], [1, 6], [1, 7]], mz_hub: [[2, 9]], mz_spur: [[1, 2], [1, 3]] };
+const POCKET_OLD_LSP = { mz_cross: 21, mz_hub: 23, mz_spur: 33 };
+
+async function testMazeLabSetExitPocketOpens(tc) {
+  const dbName = dbNameOf(POCKET_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const L = () => win()?.__labLibrary ?? null;
+  const S = () => win()?.__mazeLab?.set ?? null;
+  try {
+    const { emptyMazeOverlay, loadBlockOf } = await rowModules();
+    const { stampLibraryIdentity } = await import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js'));
+    const repaired = await (await fetch(appUrl('./region-libraries/demo-maze-pack.json'))).json();
+    const old = JSON.parse(JSON.stringify(repaired));
+    for (const [room, cells] of Object.entries(POCKET_CARVES)) {
+      const e = old.entries.find((x) => x.entry_id === room);
+      for (const [x, y] of cells) e.payload.tiles[y * e.payload.width + x] = 1;
+      e.payload.longestShortestPath = POCKET_OLD_LSP[room];
+    }
+    stampLibraryIdentity(old);
+    tc.assertEqual('precondition: the rebuilt pre-repair pack IS demo-maze-pack-3dd25239', 'demo-maze-pack-3dd25239', old.library_id);
+
+    clearCaches();
+    await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
+    lab.iframe.src = `${bootSrc}&source=set&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labSetText') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database, its SET arm ready', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
+    /** Paste `library`, read the LOAD note, ring it, press REPORT; resolve to `{note, saved}` once the save landed. */
+    const pasteRingReport = async (library, label) => {
+      const savedBefore = (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
+      doc().getElementById('labSetText').value = json(library);
+      doc().getElementById('labSetLoad').click();
+      const held = await tc.pollForCondition(() => S()?.library_id === library.library_id && S()?.mounted === true,
+        `the SET arm holds the ${label} library`, 30000, 100);
+      const note = doc()?.getElementById('labSetLoadNote')?.textContent ?? '';
+      tc.log(`${label} LOAD note: ${note}`);
+      tc.reportCondition(`the SET arm holds the ${label} library (not refused)`, !!held);
+      if (!held) return null;
+      const overlay = { ...emptyMazeOverlay(), links: RING.map(([a, ea, b, eb]) => ({ from: [a, ea], to: [b, eb], one_way: false })) };
+      doc().getElementById('labSetText').value = json(overlay);
+      doc().getElementById('labSetLoad').click();
+      const ringed = await tc.pollForCondition(() => S()?.links === RING.length && S()?.mounted === true,
+        `the ${label} ring is drawn (four links)`, 30000, 100);
+      tc.reportCondition(`the ${label} ring is drawn (four links)`, !!ringed);
+      if (!ringed) return null;
+      doc().getElementById('editSetReport').click();
+      const saved = await tc.pollForValue(() => {
+        const r = L();
+        const list = (r?.saves ?? []).filter((x) => x.status === 'saved');
+        return r?.inFlight === 0 && list.length > savedBefore ? list[list.length - 1] : null;
+      }, `the ${label} REPORT's save landed`, WAIT, 100);
+      return { note, saved };
+    };
+
+    // ── 1. the pre-repair pack OPENS, its note names the 4 pockets, and its save is a won't-play DRAFT ──
+    const one = await pasteRingReport(old, 'pre-repair');
+    if (!one) return tc.getOverallResult();
+    tc.reportCondition('the LOAD note is not "NOT LOADED"/"REFUSED"', !/NOT LOADED|REFUSED/.test(one.note));
+    tc.reportCondition('the LOAD note says it won\'t play and names 4 exit pockets',
+      one.note.includes('⚠ WON\'T PLAY until carved — 4 exit pocket(s): '));
+    tc.reportCondition('the LOAD note names mz_cross\'s slot pocket (target and exit)',
+      one.note.includes('exit pocket: location slot "slot_0" at (0,5) is reachable from the entrance only across exit "exit_3"'));
+    tc.assertEqual('the pre-repair REPORT saved a DRAFT, not a version', true, one.saved?.draft ?? null);
+    const draftEntry = one.saved ? await withLibrary(dbName, async (lib) => {
+      const got = await lib.getEntry(one.saved.entry_id);
+      return got?.entry ?? got ?? null;
+    }) : null;
+    const why = draftEntry?.wont_play?.why ?? null;
+    tc.log(`draft note: ${why}`);
+    // ⛓ PLAY is refused: the Lab sets list's own load gate (`labSetList.loadBlockOf`) blocks it by the same sentence
+    const block = draftEntry ? loadBlockOf(draftEntry) : null;
+    tc.log(`Lab sets load block: ${JSON.stringify(block)?.slice(0, 200)}`);
+    tc.reportCondition('PLAY is refused: the Lab sets list blocks the draft as won\'t-play, naming the pocket',
+      block?.code === 'wont-play' && !!why && block.why === `won't play: ${why}`);
+    tc.reportCondition('the draft\'s won\'t-play note names the room, the target and the exit',
+      !!why && why.startsWith('the room "Crossroads" has 2 exit pocket(s): exit pocket: exit "exit_0" at (2,0)'));
+
+    // ── 2. the repaired pack: no pocket in the note, and REPORT saves a VERSION ──
+    const two = await pasteRingReport(repaired, 'repaired');
+    if (!two) return tc.getOverallResult();
+    tc.reportCondition('the repaired LOAD note names no exit pocket', !two.note.includes('exit pocket'));
+    tc.assertEqual('the repaired REPORT saved a VERSION, not a draft', false, two.saved?.draft ?? null);
+  } catch (e) {
+    tc.reportCondition(`the exit-pocket row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: POCKET_ROW_ID,
+  name: 'Maze lab: a pocketed library (the pre-repair demo pack) opens, names its exit pockets, saves a won\'t-play draft; repaired, a version',
+  description: 'tile-d3-exit-pocket (⚖ design-13 ruling (C)): the hosted maze lab, on the row\'s own database (asserted absent). '
+    + 'The demo pack as it was before its repair (demo-maze-pack-3dd25239, rebuilt and re-stamped) is pasted: the lab LOADS it, '
+    + 'its note names the 4 exit pockets and says it won\'t play; ringed, REPORT saves a won\'t-play draft naming room, target '
+    + 'and exit. The repaired pack, pasted and ringed: no pocket in the note, and REPORT saves a version. The frame is put back, '
+    + 'the world reloaded, the database deleted.',
+  testFunction: testMazeLabSetExitPocketOpens,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

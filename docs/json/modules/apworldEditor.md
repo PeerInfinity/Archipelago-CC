@@ -1171,7 +1171,7 @@ removed, and a zone payload's `ap_locations` loses the entry (the objective
 stays as geometry). The document has no location for them, and the op never
 adds one. Then comes the same re-link / serialise / stranded tail as Generate.
 The description reads *"region R: payload rebuilt as `maze` from library entry
-`Crossroads` (`demo-maze-pack-3dd25239`) (2 exits, 2 locations carried; 1
+`Crossroads` (`demo-maze-pack-a5a4a62d`) (2 exits, 2 locations carried; 1
 captured slot the document has no location for, dropped; 2 exits re-linked) —
 access rules and location names unchanged"*. It also names openings relabelled
 onto a wall they were not captured on.
