@@ -1,0 +1,5 @@
+MODEL {"line":"b192.dash.naked","scn":"b192-e","hold":"naked","ticks":55,"verdict":"MODEL-NO (hit)","firstHit":{"t":54,"src":"chaser:bob@192,480","at":[182.2,482]},"end":{"level":40,"x":182.2,"y":482}}
+MODEL {"line":"b192.topbot.naked","scn":"b192-e","hold":"naked","ticks":119,"verdict":"MODEL-NO (hit)","firstHit":{"t":118,"src":"chaser:bob@192,480","at":[168.7,492.7]},"end":{"level":40,"x":168.7,"y":492.7}}
+MODEL {"line":"b192.bottop.naked","scn":"b192-e","hold":"naked","ticks":124,"verdict":"MODEL-NO (hit)","firstHit":{"t":123,"src":"chaser:bob@192,480","at":[167.3,482.7]},"end":{"level":40,"x":167.3,"y":482.7}}
+MODEL {"line":"b192.wait.naked","scn":"b192-e","hold":"naked","ticks":175,"verdict":"MODEL-NO (hit)","firstHit":{"t":174,"src":"chaser:bob@192,480","at":[156,482.5]},"end":{"level":40,"x":156,"y":482.5}}
+MODEL {"line":"b192.dash.shf","scn":"b192-e","hold":"shf","ticks":174,"verdict":"MODEL-NO (not at dst)","firstHit":null,"end":{"level":43,"x":72,"y":358.5}}

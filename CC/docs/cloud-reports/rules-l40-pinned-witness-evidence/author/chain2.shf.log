@@ -1,0 +1,73 @@
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p6.g31.t160","scn":"door-l43","hold":"shf","ticks":745,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p6.g32.t160","scn":"door-l43","hold":"shf","ticks":746,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p14.g31.t160","scn":"door-l43","hold":"shf","ticks":732,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p14.g32.t160","scn":"door-l43","hold":"shf","ticks":729,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p20.g31.t160","scn":"door-l43","hold":"shf","ticks":718,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p20.g32.t160","scn":"door-l43","hold":"shf","ticks":725,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p6.g31.t160","scn":"door-l43","hold":"shf","ticks":745,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p6.g32.t160","scn":"door-l43","hold":"shf","ticks":746,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p14.g31.t160","scn":"door-l43","hold":"shf","ticks":732,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p14.g32.t160","scn":"door-l43","hold":"shf","ticks":729,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p20.g31.t160","scn":"door-l43","hold":"shf","ticks":718,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p20.g32.t160","scn":"door-l43","hold":"shf","ticks":725,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p6.g31.t160","scn":"door-l43","hold":"shf","ticks":743,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p6.g32.t160","scn":"door-l43","hold":"shf","ticks":739,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p14.g31.t160","scn":"door-l43","hold":"shf","ticks":723,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p14.g32.t160","scn":"door-l43","hold":"shf","ticks":725,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p20.g31.t160","scn":"door-l43","hold":"shf","ticks":490,"phases":[[1,432]],"verdict":"MODEL-NO (hit)","firstHit":{"t":489,"src":"punch:puncher@128,624","at":[158.5,626.6]},"end":{"level":40,"x":158.5,"y":626.6}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p20.g32.t160","scn":"door-l43","hold":"shf","ticks":490,"phases":[[1,432]],"verdict":"MODEL-NO (hit)","firstHit":{"t":489,"src":"punch:puncher@128,624","at":[158.5,626.6]},"end":{"level":40,"x":158.5,"y":626.6}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p6.g31.t160","scn":"door-l43","hold":"shf","ticks":745,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p6.g32.t160","scn":"door-l43","hold":"shf","ticks":745,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p14.g31.t160","scn":"door-l43","hold":"shf","ticks":726,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p14.g32.t160","scn":"door-l43","hold":"shf","ticks":726,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p20.g31.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,432]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":229.8,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p20.g32.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,432]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":229.8,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p6.g31.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":218.3,"y":685}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p6.g32.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":218.3,"y":685}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p14.g31.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.9,"y":685}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p14.g32.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.9,"y":685}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p20.g31.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,433]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p20.g32.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,433]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p6.g31.t160","scn":"door-l43","hold":"shf","ticks":744,"phases":[[1,435]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p6.g32.t160","scn":"door-l43","hold":"shf","ticks":741,"phases":[[1,435]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p14.g31.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,435]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":224.6,"y":684.5}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p14.g32.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,435]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":224.6,"y":684.5}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p20.g31.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,433]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p20.g32.t160","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,433]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p6.g31.t110","scn":"door-l43","hold":"shf","ticks":745,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p6.g32.t110","scn":"door-l43","hold":"shf","ticks":746,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p14.g31.t110","scn":"door-l43","hold":"shf","ticks":732,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p14.g32.t110","scn":"door-l43","hold":"shf","ticks":729,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p20.g31.t110","scn":"door-l43","hold":"shf","ticks":718,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s0.3.p20.g32.t110","scn":"door-l43","hold":"shf","ticks":725,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p6.g31.t110","scn":"door-l43","hold":"shf","ticks":745,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p6.g32.t110","scn":"door-l43","hold":"shf","ticks":746,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p14.g31.t110","scn":"door-l43","hold":"shf","ticks":732,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p14.g32.t110","scn":"door-l43","hold":"shf","ticks":729,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p20.g31.t110","scn":"door-l43","hold":"shf","ticks":718,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H10.s3.p20.g32.t110","scn":"door-l43","hold":"shf","ticks":725,"phases":[[1,433]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p6.g31.t110","scn":"door-l43","hold":"shf","ticks":743,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p6.g32.t110","scn":"door-l43","hold":"shf","ticks":739,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p14.g31.t110","scn":"door-l43","hold":"shf","ticks":723,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p14.g32.t110","scn":"door-l43","hold":"shf","ticks":725,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p20.g31.t110","scn":"door-l43","hold":"shf","ticks":490,"phases":[[1,432]],"verdict":"MODEL-NO (hit)","firstHit":{"t":489,"src":"punch:puncher@128,624","at":[158.5,626.6]},"end":{"level":40,"x":158.5,"y":626.6}}
+CHAIN {"line":"door-l43.shf.c2.H14.s0.3.p20.g32.t110","scn":"door-l43","hold":"shf","ticks":490,"phases":[[1,432]],"verdict":"MODEL-NO (hit)","firstHit":{"t":489,"src":"punch:puncher@128,624","at":[158.5,626.6]},"end":{"level":40,"x":158.5,"y":626.6}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p6.g31.t110","scn":"door-l43","hold":"shf","ticks":745,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p6.g32.t110","scn":"door-l43","hold":"shf","ticks":745,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p14.g31.t110","scn":"door-l43","hold":"shf","ticks":726,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p14.g32.t110","scn":"door-l43","hold":"shf","ticks":726,"phases":[[1,432]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p20.g31.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,432]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":229.8,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H14.s3.p20.g32.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,432]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":229.8,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p6.g31.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":218.3,"y":685}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p6.g32.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":218.3,"y":685}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p14.g31.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.9,"y":685}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p14.g32.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.9,"y":685}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p20.g31.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,433]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H18.s0.3.p20.g32.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,433]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p6.g31.t110","scn":"door-l43","hold":"shf","ticks":744,"phases":[[1,435]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p6.g32.t110","scn":"door-l43","hold":"shf","ticks":741,"phases":[[1,435]],"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p14.g31.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,435]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":224.6,"y":684.5}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p14.g32.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,435]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":224.6,"y":684.5}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p20.g31.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,433]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230,"y":684.9}}
+CHAIN {"line":"door-l43.shf.c2.H18.s3.p20.g32.t110","scn":"door-l43","hold":"shf","ticks":2503,"phases":[[1,433]],"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230,"y":684.9}}
+TALLY {"MODEL-CLEAN":44,"MODEL-NO (hit)":4,"hit by punch:puncher@128,624":4,"MODEL-NO (not at goal)":24}

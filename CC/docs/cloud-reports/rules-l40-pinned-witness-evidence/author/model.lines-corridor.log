@@ -1,0 +1,7 @@
+MODEL {"line":"c752-s.sideR.naked","scn":"cq-s","hold":"naked","ticks":213,"verdict":"MODEL-NO (hit)","firstHit":{"t":212,"src":"chaser:bob@736,752","at":[738.3,706]},"end":{"level":40,"x":738.3,"y":706}}
+MODEL {"line":"c752-s.sideL.naked","scn":"cq-s","hold":"naked","ticks":205,"verdict":"MODEL-NO (hit)","firstHit":{"t":204,"src":"chaser:bob@736,752","at":[749.8,708]},"end":{"level":40,"x":749.8,"y":708}}
+MODEL {"line":"c752-s.dash.naked","scn":"cq-s","hold":"naked","ticks":43,"verdict":"MODEL-NO (hit)","firstHit":{"t":42,"src":"chaser:bob@736,752","at":[744,743]},"end":{"level":40,"x":744,"y":743}}
+MODEL {"line":"c752-s.bay.naked","scn":"cq-s","hold":"naked","ticks":605,"verdict":"MODEL-NO (hit)","firstHit":{"t":604,"src":"spinner:spinner@816,848","at":[740.1,673.2]},"end":{"level":40,"x":740.1,"y":673.2}}
+MODEL {"line":"c752-s.bay2.naked","scn":"cq-s","hold":"naked","ticks":605,"verdict":"MODEL-NO (hit)","firstHit":{"t":604,"src":"spinner:spinner@816,848","at":[740.1,673.2]},"end":{"level":40,"x":740.1,"y":673.2}}
+MODEL {"line":"c752-s.dash.shf","scn":"cq-s","hold":"shf","ticks":77,"verdict":"MODEL-NO (hit)","firstHit":{"t":76,"src":"chaser:bob@736,752","at":[744,783.8]},"end":{"level":40,"x":744,"y":783.8}}
+MODEL {"line":"c752-s.sideL.shf","scn":"cq-s","hold":"shf","ticks":205,"verdict":"MODEL-NO (hit)","firstHit":{"t":204,"src":"chaser:bob@736,752","at":[749.8,708]},"end":{"level":40,"x":749.8,"y":708}}

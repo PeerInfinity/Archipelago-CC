@@ -1,0 +1,7 @@
+SOLVE {"scn":"tot-e","hold":"sword","ok":true,"ticks":74,"equips":[],"modelHits":0,"end":{"level":40,"x":168.0834483807568,"y":648.3196926224177},"ms":1022}
+SOLVE {"scn":"tot-n","hold":"sword","ok":true,"ticks":77,"equips":[],"modelHits":0,"end":{"level":40,"x":168.0506398979056,"y":647.397189953372},"ms":1072}
+SOLVE {"scn":"chest-k","hold":"sword","ok":true,"ticks":1691,"equips":[],"modelHits":0,"end":{"level":40,"x":888.6235814542957,"y":833.7311848943059},"ms":9742}
+SOLVE {"scn":"tot-door","hold":"sword","ok":true,"ticks":494,"equips":[],"modelHits":0,"end":{"level":40,"x":167.79881273950977,"y":648.5809924981394},"ms":221}
+SOLVE {"scn":"chest-door","hold":"sword","ok":true,"ticks":1028,"equips":[],"modelHits":0,"end":{"level":40,"x":887.4720895783985,"y":833.8841384870999},"ms":33800}
+SOLVE {"scn":"g-l39","hold":"sword","ok":true,"ticks":1038,"equips":[],"modelHits":0,"end":{"level":39,"x":152,"y":24},"ms":400284}
+SOLVE {"scn":"i-l39","hold":"sword","ok":true,"ticks":590,"equips":[],"modelHits":0,"end":{"level":39,"x":152,"y":24},"ms":123639}

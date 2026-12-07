@@ -1,0 +1,4 @@
+# box lock: TAKEN by rules-l40-pinned-witness (browser, pid 3292) — head 33726e488, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW {"tape":"tot-rt.naked.av.H4.R6.w5","rep":1,"page":"seedling_bot_ap_p4h","atGoal":true,"finished":true,"obs":894,"tick_count":893,"end":{"level":39,"x":152,"y":24},"hits":0,"maxHits":0,"cleared":[{"tag":25,"level":40}],"contactTicks":0,"firstContact":null,"slots":null,"gate":"(11,42) W, then out E (free)","verdict":"GAME YES"}
+ROW {"tape":"tot-rt.naked.av.H4.R6.w5","rep":2,"page":"seedling_bot_ap_p4h","atGoal":true,"finished":true,"obs":894,"tick_count":893,"end":{"level":39,"x":152,"y":24},"hits":0,"maxHits":0,"cleared":[{"tag":25,"level":40}],"contactTicks":0,"firstContact":null,"slots":null,"gate":"(11,42) W, then out E (free)","verdict":"GAME YES"}

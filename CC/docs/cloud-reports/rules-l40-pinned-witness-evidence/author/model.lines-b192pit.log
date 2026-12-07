@@ -1,0 +1,5 @@
+MODEL {"line":"b192pit.dash.shf","scn":"i-l43","hold":"shf","ticks":111,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293.6}}
+MODEL {"line":"b192pit.dash2.shf","scn":"i-l43","hold":"shf","ticks":111,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293.6}}
+MODEL {"line":"b192pit.wait.shf","scn":"i-l43","hold":"shf","ticks":255,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293.6}}
+MODEL {"line":"b192pit.dash.naked","scn":"i-l43","hold":"naked","ticks":55,"verdict":"MODEL-NO (hit)","firstHit":{"t":54,"src":"chaser:bob@192,480","at":[182.2,482]},"end":{"level":40,"x":182.2,"y":482}}
+MODEL {"line":"b192pit.sword","scn":"i-l43","hold":"sword","ticks":111,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":43,"x":72,"y":293.6}}

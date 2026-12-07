@@ -1,0 +1,97 @@
+AVOID {"line":"tot-e.shf.av.H4.R6.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":83,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":40,"x":167.9,"y":651.3}}
+AVOID {"line":"tot-e.shf.av.H4.R6.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":117,"verdict":"MODEL-NO (hit)","firstHit":{"t":116,"src":"chaser:puncher@128,624","at":[181.4,645.2]},"end":{"level":40,"x":181.4,"y":645.2}}
+AVOID {"line":"tot-e.shf.av.H4.R6.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":83,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":40,"x":167.9,"y":651.3}}
+AVOID {"line":"tot-e.shf.av.H4.R6.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":117,"verdict":"MODEL-NO (hit)","firstHit":{"t":116,"src":"chaser:puncher@128,624","at":[181.5,645.9]},"end":{"level":40,"x":181.5,"y":645.9}}
+AVOID {"line":"tot-e.shf.av.H4.R6.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":83,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":40,"x":167.9,"y":651.3}}
+AVOID {"line":"tot-e.shf.av.H4.R6.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":119,"verdict":"MODEL-NO (hit)","firstHit":{"t":118,"src":"chaser:puncher@128,624","at":[180.3,654.3]},"end":{"level":40,"x":180.3,"y":654.3}}
+AVOID {"line":"tot-e.shf.av.H4.R6.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":83,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":40,"x":167.9,"y":651.3}}
+AVOID {"line":"tot-e.shf.av.H4.R6.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":118,"verdict":"MODEL-NO (hit)","firstHit":{"t":117,"src":"chaser:puncher@128,624","at":[181.7,651.7]},"end":{"level":40,"x":181.7,"y":651.7}}
+AVOID {"line":"tot-e.shf.av.H4.R10.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":83,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":174.1,"y":652.3}}
+AVOID {"line":"tot-e.shf.av.H4.R10.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":117,"verdict":"MODEL-NO (hit)","firstHit":{"t":116,"src":"chaser:puncher@128,624","at":[182.3,648.5]},"end":{"level":40,"x":182.3,"y":648.5}}
+AVOID {"line":"tot-e.shf.av.H4.R10.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":83,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":174.1,"y":652.3}}
+AVOID {"line":"tot-e.shf.av.H4.R10.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":118,"verdict":"MODEL-NO (hit)","firstHit":{"t":117,"src":"chaser:puncher@128,624","at":[181.1,654.5]},"end":{"level":40,"x":181.1,"y":654.5}}
+AVOID {"line":"tot-e.shf.av.H4.R10.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":189.6,"y":646.1}}
+AVOID {"line":"tot-e.shf.av.H4.R10.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.9,"y":679}}
+AVOID {"line":"tot-e.shf.av.H4.R10.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":178.9,"y":632.2}}
+AVOID {"line":"tot-e.shf.av.H4.R10.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":222.4,"y":681.1}}
+AVOID {"line":"tot-e.shf.av.H4.R16.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.8,"y":678.8}}
+AVOID {"line":"tot-e.shf.av.H4.R16.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.8,"y":681.2}}
+AVOID {"line":"tot-e.shf.av.H4.R16.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.6,"y":679.4}}
+AVOID {"line":"tot-e.shf.av.H4.R16.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.8,"y":680.6}}
+AVOID {"line":"tot-e.shf.av.H4.R16.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.2,"y":681.2}}
+AVOID {"line":"tot-e.shf.av.H4.R16.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":229.2,"y":679.9}}
+AVOID {"line":"tot-e.shf.av.H4.R16.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.1,"y":679.7}}
+AVOID {"line":"tot-e.shf.av.H4.R16.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230.1,"y":682.2}}
+AVOID {"line":"tot-e.shf.av.H4.R24.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.8,"y":681.2}}
+AVOID {"line":"tot-e.shf.av.H4.R24.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":238.1,"y":679.6}}
+AVOID {"line":"tot-e.shf.av.H4.R24.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.8,"y":680.6}}
+AVOID {"line":"tot-e.shf.av.H4.R24.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":235.8,"y":680.7}}
+AVOID {"line":"tot-e.shf.av.H4.R24.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":229.2,"y":679.9}}
+AVOID {"line":"tot-e.shf.av.H4.R24.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":234.7,"y":678.2}}
+AVOID {"line":"tot-e.shf.av.H4.R24.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230.1,"y":682.2}}
+AVOID {"line":"tot-e.shf.av.H4.R24.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":236.2,"y":678.5}}
+AVOID {"line":"tot-e.shf.av.H8.R6.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":82,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":40,"x":170.2,"y":651.1}}
+AVOID {"line":"tot-e.shf.av.H8.R6.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":116,"verdict":"MODEL-NO (hit)","firstHit":{"t":115,"src":"chaser:puncher@128,624","at":[181.1,645.8]},"end":{"level":40,"x":181.1,"y":645.8}}
+AVOID {"line":"tot-e.shf.av.H8.R6.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":82,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":40,"x":170.2,"y":651.1}}
+AVOID {"line":"tot-e.shf.av.H8.R6.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":116,"verdict":"MODEL-NO (hit)","firstHit":{"t":115,"src":"chaser:puncher@128,624","at":[181.8,648.9]},"end":{"level":40,"x":181.8,"y":648.9}}
+AVOID {"line":"tot-e.shf.av.H8.R6.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":137.3,"y":638.7}}
+AVOID {"line":"tot-e.shf.av.H8.R6.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.5,"y":684.6}}
+AVOID {"line":"tot-e.shf.av.H8.R6.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":136.7,"y":640.6}}
+AVOID {"line":"tot-e.shf.av.H8.R6.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":222.6,"y":684.7}}
+AVOID {"line":"tot-e.shf.av.H8.R10.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":160.6,"y":626.1}}
+AVOID {"line":"tot-e.shf.av.H8.R10.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":223.5,"y":685}}
+AVOID {"line":"tot-e.shf.av.H8.R10.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":168.6,"y":626}}
+AVOID {"line":"tot-e.shf.av.H8.R10.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":223.5,"y":685}}
+AVOID {"line":"tot-e.shf.av.H8.R10.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":218.2,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H8.R10.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":223,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H8.R10.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":220.8,"y":684.7}}
+AVOID {"line":"tot-e.shf.av.H8.R10.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":223,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H8.R16.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.7,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H8.R16.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230.5,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H8.R16.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.7,"y":684.7}}
+AVOID {"line":"tot-e.shf.av.H8.R16.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230.5,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H8.R16.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":220.9,"y":684.7}}
+AVOID {"line":"tot-e.shf.av.H8.R16.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":233.9,"y":685}}
+AVOID {"line":"tot-e.shf.av.H8.R16.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.9,"y":684.9}}
+AVOID {"line":"tot-e.shf.av.H8.R16.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":233.9,"y":685}}
+AVOID {"line":"tot-e.shf.av.H8.R24.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230.5,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H8.R24.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":241.8,"y":684.7}}
+AVOID {"line":"tot-e.shf.av.H8.R24.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230.5,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H8.R24.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":241.8,"y":684.7}}
+AVOID {"line":"tot-e.shf.av.H8.R24.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":233.9,"y":685}}
+AVOID {"line":"tot-e.shf.av.H8.R24.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":238.1,"y":684.7}}
+AVOID {"line":"tot-e.shf.av.H8.R24.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":233.9,"y":685}}
+AVOID {"line":"tot-e.shf.av.H8.R24.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":242,"y":684.5}}
+AVOID {"line":"tot-e.shf.av.H14.R6.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":189.9,"y":653.2}}
+AVOID {"line":"tot-e.shf.av.H14.R6.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":224.8,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R6.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":182.5,"y":637.2}}
+AVOID {"line":"tot-e.shf.av.H14.R6.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":224.8,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R6.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":218.7,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R6.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226,"y":684.9}}
+AVOID {"line":"tot-e.shf.av.H14.R6.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":134.3,"y":595.9}}
+AVOID {"line":"tot-e.shf.av.H14.R6.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226,"y":684.9}}
+AVOID {"line":"tot-e.shf.av.H14.R10.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":223.7,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R10.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.5,"y":684.5}}
+AVOID {"line":"tot-e.shf.av.H14.R10.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":221.7,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R10.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":226.5,"y":684.5}}
+AVOID {"line":"tot-e.shf.av.H14.R10.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":223.8,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R10.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230.5,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R10.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":223.3,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R10.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":230.5,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R16.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":225.1,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R16.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":234.2,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H14.R16.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":225.1,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R16.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":234.2,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H14.R16.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":228.1,"y":684.9}}
+AVOID {"line":"tot-e.shf.av.H14.R16.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":233.8,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R16.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":228.1,"y":684.9}}
+AVOID {"line":"tot-e.shf.av.H14.R16.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":233.8,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R24.w5.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":234.2,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H14.R24.w5.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":239.2,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H14.R24.w5.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":234.2,"y":684.8}}
+AVOID {"line":"tot-e.shf.av.H14.R24.w5.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":241,"y":684.7}}
+AVOID {"line":"tot-e.shf.av.H14.R24.w40.s0.3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":233.8,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R24.w40.s0.3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":243.4,"y":684.9}}
+AVOID {"line":"tot-e.shf.av.H14.R24.w40.s3.p6","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":233.8,"y":685}}
+AVOID {"line":"tot-e.shf.av.H14.R24.w40.s3.p14","scn":"tot-e","hold":"shf","ticks":2503,"verdict":"MODEL-NO (not at goal)","firstHit":null,"end":{"level":40,"x":241.5,"y":684.7}}
+TALLY {"MODEL-CLEAN":6,"MODEL-NO (hit)":8,"hit by chaser:puncher@128,624":8,"MODEL-NO (not at goal)":82}

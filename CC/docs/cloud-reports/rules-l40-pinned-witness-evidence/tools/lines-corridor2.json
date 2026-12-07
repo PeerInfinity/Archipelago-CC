@@ -1,0 +1,795 @@
+{
+ "_doc": "More corridor-bob lines (author.mjs), for the sides with fewer than 4 distinct played lines: c752-n (n \u2192 k past bob@736,752 going north), c800-s (n \u2192 q past bob@736,800 going south), c800-n (q \u2192 n past bob@736,800 going north). dash = straight through; sideL/sideR = pull the bob to one wall, pass along the other; wait = stand until the bob is close, then go.",
+ "c752-n.dash.naked": {
+  "scn": "c752-n",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "up"
+    ],
+    "n": 160
+   },
+   {
+    "to": [
+     744,
+     680
+    ]
+   }
+  ]
+ },
+ "c752-n.sideL.naked": {
+  "scn": "c752-n",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "until": {
+     "body": "bob@736,752",
+     "q": "dy",
+     "op": ">=",
+     "v": -22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right",
+     "up"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     680
+    ]
+   }
+  ]
+ },
+ "c752-n.sideR.naked": {
+  "scn": "c752-n",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "until": {
+     "body": "bob@736,752",
+     "q": "dy",
+     "op": ">=",
+     "v": -22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left",
+     "up"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     680
+    ]
+   }
+  ]
+ },
+ "c752-n.wait.naked": {
+  "scn": "c752-n",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [],
+    "until": {
+     "body": "bob@736,752",
+     "q": "dist",
+     "op": "<=",
+     "v": 14
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "up"
+    ],
+    "n": 120
+   },
+   {
+    "to": [
+     744,
+     680
+    ]
+   }
+  ]
+ },
+ "c752-n.dash.shf": {
+  "scn": "c752-n",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "up"
+    ],
+    "n": 160
+   },
+   {
+    "to": [
+     744,
+     680
+    ]
+   }
+  ]
+ },
+ "c752-n.sideL.shf": {
+  "scn": "c752-n",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "until": {
+     "body": "bob@736,752",
+     "q": "dy",
+     "op": ">=",
+     "v": -22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right",
+     "up"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     680
+    ]
+   }
+  ]
+ },
+ "c752-n.sideR.shf": {
+  "scn": "c752-n",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "until": {
+     "body": "bob@736,752",
+     "q": "dy",
+     "op": ">=",
+     "v": -22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left",
+     "up"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     680
+    ]
+   }
+  ]
+ },
+ "c752-n.wait.shf": {
+  "scn": "c752-n",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [],
+    "until": {
+     "body": "bob@736,752",
+     "q": "dist",
+     "op": "<=",
+     "v": 14
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "up"
+    ],
+    "n": 120
+   },
+   {
+    "to": [
+     744,
+     680
+    ]
+   }
+  ]
+ },
+ "c800-s.dash.naked": {
+  "scn": "c800-s",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "down"
+    ],
+    "n": 160
+   },
+   {
+    "to": [
+     744,
+     856
+    ]
+   }
+  ]
+ },
+ "c800-s.sideL.naked": {
+  "scn": "c800-s",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dy",
+     "op": "<=",
+     "v": 22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right",
+     "down"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     856
+    ]
+   }
+  ]
+ },
+ "c800-s.sideR.naked": {
+  "scn": "c800-s",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dy",
+     "op": "<=",
+     "v": 22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left",
+     "down"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     856
+    ]
+   }
+  ]
+ },
+ "c800-s.wait.naked": {
+  "scn": "c800-s",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dist",
+     "op": "<=",
+     "v": 14
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "down"
+    ],
+    "n": 120
+   },
+   {
+    "to": [
+     744,
+     856
+    ]
+   }
+  ]
+ },
+ "c800-s.dash.shf": {
+  "scn": "c800-s",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "down"
+    ],
+    "n": 160
+   },
+   {
+    "to": [
+     744,
+     856
+    ]
+   }
+  ]
+ },
+ "c800-s.sideL.shf": {
+  "scn": "c800-s",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dy",
+     "op": "<=",
+     "v": 22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right",
+     "down"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     856
+    ]
+   }
+  ]
+ },
+ "c800-s.sideR.shf": {
+  "scn": "c800-s",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dy",
+     "op": "<=",
+     "v": 22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left",
+     "down"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     856
+    ]
+   }
+  ]
+ },
+ "c800-s.wait.shf": {
+  "scn": "c800-s",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dist",
+     "op": "<=",
+     "v": 14
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "down"
+    ],
+    "n": 120
+   },
+   {
+    "to": [
+     744,
+     856
+    ]
+   }
+  ]
+ },
+ "c800-n.dash.naked": {
+  "scn": "c800-n",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "up"
+    ],
+    "n": 160
+   },
+   {
+    "to": [
+     744,
+     760
+    ]
+   }
+  ]
+ },
+ "c800-n.sideL.naked": {
+  "scn": "c800-n",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dy",
+     "op": ">=",
+     "v": -22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right",
+     "up"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     760
+    ]
+   }
+  ]
+ },
+ "c800-n.sideR.naked": {
+  "scn": "c800-n",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dy",
+     "op": ">=",
+     "v": -22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left",
+     "up"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     760
+    ]
+   }
+  ]
+ },
+ "c800-n.wait.naked": {
+  "scn": "c800-n",
+  "hold": "naked",
+  "segs": [
+   {
+    "keys": [],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dist",
+     "op": "<=",
+     "v": 14
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "up"
+    ],
+    "n": 120
+   },
+   {
+    "to": [
+     744,
+     760
+    ]
+   }
+  ]
+ },
+ "c800-n.dash.shf": {
+  "scn": "c800-n",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "up"
+    ],
+    "n": 160
+   },
+   {
+    "to": [
+     744,
+     760
+    ]
+   }
+  ]
+ },
+ "c800-n.sideL.shf": {
+  "scn": "c800-n",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dy",
+     "op": ">=",
+     "v": -22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right",
+     "up"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     760
+    ]
+   }
+  ]
+ },
+ "c800-n.sideR.shf": {
+  "scn": "c800-n",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [
+     "right"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dy",
+     "op": ">=",
+     "v": -22
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "left"
+    ],
+    "n": 10
+   },
+   {
+    "keys": [
+     "left",
+     "up"
+    ],
+    "n": 40
+   },
+   {
+    "to": [
+     744,
+     760
+    ]
+   }
+  ]
+ },
+ "c800-n.wait.shf": {
+  "scn": "c800-n",
+  "hold": "shf",
+  "segs": [
+   {
+    "keys": [],
+    "until": {
+     "body": "bob@736,800",
+     "q": "dist",
+     "op": "<=",
+     "v": 14
+    },
+    "max": 600
+   },
+   {
+    "keys": [
+     "up"
+    ],
+    "n": 120
+   },
+   {
+    "to": [
+     744,
+     760
+    ]
+   }
+  ]
+ }
+}

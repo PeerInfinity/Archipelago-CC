@@ -1,0 +1,24 @@
+MODEL {"line":"c752-n.dash.naked","scn":"c752-n","hold":"naked","ticks":20,"verdict":"MODEL-NO (hit)","firstHit":{"t":19,"src":"chaser:bob@736,752","at":[744,771.6]},"end":{"level":40,"x":744,"y":771.6}}
+MODEL {"line":"c752-n.sideL.naked","scn":"c752-n","hold":"naked","ticks":45,"verdict":"MODEL-NO (hit)","firstHit":{"t":44,"src":"chaser:bob@736,800","at":[738.5,789.4]},"end":{"level":40,"x":738.5,"y":789.4}}
+MODEL {"line":"c752-n.sideR.naked","scn":"c752-n","hold":"naked","ticks":45,"verdict":"MODEL-NO (hit)","firstHit":{"t":44,"src":"chaser:bob@736,800","at":[749.5,789.4]},"end":{"level":40,"x":749.5,"y":789.4}}
+MODEL {"line":"c752-n.wait.naked","scn":"c752-n","hold":"naked","ticks":42,"verdict":"MODEL-NO (hit)","firstHit":{"t":41,"src":"chaser:bob@736,800","at":[744,789.3]},"end":{"level":40,"x":744,"y":789.3}}
+MODEL {"line":"c752-n.dash.shf","scn":"c752-n","hold":"shf","ticks":62,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":40,"x":744,"y":720}}
+MODEL {"line":"c752-n.sideL.shf","scn":"c752-n","hold":"shf","ticks":45,"verdict":"MODEL-NO (hit)","firstHit":{"t":44,"src":"chaser:bob@736,800","at":[738.5,789.4]},"end":{"level":40,"x":738.5,"y":789.4}}
+MODEL {"line":"c752-n.sideR.shf","scn":"c752-n","hold":"shf","ticks":45,"verdict":"MODEL-NO (hit)","firstHit":{"t":44,"src":"chaser:bob@736,800","at":[749.5,789.4]},"end":{"level":40,"x":749.5,"y":789.4}}
+MODEL {"line":"c752-n.wait.shf","scn":"c752-n","hold":"shf","ticks":42,"verdict":"MODEL-NO (hit)","firstHit":{"t":41,"src":"chaser:bob@736,800","at":[744,789.3]},"end":{"level":40,"x":744,"y":789.3}}
+MODEL {"line":"c800-s.dash.naked","scn":"c800-s","hold":"naked","ticks":20,"verdict":"MODEL-NO (hit)","firstHit":{"t":19,"src":"chaser:bob@736,800","at":[744,796.4]},"end":{"level":40,"x":744,"y":796.4}}
+MODEL {"line":"c800-s.sideL.naked","scn":"c800-s","hold":"naked","ticks":50,"verdict":"MODEL-NO (hit)","firstHit":{"t":49,"src":"chaser:bob@736,752","at":[739.8,778.7]},"end":{"level":40,"x":739.8,"y":778.7}}
+MODEL {"line":"c800-s.sideR.naked","scn":"c800-s","hold":"naked","ticks":50,"verdict":"MODEL-NO (hit)","firstHit":{"t":49,"src":"chaser:bob@736,752","at":[748.2,778.7]},"end":{"level":40,"x":748.2,"y":778.7}}
+MODEL {"line":"c800-s.wait.naked","scn":"c800-s","hold":"naked","ticks":47,"verdict":"MODEL-NO (hit)","firstHit":{"t":46,"src":"chaser:bob@736,752","at":[744,778.7]},"end":{"level":40,"x":744,"y":778.7}}
+MODEL {"line":"c800-s.dash.shf","scn":"c800-s","hold":"shf","ticks":34,"verdict":"MODEL-CLEAN","firstHit":null,"end":{"level":40,"x":744,"y":814.9}}
+MODEL {"line":"c800-s.sideL.shf","scn":"c800-s","hold":"shf","ticks":50,"verdict":"MODEL-NO (hit)","firstHit":{"t":49,"src":"chaser:bob@736,752","at":[739.8,778.7]},"end":{"level":40,"x":739.8,"y":778.7}}
+MODEL {"line":"c800-s.sideR.shf","scn":"c800-s","hold":"shf","ticks":50,"verdict":"MODEL-NO (hit)","firstHit":{"t":49,"src":"chaser:bob@736,752","at":[748.2,778.7]},"end":{"level":40,"x":748.2,"y":778.7}}
+MODEL {"line":"c800-s.wait.shf","scn":"c800-s","hold":"shf","ticks":47,"verdict":"MODEL-NO (hit)","firstHit":{"t":46,"src":"chaser:bob@736,752","at":[744,778.7]},"end":{"level":40,"x":744,"y":778.7}}
+MODEL {"line":"c800-n.dash.naked","scn":"c800-n","hold":"naked","ticks":174,"verdict":"MODEL-NO (hit)","firstHit":{"t":173,"src":"chaser:bob@736,800","at":[744.1,846.3]},"end":{"level":40,"x":744.1,"y":846.3}}
+MODEL {"line":"c800-n.sideL.naked","scn":"c800-n","hold":"naked","ticks":208,"verdict":"MODEL-NO (hit)","firstHit":{"t":207,"src":"chaser:bob@736,800","at":[754.4,851.4]},"end":{"level":40,"x":754.4,"y":851.4}}
+MODEL {"line":"c800-n.sideR.naked","scn":"c800-n","hold":"naked","ticks":91,"verdict":"MODEL-NO (hit)","firstHit":{"t":90,"src":"spinner:spinner@880,848","at":[863.9,854.3]},"end":{"level":40,"x":863.9,"y":854.3}}
+MODEL {"line":"c800-n.wait.naked","scn":"c800-n","hold":"naked","ticks":232,"verdict":"MODEL-NO (hit)","firstHit":{"t":231,"src":"spinner-hammer:spinner@880,848","at":[756.3,850.5]},"end":{"level":40,"x":756.3,"y":850.5}}
+MODEL {"line":"c800-n.dash.shf","scn":"c800-n","hold":"shf","ticks":174,"verdict":"MODEL-NO (hit)","firstHit":{"t":173,"src":"chaser:bob@736,800","at":[744.1,846.3]},"end":{"level":40,"x":744.1,"y":846.3}}
+MODEL {"line":"c800-n.sideL.shf","scn":"c800-n","hold":"shf","ticks":215,"verdict":"MODEL-NO (hit)","firstHit":{"t":214,"src":"chaser:bob@736,800","at":[744.9,845.5]},"end":{"level":40,"x":744.9,"y":845.5}}
+MODEL {"line":"c800-n.sideR.shf","scn":"c800-n","hold":"shf","ticks":97,"verdict":"MODEL-NO (hit)","firstHit":{"t":96,"src":"sword:bobsoldier@880,832","at":[871.6,857.6]},"end":{"level":40,"x":871.6,"y":857.6}}
+MODEL {"line":"c800-n.wait.shf","scn":"c800-n","hold":"shf","ticks":232,"verdict":"MODEL-NO (hit)","firstHit":{"t":231,"src":"spinner-hammer:spinner@880,848","at":[756.3,850.5]},"end":{"level":40,"x":756.3,"y":850.5}}
