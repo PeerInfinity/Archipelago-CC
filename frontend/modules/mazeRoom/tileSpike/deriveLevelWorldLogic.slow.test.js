@@ -92,7 +92,32 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_63__r6c9 → level_63__r6c15 | Ghost Spear',
             'level_63__r6c9 → level_63__r6c15 | Progressive Swim',
             'level_63__r6c9 → level_63__r6c15 | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
+            // ⛓ tile-k-dstar-loosen (⚖ Robert 2026-12-07 "Name them, keep going"): the no-weapon term (D* >= 25 px at every LavaChain
+            //   phase) drops K's arm on 18 rows, a per-ROW term; the tiles keep K's per-cell arm, so a weaponless crossing is derived
+            //   false, atlas true, at points no AP route reaches (every way into L72-L78 and L99 r7c5 needs the Ghost Spear here): 13 -> 35.
+            'level_72__r0c11 → level_72__r2c10 | Ghost Spear',
+            'level_72__r0c11 → level_72__r5c4 | Ghost Spear',
+            'level_72__r0c11 → level_72__r6c17 | Ghost Spear',
+            'level_72__r0c11 → level_72__r9c10 | Ghost Spear',
+            'level_72__r0c11 → level_72__r9c12 | Ghost Spear',
+            'level_73__r0c4 → level_73__r1c6 | Ghost Spear',
+            'level_73__r0c4 → level_73__r2c5 | Ghost Spear',
+            'level_73__r8c2 → level_73__r2c3 | Ghost Spear',
+            'level_73__r8c2 → level_73__r3c7 | Ghost Spear',
+            'level_73__r8c2 → level_73__r4c4 | Ghost Spear',
+            'level_74__r2c2 @ Level 074 - Darkshield (from level_74__r8c18) | Ghost Spear',
+            'level_74__r8c18 → level_74__r2c11 | Ghost Spear',
+            'level_74__r8c18 → level_74__r2c2 | Ghost Spear',
+            'level_75__r13c3 → level_75__r11c3 | Ghost Spear',
+            'level_75__r13c3 → level_75__r11c5 | Ghost Spear',
+            'level_78__r0c16 → level_78__r3c12 | Ghost Spear',
+            'level_78__r0c16 → level_78__r5c12 | Ghost Spear',
             'level_82 @ Level 082 - King of Fire | Dark Suit',
+            'level_99__r7c5 → level_99__r2c7 | Dark Suit',
+            'level_99__r7c5 → level_99__r2c7 | Ghost Spear',
+            'level_99__r7c5 → level_99__r6c12 | Ghost Spear',
+            'level_99__r7c5 → level_99__r8c10 | Dark Suit',
+            'level_99__r7c5 → level_99__r8c10 | Ghost Spear',
             // ⛓ RULES l89-feather: `level_89__r9c6 @ Level 089 - Feather (from level_89__r11c12) | … (permissiveBindings)` is gone —
             // the Feather is bound to its cheapest way (level_89__r1c10, by Swim), so its row AGREES instead of being excused.
             // ⛓ rules-certifier-tail: `level_91 → level_89__r1c10 (landing 15,4) | Progressive Swim` is gone — L91's door now
