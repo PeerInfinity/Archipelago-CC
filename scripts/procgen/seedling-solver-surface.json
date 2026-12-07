@@ -1245,10 +1245,10 @@
         "bulbPlacement.js": 1,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 193,
+        "solverBot.js": 195,
         "strikePolicy.js": 2
       },
-      "sites": 229,
+      "sites": 231,
       "seen": "both",
       "via": [
         "direct",
@@ -1286,7 +1286,7 @@
           "solverBot.js": 65
         },
         "inventorySlots": {
-          "solverBot.js": 30
+          "solverBot.js": 31
         },
         "keys": {
           "botDriverV2.js": 6,
@@ -1294,7 +1294,7 @@
         },
         "primary": {
           "botDriverV2.js": 1,
-          "solverBot.js": 36
+          "solverBot.js": 37
         },
         "primaryWeapon": {
           "botDriverV2.js": 3,
@@ -7628,9 +7628,10 @@
         "solverBot.js": 40,
         "spearArm.js": 1,
         "tbWeaponArms.js": 1,
-        "walkBladeArm.js": 2
+        "walkBladeArm.js": 2,
+        "wandChaserWindow.js": 1
       },
-      "sites": 44,
+      "sites": 45,
       "seen": "static",
       "via": [
         "import"

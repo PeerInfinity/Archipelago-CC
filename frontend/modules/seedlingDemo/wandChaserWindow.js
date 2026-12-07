@@ -44,7 +44,7 @@
  * whole page wiring. `withWandChaserWindow(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 
-import { WAND_DIRECTIONS, WAND_SHOT, WAND_WINDOW, wandShotLifeMax } from './solverView.js';
+import { INVENTORY_ITEM_IDS, WAND_DIRECTIONS, WAND_SHOT, WAND_WINDOW, wandShotLifeMax } from './solverView.js';
 import { driveStepHeld, waypointReached } from './botDriverV2.js';
 
 export const WAND_CHASER_WINDOW = {
@@ -65,6 +65,66 @@ export const WAND_CHASER_WINDOW = {
     forks: 48,
 };
 export const WAND_CHASER_WINDOW_DEFAULT = false;
+
+/**
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE WAND EQUIP ARM (`WAND_WINDOW_EQUIP`, OFF; ⚖ the user 2026-12-06, *"Wand equip arm"*).
+ * Report: `CC/docs/cloud-reports/seedling-hammer-wand-equip.md`.
+ *
+ * OFF the rung refuses at its weapon gate when the selected weapon is not the wand ("this rung plans no equip"), which
+ * on the route is every Wand-holding leg (the sword is selected). ON, a run that HOLDS the plain wand in a slot but has
+ * another one selected plays each candidate as: select the wand's slot on the press tick, press, the wind-up, select
+ * the slot the run arrived with again once the shot has left, then the caller's `finish`. Every fork check is the
+ * rung's own (no hit, no death, the shot landed, the aim reached).
+ *
+ * THE GAME FACT: the select is a write to `Main.primary` (the tape's `equips` field, `Bot.as` R4 — the game's own
+ * inventory screen freezes the world, `Inventory.as:199-217`, so it spends no world tick); X is
+ * `useItem(Main.primary)` on the press (`Player.as:1561-1563`, `:1575-1602`: slot item 2 → `wanding = true`); the shot
+ * reads the `wanding` flag and the facing when it leaves (`Player.as:994-1002`), never `Main.primary`, so selecting the
+ * old slot after it left changes nothing about it. The Fire Wand (item 5) is not this arm's: its press is `wanding`
+ * AND `firing`, which `levelRun.weaponForPress` refuses.
+ *
+ * ⛓ THE THREAD: the solve worker and node, like the rung (`?seedlingSolverEnv=…;SEEDLING_WAND_WINDOW_EQUIP=1`).
+ */
+export const WAND_WINDOW_EQUIP = {
+    enabled: globalThis.process?.env?.SEEDLING_WAND_WINDOW_EQUIP === '1',
+};
+export const WAND_WINDOW_EQUIP_DEFAULT = false;
+
+/** Run `fn` with `WAND_WINDOW_EQUIP` set to `enabled`, restoring the previous value. */
+export function withWandWindowEquip(enabled, fn) {
+    const was = WAND_WINDOW_EQUIP.enabled;
+    WAND_WINDOW_EQUIP.enabled = enabled === true;
+    const restore = () => { WAND_WINDOW_EQUIP.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/** The instrument (ON only): asks the arm took (`armed`), its forks, kept plans, and the slots it found. */
+export const WAND_WINDOW_EQUIP_COUNTS = { armed: 0, noSlot: 0, forks: 0, kept: 0, driven: 0, rows: [] };
+
+export function resetWandWindowEquipCounts() {
+    WAND_WINDOW_EQUIP_COUNTS.armed = 0;
+    WAND_WINDOW_EQUIP_COUNTS.noSlot = 0;
+    WAND_WINDOW_EQUIP_COUNTS.forks = 0;
+    WAND_WINDOW_EQUIP_COUNTS.kept = 0;
+    WAND_WINDOW_EQUIP_COUNTS.driven = 0;
+    WAND_WINDOW_EQUIP_COUNTS.rows.length = 0;
+}
+
+/**
+ * The slot the equip arm selects: the plain wand's slot in `inventorySlots` (`INVENTORY_ITEM_IDS.wand`), or -1 when
+ * the run holds none. A run whose wand is fused (the Fire Wand) holds no plain wand slot.
+ */
+export function wandWindowEquipSlot(inventorySlots) {
+    return (inventorySlots ?? []).indexOf(INVENTORY_ITEM_IDS.wand);
+}
 
 /** The instrument (ON only): `asked`, `candidates`, `forks`, `kept`, `driven`, and the last 32 decisions. */
 export const WAND_CHASER_WINDOW_COUNTS = { asked: 0, candidates: 0, forks: 0, kept: 0, driven: 0, rows: [] };
@@ -142,8 +202,11 @@ function modelRefusal(e) {
  * @param {boolean} o.modelStagesHit `CONTACT_FIDELITY.wandShotChaserHit`
  * @param {?string} o.weapon the selected primary weapon (`run.progress('primaryWeapon')`)
  * @param {object} o.classes `ENEMY_CLASSES` (the census hitboxes)
+ * @param {?number[]} [o.inventorySlots] the run's slot array (`run.progress('inventorySlots')`; the equip arm only)
+ * @param {?number} [o.primary] the selected slot (`run.progress('primary')`; the equip arm only)
  */
-export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, finish, modelStagesHit, weapon, classes }) {
+export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, finish, modelStagesHit, weapon, classes,
+    inventorySlots = null, primary = null }) {
     WAND_CHASER_WINDOW_COUNTS.asked += 1;
     const no = (why) => {
         note({ t: run.ticksCompleted, level: run.level, targets, refused: why });
@@ -153,7 +216,21 @@ export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, 
         return no('the model does not stage a wand hit on a chaser (`CONTACT_FIDELITY.wandShotChaserHit` is off): a shot '
             + 'that meets one throws, so no window can be planned');
     }
-    if (weapon !== 'wand') return no(`the selected weapon is ${weapon ?? 'none'}, not the wand (this rung plans no equip)`);
+    // ⛓ WAND_WINDOW_EQUIP (OFF: the gate below is the rung's own, unchanged): select the wand for the press, then back
+    let arm = null;
+    if (weapon !== 'wand' && WAND_WINDOW_EQUIP.enabled) {
+        const slot = wandWindowEquipSlot(inventorySlots);
+        if (slot < 0 || !Number.isInteger(primary)) {
+            WAND_WINDOW_EQUIP_COUNTS.noSlot += 1;
+            return no(`the selected weapon is ${weapon ?? 'none'}, and the equip arm finds no plain wand slot to select `
+                + `(slots [${(inventorySlots ?? []).join(', ')}])`);
+        }
+        WAND_WINDOW_EQUIP_COUNTS.armed += 1;
+        arm = { slot, prior: primary, from: weapon ?? null };
+    }
+    if (weapon !== 'wand' && arm === null) {
+        return no(`the selected weapon is ${weapon ?? 'none'}, not the wand (this rung plans no equip)`);
+    }
     if (targets.length === 0) return no('the corridor\'s danger names no chaser');
     if (typeof fork !== 'function') return no('the segment has no fork to try a shot on');
     if (!Array.isArray(corridor) || corridor.length === 0) return no('the walk has no corridor to branch a press from');
@@ -223,7 +300,14 @@ export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, 
         const f = fork();
         if (f === null) return no('the caller\'s deadline tripped inside the rung\'s fork');
         WAND_CHASER_WINDOW_COUNTS.forks += 1;
+        if (arm) WAND_WINDOW_EQUIP_COUNTS.forks += 1;
         const keys = [];
+        /** the arm's slot selections, `{i, slot}` at the key index they precede (`playWallFlyerKill`'s shape) */
+        const equips = [];
+        const select = (slot) => {
+            f.equipNow(slot);
+            equips.push({ i: keys.length, slot });
+        };
         const wch0 = (f.wandChaserHits ?? []).length;
         const hurt = () => f.ledger('playerHits').length > hits0 || f.ledger('playerDeaths').length > deaths0;
         const adv = (h) => {
@@ -245,12 +329,14 @@ export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, 
                     if (adv(key ? new Set([key]) : NO_KEYS) || hurt()) return 'hit or crossed while tracking';
                 }
                 const pressAt = keys.length;
+                if (arm) select(arm.slot);
                 if (adv(new Set(['primary'])) || hurt()) return 'hit or crossed on the press';
                 for (let w = 1; w < WAND_WINDOW.fireTick; w += 1) {
                     if (adv(w === WAND_WINDOW.fireTick - 1 ? new Set([dir.name]) : NO_KEYS) || hurt()) {
                         return 'hit or crossed in the wind-up';
                     }
                 }
+                if (arm) select(arm.prior); // the shot has left: it reads `wanding`, not the slot
                 const fin = finish(f, keys);
                 if (hurt()) {
                     const h = f.ledger('playerHits')[hits0];
@@ -278,7 +364,8 @@ export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, 
         const kept = { keys, transition: out.transition, target: out.landedOn, branch: cand.k, track: cand.track,
             stance: cand.align,
             direction: WAND_DIRECTIONS[cand.d].name, pressAt: out.pressAt, landedAt: out.landedAt,
-            ticks: keys.length };
+            ticks: keys.length, ...(arm ? { equips, equippedFrom: arm.from } : {}) };
+        if (arm) WAND_WINDOW_EQUIP_COUNTS.kept += 1;
         note({ t: run.ticksCompleted, level: run.level, targets, kept: { ...kept, keys: undefined } });
         return kept;
     }
@@ -288,18 +375,28 @@ export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, 
 
 /**
  * Drive a kept pass on the live run (the caller's perTick), checked against its fork: the same crossing, no hit, no
- * death, a landed wand hit on the target. `fail(message)` refuses.
+ * death, a landed wand hit on the target. `fail(message)` refuses. A pass the equip arm kept carries `equips`
+ * (`{i, slot}`); `equip(slot)` is the segment's own selection (`run.equipNow` + `solverEquips`), applied before key `i`.
  */
-export function driveWandWindowPass(run, perTick, derived, fail) {
+export function driveWandWindowPass(run, perTick, derived, fail, equip = null) {
     const hits0 = run.ledger('playerHits').length;
     const deaths0 = run.ledger('playerDeaths').length;
     const wch0 = (run.wandChaserHits ?? []).length;
+    const equips = derived.equips ?? [];
+    if (equips.length > 0 && typeof equip !== 'function') {
+        fail(`the wand window past ${derived.target} selects slots, and the caller passed no equip`);
+    }
     let transition = null;
-    for (const h of derived.keys) {
+    let e = 0;
+    for (let i = 0; i < derived.keys.length; i += 1) {
+        while (e < equips.length && equips[e].i === i) { equip(equips[e].slot); e += 1; }
+        const h = derived.keys[i];
         perTick.push(h);
         const o = run.advance(h);
         if (o.transition) transition = o.transition;
     }
+    while (e < equips.length) { equip(equips[e].slot); e += 1; }
+    if (equips.length > 0) WAND_WINDOW_EQUIP_COUNTS.driven += 1;
     if (run.ledger('playerHits').length !== hits0 || run.ledger('playerDeaths').length !== deaths0) {
         fail(`the wand window past ${derived.target} was hit on the live run, which its fork was not`);
     }

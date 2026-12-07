@@ -34611,11 +34611,12 @@ function solveSegmentUnder({
                 targets: hit.sources.filter((sx) => sx.kind === 'chaser').map((sx) => sx.id),
                 fork, corridor: wandCorridor, tolerance, finish, modelStagesHit: CONTACT_FIDELITY.wandShotChaserHit === true,
                 weapon: run.progress('primaryWeapon'), classes: ENEMY_CLASSES,
+                inventorySlots: run.progress('inventorySlots'), primary: run.progress('primary'),
             });
             if (pass.keys) {
                 rowFor('wand-window', refused, { target: pass.target, direction: pass.direction, branch: pass.branch,
                     pressAt: pass.pressAt, landedAt: pass.landedAt, ticks: pass.ticks });
-                const rec = driveWandWindowPass(run, perTick, pass, (m) => refuse(`${what}: ${m}`, { goal }));
+                const rec = driveWandWindowPass(run, perTick, pass, (m) => refuse(`${what}: ${m}`, { goal }), equip);
                 records.push({ goal: goal.kind, strategy: 'wand-window', ...rec });
                 if (rec.transition) return { forced: { transition: rec.transition }, escalations };
                 return { escalations };
