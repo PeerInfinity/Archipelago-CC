@@ -3078,6 +3078,12 @@
             "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear -> Import is deep-equal; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoint-deep-resume",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoint-deep-resume (Robert 2026-12-07, 'Retry until settled'). seedling_playthrough seed 1 on js: the L69 pit-arrival checkpoint record (hammer-l69-s2; fixture frontend/modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json, mount key by sha256) resumed on a FRESH page. Its sorted checks put 4 chests (L12/L15/L46/L48) before what opens them; the resume re-sends the rejected ones in passes and takes all six steps. Registered after the S3 rows. Batch seedling-js."
+        },
+        {
             "id": "seedling-wasm-runtime-tools-restart-teleport",
             "enabled": true,
             "category": "Seedling wasm runtime",
