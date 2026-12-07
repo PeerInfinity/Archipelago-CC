@@ -1,0 +1,33 @@
+{
+  "_doc": "Scripted lines through the corridor bobs (author.mjs). B1 = bob@736,752 (46,47), B2 = bob@736,800 (46,50). Side-pass: pull the bob toward one wall, then pass along the other. Bay: lure B1 into the 3x3 bay north of the corridor, circle it, descend. Two-bob: lure B1, then B2, into the bay, then descend.",
+  "c752-s.sideR.naked": {"scn":"cq-s","hold":"naked","segs":[
+    {"keys":["right"],"until":{"body":"bob@736,752","q":"dy","op":"<=","v":22},"max":600},
+    {"keys":["left"],"n":10},{"keys":["left","down"],"n":40},{"to":[744,840]}]},
+  "c752-s.sideL.naked": {"scn":"cq-s","hold":"naked","segs":[
+    {"keys":["left"],"until":{"body":"bob@736,752","q":"dy","op":"<=","v":24},"max":600},
+    {"keys":["right"],"n":10},{"keys":["right","down"],"n":40},{"to":[744,840]}]},
+  "c752-s.dash.naked": {"scn":"cq-s","hold":"naked","segs":[{"keys":["down"],"n":200}]},
+  "c752-s.bay.naked": {"scn":"cq-s","hold":"naked","segs":[
+    {"keys":[],"until":{"body":"bob@736,752","q":"dy","op":"<=","v":20},"max":600},
+    {"to":[760,664]},
+    {"keys":[],"until":{"body":"bob@736,752","q":"by","op":"<=","v":672},"max":400},
+    {"to":[760,632]},
+    {"keys":[],"until":{"body":"bob@736,752","q":"dist","op":"<=","v":20},"max":200},
+    {"to":[728,632]},{"to":[728,664]},{"to":[744,682]},{"to":[744,840]}]},
+  "c752-s.bay2.naked": {"scn":"cq-s","hold":"naked","segs":[
+    {"keys":[],"until":{"body":"bob@736,752","q":"dy","op":"<=","v":20},"max":600},
+    {"to":[760,664]},
+    {"keys":[],"until":{"body":"bob@736,752","q":"by","op":"<=","v":672},"max":400},
+    {"to":[760,632]},
+    {"keys":[],"until":{"body":"bob@736,752","q":"dist","op":"<=","v":20},"max":200},
+    {"to":[728,632]},{"to":[728,664]},{"to":[744,682]},
+    {"to":[744,744]},
+    {"keys":[],"until":{"body":"bob@736,800","q":"dy","op":"<=","v":22},"max":500},
+    {"to":[744,682]},{"to":[728,632]},
+    {"keys":[],"until":{"body":"bob@736,800","q":"by","op":"<=","v":676},"max":500},
+    {"to":[760,632]},{"to":[760,664]},{"to":[744,682]},{"to":[744,840]}]},
+  "c752-s.dash.shf": {"scn":"cq-s","hold":"shf","segs":[{"keys":["down"],"n":200}]},
+  "c752-s.sideL.shf": {"scn":"cq-s","hold":"shf","segs":[
+    {"keys":["left"],"until":{"body":"bob@736,752","q":"dy","op":"<=","v":24},"max":600},
+    {"keys":["right"],"n":10},{"keys":["right","down"],"n":40},{"to":[744,840]}]}
+}

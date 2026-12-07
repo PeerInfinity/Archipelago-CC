@@ -1,0 +1,237 @@
+diff --git a/scripts/procgen/make-seedling-playthrough-rules.mjs b/scripts/procgen/make-seedling-playthrough-rules.mjs
+index fe71de91..654a54e8 100644
+--- a/scripts/procgen/make-seedling-playthrough-rules.mjs
++++ b/scripts/procgen/make-seedling-playthrough-rules.mjs
+@@ -671,6 +671,41 @@ const baseGridForUnaxed = (level, { directionalLocks = DIRECTIONAL_LOCKS, arriva
+  * patched map's bodies, the class constants, the ports and the grid; no level literal.
+  */
+ export const playthroughChaserGuards = new Map();
++/**
++ * PROTOTYPE (rules-bulb-gate-witness): K-b′'s lure on the ENGINE. The player (no items) is booted standing on cell [x, y]
++ * of `levelNumber` and stands 600 ticks; the body (matched by its spawn centre) ends `drown` (removed off its lethal tile:
++ * `destroy` with no hit), `reach` (it hits the player) or `pin` (where it stands at the end, or once it stops for 30 ticks).
++ */
++let bottleneckLevelSource = null;
++function bottleneckEngineLure(levelNumber, centreOf) {
++    bottleneckLevelSource ??= levelSourceFromAtlas(MAP);
++    return (body, [cx, cy]) => {
++        const [bx, by] = centreOf(body);
++        const staging = bootStaging({ boot: { level: levelNumber, x: cx * 16, y: cy * 16 }, items: {} });
++        staging.rng = { ...staging.rng, seed: 1, split: true };
++        const run = createRunForStaging(staging, bottleneckLevelSource);
++        const find = () => (run.entities('chasers') ?? []).filter((e) => e.tag === body.tag);
++        const first = find().sort((a, b) => Math.hypot(a.x - bx, a.y - by) - Math.hypot(b.x - bx, b.y - by))[0];
++        if (!first) return { outcome: 'absent' };
++        const id = first.id ?? null;
++        const me = () => find().find((e) => (id !== null ? e.id === id : true));
++        let still = 0; let last = [first.x, first.y];
++        const at = (e) => Math.floor(e.y / 16) * 1e9 + Math.floor(e.x / 16);
++        for (let t = 0; t < 600; t += 1) {
++            try { run.advance(new Set()); } catch { return { outcome: 'refused' }; }
++            if (run.level !== levelNumber) return { outcome: 'left' };
++            const e = me();
++            if (!e || e.destroy) return { outcome: (e?.hits ?? 0) > 0 ? 'killed' : 'drown' };
++            if (run.playerHits.some((h) => String(h.id ?? '').includes(body.tag) || h.source === body.tag)) return { outcome: 'reach', at: [Math.floor(e.x / 16), Math.floor(e.y / 16)] };
++            if (run.playerHits.length) return { outcome: 'other-hit', at: [Math.floor(e.x / 16), Math.floor(e.y / 16)] };
++            still = Math.hypot(e.x - last[0], e.y - last[1]) < 0.01 ? still + 1 : 0;
++            last = [e.x, e.y];
++            if (still > 30) return { outcome: 'pin', at: [Math.floor(e.x / 16), Math.floor(e.y / 16)] };
++        }
++        const e = me();
++        return { outcome: 'pin', at: [Math.floor(e.x / 16), Math.floor(e.y / 16)] };
++    };
++}
+ function stampChaserGuards(level, grid, onto) {
+     const bodies = combatCensusOf(level).enemies;
+     if (bodies.length === 0) return onto;
+@@ -697,7 +732,8 @@ function stampChaserGuards(level, grid, onto) {
+         if (trapCells.has(i)) ids.push(`trap@${x},${y}`);
+         return ids.length ? ids : [`cell@${x},${y}`];
+     };
+-    const out = KG.stampChaserGuards({ grid, onto, tileTypes: HP.tileTypesOf(level, grid.width), bodies, centreOf, exempt, doorwayOf });
++    const out = KG.stampChaserGuards({ grid, onto, tileTypes: HP.tileTypesOf(level, grid.width), bodies, centreOf, exempt, doorwayOf, level: level.level,
++        engineLure: process.env.BULB_PROTO ? bottleneckEngineLure(level.level, centreOf) : null });
+     if (out.refused.length) throw new Error(`chaser guards: L${level.level}: ${out.refused.join('; ')}`);
+     if (out.guards.length || out.dropped.length) {
+         playthroughChaserGuards.set(level.level, { guards: out.guards, dropped: out.dropped, charged: out.charged });
+diff --git a/scripts/procgen/seedlingChaserPursuitGuard.js b/scripts/procgen/seedlingChaserPursuitGuard.js
+index 8b1b67cf..897ad57e 100644
+--- a/scripts/procgen/seedlingChaserPursuitGuard.js
++++ b/scripts/procgen/seedlingChaserPursuitGuard.js
+@@ -317,6 +317,176 @@ export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
+     }
+     let out = onto;
+     for (const { arm, cells } of armCells.values()) out = stampOccupancy(out, cells, arm);
++    // PROTOTYPE K-b′ + D (rules-bulb-gate-witness): the bodies K kept no cut for. Off unless BULB_PROTO is set.
++    if (process.env.BULB_PROTO) out = stampBottlenecks(room, out, new Set(guards.map((g) => g.body)), { level: room.level ?? null, engineLure: room.engineLure ?? null });
+     const charged = new Set([...armCells.values()].flatMap(({ cells }) => [...cells]));
+     return { grid: out, guards, dropped, refused, charged: cellsOf(charged) };
+ }
++
++// ── PROTOTYPE (rules-bulb-gate-witness Phase 0; NOT WIRED ON MAIN): K-b′ + D ──────────────────────────────────────────
++// K-b′: a contact homer that (b) drops (or that is not faster at all) still gates a passage when it SPAWNS on a cut vertex
++// of the player's no-key graph (the `open`, unconditioned cells: a passage one tile wide, narrower than player box + body
++// box) and cannot be drawn off it. Straight-line pursuit (`Bob.as:55-66`, `chasers.chaserStep`) is stepped against the
++// grid's walls from the spawn toward every player cell of its leash (a static lure, `runRange`), with the class's lethal
++// tiles (`ENEMY_CLASSES[tag].terrain`, `Enemy.as:69-89`: a body on lava is `destroy`ed, which plays no "drop" and so
++// writes no death tile). Outcome per lure: `drown`, `reach` (in contact) or `pin` (it stops). Its resting cells R = the
++// spawn plus every pin cell that is a cut vertex.
++// D: the class's death tile (`CHASERS[tag].dropDeath.becomes`, `Bulb.as:74-79`) is class DATA; the charge on a K-b′ cell is
++// `And(kill arm, the analyzer's occupancy condition of that tile)` (`seedlingSemantics` 17 → hasDarkSuit).
++// Variant (env BULB_PROTO): 'P1' = the L74 report's sketch as written: OCCUPANCY on every resting cut cell, drowning not
++// read. 'P2' = DIRECTIONAL and drown-aware: per resting cut cell q and per side X of q (a component of the open graph less
++// q), X is FREE when some lure p in X drowns the body or ends it off every cut vertex; otherwise every step from X into q
++// costs the charge (`cell.enter[dir]`, the analyzer's one-way gate). Default 'P2'.
++import { TILE_TYPE_IDS as PROTO_TT, tileSemantics as protoTileSemantics, allOf as protoAllOf } from '../../frontend/modules/flashPanel/seedlingSemantics.js';
++
++const PROTO_DIR = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
++
++/** Articulation points of the 4-graph over `nodes` (a Set of cell indices). */
++export function cutVertices(nodes, width, height) {
++    const disc = new Map(); const low = new Map(); const ap = new Set(); let t = 0;
++    for (const root of nodes) {
++        if (disc.has(root)) continue;
++        // iterative Tarjan
++        const stack = [[root, -1, neighbours(root, width, height).filter((n) => nodes.has(n)), 0]];
++        disc.set(root, t); low.set(root, t); t += 1;
++        let rootKids = 0;
++        while (stack.length) {
++            const top = stack[stack.length - 1];
++            const [u, parent, ns] = top;
++            if (top[3] < ns.length) {
++                const v = ns[top[3]]; top[3] += 1;
++                if (!disc.has(v)) {
++                    disc.set(v, t); low.set(v, t); t += 1;
++                    if (u === root) rootKids += 1;
++                    stack.push([v, u, neighbours(v, width, height).filter((n) => nodes.has(n)), 0]);
++                } else if (v !== parent) low.set(u, Math.min(low.get(u), disc.get(v)));
++            } else {
++                stack.pop();
++                if (parent >= 0) {
++                    low.set(parent, Math.min(low.get(parent), low.get(u)));
++                    if (parent !== root && low.get(u) >= disc.get(parent)) ap.add(parent);
++                }
++            }
++        }
++        if (rootKids > 1) ap.add(root);
++    }
++    return ap;
++}
++
++/** One body's K-b′ verdict. */
++export function bottleneckVerdict(body, { grid, tileTypes, centre, classOf = guardClassOf, contactOf = contactHitsOf,
++    enemyClasses = ENEMY_CLASSES, chasers = CHASERS, stepFn = chaserStep, maxTicks = 600, engineLure = null }) {
++    const cls = classOf(body.tag);
++    const row = enemyClasses[body.tag];
++    if (!(cls.homing && cls.runRange > 0 && contactOf(body.tag)) || !chasers[body.tag] || !row) return null;
++    const { width, height, cells } = grid;
++    const open = new Set();
++    for (let i = 0; i < cells.length; i += 1) if (cells[i].kind === 'open' && !(cells[i].conditions?.length)) open.add(i);
++    const cellAt = (x, y) => Math.floor(y / T) * width + Math.floor(x / T);
++    const s = cellAt(centre[0], centre[1]);
++    if (!open.has(s)) return null;
++    const ap = cutVertices(open, width, height);
++    if (!ap.has(s)) return { body: label(body), tag: body.tag, spawn: xy(s, width), spawnCut: false };
++    const lethal = new Set(Object.entries(row.terrain ?? {}).filter(([, v]) => v === 'dies' || v === 'falls').map(([k]) => TERRAIN_TILE[k]));
++    const hb = row.hitbox ?? { w: 8, h: 8, ox: 4, oy: 4 };
++    const wall = (i) => i < 0 || i >= cells.length || cells[i].kind === 'wall';
++    const boxHits = (x, y) => {
++        const x0 = Math.floor((x - hb.ox) / T), x1 = Math.floor((x - hb.ox + hb.w - 1) / T);
++        const y0 = Math.floor((y - hb.oy) / T), y1 = Math.floor((y - hb.oy + hb.h - 1) / T);
++        for (let cy = y0; cy <= y1; cy += 1) for (let cx = x0; cx <= x1; cx += 1) {
++            if (cx < 0 || cy < 0 || cx >= width || cy >= height || wall(cy * width + cx)) return true;
++        }
++        return false;
++    };
++    const move = (x, y, vx, vy) => {   // `Mobile.as:85-115`: pixel steps per axis, stopped by a solid
++        let nx = x, ny = y;
++        for (let r = Math.abs(vx); r > 0; r -= 1) { const st = Math.min(1, r) * Math.sign(vx); if (boxHits(nx + st, ny)) break; nx += st; }
++        for (let r = Math.abs(vy); r > 0; r -= 1) { const st = Math.min(1, r) * Math.sign(vy); if (boxHits(nx, ny + st)) break; ny += st; }
++        return { x: nx, y: ny };
++    };
++    const lure = (p) => {
++        const [px, py] = xy(p, width).map((v) => v * T + T / 2);
++        let e = { x: centre[0], y: centre[1], v: { x: 0, y: 0 }, moveSpeed: row.speed, runRange: cls.runRange };
++        let still = 0;
++        for (let t = 0; t < maxTicks; t += 1) {
++            const r = stepFn(body.tag, e, { x: px, y: py }, { onScreen: true, move });
++            const moved = Math.hypot(r.x - e.x, r.y - e.y);
++            e = { ...e, x: r.x, y: r.y, v: r.v };
++            const c = cellAt(e.x, e.y);
++            if (lethal.has(tileTypes.get(c))) return { outcome: 'drown', at: c, t };
++            if (Math.abs(e.x - px) < hb.w / 2 + 2 && Math.abs(e.y - py) < hb.h / 2 + 3) return { outcome: 'reach', at: c, t };
++            still = moved < 0.01 ? still + 1 : 0;
++            if (still > 30) return { outcome: 'pin', at: c, t };
++        }
++        return { outcome: 'pin', at: cellAt(e.x, e.y), t: maxTicks };
++    };
++    const lures = new Map();
++    // The lure: the ENGINE's (the producer passes `engineLure(body, [x, y])`, a levelRun with the player stood on the cell;
++    // the same model the solver plays and the game witnesses), else the pure stepper above.
++    const lureOf = engineLure ? (p) => { const r = engineLure(body, xy(p, width)); return { ...r, at: r.at ? r.at[1] * width + r.at[0] : s }; } : lure;
++    for (const p of open) if (p !== s && cellPointDistance(p, centre, width) <= cls.runRange + T) lures.set(p, lureOf(p));
++    const resting = new Set([s]);
++    for (const r of lures.values()) if (r.outcome === 'pin' && ap.has(r.at)) resting.add(r.at);
++    // sides of each resting cell
++    const gates = [];
++    for (const q of resting) {
++        const seen = new Map();
++        let k = 0;
++        for (const n0 of neighbours(q, width, height)) {
++            if (!open.has(n0) || seen.has(n0)) continue;
++            k += 1; const q2 = [n0]; seen.set(n0, k);
++            while (q2.length) { const u = q2.pop(); for (const v of neighbours(u, width, height)) if (v !== q && open.has(v) && !seen.has(v)) { seen.set(v, k); q2.push(v); } }
++        }
++        for (const n of neighbours(q, width, height)) {
++            if (!open.has(n)) continue;
++            const side = seen.get(n);
++            const free = [...lures.entries()].some(([p, r]) => seen.get(p) === side && (r.outcome === 'drown' || !ap.has(r.at)));
++            const [qx, qy] = xy(q, width); const [nx, ny] = xy(n, width);
++            const dir = Object.entries(PROTO_DIR).find(([, [dx, dy]]) => nx + dx === qx && ny + dy === qy)[0];
++            gates.push({ q, from: n, dir, side, free });
++        }
++    }
++    const tally = {};
++    for (const r of lures.values()) tally[r.outcome] = (tally[r.outcome] ?? 0) + 1;
++    return { body: label(body), tag: body.tag, spawn: xy(s, width), spawnCut: true, resting: [...resting].map((i) => xy(i, width)), lures: tally, gates,
++        deathTile: chasers[body.tag]?.dropDeath?.becomes ?? null };
++}
++
++/** The charge on a K-b′ cell: the kill arm, AND the death tile's occupancy condition (D) when the class writes one. */
++export function bottleneckCharge(tag, arm, { chasers = CHASERS } = {}) {
++    const t = chasers[tag]?.dropDeath?.becomes;
++    if (t === undefined || t === null) return arm;
++    const sem = protoTileSemantics(t);
++    return sem?.kind === 'gated' && sem.condition ? protoAllOf(arm, sem.condition) : arm;
++}
++
++export const bottleneckCensus = [];
++
++/** Stamp K-b′ (+ D) for the bodies K kept no cut for, onto `onto`. */
++export function stampBottlenecks(room, out, keptBodies, { armOf = killArmOf, variant = process.env.BULB_PROTO || 'P2', level = null, engineLure = null } = {}) {
++    const { grid, tileTypes, bodies, centreOf } = room;
++    let cells = out.cells.slice();
++    for (const body of bodies) {
++        if (keptBodies.has(label(body))) continue;
++        const v = bottleneckVerdict(body, { grid, tileTypes, centre: centreOf(body), engineLure });
++        if (!v || !v.spawnCut) { if (v) bottleneckCensus.push({ level, ...v }); continue; }
++        const arm = armOf(body.tag);
++        if (arm.refuse || arm.free) { bottleneckCensus.push({ level, ...v, arm: arm.refuse ?? 'free' }); continue; }
++        const charge = bottleneckCharge(body.tag, arm.arm);
++        bottleneckCensus.push({ level, ...v, charge, variant });
++        if (variant === 'P1') {
++            const stamped = stampOccupancy({ ...out, cells }, new Set(v.resting.map(([x, y]) => y * grid.width + x)), charge);
++            cells = stamped.cells.slice();
++        } else {
++            for (const g of v.gates) {
++                if (g.free) continue;
++                const c = cells[g.q];
++                const prior = c.enter?.[g.dir];
++                if (prior === null) continue;
++                cells[g.q] = { ...c, kind: c.kind === 'open' ? 'directional' : c.kind, labels: [...(c.labels ?? []), 'bottleneck'],
++                    enter: { ...(c.enter ?? {}), [g.dir]: [...(Array.isArray(prior) ? prior : prior === undefined ? [] : [prior]), charge] } };
++            }
++        }
++    }
++    return { ...out, cells };
++}

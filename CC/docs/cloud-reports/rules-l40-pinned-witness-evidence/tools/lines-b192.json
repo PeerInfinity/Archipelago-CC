@@ -1,0 +1,8 @@
+{
+  "_doc": "bob@192,480 (spawn (12,30), a 1-wide E-W corridor row 30) entered moving E from i/h (P2 gates (8,30) N, (9,30) E, (12,30) E). Boot (8,31) in i (128 px from the puncher, out of its leash). dst: g (15..16, 29..30). Side-pass: hold the bob's attention against one wall (y), then pass along the other.",
+  "b192.dash.naked":   {"scn":"b192-e","hold":"naked","segs":[{"to":[136,488]},{"keys":["right"],"n":160}]},
+  "b192.topbot.naked": {"scn":"b192-e","hold":"naked","segs":[{"to":[136,488]},{"to":[150,482.5]},{"keys":["up"],"until":{"body":"bob@192,480","q":"dx","op":"<=","v":24},"max":500},{"keys":["down"],"n":10},{"keys":["down","right"],"n":30},{"keys":["right"],"n":80}]},
+  "b192.bottop.naked": {"scn":"b192-e","hold":"naked","segs":[{"to":[136,488]},{"to":[150,493]},{"keys":["down"],"until":{"body":"bob@192,480","q":"dx","op":"<=","v":24},"max":500},{"keys":["up"],"n":10},{"keys":["up","right"],"n":30},{"keys":["right"],"n":80}]},
+  "b192.wait.naked":   {"scn":"b192-e","hold":"naked","segs":[{"to":[136,488]},{"keys":[],"until":{"body":"bob@192,480","q":"dx","op":"<=","v":30},"max":500},{"keys":["right"],"n":120}]},
+  "b192.dash.shf":     {"scn":"b192-e","hold":"shf","segs":[{"to":[136,488]},{"keys":["right"],"n":160}]}
+}

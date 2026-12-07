@@ -1,0 +1,8 @@
+{
+  "_doc": "i (8,31) → row 30 east past bob@192,480 → g → its pit fallthrough to L43 (the ER pair L39/L19 → L43's last link). Shield ×1 shoves the bob (Enemy.knockback); naked has no shove.",
+  "b192pit.dash.shf":   {"scn":"i-l43","hold":"shf","segs":[{"to":[136,488]},{"keys":["right"],"n":160},{"to":[232,440]}]},
+  "b192pit.dash2.shf":  {"scn":"i-l43","hold":"shf","segs":[{"to":[136,488]},{"keys":["right"],"n":110},{"to":[232,440]}]},
+  "b192pit.wait.shf":   {"scn":"i-l43","hold":"shf","segs":[{"to":[136,488]},{"keys":[],"until":{"body":"bob@192,480","q":"dx","op":"<=","v":30},"max":500},{"keys":["right"],"n":120},{"to":[232,440]}]},
+  "b192pit.dash.naked": {"scn":"i-l43","hold":"naked","segs":[{"to":[136,488]},{"keys":["right"],"n":160},{"to":[232,440]}]},
+  "b192pit.sword":      {"scn":"i-l43","hold":"sword","segs":[{"to":[136,488]},{"keys":["right"],"n":160},{"to":[232,440]}]}
+}
