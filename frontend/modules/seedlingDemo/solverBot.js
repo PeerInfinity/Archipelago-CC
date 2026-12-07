@@ -198,6 +198,8 @@ import {
     YETI_PORTAL_TAG,
     // ⛓ hammer-phase ICEST: the turret's attack range bounds the arm's staging point (`killIceTurretOnWalk`).
     ICE_TURRET,
+    // ⛓ hammer-phase MODEL-LIMIT REFUSAL: `levelRun`'s honest "cannot place / cannot model" class.
+    ModelLimit,
 } from './solverView.js';
 // ⛓ hammer-phase STRIKE-SLOT: the policy's selected-slot gate (a family file, OFF).
 import { STRIKE_SLOT, STRIKE_SLOT_COUNTS, pressIsBlade } from './strikeSlot.js';
@@ -206,10 +208,14 @@ import { SPEAR_ARM_COUNTS, spearArmSlot, spearStrikeGeometry } from './spearArm.
 import { tentacleWeaponArm } from './tbWeaponArms.js';
 // ⛓ hammer-phase L65→L68 HIT: a walk through strike bodies selects the held blade (`WALK_BLADE_ARM`, a family file, OFF).
 import { WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, walkBladeArmSlot } from './walkBladeArm.js';
+// ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, OFF).
+import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPrefix.js';
 // ⛓ hammer-phase ENTRY-38 SHOVE: a spear thrust waits out the gate that would swallow it (`SPEAR_PRESS_GATE_WAIT`, a family file, OFF).
 import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.js';
 // ⛓ hammer-phase ENTRY-38 STEP 2: a push chain's glide wait leans toward the next stance (`PRESS_GLIDE_FOLLOW`, a family file, OFF).
 import { PRESS_GLIDE_FOLLOW, blockSettledOn, pressGlideFollowHook } from './pressGlideFollow.js';
+// ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, OFF).
+import { HAMMER_RUNG_STALL_SHARE, stallShareSearch } from './hammerRungStallShare.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
 import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence } from './oppPressFallback.js';
 import { auditOppFallbackRedo, oppFallbackHitsAudits, oppFallbackHitsSentence, playerHitsSince } from './oppFallbackHits.js';
@@ -231,7 +237,9 @@ import {
     strikeDecideOpts,
 } from './strikePolicy.js';
 // ⛓⛓⛓ seedling-fidelity-bulb D3: a Bulb's kill is PLACED — the strike policy's veto and the segment's needs.
-import { dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
+import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
+// ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
+import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
 // ⛓ hammer-phase D1 — the progress emitter: every count point below is `activeProgress !== null` first.
@@ -507,7 +515,41 @@ function nameRefusal(e, obstacle, clause = '') {
 function nameRefusalByCode(e) {
     const kind = typeof e?.code === 'string' && Object.hasOwn(REFUSAL_BY_NAME.codes, e.code)
         ? REFUSAL_BY_NAME.codes[e.code] : null;
-    return kind === null ? e : nameRefusal(e, { kind, code: e.code });
+    if (kind === null) return nameModelLimit(e);
+    return nameRefusal(e, { kind, code: e.code });
+}
+
+/**
+ * ⛓ hammer-phase MODEL-LIMIT REFUSAL (`MODEL_LIMIT_REFUSAL`, OFF; joint with fidelity-31) — **AN HONEST "THIS RUN
+ * CANNOT PLACE / CANNOT MODEL THIS" IS A REFUSAL WITH ITS REASON, NOT A CRASH.**
+ *
+ * `levelRun` throws a `ModelLimit` (`modelLimit.js`; the message unchanged, only the class) where it knowingly does not
+ * represent a room or a step: the measured case is the user's solve #149 (`js-runtime-L63-exit`), "a WandShot in level
+ * 63 would collide with 5 Enemy-typed bod(ies) this run cannot place: …", which ended `threw — final` with refusals
+ * `error 1`. ON, it travels the housekeep D1 by-name path (`nameRefusal`): NAMED where the solve's own advance first
+ * sees it (`advanceNamingRefusals`, so every progress frame it unwinds through reads the kind `model-limit`), and a
+ * `SolverRefusal` only at the OUTERMOST `solveSegment` (`refusingByName`) — never inside the ladder, for D1's reason
+ * (the throw lands mid-tick, after the tick began mutating the run). The refusal's `obstacle` is
+ * `{kind: 'model-limit', limit, level, bodies}` (the class's own fields, never parsed from words); its words are the
+ * limit's, verbatim; `cause` is the `ModelLimit`.
+ *
+ * OFF: never asked — a `ModelLimit` is the plain throw it was (`'threw'`, kind `error`). `SEEDLING_MODEL_LIMIT_REFUSAL=1`
+ * / `withModelLimitRefusal(enabled, fn)`. Worker thread (the solve; `solveProgress` only reads the obstacle's kind).
+ */
+export const MODEL_LIMIT_REFUSAL = { enabled: globalThis.process?.env?.SEEDLING_MODEL_LIMIT_REFUSAL === '1' };
+export const MODEL_LIMIT_REFUSAL_DEFAULT = false;
+/** The obstacle kind a named `ModelLimit` carries (`solveProgress.progressKind` reads it as the kind `model-limit`). */
+export const MODEL_LIMIT_KIND = 'model-limit';
+
+/** Run `fn` with `MODEL_LIMIT_REFUSAL` set to `enabled`, restoring the previous value. */
+export function withModelLimitRefusal(enabled, fn) {
+    return withSwitch(MODEL_LIMIT_REFUSAL, enabled, fn);
+}
+
+/** `MODEL_LIMIT_REFUSAL` ON: a `ModelLimit` named (`obstacle` = its fields); anything else returned untouched. */
+function nameModelLimit(e) {
+    if (!MODEL_LIMIT_REFUSAL.enabled || !(e instanceof ModelLimit)) return e;
+    return nameRefusal(e, { kind: MODEL_LIMIT_KIND, limit: e.limit, level: e.level, bodies: [...e.bodies] });
 }
 
 /** `run.advance(held)`, a coded throw named on its way out (the solve's own advance: `solveSegment`'s view). */
@@ -3162,6 +3204,110 @@ export function withGoalStartWaitLaterPass(later, fn) {
 export function isLadderExhausted(e) {
     return e instanceof SolverRefusal && typeof e.message === 'string'
         && e.message.includes('the combat ladder is EXHAUSTED');
+}
+
+/**
+ * ⛓ hammer-phase L40 TOTEM (`APITEM_START_WAIT`, OFF) — **AN `apitem` CONTACT WALK THAT REFUSES IS ASKED AGAIN AFTER
+ * THE PLAYER IDLES WHERE THE GOAL BEGAN, AND THE FORCED-HIT PROOF WAITS BEHIND THOSE IDLES.**
+ *
+ * `GOAL_START_WAIT` re-asks a CLEAR-TAG goal after an idle at its first tick; the `apitem` verb's contact walk had no
+ * such re-ask, so an arrival whose bodies are in the wrong phase refuses although the same room a few ticks later
+ * admits a hitless line. And under the anytime budget that walk never reached its EXHAUSTED refusal: rung 6 (FORCED
+ * HIT) proves, over a 36-set input tree stepped on forks, whether a hit is forced — before any idle was ever tried.
+ * MEASURED (seed 1, re-measure-14's L1/A2+ 32:12, `wasm-location-40`, its 2560 held retry; slice
+ * `seedling-hammer-l40-totem` report §3): OFF the dashless pass spends 2561 units, ~1467 crusher-fork points of them
+ * in `proveForcedHit`, and the full pass gets 1 (deadline refusal). With no limit both passes refuse (the dashless
+ * ladder EXHAUSTED on a lobbed bomb at the presser stance; the full pass dies to it while press-killing). The same
+ * request idled 15–45 ticks at its arrival (all but 23) solves hitless, and with rung 6 off the dashless ladder
+ * EXHAUSTS at 1094 units.
+ *
+ * ON: the contact walk's FIRST ask runs with rung 6 DEFERRED (the ladder refuses as it does with `FORCED_HITS`
+ * off). When it refuses (not on a deadline) with its ladder EXHAUSTED, or after the deferral fired, the segment is REWOUND to the walk's first tick, the player idles
+ * `waits[k]` ticks there (no keys), and the walk is asked again, still deferred — over `waits` in order, the first
+ * that solves is kept. An idle that takes a hit, dies or crosses a level edge ends the schedule. Every wait refused
+ * → the walk is asked once more from the rewound first tick with rung 6 ALLOWED, i.e. exactly the OFF ask (its
+ * answer is the answer). A hitless idle is tried before a proven hit is billed; nothing here admits a hit. The
+ * waits are not deferred to a later anytime pass (`GOAL_START_WAIT_PASS` / FLIPBLOCK): the deferral itself saves
+ * the budget the proof spent. Any other first refusal (no deferral fired, not EXHAUSTED: the ask was OFF's own) is
+ * re-thrown unchanged — measured: the L71 chest capture's kill-count refusal, which waits only turned into a deadline.
+ * Nothing reads a level, a coordinate or an enemy class. No rewind → OFF's ask.
+ * OFF: never asked (`apitemStartWaitDefersForcedHit` is false). `SEEDLING_APITEM_START_WAIT=1` /
+ * `withApitemStartWait(enabled, fn)`. Worker thread (the solve).
+ */
+export const APITEM_START_WAIT = { enabled: globalThis.process?.env?.SEEDLING_APITEM_START_WAIT === '1',
+    /** The idles tried, in order (ticks): GOAL_START_WAIT's schedule with its half first. */
+    waits: [25, 50, 100, 200, 400, 800] };
+export const APITEM_START_WAIT_DEFAULT = false;
+/** Per-run counts (ON only): `asked` walks, `deferred` rung-6 entries skipped, `tries` `{t, wait, ok, why}`, `fallbacks`. */
+export const APITEM_START_WAIT_COUNTS = { asked: 0, deferred: 0, tries: [], fallbacks: 0 };
+/** Zero `APITEM_START_WAIT_COUNTS`. */
+export function resetApitemStartWaitCounts() {
+    APITEM_START_WAIT_COUNTS.asked = 0;
+    APITEM_START_WAIT_COUNTS.deferred = 0;
+    APITEM_START_WAIT_COUNTS.tries.length = 0;
+    APITEM_START_WAIT_COUNTS.fallbacks = 0;
+}
+
+/** Run `fn` with `APITEM_START_WAIT` set to `enabled`, restoring the previous value. */
+export function withApitemStartWait(enabled, fn) {
+    return withSwitch(APITEM_START_WAIT, enabled, fn);
+}
+
+/** Set (ON only) while a contact walk's deferred asks run: rung 6 is not entered. */
+const APITEM_START_WAIT_ASK = { deferForcedHit: false };
+
+/** Rung 6's entry: is the forced-hit proof deferred behind `APITEM_START_WAIT`'s idles? (OFF: always false.) */
+export function apitemStartWaitDefersForcedHit() {
+    if (!APITEM_START_WAIT_ASK.deferForcedHit) return false;
+    APITEM_START_WAIT_COUNTS.deferred += 1;
+    return true;
+}
+
+/**
+ * `APITEM_START_WAIT`'s schedule around one contact walk. `ask()` runs the walk; `rewindTo(t0)` cuts the segment back to
+ * tick `t0` (the run, the keys and the per-goal state); `idle(wait)` plays `wait` no-key ticks and returns `null` or
+ * why the idle failed; `stopped()` is the anytime deadline's trip. Returns what the kept ask returned.
+ */
+export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canRewind }) {
+    if (!canRewind) return ask();
+    APITEM_START_WAIT_COUNTS.asked += 1;
+    const deferred = (fn) => {
+        const was = APITEM_START_WAIT_ASK.deferForcedHit;
+        APITEM_START_WAIT_ASK.deferForcedHit = true;
+        try { return fn(); } finally { APITEM_START_WAIT_ASK.deferForcedHit = was; }
+    };
+    let last = null;
+    const d0 = APITEM_START_WAIT_COUNTS.deferred;
+    try {
+        return deferred(ask);
+    } catch (e) {
+        if (!(e instanceof SolverRefusal) || stopped()) throw e;
+        // the deferral never fired and the ladder did not EXHAUST: the ask was OFF's own, and so is its refusal
+        if (APITEM_START_WAIT_COUNTS.deferred === d0 && !isLadderExhausted(e)) throw e;
+        last = e;
+    }
+    for (const wait of APITEM_START_WAIT.waits) {
+        if (stopped()) throw last;
+        rewindTo(t0);
+        const why = idle(wait);
+        if (why !== null) {
+            APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: false, why });
+            break;
+        }
+        try {
+            const out = deferred(ask);
+            APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: true, why: null });
+            return out;
+        } catch (e) {
+            APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: false, why: String(e?.message ?? e).slice(0, 200) });
+            if (!(e instanceof SolverRefusal) || stopped()) throw e;
+            last = e;
+        }
+    }
+    if (stopped()) throw last;
+    APITEM_START_WAIT_COUNTS.fallbacks += 1;
+    rewindTo(t0);
+    return ask();
 }
 
 /**
@@ -8273,6 +8419,32 @@ export function withDashKeepPartial(enabled, fn) {
 }
 
 /**
+ * ⛓ SEEDLING HAMMER-PHASE L12-DASH (`seedling-hammer-l12-dash`; ⚖ the user 2026-12-05: *"Investigate why the solver
+ * gives up on finding dash opportunities in L12."*) — **THE DASH-ONLY WINDOW REFILLS ON EVERY ACCEPTED DASH WINDOW.**
+ * OFF by default.
+ *  - OFF (today): the full pass's dash-only window (`DASH_ONLY_WINDOW`, `jsRuntimeSolver.passShouldStop`) trips at the
+ *    pass's 86th `sword-dash` ask, however many windows the scan was still accepting. A corridor longer than ~85/4
+ *    rejected start ticks (four prefixes a tick) keeps only the windows found before the cut (`DASH_KEEP_PARTIAL`).
+ *  - ON: when the window cut a full pass's scan, `jsRuntimeSolver.dashRefillPass` asks that pass ONCE MORE after the
+ *    passes, its window counting the `sword-dash` asks SINCE THE SCAN'S LAST ACCEPTED WINDOW (`dashWindowAcceptCount`),
+ *    to the attempt's budget; its plan replaces the one in hand only when `betterAnswer` prefers it. A scan that keeps
+ *    certifying windows keeps scanning; one that goes a whole window without a certificate stops as OFF's did.
+ * The counter is read only by that pass's window (worker thread: `solveAnytime` → `passShouldStop`); incrementing it
+ * decides nothing. Under the whole-pass window (`DASH_ONLY_WINDOW` OFF) the switch does nothing.
+ */
+export const DASH_WINDOW_REFILL = { enabled: globalThis.process?.env?.SEEDLING_DASH_WINDOW_REFILL === '1' };
+export const DASH_WINDOW_REFILL_DEFAULT = false;
+
+/** Run `fn` with `DASH_WINDOW_REFILL` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashWindowRefill(enabled, fn) {
+    return withSwitch(DASH_WINDOW_REFILL, enabled, fn);
+}
+
+/** How many dash windows `planSwordDash` has accepted in this module instance (monotone; `DASH_WINDOW_REFILL` reads it). */
+let dashWindowAccepts = 0;
+export const dashWindowAcceptCount = () => dashWindowAccepts;
+
+/**
  * ⛓ SEEDLING HAMMER-PHASE DASH (`seedling-hammer-dash-window`; ⚖ the user queued it 2026-10-30, planner
  * `seedling-hammer-phase-planning-2`) — **THE WHOLE-CHAIN DASH IS ASKED UNDER A `stand` TAIL TOO.** OFF by default.
  *  - OFF (today): `walkTo` asks `spinnerDashWhole` (fidelity L40BK2 D2, `dashSpinnerForecast`) only for a corridor with
@@ -8925,6 +9097,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
             if (better) best = got;
         }
         if (best) {
+            dashWindowAccepts += 1; // ⛓ L12-DASH: read only by `DASH_WINDOW_REFILL`'s window
             windows.push({ at, pattern: best.row.prefix });
             current = best.row.ticks;
             bestWalk = best.walk;
@@ -17127,7 +17300,7 @@ function pressReadyAt(view, state, rect, hitsTimer, lastPressAt, press) {
 }
 
 function previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, stall = null,
-    limit, alternatives, from = 0, st0 = null, trail = null }) {
+    limit, alternatives, from = 0, st0 = null, trail = null, known = null }) {
     const n = run.ticksCompleted;
     const live = run.entities('spinnerBodies') ?? [];
     const rows = run.spinnerForecast(limit + STEP_LOOKAHEAD + 2);
@@ -17136,6 +17309,9 @@ function previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, stal
     let hold = null;
     for (let o = from; o < limit; o += 1) {
         if (trail) trail[o] = st;
+        // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE` ON only; OFF `known` is null): a state this tick
+        // that an earlier walk of the same rung ask walked into a corner from
+        if (known) { const c = known(o, st); if (c !== null) return { end: 'corner', at: c }; }
         const bodies = o === 0 ? live.map((b) => b.rect) : rows[o - 1];
         if (!bodies || bodies.length !== live.length || !rows[o + 1]) return { end: 'unknown', at: o };
         const view = previewViewAt(run, o, st, live, step);
@@ -17246,6 +17422,11 @@ function hammerPhaseRung(run, { index, hitsTimer, lastPressAt, strike, alternati
     const ahead = clearAhead(run, { index, hitsTimer, lastPressAt, strike, alternatives }, cache);
     if (ahead.end !== 'corner') return { fired: false };
     const corner = ahead.at;
+    // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE`, OFF ⇒ not reached): the same search, the stall walked once
+    if (HAMMER_RUNG_STALL_SHARE.enabled) {
+        return stallShareSearch({ corner, rung: HAMMER_PHASE_RUNG, start: (at) => cache.last.trail[at],
+            walk: (w) => previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, alternatives, ...w }) });
+    }
     let tried = 0;
     for (let at = corner - 1; at >= 0; at -= HAMMER_PHASE_RUNG.step) {
         for (let ticks = 1; ticks <= HAMMER_PHASE_RUNG.maxTicks; ticks += 1) {
@@ -31396,6 +31577,8 @@ function solveSegmentUnder({
             // ⛔ `SKIRTED` is keyed by the run the walk skirted with — the view — so the view's entry is carried
             run = viewOf(fresh, t);
             if (SKIRTED.has(was.run)) SKIRTED.set(run, SKIRTED.get(was.run));
+            // ⛓ hammer-phase BULB REWIND CARRY (`REWIND_CARRY_DROP_KILL`, OFF: only counted) — the drop-kill needs too
+            carryDropKillNeeds(was.run, run, t);
             rewoundInner = fresh;
             return {
                 run,
@@ -33668,7 +33851,9 @@ function solveSegmentUnder({
                         && walk.samples.length > at + ticks) {
                         const i = walk.samples.length - 1;
                         const next = probeSamples(walk.samples.slice(-1), dangerExcept);
-                        if (next && next.sources.every((x) => !x.phase) && i - ticks > lastReach) {
+                        if (next && next.sources.every((x) => !x.phase) && i - ticks > lastReach
+                            && (!PHASE_PARTIAL_PREFIX.enabled || phasePartialPrefixClean(walk.samples,
+                                (sms) => probeSamples(sms, dangerExcept), { t: run.ticksCompleted, level: run.level, at, ticks }))) {
                             partial = { at, ticks, walk, door, wps, partial: next.sources.map((x) => x.id) };
                         }
                     }
@@ -34228,6 +34413,50 @@ function solveSegmentUnder({
         // ⛓ BAIT and the ceiling arm read the head of the ordered set, which
         // is the body the single-return chooser used to hand them.
         const body = removable[0] ?? null;
+        // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF: not asked) — a shield bump that puts the body into terrain that kills it
+        if (BULB_SHOVE.enabled && body && body.stepped !== false) {
+            const shove = deriveHazardShove(run, body, {
+                inventory: run.progress('inventory'),
+                fork,
+                knocksBack: (() => { try { return chaserKnocksBack(body.tag); } catch { return false; } })(),
+                terrainKills: (t) => terrainKillsTag(body.tag, t),
+                corridorFrom: (f) => {
+                    try {
+                        planWaypoints(f.world, f.state, aim, allowTeleporter, solverPlanOpts(f, senseContacts(f)));
+                        return true;
+                    } catch (e) {
+                        if (e instanceof BotDriverV2Error) return false;
+                        throw e;
+                    }
+                },
+                standable: (x, y) => plannerObstacleAt(run.world, x, y, null, solverPlanOpts(run, contacts)) === null,
+                // the fork walks to a stance with NO strike: the shove's whole point is that no press kills it in place
+                approach: (f, stance) => {
+                    const keys = [];
+                    try {
+                        const wps = planWaypoints(f.world, f.state, stance, null, solverPlanOpts(f, senseContacts(f)));
+                        for (let wi = 0; wi < wps.length; wi += 1) {
+                            drive(f, wps[wi], keys, {
+                                until: 'arrival', tolerance, maxTicks: maxTicksPerTarget, avoidVolumes: true,
+                                contacts: senseContacts(f), grazes: [], strike: null, intermediate: wi < wps.length - 1,
+                                what: `${what} (shove stance) waypoint ${wi} (${wps[wi].x},${wps[wi].y})`,
+                            });
+                        }
+                    } catch (e) {
+                        if (!(e instanceof BotDriverV2Error)) throw e;
+                        return { ok: false, why: String(e.message).split('\n')[0].slice(0, 160) };
+                    }
+                    return { ok: true, keys };
+                },
+            });
+            if (shove.keys) {
+                rowFor('shove-hazard', refused, { target: body.id, program: shove.program.join('+') });
+                const rec = driveHazardShove(run, perTick, body, shove, (m) => refuse(`${what}: ${m}`, { goal }));
+                records.push({ goal: goal.kind, strategy: 'shove-hazard', ...rec, why: shove.why });
+                return { escalations };
+            }
+            refused = { rung: 'shove-hazard', why: shove.why };
+        }
         let baitWhy = null;
         if (body && body.stepped === false) {
             baitWhy = `${body.id} is a STATIC census body (\`speed 0\`, and this room's `
@@ -35074,7 +35303,7 @@ function solveSegmentUnder({
             rowFor('forced-hit', { rung: lastOption, why: lastWhy }, { coveredGoal: coveredGoal.id });
             lastOption = 'forced-hit';
         } else if (FORCED_HITS.enabled && fork !== null && Array.isArray(corridor) && corridor.length > 0
-            && !rungGate('forced-hit')) {
+            && !apitemStartWaitDefersForcedHit() && !rungGate('forced-hit')) {
             if (activeProgress !== null) progressRung('forced-hit');
             const lastRefused = { rung: lastOption, why: lastWhy };
             // ⛓ FORCEDHITXC D3: the hitless continuation only for a walk with an exit to cross (`crossTo`)
@@ -37751,6 +37980,51 @@ function solveSegmentUnder({
         throw first;
     };
 
+    /**
+     * ⛓ hammer-phase L40 TOTEM (`APITEM_START_WAIT`, OFF) — the `apitem` contact walk under the switch's schedule
+     * (`apitemStartWaitSchedule`): the rewind and the per-goal cut-back are `execClearTagWaiting`'s.
+     */
+    const execApitemContactWaiting = (walk) => {
+        const t0 = perTick.length;
+        const logs = [rows, records, grazes, dangerQueries, hypothesisLedger, dashWalks, fineLatticeWalks, phaseDriveLeft,
+            lapseNarrowWalks, forcedHits, rewinds];
+        const lengths = logs.map((a) => a.length);
+        const sets = [[exemptions, new Set(exemptions)], [refusedOrders, new Set(refusedOrders)]];
+        const seg = activeProgress?.seg ?? null;
+        const depth = seg?.stack?.length ?? 0;
+        let lastErr = null;
+        const ask = () => {
+            try { return walk(); } catch (e) { lastErr = e; throw e; }
+        };
+        return apitemStartWaitSchedule({
+            t0, ask, canRewind: rewind !== null, stopped: () => Boolean(activeDeadline?.first),
+            rewindTo: (t) => {
+                if (seg !== null && seg === (activeProgress?.seg ?? null) && seg.stack.length > depth) {
+                    progressLeave(seg.stack[depth], lastErr);
+                }
+                rewind.to(t);
+                logs.forEach((a, i) => { a.length = lengths[i]; });
+                for (const [set, was] of sets) { set.clear(); for (const v of was) set.add(v); }
+                applied = [];
+                openerChain = [];
+                goalPlanExtra = {};
+                goalRides = new Set();
+            },
+            idle: (wait) => {
+                const h0 = (run.ledger('playerHits') ?? []).length;
+                const d0 = (run.ledger('playerDeaths') ?? []).length;
+                for (let i = 0; i < wait; i += 1) {
+                    perTick.push(NO_HELD_PREVIEW);
+                    const { transition } = run.advance(NO_HELD_PREVIEW);
+                    if (transition) return `the idle crossed to level ${transition.to_level}`;
+                    if ((run.ledger('playerHits') ?? []).length > h0
+                        || (run.ledger('playerDeaths') ?? []).length > d0) return `the idle is hit at its tick ${i + 1}`;
+                }
+                return null;
+            },
+        });
+    };
+
     // ── the goals, in order ───────────────────────────────────────────
     let dropKillGoal = 0;
     for (const goal of goals) {
@@ -38101,7 +38375,9 @@ function solveSegmentUnder({
                 rejected: resolved.rejected,
                 keys: [],
             });
-            walkTo(goal, centre, { what: `${whatA} contact` });
+            const contactWalk = () => walkTo(goal, centre, { what: `${whatA} contact` });
+            if (APITEM_START_WAIT.enabled) execApitemContactWaiting(contactWalk);
+            else contactWalk();
             const taken = takenRow();
             if (!taken) {
                 refuse(`${whatA}: the walk reached the apitem's centre (${centre.x},${centre.y}) `

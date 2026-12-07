@@ -1,0 +1,30 @@
+{
+  "what": "hammer-phase MODEL-LIMIT REFUSAL — the two witness solves (hammerModelLimit.test.js rows A and B). Each is a seed-1 divergence-sweep leg (`scripts/procgen/seedling-divergence-legs.mjs`, named by KEY), staged with `seedlingCanCross.buildArrivalStaging` at the leg's arrival, holding the leg's AP sphere inventory mapped to the seam's items PLUS the Wand in slot 2 (the user's solve #149 walk held it at seamTime 116818; the AP route's sphere for these legs has not reached it yet), `time` = #149's seamTime. Goal = the leg's exit cell as a `reach-exit`.",
+  "rows": {
+    "A": {
+      "legKey": "level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_0_48",
+      "sphere": "5.7",
+      "level": 63, "arrival": { "x": 64, "y": 16 },
+      "inventory": ["torch", "fire", "wand", "spear", "sword", "shield", "conch"],
+      "primary": 2, "time": 116818,
+      "goal": { "kind": "reach-exit", "exit": { "x": 0, "y": 48 } },
+      "contactFidelity": { "wandShotTrapBodies": false },
+      "measured": {
+        "off": { "outcome": "threw", "kindTotals": { "bound": 1, "exhausted": 2, "error": 1 }, "lastWhyName": "ModelLimit" },
+        "on": { "outcome": "refused", "kindTotals": { "bound": 1, "exhausted": 2, "model-limit": 1 }, "lastWhyName": "SolverRefusal",
+          "obstacle": { "kind": "model-limit", "limit": "wandshot-unboxed-bodies", "level": 63,
+            "bodies": ["grenade@128,128", "darktrap@64,96", "darktrap@80,64", "darktrap@32,272", "darktrap@128,272"] } }
+      }
+    },
+    "B": {
+      "legKey": "level_40__r0c53 <- in_L41_0_160 -> exit:out_teleporter_944_96",
+      "sphere": "7.3",
+      "why": "A body class NO wand key models: an IceTurret beside a WandShot (`levelRun` refuses the pair: both projectile families are added at run time and their update order is the ADD order, which it does not hold). Census of the extract: L40 (iceturret@472,400) and L98 (iceturret@104,24). With `wandShotTrapBodies` AND `wandShotEnemyBodies` ON (and `wandShotChaserBodies` at its shipped ON) every press-census body of L40 is placed, so the limit that fires is this one: the refusal path stays covered after fidelity's flips.",
+      "level": 40, "arrival": { "x": 928, "y": 96 },
+      "inventory": ["torch", "fire", "wand", "sword", "shield", "conch", "feather"],
+      "contactFidelity": { "wandShotTrapBodies": true, "wandShotEnemyBodies": true },
+      "goal": { "kind": "reach-exit", "exit": { "x": 944, "y": 96 } },
+      "primary": 2, "time": 116818
+    }
+  }
+}

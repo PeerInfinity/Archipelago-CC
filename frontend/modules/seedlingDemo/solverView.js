@@ -156,6 +156,8 @@ export { TURRET_SPIT } from './turret.js';
 export { stepTurret } from './turret.js';
 // levelRun.js — botDriverV2, solverBot · physics 1, seedling 1
 export { canonicalDigestText, createLevelRun } from './levelRun.js';
+// modelLimit.js — solverBot · ⛓ hammer-phase MODEL-LIMIT REFUSAL: the class `levelRun`'s honest limits throw.
+export { ModelLimit } from './modelLimit.js';
 
 // ⛓ K2PREP: `Game.worldFrame`, the Spritemap step and the lava chain — simulation since `levelRun` steps the chain
 // (`lavaChain.js`); `hazards.js` imports them here and re-exports them (the beam, the axe, the danger map).
