@@ -1,0 +1,7 @@
+{"tape":"step-24-tile-12-3.json","finished":true,"tick":333,"tickCount":333,"level":17,"hitsEnd":2,"error":"","hitsRises":[{"tick":273,"hits":1,"level":17,"x":120,"y":40.231874293488104},{"tick":317,"hits":2,"level":17,"x":130.42281999332198,"y":40.231874293488104}]}
+{"tape":"step-24-tile-12-4.json","finished":true,"tick":351,"tickCount":351,"level":17,"hitsEnd":1,"error":"","hitsRises":[{"tick":279,"hits":1,"level":17,"x":120,"y":39.80000000000001}]}
+{"tape":"step-24-tile-13-3.json","finished":true,"tick":445,"tickCount":445,"level":17,"hitsEnd":0,"error":"","hitsRises":[]}
+{"tape":"step-24-tile-13-4.json","finished":true,"tick":395,"tickCount":395,"level":17,"hitsEnd":0,"error":"","hitsRises":[]}
+{"tape":"step-24-tile-13-5.json","finished":true,"tick":408,"tickCount":408,"level":17,"hitsEnd":1,"error":"","hitsRises":[{"tick":356,"hits":1,"level":17,"x":138.3456264193383,"y":70.56454303411692}]}
+{"tape":"step-24-tile-14-3.json","finished":true,"tick":371,"tickCount":371,"level":17,"hitsEnd":0,"error":"","hitsRises":[]}
+{"tape":"step-24-tile-14-4.json","finished":true,"tick":401,"tickCount":401,"level":17,"hitsEnd":0,"error":"","hitsRises":[]}
