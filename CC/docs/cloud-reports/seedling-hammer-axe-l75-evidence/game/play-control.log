@@ -1,0 +1,3 @@
+# box lock: TAKEN by seedling-hammer-axe-l75 witness (browser, pid 1493) — head d98002615, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW {"tape":"l75-axe-walk-s4-control","rep":1,"page":"seedling_bot_ap_p4h","finished":true,"obs":601,"tick_count":600,"end":{"level":75,"x":28.269387174702207,"y":56.87513812634151},"hits":1,"maxHits":2,"contactTicks":212,"firstContact":{"t":200,"level":75,"x":65,"y":179,"hits_timer":19,"drown_timer":0,"hits":1},"deaths":null,"slots":[0,1,2,3],"bulbLast":"never seen","verdict":"GAME NO"}

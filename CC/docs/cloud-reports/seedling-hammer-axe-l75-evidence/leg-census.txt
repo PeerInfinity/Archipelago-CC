@@ -1,0 +1,103 @@
+legs 896; legs in a level with a spinning axe: 87
+  PULL  (corridor enters reach AND a bend moves — the rung's precondition): 1
+  reach (corridor enters reach, no interior bend to pull — the rung returns before previewing): 6
+  clear (corridor never enters reach): 42
+  loc   (location goal, no point to plan to here): 22
+  noplan: 16
+
+PULL
+  level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96  — axe@80,224  moved 1/6
+
+reach
+  level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_112_0  — axe@64,144
+  level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_0_160  — axe@64,144
+  level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_224_304  — axe@256,144
+  level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_96_0  — axe@256,144
+  level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64  — axe@112,144
+  level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144  — axe@112,144
+
+loc
+  level_61__r0c10 <- in_L62_96_304 -> location:L63 flag 1: lightpole@64,88 cleared  — axe@64,144, axe@160,80
+  level_61__r0c10 <- in_L63_0_48 -> location:L63 flag 1: lightpole@64,88 cleared  — axe@64,144, axe@160,80
+  level_63__r0c1 <- in_L61_224_48 -> location:L62 flag 0: lightpole@120,200 cleared  — axe@128,80
+  level_63__r0c1 <- in_L61_224_96 -> location:L62 flag 0: lightpole@120,200 cleared  — axe@128,80
+  level_63__r0c1 <- in_L62_192_304 -> location:L62 flag 0: lightpole@120,200 cleared  — axe@128,80
+  level_63__r0c1 <- in_L62_240_304 -> location:L62 flag 0: lightpole@120,200 cleared  — axe@128,80
+  level_63__r6c9 <- in_L65_128_0 -> location:L63 flag 7: lightpole@112,272 cleared  — axe@128,80
+  level_63__r10c2 <- in_L61_224_208 -> location:L63 flag 6: lightpole@48,272 cleared  — axe@128,80
+  level_63__r10c2 <- in_L65_32_0 -> location:L63 flag 6: lightpole@48,272 cleared  — axe@128,80
+  level_71__r0c6 <- in_L75_64_224 -> location:Level 071 - Chest  — axe@256,144
+  level_71__r0c6 <- in_L75_64_224 -> location:L71 flag 2: shieldlock@288,256 cleared  — axe@256,144
+  level_71__r0c6 <- in_L76_0_80 -> location:Level 071 - Chest  — axe@256,144
+  level_71__r0c6 <- in_L76_0_80 -> location:L71 flag 2: shieldlock@288,256 cleared  — axe@256,144
+  level_71__r0c6 <- in_L80_32_0 -> location:Level 071 - Chest  — axe@256,144
+  level_71__r0c6 <- in_L80_32_0 -> location:L71 flag 2: shieldlock@288,256 cleared  — axe@256,144
+  level_98 <- in_L93_112_80 -> location:Level 098 - Chest  — axe@96,64, axe@128,64
+  level_98 <- in_L99_112_112 -> location:Level 098 - Chest  — axe@96,64, axe@128,64
+  level_101__r4c2 <- in_L100_288_96 -> location:L101 flag 0: lightpole@144,64 cleared  — axe@80,224
+  level_101__r4c2 <- in_L102_64_96 -> location:L101 flag 0: lightpole@144,64 cleared  — axe@80,224
+  level_48__r2c10 <- in_L47_216_112 ~> level_48__r18c7 -> location:L48 flag 1: bosslock@48,144 cleared  — axe@208,224
+  level_48__r11c9 <- in_L47_216_112 ~> level_48__r18c7 ~> level_48__r2c10 -> location:Level 048 - Chest  — axe@208,224
+  level_63__r6c15 <- in_L65_128_0 ~> level_63__r6c9 -> location:Level 063 - Chest  — axe@128,80
+
+noplan
+  level_48__r7c0 <- in_L53_208_64 -> exit:out_teleporter_0_112  — axe@208,224  (A* start tile (1,7) in level 48 — for (16,112) — is not walkable: lethal-terrain)
+  level_54__r1c8 <- in_L53_144_240 -> exit:out_teleporter_144_0  — axe@128,432  (A* start tile (9,1) in level 54 — for (144,16) — is not walkable: lethal-terrain)
+  level_54__r27c8 <- in_L52_112_0 -> exit:out_teleporter_128_464  — axe@128,432  (A* start tile (8,28) in level 54 — for (128,448) — is not walkable: lethal-terra)
+  level_71__r0c6 <- in_L76_0_80 -> exit:out_teleporter_96_0  — axe@256,144  (A* start tile (18,16) in level 71 — for (288,256) — is not walkable: solid shiel)
+  level_71__r0c6 <- in_L76_0_80 -> exit:out_teleporter_224_304  — axe@256,144  (A* start tile (18,16) in level 71 — for (288,256) — is not walkable: solid shiel)
+  level_98 <- in_L93_112_80 -> exit:out_stairsup_112_112  — axe@96,64, axe@128,64  (A* goal tile (7,7) in level 98 — for (120,120) — is not walkable: solid lock at )
+  level_98 <- in_L99_112_112 -> exit:out_stairsup_112_112  — axe@96,64, axe@128,64  (A* goal tile (7,7) in level 98 — for (120,120) — is not walkable: solid lock at )
+  level_48__r2c10 <- in_L47_216_112 ~> level_48__r18c7 -> exit:out_pit_2_2  — axe@208,224  (A* goal tile (11,3) in level 48 — for (184,56) — is not walkable: pit Pit (t=6) )
+  level_71__r14c12 <- in_L75_64_224 ~> level_71__r0c6 -> exit:out_pit_10_17  — axe@256,144  (A* goal tile (12,13) in level 71 — for (200,216) — is not walkable: pit Pit (t=6)
+  level_71__r14c12 <- in_L76_0_80 ~> level_71__r0c6 -> exit:out_pit_10_17  — axe@256,144  (A* start tile (18,16) in level 71 — for (288,256) — is not walkable: solid shiel)
+  level_71__r14c12 <- in_L80_32_0 ~> level_71__r0c6 -> exit:out_pit_10_17  — axe@256,144  (A* goal tile (12,13) in level 71 — for (200,216) — is not walkable: pit Pit (t=6)
+  level_71__r16c19 <- in_L75_64_224 ~> level_71__r0c6 -> exit:out_teleporter_304_256  — axe@256,144  (no walkable tile path in level 71 from tile (6,1) to (19,16). The two are in dif)
+  level_71__r16c19 <- in_L76_0_80 ~> level_71__r0c6 -> exit:out_teleporter_304_256  — axe@256,144  (A* start tile (18,16) in level 71 — for (288,256) — is not walkable: solid shiel)
+  level_71__r16c19 <- in_L80_32_0 ~> level_71__r0c6 -> exit:out_teleporter_304_256  — axe@256,144  (no walkable tile path in level 71 from tile (14,18) to (19,16). The two are in d)
+  level_101__r0c6 <- in_L100_288_96 ~> level_101__r4c2 -> exit:out_teleporter_104_24  — axe@80,224  (no walkable tile path in level 101 from tile (18,15) to (6,1). The two are in di)
+  level_101__r0c6 <- in_L102_64_96 ~> level_101__r4c2 -> exit:out_teleporter_104_24  — axe@80,224  (no walkable tile path in level 101 from tile (2,6) to (6,1). The two are in diff)
+
+clear
+  level_48__r18c7 <- in_L47_216_112 -> exit:out_teleporter_112_304  — axe@208,224
+  level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_0_160  — axe@64,144, axe@160,80
+  level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_112_0  — axe@64,144, axe@160,80
+  level_61__r0c10 <- in_L62_96_304 -> exit:out_teleporter_160_0  — axe@64,144, axe@160,80
+  level_61__r0c10 <- in_L62_96_304 -> exit:out_teleporter_224_48  — axe@64,144, axe@160,80
+  level_61__r0c10 <- in_L63_0_48 -> exit:out_teleporter_160_0  — axe@64,144, axe@160,80
+  level_61__r0c10 <- in_L63_0_48 -> exit:out_teleporter_224_48  — axe@64,144, axe@160,80
+  level_61__r6c12 <- in_L63_0_96 -> exit:out_teleporter_224_96  — axe@64,144, axe@160,80
+  level_61__r13c12 <- in_L63_0_208 -> exit:out_teleporter_224_208  — axe@64,144, axe@160,80
+  level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_0_48  — axe@128,80
+  level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_0_96  — axe@128,80
+  level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_16_0  — axe@128,80
+  level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_64_0  — axe@128,80
+  level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_0_48  — axe@128,80
+  level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_0_96  — axe@128,80
+  level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_16_0  — axe@128,80
+  level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_64_0  — axe@128,80
+  level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_0_48  — axe@128,80
+  level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_0_96  — axe@128,80
+  level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_16_0  — axe@128,80
+  level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_64_0  — axe@128,80
+  level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_0_48  — axe@128,80
+  level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_0_96  — axe@128,80
+  level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_16_0  — axe@128,80
+  level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_64_0  — axe@128,80
+  level_63__r6c9 <- in_L65_128_0 -> exit:out_teleporter_128_304  — axe@128,80
+  level_63__r10c2 <- in_L61_224_208 -> exit:out_teleporter_0_208  — axe@128,80
+  level_63__r10c2 <- in_L61_224_208 -> exit:out_teleporter_32_304  — axe@128,80
+  level_63__r10c2 <- in_L65_32_0 -> exit:out_teleporter_0_208  — axe@128,80
+  level_63__r10c2 <- in_L65_32_0 -> exit:out_teleporter_32_304  — axe@128,80
+  level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_96_0  — axe@256,144
+  level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_224_304  — axe@256,144
+  level_71__r6c16 <- in_L72_0_256 -> exit:out_teleporter_304_96  — axe@256,144
+  level_71__r13c7 <- in_L85_80_0 -> exit:out_teleporter_16_304  — axe@256,144
+  level_75__r0c4 <- in_L74_16_144 -> exit:out_teleporter_64_0  — axe@80,144
+  level_75__r13c3 <- in_L71_96_0 -> exit:out_teleporter_64_224  — axe@80,144
+  level_98 <- in_L93_112_80 -> exit:out_teleporter_112_192  — axe@96,64, axe@128,64
+  level_98 <- in_L99_112_112 -> exit:out_teleporter_112_192  — axe@96,64, axe@128,64
+  level_101__r4c2 <- in_L102_64_96 -> exit:out_stairsup_48_96  — axe@80,224
+  level_101__r4c9 <- in_L102_160_96 -> exit:out_stairsup_144_96  — axe@80,224
+  level_103 <- in_L102_0_96 -> exit:out_teleporter_304_144  — axe@112,144
+  level_103 <- in_L104_144_128 -> exit:out_teleporter_0_64  — axe@112,144

@@ -3,6 +3,7 @@
   "family": [
     "arrivalSolid.js",
     "arrowLaneCrossing.js",
+    "axeHubHug.js",
     "axePricedCrossing.js",
     "bossTotemPolicy.js",
     "botDriverV1.js",
@@ -195,9 +196,9 @@
         "botDriverV2.js": 27,
         "bulbShove.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 87
+        "solverBot.js": 88
       },
-      "sites": 116,
+      "sites": 117,
       "seen": "both",
       "via": [
         "direct",
@@ -901,9 +902,9 @@
         "director.js": 4,
         "forcedHit.js": 2,
         "oppFallbackHits.js": 1,
-        "solverBot.js": 163
+        "solverBot.js": 165
       },
-      "sites": 233,
+      "sites": 235,
       "seen": "both",
       "via": [
         "direct",
@@ -978,7 +979,7 @@
           "bulbShove.js": 2,
           "forcedHit.js": 1,
           "oppFallbackHits.js": 1,
-          "solverBot.js": 94
+          "solverBot.js": 96
         },
         "presses": {
           "botDriverV2.js": 1,
@@ -1481,9 +1482,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 802
+        "solverBot.js": 804
       },
-      "sites": 945,
+      "sites": 947,
       "seen": "both",
       "via": [
         "direct",
@@ -1547,9 +1548,9 @@
         "bulbShove.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 154
+        "solverBot.js": 158
       },
-      "sites": 180,
+      "sites": 184,
       "seen": "both",
       "via": [
         "direct",
@@ -1683,9 +1684,9 @@
         "dangerMap.js": 3,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 384
+        "solverBot.js": 386
       },
-      "sites": 460,
+      "sites": 462,
       "seen": "both",
       "via": [
         "direct",
@@ -6208,10 +6209,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 85,
+        "solverBot.js": 87,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 106,
+      "sites": 108,
       "seen": "static",
       "via": [
         "import"
@@ -7462,9 +7463,10 @@
       "class": "seedling",
       "form": "constant",
       "files": {
+        "axeHubHug.js": 3,
         "hazards.js": 0
       },
-      "sites": 0,
+      "sites": 3,
       "seen": "static",
       "via": [
         "import"

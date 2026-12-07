@@ -1,0 +1,12 @@
+import { load, drive } from './walk.mjs';
+const R = '/home/user/Archipelago-CC/';
+const { levelSourceFromAtlas } = await import(R + 'frontend/modules/seedlingDemo/atlasSource.js');
+const { createRunForStaging } = await import(R + 'frontend/modules/seedlingDemo/tapeRunner.js');
+const { req } = load();
+const recs = new Map(req.source.records);
+const drop = (process.env.DROP ?? 'spinningaxe').split(',');
+const l75 = recs.get(75); recs.set(75, { ...l75, entities: l75.entities.filter((e) => !drop.includes(e.type)) });
+const ls = levelSourceFromAtlas(recs);
+const run = createRunForStaging(req.staging, ls, { capabilities: req.capabilities ?? null });
+const r = drive(run, JSON.parse(process.argv[2]), { log: !!process.env.LOG });
+console.log('END', JSON.stringify({ ...r, out: undefined, last: r.out.at(-1), hitsList: run.playerHits.map((h) => `${h.t}:${h.source}`) }));
