@@ -1191,10 +1191,11 @@ export class LayoutControlsManager {
       return;
     }
     if (this.ui.subRegionView === 'merged') {
-      // ⛓ merged: every drawn node but location nodes and the player, into merged's own store.
+      // ⛓ merged: every drawn node but location nodes and the player, into merged's own store. ⛓ AN-REGIONS-1: and
+      // never an always-boxed group's box (a compound parent: its members place it).
       const store = this.positionStore();
       store.clear();
-      this.ui.cy.nodes().not('.location-node').filter((n) => !n.hasClass('player')).forEach((node) => {
+      this.ui.cy.nodes().not('.location-node').filter((n) => !n.hasClass('player') && !isRegionGroupNode(n, 'box')).forEach((node) => {
         store.set(node.id(), { x: node.position('x'), y: node.position('y') });
       });
       return;

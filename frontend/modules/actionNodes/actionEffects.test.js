@@ -137,7 +137,9 @@ describe('(a) the mapping: needs.caused → after (mysteryCaseLogic.js visitLink
         expect(codeOf(() => compile(b))).toBe(MYSTERY_CASE_REFUSALS.LINKS_SHUTS_MISMATCH);
     });
 
-    it('refuses by name an export that has `travel` or a visit `region` (travel-not-modelled), wherever it is read', () => {
+    // AN-REGIONS-1 narrowed this: a WHOLE travel (every visit in a listed region) is modelled (actionRegionsCase.test.js);
+    // a travel that does not fit its regions, or a region with no travel, is still refused by name.
+    it('refuses by name an export whose `travel` or visit `region` it cannot model (travel-not-modelled), wherever it is read', () => {
         const travel = { ...EXPORT, travel: { start: 'shop', cost: 1, between: [], regions: [] } };
         const region = { ...EXPORT, visits: EXPORT.visits.map((v) => ({ ...v, region: 'shop' })) };
         expect(MYSTERY_CASE_REFUSALS.TRAVEL_NOT_MODELLED).toBe('travel-not-modelled');
