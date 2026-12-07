@@ -1,0 +1,13 @@
+t 101 at 136.6 72.0 level 103
+t 138 at 136.6 114.3 level 103
+t 150 at 136.6 115.5 level 103
+t 161 at 136.6 128.6 level 103
+t 201 at 106.7 135.7 level 103
+t 251 at 104.5 189.8 level 103
+t 301 at 104.5 234.9 level 103
+t 331 at 104.5 234.9 level 103
+t 401 at 160.9 248.0 level 103
+t 501 at 199.9 180.5 level 103
+t 601 at 280.6 152.4 level 103
+standing spans ≥ 3 ticks [{"from":140,"at":[136.6,114.7],"ticks":9},{"from":292,"at":[104.5,234.9],"ticks":42}]
+hits 0 level 102
