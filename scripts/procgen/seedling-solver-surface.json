@@ -33,6 +33,7 @@
     "pressGlideFollow.js",
     "pressKillGuards.js",
     "pressNoFacing.js",
+    "pressWaitHitRefused.js",
     "solveProgress.js",
     "solverBot.js",
     "solverEnvChannel.js",
@@ -909,10 +910,10 @@
         "director.js": 4,
         "forcedHit.js": 2,
         "oppFallbackHits.js": 1,
-        "solverBot.js": 165,
+        "solverBot.js": 166,
         "wandChaserWindow.js": 6
       },
-      "sites": 241,
+      "sites": 242,
       "seen": "both",
       "via": [
         "direct",
@@ -988,7 +989,7 @@
           "bulbShove.js": 2,
           "forcedHit.js": 1,
           "oppFallbackHits.js": 1,
-          "solverBot.js": 96,
+          "solverBot.js": 97,
           "wandChaserWindow.js": 3
         },
         "presses": {
