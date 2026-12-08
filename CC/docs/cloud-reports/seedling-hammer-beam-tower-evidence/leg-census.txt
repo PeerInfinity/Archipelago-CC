@@ -1,0 +1,22 @@
+legs with a beam tower in their level: 18
+series: 2
+clear: 9
+single: 7
+series level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64  [- > beamtower@144,200 > - > beamtower@208,248 > - > beamtower@144,200 > -]
+clear  level_103 <- in_L102_0_96 -> exit:out_teleporter_304_144  [-]
+clear  level_103 <- in_L104_144_128 -> exit:out_teleporter_0_64  [-]
+series level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144  [- > beamtower@144,200 > - > beamtower@208,248 > - > beamtower@144,200 > -]
+single level_104 <- in_L103_0_64 -> exit:out_teleporter_0_16  [- > beamtower@16,56 > - > beamtower@16,56 > - > beamtower@16,56 > -]
+clear  level_104 <- in_L103_0_64 -> exit:out_teleporter_144_128  [-]
+single level_104 <- in_L105_224_64 -> exit:out_teleporter_0_16  [- > beamtower@16,56 > -]
+single level_104 <- in_L105_224_64 -> exit:out_teleporter_144_128  [- > beamtower@16,56 > - > beamtower@16,56 > - > beamtower@16,56 > -]
+single level_105 <- in_L104_0_16 -> exit:out_teleporter_80_144  [- > beamtower@48,40 > - > beamtower@48,40 > - > beamtower@48,40 > - > beamtower@48,40 > -]
+clear  level_105 <- in_L104_0_16 -> exit:out_teleporter_224_64  [-]
+clear  level_105 <- in_L106_256_0 -> exit:out_teleporter_80_144  [-]
+single level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64  [- > beamtower@48,40 > - > beamtower@48,40 > - > beamtower@48,40 > - > beamtower@48,40 > -]
+clear  level_107 <- in_L102_224_96 -> exit:out_teleporter_0_48  [-]
+single level_107 <- in_L102_224_96 -> exit:out_teleporter_304_176  [- > beamtower@208,120 > beamtower@208,120+beamtower@208,136 > beamtower@208,136 > -]
+single level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48  [- > beamtower@208,136 > beamtower@208,120+beamtower@208,136 > beamtower@208,120 > -]
+clear  level_107 <- in_L108_0_32 -> exit:out_teleporter_304_176  [-]
+clear  level_108__r2c0 <- in_L107_304_176 -> exit:out_teleporter_0_32  [-]
+clear  level_108__r14c8 <- in_L109_0_112 -> exit:out_teleporter_224_224  [-]
