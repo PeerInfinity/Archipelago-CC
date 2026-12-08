@@ -140,8 +140,10 @@ describe('the committed seedling_er preset', () => {
         // ⛓ tile-rules-automation-r-a5: L40's body is r26c13 (r23c29 is now the t2-button column).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): the stair stands in level_40__r35c20 now (K-b′ cuts r26c13 at its entry gates).
         expect(nameOf(AP1)).toBe('level_40__r35c20 -> level_43__r13c7');
-        // AP_1: the stair is the base name, the twelve L43 edge teleporters are `#2`..`#13` — thirteen distinct AP exits.
-        const carriers = [...apExitNamesByEndpoint(AP1).entries()].filter(([, n]) => n?.startsWith('level_40__r26c13 -> level_43__r13c7'));
+        // AP_1: the stair and the twelve L43 edge teleporters — thirteen distinct AP exits.
+        // ⛓ tile-k-bprime-lure: the stair's own region is r35c20 now, so it takes the bare `level_40__r35c20 -> …` name and the
+        // twelve pits (r26c13) renumber: `out_pit_4_20` the bare name, the rest `#2`..`#12` (base: the stair bare, pits `#2`..`#13`).
+        const carriers = [...apExitNamesByEndpoint(AP1).entries()].filter(([, n]) => /^level_40__r\d+c\d+ -> level_43__r13c7( #\d+)?$/.test(n ?? ''));
         expect(new Set(carriers.map(([, n]) => n)).size).toBe(carriers.length);
         expect(carriers).toHaveLength(13);
         // the preset names the stair by its own (shuffled) AP exit, in a placement

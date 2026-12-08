@@ -19,6 +19,7 @@ import {
 } from './deriveTileLogic.js';
 import { MAZE_TILE_LIB } from './tileStep.js';
 import { LEARN_MAX_POINTS, learnMinimal, assertMonotoneWorld, pullUpSet } from './learnLattice.js';
+import { gateQuotientKey } from './gateQuotient.js';
 import {
     createState, step, getExitAt, worldInputs, sharedWorldOwnerAt, standsInArmedLane, strikeTargets, USE_PREFIX, TURN_PREFIX,
     actionUsable, blockWithinReach, latchCells,
@@ -90,13 +91,16 @@ export function nativeReachUnder(world, inventory, { cap = 400000 } = {}) {
  * the entry pricing of one region ask the same (arrival, inventory) reach — the certifier shares it.
  * ⛓ `memo`: memoise even with no cache passed (the LATCH SANDWICH's probes are lattice points the walk may ask again —
  * without the memo L40 laid re-searches them: 5,871 searches, more than with no prune). `count` sees each REAL search.
+ * ⛓⛓ `keyOf` (tile-k-bprime-lure, ⚖ design-13 2026-12-08 "build M2"): the GATE QUOTIENT (`gateQuotient.js`) — a point is keyed
+ * by its gate truths for the items the engine reads only through rule gates, so two points that walk the same world share
+ * one search (L40 laid: 9,504 → 2,731). `null` keys the point itself.
  */
-function cachedReach(cache, entered, reach, { memo = false, count = null } = {}) {
+function cachedReach(cache, entered, reach, { memo = false, count = null, keyOf = null } = {}) {
     const run = count ? (set) => { const r = reach(set); count(r); return r; } : reach;
     if (!cache && !memo) return run;
     const store = cache ?? new Map();
     return (set) => {
-        const key = `${entered.entrance.x},${entered.entrance.y}|${set.join('\u0001')}`;
+        const key = `${entered.entrance.x},${entered.entrance.y}|${keyOf ? keyOf(set) : set.join('\u0001')}`;
         if (!store.has(key)) {
             // ⛓ The MISS returns the FULL value (its caller may take witnesses from it at once); the store keeps the COMPACT one.
             // The lazy re-search calls `reach`, not `run`: it is no new search of the lattice, so `count` does not see it.
@@ -328,6 +332,8 @@ function refuseLattice(what, items, axis, maxPoints) {
  * `walk: 'rank' | 'learn'` forces one walk of the HYBRID (`walkFor`) — TEST-ONLY too (the learner ≡ rank pins).
  * `upSetGuard: false` drops the UP-SET GUARD (`upSetJudge`; rules-engine-nit-b) — TEST-ONLY (the mutant: the loose grant
  * comes back, `deriveLevelWorldLogic.pullUpSet.test.js`). With an axis-gated pull, `engine.upSet` counts its refusals.
+ * `gateQuotient: false` keys the reach memo by the point itself, not by the GATE QUOTIENT (`gateQuotient.js`) — TEST-ONLY (the
+ * on ≡ off pins); `{force: [item…]}` quotients items the proof keeps whole — the MUTANT only (`gateQuotient.test.js`).
  * `engine` = the work this call really did: `searches`/`states` of the engine searches it ran (cache misses, the
  * sandwich's probes included) and the lattice points the sandwich `skipped`.
  *
@@ -337,7 +343,7 @@ function refuseLattice(what, items, axis, maxPoints) {
  */
 export function deriveLevelWorldLogic(world, helpers, {
     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, cache = null, latchSandwich: sandwiching = true, walk: forcedWalk = null,
-    upSetGuard = true,
+    upSetGuard = true, gateQuotient = true,
 } = {}) {
     const sw = world.sharedWorld;
     if (!sw) throw new Error('level-world logic: the world is not a shared level world');
@@ -362,10 +368,11 @@ export function deriveLevelWorldLogic(world, helpers, {
     const engine = { searches: 0, states: 0, skipped: 0 };
     const count = (r) => { engine.searches += 1; engine.states += r.states; };
     const latched = sandwiching && latchEvents(world).length > 0;
+    const keyOf = gateQuotient ? gateQuotientKey(world, helpers, tileLib, gateQuotient === true ? {} : gateQuotient) : null;
     for (const from of sw.regions) {
         const entered = enteredAt(world, from);
         const reachOf = cachedReach(cache, entered, (set) => (native ? nativeReachUnder(entered, set)
-            : reachUnder(entered, set, helpers, { pickups: 'ap', tileLib })), { memo: latched || learning || Boolean(guard), count });
+            : reachUnder(entered, set, helpers, { pickups: 'ap', tileLib })), { memo: latched || learning || Boolean(guard), count, keyOf });
         const upHolds = upSetJudge(guard, reachOf, engine);
         const takes = (r, p, set) => owned(r.cells, p.to) !== null && (!upHolds || upHolds(set, (q) => owned(q.cells, p.to) !== null));
         const full = reachOf(fullPoint(axis));
@@ -439,7 +446,7 @@ export function deriveLevelWorldLogic(world, helpers, {
  */
 export function deriveEntryLogic(world, region, helpers, {
     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, arrivalBlocked = null, cache = null, arriveFrom = null, arriveAt = null,
-    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true,
+    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true, gateQuotient = true,
 } = {}) {
     const shared = Boolean(world.sharedWorld);
     if (arriveFrom !== null && !shared) throw new Error(`entry logic: arriveFrom "${arriveFrom}" needs a shared level world`);
@@ -476,6 +483,7 @@ export function deriveEntryLogic(world, region, helpers, {
     const reachOf = cachedReach(cache, entered, (set) => (native ? nativeReachUnder(entered, set)
         : reachUnder(entered, set, helpers, { pickups: 'ap', tileLib })), {
         memo: latched || learning || Boolean(guard), count: (r) => { engine.searches += 1; engine.states += r.states; },
+        keyOf: gateQuotient ? gateQuotientKey(entered, helpers, tileLib, gateQuotient === true ? {} : gateQuotient) : null,
     });
     // ⛓ rules-engine-nit-b: taken at `set` AND (an axis-gated pull's world) at every point above it, the own event never added.
     const upHolds = upSetJudge(guard, reachOf, engine);
