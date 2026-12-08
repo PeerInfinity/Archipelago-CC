@@ -68,7 +68,7 @@ const playTo = (tape, over, levelSource = atlasLevelSource()) => withContactFide
 describe('fidelity WANDTRAPBODIES — the key', () => {
     it('ships ON (the flip), is followed only by the later waves\' keys, and its env name is in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit']); // ⛓ wave 68: WANDENEMYBODIES
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame']); // ⛓ wave 68: WANDENEMYBODIES
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_SHOT_TRAP_BODIES');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
     });
