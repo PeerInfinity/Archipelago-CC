@@ -4,12 +4,13 @@
  * Distinct per world, independent of where the world came from, sensitive to
  * one wall bit, one gate rule and the game name, and carried by the AP header.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { buildHeader, scanHeader } from './apHeader.js';
-import { sha1, utf8 } from './hash.js';
+import { sha1, toHex, utf8 } from './hash.js';
 import * as manifestModule from './manifest.js';
 import { buildManifest, romIdFor } from './manifest.js';
 import { packWorld } from './packWorld.js';
@@ -19,14 +20,25 @@ const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
 const WORLDS = ['procgen_maze/AP_1', 'procgen_maze/AP_2', 'procgen_maze/AP_3', 'procgen_topdown/AP_1'];
 const romId = (rules) => packWorld(rules).manifest.rom_id;
+/** The rom_id definition recomputed with node:crypto: shares no helper with the code under test (no hash.js). */
+const recompute = (game, bytes) => createHash('sha1')
+    .update(Buffer.from(String(game), 'utf8')).update(Buffer.from([0x00])).update(Buffer.from(bytes))
+    .digest().readUInt32BE(0);
+// No preset-derived rom_id literal is pinned: a preset re-record (e.g. a goal fix) moves the
+// packed bytes and so the id, by design. The measured values live in the as-built only.
 
 describe('rom_id over game name + packed world', () => {
     it('is the first 4 bytes (big-endian) of SHA-1 over utf8(game) ‖ 0x00 ‖ packed bytes; the name alone is gone', () => {
+        // known-answer vector on a synthetic byte string (no preset): SHA-1("G" 00 01 02 03) = 8450a38f…
+        expect(romIdFor('G', new Uint8Array([1, 2, 3]))).toBe(0x8450a38f);
+        expect(recompute('G', [1, 2, 3])).toBe(0x8450a38f);
+        // hash.js's own sha1 against the same vector, as a separate check of that helper
+        expect(toHex(sha1(new Uint8Array([...utf8('G'), 0, 1, 2, 3]))).slice(0, 8)).toBe('8450a38f');
+        for (const p of WORLDS) {
+            const { bytes, manifest } = packWorld(load(p));
+            expect(Number(manifest.rom_id), p).toBe(recompute(manifest.game, bytes));
+        }
         const { bytes, manifest } = packWorld(load('procgen_maze/AP_3'));
-        const name = utf8(manifest.game);
-        const msg = new Uint8Array([...name, 0, ...bytes]);
-        const h = sha1(msg);
-        expect(Number(manifest.rom_id)).toBe(((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0);
         expect(Number(manifest.rom_id)).toBe(romIdFor(manifest.game, bytes));
         expect(manifest.rom_id).toMatch(/^0x[0-9a-f]{8}$/);
         expect(manifestModule.romIdOf).toBeUndefined();
@@ -40,7 +52,19 @@ describe('rom_id over game name + packed world', () => {
         const ids = WORLDS.map((p) => romId(load(p)));
         expect(new Set(ids).size).toBe(4);
         expect(new Set(WORLDS.map((p) => load(p).game_name))).toEqual(new Set(['Procgen Maze']));
-        expect(ids).toEqual(['0x4431c004', '0xb632b0ff', '0xd56a87f5', '0x794655ad']);
+    });
+
+    it('NEGATIVE CONTROL: same game name, world data differing only by one wall bit → different ids', () => {
+        const a = load('procgen_maze/AP_1');
+        const b = structuredClone(a);
+        const room = Object.values(b.preset_sidecars['1'])[0].playable_payload;
+        room.tiles[0] = room.tiles[0] ? 0 : 1;
+        const pa = packWorld(a), pb = packWorld(b);
+        expect(pb.manifest.game).toBe(pa.manifest.game);
+        expect(pb.bytes).not.toEqual(pa.bytes);
+        expect(pb.manifest.data_version).toBe(pa.manifest.data_version); // names unchanged: only the data moved
+        expect(pb.manifest.rom_id).not.toBe(pa.manifest.rom_id);
+        expect(Number(pb.manifest.rom_id)).toBe(recompute(pb.manifest.game, pb.bytes));
     });
 
     it('acceptance 2: preset-loaded = JSON round-tripped = structuredClone = packed twice; no path is hashed', () => {
@@ -93,10 +117,12 @@ describe('rom_id over game name + packed world', () => {
 
     it('acceptance 4: build the header, scan it, and its rom_id is the manifest\'s', () => {
         for (const p of WORLDS) {
-            const { manifest } = packWorld(load(p));
+            const { bytes, manifest } = packWorld(load(p));
             const prg = new Uint8Array(0x8000);
             prg.set(buildHeader(manifest), 0x7F00);
-            expect(scanHeader(prg).header.rom_id, p).toBe(Number(manifest.rom_id));
+            const scanned = scanHeader(prg).header.rom_id;
+            expect(scanned, p).toBe(Number(manifest.rom_id));
+            expect(scanned, p).toBe(recompute(manifest.game, bytes));
         }
         const { manifest } = buildManifest(readMazeRules(load('procgen_maze/AP_1')));
         expect(() => buildHeader(manifest)).toThrow(/no rom_id/);
