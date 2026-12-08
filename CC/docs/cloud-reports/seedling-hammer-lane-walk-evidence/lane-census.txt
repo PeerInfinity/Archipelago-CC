@@ -1,0 +1,21 @@
+legs with a beam tower in their level: 18  (BEAM_BOB_SPAN 8.606)
+one-band: 8
+clear: 10
+one-band       level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64  px one-band 177 tight 0 two 0; floor ≤ 48; beamtower@144,200 beamtower@208,248
+clear          level_103 <- in_L102_0_96 -> exit:out_teleporter_304_144  px one-band 0 tight 0 two 0; floor ≤ 0; 
+clear          level_103 <- in_L104_144_128 -> exit:out_teleporter_0_64  px one-band 0 tight 0 two 0; floor ≤ 0; 
+one-band       level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144  px one-band 177 tight 0 two 0; floor ≤ 48; beamtower@144,200 beamtower@208,248
+one-band       level_104 <- in_L103_0_64 -> exit:out_teleporter_0_16  px one-band 58 tight 0 two 0; floor ≤ 42; beamtower@16,56
+clear          level_104 <- in_L103_0_64 -> exit:out_teleporter_144_128  px one-band 0 tight 0 two 0; floor ≤ 0; 
+clear          level_104 <- in_L105_224_64 -> exit:out_teleporter_0_16  px one-band 0 tight 0 two 0; floor ≤ 0; 
+one-band       level_104 <- in_L105_224_64 -> exit:out_teleporter_144_128  px one-band 58 tight 0 two 0; floor ≤ 42; beamtower@16,56
+one-band       level_105 <- in_L104_0_16 -> exit:out_teleporter_80_144  px one-band 52 tight 0 two 0; floor ≤ 48; beamtower@48,40
+clear          level_105 <- in_L104_0_16 -> exit:out_teleporter_224_64  px one-band 0 tight 0 two 0; floor ≤ 0; 
+clear          level_105 <- in_L106_256_0 -> exit:out_teleporter_80_144  px one-band 0 tight 0 two 0; floor ≤ 0; 
+one-band       level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64  px one-band 52 tight 0 two 0; floor ≤ 48; beamtower@48,40
+clear          level_107 <- in_L102_224_96 -> exit:out_teleporter_0_48  px one-band 0 tight 0 two 0; floor ≤ 0; 
+one-band       level_107 <- in_L102_224_96 -> exit:out_teleporter_304_176  px one-band 73 tight 0 two 82; floor ≤ 48; beamtower@208,120 beamtower@208,136
+one-band       level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48  px one-band 146 tight 0 two 10; floor ≤ 48; beamtower@208,136 beamtower@208,120
+clear          level_107 <- in_L108_0_32 -> exit:out_teleporter_304_176  px one-band 0 tight 0 two 0; floor ≤ 0; 
+clear          level_108__r2c0 <- in_L107_304_176 -> exit:out_teleporter_0_32  px one-band 0 tight 0 two 0; floor ≤ 0; 
+clear          level_108__r14c8 <- in_L109_0_112 -> exit:out_teleporter_224_224  px one-band 0 tight 0 two 0; floor ≤ 0; 
