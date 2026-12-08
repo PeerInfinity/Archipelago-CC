@@ -30,6 +30,9 @@ import { linkGroups } from './mazeLinks.js';
 import { seedlingDerivedRooms } from './mazeFeatureCensus.testkit.js';
 import { ENGINE_ROOT, importClosure } from '../../../scripts/procgen/seedlingDerivedRuleTable.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
+import * as MAZE_LIBRARY_ENTRY from './mazeLibraryEntry.js';
+import * as REGION_LIBRARY_VALIDATOR from '../procgenPipeline/regionLibraryValidator.js';
+import { serializeMazeWorld } from './mazeSerializer.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '../../..');
@@ -38,6 +41,8 @@ export const MAZE_EDIT_CTX = Object.freeze({
     concepts: allConcepts(),
     engine: { tileLib: MAZE_TILE_LIB, exports: ENGINE, runtimes: { hazardRuntime: HAZARD_RUNTIME } },
     derivationKeys: DERIVATION_FEATURES,
+    /* ⛓ C0-FMT: the code a filled editor slot names (F1's interior-exit format). */
+    slotModules: { mazeLibraryEntry: MAZE_LIBRARY_ENTRY, regionLibraryValidator: REGION_LIBRARY_VALIDATOR },
 });
 
 const ROOMS = seedlingDerivedRooms();
@@ -104,10 +109,26 @@ describe('the contract', () => {
         expect(Object.keys(MAZE_FEATURE_REALISATIONS).sort()).toEqual(featureIds.sort());
     });
 
-    it('C0 declares and migrates nothing: every editor slot is empty and owned by a later slice', () => {
+    it('the filled slots: only interior_exit.format (F1); every other slot is empty and owned by a later slice', () => {
+        const filled = [];
         for (const [id, h] of Object.entries(MAZE_FEATURE_REALISATIONS)) {
-            expect([h.tool, h.ops, h.draw, h.format], id).toEqual([null, [], null, null]);
-            expect(Object.keys(h.pending).sort(), id).toEqual(['draw', 'format', 'ops', 'tool']);
+            for (const slot of ['tool', 'ops', 'draw', 'format']) {
+                const empty = slot === 'ops' ? h[slot].length === 0 : h[slot] === null;
+                if (!empty) { filled.push(`${id}.${slot}`); continue; }
+                expect(h.pending[slot], `${id}.pending.${slot}`).toMatch(/^F\d+$/);
+            }
+            expect(h.pending.draw, id).toBe('F2');
+            expect(h.pending.tool, id).toBe(h.pending.ops);
+        }
+        expect(filled).toEqual(['interior_exit.format']);
+        expect(MAZE_FEATURE_REALISATIONS.interior_exit.pending).not.toHaveProperty('format');
+    });
+
+    it('⛓ F1 delivered interior_exit only: every other feature\'s format is pending on its own tool slice', () => {
+        for (const [id, h] of Object.entries(MAZE_FEATURE_REALISATIONS)) {
+            if (id === 'interior_exit') continue;
+            expect(h.pending.format, id).toBe(h.pending.tool);
+            expect(h.pending.format, id).not.toBe('F1');
         }
     });
 
@@ -166,6 +187,62 @@ describe('cells: the free-cell list (structural) agrees with `claimsCells`', () 
                 expect([...cells].filter((c) => free.has(c)), `${id} in L${pp.level}`).toEqual([]);
             }
         }
+    });
+});
+
+/**
+ * ⛓⛓ C0-FMT — `interior_exit.format` names what lab slice F1 built, and the names are the real thing: the contract
+ * resolves the modules/exports (above); here the `schemaField` is a region-library entry property of the schema, and
+ * it is the key the CAPTURE writes for a room with one interior exit (the writer round trip), which the entry's
+ * content check then accepts.
+ */
+describe('⛓⛓ the interior-exit format (F1) is what F1 writes', () => {
+    const FORMAT = MAZE_FEATURE_REALISATIONS.interior_exit.format;
+    const SCHEMA = JSON.parse(readFileSync(join(REPO, 'frontend/schema/region-library.schema.json'), 'utf8'));
+    const ENTRY_PROPS = SCHEMA.properties.entries.items.properties;
+    const captureOneInterior = () => {
+        const payload = {
+            ...MAZE_LIBRARY_ENTRY.blankTileGridLibraryEntry({ width: 6, height: 6 }, { createWorld: ENGINE.createWorld, serialize: serializeMazeWorld, extract: ENGINE.extractPathsAndObstacles }),
+            exits: [{ exit_id: 'tp', x: 2, y: 2, side: null, exitName: 'tp', targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: true }],
+        };
+        const region = { region_id: 'c0fmt', playable_payload: ENGINE.deserializeMazeWorld(payload) };
+        return MAZE_LIBRARY_ENTRY.captureTileGridLibraryEntry(region, {}, {
+            serialize: serializeMazeWorld, extract: ENGINE.extractPathsAndObstacles, substrate: 'maze',
+        });
+    };
+    const formatRed = (format, entry, props) => {
+        const why = [];
+        if (!Object.prototype.hasOwnProperty.call(props, format.schemaField)) why.push(`schema lacks ${format.schemaField}`);
+        if (entry[format.schemaField] !== 1) why.push(`capture does not write ${format.schemaField}`);
+        return why;
+    };
+
+    it('declares the schema field, and the capture of a one-interior-exit room writes it (=1), accepted by the content check', () => {
+        expect(FORMAT.schemaField).toBe('interior_exits');
+        const entry = captureOneInterior();
+        expect(entry.exit_sides).toEqual([]);
+        expect(formatRed(FORMAT, entry, ENTRY_PROPS)).toEqual([]);
+        expect(MAZE_LIBRARY_ENTRY.validateTileGridLibraryEntry(entry, { deserialize: ENGINE.deserializeMazeWorld }).errors).toEqual([]);
+    });
+
+    it('a format naming a field F1 does not write, or the schema lacks, is red (mutation)', () => {
+        const entry = captureOneInterior();
+        expect(formatRed({ ...FORMAT, schemaField: 'interior_exitz' }, entry, ENTRY_PROPS))
+            .toEqual(['schema lacks interior_exitz', 'capture does not write interior_exitz']);
+        expect(formatRed({ ...FORMAT, schemaField: 'exit_sides' }, entry, ENTRY_PROPS)).toEqual(['capture does not write exit_sides']);
+    });
+
+    it('a format export or module that does not resolve, or a filled format left pending, is refused by name (mutation)', () => {
+        const ie = MAZE_FEATURE_REALISATIONS.interior_exit;
+        const withFormat = (format, pending = ie.pending) => ({ ...MAZE_FEATURE_REALISATIONS, interior_exit: { ...ie, format, pending } });
+        expect(() => assertEditHalf(withFormat({ ...FORMAT, modules: { ...FORMAT.modules, mazeLibraryEntry: ['captureTileGridLibraryEntryz'] } }), MAZE_EDIT_CTX))
+            .toThrow(/names "captureTileGridLibraryEntryz" of the module "mazeLibraryEntry", which it does not export/);
+        expect(() => assertEditHalf(withFormat({ ...FORMAT, modules: { regionLibraryWriter: ['write'] } }), MAZE_EDIT_CTX))
+            .toThrow(/names the module "regionLibraryWriter", which was not supplied/);
+        expect(() => assertEditHalf(withFormat(FORMAT, { ...ie.pending, format: 'F1' }), MAZE_EDIT_CTX))
+            .toThrow(/`format` is declared AND pending/);
+        expect(() => assertEditHalf(withFormat({ schemaField: 'interior_exits' }), MAZE_EDIT_CTX))
+            .toThrow(/`format` is declared but names no `modules`/);
     });
 });
 
