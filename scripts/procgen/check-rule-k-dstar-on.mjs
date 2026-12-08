@@ -19,7 +19,7 @@
  *
  * Run: node scripts/procgen/check-rule-k-dstar-on.mjs [--out=<file.json>]
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -138,6 +138,7 @@ async function main() {
             else console.log(`PASS: (d) ${name}: OFF ${got.off}, ON ${got.on}`);
         }
     }
+    if (out) mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
     if (out) writeFileSync(out, `${JSON.stringify({ offAtlas: off.atlas_id, onAtlas: on?.atlas_id ?? null, offMs, onMs, changed, failed }, null, 2)}\n`);
     console.log(failed ? `${failed} CHECK(S) FAILED — Rule K's D* term ON has drifted (a nightly signal for the tile arc's owner, not landing evidence)` : 'ALL CHECKS PASSED');
     process.exit(failed ? 1 : 0);
