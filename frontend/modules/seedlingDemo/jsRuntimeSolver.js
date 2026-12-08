@@ -986,7 +986,9 @@ export function solverGoalFor(goal, { run, resolved, placement = null, levelSour
     if (goal?.kind === 'exit' && resolved?.pit) {
         // ⛓ S4 — a pit exit → `reach-pit` at the pit TILE the walker resolved (its rect origin = tile·16).
         const { tx, ty } = resolved.pit;
-        return { goal: { kind: 'reach-pit', pit: { tx, ty, x: tx * TILE_SIZE, y: ty * TILE_SIZE } } };
+        // ⛓ PIT PIN SOURCE GUARD (`PIT_LANDING_PICK` ON only): the mapper's `pitSiblings` rides along; OFF it is absent.
+        return { goal: { kind: 'reach-pit', pit: { tx, ty, x: tx * TILE_SIZE, y: ty * TILE_SIZE },
+            ...(Array.isArray(goal.pitSiblings) ? { pitSiblings: goal.pitSiblings } : {}) } };
     }
     if (goal?.kind === 'exit') {
         // ⛓ S5 → STEP-OFF RETIRE — latched ON the goal's teleporter (an arrival on the door) is the

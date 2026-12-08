@@ -32,10 +32,28 @@
  * No-hit logic: a sibling that bills a hit is never taken. Nothing here reads a level, a coordinate or a class name:
  * the level's own pit tiles, its control block, the run's own hit ledger.
  *
- * ⛓ THE THREAD: read inside `solveSegment` (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread mapper
- * reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_PIT_LANDING_PICK=1`) is the whole page wiring.
+ * ⛓ THE THREAD: read inside `solveSegment` (solverBot), i.e. the page's SOLVE WORKER and node. Since the PIT PIN slice
+ * the page's MAIN thread reads it too (`pitLandingPickMapperOn`, through `solverEnvChannel.pageSolverEnvSwitchOn`,
+ * YETI-TALK's pattern): the source guard's producer runs in the goal mapper. One URL entry
+ * (`?seedlingSolverEnv=SEEDLING_PIT_LANDING_PICK=1`) turns both sides on together.
  * `withPitLandingPick(enabled, fn)` for a row or a witness. OFF nothing here is read.
+ *
+ * ⛓⛓ PIT PIN + SOURCE GUARD (slice `seedling-hammer-pit-pin`; ⚖ the user, 2026-12-08: *"CI pin now, channel later"*;
+ * report `CC/docs/cloud-reports/seedling-hammer-pit-pin.md`). Two halves:
+ *   - THE PIN (`pitLandingTargetPin.test.js`, default tier): in every committed rules file, all the pit exits of one
+ *     source LEVEL go to one AP region. The rung never reads the AP target; the pin is why it does not need to. A per-seed
+ *     pit shuffle (pits entering ER scope, the APWorld's GER included) is not a committed world, so the pin cannot see
+ *     it: that is the trigger to build the target channel (`seedling-hammer-pit-guard.md` § 4) before this switch may
+ *     stay ON.
+ *   - THE SOURCE GUARD (here, ON only): a sibling is tried only when its pit tile belongs to an AP pit exit that leaves
+ *     from the SAME source sub-region as the goal's exit, and goes to the same target. The solver has no sub-region data
+ *     (`run.world` has none, and the atlas partition marks pit tiles `.`), so the producers write it on the goal:
+ *     `goal.pitSiblings = [[tx, ty], …]` (`pitSiblingTiles` over `pitExitRows(rules)`), the survey from its rules and
+ *     the page's mapper from the playback map's `pitExits`. Written only when ON. A goal WITHOUT the field gets no
+ *     sibling at all (stricter): the goal's own attempt stands, as OFF.
  */
+
+import { pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 
 export const PIT_LANDING_PICK = {
     enabled: globalThis.process?.env?.SEEDLING_PIT_LANDING_PICK === '1',
@@ -46,10 +64,15 @@ export const PIT_LANDING_PICK = {
 };
 export const PIT_LANDING_PICK_DEFAULT = false;
 
-/** The instrument (ON only): `asked` (a landing hit seen), `tried` (sibling attempts), `picked`, and the last 32 rows. */
-export const PIT_LANDING_PICK_COUNTS = { asked: 0, tried: 0, picked: 0, rows: [] };
+/**
+ * The instrument (ON only): `asked` (a landing hit seen), `tried` (sibling attempts), `picked`, `sourceRefused` (sibling
+ * tiles the source guard dropped: another source sub-region or target, or a goal with no `pitSiblings`), and the last
+ * 32 rows.
+ */
+export const PIT_LANDING_PICK_COUNTS = { asked: 0, tried: 0, picked: 0, sourceRefused: 0, rows: [] };
 
 export function resetPitLandingPickCounts() {
+    PIT_LANDING_PICK_COUNTS.sourceRefused = 0;
     PIT_LANDING_PICK_COUNTS.asked = 0;
     PIT_LANDING_PICK_COUNTS.tried = 0;
     PIT_LANDING_PICK_COUNTS.picked = 0;
@@ -91,8 +114,11 @@ export function landingHits(hits, from, level) {
  * `fallTo(centre)` names the same level as the goal's (`fallTo` throws or returns null for a lethal pit: skipped),
  * ordered by distance from the goal tile, then `ty`, then `tx` (a fixed order: an emitted tape is an artifact), at most
  * `max` of them. Returns `{tx, ty, cx, cy}` rows.
+ *
+ * ⛓ SOURCE GUARD: `allow` (`pitSiblingAllow(goal)`, a Set of `"tx,ty"`) keeps only the tiles it names, BEFORE the
+ * `max` cut; each tile it drops counts in `sourceRefused`. `null` (the default) filters nothing.
  */
-export function pitLandingSiblings(world, goalPit, fallTo, max = PIT_LANDING_PICK.maxSiblings) {
+export function pitLandingSiblings(world, goalPit, fallTo, max = PIT_LANDING_PICK.maxSiblings, allow = null) {
     const tiles = world?.pitTiles ?? [];
     const centre = (p) => ({ x: p.rect.x + p.rect.w / 2, y: p.rect.y + p.rect.h / 2 });
     const levelOf = (p) => {
@@ -102,8 +128,10 @@ export function pitLandingSiblings(world, goalPit, fallTo, max = PIT_LANDING_PIC
     if (!own) return [];
     const to = levelOf(own);
     if (to === null) return [];
-    return tiles
-        .filter((p) => !(p.tx === goalPit.tx && p.ty === goalPit.ty) && levelOf(p) === to)
+    const same = tiles.filter((p) => !(p.tx === goalPit.tx && p.ty === goalPit.ty) && levelOf(p) === to);
+    const kept = allow === null ? same : same.filter((p) => allow.has(`${p.tx},${p.ty}`));
+    PIT_LANDING_PICK_COUNTS.sourceRefused += same.length - kept.length;
+    return kept
         .map((p) => ({ tx: p.tx, ty: p.ty, ...(({ x, y }) => ({ cx: x, cy: y }))(centre(p)),
             d: Math.hypot(p.tx - goalPit.tx, p.ty - goalPit.ty) }))
         .sort((a, b) => a.d - b.d || a.ty - b.ty || a.tx - b.tx)
@@ -127,4 +155,87 @@ export function pickPitLanding(tries) {
         if (a0 < b0 || (a0 === b0 && a1 < b1)) best = r;
     }
     return best;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// ⛓⛓ PIT PIN + SOURCE GUARD — the AP side of a pit tile (slice `seedling-hammer-pit-pin`)
+// ─────────────────────────────────────────────────────────────────────
+
+/** The atlas pit id of a sidecar exit row (`out_pit_<x>_<y>`: `exit_id`, or `atlas_exit_id` in the per-level shape), or null. */
+function pitIdOf(e) {
+    return [e?.atlas_exit_id, e?.exit_id].find((x) => typeof x === 'string' && x.startsWith('out_pit_')) ?? null;
+}
+
+/** A sidecar exit row's pit tiles as `[tx, ty]` pairs: `exit_tiles`, else the per-level shape's `{x, y}`. */
+function pitTilesOf(e) {
+    if (Array.isArray(e?.exit_tiles) && e.exit_tiles.length > 0) return e.exit_tiles.map(([tx, ty]) => [tx, ty]);
+    if (Number.isInteger(e?.x) && Number.isInteger(e?.y)) return [[e.x, e.y]];
+    return [];
+}
+
+/**
+ * Every AP PIT exit of a rules file's slot `player`, read off the data alone: each `preset_sidecars` exit row whose atlas
+ * id is `out_pit_*` (one row per AP exit name; the first row of a name wins), joined BY NAME to the AP region that owns
+ * that exit (`rules.regions[player][source].exits[]`). Returns `{name, pit, level, source, target, tiles}` rows.
+ * STRICT: `source`/`target` are null when no region (or more than one) owns the name, and `target` is null when the
+ * sidecar's own `targetRegion` disagrees with the region exit's `connected_region`; a null refuses (`pitSiblingTiles`)
+ * and fails the pin.
+ */
+export function pitExitRows(rules, player = '1') {
+    const slot = String(player);
+    const owner = new Map();
+    for (const [source, region] of Object.entries(rules?.regions?.[slot] ?? {})) {
+        for (const x of region?.exits ?? []) {
+            owner.set(x.name, owner.has(x.name) ? null : { source, target: x.connected_region ?? null });
+        }
+    }
+    const rows = new Map();
+    for (const sidecar of Object.values(rules?.preset_sidecars?.[slot] ?? {})) {
+        const payload = sidecar?.playable_payload;
+        for (const e of payload?.exits ?? []) {
+            const pit = pitIdOf(e);
+            const name = e?.exitName ?? null;
+            if (pit === null || name === null || rows.has(name)) continue;
+            const o = owner.get(name) ?? null;
+            const agrees = o !== null && (e.targetRegion === undefined || e.targetRegion === null || e.targetRegion === o.target);
+            rows.set(name, { name, pit, level: payload.level ?? null, source: o?.source ?? null,
+                target: agrees ? o.target : null, tiles: pitTilesOf(e) });
+        }
+    }
+    return [...rows.values()];
+}
+
+/**
+ * The pit tiles a crossing through the AP exit `exitName` may take instead (its own included): the tiles of every pit
+ * exit in `rows` (`pitExitRows`) with the SAME source region, level and target as that exit. `[]` (no sibling) when the
+ * name is not a pit row or its source or target did not resolve — stricter.
+ */
+export function pitSiblingTiles(rows, exitName) {
+    const own = (rows ?? []).find((r) => r.name === exitName);
+    if (!own || own.source === null || own.target === null) return [];
+    return rows.filter((r) => r.source === own.source && r.target === own.target && r.level === own.level)
+        .flatMap((r) => r.tiles.map(([tx, ty]) => [tx, ty]));
+}
+
+/** The rung's filter for `goal` (ON): a Set of `"tx,ty"` from `goal.pitSiblings`; no field → an EMPTY set (refuse all). */
+export function pitSiblingAllow(goal) {
+    return new Set(Array.isArray(goal?.pitSiblings) ? goal.pitSiblings.map(([tx, ty]) => `${tx},${ty}`) : []);
+}
+
+/**
+ * The goal MAPPER's switch read (the page's MAIN thread; node and the worker read the env through the switch itself):
+ * `PIT_LANDING_PICK.enabled`, else `SEEDLING_PIT_LANDING_PICK=1` in the page URL's `?seedlingSolverEnv=`.
+ */
+export function pitLandingPickMapperOn(scope = globalThis) {
+    return PIT_LANDING_PICK.enabled || pageSolverEnvSwitchOn('SEEDLING_PIT_LANDING_PICK', scope);
+}
+
+/** The playback map's field (ON only): `{pitExits: pitExitRows(rules, player)}`; OFF `{}` (the map byte-identical). */
+export function pitExitsField(rules, player, scope = globalThis) {
+    return pitLandingPickMapperOn(scope) ? { pitExits: pitExitRows(rules, player) } : {};
+}
+
+/** An exit goal's field: `{pitSiblings}` from a playback map's `pitExits` (present only ON); none → `{}`. */
+export function pitSiblingsField(pitExits, exitName) {
+    return Array.isArray(pitExits) ? { pitSiblings: pitSiblingTiles(pitExits, exitName) } : {};
 }
