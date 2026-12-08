@@ -93,3 +93,15 @@ export function collectUnitStrings(rulesFile) {
     put('bot.reason', loop.reason);
     return out;
 }
+
+/**
+ * AN-PROGRESS-1: the pool a committed world hands the Loops panel, read through the registry's pool hook right after
+ * `collectUnitStrings` loaded it into the runtime singleton (the hook's `amount` reads the runtime at call time, so
+ * print with it before loading another world).
+ * @param {string} rulesFile
+ */
+export function loadedWorldPool(rulesFile) {
+    collectUnitStrings(rulesFile);
+    const registry = new Map([[substrateRegistryEntry.id ?? 'actionNodes', substrateRegistryEntry]]);
+    return poolOfWorld([...registry.keys()], registry);
+}
