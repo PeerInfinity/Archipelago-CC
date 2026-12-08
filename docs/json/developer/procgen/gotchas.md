@@ -215,6 +215,10 @@ The analyzer's components are dry cells. A level whose exits and locations all s
 
 On the maze lab page, a room opened from a region library draws on the same `#canvas` the `edit` arm uses, but switching `#source` to `edit` would retire the set arm and discard the library session. The room session is mounted under the set arm's lifetime instead. `canvasWorld()` in `mazeLabView.js` is the one answer to which world is on the canvas; the ladder's overlays (area graph, element gadget, solve plan) do not draw over a library room; and the room gets its own palette from the entry's `itemLib` / `obstacleLib`. See [Maze substrate](./maze.md).
 
+### The Seedling maze rules are deliberately stricter than the game on 18 Rule K rows
+
+A weaponless player can walk them past the LavaRunners in the game, but the rules still charge the kill arm (⚖ Robert 2026-12-08, reconsider later). The rows, the witness and how to re-enable the term are in the Rule K bullet of `maze.md`.
+
 ## Formats and files
 
 ### A gunzip keyed on a name or a header double-decodes a file that was never gzipped
