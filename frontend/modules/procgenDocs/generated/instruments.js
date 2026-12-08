@@ -1061,6 +1061,10 @@ export const INSTRUMENTS = frz({
             "inheritedFlags": [
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "cached-walks"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
                     "name": "charge-crossings"
                 },
                 {
@@ -1750,6 +1754,10 @@ export const INSTRUMENTS = frz({
             "inheritedFlags": [
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "cached-walks"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
                     "name": "charge-crossings"
                 },
                 {
@@ -1937,6 +1945,10 @@ export const INSTRUMENTS = frz({
                 }
             ],
             "inheritedFlags": [
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "cached-walks"
+                },
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
                     "name": "charge-crossings"
@@ -7937,6 +7949,10 @@ export const INSTRUMENTS = frz({
             "inheritedFlags": [
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "cached-walks"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
                     "name": "charge-crossings"
                 },
                 {
@@ -7966,9 +7982,17 @@ export const INSTRUMENTS = frz({
                 "docs/json/developer/procgen/seedling-editor.md"
             ],
             "docblockStyle": "block",
-            "documentedFlags": [],
+            "documentedFlags": [
+                "check"
+            ],
             "file": "make-seedling-playthrough-rules.mjs",
             "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "cached-walks"
+                },
                 {
                     "how": [
                         "includes"
