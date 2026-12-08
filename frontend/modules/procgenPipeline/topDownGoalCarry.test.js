@@ -52,6 +52,14 @@ describe('committed top-down presets complete on their source\'s goal item', () 
         expect(unplacedGoalSentence(doc, '1')).toBeNull();
     });
 
+    it('mystery_street_test (a top-down compile of a mystery case + a street) completes on Victory', () => {
+        // Its goal is held (on the case's own goal location) but NOT in its last sphere: the carry asks only that
+        // the item be placed, never where in the sphere order it falls.
+        const doc = presetFile('mystery_street_test', SEED1);
+        expect(goalOf(doc)).toEqual({ type: 'item_check', item: 'Victory' });
+        expect(unplacedGoalSentence(doc, '1')).toBeNull();
+    });
+
     // The Seedling fixtures with a deliberate constant-true goal are not top-down compiles and keep it.
     for (const dir of ['seedling_atlas', 'seedling_atlas_maze', 'seedling_generated_chestdoor',
         'seedling_generated_room', 'seedling_spiral_room']) {
