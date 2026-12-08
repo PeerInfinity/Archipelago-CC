@@ -388,25 +388,26 @@ describe('MessageHandler: the room\'s own rules win over exact-seed rules of ano
     });
   });
 
-  // ⚑ PINS TODAY'S BEHAVIOUR of a known defect (⚖ Robert 2026-12-08, Q3 "Accept + fix the generator"): the
-  // procgen_maze_worldgen package SHIPS a document whose two exits are named `exit_1`, while its Regions.py and the
-  // committed multiworld seed-4 preset name them `region_1_0__exit_1` / `region_1_1__exit_1`. So a seed-4 room at
-  // slot 1 or 2 loads the room's (inaccurate) document, and the line names a preset that is correct. The follow-up
-  // slice (world_generator exit names + regen) flips these rows to "the preset stays, no line".
-  it.each([1, 2])('multiworld seed 4, slot %i (Procgen Maze WorldGen): the room doc wins with the stale line (known defect)', async (slot) => {
+  // FLIPPED by sdc-worldgen-exit-names (⚖ Robert 2026-12-08, Q3 "Accept + fix the generator"). These rows pinned a
+  // known defect: the procgen_maze_worldgen package shipped a document whose two exits were named `exit_1`, while its
+  // Regions.py and the committed multiworld seed-4 preset name them `region_1_0__exit_1` / `region_1_1__exit_1`, so a
+  // seed-4 room at slot 1 or 2 loaded the room's document with a stale line blaming a correct preset. world_generator
+  // now names the document's exits as the built world does (_embedded_rules.name_built_exits), so they are the same
+  // world: the committed preset stays, no line.
+  it.each([1, 2])('multiworld seed 4, slot %i (Procgen Maze WorldGen): the same world — the preset stays, no line', async (slot) => {
     stubFetch();
     const envelope = readJson(join(ROOT, 'worlds', 'procgen_maze_worldgen', '_worldgen_rules.json'));
     const doc = preset(`./presets/multiworld/AP_${SEED4}/AP_${SEED4}_P${slot}_rules.json`);
     const whole = preset(`./presets/multiworld/AP_${SEED4}/AP_${SEED4}_rules.json`);
+    expect(worldIdentityDifference(worldIdentity(doc, String(slot)), worldIdentity(envelope.doc, envelope.player))).toBe(null);
     await play({
       room: roomOf(doc, slot, 'Procgen Maze WorldGen', whole), seed: SEED4, game: 'Procgen Maze WorldGen',
       roomGames: ['Procgen Maze WorldGen', 'Bounce Demo WorldGen'],
       slotData: { [WORLDGEN_RULES_KEY]: envelope },
     });
-    expect(staleLines(bus)).toEqual([
-      expect.stringMatching(/^The committed preset \.\/presets\/multiworld\/.+ is not this room's world \(the exits of region_1_[01] differ, e\.g\. region_1_[01]__exit_1 → /),
-    ]);
-    expect(loads(bus).at(-1).data.sourceName).toBe(`server:${SEED4}:P${slot}`);
+    expect(staleLines(bus)).toEqual([]);
+    expect(loads(bus).filter((l) => /^server:/.test(l.data.sourceName))).toEqual([]);
+    expect(loads(bus).at(-1).data.sourceName).toMatch(new RegExp(`^\\./presets/multiworld/AP_${SEED4}/`));
     expect(sent('Connect')[0]).toMatchObject({ name: `Player${slot}`, game: 'Procgen Maze WorldGen' });
   });
 });
