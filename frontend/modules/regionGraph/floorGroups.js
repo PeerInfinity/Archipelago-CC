@@ -272,6 +272,15 @@ function layoutAlone(ns, edges, opts, pad) {
 export const AN_BOX_PAD = 16;
 /** The id prefix of an always-boxed group's block node: a control character, so it never names a real node. */
 export const AN_BLOCK_PREFIX = '\u0003anBlock:';
+/**
+ * ⛓ an-boxes-followups (A). The gap between an always-boxed group's UNLINKED members (its disconnected components), in
+ * units of `directionLayout`'s Lref (mean node size + the spacing), used ONLY in step (1) of `boxedDirectionLayout`, in
+ * place of `DIRECTION_LAYOUT_TUNING.componentGap` (1.5): at the default spacing (40) and node size (~62) it is ~41 px,
+ * about the spacing two LINKED neighbours aim for, so a box like the quay (ferry, notice: no edge between them) is no
+ * wider than a linked pair would be. Always above `directionLayout`'s final overlap margin (≤ 4 px), so members never
+ * touch. Everything outside an always-boxed block keeps the default.
+ */
+export const AN_BLOCK_COMPONENT_GAP = 0.4;
 
 /**
  * ⛓ an-boxes-tight. ⚖ Robert, session 84c8ab35, 2026-12-07T18:16:22.149Z ("Yes please." to treating each ActionNodes box
@@ -299,6 +308,8 @@ export function boxedDirectionLayout(nodes, edges, opts = {}) {
     }
     if (byBlock.size === 0) return groupedDirectionLayout(nodes, edges, opts);
     const lopts = { strength: opts.strength ?? DIRECTION_STRENGTH_SCHEMA.default, spacing: opts.spacing ?? DIRECTION_SPACING_SCHEMA.default, tuning: opts.tuning ?? {} };
+    // (A) the members' unlinked components packed tight, in this call only.
+    const blockOpts = { ...lopts, tuning: { ...lopts.tuning, componentGap: AN_BLOCK_COMPONENT_GAP } };
     const keys = [...byBlock.keys()].sort(cmp);
     const blockOf = new Map();
     for (const k of keys) for (const n of byBlock.get(k)) blockOf.set(String(n.id), AN_BLOCK_PREFIX + k);
@@ -317,7 +328,7 @@ export function boxedDirectionLayout(nodes, edges, opts = {}) {
         const id = AN_BLOCK_PREFIX + k;
         const ns = byBlock.get(k).slice().sort((a, b) => cmp(String(a.id), String(b.id)));
         members += ns.length;
-        const L = layoutAlone(ns, internal.get(id), lopts, 2 * AN_BOX_PAD);
+        const L = layoutAlone(ns, internal.get(id), blockOpts, 2 * AN_BOX_PAD);
         local.set(id, { ...L, members: ns.map((n) => String(n.id)) });
         const fgs = [...new Set(ns.map((n) => n.floorGroup).filter((g) => g != null))].sort(cmp);
         if (fgs.length > 1) disagreements += 1;
