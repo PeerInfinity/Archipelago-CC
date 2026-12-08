@@ -63,11 +63,33 @@ describe('the gate quotient — (m1) the structural proof', () => {
         };
         // The mutant: one literal in a module is found.
         expect(literals("const x = 1; // 'Wand'\nhas('Wand')").filter((s) => items.has(s))).toEqual(['Wand']);
-        const modules = ['../mazeRoomEngine.js', './tileStep.js', './deriveTileLogic.js', './deriveLevelWorldLogic.js', './learnLattice.js',
-            './gateQuotient.js', '../../shared/procgen/library.js'];
-        const found = modules.flatMap((m) => literals(readFileSync(new URL(m, import.meta.url), 'utf8'))
-            .filter((s) => items.has(s)).map((s) => `${m}: ${s}`));
-        expect(found).toEqual([]);
+        // THE WHOLE IMPORT CLOSURE of the walk's modules (static, side-effect and dynamic relative imports, followed to the end):
+        // a name the engine reaches through an imported constant is a literal in some module of it.
+        const roots = ['../mazeRoomEngine.js', './tileStep.js', './deriveTileLogic.js', './deriveLevelWorldLogic.js', './learnLattice.js',
+            './gateQuotient.js', '../../shared/procgen/library.js'].map((m) => new URL(m, import.meta.url));
+        const closure = new Map();
+        for (const queue = [...roots]; queue.length > 0;) {
+            const url = queue.pop();
+            if (closure.has(url.href)) continue;
+            const src = readFileSync(url, 'utf8');
+            closure.set(url.href, src);
+            for (const m of src.matchAll(/(?:import|export)\s[^;]*?from\s*['"](\.[^'"]+)['"]|import\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
+                const next = new URL(m[1] ?? m[2], url);
+                if (next.pathname.endsWith('.js')) queue.push(next);
+            }
+        }
+        expect(closure.size).toBeGreaterThan(40);
+        const found = [...closure].flatMap(([href, src]) => literals(src).filter((s) => items.has(s))
+            .map((s) => `${href.slice(href.indexOf('/modules/') + 9)}: ${s}`));
+        // ⛓ GENERATION-TIME names, not reads: `procgenCore/concepts.js` (the concept catalogue's item table, which
+        // `mazeConcepts.conceptGateFor` turns into NEW obstacleLib entries at generation — those carry `concept`/`placement`/`symbol`,
+        // so they are impure gates and the proof keeps their items whole) and `procgenCore/behaviourBlocks.js` (a template
+        // field's default item). EXACT: a new hit anywhere in the closure, or one more here, fails.
+        expect(found.sort()).toEqual([
+            'procgenCore/behaviourBlocks.js: Progressive Sword',
+            'procgenCore/concepts.js: Progressive Swim', 'procgenCore/concepts.js: Progressive Swim',
+            'procgenCore/concepts.js: Progressive Sword', 'procgenCore/concepts.js: Progressive Sword',
+        ]);
     });
 });
 
