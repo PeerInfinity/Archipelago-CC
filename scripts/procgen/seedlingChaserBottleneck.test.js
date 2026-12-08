@@ -136,3 +136,21 @@ describe('scope: a drop-death class is out of K-b′ (⚖ design-13 2026-12-07, 
         expect(run({ inScope: () => true }).cells.cells[at(3, 2)].kind).toBe('directional');
     });
 });
+
+describe('a settled side is not walked again (byte-identical speed-up)', () => {
+    // A walk is counted per (target, holding). Settled = the empty holding frees the side (FREE whatever Shield×1 does), or a
+    // target already failed the holding (the side is not free for it). The verdicts are the same as walking everything.
+    const counted = (free) => { const seen = []; const lure = lureBy(free); return { seen, lure: (a) => { seen.push(`${a.path.at(-1)}|${Object.keys(a.flags).join('+') || 'none'}`); return lure(a); } }; };
+    const run = (free) => { const c = counted(free); const r = stamp(free, {}, { movingLure: c.lure }); return { ...r, walked: new Set(c.seen) }; };
+    it('the empty holding frees the side: Shield×1 is not walked on it, and the verdict is FREE', () => {
+        const r = run(() => true);
+        expect([...r.walked].some((k) => k.endsWith('|hasShield'))).toBe(false);
+        expect(r.bottlenecks[0].gates.every((g) => g.verdict === 'FREE (moving lure)')).toBe(true);
+    });
+    it('a target fails the holding: the remaining targets are not walked for it, and the charge is the same', () => {
+        const r = run(() => false);
+        const none = [...r.walked].filter((k) => k.endsWith('|none'));
+        expect(none.length).toBe(2);   // one first target per side, then settled
+        expect(r.cells.cells[at(3, 2)].enter).toEqual(stamp(() => false).cells.cells[at(3, 2)].enter);
+    });
+});

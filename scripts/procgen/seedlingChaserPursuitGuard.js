@@ -675,9 +675,13 @@ export function movingLureVerdict(body, gate, census, { grid, movingLure, clocks
     const targets = targetsOf(gate.q, gate.side, { open: census.open, ap: census.ap, sides: gate.sides, width, height, reach: census.runRange });
     const free = {};
     const perTarget = [];
-    for (const h of holdings) {
+    for (const [k, h] of holdings.entries()) {
+        // Settled: the empty holding frees the side, so the verdict is FREE whatever the others do (not walked).
+        if (k > 0 && free[holdings[0].name]) { free[h.name] = null; continue; }
         let all = targets.length > 0;
         for (const t of targets) {
+            // Settled: one target already failed this holding, so the side is not free for it (the rest are not walked).
+            if (!all) { perTarget.push({ holding: h.name, target: xy(t, width), free: null }); continue; }
             const p = openPath(census.open, gate.from, t, width, height);
             const ok = !!p && clocks.every((time) => variants.some((v) => movingLure({
                 body, path: p.map((i) => xy(i, width)), flags: h.flags, delay: v.delay, hug: v.hug, time,
