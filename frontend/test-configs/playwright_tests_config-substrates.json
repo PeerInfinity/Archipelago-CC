@@ -3087,13 +3087,19 @@
             "id": "seedling-js-runtime-checkpoints-record-resume",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-checkpoints-panel (S3 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on, Record on: one Playback Bot walk (start -> owl's nest -> dungeon) records 2 arrivals (each after the glue's arrival boot, with its first solve request and first bot target); a fresh game shows the stored set and applies nothing; Resume #1 with a walk in flight stops+resets it, the same walk again: staging, first request and first target all match and a new #2 replaces the old; Resume #1 with then-press-Play: Play pressed once after ok, the walk goes on past #1. Batch seedling-js."
+            "_comment": "seedling-checkpoints-panel (S3 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on, Record on: one Playback Bot walk (start -> owl's nest -> dungeon) records 2 arrivals (each after the glue's arrival boot, with its first solve request and first bot target); a fresh game (a new recorder: the in-app stand-in for a page reload) reads the run from IndexedDB, lists it and applies nothing; Resume #1 with a walk in flight stops+resets it, the same walk again: staging, first request and first target all match, and the resumed walk is a NEW run (#1 copied + its own #2) with the old run's IndexedDB row byte-identical (seedling-checkpoints-idb, Q1 Keep both); Resume #1 with then-press-Play: Play pressed once after ok, the walk goes on past #1. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-checkpoints-export-import",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear -> Import is deep-equal; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
+            "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear (every run, IndexedDB empty) -> Import (a new run) is deep-equal and stored as it was; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-checkpoints-storage-panel-clear",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-idb (Robert 2026-12-08, 'add indexed db to the storage panel'). seedling_atlas on js: one recorded arrival is one IndexedDB run; the Storage panel draws the checkpoint database under Your data (Flash Panel's group, its summary, a Clear); Clear (confirmed) deletes the database and the Checkpoints table empties on the app bus's storagePanel:databaseCleared. Registered after the S3 rows, before deep-resume. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-checkpoint-deep-resume",
