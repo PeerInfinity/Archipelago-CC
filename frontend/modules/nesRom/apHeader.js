@@ -8,7 +8,6 @@
  * `engine.layout.json` replaces it. The counts come from the manifest.
  */
 import { crc16CcittFalse } from './hash.js';
-import { romIdOf } from './manifest.js';
 
 export const HEADER_MAGIC = 'APNESMBX';
 export const HEADER_SIZE = 64;
@@ -76,7 +75,7 @@ export function headerCounts(manifest) {
     };
 }
 
-/** Build the 64 header bytes for a manifest on a layout. */
+/** Build the 64 header bytes for a packed world's manifest on a layout (rom_id is read from the manifest, never recomputed). */
 export function buildHeader(manifest, layout = PLACEHOLDER_LAYOUT) {
     const h = new Uint8Array(HEADER_SIZE);
     const dv = new DataView(h.buffer);
@@ -85,7 +84,8 @@ export function buildHeader(manifest, layout = PLACEHOLDER_LAYOUT) {
     h[0x09] = SPEC_MINOR;
     h[0x0A] = HEADER_SIZE;
     h[0x0B] = layout.capabilities & 0xFF;
-    dv.setUint32(0x0C, romIdOf(manifest.game), true);
+    if (manifest.rom_id == null) throw new Error('buildHeader: manifest has no rom_id (packWorld sets it from the packed bytes)');
+    dv.setUint32(0x0C, Number(manifest.rom_id) >>> 0, true);
     dv.setUint32(0x10, Number(manifest.data_version) >>> 0, true);
     h[0x14] = layout.mailbox_space;
     const counts = headerCounts(manifest);
