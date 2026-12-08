@@ -59,7 +59,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 66,
-            "count": 106,
+            "count": 107,
             "id": "check"
         },
         {
@@ -259,13 +259,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 544,
+        "blockStyle": 545,
         "browser": 233,
-        "cited": 297,
-        "files": 566,
+        "cited": 298,
+        "files": 567,
         "lineStyle": 22,
-        "withDocblock": 566,
-        "withFlags": 483
+        "withDocblock": 567,
+        "withFlags": 484
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -1078,6 +1078,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
                     "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
                 }
             ],
             "oneLiner": "⛓ RULES rules-block-stoppers — DO KILLABLE OR MOBILE ENEMIES STOP A PUSHED BLOCK WHERE THE RULES LET THE CROSSING THROUGH?",
@@ -1767,6 +1771,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
                     "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
                 }
             ],
             "oneLiner": "⛓ RULES offgrid-blockers — DOES A BLOCKER PLACED OFF THE 16 px GRID SPLIT WHAT THE CELL GRID CALLS ONE ROOM?",
@@ -1956,6 +1964,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "make-seedling-playthrough-rules.mjs",
                     "name": "quiet"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
                 }
             ],
             "oneLiner": "⛓ RULES weapon-reach-census — ONCE THE GHOST SWORD IS HELD THE SPEAR CANNOT BE THRUST: WHICH \"SPEAR\" TARGET DOES THE SWING NOT REACH FROM WHERE THE THRUST DID?",
@@ -3483,6 +3495,30 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "In-app smoke test for RULE-GATED PORTALS (sphere-driven growth priority #2): a bounce world where a non-ability item (key_red) gates a portal as an AUTHORED LOCK — no geometry; the host bridge evaluates the payload's gate_rules against live inventory and pushes booleans into the game (__swfBridge.setGateStates).",
             "path": "scripts/procgen/check-rule-gated-portals.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out"
+            ],
+            "file": "check-rule-k-dstar-on.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [],
+            "oneLiner": "check-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08, \"Flag, off; nightly check on\": costly accuracy goes behind a flag, and a check runs it on).",
+            "path": "scripts/procgen/check-rule-k-dstar-on.mjs"
         },
         {
             "argvHelpers": [],
@@ -7950,6 +7986,10 @@ export const INSTRUMENTS = frz({
                 {
                     "from": "seedlingDerivedRuleTable.js",
                     "name": "print-engine-closure"
+                },
+                {
+                    "from": "make-seedling-playthrough-rules.mjs",
+                    "name": "rule-k-dstar"
                 }
             ],
             "oneLiner": "The `seedling_playthrough_maze` preset: Seedling's PLAYTHROUGH atlas, restricted to a growing list of levels, projected into the MAZE substrate (tile-primitives Stage 2, session tile-primitives-stage2-l15).",
@@ -7961,6 +8001,7 @@ export const INSTRUMENTS = frz({
             "category": "make",
             "citedBy": [
                 "docs/json/developer/procgen/gotchas.md",
+                "docs/json/developer/procgen/maze.md",
                 "docs/json/developer/procgen/pipeline-presets.md",
                 "docs/json/developer/procgen/seedling-derived-rules.md",
                 "docs/json/developer/procgen/seedling-editor.md"
@@ -7992,6 +8033,12 @@ export const INSTRUMENTS = frz({
                         "includes"
                     ],
                     "name": "quiet"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "rule-k-dstar"
                 }
             ],
             "inheritedFlags": [
@@ -22388,6 +22435,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "regen",
             "citedBy": [
+                "docs/json/developer/procgen/maze.md",
                 "docs/json/developer/procgen/pipeline-presets.md",
                 "docs/json/developer/procgen/seedling-derived-rules.md"
             ],
@@ -22397,6 +22445,7 @@ export const INSTRUMENTS = frz({
                 "from",
                 "list",
                 "only",
+                "rule-k-dstar",
                 "write"
             ],
             "file": "regen-seedling.mjs",
@@ -22424,6 +22473,12 @@ export const INSTRUMENTS = frz({
                         "startsWith"
                     ],
                     "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "rule-k-dstar"
                 },
                 {
                     "how": [

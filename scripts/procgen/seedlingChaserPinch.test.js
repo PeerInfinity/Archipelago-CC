@@ -62,9 +62,11 @@ describe('ARM\' — the lane and NotC2', () => {
     });
 });
 
+// ONE producer build for ARM' and D* (the D* rows need the term ON: SEEDLING_RULE_K_DSTAR=on, the nightly check's build).
+const built = import('./make-seedling-playthrough-rules.mjs').then((P) => ({ P, doc: P.buildPlaythroughAtlas() }));
+
 describe('ARM\' on the delivered set (the producer)', async () => {
-    const P = await import('./make-seedling-playthrough-rules.mjs');
-    P.buildPlaythroughAtlas();
+    const { P, doc } = await built;
     const rows = P.playthroughChaserPinch;
     const pinch = rows.filter((r) => r.pinch).map((r) => `${r.region.split('__')[0]} ${r.pair}`).sort();
     it('prices the 165 rows that carry K\'s arm and narrows exactly the 16 C2 rows the witnesses priced', () => {
@@ -81,10 +83,72 @@ describe('ARM\' on the delivered set (the producer)', async () => {
         expect(r?.pinch).toBe(false);
     });
     it('a narrowed row keeps the other three arms and loses only the Wand', () => {
-        const doc = P.buildPlaythroughAtlas();
         const ex = doc.regions.find((g) => g.region_id === 'level_77').subgraph.internal_exits.find((e) => e.from === 'r15c6' && e.to === 'r18c6');
         const names = JSON.stringify(ex.access_rule);
         expect(names).not.toMatch(/"Wand"/);
         for (const n of ['Progressive Sword', 'Ghost Spear', 'Progressive Shield']) expect(names).toContain(n);
     });
 });
+
+/**
+ * ⛓⛓ tile-k-dstar-loosen — the no-weapon term NotC2 ∧ D* ≥ θ on the delivered set (⚖ Robert 2026-12-07 "A: clock-robust,
+ * 18 rows"): exactly these 18 rows drop K's arm, every one bidirectional; L74 r2c11 → r8c18 (GAME NO) stays strict; the
+ * three rows that need timing around a LavaChain fail at some clock phase. The pure rows are in `seedlingChaserDStar.test.js`.
+ * ⛓ tile-k-dstar-flag: OFF by default (⚖ Robert 2026-12-08 "Flag, off; nightly check on"), so these rows run only with
+ * `SEEDLING_RULE_K_DSTAR=on` (the nightly `check-rule-k-dstar-on.mjs`); OFF, the build records no D* row at all.
+ */
+describe('D* is OFF by default: the build walks nothing and records no row', async () => {
+    const { P } = await built;
+    it.runIf(process.env.SEEDLING_RULE_K_DSTAR !== 'on')('no D* row is recorded (no naked walk ran)', () => {
+        expect(P.ruleKDStarOn()).toBe(false);
+        expect(P.playthroughChaserDStar).toEqual([]);
+    });
+});
+describe.runIf(process.env.SEEDLING_RULE_K_DSTAR === 'on')('D* on the delivered set (the producer, flag ON only)', async () => {
+    const { P, doc } = await built;
+    const rows = P.playthroughChaserDStar;
+    const key = (r) => `${r.region} ${r.pair}`;
+    const LOOSE = [
+        'level_72 r0c11->r2c10', 'level_72 r2c10->r5c4', 'level_72 r5c4->r6c17',
+        'level_73 r0c4->r1c6', 'level_73 r0c4->r2c5', 'level_73 r1c6->r2c5', 'level_73 r3c7->r5c7', 'level_73 r4c4->r5c7',
+        'level_74 r1c7->r2c11', 'level_74 r1c7->r2c2',
+        'level_75 r11c3->r11c5', 'level_75 r11c3->r13c3',
+        'level_78 r0c16->r3c12', 'level_78 r0c16->r5c12', 'level_78 r3c12->r5c12',
+        'level_99 r2c7->r7c5', 'level_99 r2c7->r8c10', 'level_99 r7c5->r8c10',
+    ];
+    it('loosens exactly the 18 rows, all bidirectional, each at θ = 25 over its level\'s clock phases', () => {
+        const lo = rows.filter((r) => r.loosen);
+        expect([...new Set(lo.map(key))].sort()).toEqual(LOOSE);
+        for (const r of lo) {
+            expect(r.bidirectional).toBe(true);
+            expect(r.theta).toBe(25);
+            expect(r.dstar).toBeGreaterThanOrEqual(25);
+        }
+        // the chain levels are swept over a full LavaChain period; the chain-free ones take one phase
+        const phases = Object.fromEntries(lo.map((r) => [r.region, r.clocks]));
+        expect(phases).toEqual({ level_72: 90, level_73: 1, level_74: 1, level_75: 90, level_78: 90, level_99: 90 });
+    });
+    it('a loosened row\'s rule has no arm left; L74 r2c11 -> r8c18 (GAME NO) keeps it', () => {
+        const exits = (lv) => doc.regions.find((g) => g.region_id === lv).subgraph.internal_exits;
+        const armless = exits('level_73').find((e) => e.from === 'r4c4' && e.to === 'r5c7');
+        expect(JSON.stringify(armless.access_rule ?? null)).not.toMatch(/Ghost Spear/);
+        const strict = exits('level_74').find((e) => e.from === 'r2c11' && e.to === 'r8c18');
+        expect(JSON.stringify(strict.access_rule)).toMatch(/Ghost Spear/);
+        expect(rows.find((r) => key(r) === 'level_74 r2c11->r8c18')?.loosen).toBe(false);
+    });
+    it('the walk holds the suit only where the row still asks for it once the arm is dropped', () => {
+        // Or(Dark Suit, ARM): the suit is the arm's alternative, so the armless rule is True and the walk is naked
+        expect(rows.find((r) => key(r) === 'level_72 r2c10->r5c4').suit).toBe(false);
+        // And(Dark Suit, ARM): the armless rule is the suit, so the walk wears it
+        expect(rows.find((r) => key(r) === 'level_72 r11c11->r5c4').suit).toBe(true);
+    });
+    it('the rows that need timing around a LavaChain pass the base phase and fail a later one', () => {
+        for (const k of ['level_72 r11c11->r5c4', 'level_72 r11c11->r6c17', 'level_75 r0c4->r2c5']) {
+            const r = rows.find((x) => key(x) === k);
+            expect(r.dstar).toBeGreaterThanOrEqual(25);
+            expect(r.loosen).toBe(false);
+            expect(r.failPhase).toBeGreaterThan(r.clocks > 1 ? 4800 : Infinity);
+        }
+    });
+});
+
