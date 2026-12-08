@@ -1,0 +1,119 @@
+/**
+ * AN-UNITS-1 (⚖ Robert 2026-12-07, "Real time: h and min"): a clocked world prints an amount of its pool as clock
+ * time — "+30 min to get to the quay", "+1 h", "You would wait 1 h 30 min" — through ONE printer, `formatPoolTime`.
+ *
+ * Three pins:
+ *   (1) every committed ActionNodes world prints, byte for byte, what it printed before the printer existed. The
+ *       texts are gathered by `fixtures/unitStrings.js` (cards, refusals, wait labels, click plans, the live bot, the
+ *       runtime's amounts and clock line, the Resources panel's "+N" and the queue row's "of N" through the registry's
+ *       pool hook); `fixtures/units-before.strings.json` is that same collector run on the slice's base (03813d65f1).
+ *       Noon Bell and Closing Film (60 minutes a unit) are the hosted cases; example-village and omsi-first-town
+ *       (no clock, no pool) are the mana worlds.
+ *   (2) a world counted in half hours (`fixtures/regions-toy`, minutesPerUnit 30) prints "30 min", "1 h", "1 h 30 min".
+ *   (3) the printer itself: no unit → the bare number; a unit with no clock → "<n> <unit>"; zero, a fraction, a negative.
+ */
+
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { collectUnitStrings } from './fixtures/unitStrings.js';
+import { committedActionPresets } from '../../../scripts/procgen/action-nodes-compile.mjs';
+import { formatPoolTime, formatMana, unitAmountOf, poolAmountOf, loopStartState } from './actionModel.js';
+import { routeOfPlan } from './actionLoopBot.js';
+import { runtimeModelOf } from './actionNodesRuntime.js';
+import { compileActionGraph } from './actionGraphCompiler.js';
+import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = join(HERE, '../../..');
+const BEFORE = JSON.parse(readFileSync(join(HERE, 'fixtures/units-before.strings.json'), 'utf8'));
+const P = '1';
+
+describe('(1) every committed world prints exactly what it printed before', () => {
+    const presets = committedActionPresets().sort((a, b) => a.graph.localeCompare(b.graph));
+
+    it('the recording covers every committed world, and is not vacuous', () => {
+        expect(Object.keys(BEFORE)).toEqual(presets.map((r) => r.graph));
+        const all = Object.values(BEFORE).flatMap((r) => Object.values(r));
+        // The hosted 60-minute cases' amounts in hours, their waits, and the mana worlds' "N mana".
+        for (const graph of ['noon-bell.json', 'closing-film.json']) {
+            const texts = Object.values(BEFORE[`frontend/modules/actionNodes/graphs/${graph}`]);
+            expect(texts.filter((t) => /\d h\b/.test(t)).length, graph).toBeGreaterThan(50);
+            expect(texts.some((t) => /^click: waits \d+ h \(opens \d\d:\d\d\), then \d+ h$/.test(t)), graph).toBe(true);
+            expect(texts.some((t) => /^Wait \d+ h/.test(t)), graph).toBe(true);
+            expect(texts.some((t) => /^\+\d+ h$/.test(t)), `${graph}: the Resources panel's +N`).toBe(true);
+            expect(texts.some((t) => /^of \d+ h$/.test(t)), `${graph}: the queue row's of N`).toBe(true);
+        }
+        expect(all.some((t) => /^\+\d+ mana$/.test(t))).toBe(true);
+        expect(all.some((t) => / min\b/.test(t))).toBe(false);
+    });
+
+    it.each(presets.map((r) => [r.graph.split('/').pop(), r]))('%s: every amount text byte-identical', (_name, r) => {
+        expect(collectUnitStrings(join(REPO, r.out))).toEqual(BEFORE[r.graph]);
+    });
+});
+
+describe('(2) a world counted in half hours prints clock time', () => {
+    const S = collectUnitStrings(join(HERE, 'fixtures/regions-toy.rules.json'));
+
+    it('the runtime\'s amount, the Resources panel and the queue row: "30 min", "1 h", "1 h 30 min"', () => {
+        expect([S['amount.1'], S['amount.2'], S['amount.3'], S['amount.0']]).toEqual(['30 min', '1 h', '1 h 30 min', '0 h']);
+        expect([S['clockLine.1'], S['clockLine.3']]).toEqual(['30 min', '1 h 30 min']);
+        expect([S['gives.1'], S['gives.2'], S['gives.3']]).toEqual(['+30 min', '+1 h', '+1 h 30 min']);
+        expect([S['queue.1'], S['queue.2'], S['queue.3']]).toEqual(['of 30 min', 'of 1 h', 'of 1 h 30 min']);
+    });
+
+    it('the card, the click, the refusal and the wait a click queues', () => {
+        expect(S['card.6.notice.travel']).toBe('+30 min to get to the quay');
+        expect(S['card.6.boathouse.travel']).toBe('+1 h 30 min to get to the yard');
+        expect(S['card.6.ferry.click']).toBe('click: 30 min to get to the quay, waits 1 h (opens 13:30), then 30 min');
+        expect(S['whyNot.1.ferry']).toBe('short by 1 h 30 min (waits 1 h, opens 13:30)');
+        expect([S['wait.ferry.1'], S['wait.ferry.2'], S['wait.ferry.3']])
+            .toEqual(['Wait 30 min (opens 13:30)', 'Wait 1 h (opens 13:30)', 'Wait 1 h 30 min (opens 13:30)']);
+    });
+
+    it('the bot\'s wait label', () => {
+        const TOY = JSON.parse(readFileSync(join(HERE, 'fixtures/regions-toy.json'), 'utf8'));
+        const rules = compileActionGraph(TOY).rules;
+        const m = runtimeModelOf(rules.action_nodes[P], Object.fromEntries(Object.entries(rules.preset_sidecars[P]).map(([k, v]) => [k, v.playable_payload])));
+        const solo = routeOfPlan(m, loopStartState(m), ['ferry'], null, { startRegion: 'Menu', unit: 'h' });
+        expect(solo.find((e) => e.actionName === WAIT_ACTION).params.label).toBe('Wait 1 h (opens 13:30)');
+        // no unit given → the bare number, as before
+        const bare = routeOfPlan(m, loopStartState(m), ['ferry'], null, { startRegion: 'Menu' });
+        expect(bare.find((e) => e.actionName === WAIT_ACTION).params.label).toBe('Wait 2 (opens 13:30)');
+    });
+});
+
+describe('(3) the printer', () => {
+    const HALF = { unit: 'h', minutesPerUnit: 30 };
+    it('clock time: whole hours, minutes under an hour, both; zero; a fraction rounds to the minute; a negative', () => {
+        expect([1, 2, 3, 4, 5].map((n) => formatPoolTime(n, HALF))).toEqual(['30 min', '1 h', '1 h 30 min', '2 h', '2 h 30 min']);
+        expect(formatPoolTime(0, HALF)).toBe('0 h');
+        expect(formatPoolTime(0.1, HALF)).toBe('3 min');
+        expect(formatPoolTime(1 / 7, { unit: 'h', minutesPerUnit: 60 })).toBe('9 min'); // 8.57 rounds UP
+        expect(formatPoolTime(-3, HALF)).toBe('-1 h 30 min');
+        expect(formatPoolTime(-1, HALF)).toBe('-30 min');
+        expect(formatPoolTime(1.5, { unit: 'h', minutesPerUnit: 60 })).toBe('1 h 30 min');
+    });
+    it('at 60 minutes a unit, a whole amount is the old "<n> h"', () => {
+        for (let n = -3; n <= 24; n++) expect(formatPoolTime(n, { unit: 'h', minutesPerUnit: 60 })).toBe(`${formatMana(n)} h`);
+    });
+    it('no clock, or no unit: the old forms', () => {
+        for (const n of [0, 1, 2.5, 7, -2]) {
+            expect(formatPoolTime(n, { unit: 'h' })).toBe(`${formatMana(n)} h`);
+            expect(formatPoolTime(n, { minutesPerUnit: 30 })).toBe(formatMana(n));
+            expect(formatPoolTime(n)).toBe(formatMana(n));
+        }
+    });
+    it('a model: a clock with no pool (harbour-morning) and no clock at all keep "2" / "2 mana"', () => {
+        const clockOnly = { clock: { start: '09:00', minutesPerUnit: 30 }, pool: null };
+        const plain = { clock: null, pool: null };
+        for (const m of [clockOnly, plain]) {
+            expect(unitAmountOf(m, 2)).toBe('2');
+            expect(poolAmountOf(m, 2)).toBe('2 mana');
+        }
+        expect(poolAmountOf({ clock: { start: '12:00', minutesPerUnit: 30 }, pool: { name: 'Time', unit: 'h' } }, 3)).toBe('1 h 30 min');
+    });
+});
