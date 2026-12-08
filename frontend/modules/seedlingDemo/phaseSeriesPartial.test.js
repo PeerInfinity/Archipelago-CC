@@ -34,11 +34,14 @@ describe('PHASE_SERIES_PARTIAL — the switch', () => {
         expect(PHASE_SERIES_PARTIAL.enabled).toBe(was);
     });
 
-    it('the counts reset and keep the last 32 rows', () => {
+    // the instrument's row cap is the module's own (`notePhaseSeriesPartial` keeps the last ROW_CAP); 40 notes overflow it
+    const ROW_CAP = 32;
+    it(`the counts reset and keep the last ${ROW_CAP} rows`, () => {
         resetPhaseSeriesPartialCounts();
-        for (let i = 0; i < 40; i += 1) notePhaseSeriesPartial({ i });
-        expect(PHASE_SERIES_PARTIAL_COUNTS.rows).toHaveLength(32);
-        expect(PHASE_SERIES_PARTIAL_COUNTS.rows[0]).toEqual({ i: 8 });
+        const notes = 40;
+        for (let i = 0; i < notes; i += 1) notePhaseSeriesPartial({ i });
+        expect(PHASE_SERIES_PARTIAL_COUNTS.rows.length).toBe(ROW_CAP);
+        expect(PHASE_SERIES_PARTIAL_COUNTS.rows[0]).toEqual({ i: notes - ROW_CAP });
         resetPhaseSeriesPartialCounts();
         expect(PHASE_SERIES_PARTIAL_COUNTS).toEqual({ asked: 0, kept: 0, driven: 0, rows: [] });
     });
