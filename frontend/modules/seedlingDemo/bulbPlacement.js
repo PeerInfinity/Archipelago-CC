@@ -50,6 +50,72 @@ export function setDropKillNeeds(run, needs, planOpts) {
     NEEDS.set(run, { needs: needs.map((n) => ({ ...n })), planOpts, cache: new Map() });
 }
 
+/**
+ * ⛓ hammer-phase BULB REWIND CARRY — `REWIND_CARRY_DROP_KILL` (`SEEDLING_REWIND_CARRY_DROP_KILL`, OFF).
+ *
+ * `NEEDS` is keyed by the run object the segment drives — `solveSegment`'s VIEW. A rewind (`rewind.to`) swaps that
+ * view for a fresh one over a replayed run, and carries `SKIRTED` across but not this entry: every strike policy built
+ * after a rewind then has NO drop-kill veto (`dropKillVetoFor` → null), so a press may kill a drop-death body on a
+ * tile the segment still needs. ON, `carryDropKillNeeds(from, to)` gives the fresh view the old view's entry — the
+ * same needs and the same `planOpts` (a closure over the segment's live `run`, so it already reads the new view) —
+ * with an EMPTY verdict cache (a fresh entry, as `setDropKillNeeds` builds). OFF nothing is carried: today's walk.
+ *
+ * ⛓ THE THREAD: asked inside `solveSegment` (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread mapper
+ * reads it (`?seedlingSolverEnv=SEEDLING_REWIND_CARRY_DROP_KILL=1` is the page wiring).
+ */
+export const REWIND_CARRY_DROP_KILL = {
+    enabled: globalThis.process?.env?.SEEDLING_REWIND_CARRY_DROP_KILL === '1',
+};
+export const REWIND_CARRY_DROP_KILL_DEFAULT = false;
+
+/**
+ * The instrument, read ON and OFF alike (nothing in a record or a tape sees it): one row per rewind that met a view
+ * holding needs — `{had, carried}` — the last 32 kept, and the counts.
+ */
+export const REWIND_CARRY_COUNTS = { rewinds: 0, hadNeeds: 0, carried: 0, rows: [] };
+
+export function resetRewindCarryCounts() {
+    REWIND_CARRY_COUNTS.rewinds = 0;
+    REWIND_CARRY_COUNTS.hadNeeds = 0;
+    REWIND_CARRY_COUNTS.carried = 0;
+    REWIND_CARRY_COUNTS.rows.length = 0;
+}
+
+/** Run `fn` with `REWIND_CARRY_DROP_KILL` set to `enabled`, restoring the previous value (`withBulbShove`'s shape). */
+export function withRewindCarryDropKill(enabled, fn) {
+    const was = REWIND_CARRY_DROP_KILL.enabled;
+    REWIND_CARRY_DROP_KILL.enabled = enabled === true;
+    const restore = () => { REWIND_CARRY_DROP_KILL.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/**
+ * A rewind swapped the segment's view `from` for `to` (at tape tick `t`). ON and `from` holds needs: `to` gets them
+ * (fresh cache). Returns whether `to` now holds needs. Records the instrument row either way.
+ */
+export function carryDropKillNeeds(from, to, t = null) {
+    REWIND_CARRY_COUNTS.rewinds += 1;
+    const entry = NEEDS.get(from);
+    if (!entry) return NEEDS.has(to);
+    REWIND_CARRY_COUNTS.hadNeeds += 1;
+    if (REWIND_CARRY_DROP_KILL.enabled && !NEEDS.has(to)) {
+        NEEDS.set(to, { needs: entry.needs.map((n) => ({ ...n })), planOpts: entry.planOpts, cache: new Map() });
+        REWIND_CARRY_COUNTS.carried += 1;
+    }
+    const row = { t, had: entry.needs.map((n) => n.what), carried: NEEDS.has(to) };
+    REWIND_CARRY_COUNTS.rows.push(row);
+    if (REWIND_CARRY_COUNTS.rows.length > 32) REWIND_CARRY_COUNTS.rows.shift();
+    return row.carried;
+}
+
 /** The current needs of a run (a copy), or null. */
 export function dropKillNeedsOf(run) {
     const n = NEEDS.get(run);

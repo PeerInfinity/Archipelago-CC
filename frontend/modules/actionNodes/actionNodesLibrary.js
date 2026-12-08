@@ -17,7 +17,8 @@
  *     live play, and in Loop mode this substrate's panel QUEUES an `act` (every performance is a queue entry), so a
  *     park would wait for nothing. NOT `record` / `playback`: the strict action gate's pair; the start gate does
  *     that job. NOT `executeVia` / `botActsAtOnce`: they need the playback controller (slice 3).
- *     AN-TIME-2: `pool()`, the loaded world's name and unit for the pool (`{name, unit}`: its `pool`, else "Mana"),
+ *     AN-TIME-2: `pool()`, the loaded world's name and unit for the pool (`{name, unit, amount}`: its `pool`, else "Mana";
+ *     AN-UNITS-1 `amount(n)`, `poolAmountOf`: "30 min" in a world counted in half hours, "2 mana" with no unit),
  *     which the Loops and Resources panels show in place of "Mana" (`resourceChannels/poolName.js`), and `clockLine(mana)`, the Resources panel's Time line (null with no
  *     `clock`). On `loopSupport`, not `sharing.mana`: the registry validates `sharing.mana`'s fields (shared/).
  *   - `sharing`: `mana` (outside Loop mode the runtime charges the shared pool itself), `items` (its resources, so a
@@ -27,7 +28,9 @@
  * ⛓ WHAT IT DOES NOT DECLARE YET:
  *   - `getPlaybackController`: not needed by the live bot (it plays through the Loops queue).
  *   - The click: AN-3b, a registered click action (after the click-actions series), not a `regionClick` hook.
- *   - `compositeMap.layoutGraph`: with the Region Map panel's click step (the panel is not on main).
+ *   - `compositeMap.layoutGraph`: with the Region Map panel's click step (the panel is not on main). (AN-REGIONS-1
+ *     declares `compositeMap.displayRegionOf` and `alwaysBoxed` for the Region Graph's boxes, and
+ *     `loopSupport.placeLine`.)
  *   - `rulesJsonBlocks`: the `action_nodes[p]` block is graph-dependent and written by the compiler, which is the
  *     only producer; no pipeline driver realises an ActionNodes region.
  * The panel named by `panelComponentType` is `actionNodesPanel.js`.
@@ -41,6 +44,7 @@ import { SIDE_AGNOSTIC_EXIT_SIDES } from '../procgenCore/exitSides.js';
 import { envelopeExitNames, REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
 import { ACTION_NODE_KINDS, knowledgeLocationNameOf } from './actionGraph.js';
 import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND } from './actionGraphCompiler.js';
+import { poolAmountOf } from './actionModel.js';
 import { getActionNodesRuntime } from './actionNodesRuntime.js';
 import { planLiveLoop } from './actionLoopBot.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
@@ -271,9 +275,23 @@ export const substrateRegistryEntry = Object.freeze({
         actionGate: (action) => getActionNodesRuntime().gate(action),
         pool: () => {
             const rt = getActionNodesRuntime();
-            return rt.isLoaded() ? { name: rt.poolName(), unit: rt.poolUnit() } : null;
+            // AN-UNITS-1: `amount`, the world's own printer of an amount in a sentence (clock time in a clocked world;
+            // "2 mana" with no unit — NOT `formatAmount`, whose unit-less form is the bare number).
+            return rt.isLoaded() ? { name: rt.poolName(), unit: rt.poolUnit(), amount: (n) => poolAmountOf(rt.model, n) } : null;
         },
         clockLine: (mana) => getActionNodesRuntime().clockLine(mana),
+        // AN-REGIONS-1: the Resources panel's "where you are" line (null in a world without regions).
+        placeLine: () => getActionNodesRuntime().placeLine(),
+    }),
+    // ⛓ AN-REGIONS-1 (⚖ Robert 2026-12-07: "nodes are sub-regions, grouped into regions"; "Nested boxes for AN"). A node
+    // of a world with regions folds under its region's NAME (the payload's `region_name`, written only for such a
+    // world), so the Region Graph's group box is labelled by it; any other node is its own group. Those groups draw as
+    // boxes in every Sub-regions view (`alwaysBoxed`; regionGraph/subRegionGroups.js `boxedGroupsOf`; ⚖ Robert
+    // 2026-12-07: "just the Action Nodes regions to be displayed as boxes"), other substrates' groups by the setting. A
+    // world without regions forms no group (each node folds to itself), so nothing is boxed.
+    compositeMap: Object.freeze({
+        displayRegionOf: (regionName, sidecar) => regionDisplayKeyOf(sidecar) ?? regionName,
+        alwaysBoxed: true,
     }),
     // ⛓ The live bot (design §7, AN-3a). `context`: {startRegion, maxMana, inventory, checkedLocations, regionXp}.
     // AN-MYST-2: after each plan, the mystery page glue (mysteryPageGlue.js, installed by index.js) asks the page to
@@ -299,6 +317,12 @@ export const substrateRegistryEntry = Object.freeze({
         resources: Object.freeze({ getTypes: () => getActionNodesRuntime().resourceIds() }),
     }),
 });
+
+/** The display key of an ActionNodes sidecar: its node's region name (AN-REGIONS-1), or null. */
+export function regionDisplayKeyOf(sidecar) {
+    const name = sidecar?.playable_payload?.region_name;
+    return typeof name === 'string' && name ? name : null;
+}
 
 if (!substrateRegistry.has(substrateRegistryEntry.id)) {
     substrateRegistry.register(substrateRegistryEntry);

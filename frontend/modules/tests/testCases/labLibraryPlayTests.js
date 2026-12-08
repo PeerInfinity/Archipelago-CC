@@ -554,7 +554,7 @@ for (const [rt, label] of [['js', 'JS'], ['wasm', 'wasm']]) {
       + 'and plays v1 (room 10\'s tree count is v1\'s, not v2\'s); deleting v1 is refused while it plays; stopped and '
       + 'deleted, the same rules are G\'s named refusal. The game is stopped and the Flash panel closed at the end.',
     testFunction: playsSavedVersion(rt),
-    category: rt === 'js' ? 'Seedling JS runtime' : 'Seedling wasm runtime',
+    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
   registerTest({
@@ -564,7 +564,7 @@ for (const [rt, label] of [['js', 'JS'], ['wasm', 'wasm']]) {
       + 'runs changes nothing in the game; five other puts leave v1 served; a re-load and Edit ▸ still answer held; the '
       + 'holder heartbeats its library hold. The game is stopped and the Flash panel closed at the end.',
     testFunction: runningVersionHeld(rt),
-    category: rt === 'js' ? 'Seedling JS runtime' : 'Seedling wasm runtime',
+    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
 }
@@ -587,6 +587,6 @@ registerTest({
     + 'tab has no beforeunload handler, a pending draft arms it, the committed draft disarms it, and a navigation of '
     + 'the frame with it armed completes. Also logs what persist() answered at the first save (⚖ Q3).',
   testFunction: testLabLeaveWarningNavigation,
-  category: 'Seedling JS runtime',
+  category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

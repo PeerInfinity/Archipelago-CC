@@ -104,6 +104,19 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     SHUTS_UNKNOWN_NODE: 'shuts-unknown-node',
     SHUTS_START: 'shuts-start',
     SHUTS_SELF: 'shuts-self',
+    // Regions and travel (AN-REGIONS-1, the game's finding 204): `regions`, `travel`, a node's `region`.
+    REGIONS_WITHOUT_TRAVEL: 'regions-without-travel',
+    TRAVEL_WITHOUT_REGIONS: 'travel-without-regions',
+    BAD_REGIONS: 'bad-regions',
+    BAD_TRAVEL: 'bad-travel',
+    TRAVEL_START_UNKNOWN: 'travel-start-unknown',
+    TRAVEL_COST_INVALID: 'travel-cost-invalid',
+    TRAVEL_PAIR_UNKNOWN_REGION: 'travel-pair-unknown-region',
+    TRAVEL_PAIR_SELF: 'travel-pair-self',
+    TRAVEL_PAIR_DUPLICATE: 'travel-pair-duplicate',
+    NODE_REGION_UNKNOWN: 'node-region-unknown',
+    NODE_REGION_MISSING: 'node-region-missing',
+    NODE_REGION_ON_PLAIN_GRAPH: 'node-region-on-plain-graph',
     // Provenance (Z.7): presence and form.
     NO_PROVENANCE: 'no-provenance',
     BAD_PROVENANCE: 'bad-provenance',
@@ -121,9 +134,10 @@ export class ActionGraphError extends Error {
 }
 
 const TOP_FIELDS = Object.freeze(['kind', 'schema_version', 'graph_id', 'name', 'loop', 'stats', 'resources',
-    'boons', 'filler', 'start', 'settings', 'nodes', 'provenance', 'clock', 'knowledge', 'pool', 'mystery']);
+    'boons', 'filler', 'start', 'settings', 'nodes', 'provenance', 'clock', 'knowledge', 'pool', 'mystery',
+    'regions', 'travel']);
 const NODE_FIELDS = Object.freeze(['name', 'kind', 'time', 'requires', 'results', 'limit', 'after', 'position',
-    'src', 'window', 'shuts']);
+    'src', 'window', 'shuts', 'region']);
 const BOON_FIELDS = Object.freeze(['name', 'count', 'gives', 'src']);
 const AMOUNT_GROUPS = Object.freeze(['stats', 'resources']);
 const REQUIRE_FIELDS = Object.freeze([...AMOUNT_GROUPS, 'knowledge', 'solved']);
@@ -538,10 +552,87 @@ export function validateActionGraph(graph) {
         }
     }
 
+    // Regions and travel (AN-REGIONS-1).
+    validateRegions(graph, nodes, err);
+
     // Provenance (Z.7): sources, a listed default, every `src` listed, each source's type fields present.
     validateProvenance(graph, err);
 
     return { ok: errors.length === 0, errors };
+}
+
+const TRAVEL_FIELDS = Object.freeze(['start', 'cost', 'between']);
+const PAIR_FIELDS = Object.freeze(['a', 'b', 'cost']);
+const isCost = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+
+/** Does the graph declare regions (AN-REGIONS-1)? */
+export function hasRegions(graph) {
+    return graph?.regions !== undefined || graph?.travel !== undefined;
+}
+
+/**
+ * ⛓ REGIONS AND TRAVEL (AN-REGIONS-1; ⚖ Robert 2026-12-07, "General feature", "Added to the visit's price"). Any
+ * graph may declare `regions: {<id>: {name}}` and `travel: {start, cost, between?: [{a, b, cost}]}`, and then every
+ * node but the start names its `region`. A loop begins in `travel.start`; performing a node in a region other than
+ * the one of the last node performed this loop first costs the way there (`between`'s pair, either order, else
+ * `cost`) — as part of that ONE performance (actionModel.js `travelOf`). Moving between nodes stays free. Travel only
+ * ever costs time a plan may choose to spend, so the logic stays monotone in the items.
+ */
+function validateRegions(graph, nodes, err) {
+    const R = ACTION_GRAPH_REFUSALS;
+    if (!hasRegions(graph)) {
+        for (const [id, node] of Object.entries(nodes)) {
+            if (isPlainObject(node) && node.region !== undefined) {
+                err(R.NODE_REGION_ON_PLAIN_GRAPH, `nodes.${id}.region`, 'the graph declares no `regions`');
+            }
+        }
+        return;
+    }
+    if (graph.travel === undefined) { err(R.REGIONS_WITHOUT_TRAVEL, 'regions', '`regions` needs `travel` (its start and cost)'); return; }
+    if (graph.regions === undefined) { err(R.TRAVEL_WITHOUT_REGIONS, 'travel', '`travel` needs `regions`'); return; }
+    const regions = graph.regions;
+    if (!isPlainObject(regions) || Object.keys(regions).length === 0
+        || Object.values(regions).some((r) => !isPlainObject(r) || Object.keys(r).some((k) => k !== 'name')
+            || typeof r.name !== 'string' || !r.name.trim())) {
+        err(R.BAD_REGIONS, 'regions', '`regions` must be {<id>: {name: <a non-empty string>}}, at least one');
+        return;
+    }
+    // A region's name is its box's label and its display key (actionNodesLibrary.js `displayRegionOf`): one each.
+    const names = Object.values(regions).map((r) => r.name.trim());
+    if (new Set(names).size !== names.length) err(R.DUPLICATE_NAME, 'regions', 'two regions share a name');
+    const t = graph.travel;
+    if (!isPlainObject(t) || Object.keys(t).some((k) => !TRAVEL_FIELDS.includes(k))) {
+        err(R.BAD_TRAVEL, 'travel', '`travel` must be {start, cost, between?}');
+        return;
+    }
+    if (!Object.hasOwn(regions, t.start)) err(R.TRAVEL_START_UNKNOWN, 'travel.start', `no region '${t.start}'`);
+    if (!isCost(t.cost)) err(R.TRAVEL_COST_INVALID, 'travel.cost', 'a number ≥ 0');
+    if (t.between !== undefined) {
+        if (!Array.isArray(t.between)) err(R.BAD_TRAVEL, 'travel.between', 'a list of {a, b, cost}');
+        else {
+            const seen = new Set();
+            t.between.forEach((pair, k) => {
+                const path = `travel.between[${k}]`;
+                if (!isPlainObject(pair) || Object.keys(pair).some((f) => !PAIR_FIELDS.includes(f))) {
+                    err(R.BAD_TRAVEL, path, '{a, b, cost}');
+                    return;
+                }
+                for (const end of ['a', 'b']) if (!Object.hasOwn(regions, pair[end])) err(R.TRAVEL_PAIR_UNKNOWN_REGION, `${path}.${end}`, `no region '${pair[end]}'`);
+                if (pair.a === pair.b) err(R.TRAVEL_PAIR_SELF, path, 'a region to itself costs nothing');
+                if (!isCost(pair.cost)) err(R.TRAVEL_COST_INVALID, `${path}.cost`, 'a number ≥ 0');
+                const key = [String(pair.a), String(pair.b)].sort().join('\u0000');
+                if (seen.has(key)) err(R.TRAVEL_PAIR_DUPLICATE, path, `${pair.a}–${pair.b} is given twice (either order)`);
+                seen.add(key);
+            });
+        }
+    }
+    for (const [id, node] of Object.entries(nodes)) {
+        if (!isPlainObject(node)) continue;
+        const path = `nodes.${id}.region`;
+        if (node.region === undefined) {
+            if (node.kind !== 'start') err(R.NODE_REGION_MISSING, path, 'every node but the start names its region in a graph with regions');
+        } else if (!Object.hasOwn(regions, node.region)) err(R.NODE_REGION_UNKNOWN, path, `no region '${node.region}'`);
+    }
 }
 
 /**

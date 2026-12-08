@@ -1110,49 +1110,49 @@
         {
             "id": "seedling-js-runtime-lab-apworld-door-set-starts-no-game",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "lab-apworld-door-map (⚖ Robert 2026-11-21, 'Map via APWorld door'), updated by lab-apworld-door-play. The watch page's tree set handed over 'Open in APWorld Editor' (procgenLab:openInApworldEditor WITH its stamped atlas, to the Seedling lab panel), applied in the APWorld Editor, on an EMPTY levelSetCache, (i) carrying NO level set, (ii) carrying one tampered after its stamp (the host computes its hash, refuses it by name, holds nothing): the atlas is cached, and the JS Flash panel shows G's \"This set can't be played yet\" and starts nothing, both legs."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-set-plays-held-rooms",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "lab-apworld-door-play (⚖ Robert 2026-11-21, 'Play via APWorld door'). The tree set handed over door A WITH its atlas and its level set, EMPTY levelSetCache: the lab panel holds the set under the rules' content hash before the rules go over, Apply, and the JS Flash panel is delivered THAT set (its id, room 10's tree, the JS page's mounted room 10, the mount key names it); Edit ▸ then opens room 10 back in the lab with the same set id. Stops the game and closes the Flash panel at the end (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-library-plays-saved-version",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). Study pin 5: the lab's own writer saves v1 then v2 into the row's own database; door A hands over v1's rules with NO set (an EMPTY front); the JS Flash panel fills the front from the library by fingerprint and plays v1 (room 10's tree count is v1's, not v2's); deleting v1 is refused while it plays; stopped + deleted → G's named refusal, never vanilla, never v2. Database asserted absent at start, deleted at end; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-library-running-version-held",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). J2 retired + js-23 (d): v1 plays from the library; a NEW version saved while it runs changes nothing (same adapter, AP load, mount key, rooms); five other puts leave v1 served; a re-load and Edit ▸ still answer held; the holder heartbeats its library hold. Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-sets-list-loads-version",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). Study §7's gate: from an EMPTY library (the row's own database, asserted absent) the lab's writer saves v1, v2 and a won't-play draft; the Presets panel's Lab sets section lists them newest first, the draft marked and its Load disabled with the reason; Load v1 plays v1 (set id, room 10's trees) and the Region Map draws v1's atlas (by atlas_id, which v2's lacks); Load v2, pressed while v1 plays, then plays v2 and the map draws v2's. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-rules-alone-plays",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "SC, the self-contained lab set (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The headline: EMPTY levelSetCache, atlasCache and library (own database, asserted absent); ONE lab rules.json (region_atlas[1].level_set_document + atlas_document) through the Presets file door, no bundle, no library: the Flash panel's log says the rules' own copy filled the set, the JS game plays the lab set (its id, room 10's tree), the library database is never made, the atlas cache stays empty, and the Region Map draws every room unsized (its reader of atlas_document is SC2's). Control: the same world as a bundle — the panel never says the rules' copy filled it, the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-editor-folds-documents",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "lab-editor-fold-documents (⚖ Robert 2026-11-30, 'Yes, fold them by default'). ONE lab rules.json through the Presets file door, the Editor (CodeMirror) panel shown on its rules: the folds are exactly region_atlas[1].level_set_document and atlas_document (brace to brace), the visible height far below the line count; a click on a placeholder opens it; the document stays byte-equal to the loaded text and the Editor service; CONTROL: a preset the row loads itself (the starting world if a preset, else the lab door rows' default) shows no fold. No game is started."
         },
         {
             "id": "seedling-lab-library-leave-warning-navigation",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). ⚖ Q2 + js-23 M3: the hosted Seedling lab on the row's own database: a clean tab has no beforeunload handler; a pending draft arms it; the committed draft disarms it; a frame navigation with it armed completes (the harness does not hang). Logs persist()'s answer at the first save (⚖ Q3)."
         },
         {
@@ -1188,19 +1188,19 @@
         {
             "id": "seedling-js-runtime-lab-edit-play-it",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "document library B7, trimmed (⚖ Robert 2026-12-02, 'Just the Play it button'). From an EMPTY library (the row's own database, asserted absent): a lab set plays (the lab writer's v1 through the Lab sets Load); Edit ▸ room 10 in the hosted Seedling lab (the real opener, the row's database appended to its navigate); one PAINT click, CLOSE; the Flash panel offers 'saved as version 1 of … — Play it' and nothing swaps; the press plays that version (content hash, room 10's edited tiles, mounted by the JS page); the Lab sets list shows v1, saved: room-close. Lab frame back to its boot query; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-edit-version-lineage",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "F3, lab-edit-version-lineage (⚖ Robert 2026-12-03, 'Versions, then maze fix'). From an EMPTY library (the row's own database, asserted absent): a lab set's v1 plays through the Lab sets Load; the hosted lab reloaded on its boot query with the row's database; Edit ▸ room 10 names that version, and the lab confirms it in its own library and says so; one PAINT click, CLOSE; the Flash panel offers 'saved as version 2 of …' and nothing swaps; the Lab sets list shows v1 and v2 under ONE lineage; Play it plays v2 with the edited tile and the Presets module then names v2. CONTROL: v1's members as a bundle (the zip door, the same content as a library version): Edit ▸ names no lineage, the close is version 1 of a NEW lineage. Lab frame back to its boot query; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
             "enabled": true,
-            "category": "Seedling JS runtime",
+            "category": "Seedling JS lab",
             "_comment": "lab-apworld-door-map (door A carries the level set since lab-apworld-door-play). The SAME tree set first loaded through the bundle door (S4: the host holds it), then handed over door A and applied: the Flash panel's answer is LOGGED (OUTCOME …), not steered; asserted only that a load (if any) delivers the held set (room 10's tree), never vanilla rooms or another hash, and that the Flash panel is closed at the end (J4)."
         },
         {
@@ -3082,6 +3082,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear -> Import is deep-equal; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-checkpoint-deep-resume",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoint-deep-resume (Robert 2026-12-07, 'Retry until settled'). seedling_playthrough seed 1 on js: the L69 pit-arrival checkpoint record (hammer-l69-s2; fixture frontend/modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json, mount key by sha256) resumed on a FRESH page. Its sorted checks put 4 chests (L12/L15/L46/L48) before what opens them; the resume re-sends the rejected ones in passes and takes all six steps. Registered after the S3 rows. Batch seedling-js."
         },
         {
             "id": "seedling-wasm-runtime-tools-restart-teleport",
