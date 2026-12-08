@@ -294,7 +294,7 @@ describe('the runtime: compiled regions, the live position, the gate price', () 
         const stale = rt.gate(actEntry('notice'));
         expect(stale.ok).toBe(false);
         expect(stale.code).toBe(RUNTIME_REFUSALS.travelChanged);
-        expect(stale.reason).toBe(travelChangedText('Read the Notice on the Quay', '1 h', '0 h'));
+        expect(stale.reason).toBe(travelChangedText('Read the Notice on the Quay', '30 min', '0 h'));
         expect(rt.gate(actEntry('letter', 2)).code).toBe(RUNTIME_REFUSALS.travelChanged);
         // too early counts from the arrival: the ferry opens at 3, the way is 1, so it waits 2
         const early = rt.gate(actEntry('ferry', 1));
@@ -324,17 +324,18 @@ describe('the display: the card, the click, where you are, the grouping', () => 
         expect(states.notice.travel).toBe(1);
         expect(states.letter.travel).toBe(0);
         const card = nodeCardModel({ payload: payloadsOf(TOY_RULES).notice, state: states.notice, model: rt.model });
-        expect(card.travel).toBe(travelCardText('1 h', 'the quay'));
-        expect(card.travel).toBe('+1 h to get to the quay');
+        // AN-UNITS-1: the toy counts in half hours (`clock.minutesPerUnit` 30), so its 1-unit way is 30 minutes
+        expect(card.travel).toBe(travelCardText('30 min', 'the quay'));
+        expect(card.travel).toBe('+30 min to get to the quay');
         expect('travel' in nodeCardModel({ payload: payloadsOf(TOY_RULES).letter, state: states.letter, model: rt.model })).toBe(false);
         const ferry = nodeCardModel({ payload: payloadsOf(TOY_RULES).ferry, state: states.ferry, model: rt.model });
-        expect(ferry.click).toBe(`click: ${travelClickText('1 h', 'the quay')}, waits 2 h (opens 13:30), then 1 h`);
+        expect(ferry.click).toBe(`click: ${travelClickText('30 min', 'the quay')}, waits 1 h (opens 13:30), then 30 min`);
     });
     it('the click plans the way into its one act, and the queue end stops at a stale one', () => {
         const plan = planPerform(rt.model, { live: { ...rt.liveState(), mana: 7 }, queue: [], at: 'square', unit: 'h' }, 'notice');
         expect(plan.ok).toBe(true);
         expect(plan.travels).toEqual([1]);
-        expect(plan.text).toContain(travelClickText('1 h', 'the quay'));
+        expect(plan.text).toContain(travelClickText('30 min', 'the quay'));
         const end = queueEndState(rt.model, { ...rt.liveState(), mana: 7 }, [actEntry('notice')]);
         expect(end.stoppedAt?.code).toBe('travel-changed');
         expect(queueEndState(rt.model, { ...rt.liveState(), mana: 7 }, [actEntry('notice', 1)]).stoppedAt).toBeNull();

@@ -2,7 +2,8 @@
  * resourceChannels/poolName — **WHAT THE SHARED POOL IS CALLED IN THE LOADED WORLD** (ActionNodes AN-TIME-2, design §4).
  *
  * The pool is gameState's mana. A substrate whose world names it differently ("Time", unit "h") declares
- * `loopSupport.pool() → {name, unit} | null` on its registry entry; the Loops and Resources panels read it through the
+ * `loopSupport.pool() → {name, unit, amount?} | null` on its registry entry (AN-UNITS-1: `amount(n)`, optional, the
+ * world's own printer of an amount, e.g. clock time "1 h 30 min"; this module never knows what the unit means); the Loops and Resources panels read it through the
  * loaded world's substrates (procgenPlayer's warehouse, as the Resources panel always has) and fall back to "Mana".
  * A substrate may also declare `loopSupport.clockLine(mana) → {now, left, leftText, ends} | null`: the Resources panel's
  * Time line ("Time: 11:00 · 6 h left · the day ends 17:00").
@@ -51,7 +52,11 @@ export function poolOfWorld(substrates = loadedWorldSubstrates(), registry = sub
     for (const id of candidatesOf(substrates, registry)) {
         try {
             const p = registry.get(id)?.loopSupport?.pool?.();
-            if (p && typeof p.name === 'string' && p.name) return { name: p.name, unit: typeof p.unit === 'string' ? p.unit : '' };
+            if (p && typeof p.name === 'string' && p.name) {
+                const pool = { name: p.name, unit: typeof p.unit === 'string' ? p.unit : '' };
+                if (typeof p.amount === 'function') pool.amount = p.amount;
+                return pool;
+            }
         } catch { /* a substrate's hook must not break a label */ }
     }
     return { ...DEFAULT_POOL };
@@ -87,7 +92,16 @@ export function poolWord(pool = poolOfWorld()) {
     return pool.name.toLowerCase();
 }
 
-/** An amount of the pool in a sentence: "2 h" with a unit, else "2 mana". */
+/**
+ * An amount of the pool in a sentence: the world's own `amount(n)` when its pool names one (AN-UNITS-1: "30 min"),
+ * else "2 h" with a unit, else "2 mana".
+ */
 export function poolAmount(n, pool = poolOfWorld()) {
+    if (typeof pool.amount === 'function') {
+        try {
+            const text = pool.amount(n);
+            if (typeof text === 'string' && text) return text;
+        } catch { /* a substrate's hook must not break a label */ }
+    }
     return pool.unit ? `${n} ${pool.unit}` : `${n} ${poolWord(pool)}`;
 }
