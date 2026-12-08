@@ -95,7 +95,7 @@ const { levelSourceFromAtlas } = await imp('frontend/modules/seedlingDemo/atlasS
 // ⛓⛓ rules-axe-arc-build: the SpinningAxe spin-direction gates and the engine their certificate walks on.
 const AXE = await import('./seedlingAxeArcGates.js');
 const { createRunForStaging } = await imp('frontend/modules/seedlingDemo/tapeRunner.js');
-const { bootStaging } = await imp('frontend/modules/seedlingDemo/procgenOracle.js');
+const { bootStaging, GENERATED_BOOT_TIME } = await imp('frontend/modules/seedlingDemo/procgenOracle.js');
 const {
     deriveObstacleEvents, obstacleEventNames, deriveLockEvents, deriveButtonEvents, crossRoomButtonsOf, inRoomLatchButtonsOf, persistenceEffect, obstacleEventName, parseSolidId,
     deriveTalkEvents, crossRoomPrerequisitesOf,
