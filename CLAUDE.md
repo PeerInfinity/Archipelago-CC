@@ -209,6 +209,7 @@ The in-app runner races the whole roster against one wall-clock budget
 npm test -- --mode=test-substrates --batch=fast          # everything no other batch claims (+ the smoke rows)
 npm test -- --mode=test-substrates --batch=seedling-js   # the Seedling JS runtime rows
 npm test -- --mode=test-substrates --batch=seedling-js-solver  # the Seedling JS solver rows (split from seedling-js)
+npm test -- --mode=test-substrates --batch=seedling-lab   # the Seedling Lab rows on the JS runtime (split from seedling-js)
 npm test -- --mode=test-substrates --batch=seedling-wasm # the Seedling wasm (and Flash) runtime rows (WebGPU)
 npm test -- --mode=test-substrates --batch=playback-bot  # the Playback Bot rows (generated worlds played to the end, Loop mode too)
 npm test -- --mode=test-substrates --batch=incremental   # the omsi, JtA and mana-depletion-flag rows (split from fast; bundled on push too)
