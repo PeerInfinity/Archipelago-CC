@@ -4,6 +4,7 @@
     "arrivalSolid.js",
     "arrowLaneCrossing.js",
     "axeHubHug.js",
+    "axePartialStall.js",
     "axePricedCrossing.js",
     "axeTurnSide.js",
     "bossTotemPolicy.js",
@@ -1063,10 +1064,10 @@
         "dangerMap.js": 14,
         "director.js": 1,
         "solveProgress.js": 2,
-        "solverBot.js": 139,
+        "solverBot.js": 140,
         "wandChaserWindow.js": 2
       },
-      "sites": 197,
+      "sites": 198,
       "seen": "both",
       "via": [
         "direct",
@@ -1563,10 +1564,10 @@
         "bulbShove.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 159,
+        "solverBot.js": 160,
         "wandChaserWindow.js": 2
       },
-      "sites": 188,
+      "sites": 189,
       "seen": "both",
       "via": [
         "direct",
@@ -4574,11 +4575,11 @@
         "forcedHit.js": 6,
         "lightsVerb.js": 3,
         "pressEscapeExact.js": 2,
-        "solverBot.js": 157,
+        "solverBot.js": 158,
         "spearArm.js": 1,
         "strikePolicy.js": 3
       },
-      "sites": 200,
+      "sites": 201,
       "seen": "static",
       "via": [
         "import"
@@ -6282,10 +6283,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 87,
+        "solverBot.js": 88,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 108,
+      "sites": 109,
       "seen": "static",
       "via": [
         "import"

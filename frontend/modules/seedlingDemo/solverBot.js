@@ -244,6 +244,8 @@ import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js'
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
 // ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
 import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
+// ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, OFF): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
+import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
@@ -33337,10 +33339,24 @@ function solveSegmentUnder({
                     if (deadlineReached('axe-dodge')) { tripped = true; return true; }
                     return false;
                 };
+                // ⛓ AXE_PARTIAL_STALL (OFF: null, never set) — the first axe-clean stall stopped by a non-axe danger
+                const keepPartial = AXE_PARTIAL_STALL.enabled && CONTACT_FIDELITY.partialDodgeReprobe;
+                if (keepPartial) AXE_PARTIAL_STALL_COUNTS.asked += 1;
+                let partial = null;
                 const certified = (at, ticks) => {
                     if (AXE_DODGE_ASK_PER_PREVIEW.enabled && askAxe()) return null;
                     previews += 1;
                     const walk = previewWalkOrDeath(run, wps, tolerance, optsFor({ at, ticks }));
+                    if (keepPartial && partial === null && walk.truncated?.kind === 'stopped') {
+                        const ids = axePartialOf({ walk, at, ticks,
+                            stopSources: probeSamples(walk.samples.slice(-1), dangerExcept)?.sources ?? null,
+                            inReach: (sm) => h.sources.some((s) => axeCanReach(s.axe, playerBoxAt(sm.x, sm.y))) });
+                        if (ids) {
+                            partial = { at, ticks, walk, door, wps, partial: ids };
+                            AXE_PARTIAL_STALL_COUNTS.kept += 1;
+                            noteAxePartialStall({ t: run.ticksCompleted, level: run.level, at, ticks, partial: ids });
+                        }
+                    }
                     if (walk.truncated && walk.truncated.kind !== 'crossed') return null;
                     if (walk.samples.length < at + ticks) return null;
                     if (probeSamples(walk.samples, dangerExcept)) return null;
@@ -33410,7 +33426,7 @@ function solveSegmentUnder({
                         if (tripped) return null;
                     }
                 }
-                return null;
+                return partial;
             };
             /**
              * ⛓⛓⛓ fidelity AXETIMING D2 — **THE AXE TIMING RUNG: THE BLADE'S GAP, CROSSED ON ITS OWN CLOCK.**
@@ -33954,7 +33970,10 @@ function solveSegmentUnder({
                     if (transition) return { escalations };
                 }
                 const wpAt = dodge.walk.samples[upto - 1]?.wp ?? 0;
-                return { wps: dodge.wps.slice(Math.max(0, wpAt)), escalations };
+                // ⛓ AXE_PARTIAL_STALL: a PARTIAL stall says so, so the walk re-probes the rest (OFF: never set)
+                if (dodge.partial) AXE_PARTIAL_STALL_COUNTS.driven += 1;
+                return { wps: dodge.wps.slice(Math.max(0, wpAt)), escalations,
+                    ...(dodge.partial ? { partial: dodge.partial } : {}) };
             }
             rowFor('dodge', refused);
             refused = { rung: 'dodge', why: dodgeWhy };
