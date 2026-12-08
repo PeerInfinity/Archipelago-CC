@@ -47,10 +47,13 @@ export function nativeReachUnder(world, inventory, { cap = 400000 } = {}) {
     const cells = new Map([[`${start.player_pos.x},${start.player_pos.y}`, reachKey(start)]]);
     noteCuts(w, ropes, cuts, start, reachKey(start)); // a latch the arrival stands on is pressed from the start
     const queue = [start];
+    // ⛓ Each queued state's key rides with it (tile-k-bprime-main, byte-identical): `reachKey(next)` was computed when it was
+    // queued, and `endsWalk` only adds `walkedOn`, which the key does not read — no second `mazeVisitedKey` per expansion.
+    const queuedKeys = [reachKey(start)];
     for (let head = 0; head < queue.length; head++) {
         const s = queue[head];
         if (s.walkedOn) continue;
-        const from = reachKey(s);
+        const from = queuedKeys[head];
         for (const macro of inputs) {
             // A use that strikes nothing (and moves no block) only turns the player — the same facing-free state: skip it.
             if (macro.length === 2) {
@@ -68,6 +71,7 @@ export function nativeReachUnder(world, inventory, { cap = 400000 } = {}) {
             if (seen.has(k)) continue;
             seen.set(k, { from, input: macro });
             queue.push(endsWalk(w, s, next));
+            queuedKeys.push(k);
             const cell = `${next.player_pos.x},${next.player_pos.y}`;
             if (!cells.has(cell)) cells.set(cell, k);
             noteCuts(w, ropes, cuts, next, k);
@@ -348,12 +352,28 @@ export function deriveLevelWorldLogic(world, helpers, {
     const sw = world.sharedWorld;
     if (!sw) throw new Error('level-world logic: the world is not a shared level world');
     const items = regionItems(world);
+    // ⛓ THE FIRST OWNED CELL, once per reach (tile-k-bprime-main, ⚖ design-14 "byte-identical speedups"): `owned(cells, to)` is
+    // the FIRST cell of `cells.keys()` (insertion order: the witness cell) that `to` owns. One pass over a reach's cells records
+    // that cell for EVERY region, so the per-pair scans (each pair, each lattice point, the sandwich's probes) become lookups —
+    // the same cell, by construction. Cell owners are fixed per world: memoised by cell key.
+    const ownerOf = new Map();
+    const firstOwned = new WeakMap();
     const owned = (cells, to) => {
-        for (const cell of cells.keys()) {
-            const [x, y] = cell.split(',').map(Number);
-            if (sharedWorldOwnerAt(world, x, y) === to) return cell;
+        let first = firstOwned.get(cells);
+        if (!first) {
+            first = new Map();
+            for (const cell of cells.keys()) {
+                let owner = ownerOf.get(cell);
+                if (owner === undefined) {
+                    const [x, y] = cell.split(',').map(Number);
+                    owner = sharedWorldOwnerAt(world, x, y);
+                    ownerOf.set(cell, owner);
+                }
+                if (owner !== null && !first.has(owner)) first.set(owner, cell);
+            }
+            firstOwned.set(cells, first);
         }
-        return null;
+        return first.get(to) ?? null;
     };
     const levels = regionLevels(world);
     const axis = latticeAxis(items, levels);
