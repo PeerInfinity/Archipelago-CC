@@ -1622,7 +1622,8 @@ async function solveOneStep(step) {
     // ⛓ SWIM T3 D3: a `reach-pit` goal is handed to the solver AS IS — it is
     // not a kind the solver owns, and its refusal saying so is the measurement.
     const goals = solvable.map((g) => (g.kind === 'reach-pit'
-        ? { kind: 'reach-pit', pit: { ...g.pit } }
+        // ⛓ PIT PIN SOURCE GUARD: the step's `pitSiblings` (written only ON) rides along; OFF the goal is unchanged.
+        ? { kind: 'reach-pit', pit: { ...g.pit }, ...(Array.isArray(g.pitSiblings) ? { pitSiblings: g.pitSiblings } : {}) }
         : g.kind === 'encounter'
         ? { kind: 'encounter', at: { ...g.at }, drop: { ...g.drop }, then: g.then }
         : g.kind === 'reach-exit'
