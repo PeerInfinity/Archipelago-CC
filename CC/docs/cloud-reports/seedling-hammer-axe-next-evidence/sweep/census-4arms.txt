@@ -1,0 +1,441 @@
+  level_48__r7c0 <- in_L53_208_64 -> exit:out_teleporter_0_112
+     [sw-def] REFUSED no corridor (no-corridor)
+     [sw-on] REFUSED no corridor (no-corridor)
+     [sw-onwba] REFUSED no corridor (no-corridor)
+     [sw-rp] REFUSED no corridor (no-corridor)
+  level_48__r18c7 <- in_L47_216_112 -> exit:out_teleporter_112_304
+     [sw-def] done 6t
+     [sw-on] done 6t
+     [sw-onwba] done 6t
+     [sw-rp] done 6t
+  level_54__r1c8 <- in_L53_144_240 -> exit:out_teleporter_144_0
+     [sw-def] REFUSED no corridor (no-corridor)
+     [sw-on] REFUSED no corridor (no-corridor)
+     [sw-onwba] REFUSED no corridor (no-corridor)
+     [sw-rp] REFUSED no corridor (no-corridor)
+  level_54__r27c8 <- in_L52_112_0 -> exit:out_teleporter_128_464
+     [sw-def] REFUSED no corridor (solid:spinningaxe (spinningaxe@128,432))
+     [sw-on] REFUSED no corridor (solid:spinningaxe (spinningaxe@128,432))
+     [sw-onwba] REFUSED no corridor (solid:spinningaxe (spinningaxe@128,432))
+     [sw-rp] REFUSED no corridor (solid:spinningaxe (spinningaxe@128,432))
+  level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_0_160
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_112_0
+     [sw-def] done 448t
+     [sw-on] done 448t
+     [sw-onwba] done 448t
+     [sw-rp] done 448t
+  level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_0_160
+     [sw-def] done 330t
+     [sw-on] done 330t
+     [sw-onwba] done 330t
+     [sw-rp] done 330t
+  level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_112_0
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_61__r0c10 <- in_L62_96_304 -> exit:out_teleporter_160_0
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_61__r0c10 <- in_L62_96_304 -> exit:out_teleporter_224_48
+     [sw-def] done 83t
+     [sw-on] done 83t
+     [sw-onwba] done 83t
+     [sw-rp] done 83t
+  level_61__r0c10 <- in_L63_0_48 -> exit:out_teleporter_160_0
+     [sw-def] done 52t
+     [sw-on] done 52t
+     [sw-onwba] done 52t
+     [sw-rp] done 52t
+  level_61__r0c10 <- in_L63_0_48 -> exit:out_teleporter_224_48
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_61__r6c12 <- in_L63_0_96 -> exit:out_teleporter_224_96
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_61__r13c12 <- in_L63_0_208 -> exit:out_teleporter_224_208
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_0_48
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_0_96
+     [sw-def] done 119t
+     [sw-on] done 119t
+     [sw-onwba] done 119t
+     [sw-rp] done 119t
+  level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_16_0
+     [sw-def] done 90t
+     [sw-on] done 90t
+     [sw-onwba] done 90t
+     [sw-rp] done 90t
+  level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_0_48
+     [sw-def] REFUSED refused @ buttonroom@32,64
+     [sw-on] REFUSED refused @ buttonroom@32,64
+     [sw-onwba] REFUSED refused @ buttonroom@32,64
+     [sw-rp] REFUSED refused @ buttonroom@32,64
+  level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_0_96
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_16_0
+     [sw-def] REFUSED refused @ buttonroom@32,64
+     [sw-on] REFUSED refused @ buttonroom@32,64
+     [sw-onwba] REFUSED refused @ buttonroom@32,64
+     [sw-rp] REFUSED refused @ buttonroom@32,64
+  level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_0_48
+     [sw-def] done 82t
+     [sw-on] done 82t
+     [sw-onwba] done 82t
+     [sw-rp] done 82t
+  level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_0_96
+     [sw-def] REFUSED refused @ buttonroom@32,64
+     [sw-on] REFUSED refused @ buttonroom@32,64
+     [sw-onwba] REFUSED refused @ buttonroom@32,64
+     [sw-rp] REFUSED refused @ buttonroom@32,64
+  level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_16_0
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_0_48
+     [sw-def] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-on] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-onwba] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-rp] REFUSED ladder EXHAUSTED at darktrap@80,64
+  level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_0_96
+     [sw-def] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-on] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-onwba] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-rp] REFUSED ladder EXHAUSTED at darktrap@80,64
+  level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_16_0
+     [sw-def] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-on] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-onwba] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-rp] REFUSED ladder EXHAUSTED at darktrap@80,64
+  level_63__r6c9 <- in_L65_128_0 -> exit:out_teleporter_128_304
+     [sw-def] done 6t
+     [sw-on] done 6t
+     [sw-onwba] done 6t
+     [sw-rp] done 6t
+  level_63__r10c2 <- in_L61_224_208 -> exit:out_teleporter_0_208
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_63__r10c2 <- in_L61_224_208 -> exit:out_teleporter_32_304
+     [sw-def] REFUSED ladder EXHAUSTED at darktrap@32,272
+     [sw-on] REFUSED ladder EXHAUSTED at darktrap@32,272
+     [sw-onwba] REFUSED ladder EXHAUSTED at darktrap@32,272
+     [sw-rp] REFUSED ladder EXHAUSTED at darktrap@32,272
+  level_63__r10c2 <- in_L65_32_0 -> exit:out_teleporter_0_208
+     [sw-def] REFUSED ladder EXHAUSTED at darktrap@32,272
+     [sw-on] REFUSED ladder EXHAUSTED at darktrap@32,272
+     [sw-onwba] REFUSED ladder EXHAUSTED at darktrap@32,272
+     [sw-rp] REFUSED ladder EXHAUSTED at darktrap@32,272
+  level_63__r10c2 <- in_L65_32_0 -> exit:out_teleporter_32_304
+     [sw-def] done 6t
+     [sw-on] done 6t
+     [sw-onwba] done 6t
+     [sw-rp] done 6t
+  level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_96_0
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_224_304
+     [sw-def] done 415t
+     [sw-on] done 415t
+     [sw-onwba] done 415t
+     [sw-rp] done 415t
+  level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_96_0
+     [sw-def] done 414t
+     [sw-on] done 414t
+     [sw-onwba] done 414t
+     [sw-rp] done 414t
+  level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_224_304
+     [sw-def] done 6t
+     [sw-on] done 6t
+     [sw-onwba] done 6t
+     [sw-rp] done 6t
+  level_71__r6c16 <- in_L72_0_256 -> exit:out_teleporter_304_96
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_71__r13c7 <- in_L85_80_0 -> exit:out_teleporter_16_304
+     [sw-def] done 6t
+     [sw-on] done 6t
+     [sw-onwba] done 6t
+     [sw-rp] done 6t
+  level_75__r0c4 <- in_L74_16_144 -> exit:out_teleporter_64_0
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_75__r13c3 <- in_L71_96_0 -> exit:out_teleporter_64_224
+     [sw-def] done 6t
+     [sw-on] done 6t
+     [sw-onwba] done 6t
+     [sw-rp] done 6t
+  level_98 <- in_L93_112_80 -> exit:out_stairsup_112_112
+     [sw-def] REFUSED refused
+     [sw-on] REFUSED refused
+     [sw-onwba] REFUSED refused
+     [sw-rp] REFUSED refused
+  level_98 <- in_L93_112_80 -> exit:out_teleporter_112_192
+     [sw-def] done 6t
+     [sw-on] done 6t
+     [sw-onwba] done 6t
+     [sw-rp] done 6t
+  level_98 <- in_L99_112_112 -> exit:out_stairsup_112_112
+     [sw-def] REFUSED refused
+     [sw-on] REFUSED refused
+     [sw-onwba] REFUSED refused
+     [sw-rp] REFUSED refused
+  level_98 <- in_L99_112_112 -> exit:out_teleporter_112_192
+     [sw-def] done 72t
+     [sw-on] done 72t
+     [sw-onwba] done 72t
+     [sw-rp] done 72t
+* level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96
+     [sw-def] REFUSED ladder EXHAUSTED at spinningaxe@80,224
+     [sw-on] done 318t
+     [sw-onwba] done 318t
+     [sw-rp] done 318t
+  level_101__r4c2 <- in_L102_64_96 -> exit:out_stairsup_48_96
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+* level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64
+     [sw-def] REFUSED ladder EXHAUSTED at beamtower@208,248
+     [sw-on] REFUSED ladder EXHAUSTED at beamtower@208,248
+     [sw-onwba] REFUSED ladder EXHAUSTED at beamtower@208,248
+     [sw-rp] done 661t
+  level_103 <- in_L102_0_96 -> exit:out_teleporter_304_144
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_103 <- in_L104_144_128 -> exit:out_teleporter_0_64
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+* level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144
+     [sw-def] REFUSED ladder EXHAUSTED at spinningaxe@112,144
+     [sw-on] REFUSED ladder EXHAUSTED at spinningaxe@112,144
+     [sw-onwba] REFUSED ladder EXHAUSTED at spinningaxe@112,144
+     [sw-rp] REFUSED ladder EXHAUSTED at beamtower@208,248
+  level_48__r2c10 <- in_L47_216_112 ~> level_48__r18c7 -> exit:out_pit_2_2
+     [sw-def] REFUSED no corridor (solid:karlore (karlore@112,272))
+     [sw-on] REFUSED no corridor (solid:karlore (karlore@112,272))
+     [sw-onwba] REFUSED no corridor (solid:karlore (karlore@112,272))
+     [sw-rp] REFUSED no corridor (solid:karlore (karlore@112,272))
+  level_71__r14c12 <- in_L75_64_224 ~> level_71__r0c6 -> exit:out_pit_10_17
+     [sw-def] REFUSED no reachable stance: button@112,176
+     [sw-on] REFUSED no reachable stance: button@112,176
+     [sw-onwba] REFUSED no reachable stance: button@112,176
+     [sw-rp] REFUSED no reachable stance: button@112,176
+  level_71__r14c12 <- in_L80_32_0 ~> level_71__r0c6 -> exit:out_pit_10_17
+     [sw-def] REFUSED no reachable stance: button@112,176
+     [sw-on] REFUSED no reachable stance: button@112,176
+     [sw-onwba] REFUSED no reachable stance: button@112,176
+     [sw-rp] REFUSED no reachable stance: button@112,176
+  level_71__r16c19 <- in_L75_64_224 ~> level_71__r0c6 -> exit:out_teleporter_304_256
+     [sw-def] REFUSED touch: shieldlock@288,256
+     [sw-on] REFUSED touch: shieldlock@288,256
+     [sw-onwba] REFUSED touch: shieldlock@288,256
+     [sw-rp] REFUSED touch: shieldlock@288,256
+  level_71__r16c19 <- in_L80_32_0 ~> level_71__r0c6 -> exit:out_teleporter_304_256
+     [sw-def] REFUSED touch: shieldlock@288,256
+     [sw-on] REFUSED touch: shieldlock@288,256
+     [sw-onwba] REFUSED touch: shieldlock@288,256
+     [sw-rp] REFUSED touch: shieldlock@288,256
+  level_101__r0c6 <- in_L100_288_96 ~> level_101__r4c2 -> exit:out_teleporter_104_24
+     [sw-def] REFUSED wand: magicallockfire@96,48
+     [sw-on] REFUSED wand: magicallockfire@96,48
+     [sw-onwba] REFUSED wand: magicallockfire@96,48
+     [sw-rp] REFUSED wand: magicallockfire@96,48
+  level_101__r0c6 <- in_L102_64_96 ~> level_101__r4c2 -> exit:out_teleporter_104_24
+     [sw-def] REFUSED wand: magicallockfire@96,48
+     [sw-on] REFUSED wand: magicallockfire@96,48
+     [sw-onwba] REFUSED wand: magicallockfire@96,48
+     [sw-rp] REFUSED wand: magicallockfire@96,48
+  level_61__r0c10 <- in_L62_96_304 -> location:L63 flag 1: lightpole@64,88 cleared
+     [sw-def] done 29t
+     [sw-on] done 29t
+     [sw-onwba] done 29t
+     [sw-rp] done 29t
+  level_63__r0c1 <- in_L61_224_48 -> location:L62 flag 0: lightpole@120,200 cleared
+     [sw-def] done 52t
+     [sw-on] done 52t
+     [sw-onwba] done 52t
+     [sw-rp] done 52t
+  level_63__r6c9 <- in_L65_128_0 -> location:L63 flag 7: lightpole@112,272 cleared
+     [sw-def] REFUSED clear-tag pole: lightpole@112,272 (bag)
+     [sw-on] REFUSED clear-tag pole: lightpole@112,272 (bag)
+     [sw-onwba] REFUSED clear-tag pole: lightpole@112,272 (bag)
+     [sw-rp] REFUSED clear-tag pole: lightpole@112,272 (bag)
+  level_63__r10c2 <- in_L61_224_208 -> location:L63 flag 6: lightpole@48,272 cleared
+     [sw-def] REFUSED clear-tag pole: lightpole@48,272 (bag)
+     [sw-on] REFUSED clear-tag pole: lightpole@48,272 (bag)
+     [sw-onwba] REFUSED clear-tag pole: lightpole@48,272 (bag)
+     [sw-rp] REFUSED clear-tag pole: lightpole@48,272 (bag)
+  level_71__r0c6 <- in_L75_64_224 -> location:Level 071 - Chest
+     [sw-def] done 456t
+     [sw-on] done 456t
+     [sw-onwba] done 456t
+     [sw-rp] done 456t
+  level_71__r0c6 <- in_L75_64_224 -> location:L71 flag 2: shieldlock@288,256 cleared
+     [sw-def] REFUSED clear-tag touch: shieldlock@288,256 (bag)
+     [sw-on] REFUSED clear-tag touch: shieldlock@288,256 (bag)
+     [sw-onwba] REFUSED clear-tag touch: shieldlock@288,256 (bag)
+     [sw-rp] REFUSED clear-tag touch: shieldlock@288,256 (bag)
+  level_98 <- in_L93_112_80 -> location:Level 098 - Chest
+     [sw-def] done 197t
+     [sw-on] done 197t
+     [sw-onwba] done 197t
+     [sw-rp] done 197t
+  level_101__r4c2 <- in_L100_288_96 -> location:L101 flag 0: lightpole@144,64 cleared
+     [sw-def] REFUSED clear-tag pole: lightpole@144,64 (bag)
+     [sw-on] REFUSED clear-tag pole: lightpole@144,64 (bag)
+     [sw-onwba] REFUSED clear-tag pole: lightpole@144,64 (bag)
+     [sw-rp] REFUSED clear-tag pole: lightpole@144,64 (bag)
+  level_48__r2c10 <- in_L47_216_112 ~> level_48__r18c7 -> location:L48 flag 1: bosslock@48,144 cleared
+     [sw-def] REFUSED clear-tag keylock: bosslock@48,144 (bag)
+     [sw-on] REFUSED clear-tag keylock: bosslock@48,144 (bag)
+     [sw-onwba] REFUSED clear-tag keylock: bosslock@48,144 (bag)
+     [sw-rp] REFUSED clear-tag keylock: bosslock@48,144 (bag)
+  level_48__r11c9 <- in_L47_216_112 ~> level_48__r18c7 ~> level_48__r2c10 -> location:Level 048 - Chest
+     [sw-def] REFUSED no corridor (solid:karlore (karlore@112,272))
+     [sw-on] REFUSED no corridor (solid:karlore (karlore@112,272))
+     [sw-onwba] REFUSED no corridor (solid:karlore (karlore@112,272))
+     [sw-rp] REFUSED no corridor (solid:karlore (karlore@112,272))
+  level_63__r6c15 <- in_L65_128_0 ~> level_63__r6c9 -> location:Level 063 - Chest
+     [sw-def] REFUSED shove: pushableblockspear@112,96
+     [sw-on] REFUSED shove: pushableblockspear@112,96
+     [sw-onwba] REFUSED shove: pushableblockspear@112,96
+     [sw-rp] REFUSED shove: pushableblockspear@112,96
+  level_61__r0c10 <- in_L63_0_48 -> location:L63 flag 1: lightpole@64,88 cleared
+     [sw-def] done 31t
+     [sw-on] done 31t
+     [sw-onwba] done 31t
+     [sw-rp] done 31t
+  level_63__r0c1 <- in_L61_224_96 -> location:L62 flag 0: lightpole@120,200 cleared
+     [sw-def] done 61t
+     [sw-on] done 61t
+     [sw-onwba] done 61t
+     [sw-rp] done 61t
+  level_63__r10c2 <- in_L65_32_0 -> location:L63 flag 6: lightpole@48,272 cleared
+     [sw-def] REFUSED clear-tag pole: lightpole@48,272 (bag)
+     [sw-on] REFUSED clear-tag pole: lightpole@48,272 (bag)
+     [sw-onwba] REFUSED clear-tag pole: lightpole@48,272 (bag)
+     [sw-rp] REFUSED clear-tag pole: lightpole@48,272 (bag)
+  level_71__r0c6 <- in_L76_0_80 -> location:L71 flag 2: shieldlock@288,256 cleared
+     [sw-def] skipped
+     [sw-on] skipped
+     [sw-onwba] skipped
+     [sw-rp] skipped
+  level_71__r0c6 <- in_L80_32_0 -> location:Level 071 - Chest
+     [sw-def] done 75t
+     [sw-on] done 75t
+     [sw-onwba] done 75t
+     [sw-rp] done 75t
+  level_98 <- in_L99_112_112 -> location:Level 098 - Chest
+     [sw-def] done 243t
+     [sw-on] done 243t
+     [sw-onwba] done 243t
+     [sw-rp] done 243t
+  level_101__r4c2 <- in_L102_64_96 -> location:L101 flag 0: lightpole@144,64 cleared
+     [sw-def] REFUSED clear-tag pole: lightpole@144,64 (bag)
+     [sw-on] REFUSED clear-tag pole: lightpole@144,64 (bag)
+     [sw-onwba] REFUSED clear-tag pole: lightpole@144,64 (bag)
+     [sw-rp] REFUSED clear-tag pole: lightpole@144,64 (bag)
+  level_63__r0c1 <- in_L62_192_304 -> location:L62 flag 0: lightpole@120,200 cleared
+     [sw-def] done 69t
+     [sw-on] done 69t
+     [sw-onwba] done 69t
+     [sw-rp] done 69t
+  level_71__r0c6 <- in_L80_32_0 -> location:L71 flag 2: shieldlock@288,256 cleared
+     [sw-def] REFUSED clear-tag touch: shieldlock@288,256 (bag)
+     [sw-on] REFUSED clear-tag touch: shieldlock@288,256 (bag)
+     [sw-onwba] REFUSED clear-tag touch: shieldlock@288,256 (bag)
+     [sw-rp] REFUSED clear-tag touch: shieldlock@288,256 (bag)
+  level_63__r0c1 <- in_L62_240_304 -> location:L62 flag 0: lightpole@120,200 cleared
+     [sw-def] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-on] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-onwba] REFUSED ladder EXHAUSTED at darktrap@80,64
+     [sw-rp] REFUSED ladder EXHAUSTED at darktrap@80,64
+  level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_64_0
+     [sw-def] done 290t
+     [sw-on] done 290t
+     [sw-onwba] done 290t
+     [sw-rp] done 290t
+  level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_64_0
+     [sw-def] done 235t
+     [sw-on] done 235t
+     [sw-onwba] done 235t
+     [sw-rp] done 235t
+  level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_64_0
+     [sw-def] done 308t
+     [sw-on] done 308t
+     [sw-onwba] done 308t
+     [sw-rp] done 308t
+  level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_64_0
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] done 7t
+  level_71__r0c6 <- in_L76_0_80 -> exit:out_teleporter_96_0
+     [sw-def] done 399t
+     [sw-on] done 399t
+     [sw-onwba] done 399t
+     [sw-rp] done 399t
+* level_71__r0c6 <- in_L76_0_80 -> exit:out_teleporter_224_304
+     [sw-def] done 102t
+     [sw-on] done 102t
+     [sw-onwba] done 102t
+     [sw-rp] (not yet)
+* level_71__r0c6 <- in_L76_0_80 -> location:Level 071 - Chest
+     [sw-def] done 158t
+     [sw-on] done 158t
+     [sw-onwba] done 158t
+     [sw-rp] (not yet)
+* level_101__r4c9 <- in_L102_160_96 -> exit:out_stairsup_144_96
+     [sw-def] done 6t
+     [sw-on] done 6t
+     [sw-onwba] done 6t
+     [sw-rp] (not yet)
+* level_71__r14c12 <- in_L76_0_80 ~> level_71__r0c6 -> exit:out_pit_10_17
+     [sw-def] REFUSED no reachable stance: button@112,176
+     [sw-on] REFUSED no reachable stance: button@112,176
+     [sw-onwba] REFUSED no reachable stance: button@112,176
+     [sw-rp] (not yet)
+* level_71__r16c19 <- in_L76_0_80 ~> level_71__r0c6 -> exit:out_teleporter_304_256
+     [sw-def] done 7t
+     [sw-on] done 7t
+     [sw-onwba] done 7t
+     [sw-rp] (not yet)
+
+TALLY
+  sw-def.jsonl: {"REFUSED":35,"done":51,"skipped":1}
+  sw-on.jsonl: {"REFUSED":34,"done":52,"skipped":1}
+  sw-onwba.jsonl: {"REFUSED":34,"done":52,"skipped":1}
+  sw-rp.jsonl: {"REFUSED":32,"done":49,"skipped":1,"(not":5}

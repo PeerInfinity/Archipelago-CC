@@ -1,0 +1,22 @@
+{"budget":640,"ok":false,"work":643,"pass":"dashless","passes":[{"pass":"dashless","ok":false,"kind":"refusal","work":643},{"pass":"full","ok":false,"kind":"skipped","work":0}],"axe":{"asked":14,"kept":0,"driven":0,"rows":[]},"series":{"asked":0,"kept":0,"driven":0,"rows":[]}}
+solverBot(wasm-exit-103) reach-exit (0,64)->L104: the combat ladder is EXHAUSTED. The corridor passes through danger at (103.0,154.5) — hazard:spinningaxe@112,144 (a SpinningAxe's 32 px blade on its update 397 of this visit (rate 5, 185°) — the exact `collideLine`/`collideRect` at THIS tick, not the disc) — and every rung of ⚖ §11.8a's order refused:
+  avoid: the danger-forbidden corridor STILL probes dangerous at (103.0,154.5) — hazard:spinningaxe@112,144 (a SpinningAxe's 32 px blade on its update 397 of this visit (rate 5, 185°) — the exact `collideLine`/`collideRect` at THIS tick, not the disc). ⚠ The AVOID rung routes around RECTS and the probe asks the whole union, which includes the point tests a rect cannot carry (a disc hazard); that gap is why the ladder has a second rung.
+  dodge: the AXE arm's search stopped at the deadline after 228 preview(s) (`axe-dodge`) without a stall that clears spinningaxe@112,144
+  shove-hazard: the player holds no shield, so no bump moves anything
+  bait: no bait stance for flyer@192,144 survives the chaser forecast: 77 cell(s) in its leash (80), 55 crossing a kill region, 2 previewed and refused [(136,104): the WAIT is dangerous at dwell tick 65 — chaser:flyer@192,144; (184,168): the WAIT is dangerous at dwell tick 33 — chaser:flyer@192,144]
+  kill: no presser in level 103 arms a trap whose lane covers flyer@192,144 — the room has 0 presser(s) and 0 trap(s), and a button that arms nothing over the body is not a weapon. A PRESS arm is a `KILL_ARM_POLICY` question and this rung does not open one (trap 101).
+         chaser arm: this run holds no sword, so `set slashing`'s outer gate refuses every press — no stance could strike flyer@192,144, and the stance scan was not run (SF3)
+  forced-hit: no forced hit is proven from (103.0,154.5): the caller's deadline tripped inside the proof's fork (0 fork step(s)) ⏱ DEADLINE: the caller's `shouldStop` tripped (first at `axe-dodge`) and refused 1 `axe-dodge` scan(s), 1 `detour` scan(s), 1 `crusher-fork` scan(s) — this refusal may be the deadline's, not the room's.
+{"budget":2560,"ok":true,"work":748,"pass":"dashless","passes":[{"pass":"dashless","ok":true,"kind":null,"work":662,"modelHits":{"hits":1,"deaths":0}},{"pass":"full","ok":false,"kind":"skipped","work":0},{"pass":"hit-avoid","ok":false,"kind":null,"work":86}],"axe":{"asked":14,"kept":1,"driven":1,"rows":[{"t":396,"level":103,"at":0,"ticks":3,"partial":["beamtower@144,200"]}]},"series":{"asked":1,"kept":0,"driven":0,"rows":[]}}
+plan keys [
+  'solution',  'expected',
+  'equipsAt',  'equipItems',
+  'verbs',     'replayMs',
+  'solveMs',   'prefixLength',
+  'dashMode',  'deadline',
+  'modelHits', 'pass',
+  'passes',    'work'
+] modelHits {"hits":1,"deaths":0}
+hits [{"t":397,"level":103,"source":"spinningaxe","id":"spinningaxe@112,144","hits":1,"hitsMax":3,"died":false,"shake":5,"knockback":{"dx":0,"dy":4.980973490458727,"landed":{"x":false,"y":true}}}]
+around [[393,103,156.8,103],[394,103,155.5,103],[395,103,154.5,103],[396,103,158.3,103],[397,103,161.7,103],[398,103,165,103]]
+end 104 136 136 ticks 624

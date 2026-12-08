@@ -1,0 +1,6 @@
+{"budget":10240,"ok":false,"work":3058,"pass":"dashless","passes":[{"pass":"dashless","ok":false,"kind":"refusal","work":3058},{"pass":"full","ok":false,"kind":"skipped","work":0}],"axe":{"asked":3,"k
+{"budget":40960,"ok":false,"work":3058,"pass":"dashless","passes":[{"pass":"dashless","ok":false,"kind":"refusal","work":3058},{"pass":"full","ok":false,"kind":"skipped","work":0}],"axe":{"asked":3,"k
+{"budget":10240,"ok":false,"work":3032,"pass":"dashless","passes":[{"pass":"dashless","ok":false,"kind":"refusal","work":3032},{"pass":"full","ok":false,"kind":"skipped","work":0}],"axe":{"asked":2,"k
+{"budget":40960,"ok":false,"work":3032,"pass":"dashless","passes":[{"pass":"dashless","ok":false,"kind":"refusal","work":3032},{"pass":"full","ok":false,"kind":"skipped","work":0}],"axe":{"asked":2,"k
+{"budget":10240,"ok":false,"work":3032,"pass":"dashless","passes":[{"pass":"dashless","ok":false,"kind":"refusal","work":3032},{"pass":"full","ok":false,"kind":"skipped","work":0}],"axe":{"asked":2,"k
+{"budget":40960,"ok":false,"work":3032,"pass":"dashless","passes":[{"pass":"dashless","ok":false,"kind":"refusal","work":3032},{"pass":"full","ok":false,"kind":"skipped","work":0}],"axe":{"asked":2,"k
