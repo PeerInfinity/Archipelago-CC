@@ -351,11 +351,25 @@ def _shared_exit_source():
     }
 
 
-def test_the_doc_writer_prefixes_a_shared_exit_name_as_extract_regions_does():
+def _written_doc(source):
+    """The document the generator writes for ``source`` (generator.py: build_embedded_rules_doc, then
+    name_built_exits)."""
     from world_generator._embedded_rules import build_embedded_rules_doc
+    from world_generator.extractors import name_built_exits
+    return name_built_exits(build_embedded_rules_doc(source, '1', 'G', 'g_worldgen'), '1')
+
+
+def test_the_generator_names_the_document_exits():
+    """generator.py applies name_built_exits to the document it writes. (End to end, the freshness check
+    regenerates every package and the guard above compares each document with its Regions.py.)"""
+    src = (REPO / 'world_generator' / 'generator.py').read_text(encoding='utf-8')
+    assert src.index('name_built_exits(rules_doc, self.player_id)') > src.index('rules_doc = build_embedded_rules_doc(')
+
+
+def test_the_doc_writer_prefixes_a_shared_exit_name_as_extract_regions_does():
     from world_generator.extractors import extract_regions
     source = _shared_exit_source()
-    doc = build_embedded_rules_doc(source, '1', 'G', 'g_worldgen')
+    doc = _written_doc(source)
     names = {(rn, x['name']) for rn, r in doc['regions']['1'].items() for x in r['exits']}
     assert names == {('Menu', 'Start'), ('A', 'A__exit_1'), ('A', 'B'), ('B', 'B__exit_1')}
     _, built = extract_regions(copy_of(source), player_id='1')
@@ -367,10 +381,9 @@ def test_the_doc_writer_prefixes_a_shared_exit_name_as_extract_regions_does():
 
 
 def test_the_doc_writer_leaves_unique_exit_names_alone():
-    from world_generator._embedded_rules import build_embedded_rules_doc
     source = _shared_exit_source()
     source['regions']['1']['B']['exits'][0]['name'] = 'exit_2'
-    doc = build_embedded_rules_doc(source, '1', 'G', 'g_worldgen')
+    doc = _written_doc(source)
     names = {(rn, x['name']) for rn, r in doc['regions']['1'].items() for x in r['exits']}
     assert names == {('Menu', 'Start'), ('A', 'exit_1'), ('A', 'B'), ('B', 'exit_2')}
 

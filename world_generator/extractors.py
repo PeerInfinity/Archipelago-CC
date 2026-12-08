@@ -505,9 +505,33 @@ def built_exit_name(region_name: str, raw_name: str, raw_counts: Dict[str, int])
     a unique name passes through unchanged, so existing world output is
     undisturbed. The ONE rule: extract_regions (Regions.py), the generator's
     exit-er table and the embedded rules document (_embedded_rules.py) all
-    name exits through it, so the document a world sends matches the world.
+    name exits through it (name_built_exits), so the document a world sends matches the world.
     """
     return f"{region_name}__{raw_name}" if raw_counts.get(raw_name, 0) > 1 else raw_name
+
+
+def name_built_exits(doc: Dict[str, Any], player_id: str) -> Dict[str, Any]:
+    """Rename (in place) ``doc``'s exits of ``player_id`` to the names the built package gives them.
+
+    The generator writes the package's rules document (``_worldgen_rules.json``) from the SOURCE, whose
+    exit names are region-scoped; the built world's are global (``built_exit_name``). Without this the
+    document a world sends names exits the world does not have (sdc-worldgen-exit-names: procgen's
+    ``exit_1`` vs Regions.py's ``region_1_0__exit_1``). Only ``regions[p][r].exits[].name`` moves: a
+    sidecar's ``exitName`` / ``exit_id`` / ``targetExitId`` stay region-scoped, as the exporter's export
+    of the built world keeps them. Returns ``doc``.
+
+    It lives here, not in _embedded_rules.py, because that module is vendored dependency-free into
+    apworlds/upstream_rules_addon.apworld (scripts/build/pack_upstream_rules_addon.py).
+    """
+    regions = (doc.get('regions') or {}).get(str(player_id))
+    if not isinstance(regions, dict):
+        return doc
+    counts = count_raw_exit_names(regions)
+    for region_name, region in regions.items():
+        for exit_info in (region or {}).get('exits') or []:
+            if isinstance(exit_info, dict) and 'name' in exit_info:
+                exit_info['name'] = built_exit_name(region_name, exit_info['name'], counts)
+    return doc
 
 
 def extract_regions(json_data: Dict[str, Any], player_id: str = '1') -> Tuple[Dict[str, RegionData], Dict[str, ExitData]]:

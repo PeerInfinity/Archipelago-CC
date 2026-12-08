@@ -31,8 +31,6 @@ import json
 import re
 from typing import Any, Dict
 
-from .extractors import built_exit_name, count_raw_exit_names
-
 #: Bumped whenever the frontend retires a rules.json shape (stateManager's RETIRED_TOP_LEVEL_KEYS grows).
 #: The frontend's own copy is WORLDGEN_RULES_FORMAT in frontend/modules/client/core/localRulesOverlay.js.
 WORLDGEN_RULES_FORMAT = 1
@@ -152,29 +150,7 @@ def build_embedded_rules_doc(substituted: Dict[str, Any], player_id: str, game_n
             item['id'] = None
             item['event'] = True
 
-    name_built_exits(doc, p)
     return strip_placements(doc)
-
-
-def name_built_exits(doc: Dict[str, Any], player_id: str) -> Dict[str, Any]:
-    """Rename (in place) ``doc``'s exits of ``player_id`` to the names the built package gives them.
-
-    The source's exit names are region-scoped, the built world's are global: two regions sharing a raw
-    name (procgen's ``exit_1``) become ``<region>__exit_1`` in Regions.py (``extractors.built_exit_name``,
-    the one rule). Without this the document a world sends names exits the world does not have
-    (sdc-worldgen-exit-names). Only ``regions[p][r].exits[].name`` moves: a sidecar's ``exitName`` /
-    ``exit_id`` / ``targetExitId`` stay region-scoped, as the exporter's export of the built world keeps
-    them. Returns ``doc``.
-    """
-    regions = (doc.get('regions') or {}).get(str(player_id))
-    if not isinstance(regions, dict):
-        return doc
-    counts = count_raw_exit_names(regions)
-    for region_name, region in regions.items():
-        for exit_info in (region or {}).get('exits') or []:
-            if isinstance(exit_info, dict) and 'name' in exit_info:
-                exit_info['name'] = built_exit_name(region_name, exit_info['name'], counts)
-    return doc
 
 
 def embedded_rules_file_bytes(doc: Dict[str, Any], player_id: str) -> bytes:
