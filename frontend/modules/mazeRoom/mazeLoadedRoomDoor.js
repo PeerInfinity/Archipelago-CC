@@ -285,7 +285,9 @@ export function openLoadedRoomInLab(panel, {
     const base = roomBaseline(carrier.regionId, payload, { registry });
     if (!base.ok) return refuse(base.why);
 
-    const ctx = { regionId: carrier.regionId, payload, captureDeps: LAB_CAPTURE_DEPS };
+    // ⛓ F2 — the map the loaded rules declare for the player, beside a view-only room's original (the lab's link)
+    const mapDocument = rules?.region_atlas?.[String(player ?? '1')]?.map_document ?? null;
+    const ctx = { regionId: carrier.regionId, payload, captureDeps: LAB_CAPTURE_DEPS, mapDocument };
     const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
     const counted = isCounted(payload);
     const note = countedRequirementsNote(deserializeMazeWorldWithKinds(payload));
@@ -296,6 +298,8 @@ export function openLoadedRoomInLab(panel, {
         arm: decl.arm,
         room: opened.session.room,
         record: asPanelDocument(opened.session.record, carrier.regionId),
+        // ⛓ F2 — a VIEW-ONLY room's ORIGINAL, beside the document (absent for every other room)
+        ...(opened.session.original ? { original: opened.session.original } : {}),
         bus,
         transport,
         onSave(saved) {

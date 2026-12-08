@@ -62,6 +62,17 @@
             "minimum": 1,
             "description": "How many INTERIOR exits (side null: a teleporter, door or seam — never an edge side, and no reader infers one) the payload holds. Tile (procedural) substrates only; written by the capture only when > 0, checked against the payload by the substrate's capability check. An entry with interior exits is never a generation candidate (fit-by-sides)."
           },
+          "converted_from": {
+            "type": "object",
+            "description": "PROVENANCE ONLY, never read by a rules, export or derivation path: the entry is an editable maze copy of a room derived from a Seedling level (the maze lab's \"Make an editable copy\"). Its payload carries no `level`; this block records the level, the region it was copied from, the atlas fields the payload no longer holds (atlas_region, atlas_sub_region, tile_size, origin), `edits` (0 at the copy) and, when known, the `map_document` the level number indexes. Absent on every other entry.",
+            "required": ["level"],
+            "properties": {
+              "level": { "type": "integer" },
+              "region": { "type": "string" },
+              "map_document": { "type": "string" },
+              "edits": { "type": "integer", "minimum": 0 }
+            }
+          },
           "payload": {
             "type": "object",
             "description": "adapter.serializeWorld output (sidecar form). For procedural substrates this is the sole stored artifact — rules re-derive on instantiate."

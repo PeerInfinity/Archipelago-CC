@@ -63,6 +63,7 @@ import {
     derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
 } from './mazeDerivationStatus.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+import { derivationViewOf } from './mazeDerivedCopy.js';
 import {
     BASE_LOCATION_FIELDS, OVERLAY_SCHEMA_VERSION, ROOM_OVERLAY_FIELDS, RULE_TARGET_PREFIXES,
     applyOverlayRules, createSetOverlay, exitRuleKey, locationRuleKey,
@@ -1021,7 +1022,9 @@ export function deriveAtlas(entries, overlay = {}, deps = {}) {
  * ⛓ Until E3b this import reached across into `seedlingDemo/`, which is the
  * cross-substrate reach the move retires.
  */
-export function deriveAtlasOf(record, deps = {}) {
+export function deriveAtlasOf(recordIn, deps = {}) {
+    // ⛓ F2 (⚖ js-35): a view-only room is derived as the pre-F2 capture wrote it — see `derivationViewOf`
+    const record = derivationViewOf(recordIn);
     const library = record?.library ?? {};
     const derived = deriveAtlas(library.entries ?? [], record?.overlay ?? {}, {
         ...deps,
@@ -1055,7 +1058,8 @@ export function deriveAtlasOf(record, deps = {}) {
  * `atlasAtDoor` compares their regions). ⛔ It does not throw for a room the export refuses: it hands back the
  * authoring atlas with `derivation.refused` (the error), and `rulesJsonOf` throws that.
  */
-export function deriveExportAtlasOf(record, deps = {}) {
+export function deriveExportAtlasOf(recordIn, deps = {}) {
+    const record = derivationViewOf(recordIn); // ⛓ F2 (⚖ js-35) — see `derivationViewOf`
     const derived = deriveAtlasOf(record, deps);
     try {
         const exported = deriveExportAtlas(derived.atlas, record?.library?.entries ?? [], record?.overlay);
@@ -1099,7 +1103,7 @@ export function rulesJsonOf(session, deps = {}, { compileRegionAtlas, gameName =
         fail('mazeAtlasDerivation: rulesJsonOf needs `compileRegionAtlas` injected — it lives in '
             + '`procgenPipeline/` and this module names no pipeline dependency of its own');
     }
-    const record = session.record();
+    const record = derivationViewOf(session.record()); // ⛓ F2 (⚖ js-35) — see `derivationViewOf`
     const entries = record?.library?.entries ?? [];
     const derived = deriveExportAtlasOf(record, deps);
     if (derived.derivation.refused) throw derived.derivation.refused;
