@@ -147,10 +147,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs; re-recorded from the producers (71fd35e4 -> b22a7784).
         // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
         //   pinch rows; re-recorded from the producers (b22a7784 -> b5341b18).
-        // ⛓ tile-k-dstar-loosen (⚖ Robert 2026-12-06 "A: clock-robust, 18 rows"): the no-weapon term drops K's arm on 18 NotC2 rows (D* ≥ 25 px at every LavaChain phase);
-        //   re-recorded from the producers (b5341b18 -> ce9cfb45).
-        // ⛓ tile-k-bprime-lure (K-b′: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): ce9cfb45 -> 0bd42147, re-recorded from the producers.
-        expect(c.atlasId).toBe('seedling-0bd42147');
+        // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): b5341b18 -> b8b02b00, re-recorded from the producers.
+        expect(c.atlasId).toBe('seedling-b8b02b00');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
