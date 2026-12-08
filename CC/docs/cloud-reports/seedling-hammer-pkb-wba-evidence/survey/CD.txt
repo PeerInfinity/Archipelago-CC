@@ -1,0 +1,25 @@
+## C-full.json: 254 steps, 230 solved, 3 hit step(s), 5 hit(s), deaths 0
+  step 24 L16 273t 1h0d passes=solve | t273/273 L17 chaser:bob@96,32 under [t112 walk/dash] | anytime: full 273t hits 1 | dashless:393t/1h full:273t/1h hit-avoid:no(16 tries)
+  step 206 L82 1363t 2h0d passes=solve | t150/1363 L82 lavaExplosion:lavaball#5 under [t0 lavaboss] ; t853/1363 L82 lavaExplosion:lavaball#26 under [t0 lavaboss] | anytime: dashless 1141t hits 0 | dashless:1141t/0h full:1363t/2h
+  step 224 L82 1363t 2h0d passes=solve | t150/1363 L82 lavaExplosion:lavaball#5 under [t0 lavaboss] ; t853/1363 L82 lavaExplosion:lavaball#26 under [t0 lavaboss] | anytime: dashless 1141t hits 0 | dashless:1141t/0h full:1363t/2h
+## C-route-only.json: 227 steps, 187 solved, 3 hit step(s), 4 hit(s), deaths 0
+  step 103 L82 1363t 2h0d passes=solve | t150/1363 L82 lavaExplosion:lavaball#5 under [t0 lavaboss] ; t853/1363 L82 lavaExplosion:lavaball#26 under [t0 lavaboss] | anytime: dashless 1141t hits 0 | dashless:1141t/0h full:1363t/2h
+  step 141 L16 231t 1h0d passes=solve | t231/231 L17 chaser:bob@96,32 under [t0 walk/avoid] | anytime: full 231t hits 1 | dashless:287t/1h full:231t/1h hit-avoid:no(16 tries)
+  step 158 L22 205t 1h0d passes=solve | t69/205 L22 wallflyer:wallflyer@48,112 under [t0 walk/dash] | anytime: dashless 199t hits 0 | dashless:199t/0h full:205t/1h
+## D-full.json: 254 steps, 230 solved, 3 hit step(s), 5 hit(s), deaths 0
+  step 24 L16 273t 1h0d passes=solve | t273/273 L17 chaser:bob@96,32 under [t112 walk/dash] | anytime: full 273t hits 1 | dashless:393t/1h full:273t/1h hit-avoid:no(16 tries)
+  step 206 L82 1363t 2h0d passes=solve | t150/1363 L82 lavaExplosion:lavaball#5 under [t0 lavaboss] ; t853/1363 L82 lavaExplosion:lavaball#26 under [t0 lavaboss] | anytime: dashless 1141t hits 0 | dashless:1141t/0h full:1363t/2h
+  step 224 L82 1363t 2h0d passes=solve | t150/1363 L82 lavaExplosion:lavaball#5 under [t0 lavaboss] ; t853/1363 L82 lavaExplosion:lavaball#26 under [t0 lavaboss] | anytime: dashless 1141t hits 0 | dashless:1141t/0h full:1363t/2h
+## D-route-only.json: 227 steps, 187 solved, 3 hit step(s), 4 hit(s), deaths 0
+  step 103 L82 1363t 2h0d passes=solve | t150/1363 L82 lavaExplosion:lavaball#5 under [t0 lavaboss] ; t853/1363 L82 lavaExplosion:lavaball#26 under [t0 lavaboss] | anytime: dashless 1141t hits 0 | dashless:1141t/0h full:1363t/2h
+  step 141 L16 231t 1h0d passes=solve | t231/231 L17 chaser:bob@96,32 under [t0 walk/avoid] | anytime: full 231t hits 1 | dashless:287t/1h full:231t/1h hit-avoid:no(16 tries)
+  step 158 L22 205t 1h0d passes=solve | t69/205 L22 wallflyer:wallflyer@48,112 under [t0 walk/dash] | anytime: dashless 199t hits 0 | dashless:199t/0h full:205t/1h
+## C-full.json -> D-full.json: 254 steps, 0 moved; solved 230 -> 230
+## C-route-only.json -> D-route-only.json: 227 steps, 0 moved; solved 187 -> 187
+step 152 L40 goals=[{"kind":"clear-tag","tag":{"level":40,"tag":7},"at":{"x":208,"y":128},"obstacle":"wandlock@208,128","presser":{"level":
+   A: REFUSED solverBot(survey-step-152) collect (64,144) stance (ladder-routed: no corridor from (280.3669873047385,216.60071614521746) to a stance that can collec
+   B: TIMEOUT 
+## C-full.json -> A-full.json: 254 steps, 1 moved; solved 230 -> 230
+## C-route-only.json -> A-route-only.json: 227 steps, 0 moved; solved 187 -> 187
+## D-full.json -> B-full.json: 254 steps, 0 moved; solved 230 -> 230
+## D-route-only.json -> B-route-only.json: 227 steps, 0 moved; solved 187 -> 187

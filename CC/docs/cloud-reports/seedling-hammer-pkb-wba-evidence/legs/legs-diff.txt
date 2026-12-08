@@ -1,0 +1,10 @@
+## legs-A.jsonl 43 solve (43 hitless) / 46  ->  legs-B.jsonl 43 solve (43 hitless) / 46; movers 0 of 46
+## legs-C.jsonl 43 solve (43 hitless) / 46  ->  legs-D.jsonl 43 solve (43 hitless) / 46; movers 0 of 46
+level_40__r32c36 <- in_L43_176_464 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2
+   legs-C.jsonl: SOLVE dashless 4527t 0h 2431u retry
+   legs-A.jsonl: SOLVE dashless 4527t 0h 2433u retry
+## legs-C.jsonl 43 solve (43 hitless) / 46  ->  legs-A.jsonl 43 solve (43 hitless) / 46; movers 1 of 46
+level_40__r32c36 <- in_L43_176_464 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2
+   legs-D.jsonl: SOLVE dashless 4527t 0h 2431u retry
+   legs-B.jsonl: SOLVE dashless 4527t 0h 2433u retry
+## legs-D.jsonl 43 solve (43 hitless) / 46  ->  legs-B.jsonl 43 solve (43 hitless) / 46; movers 1 of 46
