@@ -38,6 +38,12 @@ describe('queueProgressText (AN-PROGRESS-1): the queue row\'s "Progress: <done> 
         expect(queueProgressText(1.7, 2, DEFAULT_POOL)).toBe('Progress: 1 of 2 mana');
         expect(queueProgressText(0, 2.25, { name: 'Focus', unit: '', amount: () => 'NEVER' })).toBe('Progress: 0 of NEVER');
         expect(queueProgressText(3, 4, { name: 'Focus', unit: '' })).toBe('Progress: 3 of 4 focus');
+        // AN-PROGRESS-2: a hair under a whole step (the (progress / 100) × cost round trip of 1 of 3) counts as that
+        // step; a step genuinely part-done still floors down.
+        expect(queueProgressText(0.9999999999999998, 3, DEFAULT_POOL)).toBe('Progress: 1 of 3 mana');
+        expect(queueProgressText(0.9999999999999998, 3, half)).toBe('Progress: 30 min of 1 h 30 min');
+        expect(queueProgressText(0.999, 3, DEFAULT_POOL)).toBe('Progress: 0 of 3 mana');
+        expect(queueProgressText(0.5, 3, half)).toBe('Progress: 0 h of 1 h 30 min');
     });
     it('a hook that throws: the old "<n> <unit>" for both', () => {
         expect(queueProgressText(1, 2, { name: 'Time', unit: 'h', amount: () => { throw new Error('no'); } })).toBe('Progress: 1 h of 2 h');

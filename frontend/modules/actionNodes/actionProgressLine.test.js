@@ -9,8 +9,14 @@
  *   - an hour case (Noon Bell): "Progress: 1 h of 2 h" (the queue row read "1 of 2 h"; the label "1 of 2 mana");
  *   - a mana world (example-village): "Progress: 1 of 2 mana", byte for byte what both lines printed before.
  *
- * Reverting either call site alone turns its rows red. (Amounts here are exact through the panel's percent round trip:
- * 1 of 3 comes back as 0.999…, which floors to 0 on either line, before this slice and after.)
+ * Reverting either call site alone turns its rows red.
+ *
+ * AN-PROGRESS-2 (⚖ Robert 2026-12-08, "Yes, small slice"): the amount done is no longer floored one step short. Both
+ * lines rebuild it as (progress / 100) × cost, and the progress these helpers hand them is the app's own percent,
+ * (soFar / cost) × 100: for 1 of 3 that is 33.33333333333333, which comes back as 0.9999999999999998 (2 of 3:
+ * 66.66666666666666 → 1.9999999999999996), and a bare floor printed "0 h of 1 h 30 min" / "0 of 3 mana". (A literal
+ * `((100 / 3) / 100) * 3` happens to give exactly 1; the percent from 1 / 3 does not — each row below asserts its input
+ * really lands under the whole step, so no row can pass under the bare floor by accident.)
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { join, dirname } from 'node:path';
@@ -75,6 +81,58 @@ describe('AN-PROGRESS-1: the Loops panel\'s two "Progress:" texts, rendered', ()
     it('a mana world: both lines byte-unchanged ("Progress: 1 of 2 mana")', () => {
         expect(bothOf(presetOf('example-village.json'), [[1, 2], [2.99, 3.25]])).toEqual([
             ['Progress: 1 of 2 mana', 'Progress: 1 of 2 mana'],
+            ['Progress: 2 of 3.3 mana', 'Progress: 2 of 3.3 mana'],
+        ]);
+    });
+});
+
+describe('AN-PROGRESS-2: a whole step done is not floored one step short (⚖ Robert 2026-12-08, "Yes, small slice")', () => {
+    let savedDocument;
+    beforeAll(() => {
+        if (!substrateRegistry.has(substrateRegistryEntry.id)) substrateRegistry.register(substrateRegistryEntry);
+        savedDocument = globalThis.document;
+        globalThis.document = { createElement: () => ({ innerHTML: '', querySelector: () => null }) };
+    });
+    afterAll(() => { globalThis.document = savedDocument; });
+
+    /** The amount done each line is handed for `soFar` of `cost`: the percent round trip the helpers above drive. */
+    const roundTrip = (soFar, cost) => (((soFar / cost) * 100) / 100) * cost;
+
+    it('the inputs really land under the whole step (else the rows below prove nothing)', () => {
+        expect(roundTrip(1, 3)).toBe(0.9999999999999998);
+        expect(roundTrip(2, 3)).toBe(1.9999999999999996);
+    });
+
+    it('a world counted in half hours: 1 of 3 steps reads "Progress: 30 min of 1 h 30 min", on both lines', () => {
+        expect(bothOf(join(HERE, 'fixtures/regions-toy.rules.json'), [[1, 3], [2, 3]])).toEqual([
+            ['Progress: 30 min of 1 h 30 min', 'Progress: 30 min of 1 h 30 min'],
+            ['Progress: 1 h of 1 h 30 min', 'Progress: 1 h of 1 h 30 min'],
+        ]);
+    });
+
+    it('an hour case (Noon Bell): 1 of 3 reads "Progress: 1 h of 3 h", on both lines', () => {
+        expect(bothOf(presetOf('noon-bell.json'), [[1, 3], [2, 3]])).toEqual([
+            ['Progress: 1 h of 3 h', 'Progress: 1 h of 3 h'],
+            ['Progress: 2 h of 3 h', 'Progress: 2 h of 3 h'],
+        ]);
+    });
+
+    it('a mana world: 1 of 3 reads "Progress: 1 of 3 mana", on both lines', () => {
+        expect(bothOf(presetOf('example-village.json'), [[1, 3], [2, 3]])).toEqual([
+            ['Progress: 1 of 3 mana', 'Progress: 1 of 3 mana'],
+            ['Progress: 2 of 3 mana', 'Progress: 2 of 3 mana'],
+        ]);
+    });
+
+    it('a step genuinely part-done still floors down, exactly as before', () => {
+        expect(bothOf(join(HERE, 'fixtures/regions-toy.rules.json'), [[0.5, 3], [0.999, 3], [1.5, 3]])).toEqual([
+            ['Progress: 0 h of 1 h 30 min', 'Progress: 0 h of 1 h 30 min'],
+            ['Progress: 0 h of 1 h 30 min', 'Progress: 0 h of 1 h 30 min'],
+            ['Progress: 30 min of 1 h 30 min', 'Progress: 30 min of 1 h 30 min'],
+        ]);
+        expect(bothOf(presetOf('example-village.json'), [[0.5, 3], [0.999, 3], [2.99, 3.25]])).toEqual([
+            ['Progress: 0 of 3 mana', 'Progress: 0 of 3 mana'],
+            ['Progress: 0 of 3 mana', 'Progress: 0 of 3 mana'],
             ['Progress: 2 of 3.3 mana', 'Progress: 2 of 3.3 mana'],
         ]);
     });
