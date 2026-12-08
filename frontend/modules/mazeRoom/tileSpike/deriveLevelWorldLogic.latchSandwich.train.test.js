@@ -43,9 +43,10 @@ describe('latch sandwich — L40 laid: prune on ≡ prune off', () => {
         const on = derive({ native: true });
         expect(on.out).toBe(off.out);
         expect(on.pass.searches * 2).toBeLessThanOrEqual(off.pass.searches);
-        expect(on.pass.searches).toBeLessThanOrEqual(700);
+        // ⛓ tile-k-bprime-lure: 700 → 3,400, the slow tier's L40_LAID_SEARCH_CEILING (its comment has the cause: K-b′'s L40 axis ×6).
+        expect(on.pass.searches).toBeLessThanOrEqual(3_400);
         expect(on.pass.skipped).toBeGreaterThan(0);
-    }, 300_000);
+    }, 1_200_000); // ⛓ tile-k-bprime-lure: 300 → 1,200 s — CI wall 627 s at fdcc3c58f5 (was 101 s at base 4ff463e955), ~2× headroom
     it('scripted, prune on: byte-identical to the native prune-off answer', () => {
         off ??= derive({ native: true, latchSandwich: false });
         expect(derive({ native: false }).out).toBe(off.out);
