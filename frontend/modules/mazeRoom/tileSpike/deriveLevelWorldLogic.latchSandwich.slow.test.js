@@ -21,11 +21,15 @@ const L40 = (rules) => deserializeMazeWorld(rules.preset_sidecars['1'].level_40_
  * c187b8c594 (R-A5's arm: L40's wand locks cost their presses, so L40 has seven regions, not five). It was 300, tile-latch-prune's
  * own ceiling over its measured 283 (4386cdda2d, 2026-11-03; no ruling set the number). A disabled prune (2,931 at R-A5) trips it
  * too; the relative guard (laid ≤ ½ × prune-off, both derived) is the train tier's, which computes both arms.
+ * ⛓ tile-k-bprime-lure: 700 → 3,400 ≈ 1.24 × the 2,731 searches measured on CI at 655922372d (the same headroom 700 gave 571).
+ * The cause is K-b′'s moving-lure gates on L40: they add Wand and Shield 0/1/2 to L40's item axis, 512 → 3,072 points and
+ * 9,504 searches; the gate quotient (`gateQuotient.js`, M2) brings that back to 2,731 with the same answer. Mutants as before:
+ * the prune removed (29,986 at the tip, measured locally) and the quotient off (9,504) both trip it.
  */
-const L40_LAID_SEARCH_CEILING = 700;
+const L40_LAID_SEARCH_CEILING = 3_400;
 
 describe('latch sandwich — L40 laid, native: the search count', () => {
-    it(`the prune holds L40 laid to ≤ ${L40_LAID_SEARCH_CEILING} engine searches (measured 571 at R-A5; prune removed: 2,931)`, () => {
+    it(`the prune holds L40 laid to ≤ ${L40_LAID_SEARCH_CEILING} engine searches (measured 2,731 at tile-k-bprime-lure; prune removed: 29,986)`, () => {
         const { engine } = deriveLevelWorldLogic(L40(RULES), HELPERS, { native: true });
         expect(engine.searches).toBeLessThanOrEqual(L40_LAID_SEARCH_CEILING);
         expect(engine.skipped).toBeGreaterThan(0);
@@ -40,7 +44,7 @@ describe('latch sandwich — L40 laid, native: the search count', () => {
         // itself, on ≡ off with 0 skipped (⚖ design-4: derive, type no literal count).
         expect(on.engine.skipped).toBe(0);
         expect(off.engine).toEqual(on.engine);
-    }, 120_000);
+    }, 360_000); // ⛓ tile-k-bprime-lure: 120 → 360 s — CI wall 174 s at 655922372d (L40's axis ×6, K-b′), ~2× headroom
     // ⛓ THE PRESS TARGETS, PRICED (session tile-lay-l40-latches; the in-world event class, half (a)): each latch's own press
     // target is priced from top \ {its event}. Before, the top search (holding it: pre-latched) read every one unreachable.
     // Each prices True_ ([[]]) in its sub-region — reached without the lock it opens (rules-4's check) — so the empty set covers

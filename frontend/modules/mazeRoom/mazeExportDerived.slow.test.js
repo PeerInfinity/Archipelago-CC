@@ -198,10 +198,12 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         expect(refusedPer).toEqual(REFUSED_PER_PRESET);
         expect(Object.values(refusedPer).reduce((a, b) => a + b, 0)).toBe(72); // ⛓ tile-k-bprime-lure: 71 -> 72, L98
         expect(perRefusal).toEqual(ROOMS_PER_REFUSAL);
-        // ⛓ the REAL compile
-        expect(compiled).toEqual({ ok: 1103, refused: 9, other: 80 });
+        // ⛓ the REAL compile. ⛓ tile-k-bprime-lure: ok 1103 -> 1102, other 80 -> 81 — L98's split (K-b′): the one-room
+        //   level_98 compiled (and derived); its sidecar is level_98__r2c4 now, a floor of two components (shared_world), which
+        //   the compile refuses by its own sentence, not SAYS. Measured per room, base 4ff463e955 vs tip: the only compile move.
+        expect(compiled).toEqual({ ok: 1102, refused: 9, other: 81 });
         // ⛓ never weaker than the extractor (never looser than native step(): `mazeExportDerived.train.test.js`)
-        expect(derivedRooms).toBe(659);
+        expect(derivedRooms).toBe(658); // ⛓ tile-k-bprime-lure: 659 -> 658, the same L98 room (above)
         expect(weaker).toEqual([]);
         // ⛓ ⚖ 5be4aa6b: one-room saves
         expect(saved).toEqual({ version: 747, refusedDraft: 5, otherDraft: 440 });
