@@ -1,1 +1,5 @@
 {"tape":"step152-B-page.json","finished":true,"tick":2388,"tickCount":2388,"level":40,"hitsEnd":0,"error":"","hitsRises":[]}
+{"tape":"old371-A-5226.json","finished":true,"tick":1622,"tickCount":1622,"level":40,"hitsEnd":1,"error":"","hitsRises":[{"tick":1247,"hits":1,"level":40,"x":199.7537837179187,"y":152.27500009439828}]}
+{"tape":"old371-A-5257.json","finished":true,"tick":1855,"tickCount":1855,"level":40,"hitsEnd":2,"error":"","hitsRises":[{"tick":1247,"hits":1,"level":40,"x":231.71412265306546,"y":184.0860057412228},{"tick":1293,"hits":2,"level":40,"x":231.9859095134,"y":184.0860057412228}]}
+{"tape":"old371-A-5265.json","finished":true,"tick":1681,"tickCount":1681,"level":40,"hitsEnd":1,"error":"","hitsRises":[{"tick":1247,"hits":1,"level":40,"x":183.76549105054445,"y":167.91344708825136}]}
+{"tape":"old371-B-5226.json","finished":true,"tick":1590,"tickCount":1590,"level":40,"hitsEnd":0,"error":"","hitsRises":[]}

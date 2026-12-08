@@ -56,6 +56,13 @@ if (res.ok) {
         run.advance(held);
     }
     replay = { hits: run.playerHits.slice(h0).map((h) => `t${h.t} L${h.level} ${h.source}:${h.id}`), deaths: run.playerDeaths.length - d0, level: run.level };
+    if (arg('tape') !== null) {
+        // --tape=<file>: the shipped plan as a staged game tape (the step152 slice's conversion: equips from plan.equipsAt)
+        const { buildStagedTape } = await import(rel('frontend/modules/seedlingDemo/botDriverV1.js'));
+        const { writeFileSync } = await import('node:fs');
+        const st = { ...tape.staging, equips: [...(tape.staging.equips ?? []), ...[...(res.plan.equipsAt ?? [])].map(([t, slot]) => ({ t, slot }))] };
+        writeFileSync(arg('tape'), JSON.stringify(buildStagedTape({ staging: st, perTick: [...tape.perTick, ...res.plan.solution], name: `leg${id}-seam${tape.staging?.seam?.time}` }), null, 1));
+    }
 }
 const work = out.attempts.reduce((n, a) => n + a.passes.reduce((m, p) => m + (p.work ?? 0), 0), 0);
 const result = {
