@@ -272,6 +272,6 @@ registerTest({
     + 'panel says "saved as version 1 of … — Play it" and nothing swaps; the press plays that version (its content hash, '
     + 'room 10\'s edited tiles, mounted by the JS page); the Lab sets list shows v1, saved: room-close.',
   testFunction: editCloseOffersPlayIt,
-  category: 'Seedling JS runtime',
+  category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
