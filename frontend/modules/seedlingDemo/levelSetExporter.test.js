@@ -907,7 +907,8 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
         // ⛓ rules-lavatrap-neck: 56 -> 57 (L77 splits at its lavatrap's gated disc, rule T).
         // ⛓ rules-k-pursuit-resume: 57 -> 60 (rule K: L72, L74 and L75 split at their lavarunners' leash cuts).
         // ⛓ rules-ap-chest-solid: 60 -> 62 (L11 and L38 split at their one-sided AP chest).
-        expect(committed.regions.filter((r) => r.subgraph)).toHaveLength(62);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 62 -> 63 (L98 splits at its jellyfish's K-b′ gate: r2c4 + r3c3).
+        expect(committed.regions.filter((r) => r.subgraph)).toHaveLength(63);
         // ⛓ SWIM T4 D4: 285 -> 286, L12's two-way Or(Swim, Red Key) row split by the one-sided locks.
         // ⛓ RULES (A): 286 -> 295, the nine return rows through the OPENED one-sided locks.
         // ⛓ RULES logical-links: 295 -> 289, five model-sealed True_ rows + one Swim row between two pruned pockets.
@@ -947,7 +948,9 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
         //   L71 5 -> 7, L75 45 -> 17: the L63/L72 door pockets split one-way, L75's four in-arc sub-regions dissolve).
         // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): 505 -> 501, rule T gates L80's and L108's discs
         //   (rows: L80 18 -> 12, its r8c4 and r13c3 dissolve; L108 6 -> 8, r11c8 splits off r14c8).
-        expect(committed.regions.flatMap((r) => r.subgraph?.internal_exits ?? [])).toHaveLength(501);   // merged: no-hit's 4 + Fire's 4 + L99's 1; chaser guard -1; the chest latch +2
+        // ⛓ tile-k-bprime-lure (K-b′, measured at the tip): 501 -> 524 — L40 7 -> 12 sub-regions, L54 + r20c6 (L54 +11 rows),
+        //   L98 r2c4 <-> r3c3: the chasers' entry gates and their free sides.
+        expect(committed.regions.flatMap((r) => r.subgraph?.internal_exits ?? [])).toHaveLength(524);   // merged: no-hit's 4 + Fire's 4 + L99's 1; chaser guard -1; the chest latch +2
         expect(fromXml.atlas.regions.filter((r) => r.subgraph)).toHaveLength(0);
         const exitKeys = new Set(committed.regions.flatMap((r) => (r.exits ?? [])
             .flatMap((e) => Object.keys(e))));

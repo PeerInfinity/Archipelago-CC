@@ -299,7 +299,8 @@ describe('L40 — the corpse\'s kill rides on its annotated lock and the crossin
         }
         const out = certifyPlaythroughMaze(rules, HELPERS, { native: true, atlas: ATLAS });
         // ⛓ tile-rules-automation-r-a5: L40's body is r26c13 (r23c29 is the t2-button column since its wand lock costs flag 12).
-        expect(out.problems.filter((x) => x.startsWith('level_40__r26c13 → ') && x.includes('holding [Fire]: derived true, atlas false')).length,
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): the arrivals' side is level_40__r35c20 now; the SAME mutant, caught LOOSER from it.
+        expect(out.problems.filter((x) => x.startsWith('level_40__r35c20 → ') && x.includes('holding [Fire]: derived true, atlas false')).length,
             JSON.stringify(out.problems)).toBeGreaterThan(0);
     }, 300_000);
 });

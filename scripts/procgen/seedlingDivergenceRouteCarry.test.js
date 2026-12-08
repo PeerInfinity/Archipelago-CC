@@ -238,7 +238,9 @@ describe('⛓ the committed playthrough\'s list: OFF byte-identical, ON adds exa
         expect(at('location:Level 040 - Boss Key 2').map((l) => ids(l.stagedEvents))).toEqual([['flag:L40:12'], ['flag:L40:12']]);
         expect(carry('location:Level 040 - Chest')).toEqual([['flag:L40:12'], ['flag:L40:12']]);
         expect(carry('location:L40 flag 8: bosslock@480,352 cleared')).toEqual([[], [], ['flag:L40:7'], ['flag:L40:7']]);
-        expect(at('location:L40 flag 8: bosslock@480,352 cleared').filter((l) => l.key.includes('~> level_40__r26c13'))
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): L39's and L43's arrivals land in level_40__r35c20 now (the stair's sub-region), so the flag-8 legs from
+        //   them go via r35c20; measured at the tip, they stage the same [flag 12, flag 7] and carry the same [flag 7].
+        expect(at('location:L40 flag 8: bosslock@480,352 cleared').filter((l) => l.key.includes('~> level_40__r35c20'))
             .map((l) => ids(l.stagedEvents))).toEqual([['flag:L40:12', 'flag:L40:7'], ['flag:L40:12', 'flag:L40:7']]);
         expect(carry('location:L40 flag 12: wandlock@480,560 cleared')).toEqual([[], []]);
     });

@@ -83,10 +83,12 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): viaHolder 197 -> 198, the same chest delta (+1) on main's count.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): viaHolder 198 -> 197 (L61 +2, L71 +1, L75 -4).
         // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
-        expect(counts).toEqual({ self: 116, viaHolder: 196 });
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): viaHolder 196 -> 203 — +7 sidecars, all room-less regions of a shared level world: L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98's one room `level_98` -> level_98__r2c4 (the room) + level_98__r3c3.
+        expect(counts).toEqual({ self: 116, viaHolder: 203 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
-        expect(holders.size).toBe(61);
+        // ⛓ tile-k-bprime-lure (K-b′; measured at the tip): 61 -> 62, L98 is a shared level world now (split at its jellyfish's gate).
+        expect(holders.size).toBe(62);
     });
 
     it('a trap room opens BY LINK with its traps, the same level LOAD gives the sidecar', async () => {

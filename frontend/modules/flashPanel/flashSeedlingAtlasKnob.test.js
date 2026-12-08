@@ -152,7 +152,10 @@ describe('flash_seedling — the atlas install knob (S2 D1)', () => {
         //   (r0c9 the L39 door, r8c9 the L37 door), and L25's chest pocket r7c6 takes the L28 door from r2c7.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 194 -> 196 — L61's L63 door (r6c12) and L71's
         //   L72 door (r6c16) fall in one-way pockets, so each level's doors fall in one more zone.
-        expect(entry.zoneCount).toBe(196);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 196 -> 197 (measured per room) — L40's L39/L43 doors and stair stand in r35c20, a
+        //   zone of its own (r26c13 keeps the pits); L98's one zone re-keys level_98 -> level_98__r3c3. Six new door-less
+        //   sub-regions (L40 r30c10/r31c8/r48c46/r51c46, L54 r20c6, L98 r2c4) are no zones.
+        expect(entry.zoneCount).toBe(197);
         entry.prepareSphereGrowth({ params: {} });
         expect(entry.rulesJsonBlocks().region_atlas.atlas_id).toBe(SEEDLING_STARTER_ATLAS.atlas_id);
     });
