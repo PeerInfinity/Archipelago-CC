@@ -591,7 +591,7 @@ for (const [id, fn, rt] of [
       + 'handed over door A (i) with its atlas and NO level set, (ii) with a level set tampered after its stamp (the '
       + `host refuses it, holds nothing): the Flash panel shows "${CUSTOM_SET_NOT_PLAYABLE}" and starts nothing.`,
     testFunction: fn,
-    category: id.startsWith('seedling-js-') ? 'Seedling JS runtime' : 'Seedling wasm runtime',
+    category: id.startsWith('seedling-js-') ? 'Seedling JS lab' : 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
 }
@@ -603,7 +603,7 @@ registerTest({
     + 'the bundle door (held), then handed over door A and applied; the Flash panel\'s answer is LOGGED (OUTCOME …). '
     + 'Asserted only: no vanilla rooms, no other hash, and the Flash panel closed at the end.',
   testFunction: doorAAfterBundleMeasured,
-  category: 'Seedling JS runtime',
+  category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
 
@@ -619,7 +619,7 @@ for (const [id, rt] of [
       + `(room 10 has the tree; the runtime's mounted set; the mount key names it)${rt === 'js' ? '; Edit ▸ opens room 10 back in the lab, same set id' : ''}. `
       + 'The game is stopped and the Flash panel closed at the end.',
     testFunction: doorASetPlays(rt),
-    category: rt === 'js' ? 'Seedling JS runtime' : 'Seedling wasm runtime',
+    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
 }
