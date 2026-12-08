@@ -56,8 +56,9 @@ const REFUSED_PER_PRESET = Object.freeze({
 // Train 311 (rule T on every trap) moved the old per-feature pin obstacles 732→733: +1 = maze room level_108__r2c0, whose
 // tongue gates cut the AP sub-region level_108__r14c8. That room already refused here (shared_world, lava_pull), so no pin below moved.
 // ⛓ tile-k-bprime-lure: shared_world 66 -> 67, level_98__r2c4 (above).
-// ⛓ tile-k-bprime-lure: rule_gate 7 → 8 — L40 (level_40__r0c53, already refused for shared_world) adds it: K-b′'s ×2 lure gate,
-// Has(Progressive Shield, count 2), is a counted rule, and the priced search holds a SET inventory ("refuses a counted rule by name").
+// ⛓ tile-k-bprime-lure: rule_gate 7 → 8, measured at the K-b′ tip (base: L0, L53, L63, L65, L71, L73, L100; tip: those + L40).
+// The cause is K-b′'s ×2 LURE GATE: L40 (level_40__r0c53, already refused for shared_world) now carries
+// Has(Progressive Shield, count 2), a counted rule, and the priced search holds a SET inventory ("refuses a counted rule by name").
 const ROOMS_PER_REFUSAL = Object.freeze({ shared_world: 67, tileKinds: 5, rule_gate: 8, lava_pull: 4 });
 /** The whole-preset saves that are won't-play drafts naming a refused room. Refuse-now: 26 presets. */
 const WHOLE_SET_REFUSED = Object.freeze([]);

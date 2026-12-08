@@ -16,8 +16,14 @@
  * `name` is a label there (`isObstacleCleared` never reads it for a rule entry). An occurrence ANYWHERE else — an action's
  * `item` (the engine strikes with it), a combo list, a button's token, a latch's event, a rule outside `obstacleLib`, a
  * helper, the tile library, a counted rule kind this walk does not take apart — is a DIRECT read, and the item is kept
- * whole, with that path named (`why`). The engine names no item in its own code (`gateQuotient.test.js` holds it), so
- * the data IS its item-reading surface.
+ * whole, with that path named (`why`). The engine names no item in its own code, so the data IS its item-reading surface.
+ *
+ * WHAT HOLDS "NAMES NO ITEM" (`gateQuotient.test.js`): no string LITERAL in the whole relative import closure of the walk's
+ * modules (static, side-effect and dynamic imports; comments stripped) is an item the proof admits in any corpus world,
+ * but for an exact list of generation-time names (the concept catalogue, a template default). It does NOT cover: a name
+ * COMPUTED at run time (concatenated, a template with `${…}`, built from parts); a name from data loaded at run time outside
+ * the world/helpers/tile library (a fetch, a file read); a bare-package import (none in the closure today); an item the
+ * proof admits only in a world outside the committed corpus. Any of those is a review question, not a pinned one.
  *
  * THE KEY (`gateQuotientKey`). For a lattice point: the items NOT quotiented, verbatim, and each gate that names a
  * quotiented item as its RESIDUAL rule — every quotiented `Has` replaced by the engine's own answer for that point
