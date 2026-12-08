@@ -1,0 +1,1899 @@
+{
+  "schema_version": 3,
+  "game_name": "Action Nodes",
+  "game_directory": "action_nodes",
+  "archipelago_version": "0.6.7",
+  "generation_seed": 1,
+  "seed_name": "",
+  "player_names": {
+    "1": "Player1"
+  },
+  "regions": {
+    "1": {
+      "Menu": {
+        "name": "Menu",
+        "exits": [
+          {
+            "name": "Menu -> noon",
+            "connected_region": "noon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "Menu -> Case",
+            "connected_region": "Case",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "noon": {
+        "name": "noon",
+        "exits": [
+          {
+            "name": "noon -> keybook",
+            "connected_region": "keybook",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "noon -> ask_nadia",
+            "connected_region": "ask_nadia",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "noon -> watch",
+            "connected_region": "watch",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "noon -> chairman_no",
+            "connected_region": "chairman_no",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "noon -> yard_no",
+            "connected_region": "yard_no",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "keybook": {
+        "name": "keybook",
+        "exits": [
+          {
+            "name": "keybook -> chairman",
+            "connected_region": "chairman",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "keybook -> noon",
+            "connected_region": "noon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Bea Lowry for a look at the key book",
+            "id": 40000000,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The chandlery",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "ask_nadia": {
+        "name": "ask_nadia",
+        "exits": [
+          {
+            "name": "ask_nadia -> watch_warned",
+            "connected_region": "watch_warned",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "ask_nadia -> yard_warned",
+            "connected_region": "yard_warned",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "ask_nadia -> noon",
+            "connected_region": "noon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Nadia Okoro what she knows about the ledger",
+            "id": 40000004,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The net loft, after asking",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "watch_warned": {
+        "name": "watch_warned",
+        "exits": [
+          {
+            "name": "watch_warned -> ask_nadia",
+            "connected_region": "ask_nadia",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Watch the office from the net loft at three (1)",
+            "id": 40000007,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "watch": {
+        "name": "watch",
+        "exits": [
+          {
+            "name": "watch -> noon",
+            "connected_region": "noon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Watch the office from the net loft at three (2)",
+            "id": 40000008,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Hill House, with the page",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "chairman": {
+        "name": "chairman",
+        "exits": [
+          {
+            "name": "chairman -> found",
+            "connected_region": "found",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The boatyard shed"
+              }
+            }
+          },
+          {
+            "name": "chairman -> keybook",
+            "connected_region": "keybook",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Call on Arthur Penrose, the chairman, at Hill House (1)",
+            "id": 40000005,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The boatyard shed"
+              }
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "chairman_no": {
+        "name": "chairman_no",
+        "exits": [
+          {
+            "name": "chairman_no -> noon",
+            "connected_region": "noon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Call on Arthur Penrose, the chairman, at Hill House (2)",
+            "id": 40000006,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The Curlew",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "yard_warned": {
+        "name": "yard_warned",
+        "exits": [
+          {
+            "name": "yard_warned -> ask_nadia",
+            "connected_region": "ask_nadia",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Joe Trask at the boatyard what has come across the water (1)",
+            "id": 40000001,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The harbour office",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "found": {
+        "name": "found",
+        "exits": [
+          {
+            "name": "found -> chairman",
+            "connected_region": "chairman",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Joe Trask at the boatyard what has come across the water (2)",
+            "id": 40000002,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The boatyard shed"
+              }
+            },
+            "item": {
+              "name": "The boatyard shed, after asking",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "yard_no": {
+        "name": "yard_no",
+        "exits": [
+          {
+            "name": "yard_no -> noon",
+            "connected_region": "noon",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Joe Trask at the boatyard what has come across the water (3)",
+            "id": 40000003,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The net loft",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "Case": {
+        "name": "Case",
+        "exits": [],
+        "locations": [
+          {
+            "name": "Who took the ledger?",
+            "id": 40000011,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The net loft"
+              }
+            },
+            "item": {
+              "name": "Hill House",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          },
+          {
+            "name": "Solved: Who took the ledger?",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The net loft"
+              }
+            },
+            "item": {
+              "name": "Solved: Who took the ledger?",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          },
+          {
+            "name": "When was the ledger taken?",
+            "id": 40000009,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The net loft"
+              }
+            },
+            "item": {
+              "name": "The boatyard shed",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          },
+          {
+            "name": "Where is the ledger now?",
+            "id": 40000010,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The Curlew"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: Who took the ledger?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "Victory",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            },
+            "locked": true
+          }
+        ]
+      }
+    }
+  },
+  "start_regions": {
+    "1": {
+      "default": [
+        "Menu"
+      ],
+      "available": []
+    }
+  },
+  "items": {
+    "1": {
+      "The harbour office": {
+        "name": "The harbour office",
+        "id": 40000007,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The chandlery": {
+        "name": "The chandlery",
+        "id": 40000006,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The net loft, after asking": {
+        "name": "The net loft, after asking",
+        "id": 40000009,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The net loft": {
+        "name": "The net loft",
+        "id": 40000008,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Hill House, with the page": {
+        "name": "Hill House, with the page",
+        "id": 40000002,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "Hill House": {
+        "name": "Hill House",
+        "id": 40000001,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The boatyard shed, after asking": {
+        "name": "The boatyard shed, after asking",
+        "id": 40000005,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The Curlew": {
+        "name": "The Curlew",
+        "id": 40000003,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The boatyard shed": {
+        "name": "The boatyard shed",
+        "id": 40000004,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "A loose note": {
+        "name": "A loose note",
+        "id": 40000000,
+        "groups": [],
+        "classification": "filler",
+        "type": null,
+        "max_count": 2
+      },
+      "Victory": {
+        "name": "Victory",
+        "id": 40000010,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Solved: Who took the ledger?": {
+        "name": "Solved: Who took the ledger?",
+        "id": null,
+        "groups": [
+          "Event"
+        ],
+        "classification": "progression",
+        "event": true,
+        "type": "Event",
+        "max_count": 1
+      }
+    }
+  },
+  "item_groups": {
+    "1": []
+  },
+  "itempool_counts": {
+    "1": {
+      "The harbour office": 1,
+      "The chandlery": 1,
+      "The net loft, after asking": 1,
+      "The net loft": 1,
+      "Hill House, with the page": 1,
+      "Hill House": 1,
+      "The boatyard shed, after asking": 1,
+      "The Curlew": 1,
+      "The boatyard shed": 1,
+      "A loose note": 2,
+      "Victory": 1,
+      "Solved: Who took the ledger?": 1
+    }
+  },
+  "world": {
+    "1": {
+      "game": "Action Nodes",
+      "world_class_name": "ActionNodesWorld",
+      "options": {},
+      "world_directory": "action_nodes",
+      "slot_data": {
+        "mystery": {
+          "story": "last-tide",
+          "version": "79df7aec6488",
+          "case": "cases/miniatures/last-tide",
+          "goal": "q.where",
+          "locations": {
+            "Who took the ledger?": "q.who",
+            "When was the ledger taken?": "q.when",
+            "Where is the ledger now?": "q.where"
+          },
+          "items": {
+            "The harbour office": "keybook",
+            "The chandlery": "ask_nadia",
+            "The net loft, after asking": "watch_warned",
+            "The net loft": "watch",
+            "Hill House, with the page": "chairman",
+            "Hill House": "chairman_no",
+            "The boatyard shed, after asking": "yard_warned",
+            "The Curlew": "found",
+            "The boatyard shed": "yard_no"
+          }
+        }
+      }
+    }
+  },
+  "game_info": {
+    "1": {
+      "completion_condition": {
+        "type": "item_check",
+        "item": "Victory"
+      }
+    }
+  },
+  "helpers": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": false
+    }
+  },
+  "canonical_placements": {
+    "1": {}
+  },
+  "progression_mapping": {
+    "1": {}
+  },
+  "starting_items": {
+    "1": []
+  },
+  "preset_sidecars": {
+    "1": {
+      "noon": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "noon",
+          "name": "Thursday, noon",
+          "kind": "start",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "exits": [
+            {
+              "exit_id": "keybook",
+              "exitName": "noon -> keybook",
+              "targetRegion": "keybook"
+            },
+            {
+              "exit_id": "ask_nadia",
+              "exitName": "noon -> ask_nadia",
+              "targetRegion": "ask_nadia"
+            },
+            {
+              "exit_id": "watch",
+              "exitName": "noon -> watch",
+              "targetRegion": "watch"
+            },
+            {
+              "exit_id": "chairman_no",
+              "exitName": "noon -> chairman_no",
+              "targetRegion": "chairman_no"
+            },
+            {
+              "exit_id": "yard_no",
+              "exitName": "noon -> yard_no",
+              "targetRegion": "yard_no"
+            }
+          ],
+          "region": "quay",
+          "region_name": "the quay"
+        }
+      },
+      "keybook": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "keybook",
+          "name": "Ask Bea Lowry for a look at the key book",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "noon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "chairman",
+              "exitName": "keybook -> chairman",
+              "targetRegion": "chairman"
+            },
+            {
+              "exit_id": "noon",
+              "exitName": "keybook -> noon",
+              "targetRegion": "noon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 2
+          },
+          "location": "Ask Bea Lowry for a look at the key book",
+          "region": "quay",
+          "region_name": "the quay"
+        }
+      },
+      "ask_nadia": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "ask_nadia",
+          "name": "Ask Nadia Okoro what she knows about the ledger",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "noon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "watch_warned",
+              "exitName": "ask_nadia -> watch_warned",
+              "targetRegion": "watch_warned"
+            },
+            {
+              "exit_id": "yard_warned",
+              "exitName": "ask_nadia -> yard_warned",
+              "targetRegion": "yard_warned"
+            },
+            {
+              "exit_id": "noon",
+              "exitName": "ask_nadia -> noon",
+              "targetRegion": "noon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 4
+          },
+          "shuts": [
+            "watch",
+            "found",
+            "yard_no"
+          ],
+          "location": "Ask Nadia Okoro what she knows about the ledger",
+          "region": "town",
+          "region_name": "the upper town"
+        }
+      },
+      "watch_warned": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "watch_warned",
+          "name": "Watch the office from the net loft at three (1)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "ask_nadia"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "ask_nadia",
+              "exitName": "watch_warned -> ask_nadia",
+              "targetRegion": "ask_nadia",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 6,
+            "until": 6
+          },
+          "location": "Watch the office from the net loft at three (1)",
+          "region": "quay",
+          "region_name": "the quay"
+        }
+      },
+      "watch": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "watch",
+          "name": "Watch the office from the net loft at three (2)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "noon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "noon",
+              "exitName": "watch -> noon",
+              "targetRegion": "noon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 6,
+            "until": 6
+          },
+          "location": "Watch the office from the net loft at three (2)",
+          "region": "quay",
+          "region_name": "the quay"
+        }
+      },
+      "chairman": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "chairman",
+          "name": "Call on Arthur Penrose, the chairman, at Hill House (1)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "yard_no": {
+                "name": "Read: The boatyard shed",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "keybook"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "found",
+              "exitName": "chairman -> found",
+              "targetRegion": "found"
+            },
+            {
+              "exit_id": "keybook",
+              "exitName": "chairman -> keybook",
+              "targetRegion": "keybook",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 6,
+            "until": 7
+          },
+          "location": "Call on Arthur Penrose, the chairman, at Hill House (1)",
+          "region": "town",
+          "region_name": "the upper town"
+        }
+      },
+      "chairman_no": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "chairman_no",
+          "name": "Call on Arthur Penrose, the chairman, at Hill House (2)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "noon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "noon",
+              "exitName": "chairman_no -> noon",
+              "targetRegion": "noon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 6,
+            "until": 7
+          },
+          "location": "Call on Arthur Penrose, the chairman, at Hill House (2)",
+          "region": "town",
+          "region_name": "the upper town"
+        }
+      },
+      "yard_warned": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "yard_warned",
+          "name": "Ask Joe Trask at the boatyard what has come across the water (1)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "ask_nadia"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "ask_nadia",
+              "exitName": "yard_warned -> ask_nadia",
+              "targetRegion": "ask_nadia",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 10,
+            "until": 11
+          },
+          "location": "Ask Joe Trask at the boatyard what has come across the water (1)",
+          "region": "yard",
+          "region_name": "the boatyard"
+        }
+      },
+      "found": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "found",
+          "name": "Ask Joe Trask at the boatyard what has come across the water (2)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "chairman"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "chairman",
+              "exitName": "found -> chairman",
+              "targetRegion": "chairman",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 10,
+            "until": 11
+          },
+          "location": "Ask Joe Trask at the boatyard what has come across the water (2)",
+          "region": "yard",
+          "region_name": "the boatyard"
+        }
+      },
+      "yard_no": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "yard_no",
+          "name": "Ask Joe Trask at the boatyard what has come across the water (3)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "noon"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "noon",
+              "exitName": "yard_no -> noon",
+              "targetRegion": "noon",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 10,
+            "until": 11
+          },
+          "location": "Ask Joe Trask at the boatyard what has come across the water (3)",
+          "region": "yard",
+          "region_name": "the boatyard"
+        }
+      },
+      "Case": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "Case",
+          "name": "Case",
+          "kind": "case",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "story": "last-tide",
+          "questions": [
+            {
+              "question": "q.who",
+              "location": "Who took the ledger?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The net loft"
+                  ],
+                  "requires": []
+                }
+              ],
+              "solved_event": "Solved: Who took the ledger?"
+            },
+            {
+              "question": "q.when",
+              "location": "When was the ledger taken?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "The net loft"
+                  ],
+                  "requires": []
+                }
+              ]
+            },
+            {
+              "question": "q.where",
+              "location": "Where is the ledger now?",
+              "goal": true,
+              "ways": [
+                {
+                  "items": [
+                    "The Curlew"
+                  ],
+                  "requires": [
+                    "q.who"
+                  ]
+                }
+              ]
+            }
+          ],
+          "exits": []
+        }
+      }
+    }
+  },
+  "action_nodes": {
+    "1": {
+      "schema_version": 1,
+      "graph_id": "last-tide",
+      "name": "The Last Tide",
+      "loop": {
+        "mana": 12
+      },
+      "stats": {
+        "keybook": {
+          "name": "Read: The harbour office"
+        },
+        "ask_nadia": {
+          "name": "Read: The chandlery"
+        },
+        "watch_warned": {
+          "name": "Read: The net loft, after asking"
+        },
+        "watch": {
+          "name": "Read: The net loft"
+        },
+        "chairman": {
+          "name": "Read: Hill House, with the page"
+        },
+        "chairman_no": {
+          "name": "Read: Hill House"
+        },
+        "yard_warned": {
+          "name": "Read: The boatyard shed, after asking"
+        },
+        "found": {
+          "name": "Read: The Curlew"
+        },
+        "yard_no": {
+          "name": "Read: The boatyard shed"
+        }
+      },
+      "resources": {},
+      "boosts": {
+        "The harbour office": {
+          "boon_id": "paper-keybook",
+          "stats": {
+            "keybook": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The chandlery": {
+          "boon_id": "paper-ask_nadia",
+          "stats": {
+            "ask_nadia": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The net loft, after asking": {
+          "boon_id": "paper-watch_warned",
+          "stats": {
+            "watch_warned": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The net loft": {
+          "boon_id": "paper-watch",
+          "stats": {
+            "watch": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Hill House, with the page": {
+          "boon_id": "paper-chairman",
+          "stats": {
+            "chairman": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Hill House": {
+          "boon_id": "paper-chairman_no",
+          "stats": {
+            "chairman_no": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The boatyard shed, after asking": {
+          "boon_id": "paper-yard_warned",
+          "stats": {
+            "yard_warned": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The Curlew": {
+          "boon_id": "paper-found",
+          "stats": {
+            "found": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The boatyard shed": {
+          "boon_id": "paper-yard_no",
+          "stats": {
+            "yard_no": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "A loose note": {
+          "boon_id": "loose-note",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: Who took the ledger?": {
+          "boon_id": "Solved: Who took the ledger?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        }
+      },
+      "mana_per_item_default": 10,
+      "start": "noon",
+      "goal": "Case",
+      "action": "act",
+      "settings": {
+        "xpGainScale": 1,
+        "xpEffect": "none"
+      },
+      "clock": {
+        "start": "12:00",
+        "minutesPerUnit": 30
+      },
+      "pool": {
+        "name": "Time",
+        "unit": "half hour"
+      },
+      "regions": {
+        "quay": {
+          "name": "the quay"
+        },
+        "town": {
+          "name": "the upper town"
+        },
+        "yard": {
+          "name": "the boatyard"
+        }
+      },
+      "travel": {
+        "start": "quay",
+        "cost": 1,
+        "between": [
+          {
+            "a": "quay",
+            "b": "yard",
+            "cost": 2
+          },
+          {
+            "a": "town",
+            "b": "yard",
+            "cost": 3
+          }
+        ]
+      },
+      "mystery": {
+        "present": {
+          "day": 12
+        },
+        "box": {
+          "kind": "learnt",
+          "told": {
+            "keybook": {
+              "window": null
+            },
+            "ask_nadia": {
+              "window": null
+            },
+            "watch_warned": {
+              "window": null,
+              "after": false
+            },
+            "watch": {
+              "window": null
+            },
+            "chairman": {
+              "window": "paper-yard_no",
+              "after": "paper-chairman_no"
+            },
+            "chairman_no": {
+              "window": "paper-yard_no"
+            },
+            "yard_warned": {
+              "window": null,
+              "after": false
+            },
+            "found": {
+              "window": null,
+              "after": "paper-yard_no"
+            },
+            "yard_no": {
+              "window": null
+            }
+          }
+        }
+      }
+    }
+  },
+  "sphere_log": [
+    {
+      "type": "metadata",
+      "seed": 1,
+      "seed_name": "",
+      "event_locations": {},
+      "event_items": {}
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {},
+            "resolved_items": {}
+          },
+          "new_accessible_locations": [
+            "Ask Bea Lowry for a look at the key book",
+            "Ask Joe Trask at the boatyard what has come across the water (1)",
+            "Ask Joe Trask at the boatyard what has come across the water (3)",
+            "Ask Nadia Okoro what she knows about the ledger",
+            "Call on Arthur Penrose, the chairman, at Hill House (2)",
+            "Watch the office from the net loft at three (1)",
+            "Watch the office from the net loft at three (2)"
+          ],
+          "new_accessible_regions": [
+            "ask_nadia",
+            "Case",
+            "chairman",
+            "chairman_no",
+            "keybook",
+            "Menu",
+            "noon",
+            "watch",
+            "watch_warned",
+            "yard_no",
+            "yard_warned"
+          ],
+          "sphere_locations": []
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The net loft": 1
+            },
+            "resolved_items": {
+              "The net loft": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Solved: Who took the ledger?",
+            "When was the ledger taken?",
+            "Who took the ledger?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Joe Trask at the boatyard what has come across the water (3)"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The Curlew": 1
+            },
+            "resolved_items": {
+              "The Curlew": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Call on Arthur Penrose, the chairman, at Hill House (2)"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Solved: Who took the ledger?": 1
+            },
+            "resolved_items": {
+              "Solved: Who took the ledger?": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Where is the ledger now?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Solved: Who took the ledger?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The boatyard shed": 1
+            },
+            "resolved_items": {
+              "The boatyard shed": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Joe Trask at the boatyard what has come across the water (2)",
+            "Call on Arthur Penrose, the chairman, at Hill House (1)"
+          ],
+          "new_accessible_regions": [
+            "found"
+          ],
+          "sphere_locations": [
+            "When was the ledger taken?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Victory": 1
+            },
+            "resolved_items": {
+              "Victory": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Where is the ledger now?"
+          ]
+        }
+      }
+    }
+  ],
+  "procgen_metadata": {
+    "1": {
+      "driver": "action-graph-compiler",
+      "graph_id": "last-tide",
+      "graph_path": "frontend/modules/actionNodes/graphs/last-tide.json",
+      "region_count": 12,
+      "action_logic": {
+        "search": {
+          "item_combinations": 1024,
+          "max_states_per_combination": 35,
+          "state_budget": 200000
+        },
+        "targets": {
+          "Ask Bea Lowry for a look at the key book": {
+            "node": "keybook",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask Bea Lowry for a look at the key book",
+                "steps": [
+                  "keybook"
+                ],
+                "mana_left": 11
+              }
+            ]
+          },
+          "Ask Nadia Okoro what she knows about the ledger": {
+            "node": "ask_nadia",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask Nadia Okoro what she knows about the ledger",
+                "steps": [
+                  "ask_nadia"
+                ],
+                "mana_left": 10
+              }
+            ]
+          },
+          "Watch the office from the net loft at three (1)": {
+            "node": "watch_warned",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask Nadia Okoro what she knows about the ledger → Watch the office from the net loft at three (1)",
+                "steps": [
+                  "ask_nadia",
+                  "watch_warned"
+                ],
+                "mana_left": 5
+              }
+            ]
+          },
+          "Watch the office from the net loft at three (2)": {
+            "node": "watch",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Watch the office from the net loft at three (2)",
+                "steps": [
+                  "watch"
+                ],
+                "mana_left": 5
+              }
+            ]
+          },
+          "Call on Arthur Penrose, the chairman, at Hill House (1)": {
+            "node": "chairman",
+            "kind": "check",
+            "rule": "Has(The boatyard shed)",
+            "witnesses": [
+              {
+                "items": {
+                  "The boatyard shed": 1
+                },
+                "plan": "Ask Bea Lowry for a look at the key book → Call on Arthur Penrose, the chairman, at Hill House (1)",
+                "steps": [
+                  "keybook",
+                  "chairman"
+                ],
+                "mana_left": 5
+              }
+            ]
+          },
+          "Call on Arthur Penrose, the chairman, at Hill House (2)": {
+            "node": "chairman_no",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Call on Arthur Penrose, the chairman, at Hill House (2)",
+                "steps": [
+                  "chairman_no"
+                ],
+                "mana_left": 5
+              }
+            ]
+          },
+          "Ask Joe Trask at the boatyard what has come across the water (1)": {
+            "node": "yard_warned",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask Nadia Okoro what she knows about the ledger → Ask Joe Trask at the boatyard what has come across the water (1)",
+                "steps": [
+                  "ask_nadia",
+                  "yard_warned"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "Ask Joe Trask at the boatyard what has come across the water (2)": {
+            "node": "found",
+            "kind": "check",
+            "rule": "Has(The boatyard shed)",
+            "witnesses": [
+              {
+                "items": {
+                  "The boatyard shed": 1
+                },
+                "plan": "Ask Bea Lowry for a look at the key book → Call on Arthur Penrose, the chairman, at Hill House (1) → Ask Joe Trask at the boatyard what has come across the water (2)",
+                "steps": [
+                  "keybook",
+                  "chairman",
+                  "found"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "Ask Joe Trask at the boatyard what has come across the water (3)": {
+            "node": "yard_no",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask Joe Trask at the boatyard what has come across the water (3)",
+                "steps": [
+                  "yard_no"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "Who took the ledger?": {
+            "question": "q.who",
+            "kind": "question",
+            "rule": "Has(The net loft)",
+            "checked_by": "the mystery page (mystery:questionSolved)",
+            "solved_event": "Solved: Who took the ledger?"
+          },
+          "When was the ledger taken?": {
+            "question": "q.when",
+            "kind": "question",
+            "rule": "Has(The net loft)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          },
+          "Where is the ledger now?": {
+            "question": "q.where",
+            "kind": "goal",
+            "rule": "Has(The Curlew) & Has(Solved: Who took the ledger?)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          }
+        },
+        "exits": {
+          "noon -> keybook": "True",
+          "noon -> ask_nadia": "True",
+          "ask_nadia -> watch_warned": "True",
+          "noon -> watch": "True",
+          "keybook -> chairman": "True",
+          "noon -> chairman_no": "True",
+          "ask_nadia -> yard_warned": "True",
+          "chairman -> found": "Has(The boatyard shed)",
+          "noon -> yard_no": "True"
+        },
+        "placements": {
+          "Call on Arthur Penrose, the chairman, at Hill House (2)": "The Curlew",
+          "Ask Joe Trask at the boatyard what has come across the water (3)": "The net loft",
+          "When was the ledger taken?": "The boatyard shed",
+          "Ask Joe Trask at the boatyard what has come across the water (1)": "The harbour office",
+          "Ask Bea Lowry for a look at the key book": "The chandlery",
+          "Ask Nadia Okoro what she knows about the ledger": "The net loft, after asking",
+          "Watch the office from the net loft at three (2)": "Hill House, with the page",
+          "Who took the ledger?": "Hill House",
+          "Ask Joe Trask at the boatyard what has come across the water (2)": "The boatyard shed, after asking",
+          "Call on Arthur Penrose, the chairman, at Hill House (1)": "A loose note",
+          "Watch the office from the net loft at three (1)": "A loose note"
+        },
+        "progression_items": [
+          "The Curlew",
+          "The boatyard shed",
+          "The net loft"
+        ],
+        "a6": {
+          "every_check_earnable": true,
+          "sphere_log_reaches_goal": true,
+          "sphere_log_advancement_picks": [
+            "Ask Joe Trask at the boatyard what has come across the water (3)",
+            "Call on Arthur Penrose, the chairman, at Hill House (2)",
+            "Solved: Who took the ledger?",
+            "When was the ledger taken?",
+            "Where is the ledger now?"
+          ],
+          "spheres": [
+            {
+              "sphere": 0,
+              "open_at_once": 7,
+              "checks": [
+                "Ask Bea Lowry for a look at the key book",
+                "Ask Nadia Okoro what she knows about the ledger",
+                "Watch the office from the net loft at three (1)",
+                "Watch the office from the net loft at three (2)",
+                "Call on Arthur Penrose, the chairman, at Hill House (2)",
+                "Ask Joe Trask at the boatyard what has come across the water (1)",
+                "Ask Joe Trask at the boatyard what has come across the water (3)"
+              ]
+            },
+            {
+              "sphere": 1,
+              "open_at_once": 2,
+              "checks": [
+                "Who took the ledger?",
+                "When was the ledger taken?"
+              ]
+            },
+            {
+              "sphere": 2,
+              "open_at_once": 3,
+              "checks": [
+                "Call on Arthur Penrose, the chairman, at Hill House (1)",
+                "Ask Joe Trask at the boatyard what has come across the water (2)",
+                "Where is the ledger now?"
+              ]
+            }
+          ],
+          "statement": "A check is in logic exactly when a one-loop plan earns it with the items held; the fill places an unchecked in-logic check whenever the game is not waiting on another world, so every loop not waiting can earn one."
+        }
+      }
+    }
+  },
+  "provenance": {
+    "1": {
+      "generator": "frontend/modules/actionNodes/actionGraphCompiler.js",
+      "graph_id": "last-tide",
+      "graph_provenance": {
+        "sources": {
+          "case": {
+            "type": "game",
+            "name": "The Last Tide (mystery-clue-game miniature)",
+            "repo": "PeerInfinity/mystery-clue-game",
+            "commit": "9150ebe",
+            "files": [
+              "cases/miniatures/last-tide/visits.json"
+            ],
+            "note": "the 9 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows, the regions), the 9 paper titles, the day of 12 half hours and its first time (\"Thursday, noon\"), the travel (three regions named by their labels, the start, the default cost and the two pairs), and the three questions (q.who; q.when; q.where, the goal, which requires q.who), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+          },
+          "an-regions2": {
+            "type": "model",
+            "model": "claude-opus-5-5",
+            "date": "2026-12-07",
+            "session": "actionnodes-regions2",
+            "note": "The case as a timed, typed ActionNodes world with regions (slice AN-REGIONS-2), in The Closing Film's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the nine papers are the items, shuffled across the nine visits and the two questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `after` and `shuts` are the case's links (`visitLinksOf`: an empty `after` is the start, crossed with each `needs.caused` effect's causers); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'); the export's `travel` is the graph's `regions` and `travel`, and each visit's `region` its node's (`caseTravelOf`). One unit is half an hour; the clock starts at noon (the case's first time, read by hand). Region XP off (a timed world).",
+            "approved": {
+              "by": "planner concept-library-content-planning-11 (Robert's 2026-12-07 rulings 'Also host Last Tide' and 'Two steps (Recommended)', and 'Yes, use them (Recommended)', which OKs its names)",
+              "date": "2026-12-07",
+              "ruling": "last-tide hosted as the first ActionNodes world with regions"
+            }
+          }
+        },
+        "default": "an-regions2"
+      }
+    }
+  },
+  "loop_costs": {
+    "1": {
+      "version": "1.0",
+      "generatedFrom": "action-graph:last-tide",
+      "regions": {
+        "Menu": {
+          "moveCost": 0,
+          "xpEffect": "none"
+        },
+        "noon": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 0
+          }
+        },
+        "keybook": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "ask_nadia": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "watch_warned": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "watch": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "chairman": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "chairman_no": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "yard_warned": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "found": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "yard_no": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "Case": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1
+        }
+      },
+      "locations": {},
+      "defaultRegionCost": 0,
+      "defaultLocationCost": 10,
+      "defaultRegionXpEffect": "none"
+    }
+  },
+  "discovery_mode": {
+    "1": {
+      "enabled": true,
+      "bundle": "actionNodes"
+    }
+  }
+}

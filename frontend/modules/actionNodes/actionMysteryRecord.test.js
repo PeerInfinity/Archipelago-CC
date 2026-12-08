@@ -189,7 +189,9 @@ describe('an untyped world: null, and its save is what it was', () => {
         for (const r of committedActionPresets()) {
             const typed = read(r.graph).mystery?.present === true;
             const want = typed ? { present: { day: read(r.graph).loop.mana } } : undefined;
-            expect(read(r.out).action_nodes[P].mystery, r.out).toEqual(want);
+            // AN-REGIONS-2: a typed world whose case has a learnt box carries it beside `present` (actionKnownHours.test.js).
+            const { box: _box, ...mystery } = read(r.out).action_nodes[P].mystery ?? {};
+            expect(read(r.out).action_nodes[P].mystery === undefined ? undefined : mystery, r.out).toEqual(want);
         }
     });
 });
