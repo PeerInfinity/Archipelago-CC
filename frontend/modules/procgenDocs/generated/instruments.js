@@ -261,7 +261,7 @@ export const INSTRUMENTS = frz({
     "counts": {
         "blockStyle": 544,
         "browser": 233,
-        "cited": 297,
+        "cited": 298,
         "files": 566,
         "lineStyle": 22,
         "withDocblock": 566,
@@ -23149,7 +23149,9 @@ export const INSTRUMENTS = frz({
             ],
             "browser": false,
             "category": "seedling",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "dump",
