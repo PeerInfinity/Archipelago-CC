@@ -608,6 +608,8 @@ const NOON_BELL_RULES = './presets/action_nodes_noon_bell/AP_1/AP_1_rules.json';
 const CLOSING_FILM_RULES = './presets/action_nodes_closing_film/AP_1/AP_1_rules.json';
 // AN-REGIONS-2: the third, the first with regions.
 const LAST_TIDE_RULES = './presets/action_nodes_last_tide/AP_1/AP_1_rules.json';
+// AN-COUNTTEN-1: the fourth, timed in half hours, with effects and a learnt box, and no regions.
+const COUNT_AT_TEN_RULES = './presets/action_nodes_count_at_ten/AP_1/AP_1_rules.json';
 const RESET_EVENTS = ['gameState:loopReset', 'loopState:loopReset'];
 const pageWindow = () => {
     for (const frame of document.querySelectorAll('.mystery-panel-container iframe')) {
@@ -921,6 +923,7 @@ const noonBellRecordByPage = (tc) => typedRecordByPage(tc, NOON_BELL_RULES);
 const closingFilmRecordByPage = (tc) => typedRecordByPage(tc, CLOSING_FILM_RULES);
 // AN-REGIONS-2: loaded as the preset picker loads it, so the Region Graph reads this world's raw rules (its boxes).
 const lastTideRecordByPage = (tc) => typedRecordByPage(tc, LAST_TIDE_RULES, { asThePicker: true });
+const countAtTenRecordByPage = (tc) => typedRecordByPage(tc, COUNT_AT_TEN_RULES);
 
 registerTest({
     id: 'an-mystery-bridge-papers-loop',
@@ -1025,6 +1028,21 @@ registerTest({
         + 'observation the case declares is placed, in 1..present. Then what AN-REGIONS-1 built, on this world: the Resources '
         + 'panel\'s "You are at …", a card\'s way to another region, and the Region Graph\'s AN region boxes (per group).',
     testFunction: lastTideRecordByPage,
+    category: 'Playback Bot',
+    enabled: false,
+});
+
+registerTest({
+    id: 'an-mystery-count-at-ten-record',
+    name: 'ActionNodes mystery record: the Playback Bot plays Count at Ten, and the page holds the record of every loop',
+    description: 'AN-COUNTTEN-1: the committed Count at Ten preset, the fourth case with a typed present (mystery.present), '
+        + 'counted in half hours, with effects (causes, needs.caused, shuts) and a learnt box, and no regions, played as '
+        + 'an-mystery-closing-film-record plays The Closing Film. With the real Mystery Game page framed, the Playback Bot '
+        + 'plays it in Loop mode to Victory (botSolvePace instant). The record the host sends holds every loop played, in '
+        + 'order; each act\'s `at` is the time spent before it that loop and lies in its window; the page\'s __loops.record() '
+        + 'is that record; its loop tabs follow from it; and every observation the case declares (its world/observations.json) '
+        + 'is placed, in 1..present. AN-REC-6: each first loop is the one derived from the record, as for The Noon Bell.',
+    testFunction: countAtTenRecordByPage,
     category: 'Playback Bot',
     enabled: false,
 });
