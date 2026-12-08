@@ -93,7 +93,8 @@
  * map's bodies, the grid. No level literal, no class-name list.
  */
 import { CHASERS, chaserStep } from '../../frontend/modules/seedlingDemo/chasers.js';
-import { ENEMY_CLASSES, ENEMY_IFRAMES } from '../../frontend/modules/seedlingDemo/combat.js';
+import { ENEMY_CLASSES, ENEMY_IFRAMES, PUZZLEMENT_HAZARDS } from '../../frontend/modules/seedlingDemo/combat.js';
+import { LAVA_CHAIN, TIME_PER_FRAME } from '../../frontend/modules/seedlingDemo/lavaChain.js';
 import { IGNEOUS } from '../../frontend/modules/seedlingDemo/igneousLava.js';
 import { WAND_WINDOW } from '../../frontend/modules/seedlingDemo/wandVerb.js';
 import { newDrill, stepDrill, stepDrillGraphic } from '../../frontend/modules/seedlingDemo/drill.js';
@@ -303,6 +304,39 @@ export function pinchOfLane(lane, reachOf, { window = PINCH_WINDOW } = {}) {
         if (r && r.tick <= window) reach.push({ body: r.body, tick: r.tick, at: t });
     }
     return { pinch: new Set(reach.map((r) => r.body)).size >= 2, reach };
+}
+
+// ── The lure walk's bounds and the room's clock phases (K-b′; ported from the dropped tile-k-dstar-loosen) ───────────────
+
+/** The walk's bounds (the witness's `exposure.mjs`): at most `perCell` ticks toward each lane cell centre, `maxTicks` in all;
+ * a cell centre is reached within `tol` px on both axes; a damage-on run stops `afterContact` ticks after its first chaser
+ * hit. K-b′'s moving lure (`chaserLureWalk` in the producer) reads `perCell` and `maxTicks`. */
+export const NAKED_WALK = Object.freeze({ maxTicks: 900, perCell: 120, tol: 0.75, afterContact: 240 });
+
+/**
+ * The CLOCK a lure walk is swept over. A scheduled hazard fires on `Game.worldFrame` of the world clock, so where one is
+ * in the room the walk's outcome depends on the boot clock's phase. LavaChain: `if (!Game.worldFrame(Main.FPS, loops))`
+ * (`Puzzlements/LavaChain.as:53`, `loops = 2` at `:25`), `worldFrame` = `int((time % (timePerFrame * loops)) / …)`
+ * (`Game.as:1962-1965`, `timePerFrame = 45` at `:488`): period `TIME_PER_FRAME × LAVA_CHAIN.loops` (lavaChain.js).
+ * A scheduled class without a known period here is REFUSED by name.
+ */
+export const SCHEDULE_PERIOD = Object.freeze({ LavaChain: TIME_PER_FRAME * LAVA_CHAIN.loops });
+
+/** The clock phases to sweep for a level: `[base]` when its room holds no entity on the world clock
+ * (`combat.PUZZLEMENT_HAZARDS` rows with `timing: 'worldFrame'`; a `self`-timed class counts from its own spawn, so the boot
+ * clock cannot move it), else `base … base + period − 1` (the lcm of the present classes' periods). */
+export function dstarClocksFor(entities, base, { hazards = PUZZLEMENT_HAZARDS, periods = SCHEDULE_PERIOD } = {}) {
+    const sched = new Map(Object.entries(hazards).filter(([, h]) => h.timing === 'worldFrame').map(([tag, h]) => [tag, h.as3]));
+    const present = [...new Set(entities.map((e) => e.type).filter((t) => sched.has(t)))].map((t) => sched.get(t));
+    if (present.length === 0) return [base];
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    let period = 1;
+    for (const as3 of present) {
+        const p = periods[as3];
+        if (!p) throw new Error(`rule K clocks: scheduled class ${as3} has no SCHEDULE_PERIOD row; its clock phases are not derivable`);
+        period = (period * p) / gcd(period, p);
+    }
+    return Array.from({ length: period }, (_, k) => base + k);
 }
 
 // ── K's cut, with (b) ─────────────────────────────────────────────────────────────────────────────────────────────────
