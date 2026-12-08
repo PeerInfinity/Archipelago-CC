@@ -17677,7 +17677,7 @@ its byte-frozen free oracle is compared against.
 - `recorded` through 4.2: **30/30** route steps — COMPLETE
 - `route-only` through 4.2: **20/29** route steps — the chain leaves this route at segment 21: `r9-solve-20` arrives in L13, route step 21 crosses to L0
   - ⚠ today's `route-only` route leaves the recorded route at step 21 (30 → 29 steps): recorded L20: Level 020 - Shield (sphere 3.1) → Progressive Shield; stairsup@16,48 → L13 — leaves to L13; today L20: Level 020 - Shield (sphere 3.1) → Progressive Shield — restarts to L0
-- `full` through 4.2: **13/39** route steps — the chain leaves this route at segment 14: `r9-solve-0` arrives in L13, route step 14 crosses to L86
+- `full` through 4.2: **13/42** route steps — the chain leaves this route at segment 14: `r9-solve-0` arrives in L13, route step 14 crosses to L86
 
 <!-- GENERATED:campaign-chain END -->
 
