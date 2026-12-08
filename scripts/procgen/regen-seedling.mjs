@@ -85,8 +85,8 @@ export function buildSteps({ recipe, seedId }) {
             write: node('make-seedling-playthrough-rules.mjs'),
             check: node('make-seedling-playthrough-rules.mjs', '--check'),
             inputs: [`${ATLASES}/seedling-map.json`, `${ATLASES}/seedling-playthrough-derived-rules.json`, 'frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'],
-            outputs: [`${ATLASES}/seedling-playthrough.json`, recipe.source],
-            note: 'reads the derived-rule table (CI\'s, not a step); --check refuses a stale one. A new atlas id also needs atlas_files.json (hand-kept).',
+            outputs: [`${ATLASES}/seedling-playthrough.json`, recipe.source, 'scripts/procgen/seedling-dstar-walks.json'],
+            note: 'reads the derived-rule table (CI\'s, not a step); --check refuses a stale one. Also writes Rule K\'s D* walk cache; --check walks fresh and refuses a stale or wrong one. A new atlas id also needs atlas_files.json (hand-kept).',
         },
         {
             id: 'partition', title: 'the sub-region partition',

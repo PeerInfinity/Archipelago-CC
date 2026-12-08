@@ -141,6 +141,13 @@ export const VANILLA_MAP = JSON.parse(fs.readFileSync(MAP_FILE, 'utf8'));
 const MAP = patchedMapDocument(VANILLA_MAP);
 /** The map document this generator derives from — the DELIVERED (patched) set. */
 export const PLAYTHROUGH_MAP = MAP;
+// tile-k-dstar-loosen fix (a): Rule K's naked walks are answered from the committed cache (`seedlingDStarWalkCache.js`)
+// when its key (the walker's derived import closure + this map) matches; this producer's own --check walks every one fresh.
+const WC = await imp('scripts/procgen/seedlingDStarWalkCache.js');
+const PRODUCER_MAIN = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+export const DSTAR_WALKS = WC.createWalkCache(MAP, {
+    fresh: (PRODUCER_MAIN && process.argv.includes('--check')) || process.env.SEEDLING_DSTAR_WALKS === 'fresh',
+});
 const GAME_CONFIG = JSON.parse(fs.readFileSync(
     path.join(repoRoot, 'frontend/modules/flashPanel/games/seedling.json'), 'utf8'));
 const TILE = MAP.tile_size;
@@ -858,53 +865,11 @@ function chaserDStarOfRow({ region, e, analysis, grid, level, theta, clocks, arm
  * when asked): the player boots on `boot` and drives to each `path` cell's centre in turn (at most `KG.NAKED_WALK.perCell`
  * ticks a cell, `maxTicks` in all). Run A (damage on): `minD`, the closest any live chaser's centre comes to the player's
  * before arrival, and `hits`, every player hit of any source before arrival. Run B (`noDamage`): `tEnd`, the tick the
- * player's centre enters a `dst` tile. `refused`: the model threw.
+ * player's centre enters a `dst` tile. `refused`: the model threw. The walk itself is `seedlingDStarWalkCache.nakedWalk`;
+ * this answers from the committed walk cache (`DSTAR_WALKS`) when its key matches, else walks.
  */
 export function chaserNakedWalk(levelNo, boot, path, dst, { suit = false, time = GENERATED_BOOT_TIME } = {}) {
-    chaserStandSource ??= levelSourceFromAtlas(MAP);
-    const items = { ...STAND_ITEMS, ...(suit ? { [KG.DSTAR_SUIT_FLAG]: true } : {}) };
-    const [bx, by] = boot.split(',').map(Number);
-    const dstSet = new Set(dst);
-    const W = KG.NAKED_WALK;
-    const T16 = HP.T;
-    const one = (noDamage) => {
-        const staging = bootStaging({ boot: { level: levelNo, x: bx * T16, y: by * T16 }, items, pins: [...PIN_NAMES], time });
-        staging.rng = { ...staging.rng, seed: 1, split: true };
-        staging.noDamage = noDamage;
-        const run = createRunForStaging(staging, chaserStandSource);
-        let t = 0; let tEnd = null; let refused = null; let tFirst = null; let minD = Infinity; let hits = 0; let nHit = 0; let firstHit = null;
-        const step = (k) => {
-            run.advance(new Set(k)); t += 1;
-            const hs = run.playerHits ?? [];
-            for (const h of hs.slice(nHit)) {
-                if (tEnd === null) { hits += 1; firstHit ??= `${h.source}:${h.id ?? ''}@t${t - 1}`; }
-                if (h.source === 'chaser' && tFirst === null) tFirst = t - 1;
-            }
-            nHit = hs.length;
-            for (const c of run.entities('chasers') ?? []) {
-                if (!c.destroy && !c.dying && tEnd === null) minD = Math.min(minD, Math.hypot(c.x - run.state.x, c.y - run.state.y));
-            }
-            if (run.level === levelNo && dstSet.has(`${Math.floor(run.state.x / T16)},${Math.floor(run.state.y / T16)}`)) tEnd ??= t;
-        };
-        try {
-            for (const c of path.slice(1)) {
-                const [tx, ty] = c.split(',').map((v) => +v * T16 + T16 / 2);
-                for (let i = 0; i < W.perCell && tEnd === null && t < W.maxTicks; i += 1) {
-                    const dx = tx - run.state.x; const dy = ty - run.state.y;
-                    if (Math.abs(dx) <= W.tol && Math.abs(dy) <= W.tol) break;
-                    const k = [];
-                    if (Math.abs(dx) > W.tol) k.push(dx > 0 ? 'right' : 'left');
-                    if (Math.abs(dy) > W.tol) k.push(dy > 0 ? 'down' : 'up');
-                    step(k);
-                    if (run.level !== levelNo || (!noDamage && tFirst !== null && t > tFirst + W.afterContact)) break;
-                }
-                if (tEnd !== null || run.level !== levelNo) break;
-            }
-        } catch (err) { refused = String(err.message).slice(0, 120); }
-        return { tEnd, refused, minD, hits, firstHit };
-    };
-    const A = one(false); const B = one(true);
-    return { tEnd: B.tEnd, minD: Number.isFinite(A.minD) ? +A.minD.toFixed(1) : Infinity, hits: A.hits, firstHit: A.firstHit, refused: A.refused ?? B.refused };
+    return DSTAR_WALKS.walk(levelNo, boot, path, dst, { suit, time });
 }
 /**
  * tile-k-arm-prime — the STAND behind ARM's pinch term: the player boots on cell `i` holding no item (so no arm and no
@@ -3727,12 +3692,21 @@ function main() {
         process.exit(1);
     }
 
+    // Rule K's walk cache: --check built with it OFF (every walk fresh), so a stale key or a wrong entry is RED.
+    const walksText = DSTAR_WALKS.text();
     if (check) {
         let bad = 0;
-        for (const [file, text] of [[ATLAS_OUT, atlasText], [PRESET_OUT, rulesText]]) {
+        for (const s of DSTAR_WALKS.staleness()) { console.error(`ERROR: ${s}`); bad += 1; }
+        for (const [file, text] of [[ATLAS_OUT, atlasText], [PRESET_OUT, rulesText], [WC.WALK_CACHE_FILE, walksText]]) {
             const committed = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
             if (committed !== text) {
                 console.error(`ERROR: ${path.relative(repoRoot, file)} differs from a fresh build`);
+                if (file === WC.WALK_CACHE_FILE && committed !== null) {
+                    const ids = WC.walkCacheDiff(JSON.parse(committed), JSON.parse(text));
+                    const fresh = JSON.parse(text).walks; const old = JSON.parse(committed).walks;
+                    for (const id of ids.slice(0, 5)) console.error(`  walk ${id}: committed ${JSON.stringify(old[id] ?? null)}, fresh ${JSON.stringify(fresh[id] ?? null)}`);
+                    if (ids.length) console.error(`  ${ids.length} walk(s) differ; regenerate it (${WC.WALK_CACHE_REGEN})`);
+                }
                 bad += 1;
             } else {
                 console.log(`OK: ${path.relative(repoRoot, file)} matches a fresh build`);
@@ -3743,7 +3717,9 @@ function main() {
         fs.mkdirSync(path.dirname(PRESET_OUT), { recursive: true });
         fs.writeFileSync(ATLAS_OUT, atlasText);
         fs.writeFileSync(PRESET_OUT, rulesText);
+        fs.writeFileSync(WC.WALK_CACHE_FILE, walksText);
         console.log(`wrote ${path.relative(repoRoot, ATLAS_OUT)}`);
+        console.log(`wrote ${path.relative(repoRoot, WC.WALK_CACHE_FILE)} (${DSTAR_WALKS.used.size} walks; ${DSTAR_WALKS.stats.hits} from the cache)`);
         console.log(`wrote ${path.relative(repoRoot, PRESET_OUT)}`);
     }
 

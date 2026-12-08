@@ -22388,6 +22388,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "regen",
             "citedBy": [
+                "docs/json/developer/procgen/maze.md",
                 "docs/json/developer/procgen/pipeline-presets.md",
                 "docs/json/developer/procgen/seedling-derived-rules.md"
             ],
