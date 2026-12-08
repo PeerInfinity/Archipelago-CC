@@ -49,6 +49,7 @@ import { clickPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
 
 import { argvHelp } from './argvHelp.js';
 import { failOnCrash, totalLine } from './gateTotal.js';
+import { preloadScriptContent } from './preloadContent.js';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-region-library-ui.mjs', kind: 'browser' });
@@ -69,10 +70,12 @@ const LIBRARY_FILE = path.join(repoRoot, 'frontend/region-libraries/demo-maze-pa
 // Substrate libraries register on import (maze = the procedural, rng-consuming
 // substrate; its adapter also instantiates the library entries).
 await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/mazeRoom/mazeRoomLibrary.js')));
+await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
 const engine = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/procgenPipeline/procgenPipelineEngine.js')));
 const loader = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/procgenPipeline/regionLibraryLoader.js')));
 const validator = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/procgenPipeline/regionLibraryValidator.js')));
 const { substrateRegistry } = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/shared/procgen/substrateRegistry.js')));
+const { panelDefaultParams } = await import(pathToFileURL(path.join(repoRoot, 'frontend/modules/procgenPipeline/presetRun.js')));
 
 const SEED = 1;
 const REGION = { width: 11, height: 11 };
@@ -115,6 +118,9 @@ function monolithRulesJson() {
         regionXpEffect: 'cost',
         completionConditionItem: maze?.victoryItem ?? null,
         procgenMetadata: { driver: 'shuffled-spiral', stop_reason: stats.stopReason },
+        // ⛓ tutorial-bugs (14a7f86429): the panel's compile input stamps maze rooms' `arrival` from the
+        //   panel default `mazeArrival` (presetRun.js compileIn); the monolith mirrors it, read, not typed.
+        ...(panelDefaultParams().mazeArrival === 'zone' ? { arrival: 'zone' } : {}),
     });
 }
 

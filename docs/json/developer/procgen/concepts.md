@@ -337,7 +337,7 @@ Each feature has three halves, in three places:
 | The maze's **edit half** | `featureRealisations` on the maze's registry entry (`mazeRoom/mazeFeatureEditHalf.js`) | The payload records the feature lives in (`fields`, with a `match` where a library holds several features' records), the engine primitive it configures (`primitive`: a tile-library key, engine exports, and for moving hazards the play-time `hazardRuntime`), its link-wire role (`presser`, `responder`, or `both` for ropes and poles), whether it claims cells, and the editor slots (`tool`, `ops`, `draw`, `format`). |
 | Seedling's **labels** | `seedlingDemo/featureLabels.js` | Which entity classes (`levelWorld.ENTITY_CLASSES` tags) the game uses for it. These are labels only: no behaviour and no conversion. |
 
-The editor slots start empty. Each empty slot names the slice that fills it in `pending`: F1 the room format, F2 drawing, F3–F6 the tools and ops by feature group, F7 hand rules. Until a slice reads a slot from here, the lab palette, capture, link wires, validator and renderer keep their own code.
+The editor slots start empty. Each empty slot names the slice that fills it in `pending`: F2 drawing, F3–F7 the tools and ops by feature group. A filled `tool`, `draw` or `format` slot names its code as `{modules: {<module>: [<export>, …]}}`, and the contract resolves every name against the modules the caller injects (`slotModules`). One slot is filled: `interior_exit.format` names what F1 built, the capture writing `interior_exits` and its two checks, with `schemaField: 'interior_exits'`. F1 delivered the format for interior exits only, so every other feature's `format` is pending on its own tool slice. Until a slice reads a slot from here, the lab palette, capture, link wires, validator and renderer keep their own code.
 
 The rules of the family:
 
@@ -350,7 +350,7 @@ The rules of the family:
   - a malformed field claim;
   - two features claiming one record key unconditionally;
   - an engine or runtime name that does not resolve in the INJECTED engine;
-  - an empty slot with no owner;
+  - an empty slot with no owner, or a filled slot whose modules or exports do not resolve;
   - a derivation row that the status table does not hold.
 - **The census pin.** The maze's declared record keys, together with `MAZE_BASE_PAYLOAD_FIELDS`, EQUAL the keys that the committed Seedling-derived maze rooms carry, in both directions. The keys are measured from the presets at test time.
 
