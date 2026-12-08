@@ -1,0 +1,134 @@
+/**
+ * nesRom/features — what a world needs vs what the engine implements
+ * (plan §2 "Feature check", README § Features).
+ *
+ * Every key of every room's payload, every obstacle library entry's keys and
+ * every room's size map to ONE feature name. The engine declares a feature list
+ * (S2's `engine.layout.json`; S1 uses `ENGINE_FEATURES_V1`, a placeholder). A
+ * world that needs a feature the engine lacks is REFUSED BY NAME, room and
+ * feature together, never half-played. A payload key nobody classified is a
+ * feature too (`payload:<key>`), so a new maze mechanism is refused until
+ * somebody decides what it means here: default deny.
+ */
+
+/** S1's placeholder engine feature list: the v1 features (plan §4). S2's layout JSON replaces it. */
+export const ENGINE_FEATURES_V1 = Object.freeze(['walls', 'moves', 'rule_gates', 'items_locations', 'exits']);
+
+/** The largest room the v1 engine shows: one NES screen of 16 px cells, no scrolling. */
+export const SCREEN_CELLS = Object.freeze({ width: 16, height: 15 });
+
+/**
+ * Payload key → feature. `null` = inert for the ROM (drawing or loop-mode
+ * metadata nothing in `step` reads). Every other maze mechanism is named so
+ * its refusal says what it is.
+ */
+export const PAYLOAD_FEATURES = Object.freeze({
+    width: 'walls',
+    height: 'walls',
+    tiles: 'walls',
+    entrance: 'moves',
+    exits: 'exits',
+    exit: 'exits', // the legacy single-exit shorthand `deserializeMazeWorld` still reads
+    arrival: 'exits', // read by `resolveMazeArrival` (exitTable.js), so it only moves an entrance cell
+    obstacles: 'rule_gates',
+    obstacleLib: 'rule_gates',
+    items: 'items_locations',
+    itemLib: 'items_locations',
+    longestShortestPath: null, // loop-mode cost metadata: no move reads it
+    fogEnabled: null, // a drawing flag of the maze panel
+    // ── maze mechanisms the v1 engine does not implement ──
+    blocks: 'blocks',
+    block_lib: 'blocks',
+    block_strike: 'blocks',
+    block_sinks: 'block_sinks',
+    buttons: 'buttons',
+    buttonLib: 'buttons',
+    action_lib: 'item_actions',
+    traps: 'arrow_traps',
+    trapLib: 'arrow_traps',
+    pulls: 'pulls',
+    pulsers: 'pulsers',
+    shared_world: 'shared_world',
+    hazards: 'hazards',
+    consumableTiles: 'consumables',
+    manaTiles: 'mana',
+    manaEnabled: 'mana',
+    entry_gates: 'entry_gates',
+    things: 'things',
+    // the atlas provenance a Seedling maze carries: its room is painted from Seedling art
+    level: 'atlas_art',
+    tile_size: 'atlas_art',
+    origin: 'atlas_art',
+    atlas_region: 'atlas_art',
+    atlas_sub_region: 'atlas_art',
+});
+
+/** Obstacle library entry keys the v1 engine reads or may ignore (presentation). Any other key is a mechanism. */
+const OBSTACLE_KEYS_V1 = new Set(['id', 'name', 'clear_set_type', 'clear_set', 'clear_rule',
+    'color', 'symbol', 'feature', 'display', 'concept']);
+
+/** The sidecar (around `playable_payload`) keys a maze room may carry. */
+const SIDECAR_KEYS = new Set(['substrate', 'render_hint', 'grid_cell', 'playable_payload', 'biome', 'grow_telemetry']);
+
+/**
+ * Every feature each room of a world needs: `[{ room, feature, detail }]`, in
+ * room order then key order. `sidecars` is `{ roomName: sidecar }` (a rules.json
+ * `preset_sidecars[player]`).
+ */
+export function worldFeatures(sidecars) {
+    const out = [];
+    for (const [room, sidecar] of Object.entries(sidecars)) {
+        const add = (feature, detail) => out.push({ room, feature, detail });
+        if (sidecar?.substrate !== 'maze') { add(`substrate:${sidecar?.substrate}`, 'not a maze room'); continue; }
+        for (const k of Object.keys(sidecar)) if (!SIDECAR_KEYS.has(k)) add(`sidecar:${k}`, `sidecar key "${k}"`);
+        const p = sidecar.playable_payload ?? {};
+        for (const k of Object.keys(p)) {
+            if (!Object.hasOwn(PAYLOAD_FEATURES, k)) { add(`payload:${k}`, `unclassified payload key "${k}"`); continue; }
+            const f = PAYLOAD_FEATURES[k];
+            if (f === null) continue;
+            // an empty mechanism list is no mechanism (the serializer omits most, a few ride as [] / {})
+            const v = p[k];
+            const empty = v === undefined || (Array.isArray(v) && v.length === 0)
+                || (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
+            if (empty && !ENGINE_FEATURES_V1.includes(f)) continue;
+            add(f, `payload key "${k}"`);
+        }
+        if (Number.isInteger(p.width) && Number.isInteger(p.height)
+            && (p.width > SCREEN_CELLS.width || p.height > SCREEN_CELLS.height)) {
+            add('scrolling', `${p.width}×${p.height} is over one screen (${SCREEN_CELLS.width}×${SCREEN_CELLS.height})`);
+        }
+        for (const [id, entry] of Object.entries(p.obstacleLib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (!OBSTACLE_KEYS_V1.has(k)) add(`obstacle:${k}`, `obstacle ${id} key "${k}"`);
+            }
+        }
+    }
+    return out;
+}
+
+/** The distinct features of a world, sorted. */
+export function featureSet(sidecars) {
+    return [...new Set(worldFeatures(sidecars).map((f) => f.feature))].sort();
+}
+
+/**
+ * Refuse a world that needs a feature the engine lacks. Throws one Error naming
+ * every (room, feature) pair; returns the feature set when all are implemented.
+ */
+export function checkWorldFeatures(sidecars, engineFeatures = ENGINE_FEATURES_V1, engineName = 'engine v1 (placeholder)') {
+    const have = new Set(engineFeatures);
+    const missing = worldFeatures(sidecars).filter((f) => !have.has(f.feature));
+    if (missing.length > 0) {
+        const grouped = new Map();
+        for (const m of missing) {
+            const k = `room ${m.room} uses ${m.feature}`;
+            if (!grouped.has(k)) grouped.set(k, []);
+            grouped.get(k).push(m.detail);
+        }
+        const lines = [...grouped].map(([k, details]) => `${k} (${details.join('; ')})`);
+        const err = new Error(`nesRom features: ${engineName} does not implement what this world needs:\n  ${lines.join('\n  ')}`);
+        err.missing = missing;
+        throw err;
+    }
+    return featureSet(sidecars);
+}
