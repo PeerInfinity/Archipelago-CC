@@ -1,0 +1,35 @@
+// MEASURE-ONLY: one lane-walk candidate (D, S1), its leg1 path and the steer's log.
+import { readFileSync } from 'node:fs';
+const ROOT = '/home/user/Archipelago-CC'; const R = ROOT + '/frontend/modules/seedlingDemo/';
+const { load } = await import('./lib.mjs'); const SB = await import(R + 'solverBot.js');
+const { axeVisitClock } = await import(R + 'dangerMap.js'); const { wallLaneSteer: scratchSteer } = await import('./wallsteer.mjs');
+const WLM = await import('/home/user/Archipelago-CC/frontend/modules/seedlingDemo/beamWallLane.js');
+const { plannerObstacleAt: POA } = await import('/home/user/Archipelago-CC/frontend/modules/seedlingDemo/botDriverV2.js');
+const SBX = await import('/home/user/Archipelago-CC/frontend/modules/seedlingDemo/solverBot.js');
+const wallLaneSteer = process.env.MODSTEER ? (run, towers, clock, tol, wps) => { const po = SBX.solverPlanOpts(run, new Set(), {}); return WLM.beamWallLaneSteer(run, towers, clock, tol, wps, (x, y) => POA(run.world, x, y, null, po) === null); } : scratchSteer;
+const D = Number(process.env.D ?? 0), S1 = Number(process.env.S1 ?? 0);
+const LEG1W = JSON.parse(process.env.LEG1).map(([x, y]) => ({ x, y }));
+const pts = (a) => a.map(([x, y]) => ({ x, y }));
+const { req, make } = load(); const st = JSON.parse(JSON.stringify(req.staging)); st.seam.time += D;
+const { solveAnytime, ANYTIME_PASSES } = await import(R + 'jsRuntimeSolver.js'); const PS = await import(R + 'axePartialStall.js');
+const { restoreRequest } = await import(ROOT + '/scripts/procgen/seedlingSolveRequestCodec.js'); const { levelSourceFromAtlas } = await import(R + 'atlasSource.js');
+const raw = JSON.parse(readFileSync(process.env.CAP, 'utf8').split('\n')[0]).requests[1].request; raw.staging.seam.time += D; raw.budgetWork = 2560;
+const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(raw); PS.resetAxePartialStallCounts();
+PS.withAxePartialStall(true, () => solveAnytime({ ...tape, source, levelSource: levelSourceFromAtlas(source.records) }, { passes }));
+const kept = PS.AXE_PARTIAL_STALL_COUNTS.rows[0];
+const first = SB.previewWalk(make(st), pts(JSON.parse(process.env.PLANNER)), 1, { stall: { at: kept.at, ticks: kept.ticks } });
+const prefix = first.samples.slice(0, kept.at + kept.ticks).map((s) => s.held);
+const drive = (keys) => { const r = make(st); for (const k of keys) r.advance(new Set(k)); return r; };
+const w0 = SB.previewWalk(drive(prefix), pts(JSON.parse(process.env.LEG0)), 1, {});
+const k1s = [...prefix, ...w0.samples.map((s) => s.held), ...Array.from({ length: S1 }, () => [])];
+const b1 = drive(k1s); const log = [];
+const steer = process.env.STEER === '0' ? null : wallLaneSteer(b1, b1.world.combat.hazards.filter((x) => x.tag === 'beamtower'), axeVisitClock(b1), 1, LEG1W, { log });
+const w1 = SB.previewWalk(b1, LEG1W, 1, steer ? { steer } : {});
+console.log('trunc', JSON.stringify(w1.truncated));
+const r = drive(k1s); const tw = r.world.combat.hazards.filter((x) => x.tag === 'beamtower');
+const { phaseBeamTowerAt } = await import(R + 'dangerMap.js'); const clock = axeVisitClock(r);
+const out = [];
+for (const sm of w1.samples) { const h0 = r.playerHits.length; r.advance(new Set(sm.held)); const t = r.ticksCompleted;
+  const b = phaseBeamTowerAt(r, tw.find((h) => h.x === 208), clock, t); const lg = log.find((l) => l.tick === sm.tick);
+  out.push(`${t}:pv(${sm.x.toFixed(1)},${sm.y.toFixed(2)}) [${[...sm.held].join("+")}](${r.state.x.toFixed(1)},${r.state.y.toFixed(2)},v${r.state.vy?.toFixed(2)})${b.rect ? ' B' + b.y.toFixed(1) : ''}${lg ? ' aim' + lg.aimY + '[' + lg.iv.lo + ',' + lg.iv.hi + ']' : ''}${r.playerHits.length > h0 ? ' HIT ' + r.playerHits.at(-1).id : ''}`); }
+console.log(out.join('\n'));
