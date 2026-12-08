@@ -1180,6 +1180,12 @@
             "_comment": "lab-maze-export-derived-rules (step 2; ⚖ Robert 0a1abd90, on top of refuse-gates 5c184d5c / 5be4aa6b / a96041c3). The hosted maze lab, reloaded on the row's own database (asserted absent), holds the demo pack with one key door added to room 2, ringed: REPORT compiles, rules.json is enabled and the downloaded document carries the door's key_red gate (the engine's own rule; at refuse-gates' base the export refused it, before that every door was free), and the save is a version. The same cell as a never-silenced arrow trap in a path-mode room: REPORT's compile row names the room, the kind, the mode and the verdict, rules.json is disabled, and the save is a won't-play draft whose note is the same sentence. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-set-exit-pocket-opens",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "tile-d3-exit-pocket (⚖ Robert 2026-12-07 'Repair pack + validator', 'Won't-play draft'; ⚖ design-13 ruling (C)). The hosted maze lab, reloaded on the row's own database (asserted absent): the demo pack as it was before its repair (demo-maze-pack-3dd25239, rebuilt and re-stamped) is pasted and LOADS (not NOT LOADED) with a note naming its 4 exit pockets; ringed, REPORT saves a won't-play draft naming room, target and exit. The repaired pack, pasted and ringed: no pocket in the note, REPORT saves a version. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "seedling-js-runtime-lab-edit-play-it",
             "enabled": true,
             "category": "Seedling JS lab",

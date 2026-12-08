@@ -31,6 +31,7 @@
  * driven that way.
  */
 
+import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
 import { OVERVIEW, inertRulesOf, overlayLocationCount } from '../procgenCore/setEditorCore.js';
@@ -89,6 +90,17 @@ import { SEEDLING_ATLAS_GAME, labAtlasDoor } from '../seedlingDemo/seedlingAtlas
  * a second cost model that would part company on the first re-measurement.
  */
 import { linkScanBound as seedlingLinkScanBound } from '../seedlingDemo/watchSetEditor.js';
+
+/**
+ * ⛓ tile-d3-exit-pocket (⚖ Robert 2026-12-07; design-13 ruling (C)): a set holding a pocketed maze room is not USED —
+ * its download, bundle and report refuse with the same sentence the won't-play draft carries
+ * (`mazeExitPocket.exitPocketRefusalOf`), until the pocket is carved. The room still OPENS (the lab's open doors).
+ */
+const withExitPockets = (validate) => (session, ...rest) => {
+    const res = validate(session, ...rest);
+    const why = exitPocketRefusalOf(session.record());
+    return why ? { ...res, ok: false, errors: [...(res.errors ?? []), why] } : res;
+};
 
 /**
  * ⛓ THE SUBSTRATE THIS ARM CAN OPEN. ⛔ Read off the library index's own
@@ -343,7 +355,7 @@ export function mazeSetBindings({
             exitsOfRoom,
             whatLinksHere,
             bounds: (record) => ({ w: (record?.library?.entries ?? []).length, h: 1 }),
-            validateForDownload,
+            validateForDownload: withExitPockets(validateForDownload),
             // ⛓ lab-maze-export-derived-rules: the report's atlas IS the export's (the engine's rules on its rooms).
             deriveAtlasOf: deriveExportAtlasOf,
             // ⛓ F1 (⚖ Robert 920710cc): a set holding a room with interior exits is refused BY NAME before the compile
@@ -650,7 +662,7 @@ function mazePartDescriptor(id, rulesSchema) {
         isRefusal: isMazeSetRefusal,
         /** ⛓ …and the maze's substrate is the ENTRY's own field, PER ROOM (W1 §7.3). */
         substrateOfRoom: (record, room) => record.library.entries[room]?.substrate ?? null,
-        validateForDownload,
+        validateForDownload: withExitPockets(validateForDownload),
         deriveAtlasOf,
         closeRoomSession,
         download: downloadLibrary,

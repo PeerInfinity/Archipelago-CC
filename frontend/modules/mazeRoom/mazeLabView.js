@@ -190,8 +190,17 @@ import { mountSetEditor } from '../procgenCore/setEditorView.js';
 import { compileRegionAtlas, substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
-    loadServedIndex, loadServedLibrary, parseRegionLibrary,
+    loadServedIndex, loadServedLibrary, parseRegionLibrary, registryCapabilityCheck,
 } from '../procgenPipeline/regionLibraryLoader.js';
+import { EXIT_POCKET_PREFIX, exitPocketNoteOf, pocketsAsWarnings } from './mazeExitPocket.js';
+
+/**
+ * ⛓ tile-d3-exit-pocket (⚖ design-13 ruling (C), 2026-12-07) — **THE LAB'S OPEN DOORS** (Recent sets, paste/upload,
+ * a world's region-library part) read a library with an `exit pocket:` as a WARNING, so a won't-play draft saved
+ * for a pocket, or a saved copy of a pack from before its repair, still opens to be carved. ⛔ Only these doors:
+ * the served-pack pick and `?library=` keep the plain check, and every other capability error stays an error here.
+ */
+const parseForOpen = (text) => parseRegionLibrary(text, { capabilityCheck: pocketsAsWarnings(registryCapabilityCheck) });
 import {
     createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
 } from './mazeSetAdapter.js';
@@ -2947,6 +2956,7 @@ export function main() {
             return true;
         }
         remountSetEditor();
+        const otherWarnings = res.warnings.filter((w) => !w.includes(EXIT_POCKET_PREFIX));
         setNote(`LOADED ${heldLibrary.library_id} (${how}) — `
             + (droppedWorld
                 ? '⚠ the WORLD held before it was DROPPED (a world\'s parts ARE its documents, '
@@ -2958,8 +2968,9 @@ export function main() {
                 : ', NO overlay (⚠ every LINK, every location and every authored rule lives '
                   + 'there — and for the maze the links ARE the graph, so the REPORT will '
                   + 'refuse the export until one arrives or you draw them here)')
-            + (res.warnings.length ? ` ⚠ ${res.warnings.length} warning(s): ${res.warnings[0]}`
-                : ''));
+            + (exitPocketNoteOf(res.warnings) ? ` · ${exitPocketNoteOf(res.warnings)}` : '')
+            + (otherWarnings.length ? ` ⚠ ${otherWarnings.length} warning(s): ${otherWarnings[0]}`
+                : ''), exitPocketNoteOf(res.warnings) !== '');
         return true;
     };
 
@@ -2994,11 +3005,13 @@ export function main() {
         }
         /** ⛓ EACH PART'S OWN DOOR, in the world's own declaration order. */
         const validated = [];
+        const pocketNotes = [];
         for (const part of built.parts) {
             const member = members.find((m) => m.kind === part.kind);
             if (member === undefined) { validated.push(member); continue; }
             if (part.kind === 'region-library') {
-                const res = parseRegionLibrary(JSON.stringify(member.doc));
+                const res = parseForOpen(JSON.stringify(member.doc));
+                pocketNotes.push(...(res.warnings ?? []));
                 if (!res.ok) {
                     setNote(`⛔ NOT LOADED — part "${part.id}" is a REGION LIBRARY and `
                         + `\`validateRegionLibrary\` refuses it: ${res.errors.join(' · ')}`, true);
@@ -3052,7 +3065,9 @@ export function main() {
             + (previous.heldLibrary
                 ? ' ⚠ the LIBRARY held before it was DROPPED: a world\'s parts ARE its documents'
                 : '')
-            + (bound.notes.length ? ` ⚠ ${bound.notes.join(' | ')}` : ''));
+            + (bound.notes.length ? ` ⚠ ${bound.notes.join(' | ')}` : '')
+            + (exitPocketNoteOf(pocketNotes) ? ` · ${exitPocketNoteOf(pocketNotes)}` : ''),
+        exitPocketNoteOf(pocketNotes) !== '');
         return true;
     };
 
@@ -3105,7 +3120,7 @@ export function main() {
      */
     const takeSetJson = (parsed, how) => {
         const sniff = sniffSetDocument(parsed);
-        if (sniff.kind === 'library') return holdLibrary(parseRegionLibrary(JSON.stringify(parsed)), how);
+        if (sniff.kind === 'library') return holdLibrary(parseForOpen(JSON.stringify(parsed)), how);
         if (sniff.kind === 'overlay') return holdOverlay(parsed, how);
         setNote(`⛔ NOT LOADED — ${sniff.why}`, true);
         return false;
@@ -3145,7 +3160,7 @@ export function main() {
         }
         let ok = true;
         if (byKind.has('region-library')) {
-            ok = holdLibrary(parseRegionLibrary(JSON.stringify(byKind.get('region-library'))), how);
+            ok = holdLibrary(parseForOpen(JSON.stringify(byKind.get('region-library'))), how);
         }
         if (ok && byKind.has('overlay')) ok = holdOverlay(byKind.get('overlay'), how);
         if (ok && skipped.length) {
@@ -3169,7 +3184,7 @@ export function main() {
             });
         }
         heldOverlay = overlay;
-        const ok = holdLibrary(parseRegionLibrary(JSON.stringify(set)), how);
+        const ok = holdLibrary(parseForOpen(JSON.stringify(set)), how);
         if (ok && overlay && heldOverlay !== overlay) return holdOverlay(overlay, how);
         return ok;
     };

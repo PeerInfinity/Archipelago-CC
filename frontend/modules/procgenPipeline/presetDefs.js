@@ -896,7 +896,7 @@ export const SHIPPED_PRESETS = Object.freeze([
             substrateMix: {},
             substrateMode: 'quotas',
             libraries: [
-                { source: 'served', file: 'demo-maze-pack.json', library_id: 'demo-maze-pack-3dd25239', count: 3 },
+                { source: 'served', file: 'demo-maze-pack.json', library_id: 'demo-maze-pack-a5a4a62d', count: 3 },
                 { source: 'served', file: 'demo-bounce-pack.json', library_id: 'demo-bounce-pack-0b3f5b39', count: 2 },
             ],
         },
