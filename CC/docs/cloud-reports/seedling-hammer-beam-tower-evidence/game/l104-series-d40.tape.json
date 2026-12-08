@@ -1,0 +1,168 @@
+{
+ "game": "seedling",
+ "name": "l104-series-d40",
+ "boot": {
+  "level": 103,
+  "x": 16,
+  "y": 64
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 41952357,
+  "split": true,
+  "cosmetic": 0
+ },
+ "seam": {
+  "items": {
+   "hasSword": false,
+   "hasGhostSword": false,
+   "hasShield": false,
+   "hasFire": false,
+   "hasWand": false,
+   "hasFireWand": false,
+   "canSwim": false,
+   "hasSpear": false,
+   "hasDarkShield": false,
+   "hasDarkSuit": false,
+   "hasDarkSword": false,
+   "hasFeather": false,
+   "hasTorch": false
+  },
+  "beam": false,
+  "rock_set": false,
+  "hits_max": 3,
+  "time": 4934,
+  "primary": 0,
+  "secondary": 0,
+  "cutscene": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "menu_state": 0
+ },
+ "tick_count": 651,
+ "inputs": [
+  {
+   "key": "right",
+   "from": 0,
+   "to": 94
+  },
+  {
+   "key": "left",
+   "from": 94,
+   "to": 95
+  },
+  {
+   "key": "right",
+   "from": 95,
+   "to": 96
+  },
+  {
+   "key": "left",
+   "from": 98,
+   "to": 99
+  },
+  {
+   "key": "down",
+   "from": 101,
+   "to": 137
+  },
+  {
+   "key": "down",
+   "from": 149,
+   "to": 167
+  },
+  {
+   "key": "up",
+   "from": 169,
+   "to": 171
+  },
+  {
+   "key": "left",
+   "from": 175,
+   "to": 202
+  },
+  {
+   "key": "right",
+   "from": 202,
+   "to": 203
+  },
+  {
+   "key": "down",
+   "from": 205,
+   "to": 288
+  },
+  {
+   "key": "down",
+   "from": 332,
+   "to": 343
+  },
+  {
+   "key": "up",
+   "from": 345,
+   "to": 347
+  },
+  {
+   "key": "right",
+   "from": 351,
+   "to": 429
+  },
+  {
+   "key": "left",
+   "from": 429,
+   "to": 430
+  },
+  {
+   "key": "right",
+   "from": 430,
+   "to": 433
+  },
+  {
+   "key": "left",
+   "from": 435,
+   "to": 437
+  },
+  {
+   "key": "up",
+   "from": 441,
+   "to": 472
+  },
+  {
+   "key": "down",
+   "from": 472,
+   "to": 478
+  },
+  {
+   "key": "up",
+   "from": 478,
+   "to": 535
+  },
+  {
+   "key": "down",
+   "from": 536,
+   "to": 538
+  },
+  {
+   "key": "right",
+   "from": 542,
+   "to": 631
+  }
+ ],
+ "tape_version": 8
+}
