@@ -829,6 +829,8 @@ describe('documentLibrary — source pins', () => {
             'modules/flashPanel/flashPanelEditPlayIt.test.js',
             // B5: the Flash panel's library-fill rows (over the memory backend)
             'modules/flashPanel/seedlingLibraryFill.test.js',
+            // F2: "Make an editable copy" files each copy as a NEW lineage (over the memory backend)
+            'modules/mazeRoom/mazeDerivedCopy.test.js',
             // B4: the maze lab's writer rows (over the memory backend; the writer is B3's, with the maze profile)
             'modules/mazeRoom/mazeLibraryMembers.test.js',
             // B6: the Presets panel's "Lab sets" section rows (over the memory backend; the section itself reads through B5's front)
@@ -852,6 +854,8 @@ describe('documentLibrary — source pins', () => {
             'modules/tests/testCases/documentLibraryTests.js',
             // B5: the in-app library-play rows (each on its own database)
             'modules/tests/testCases/labLibraryPlayTests.js',
+            // F2: the maze lab rows read the copies back from the page's database and delete it at the end
+            'modules/tests/testCases/labMazeLibraryTests.js',
         ]);
     });
 });

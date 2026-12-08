@@ -493,7 +493,7 @@ registerTest({
  * action S4's capture dropped — both causes the slice fixed in the round trip. The room is Seedling-derived: every exit
  * is INTERIOR (side null). S4's door answered ok and the lab never held it (a SILENT refusal); fix-13 refused it BY NAME.
  * F1 lab-maze-interior-exits (⚖ Robert R3; ⚖ design-13 STOP B): a region library declares interior exits, so the lab
- * LOADS it and opens it VIEW-ONLY until F2 — it says so, lists every exit (interior), refuses a painted wall by name with
+ * LOADS it and opens it VIEW-ONLY (F2: its sentence names its Seedling level and the copy) — it says so, lists every exit (interior), refuses a painted wall by name with
  * no op taken, and the close comes back unchanged; the panel's room, obstacles, actions and player are untouched and its
  * Verifier still refuses the count with the engine's sentence (parity). The frame runs on the row's OWN library database
  * (asserted absent, deleted at the end). The row's id is kept (a rename is an enrolment).
@@ -503,6 +503,7 @@ const REFUSED_PRESET = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json
 const REFUSED_ROOM = 'level_53__r2c2';
 
 async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
+  let pageDb = null;
   const dbName = dbNameOf(REFUSED_ROW_ID);
   const ctx = buildContext({ eventBus: tc.eventBus });
   const before = ctx.rulesSource();
@@ -559,7 +560,7 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
       /needs 2× 'Progressive Shield'/.test(panel._verifierResult?.error ?? ''));
 
     // ── the door: F1 lab-maze-interior-exits (⚖ Robert R3; ⚖ design-13 STOP B) — a region library declares interior
-    //    exits, so the hosted lab LOADS the Seedling room's document and opens it VIEW-ONLY until F2. (fix-13: the
+    //    exits, so the hosted lab LOADS the Seedling room's document and opens it VIEW-ONLY. (fix-13: the
     //    door refused it by name, `exit_sides … no boundary side`; S4: ok, then the lab silently never held it.) ──
     const results = [];
     const res = openLoadedRoomInLab(panel, { onDone: (r) => results.push(r) });
@@ -570,9 +571,10 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
     tc.reportCondition(`the lab opened ${REFUSED_ROOM} in its SET arm (room 0 of the door's one-room library)`, !!opened);
     if (!opened) return tc.getOverallResult();
     const status = () => doc()?.getElementById('status')?.textContent ?? '';
-    const VIEW_ONLY = /VIEW-ONLY until "Make an editable copy" lands \(F2\)/;
-    tc.reportCondition('the lab SAYS the room is open view-only, naming its interior exits and F2',
-      /^OPENED room 0 .*VIEW-ONLY — .*has \d+ interior exit\(s\)/s.test(status()) && VIEW_ONLY.test(status()));
+    // ⛓ F2 (⚖ Robert Q1, § 5.4 #4): the sentence names the Seedling level and the copy, no longer "until F2"
+    const VIEW_ONLY = /is derived from Seedling level 53: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. Nothing was changed\./;
+    tc.reportCondition('the lab SAYS the room is open view-only, naming its Seedling level and the copy',
+      /^OPENED room 0 \("level_53__r2c2"\) VIEW-ONLY — /.test(status()) && VIEW_ONLY.test(status()));
     // ⛓ the exit list names every exit INTERIOR — no side shown or inferred (⚖ design-13 b3)
     const options = [...(doc()?.getElementById('editSetExitList')?.options ?? [])].map((o) => o.textContent);
     tc.assertEqual('the exit list holds every exit of the room', committed.exits.length, options.length);
@@ -624,12 +626,16 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
   } catch (e) {
     tc.reportCondition(`the counted-room door row ran without throwing: ${e.message}`, false);
   } finally {
+    // ⛓ F2 (⚖ lab-16 (3)): the page's writer files outside the row's database after the door's navigate — read its
+    //   name before the frame goes back, delete it after
+    try { pageDb = win()?.__labLibrary?.dbName ?? null; } catch { /* the frame may be gone */ }
     try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
     await tc.pollForCondition(() => {
       try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
+    await deletePageDb(tc, pageDb, dbName);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
@@ -640,11 +646,199 @@ registerTest({
   name: 'Maze panel → Maze Lab door: a Seedling room with interior exits opens view-only, and an edit is refused by name',
   description: 'F1 lab-maze-interior-exits: seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a counted '
     + 'Progressive Shield gate, a fire rock\'s struck_from, every exit interior — side null). The door OPENS it in the hosted lab '
-    + 'VIEW-ONLY until F2 (fix-13 refused it by name; S4 failed silently): the lab says so, every exit is listed (interior), a '
+    + 'VIEW-ONLY (fix-13 refused it by name; S4 failed silently): the lab says so, every exit is listed (interior), a '
     + 'painted wall is refused by name with no op taken, and the close comes back unchanged; the panel\'s room, obstacles, '
     + 'actions and player are unchanged and its Verifier still refuses the count with the engine\'s sentence. The frame is '
     + 'put back, the world reloaded, the database deleted.',
   testFunction: testMazeLoadedRoomLabDoorCountedRoom,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * F2 lab-maze-derived-view-copy — APWorld editor → Edit ▸ → THE BANNER → "MAKE AN EDITABLE COPY" → A NEW LAB SET
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * ⚖ Robert Q1 ("Refuse, point to preset"), Q2 ("New Lab set, say where"), Q4 ("Proposed wording"), 2026-12-07; ⚖ js-35
+ * (a)–(f): the APWorld editor holds seedling_playthrough_maze AP_1; its Edit ▸ on `level_4` (traps, buttons, blocks,
+ * sinks, shared_world) opens the room in the HOSTED maze lab — reloaded on the row's OWN library database (asserted
+ * absent) — VIEW-ONLY, with the room's ORIGINAL sent beside the document. The lab draws the banner (exact text), the
+ * Seedling link (the map the document declares) and "Make an editable copy". Two presses file TWO new Lab sets (two
+ * lineages, each a won't-play draft named "level_4 (editable copy)") and say where, by exact text; the held document is
+ * not touched (the room stays open, no op), the unedited close comes back "No change", and the committed payload is
+ * byte-equal. The filed set holds the copy alone — no original, no instance identity. The frame is put back, the world
+ * reloaded, the database deleted. Registered right after the counted-room row (the lab door-set rows stay first;
+ * `solverRouteTilesTests` stays LAST).
+ */
+const COPY_ROW_ID = 'maze-lab-derived-room-editable-copy';
+/**
+ * ⛓ F2 (⚖ lab-16 (3)) — the row's residue: the PAGE's database (`__labLibrary.dbName`, or a press's), which after a door's
+ * navigate is the page's per-load one, not the row's (the navigate drops `?libraryDb=`). Deleted at the end and
+ * asserted gone; never the reader's database (only a test or per-load `-auto-` name is touched).
+ */
+async function deletePageDb(tc, pageDb, rowDb) {
+  if (!pageDb || pageDb === rowDb) return;
+  if (!/-auto-|-test-/.test(pageDb)) { tc.log(`the page database ${pageDb} is not a per-load or test one: left alone`, 'warn'); return; }
+  const idb = await import(/* @vite-ignore */ appUrl('./modules/procgenCore/documentLibraryIdb.js'));
+  try { await idb.deleteLibraryDatabase(pageDb); } catch (e) { tc.log(`deleting ${pageDb}: ${e.message}`, 'warn'); }
+  tc.assertEqual(`the page's own database ${pageDb} was deleted at the end`, false, await idb.libraryDatabaseExists(pageDb));
+}
+const COPY_PRESET = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
+const COPY_ROOM = 'level_4';
+const HUB_SELECTOR = '.apworld-editor-panel';
+
+async function testMazeLabDerivedRoomEditableCopy(tc) {
+  const dbName = dbNameOf(COPY_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const S = () => win()?.__mazeLab?.set ?? null;
+  const status = () => doc()?.getElementById('status')?.textContent ?? '';
+  let copyDb = null;
+  try {
+    clearCaches();
+    await startRowDb(tc, dbName);
+    lab.iframe.src = `${bootSrc}&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labDerivedBanner') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
+    // ── the APWorld editor holds the document ──
+    await ctx.loadRulesPath(COPY_PRESET);
+    await tc.stateManager.pingWorker?.('maze-lab-derived-room-editable-copy-load', 5000);
+    const committed = json(rawRules()?.preset_sidecars?.['1']?.[COPY_ROOM]?.playable_payload ?? null);
+    tc.reportCondition(`precondition: seedling_playthrough_maze AP_1 is loaded, with ${COPY_ROOM}'s payload`, committed !== 'null');
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'apworldEditorPanel' }, 'tests');
+    const hub = await tc.pollForValue(() => {
+      const p = document.querySelector(HUB_SELECTOR)?.__panel;
+      return p?.rulesDoc?.preset_sidecars?.['1']?.[COPY_ROOM] ? p : null;
+    }, 'the APWorld editor holds the document', WAIT, 100);
+    tc.reportCondition('the APWorld editor holds the document', !!hub);
+    if (!hub) return tc.getOverallResult();
+    const select = document.querySelector(`${HUB_SELECTOR} .apworld-player-select`);
+    if (select && select.value !== '1') { select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true })); }
+    hub._selectTab('regions');
+    const opsBefore = hub.session.ops().length;
+    const btn = await tc.pollForValue(() => document.querySelector(
+      `${HUB_SELECTOR} .apworld-region-block[data-region-name="${COPY_ROOM}"] .apworld-edit-room`), `${COPY_ROOM}'s Edit ▸`, WAIT, 100);
+    tc.reportCondition(`${COPY_ROOM}'s Edit ▸ is offered and enabled`, !!btn && !btn.disabled);
+    if (!btn) return tc.getOverallResult();
+    btn.click();
+
+    // ── the lab opens it VIEW-ONLY, with the original beside it ──
+    const opened = await tc.pollForCondition(() => S()?.openRoom === 0 && S()?.mounted === true
+      && S()?.derivedBanner?.kind === 'derived', 'the lab holds the room, open, with its banner', WAIT, 100);
+    tc.reportCondition(`the hosted lab opened ${COPY_ROOM} (room 0 of the hub's one-room library)`, !!opened);
+    if (!opened) return tc.getOverallResult();
+    tc.assertEqual('the host sent the room\'s ORIGINAL beside the document (its id only is read out)', COPY_ROOM,
+      S()?.heldOriginal?.region_id ?? null);
+    tc.assertEqual('the status line: the ruled view-only sentence (§ 5.4 #4)',
+      'OPENED room 0 ("level_4") VIEW-ONLY — room 0 ("level_4") is derived from Seedling level 4: the lab opens it VIEW-ONLY '
+        + '(edit the level in the Seedling editor, or press \'Make an editable copy\'). Nothing was changed.', status());
+    const d = doc();
+    tc.reportCondition('the banner is shown', d.getElementById('labDerivedBanner')?.hidden === false);
+    tc.assertEqual('the banner text (Q4, exact)', 'Seedling level 4 (room \'level_4\'): derived from the Seedling game, '
+      + 'VIEW-ONLY. Change it in the Seedling editor, or make an editable maze copy.', d.getElementById('labDerivedText')?.textContent);
+    const a = d.getElementById('labDerivedLink');
+    tc.assertEqual('the Seedling link\'s label (Q4)', 'open level 4 in the Seedling editor ↗', a?.textContent);
+    tc.reportCondition(`the link opens level 4 in the Seedling editor (${a?.href})`,
+      /\/modules\/seedlingDemo\/watch\.html\?source=edit&level=4$/.test(a?.href ?? '') && a?.hidden === false);
+    tc.reportCondition('"Make an editable copy" is offered', d.getElementById('labDerivedCopy')?.hidden === false);
+    tc.reportCondition('the room\'s features are drawn (the readout of the drawn cells)',
+      !!S()?.openRoomFeatures?.drawn && Object.keys(S().openRoomFeatures.cells ?? {}).length > 0);
+
+    // ── two presses: two NEW Lab sets, the lab says where, the held document untouched ──
+    const press = async (n) => {
+      const was = S()?.copy ?? null;
+      d.getElementById('labDerivedCopy').click();
+      return tc.pollForValue(() => (S()?.copy && S().copy !== was && json(S().copy) !== json(was) ? S().copy : null),
+        `press ${n} answered`, WAIT, 100);
+    };
+    const one = await press(1);
+    tc.reportCondition(`press 1 filed a copy, hosted, not opened here (${json(one)})`,
+      one?.ok === true && one.hosted === true && one.opened === false && one.draft === true && one.name === 'level_4 (editable copy)');
+    tc.assertEqual('the lab says where the copy went (Q2, exact)',
+      'Filed an editable copy in Lab sets as \'level_4 (editable copy)\': open it from Recent sets.', status());
+    tc.reportCondition('…and the held room is untouched: still open, no op, still the derived banner',
+      S()?.openRoom === 0 && S()?.openRoomOps === 0 && S()?.derivedBanner?.kind === 'derived');
+    const two = await press(2);
+    tc.reportCondition('press 2 filed a SECOND copy, in its own lineage', two?.ok === true && !!two.lineageId
+      && two.lineageId !== one?.lineageId);
+
+    // ── the unedited close is "No change"; nothing in the document or the preset moved ──
+    d.getElementById('editRoomClose').click();
+    const answered = await tc.pollForCondition(() => /^(No change|Save refused)/.test(String(hub._opMessage ?? '')),
+      'the hub answered the close', WAIT, 100);
+    tc.reportCondition(`the unedited close is NO CHANGE (${String(hub._opMessage ?? '').slice(0, 100)})`,
+      answered && String(hub._opMessage).startsWith('No change'));
+    tc.assertEqual('…the hub took no op', String(opsBefore), String(hub.session.ops().length));
+    tc.assertEqual('the committed payload in the loaded rules is byte-equal', committed,
+      json(rawRules()?.preset_sidecars?.['1']?.[COPY_ROOM]?.playable_payload ?? null));
+
+    // ── the row's database: the two copies, each its own lineage, each the copy alone ──
+    // ⛓ the copies went to the PAGE's own database — the one its writer and Recent sets use (`libraryDbName`, fixed at
+    //   its first use). ⚠ The door's navigate drops `?libraryDb=` (it keeps only iframeId/hostOrigin), so after an
+    //   Edit ▸ that is the page's per-load database, not the row's: read where the page says it filed, and check that
+    //   the page's writer (it filed the close) uses the same one.
+    copyDb = one?.dbName ?? null;
+    tc.reportCondition(`both presses filed in ONE database, the page writer's (${copyDb})`, !!copyDb && two?.dbName === copyDb
+      && (await tc.pollForValue(() => win()?.__labLibrary?.dbName ?? null, 'the page writer filed the close', WAIT, 100)) === copyDb);
+    const filed = await withLibrary(copyDb ?? dbName, async (lib) => {
+      const out = [];
+      for (const c of [one, two]) {
+        const got = await lib.getEntry(c.entryId);
+        const e = got?.entry ?? null;
+        const bodies = [];
+        for (const m of e?.members ?? []) {
+          const r = await lib.get({ idKey: m.id_key ?? m.idKey ?? null, docId: m.doc_id, contentHash: m.content_hash });
+          bodies.push(json(r?.doc ?? null));
+        }
+        out.push({ lineage: e?.lineage_id ?? null, draft: e?.draft ?? null, label: e?.label ?? null, bodies });
+      }
+      return out;
+    });
+    tc.log(`filed: ${json(filed.map((f) => ({ lineage: f.lineage, draft: f.draft, label: f.label, members: f.bodies.length })))}`);
+    tc.reportCondition('both copies are in that database, in the lineages the presses named, as drafts',
+      filed[0]?.lineage === one?.lineageId && filed[1]?.lineage === two?.lineageId && filed.every((f) => f.draft === true));
+    tc.reportCondition('the filed sets hold the copy, never the original (no "original", no instance identity)',
+      filed.every((f) => f.bodies.length > 0 && f.bodies.some((b) => b.includes('level_4 (editable copy)'))
+        && f.bodies.every((b) => !b.includes('"original"') && !b.includes('"targetRegion":"') && !b.includes('"playable_payload"'))));
+  } catch (e) {
+    tc.reportCondition(`the editable-copy row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    // ⛓ the page's database the copies went to is the row's to delete too (it is never the reader's)
+    await deletePageDb(tc, copyDb, dbName);
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: COPY_ROW_ID,
+  name: 'APWorld editor → Maze Lab: a Seedling-derived room shows its banner, and "Make an editable copy" files a new Lab set',
+  description: 'F2 lab-maze-derived-view-copy: seedling_playthrough_maze AP_1 in the APWorld editor; Edit ▸ on level_4 opens it '
+    + 'VIEW-ONLY in the hosted lab with its original beside the document. The banner, the Seedling link and the press are '
+    + 'shown; two presses file two new Lab sets (own lineages, won\'t-play drafts) and say where; the held document is '
+    + 'untouched, the unedited close is No change and the committed payload is byte-equal; the filed sets hold the copy '
+    + 'alone. The frame is put back, the world reloaded, the database deleted.',
+  testFunction: testMazeLabDerivedRoomEditableCopy,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

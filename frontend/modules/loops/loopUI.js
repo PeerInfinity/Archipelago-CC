@@ -21,7 +21,7 @@ import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { DisplaySettingsManager } from './displaySettingsManager.js';
 import { customActionBaseCost, customActionDefaultCost, customActionLabel, customActionXpDiscounts } from '../shared/procgen/loopCustomActions.js';
-import { poolOfWorld, poolWord, poolAmount } from '../resourceChannels/poolName.js';
+import { poolOfWorld, poolWord, queueProgressText } from '../resourceChannels/poolName.js';
 import { ExpansionStateManager } from './expansionStateManager.js';
 import { LoopRenderer } from './loopRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
@@ -2303,9 +2303,7 @@ export class LoopUI {
           }%"></div>
           <span class="action-progress-value">Action ${
             actionIndex + 1 // Now always display the actual queue position
-          } of ${actionQueue.length}, Progress: ${Math.floor(
-      manaCostSoFar
-    )} of ${poolAmount(parseFloat(actionCost.toFixed(1)))}</span>
+          } of ${actionQueue.length}, ${queueProgressText(manaCostSoFar, actionCost)}</span>
         </div>
         <button class="remove-action-btn">✖</button>
       </div>

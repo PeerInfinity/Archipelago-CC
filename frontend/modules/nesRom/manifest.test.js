@@ -1,0 +1,94 @@
+/** The manifest's id tables (spec §3): dense by name, tombstones, data_version, rom_id, start and goal. */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { canonicalJson, crc32, sha1 } from './hash.js';
+import { assignIds, buildManifest, dataVersionOf, ID_TABLES, manifestJson, romIdOf } from './manifest.js';
+import { readMazeRules } from './worldInput.js';
+import { packWorld, unpackWorld } from './packWorld.js';
+
+const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
+const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
+const build = (p, opts) => buildManifest(readMazeRules(load(p)), opts);
+
+describe('nesRom manifest', () => {
+    it('AP_3: every table dense from 1, ids in name order, the counts the world has', () => {
+        const { manifest: m } = build('procgen_maze/AP_3');
+        for (const t of ID_TABLES) {
+            expect(m[t].map((e) => e.id), t).toEqual(m[t].map((_, i) => i + 1));
+            if (t !== 'gates') expect(m[t].map((e) => e.name), t).toEqual(m[t].map((e) => e.name).slice().sort());
+        }
+        expect(ID_TABLES.map((t) => m[t].length)).toEqual([10, 17, 22, 23, 7, 6]);
+        expect(m.regions.find((r) => r.id === m.entrances[m.start_entrance - 1].region).name).toBe('region_2_2');
+        expect(m.entrances[m.start_entrance - 1].name).toBe('region_2_2@4,3');
+        expect(m.goal).toEqual({ kind: 'item', item: m.items.find((i) => i.name === 'victory').id });
+        expect(m.items.find((i) => i.name === 'key_red').max_count).toBe(4);
+        expect(m.locations.every((l) => Number.isInteger(l.ap_id) && l.region > 0)).toBe(true);
+    });
+
+    it('data_version is CRC-32 of the canonical JSON of the six id tables; rom_id is SHA-1 of the game name', () => {
+        const { manifest: m } = build('procgen_maze/AP_3');
+        const tables = Object.fromEntries(ID_TABLES.map((t) => [t, m[t]]));
+        expect(Number(m.data_version)).toBe(crc32(canonicalJson(tables)));
+        expect(Number(m.data_version)).toBe(dataVersionOf(m));
+        const h = sha1('Procgen Maze');
+        expect(Number(m.rom_id)).toBe(((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0);
+        expect(romIdOf('Procgen Maze')).toBe(Number(m.rom_id));
+        expect(manifestJson(m)).toBe(manifestJson(build('procgen_maze/AP_3').manifest));
+        expect(m.data_version).not.toBe(build('procgen_maze/AP_2').manifest.data_version);
+    });
+
+    it('topdown AP_1: the goal is the item its completion_condition checks; gates dedupe the 12 logic_gate instances', () => {
+        const rules = load('procgen_topdown/AP_1');
+        const completion = rules.game_info['1'].completion_condition;
+        expect(completion.type).toBe('item_check');
+        const { manifest: m, gatesByRoom } = buildManifest(readMazeRules(rules));
+        expect(m.goal).toEqual({ kind: 'item', item: m.items.find((i) => i.name === completion.item).id });
+        const instances = [...gatesByRoom.values()].reduce((n, l) => n + l.length, 0);
+        expect(instances).toBe(12);
+        expect(m.gates.length).toBeLessThan(instances);
+        expect(new Set(m.gates.map((g) => canonicalJson(g.rule))).size).toBe(m.gates.length);
+    });
+
+    it('a constant goal has no goal item: topdown AP_1 with its completion_condition made constant packs goal_item 0', () => {
+        // Synthetic on purpose: no committed preset is pinned to a constant goal (a real one may gain an item goal later).
+        const rules = structuredClone(load('procgen_topdown/AP_1'));
+        rules.game_info['1'].completion_condition = { type: 'constant', value: true };
+        const { manifest: m } = buildManifest(readMazeRules(rules));
+        expect(m.goal).toEqual({ kind: 'constant' });
+        // Victory is still an item and still placed (at 'Chalice Home'): the builder reads the goal ONLY from
+        // completion_condition and never infers one from a placed item.
+        const victory = m.items.find((i) => i.name === 'Victory');
+        expect(victory?.id).toBeGreaterThan(0);
+        expect(Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []).some((l) => l.item?.name === 'Victory')).toBe(true);
+        const packed = packWorld(rules);
+        expect(unpackWorld(packed.bytes).goalItem).toBe(0);
+        expect(unpackWorld(packWorld(load('procgen_topdown/AP_1')).bytes).goalItem).toBe(victory.id);
+    });
+
+    it('assignIds keeps every previous id, tombstones what left, appends what is new', () => {
+        const prev = assignIds(['b', 'd', 'a']);
+        expect(prev).toEqual([{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'd' }]);
+        expect(assignIds(['d', 'c', 'a', 'e'], prev)).toEqual([
+            { id: 1, name: 'a' }, { id: 2, name: 'b', retired: true }, { id: 3, name: 'd' }, { id: 4, name: 'c' }, { id: 5, name: 'e' }]);
+    });
+
+    it('a manifest built against its predecessor keeps every id (AP_2 → AP_3: append-only where names persist)', () => {
+        const { manifest: a } = build('procgen_maze/AP_2');
+        const { manifest: b } = build('procgen_maze/AP_3', { previous: a });
+        for (const t of ID_TABLES) {
+            for (const e of a[t]) {
+                const kept = b[t].find((x) => x.id === e.id);
+                expect(kept?.name ?? canonicalJson(kept?.rule), `${t} ${e.id}`).toBe(e.name ?? canonicalJson(e.rule));
+            }
+        }
+        expect(b.items.length).toBe(7);
+    });
+
+    it('refuses a location whose cell holds another item than AP places there', () => {
+        const rules = load('procgen_maze/AP_1');
+        const loc = Object.values(rules.regions['1']).flatMap((r) => r.locations)[0];
+        loc.item.name = 'victory' === loc.item.name ? 'key_red' : 'victory';
+        expect(() => buildManifest(readMazeRules(rules))).toThrow(/holds .* in AP but .* on its cell/);
+    });
+});

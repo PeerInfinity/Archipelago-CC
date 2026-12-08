@@ -118,6 +118,8 @@ Substrates take part in two ways:
 
 A world has one goal item, `Victory` (`procgenCore/goalItem.js`, ⚖ the user 2026-10-11): the scenario's victory item is the switch, and a quota'd substrate that declares a `victoryItem` gives the world a goal too. The shuffled spiral and sphere growth place `Victory` and complete on it; a world with no goal keeps a constant-true completion. The spiral pins it to its last region that can hold an item ([the item layer](./stepped-pipeline.md#the-item-layer)), sphere growth to its final sphere.
 
+A top-down world carries its source's goal instead (⚖ Robert 2026-12-08): when the source completes on an `item_check` and the compiled world holds that item, the world completes on it (`sourceGoalItemOf` in `procgenPipelineEngine.js`). Adventure and APCalc layouts complete on their `Victory`, ALttP layouts on `Triforce` at Ganon; no `Victory` is added. A goal item the layout did not place, or a source goal that is not an `item_check`, keeps constant-true.
+
 **Top-down details.** The source's declared start is treated as a hub when it has exits and no locations (`isVirtualStart`): it is stripped, and the layout is rooted at its exits' targets. A start with locations is placed like any other region. More than one declared start is refused (`TOPDOWN_START_REFUSALS`). Substrate library items the source neither defines nor starts with are granted as starting items (`grantedLibraryItems` in `topDownSteps.js`). The compile defines any item a rule names but no location holds, copying its definition from the source without adding it to the pool; names the source does not define either are listed in `ruleItemWarnings`.
 
 ## The stepped pipeline

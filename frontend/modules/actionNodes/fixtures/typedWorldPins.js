@@ -13,7 +13,10 @@
  *   - `needs.read` = holding that paper (`requires.stats {<paper>: 1}`); `needs.solved` = `requires.solved`;
  *   - a window `{from, to}` (the case's "from <= u < to") = `{from, until: to - 1}` (AN's "starts at most at until");
  *   - `loop.mana` = the export's `day`; `clock.start` = the hour of `clock[0]`, READ BY HAND (the export gives a time id
- *     and its prose, no hour: AN-REC-1), pinned by the caller as the pair it was read from (`firstTimeRead`).
+ *     and its prose, no hour: AN-REC-1), pinned by the caller as the pair it was read from (`firstTimeRead`);
+ *     `clock.minutesPerUnit` = the export's `unit` in minutes (`UNIT_MINUTES`: a unit word not there is red by name);
+ *   - AN-REGIONS-2: the export's `travel` = the graph's `regions` and `travel`, each visit's `region` its node's
+ *     (`mysteryCaseLogic.js` `checkCaseTravel` against `caseTravelOf`); a graph without travel has none.
  *
  * The only per-world inputs are that hand reading and the first loop's acts (`firstLoop`, visit ids the world names).
  */
@@ -28,7 +31,8 @@ import { ActionNodesRuntime } from '../actionNodesRuntime.js';
 import { createHistoryStore } from '../historyStore.js';
 import { committedActionPresets } from '../../../../scripts/procgen/action-nodes-compile.mjs';
 import { GAME_SUBMODULE_PATH } from '../../mysteryArchipelago/mysteryPage.js';
-import { visitLinksOf } from '../mysteryCaseLogic.js';
+import { caseTravelOf, checkCaseTravel, visitLinksOf } from '../mysteryCaseLogic.js';
+import { travelUnits } from './travelUnits.js';
 import { ResourceLedger } from '../../resourceChannels/resourceLedger.js';
 import { GameState } from '../../gameState/state.js';
 import { WAIT_ACTION, ACT_ACTION } from '../../shared/procgen/loopCustomActions.js';
@@ -37,6 +41,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '../../../..');
 const read = (rel) => JSON.parse(readFileSync(join(REPO, rel), 'utf8'));
 const P = '1';
+/** The game's `delivery.unit` words a typed world has been hosted with, in minutes (the clock's `minutesPerUnit`). */
+const UNIT_MINUTES = Object.freeze({ hour: 60, 'half hour': 30 });
+
 
 /**
  * @param {object} o
@@ -63,10 +70,10 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
             expect(GRAPH.mystery.version).toBe(EXPORT.version);
             expect(GRAPH.mystery.case).toBe(EXPORT.case);
         });
-        it('is typed: mystery.present, a clock, the day in hours', () => {
+        it('is typed: mystery.present, a clock in the case\'s unit, the day in those units', () => {
             expect(GRAPH.mystery.present).toBe(true);
-            expect(EXPORT.unit).toBe('hour');
-            expect(GRAPH.clock.minutesPerUnit).toBe(60);
+            expect(Object.keys(UNIT_MINUTES), `the export's unit '${EXPORT.unit}'`).toContain(EXPORT.unit);
+            expect(GRAPH.clock.minutesPerUnit).toBe(UNIT_MINUTES[EXPORT.unit]);
             expect(GRAPH.loop.mana).toBe(EXPORT.day);
             expect(EXPORT.clock).toHaveLength(EXPORT.day + 1);
         });
@@ -79,9 +86,15 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
             expect(visitNodes().map(([id]) => id).sort()).toEqual(EXPORT.visits.map((v) => v.id).sort());
             expect(GRAPH.nodes[GRAPH.start].kind).toBe('start');
         });
+        // Visits that share a label are one line of the game's box (case-format.md); AN's node names are its location
+        // names, one each, so such a visit's node is its label numbered " (n)" in the case's file order (Robert's ruling
+        // "Separate, numbered", 2026-12-07); a label used once is the name as it stands.
+        const sameLabel = (v) => EXPORT.visits.filter((o) => o.label === v.label);
+        const sharedLabel = (v) => sameLabel(v).length > 1;
+        const nameOf = (v) => (sharedLabel(v) ? `${v.label} (${sameLabel(v).indexOf(v) + 1})` : v.label);
         it.each(EXPORT.visits.map((v) => [v.id, v]))('%s: label, cost, after, needs and window as the case has them', (id, v) => {
             const n = GRAPH.nodes[id];
-            expect(n.name).toBe(v.label);
+            expect(n.name).toBe(nameOf(v));
             expect(n.kind).toBe('check');
             expect(n.time).toBe(v.cost);
             expect(n.limit).toBe(1);
@@ -99,6 +112,17 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
                 if (v.window.to !== undefined) want.until = v.window.to - 1;
                 expect(n.window).toEqual(want);
             }
+        });
+        it('its regions and travel are the export\'s (none where the export has none)', () => {
+            const travel = caseTravelOf(EXPORT);
+            expect(() => checkCaseTravel(GRAPH, travel)).not.toThrow();
+            if (travel) expect(Object.keys(GRAPH.regions).sort()).toEqual(Object.keys(travel.regions).sort());
+            else expect(GRAPH.regions ?? GRAPH.travel).toBeUndefined();
+        });
+        it('the node names are distinct, and only visits that share a label are numbered', () => {
+            const names = Object.values(GRAPH.nodes).map((n) => n.name);
+            expect(new Set(names).size).toBe(names.length);
+            for (const v of EXPORT.visits) if (!sharedLabel(v)) expect(GRAPH.nodes[v.id].name).toBe(v.label);
         });
         it('the case has windows to hold (the pin is not vacuous)', () => {
             expect(EXPORT.visits.filter((v) => v.window).length).toBeGreaterThan(0);
@@ -154,14 +178,23 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
         // Every paper held and every question solved, so the order below is the only thing that decides an act.
         const allHeld = Object.fromEntries(Object.keys(rules.items[P]).map((name) => [name, 1]));
 
-        /** The record the world says a list of loops makes: each act at the time spent before it that loop. */
+        const travel = rules.action_nodes[P].travel;
+        /**
+         * The record the world says a list of loops makes: each act at the time spent before it that loop — the waits,
+         * the acts before it, and (AN-REGIONS-2) the way to its region from the last act's (the loop starts at
+         * `travel.start`), which an act pays before it begins.
+         */
         const expectedOf = (loops) => loops.map((steps, i) => {
             let spent = 0;
+            let at = travel?.start;
             const actions = [];
             for (const st of steps) {
                 if (st.wait !== undefined) { spent += st.wait; continue; }
+                const pl = payloads.get(st.act);
+                spent += travelUnits(travel, at, pl.region);
+                if (pl.region !== undefined) at = pl.region;
                 actions.push({ visit: st.act, at: spent });
-                spent += payloads.get(st.act).time;
+                spent += pl.time;
             }
             return { loop: i + 1, actions };
         });
@@ -175,8 +208,11 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
             });
             expect(rt.loadWorld(rules, P)).toBe(true);
             rt.onSnapshot({ inventory: allHeld, checkedLocations: [] });
-            // A window that opens after the first hour: wait for it (world data, not a literal hour).
-            const late = [...payloads.values()].find((pl) => (pl.window?.from ?? 0) > 0);
+            // A window that opens after the first hour, on a visit open from the start (its `after` is the start
+            // alone): wait for it (world data, not a literal hour).
+            const start = rules.action_nodes[P].start;
+            const late = [...payloads.values()].find((pl) => (pl.window?.from ?? 0) > 0
+                && JSON.stringify(pl.after ?? [[start]]) === JSON.stringify([[start]]));
             expect(late, 'a visit whose window opens after the first hour').toBeTruthy();
             const loops = [
                 firstLoop.map((act) => ({ act })),
@@ -195,7 +231,21 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
             const record = rt.mysteryRecord();
             expect(record).toEqual(expectedOf(loops));
             expect(record.map((r) => r.loop)).toEqual([1, 2]);
-            expect(record[1].actions[0].at).toBe(late.window.from);
+            expect(record[1].actions[0].at).toBe(late.window.from + travelUnits(travel, travel?.start, late.region));
+            // AN-REGIONS-2: in a world with travel, some act of these loops paid a way first (the pin is not vacuous).
+            if (travel) {
+                const paid = loops.some((steps) => {
+                    let at = travel.start;
+                    return steps.some((st) => {
+                        if (st.act === undefined) return false;
+                        const r = payloads.get(st.act).region;
+                        const moved = travelUnits(travel, at, r) > 0;
+                        at = r ?? at;
+                        return moved;
+                    });
+                });
+                expect(paid, 'some act paid a way to another region first').toBe(true);
+            }
         });
     });
 }

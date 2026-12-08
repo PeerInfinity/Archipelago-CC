@@ -459,14 +459,19 @@ export class LayoutControlsManager {
     return { supported, exits: settings.exits };
   }
 
-  /** ⛓ region-graph-defaults-autolayout: the automatic choice for the loaded world now → `{ choice, hasGrid, useGrid, supported, picked }`. */
+  /**
+   * ⛓ region-graph-defaults-autolayout: the automatic choice for the loaded world now → `{ choice, hasGrid, useGrid,
+   * supported, alwaysBoxed, picked }`. ⛓ an-boxes-followups (B): `alwaysBoxed` = the always-boxed boxes in the drawn
+   * graph (`isAlwaysBoxedNode`), which pick the Direction-aware layout too (`automaticLayoutChoice`).
+   */
   automaticChoice() {
     const hasGrid = !!(this.ui.gridLayout && this.ui.gridLayout.size > 0);
     const useGrid = this.ui.useGridPositions ?? normaliseUseGridPositions(undefined);
     const picked = layoutPicked();
     // The support check is only needed when the grid does not win.
     const { supported } = hasGrid && useGrid ? { supported: null } : this.directionSupport();
-    return { choice: automaticLayoutChoice({ hasGrid, useGrid, supported: !!supported, picked: !!picked }), hasGrid, useGrid, supported, picked: picked?.how ?? null };
+    const alwaysBoxed = this.ui.cy ? this.ui.cy.nodes().filter((n) => isAlwaysBoxedNode(n)).length : 0;
+    return { choice: automaticLayoutChoice({ hasGrid, useGrid, supported: !!supported, picked: !!picked, alwaysBoxed }), hasGrid, useGrid, supported, alwaysBoxed, picked: picked?.how ?? null };
   }
 
   /** ⛓ region-graph-dungeon-groups: read the grouping settings into `ui.groupingSettings` (schema defaults only). */
@@ -718,13 +723,17 @@ export class LayoutControlsManager {
     const select = this.ui.controlPanel?.querySelector?.('#layoutPreset');
     if (select) select.value = DIRECTION_LAYOUT_PRESET;
     const status = this.ui.controlPanel?.querySelector?.('#directionLayoutStatus');
+    // ⛓ an-boxes-followups (B): a world with no exit direction runs it automatically for its ActionNodes boxes; say so.
+    const withDirection = report.counts?.withDirection ?? 0;
+    const forBoxes = withDirection === 0 && !!report.stats?.anBlocks;
     if (status) {
       const err = report.meanAngleError == null ? 'no exit directions in this world' : `mean direction error ${report.meanAngleError.toFixed(0)}°`;
       const mix = report.grouping.grouping === 'none' ? '' : `, ${report.mixing.mixed}/${report.mixing.eligible} nodes mixed`;
-      const how = auto ? `Ran automatically (this world has ${report.counts?.withDirection ?? 0} exit directions): ` : '';
+      const why = forBoxes ? `this world has ${report.stats.anBlocks.blocks} ActionNodes boxes` : `this world has ${withDirection} exit directions`;
+      const how = auto ? `Ran automatically (${why}): ` : '';
       status.textContent = `${how}${report.nodes} nodes in ${Math.round(report.totalMs)} ms, ${report.overlaps} overlaps, ${err}${mix}`;
     }
-    this.ui.updateStatus?.(auto ? 'Running layout (Direction-aware, automatically: this world has exit directions)...'
+    this.ui.updateStatus?.(auto ? `Running layout (Direction-aware, automatically: this world has ${forBoxes ? 'ActionNodes boxes' : 'exit directions'})...`
       : 'Running Direction-aware layout...');
     // The player marker is a LOCKED node (no layout moves it): re-seat it on its region once the nodes have landed.
     startLayout(this.ui, options, {
