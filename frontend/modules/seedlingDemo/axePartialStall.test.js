@@ -30,11 +30,14 @@ describe('AXE_PARTIAL_STALL — the switch', () => {
         expect(AXE_PARTIAL_STALL.enabled).toBe(was);
     });
 
-    it('the counts reset and keep the last 32 rows', () => {
+    // the instrument's row cap is the module's own (`noteAxePartialStall` keeps the last ROW_CAP); 40 notes overflow it
+    const ROW_CAP = 32;
+    it(`the counts reset and keep the last ${ROW_CAP} rows`, () => {
         resetAxePartialStallCounts();
-        for (let i = 0; i < 40; i += 1) noteAxePartialStall({ i });
-        expect(AXE_PARTIAL_STALL_COUNTS.rows).toHaveLength(32);
-        expect(AXE_PARTIAL_STALL_COUNTS.rows[0]).toEqual({ i: 8 });
+        const notes = 40;
+        for (let i = 0; i < notes; i += 1) noteAxePartialStall({ i });
+        expect(AXE_PARTIAL_STALL_COUNTS.rows.length).toBe(ROW_CAP);
+        expect(AXE_PARTIAL_STALL_COUNTS.rows[0]).toEqual({ i: notes - ROW_CAP });
         resetAxePartialStallCounts();
         expect(AXE_PARTIAL_STALL_COUNTS).toEqual({ asked: 0, kept: 0, driven: 0, rows: [] });
     });
