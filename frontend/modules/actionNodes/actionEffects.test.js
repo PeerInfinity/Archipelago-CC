@@ -150,16 +150,25 @@ describe('(a) the mapping: needs.caused → after (mysteryCaseLogic.js visitLink
         }
     });
 
-    it('every committed world: its case export has no effects and no travel; the CLI holds it to nothing', () => {
+    it('every committed world: the CLI holds it to its case\'s links exactly when the export has effects', () => {
+        // AN-REGIONS-2: The Last Tide is the first hosted case with effects (and travel); every other has neither.
+        let withEffects = 0;
         for (const r of committedActionPresets()) {
             const graph = read(r.graph);
-            expect(caseLinksForGraph(graph), r.graph).toBeNull();
-            if (!graph.mystery?.case) continue;
+            if (!graph.mystery?.case) { expect(caseLinksForGraph(graph), r.graph).toBeNull(); continue; }
             const exp = read(join(GAME_SUBMODULE_PATH, graph.mystery.case, 'visits.json'));
-            expect(hasEffects(exp), r.graph).toBe(false);
-            expect(exp.travel, r.graph).toBeUndefined();
             expect(() => visitLinksOf(exp, graph.start)).not.toThrow();
+            if (!hasEffects(exp)) {
+                expect(caseLinksForGraph(graph), r.graph).toBeNull();
+                expect(exp.travel, r.graph).toBeUndefined();
+                continue;
+            }
+            withEffects += 1;
+            const links = caseLinksForGraph(graph);
+            expect(links?.links, r.graph).toEqual(visitLinksOf(exp, graph.start));
+            expect(() => checkCaseLinks(graph, links.links, links.visits), r.graph).not.toThrow();
         }
+        expect(withEffects).toBeLessThan(committedActionPresets().length);
     });
 
     const COUNT = join(REPO, GAME_SUBMODULE_PATH, 'cases/miniatures/count-at-ten/visits.json');

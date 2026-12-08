@@ -2,15 +2,19 @@
  * AN-UNITS-1 (⚖ Robert 2026-12-07, "Real time: h and min"): a clocked world prints an amount of its pool as clock
  * time — "+30 min to get to the quay", "+1 h", "You would wait 1 h 30 min" — through ONE printer, `formatPoolTime`.
  *
- * Three pins:
+ * Four pins:
  *   (1) every committed ActionNodes world prints, byte for byte, what it printed before the printer existed. The
  *       texts are gathered by `fixtures/unitStrings.js` (cards, refusals, wait labels, click plans, the live bot, the
  *       runtime's amounts and clock line, the Resources panel's "+N" and the queue row's "of N" through the registry's
  *       pool hook); `fixtures/units-before.strings.json` is that same collector run on the slice's base (03813d65f1).
- *       Noon Bell and Closing Film (60 minutes a unit) are the hosted cases; example-village and omsi-first-town
- *       (no clock, no pool) are the mana worlds.
+ *       Noon Bell and Closing Film (60 minutes a unit) are the hosted cases; The Last Tide (30 minutes a unit)
+ *       was enrolled by AN-REGIONS-2, recorded with this printer as it was first hosted; example-village and
+ *       omsi-first-town (no clock, no pool) are the mana worlds.
  *   (2) a world counted in half hours (`fixtures/regions-toy`, minutesPerUnit 30) prints "30 min", "1 h", "1 h 30 min".
  *   (3) the printer itself: no unit → the bare number; a unit with no clock → "<n> <unit>"; zero, a fraction, a negative.
+ *   (4) AN-PROGRESS-1: the queue row's "Progress: <done> of <total>" (`queueProgressText`, the printer loopUI calls)
+ *       prints both numbers as time in a world whose pool names a unit, and the bare count in a mana world. (1)'s
+ *       recording holds only the "of N" half, so it did not move.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -18,7 +22,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { collectUnitStrings } from './fixtures/unitStrings.js';
+import { collectUnitStrings, loadedWorldPool } from './fixtures/unitStrings.js';
+import { queueProgressText } from '../resourceChannels/poolName.js';
 import { committedActionPresets } from '../../../scripts/procgen/action-nodes-compile.mjs';
 import { formatPoolTime, formatMana, unitAmountOf, poolAmountOf, loopStartState } from './actionModel.js';
 import { routeOfPlan } from './actionLoopBot.js';
@@ -47,7 +52,13 @@ describe('(1) every committed world prints exactly what it printed before', () =
             expect(texts.some((t) => /^of \d+ h$/.test(t)), `${graph}: the queue row's of N`).toBe(true);
         }
         expect(all.some((t) => /^\+\d+ mana$/.test(t))).toBe(true);
-        expect(all.some((t) => / min\b/.test(t))).toBe(false);
+        // Minutes appear only where a unit is not a whole hour (The Last Tide's half hours, enrolled by AN-REGIONS-2):
+        // a world counted in hours, or with no clock, never prints "min"; a sub-hour world does.
+        const minutesPerUnit = (graph) => JSON.parse(readFileSync(join(REPO, graph), 'utf8')).clock?.minutesPerUnit;
+        const subHour = (graph) => minutesPerUnit(graph) !== undefined && minutesPerUnit(graph) % 60 !== 0;
+        for (const [graph, texts] of Object.entries(BEFORE)) {
+            expect(Object.values(texts).some((t) => / min\b/.test(t)), graph).toBe(subHour(graph));
+        }
     });
 
     it.each(presets.map((r) => [r.graph.split('/').pop(), r]))('%s: every amount text byte-identical', (_name, r) => {
@@ -115,5 +126,36 @@ describe('(3) the printer', () => {
             expect(poolAmountOf(m, 2)).toBe('2 mana');
         }
         expect(poolAmountOf({ clock: { start: '12:00', minutesPerUnit: 30 }, pool: { name: 'Time', unit: 'h' } }, 3)).toBe('1 h 30 min');
+    });
+});
+
+describe('(4) AN-PROGRESS-1: the queue row\'s "Progress:" reads both numbers as time (⚖ Robert 2026-12-07, "Both as time")', () => {
+    // The row's own printer (loopUI calls it with the action's raw amounts done and cost), on each world's real pool hook.
+    const progressOf = (rulesFile, pairs) => {
+        const pool = loadedWorldPool(rulesFile);
+        return pairs.map(([soFar, cost]) => queueProgressText(soFar, cost, pool));
+    };
+    const presetOf = (graph) => join(REPO, committedActionPresets().find((r) => r.graph.endsWith(`/${graph}`)).out);
+
+    it('a world counted in half hours: "Progress: 30 min of 1 h" (the done amount floors to a whole unit first)', () => {
+        expect(progressOf(join(HERE, 'fixtures/regions-toy.rules.json'), [[1, 2], [1.9, 2], [0, 3], [3, 3]]))
+            .toEqual(['Progress: 30 min of 1 h', 'Progress: 30 min of 1 h', 'Progress: 0 h of 1 h 30 min', 'Progress: 1 h 30 min of 1 h 30 min']);
+    });
+
+    it('an hour case: "Progress: 1 h of 2 h" (was "Progress: 1 of 2 h")', () => {
+        expect(progressOf(presetOf('noon-bell.json'), [[1, 2], [1.5, 2], [2, 3]]))
+            .toEqual(['Progress: 1 h of 2 h', 'Progress: 1 h of 2 h', 'Progress: 2 h of 3 h']);
+    });
+
+    it('a mana world is unchanged: the bare count, byte for byte the old expression', () => {
+        const pairs = [[1, 2], [1.5, 2], [0, 7], [2.99, 3.25]];
+        const old = (soFar, cost, pool) => `Progress: ${Math.floor(soFar)} of ${poolAmountOld(parseFloat(cost.toFixed(1)), pool)}`;
+        const poolAmountOld = (n, pool) => `${n} ${pool.name.toLowerCase()}`;
+        for (const graph of ['example-village.json']) { // omsi-first-town, the other mana world, adds 7 s for the same pool
+            const pool = loadedWorldPool(presetOf(graph));
+            expect(pool.unit, graph).toBe('');
+            expect(pairs.map(([a, c]) => queueProgressText(a, c, pool)), graph).toEqual(pairs.map(([a, c]) => old(a, c, pool)));
+        }
+        expect(queueProgressText(1, 2, loadedWorldPool(presetOf('example-village.json')))).toBe('Progress: 1 of 2 mana');
     });
 });

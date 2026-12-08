@@ -432,6 +432,11 @@ export function createNodeCardProvider({ getView, getStamp = () => null, documen
         return openRecords.has(nodeId);
     };
     return {
+        /**
+         * ⛓ an-cards-fit: the Region Graph sizes each carded node by its card (the layout spaces the real card, the
+         * node keeps that size so the ActionNodes box encloses its cards, and a card that grows resizes its node).
+         */
+        sizeNodesByCard: true,
         create(nodeId) {
             const v = view();
             if (!v.loaded || !v.payloads?.[nodeId]) return null; // Menu, or another world's region: no card

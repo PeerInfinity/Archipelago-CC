@@ -123,6 +123,19 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
             properties: Object.freeze({ from: Object.freeze({ type: 'integer' }), until: Object.freeze({ type: 'integer' }) }),
         }),
     }),
+    shuts: Object.freeze({
+        type: 'array', derived: true,
+        description: 'AN-EFFECTS-1: the nodes this one shuts for the rest of the loop once performed (the graph\'s `shuts`, node ids). Absent on a node that shuts none. Written by `compileActionGraph`.',
+        schema: Object.freeze({ items: Object.freeze({ type: 'string' }) }),
+    }),
+    region: Object.freeze({
+        type: 'string', derived: true,
+        description: 'AN-REGIONS-1: the id of the region the node is in (the graph\'s `region`; the start\'s is `travel.start`); an act in another region than the last act\'s pays the way there first. Absent in a world without regions. Written by `compileActionGraph`.',
+    }),
+    region_name: Object.freeze({
+        type: 'string', derived: true,
+        description: 'AN-REGIONS-1: that region\'s name (`regions[<id>].name`), the display group the Region Graph boxes the node under and the card and Resources panel say. Absent in a world without regions. Written by `compileActionGraph`.',
+    }),
     location: Object.freeze({
         type: 'string', derived: true,
         description: 'The AP location the node carries: a check node\'s or the goal\'s own name. Absent on a node with none. Written by `compileActionGraph`.',

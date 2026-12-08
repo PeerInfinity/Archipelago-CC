@@ -138,13 +138,21 @@ export const LAB_OPTIONAL_PAYLOAD_FIELDS = Object.freeze({
      * continues (a Lab sets version the game is playing). Absent ≡ "a new entry", which is what every host sent before
      * it, so an older host's load means exactly what it meant. It travels BESIDE `payload`, never inside the document
      * (whose content hash is pinned). ⛔ PRESENT IS CHECKED (`assertLibraryRef`).
+     * ⛓ F2 (lab-maze-derived-view-copy) — `load.original` is a VIEW-ONLY room 0's ORIGINAL room, beside the document
+     * for the page's "Make an editable copy"; absent for every other load. ⛔ PRESENT IS CHECKED (`assertOriginal`).
      */
-    [LAB_EVENTS.load]: Object.freeze(['library']),
+    [LAB_EVENTS.load]: Object.freeze(['library', 'original']),
     [LAB_EVENTS.openInApworldEditor]: Object.freeze(['atlases', 'levelSets']),
 });
 
 /** ⛓ F3 — the keys of `load.library`, and no others (an extra one is a misspelling, as on the payload itself). */
 export const LAB_LIBRARY_REF_FIELDS = Object.freeze(['lineageId', 'parent']);
+/**
+ * ⛓ F2 lab-maze-derived-view-copy — `load.original`'s fields: the ORIGINAL room of a VIEW-ONLY room 0, sent beside the
+ * document (never inside it) so the page can make "Make an editable copy" from it. `map_document` is optional.
+ */
+export const LAB_ORIGINAL_FIELDS = Object.freeze(['region_id', 'playable_payload']);
+export const LAB_ORIGINAL_OPTIONAL_FIELDS = Object.freeze(['map_document']);
 
 /* ══════════════════════════════════════════════════════════════════════
  * THE SHARED REFUSALS
@@ -248,7 +256,41 @@ export function assertLoad(payload) {
     assertAddress(LAB_EVENTS.load, payload);
     assertObject(LAB_EVENTS.load, payload, 'payload', 'level payload');
     if (Object.prototype.hasOwnProperty.call(payload, 'library')) assertLibraryRef(LAB_EVENTS.load, payload.library);
+    if (Object.prototype.hasOwnProperty.call(payload, 'original')) assertOriginal(LAB_EVENTS.load, payload.original);
     return payload;
+}
+
+/**
+ * ⛓ F2 lab-maze-derived-view-copy (⚖ js-35 (b), 2026-12-07) — `load.original`, when present: a plain object holding
+ * `{region_id, playable_payload, map_document?}` — a non-empty `region_id`, a plain-object `playable_payload`, and a
+ * non-empty `map_document` when given. ⛔ `null` is refused like a malformed one: "no original" is said by leaving the
+ * field out. It travels BESIDE the document and the page never files it.
+ */
+function assertOriginal(event, original) {
+    const allowed = [...LAB_ORIGINAL_FIELDS, ...LAB_ORIGINAL_OPTIONAL_FIELDS];
+    if (!original || typeof original !== 'object' || Array.isArray(original)) {
+        fail(`labProtocol: ${event}.original must be {${allowed.join(', ')}}, got `
+            + `${JSON.stringify(original)?.slice(0, 80)}. A load with no original room leaves the field out.`);
+    }
+    for (const key of Object.keys(original)) {
+        if (!allowed.includes(key)) {
+            fail(`labProtocol: ${event}.original carries an unexpected field "${key}" (allowed: [${allowed.join(', ')}]).`);
+        }
+    }
+    if (typeof original.region_id !== 'string' || original.region_id === '') {
+        fail(`labProtocol: ${event}.original.region_id must be a non-empty string, got `
+            + `${JSON.stringify(original.region_id)}.`);
+    }
+    const p = original.playable_payload;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) {
+        fail(`labProtocol: ${event}.original.playable_payload must be a room payload object, got `
+            + `${JSON.stringify(p)?.slice(0, 80)}.`);
+    }
+    if (Object.prototype.hasOwnProperty.call(original, 'map_document')
+            && (typeof original.map_document !== 'string' || original.map_document === '')) {
+        fail(`labProtocol: ${event}.original.map_document must be a non-empty string when given, got `
+            + `${JSON.stringify(original.map_document)}.`);
+    }
 }
 
 /**

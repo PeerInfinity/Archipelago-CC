@@ -62,6 +62,18 @@ export function poolOfWorld(substrates = loadedWorldSubstrates(), registry = sub
     return { ...DEFAULT_POOL };
 }
 
+/**
+ * The Loops panel's progress sentence, "Progress: <done> of <total>", on the queue row and the current-action label
+ * (AN-PROGRESS-1, ⚖ Robert 2026-12-07 "Both as time", 2026-12-08 "Same as the queue line"): `soFar` and `cost` are the action's raw amounts of the pool. The total is `poolAmount` of the cost (to one
+ * decimal, as before). The amount done is floored to a whole unit and, when the pool names a unit, printed through the
+ * SAME `poolAmount` — so a clocked world reads "Progress: 30 min of 1 h" / "Progress: 1 h of 2 h" — and is the bare
+ * count otherwise ("Progress: 1 of 2 mana", byte-unchanged). Takes the raw numbers so any caller prints the same line.
+ */
+export function queueProgressText(soFar, cost, pool = poolOfWorld()) {
+    const done = Math.floor(soFar);
+    return `Progress: ${pool.unit ? poolAmount(done, pool) : done} of ${poolAmount(parseFloat(cost.toFixed(1)), pool)}`;
+}
+
 /** The clock line of the loaded world (the first substrate that has one), or null. */
 export function clockLineOfWorld(mana, substrates = loadedWorldSubstrates(), registry = substrateRegistry) {
     for (const id of candidatesOf(substrates, registry)) {

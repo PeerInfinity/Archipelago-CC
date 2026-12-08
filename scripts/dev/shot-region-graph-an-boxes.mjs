@@ -9,8 +9,9 @@
  *   <tag>-merged.png        the whole graph
  *   <tag>-merged-zoom.png   fitted on the three ActionNodes boxes
  * and, as JSON: report.overlaps / anBoxOverlaps / anIntruders, and the DRAWN boxes' overlaps (Cytoscape's compound
- * bounding boxes, labels excluded: an ActionNodes box × any other box). `--toy=<rules>` also loads the toy alone and
- * prints the automatic layout choice and its drawn box overlaps (measured only).
+ * bounding boxes, labels excluded: an ActionNodes box × any other box). `--toy=<rules>` also loads the toy alone on each
+ * server (an-boxes-followups: <tag>-toy-alone-automatic.png) and prints the Layout Preset the automatic choice left, the
+ * panel's Direction-aware status line, and the drawn box overlaps.
  *
  * Usage (two servers: the base's layout files on one, the tip's on the other):
  *   node scripts/dev/shot-region-graph-an-boxes.mjs --rules=./presets/<mixed>.rules.json \
@@ -149,18 +150,23 @@ try {
         await context.close();
     }
     if (TOY) {
-        const { context, page, errors } = await open(browser, SERVERS[SERVERS.length - 1][1], TOY);
-        await setSetting(page, VIEW_KEY, 'separate');
-        await settle(page);
-        await page.waitForTimeout(1500);
-        const drawn = await drawnBoxes(page); // as the automatic layout left it (before the look switch grabUi makes)
-        await page.evaluate((cyFn) => { new Function(`return (${cyFn})()`)().fit(undefined, 40); }, CY.toString());
-        await page.waitForTimeout(400);
-        await page.screenshot({ path: join(OUT, 'toy-alone-automatic.png'), clip: await graphClip(page) });
-        // No map look in a world without art (no layer to keep the ui from): the automatic choice is pinned headless
-        // (anBoxBlocks.test.js's note); this measures the boxes it leaves.
-        out.toy = { rules: TOY, drawn, errors };
-        await context.close();
+        // ⛓ an-boxes-followups: the toy alone on EACH server, at the panel's defaults, as the automatic choice left it.
+        out.toy = { rules: TOY };
+        for (const [tag, port] of SERVERS) {
+            const { context, page, errors } = await open(browser, port, TOY);
+            await settle(page);
+            await page.waitForTimeout(1500);
+            const drawn = await drawnBoxes(page);
+            const panel = await page.evaluate(() => ({
+                preset: document.querySelector('.region-graph-panel-container #layoutPreset')?.value ?? null,
+                status: document.querySelector('.region-graph-panel-container #directionLayoutStatus')?.textContent ?? null,
+            }));
+            await page.evaluate((cyFn) => { new Function(`return (${cyFn})()`)().fit(undefined, 40); }, CY.toString());
+            await page.waitForTimeout(400);
+            await page.screenshot({ path: join(OUT, `${tag}-toy-alone-automatic.png`), clip: await graphClip(page) });
+            out.toy[tag] = { port, panel, drawn, errors };
+            await context.close();
+        }
     }
 } finally {
     await browser.close();
