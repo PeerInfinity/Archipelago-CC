@@ -30,6 +30,7 @@
     "oppFallbackHits.js",
     "oppPressFallback.js",
     "phasePartialPrefix.js",
+    "phaseSeriesPartial.js",
     "pitLandingPick.js",
     "pressEscapeExact.js",
     "pressGlideFollow.js",
@@ -1065,10 +1066,10 @@
         "dangerMap.js": 14,
         "director.js": 1,
         "solveProgress.js": 2,
-        "solverBot.js": 142,
+        "solverBot.js": 143,
         "wandChaserWindow.js": 2
       },
-      "sites": 200,
+      "sites": 201,
       "seen": "both",
       "via": [
         "direct",
@@ -1565,10 +1566,10 @@
         "bulbShove.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 160,
+        "solverBot.js": 161,
         "wandChaserWindow.js": 2
       },
-      "sites": 189,
+      "sites": 190,
       "seen": "both",
       "via": [
         "direct",
@@ -1720,9 +1721,9 @@
         "dangerMap.js": 3,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 394
+        "solverBot.js": 395
       },
-      "sites": 470,
+      "sites": 471,
       "seen": "both",
       "via": [
         "direct",
@@ -2685,9 +2686,9 @@
       "form": "constant",
       "files": {
         "crusherBait.js": 2,
-        "solverBot.js": 4
+        "solverBot.js": 5
       },
-      "sites": 6,
+      "sites": 7,
       "seen": "both",
       "via": [
         "const-alias",
@@ -4577,11 +4578,11 @@
         "forcedHit.js": 6,
         "lightsVerb.js": 3,
         "pressEscapeExact.js": 2,
-        "solverBot.js": 158,
+        "solverBot.js": 159,
         "spearArm.js": 1,
         "strikePolicy.js": 3
       },
-      "sites": 201,
+      "sites": 202,
       "seen": "static",
       "via": [
         "import"
@@ -6285,10 +6286,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 88,
+        "solverBot.js": 90,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 109,
+      "sites": 111,
       "seen": "static",
       "via": [
         "import"

@@ -246,6 +246,8 @@ import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCro
 import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
 // ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, OFF): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
 import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
+// ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, OFF): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
+import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesPartial, phaseSeriesPartialOf } from './phaseSeriesPartial.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
@@ -34046,6 +34048,23 @@ function solveSegmentUnder({
                     });
                     return last;
                 })();
+                const seriesKeep = PHASE_SERIES_PARTIAL.enabled && CONTACT_FIDELITY.partialDodgeReprobe;
+                if (seriesKeep) PHASE_SERIES_PARTIAL_COUNTS.asked += 1;
+                const idOf = (ph) => `${ph.tag}@${ph.x},${ph.y}`;
+                const phaseReachOf = (sm) => roomPhase.filter((ph) => phaseHazardCanReach(ph, playerBoxAt(sm.x, sm.y),
+                    run.world.world)).map(idOf);
+                // The rest screen's first hit (shifted sample `hitAt` of `smAt`) has a series partial's shape: preview it.
+                const seriesScreenStop = (from, ticks, hitAt, smAt) => {
+                    if (hitAt < 0) return false;
+                    const sm = smAt(hitAt);
+                    const by = roomPhase.filter((ph) => {
+                        const r = phaseHazardHit(run, ph, clock, t0 + hitAt + 1, playerBoxAt(sm.x, sm.y));
+                        return r !== null && r.hit !== null;
+                    }).map((ph) => ({ id: idOf(ph), phase: true }));
+                    const samples = Array.from({ length: hitAt + 1 }, (_, i) => smAt(i));
+                    return by.length > 0 && phaseSeriesPartialOf({ walk: { samples, truncated: { kind: 'stopped' } },
+                        at: from, ticks, stopSources: by, reachOf: phaseReachOf }) !== null;
+                };
                 const certified = (at, ticks) => {
                     previews += 1;
                     const walk = previewWalkOrDeath(run, wps, tolerance, optsFor({ at, ticks }));
@@ -34057,6 +34076,18 @@ function solveSegmentUnder({
                             && (!PHASE_PARTIAL_PREFIX.enabled || phasePartialPrefixClean(walk.samples,
                                 (sms) => probeSamples(sms, dangerExcept), { t: run.ticksCompleted, level: run.level, at, ticks }))) {
                             partial = { at, ticks, walk, door, wps, partial: next.sources.map((x) => x.id) };
+                        }
+                    }
+                    // ⛓ PHASE_SERIES_PARTIAL (OFF: not asked) — the first stall that crosses ANOTHER phase hazard's reach first
+                    if (seriesKeep && partial === null && walk.truncated?.kind === 'stopped') {
+                        const next = probeSamples(walk.samples.slice(-1), dangerExcept);
+                        const keep = next && phaseSeriesPartialOf({ walk, at, ticks, stopSources: next.sources,
+                            reachOf: phaseReachOf });
+                        if (keep && probeSamples(walk.samples.slice(0, keep.upto), dangerExcept) === null) {
+                            partial = { at, ticks, walk, door, wps, partial: keep.partial, series: true, upto: keep.upto };
+                            PHASE_SERIES_PARTIAL_COUNTS.kept += 1;
+                            notePhaseSeriesPartial({ t: run.ticksCompleted, level: run.level, at, ticks, upto: keep.upto,
+                                cleared: keep.cleared, partial: keep.partial });
                         }
                     }
                     if (walk.truncated && walk.truncated.kind !== 'crossed') return null;
@@ -34107,9 +34138,15 @@ function solveSegmentUnder({
                         const shift = ticks - rest;
                         const still = screen[at + rest - 1];
                         let clear = true;
+                        let firstHit = -1;
                         for (let i = at; i < screen.length + shift && clear; i += 1) {
                             const sm = i < at + rest ? screen[i] : (i < at + ticks ? still : screen[i - shift]);
-                            if (hitsPhase(sm.x, sm.y, t0 + i + 1)) clear = false;
+                            if (hitsPhase(sm.x, sm.y, t0 + i + 1)) { clear = false; firstHit = i; }
+                        }
+                        // ⛓ PHASE_SERIES_PARTIAL (OFF: not asked) — a screen hit of a series partial's shape is previewed
+                        if (!clear && seriesKeep && partial === null
+                            && seriesScreenStop(at, ticks, firstHit, (i) => (i < at + rest ? screen[i] : (i < at + ticks ? still : screen[i - shift])))) {
+                            certified(at, ticks);
                         }
                         if (!clear) continue;
                         const got = certified(at, ticks);
@@ -34225,7 +34262,7 @@ function solveSegmentUnder({
                     ...(dodge.lane ? { lane: dodge.lane } : {}),
                     ...(dodge.partial ? { partial: dodge.partial } : {}) });
                 if (dodge.at === null) return { wps: dodge.wps, escalations };
-                const upto = dodge.at + dodge.ticks;
+                const upto = dodge.upto ?? dodge.at + dodge.ticks; // ⛓ PHASE_SERIES_PARTIAL: through the gap (OFF: never set)
                 /**
                  * ⛓ fidelity L105 D1b (`previewBeamTowerDrift`, OFF: not asked) — THE PREVIEW IS DRIVEN ONLY WHILE THE
                  * RUN IS ON IT. The arm plays the preview's keys open-loop, so a run the game moved off the previewed
@@ -34267,6 +34304,7 @@ function solveSegmentUnder({
                     }
                 }
                 const wpAt = dodge.walk.samples[upto - 1]?.wp ?? 0;
+                if (dodge.series) PHASE_SERIES_PARTIAL_COUNTS.driven += 1;
                 // ⛓ fidelity SPINNINGAXE D2: a PARTIAL stall says so, so the walk re-probes (`partialDodgeReprobe`).
                 return { wps: dodge.wps.slice(Math.max(0, wpAt)), escalations,
                     ...(dodge.partial ? { partial: dodge.partial } : {}) };
