@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    PIT_LANDING_PICK, PIT_LANDING_PICK_DEFAULT, landingHits, pickPitLanding, pitLandingSiblings, withPitLandingPick,
+    PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, PIT_LANDING_PICK_DEFAULT, landingHits, pickPitLanding, pitExitRows,
+    pitExitsField, pitLandingPickMapperOn, pitLandingSiblings, pitSiblingAllow, pitSiblingTiles, pitSiblingsField,
+    resetPitLandingPickCounts, withPitLandingPick,
 } from './pitLandingPick.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
@@ -58,5 +60,80 @@ describe('hammer-phase L16 PIT — PIT_LANDING_PICK, the fast rows', () => {
         expect(pickPitLanding([r('a', true, 120, 0), r('b', true, 109, 1), r('c', true, 110, 0)]).tile).toBe('c');
         expect(pickPitLanding([r('a', true, 120, 2), r('b', true, 109, 1)]).tile).toBe('b');
         expect(pickPitLanding([r('a', true, 110, 0), r('b', true, 110, 0)]).tile).toBe('a');
+    });
+
+    // ⛓⛓ PIT PIN SOURCE GUARD (slice `seedling-hammer-pit-pin`): a crafted level shaped like a 3×3 pit block split over
+    // three source sub-regions (each pit exit one tile, all to one target), in both sidecar shapes the presets use.
+    const SPLIT = { A: [[1, 1], [2, 1], [1, 2]], B: [[3, 1], [2, 2], [3, 2], [3, 3]], C: [[1, 3], [2, 3]] };
+    const splitRules = (perLevelShape = false) => {
+        const regions = {};
+        const sidecars = {};
+        const rows = [];
+        for (const [src, tiles] of Object.entries(SPLIT)) {
+            regions[`lv__${src}`] = { exits: tiles.map((t, i) => ({ name: `lv__${src} -> next #${i}`, connected_region: 'next' })) };
+            tiles.forEach((t, i) => rows.push({ src, t, i }));
+        }
+        regions.next = { exits: [] };
+        if (perLevelShape) {
+            sidecars.lv__A = { playable_payload: { level: 9, exits: rows.map(({ src, t, i }) => ({ exit_id: `lv__${src} -> next #${i}`,
+                exitName: `lv__${src} -> next #${i}`, x: t[0], y: t[1], targetRegion: 'next', atlas_exit_id: `out_pit_${t[0]}_${t[1]}` })) } };
+        } else {
+            for (const src of Object.keys(SPLIT)) {
+                sidecars[`lv__${src}`] = { playable_payload: { level: 9, exits: rows.filter((r) => r.src === src).map(({ t, i }) => ({
+                    exit_id: `out_pit_${t[0]}_${t[1]}`, exitName: `lv__${src} -> next #${i}`, exit_tiles: [t], targetRegion: 'next' })) } };
+            }
+        }
+        return { regions: { 1: regions }, preset_sidecars: { 1: sidecars } };
+    };
+
+    it.each([['per-sub-region sidecars', false], ['one per-level sidecar', true]])(
+        'pitExitRows + pitSiblingTiles (%s): only the goal exit\'s own source sub-region and target', (_l, shape) => {
+            const rows = pitExitRows(splitRules(shape), '1');
+            expect(rows).toHaveLength(9);
+            expect(new Set(rows.map((r) => r.source))).toEqual(new Set(['lv__A', 'lv__B', 'lv__C']));
+            expect(pitSiblingTiles(rows, 'lv__B -> next #1')).toEqual(SPLIT.B);
+            expect(pitSiblingTiles(rows, 'lv__C -> next #0')).toEqual(SPLIT.C);
+            // not a pit exit / unknown name → no sibling (stricter)
+            expect(pitSiblingTiles(rows, 'nope')).toEqual([]);
+        });
+
+    it('pitSiblingTiles: an unresolved source or a different target leaves the goal with no sibling / drops that exit', () => {
+        const r = splitRules();
+        r.regions[1].lv__B.exits[2].connected_region = 'elsewhere'; // (3,2) now leaves for another region
+        const rows = pitExitRows(r, '1');
+        expect(rows.find((x) => x.tiles[0][0] === 3 && x.tiles[0][1] === 2).target).toBeNull(); // the sidecar says 'next'
+        expect(pitSiblingTiles(rows, 'lv__B -> next #2')).toEqual([]);
+        expect(pitSiblingTiles(rows, 'lv__B -> next #0')).toEqual([[3, 1], [2, 2], [3, 3]]);
+    });
+
+    it('the rung\'s filter: a sibling from another source sub-region is refused (and counted); no field refuses every sibling', () => {
+        const world = { pitTiles: Object.values(SPLIT).flat().map(([tx, ty]) => pitAt(tx, ty)) };
+        const fallTo = () => 5;
+        const rows = pitExitRows(splitRules(), '1');
+        const goal = { kind: 'reach-pit', pit: { tx: 3, ty: 2 }, ...pitSiblingsField(rows, 'lv__B -> next #2') };
+        resetPitLandingPickCounts();
+        expect(pitLandingSiblings(world, goal.pit, fallTo).map((p) => [p.tx, p.ty])).toHaveLength(8); // OFF's view
+        expect(PIT_LANDING_PICK_COUNTS.sourceRefused).toBe(0);
+        expect(pitLandingSiblings(world, goal.pit, fallTo, 8, pitSiblingAllow(goal)).map((p) => [p.tx, p.ty]))
+            .toEqual([[3, 1], [2, 2], [3, 3]]); // nearest first, then ty
+        expect(PIT_LANDING_PICK_COUNTS.sourceRefused).toBe(5); // A's three, C's two
+        expect(pitLandingSiblings(world, goal.pit, fallTo, 8, pitSiblingAllow({ kind: 'reach-pit', pit: goal.pit }))).toEqual([]);
+        expect(PIT_LANDING_PICK_COUNTS.sourceRefused).toBe(13);
+        resetPitLandingPickCounts();
+        expect(PIT_LANDING_PICK_COUNTS.sourceRefused).toBe(0);
+    });
+
+    it('the mapper\'s switch read (main thread): OFF no field; the page URL or the switch turns it on', () => {
+        const rules = splitRules();
+        const on = { location: { search: '?seedlingSolverEnv=SEEDLING_PIT_LANDING_PICK=1' } };
+        const off = { location: { search: '' } };
+        withPitLandingPick(false, () => {
+            expect(pitLandingPickMapperOn(off)).toBe(false);
+            expect(pitExitsField(rules, '1', off)).toEqual({});
+            expect(pitSiblingsField(undefined, 'lv__A -> next #0')).toEqual({});
+            expect(pitLandingPickMapperOn(on)).toBe(true);
+            expect(pitExitsField(rules, '1', on).pitExits).toHaveLength(9);
+        });
+        withPitLandingPick(true, () => expect(pitExitsField(rules, '1', off).pitExits).toHaveLength(9));
     });
 });

@@ -249,7 +249,7 @@ import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxeParti
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
-import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings } from './pitLandingPick.js';
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow } from './pitLandingPick.js';
 import { planTilePath } from './botDriverV2.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
@@ -38499,7 +38499,8 @@ function solveSegmentUnder({
             }
             const world0 = run.world;
             const siblings = dest === null ? []
-                : pitLandingSiblings(world0, goal.pit, (c) => fallDestination(world0, c).to_level);
+                : pitLandingSiblings(world0, goal.pit, (c) => fallDestination(world0, c).to_level, PIT_LANDING_PICK.maxSiblings,
+                    pitSiblingAllow(goal)); // ⛓ PIT PIN SOURCE GUARD: the producer's same-source, same-target tiles only
             execReachPit(goal, goal);
             const hit = dest === null ? [] : landingHits(hitsNow(), hits0, dest);
             if (hit.length === 0 || siblings.length === 0) return;

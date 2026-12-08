@@ -372,6 +372,8 @@ function atlasEdges(from) {
 /** ⛓ fidelity LIGHTS D4: the switch set this process runs under, and the L69 controller's death exit. */
 const LIGHTS_FIDELITY = await import(join(MODULE, 'contactFidelity.js'));
 const LIGHTS_WORLD = await import(join(MODULE, 'lightBossWorld.js'));
+// ⛓ PIT PIN SOURCE GUARD (`SEEDLING_PIT_LANDING_PICK`, OFF): the reach-pit goal's `pitSiblings`, from the AP rules.
+const PIT_PIN = await import(join(MODULE, 'pitLandingPick.js'));
 /**
  * ⛓ fidelity L25APITEM D1 (`CONTACT_FIDELITY.apChestItem`, ON since its flip; OFF = the pre-flip bytes): the MODEL's rooms. ON, each
  * playthrough AP chest is the `apitem` the delivery writes in its place (`apChestDelivery.deliveredChestDocument`:
@@ -1144,7 +1146,11 @@ function buildSteps(visits, legs, id) {
                 //   (the solver falls through after the drop); a second
                 //   reach-pit goal would ask for the fall twice.
             } else if (edge?.kind === 'pit') {
-                goals.push({ kind: 'reach-pit', pit: { ...edge.pit }, why: `${edge.via} → L${next.level}` });
+                goals.push({ kind: 'reach-pit', pit: { ...edge.pit }, why: `${edge.via} → L${next.level}`,
+                    // ⛓ PIT PIN SOURCE GUARD (ON only; OFF the goal is byte-identical): the AP exit's same-source,
+                    //   same-target pit tiles. No AP exit (not `--through`) → no field → the rung tries no sibling.
+                    ...(PIT_PIN.PIT_LANDING_PICK.enabled && v.exitOut
+                        ? { pitSiblings: PIT_PIN.pitSiblingTiles(PIT_PIN.pitExitRows(apRules, '1'), v.exitOut.name) } : {}) });
             } else if (edge) {
                 // ⛓ fidelity BOSSFORK D3 (ON only: OFF no edge is `tentaclebeast@`): the mouth stands only once the beast
                 //   is dead, so its crossing is the fight first, unless this visit's goals already clear its report —
