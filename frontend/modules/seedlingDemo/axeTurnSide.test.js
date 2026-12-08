@@ -46,7 +46,7 @@ describe('the turn', () => {
         expect(bladeTurnSign({ cx: 0, cy: 0, rate: 0 })).toBe(0);
     });
 
-    it('measures the walk round the hub with opposite signs for the two Us, counting only the reach', () => {
+    it('measures the walk round the hub with opposite signs for the over-U and the under-U, counting only the reach', () => {
         const a = axeTurn(from, over, NEG);
         const b = axeTurn(from, under, NEG);
         expect(a).toBeLessThan(-Math.PI / 2);
