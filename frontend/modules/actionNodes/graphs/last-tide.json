@@ -65,7 +65,7 @@
   },
   "pool": {
     "name": "Time",
-    "unit": "half hour"
+    "unit": "h"
   },
   "loop": {
     "mana": 12

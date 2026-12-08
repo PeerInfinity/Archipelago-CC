@@ -705,7 +705,7 @@ async function regionsOnThePage(t, { block, payloadOf, record }) {
     const elsewhere = [...payloadOf.values()].find((pl) => pl.kind !== 'start' && pl.region !== undefined && pl.region !== here);
     t.reportCondition(`some node is in another region than ${here} (${elsewhere?.node_id})`, !!elsewhere);
     if (!elsewhere) return;
-    const wantTravel = travelCardText(unitAmountOf({ pool: block.pool }, travelUnits(block.travel, here, elsewhere.region)), regionName(elsewhere.region));
+    const wantTravel = travelCardText(unitAmountOf(block, travelUnits(block.travel, here, elsewhere.region)), regionName(elsewhere.region));
     const cardTravel = () => [...document.querySelectorAll('.region-graph-overlay-container .an-node-card')]
         .find((c) => c.dataset.nodeId === elsewhere.node_id)?.querySelector('.an-card__travel')?.textContent ?? null;
     await t.pollForCondition(() => cardTravel() === wantTravel, `${elsewhere.node_id}'s card gives the way there`, TIMEOUT_MS, POLL_MS);

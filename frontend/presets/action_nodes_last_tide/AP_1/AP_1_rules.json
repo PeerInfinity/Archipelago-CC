@@ -1271,7 +1271,7 @@
       },
       "pool": {
         "name": "Time",
-        "unit": "half hour"
+        "unit": "h"
       },
       "regions": {
         "quay": {
