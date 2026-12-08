@@ -21,5 +21,6 @@ MEASURE-ONLY tools and outputs for `CC/docs/cloud-reports/seedling-hammer-l104-c
   - `measure/stack-d55.txt`: the stack split and the site sequence.
   - `measure/timing.txt`: ms per unit.
   - `game/`: the two witness tapes and their wasm p4h rows (×2 each).
-  - `survey/`: the whole-route survey summaries OFF/ON.
+  - `survey/`: the whole-route survey comparisons (`tools/cmp-survey.cjs`, copied from the l16-pit evidence) and the
+    step lines of all four runs.
   - `leg-census-phase.txt`: the static leg census.

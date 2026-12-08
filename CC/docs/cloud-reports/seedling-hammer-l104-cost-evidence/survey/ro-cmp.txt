@@ -1,0 +1,2 @@
+OFF {"steps":227,"solved":187,"hits":4,"hitSteps":"103,141,158"} 
+ON  {"steps":227,"solved":187,"hits":4,"hitSteps":"103,141,158"}
