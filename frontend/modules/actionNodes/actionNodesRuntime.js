@@ -72,6 +72,7 @@ import {
     appendMysteryVisit, parseMysteryVisits, mysteryRecordOf,
 } from './loopRecord.js';
 import { WAIT_ACTION, waitUnitsOf } from '../shared/procgen/loopCustomActions.js';
+import { GOAL_ITEM } from '../procgenCore/goalItem.js';
 
 /** The pool's name when the world names none (design §4). */
 export const DEFAULT_POOL_NAME = 'Mana';
@@ -209,10 +210,20 @@ export function runtimeModelOf(block, payloads) {
     });
 }
 
-/** The per-item starting-mana table of a block: item name → mana. */
+/**
+ * The per-item starting-mana table of a block: item name → mana.
+ *
+ * ⛓ THE GOAL ITEM GIVES 0 (AN-GOALMANA-1, ⚖ Robert 2026-12-08: "Victory gives 0 mana"). The block has no `boosts`
+ * row for the goal item (`actionNodesBlockOf`), so the table once gave it `mana_per_item_default` (10): a world won
+ * while visits remained (the goal's paper on a question slot) stretched the loop's day by ten (8 → 18). The table, not
+ * the block, says 0, so no preset moves and `model.boons` (one Resources-panel row each) gains no Victory row.
+ */
 export function perItemManaTableOf(block) {
-    return Object.fromEntries(Object.entries(block?.boosts ?? {})
-        .map(([item, b]) => [item, typeof b.mana === 'number' ? b.mana : block.mana_per_item_default]));
+    return {
+        ...Object.fromEntries(Object.entries(block?.boosts ?? {})
+            .map(([item, b]) => [item, typeof b.mana === 'number' ? b.mana : block.mana_per_item_default])),
+        [GOAL_ITEM]: 0,
+    };
 }
 
 export class ActionNodesRuntime {

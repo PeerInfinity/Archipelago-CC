@@ -700,8 +700,10 @@ export function mysterySlotDataOf(graph) {
  * ⛓ EVERY ITEM HAS A ROW but the goal item (AN-REC-3, an AN-MYST-3 defect fixed): the EVENT items (`Knows: <flag>`,
  * AN-TIME-2; `Solved: <question>`, AN-MYST-3) once had none, so each took the default and added 10 to every later
  * loop's pool — a 4-hour day became 14, then 24, and the bot made visits past the end of a typed day. Each now has a
- * row of mana 0 (its `boon_id` is its item name, the id the runtime gives a row anyway). Victory arrives when the
- * world is won, so it needs none. `actionEventMana.test.js` holds this for every committed world.
+ * row of mana 0 (its `boon_id` is its item name, the id the runtime gives a row anyway). The goal item has no row
+ * (so no Resources-panel row): the runtime's per-item mana table (`perItemManaTableOf`) gives it 0 (AN-GOALMANA-1,
+ * ⚖ Robert 2026-12-08), because the world can be won while visits remain. `actionEventMana.test.js` holds both for
+ * every committed world.
  */
 export function actionNodesBlockOf(graph, model = buildActionModel(graph), { presentDay = null, box = null } = {}) {
     const boosts = {};
