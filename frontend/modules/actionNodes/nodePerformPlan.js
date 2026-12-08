@@ -32,7 +32,7 @@
  * Pure: no registry, no DOM, no I/O.
  */
 
-import { formatClock, formatMana, perform, regionNameOf, travelOf, waitOf, whyNot } from './actionModel.js';
+import { formatClock, formatPoolTime, perform, regionNameOf, travelOf, waitOf, whyNot } from './actionModel.js';
 import { travelClickText } from './regionWords.js';
 import { hopsBetween } from './actionLoopBot.js';
 import { NODE_STATES, nodeStateOf, queueEndState } from './nodeStates.js';
@@ -99,7 +99,7 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
     if (i === undefined) return { ok: false, code: PERFORM_REFUSALS.unknownNode, text: `'${nodeId}' is not a node of this world` };
     const node = model.nodes[i];
     const { live, queue = [], costs, isDiscovered = () => true, at = null, startRegions = [], unit = '', hidden = () => SHOWN } = input ?? {};
-    const amount = (n) => (unit ? `${formatMana(n)} ${unit}` : formatMana(n));
+    const amount = (n) => formatPoolTime(n, { unit, minutesPerUnit: model?.clock?.minutesPerUnit });
     const end = queueEndState(model, live, queue, { costs, hidden });
     if (end.stoppedAt) {
         const stop = model.nodes[model.nodeIx.get(end.stoppedAt.nodeId)]?.name ?? end.stoppedAt.nodeId;

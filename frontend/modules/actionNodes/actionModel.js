@@ -334,14 +334,38 @@ export function poolWordOf(model) {
  * no `pool` this is exactly the old "<n> mana".
  */
 export function poolAmountOf(model, n) {
-    const unit = model?.pool?.unit;
-    return unit ? `${formatMana(n)} ${unit}` : `${formatMana(n)} ${poolWordOf(model)}`;
+    return model?.pool?.unit ? unitAmountOf(model, n) : `${formatMana(n)} ${poolWordOf(model)}`;
 }
 
-/** A length of time with the pool's unit when it has one ("2 h"), else the bare number ("2"). */
+/**
+ * A length of time with the pool's unit when it has one, else the bare number ("2"). AN-UNITS-1: in a world with a
+ * `clock` it is clock time ("30 min", "1 h", "1 h 30 min"): see `formatPoolTime`.
+ */
 export function unitAmountOf(model, n) {
-    const unit = model?.pool?.unit;
-    return unit ? `${formatMana(n)} ${unit}` : formatMana(n);
+    return formatPoolTime(n, { unit: model?.pool?.unit, minutesPerUnit: model?.clock?.minutesPerUnit });
+}
+
+/**
+ * AN-UNITS-1 (⚖ Robert 2026-12-07, "Real time: h and min"): THE printer of an amount of the pool.
+ *   - `unit` and `minutesPerUnit` (a clocked world whose pool names a unit): the amount as clock time — the minutes
+ *     (`n × minutesPerUnit`, rounded) as "N h" when whole hours (0 → "0 h"), "M min" under an hour, else "N h M min";
+ *     a negative amount carries a leading "-". The pool's `unit` marks the pool as time; the words are "h" and "min".
+ *   - `unit` alone: "<n> <unit>" (`formatMana`).
+ *   - neither: the bare number (`formatMana`).
+ * At 60 minutes a unit, a whole amount prints exactly the old "<n> h".
+ * @param {number} n
+ * @param {{unit?: string, minutesPerUnit?: number}} [opts]
+ */
+export function formatPoolTime(n, { unit = '', minutesPerUnit = 0 } = {}) {
+    if (!unit) return formatMana(n);
+    if (!(minutesPerUnit > 0)) return `${formatMana(n)} ${unit}`;
+    const total = Math.round(n * minutesPerUnit);
+    const sign = total < 0 ? '-' : '';
+    const abs = Math.abs(total);
+    const h = Math.floor(abs / 60);
+    const m = abs % 60;
+    if (m === 0) return `${sign}${h} h`;
+    return h === 0 ? `${sign}${m} min` : `${sign}${h} h ${m} min`;
 }
 
 /**
