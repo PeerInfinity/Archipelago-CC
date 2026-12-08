@@ -23,8 +23,9 @@ loader rewrites the survey script in memory only.
 
 ## 2. The answer first
 
-- **The one thing to know first:** step 152's page fix is **PKB's alone**, and it costs nothing anywhere else on this
-  base's seed-1 route or L40 legs.
+- **The one thing to know first:** step 152's page fix is **PKB's alone**.
+  - Nothing else moves on today's seed-1 route surveys or on today's 46 L40 sweep legs.
+  - Its only measured loss is on the 2026-10-26 request: 4 phases that A solves only by taking bomb hits.
   - On the page, step 152 ships **hitless** (dashless 2388 t) in **B and D**. A and C ship **no plan**: the held retry
     gives up.
   - The WBA switches do not change that. B equals D, and A equals C, at step 152's page ask.
@@ -38,12 +39,13 @@ loader rewrites the survey script in memory only.
   - **Whole-route survey** (END full and route-only, all 481 steps): **one mover, step 152**. A: SOLVED 2043 t with 1
     hit. B: REFUSED. That refusal is the survey's single full solve. The page ladder ships 152 hitless in B.
   - **Today's L40 legs** (46 runnable): **0 movers** in the page-ladder replay of each leg's arrival request. The
-    browser sweep is in § 7.
+    browser sweep (A ×2, B ×1, page budget) also moves **0 of 46**, with no room hits in any run (§ 7.3).
   - **Today's Totem 64,144 leg** (`level_40__r4c4 <- in_L42_240_336 ~> level_40__r0c53 -> location:Level 040 - Totem
     Part 64,144`): **45 of 45** in all four arms. Every phase gives the same 1239 t hitless walk. The 3-phase loss is
     not on this leg any more.
   - **The 2026-10-26 request itself** (the repo fixture of old leg 371, without the staged flags):
-    - A = C: 40 of 45 solve, **only 29 hitless**. 11 phases ship bomb hits, and the game takes them.
+    - A = C: 40 of 45 solve, **only 29 hitless**. 11 phases ship `bombpusher@112,128` hits. The game takes them on all
+      3 tapes I played (§ 6).
     - B = D: 37 of 45 solve, **all 37 hitless**.
     - B loses **4 phases**: 5257 and 5258 (2-hit plans in A), 5265 and 5266 (1-hit plans in A).
     - B gains 1 phase (5254). Seven more A hit plans become hitless.
@@ -221,7 +223,24 @@ The three refusals are identical in every arm:
 - Its request carries the staged L40 flags 1 and 7 (both wandlocks cleared) and the spear. So no press kill is asked,
   and the bombs never matter.
 
-**Browser sweep, A vs B, page budget** (`legs/sweep-*.jsonl`): SWEEP_RESULTS
+**Browser sweep, page budget** (`legs/sweep-*.jsonl`, `legs/sweep-diff.txt`). Seed 1, `--mode=inv`, `--page=seedling_bot_ap_p4h`,
+`--page-legs=1`, the default 90 s leg budget, with each arm's switches passed through `--solver-env`:
+
+| Run | Load | done · timeout · failed | Legs with room hits > 0 |
+|---|---|---|---|
+| A0 (the capture run) | ~15 | 39 · 4 · 3 | 0 |
+| A1 | ~2 | 39 · 4 · 3 | 0 |
+| B1 | ~2 | 39 · 4 · 3 | 0 |
+
+- **Movers, by key** (end, room hits, each plan's ticks/pass):
+  - A1 → B1: **0 of 46**.
+  - A0 → A1: **0 of 46**.
+  - A therefore ran ×2 and B ×1. No leg moved, so no mover was owed a second B run.
+- **The 4 timeouts are not load.** They are the same 4 legs in all three runs, at load 2 as at 15:
+  - The two Chest legs (`level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Chest`, and the same from
+    `in_L43_176_464`).
+  - The two Boss Key 2 legs: 4491 t and 4527 t plans, too long to play inside 90 s.
+- **The 3 failures** are § 7.3's three refusals.
 
 ### 7.4 Which seed-1 legs PKB can move, and why
 
@@ -269,7 +288,9 @@ The three refusals are identical in every arm:
   (not asked).
 - **Instrument caveats:**
   - A's census-run step 152 TIMEOUT (§ 7.1).
-  - The capture sweep under A ran at load ~15. Its timeouts are wall-clock artefacts. The deterministic replays (§ 7.3)
-    and the low-load browser sweep are the readings.
+  - The capture sweep under A ran at load ~15. Its verdicts equal the low-load A run leg for leg (§ 7.3). Its 4
+    timeouts are the same 4 legs' 90 s leg budget at any load: Chest ×2 and Boss Key 2 ×2.
+  - The survey loader file was replaced once while the A/B surveys ran (the step152 copy, with the `HITDUMP_EXP` hook).
+    The hook is inert without its env var, so every survey child ran the same rewrite.
 - **Scratch processes:** the dev server I started (`serve-nocache.py`, port 8000) was stopped by PID. Nothing else is
   left running.

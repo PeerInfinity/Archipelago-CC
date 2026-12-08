@@ -1,0 +1,6 @@
+## X=sweep-A1.jsonl {"done":39,"timeout":4,"failed":3} roomHits>0: 0
+## Y=sweep-B1.jsonl {"done":39,"timeout":4,"failed":3} roomHits>0: 0
+## movers 0 of 46
+## X=capL40-A.rows.jsonl {"done":39,"timeout":4,"failed":3} roomHits>0: 0
+## Y=sweep-A1.jsonl {"done":39,"timeout":4,"failed":3} roomHits>0: 0
+## movers 0 of 46
