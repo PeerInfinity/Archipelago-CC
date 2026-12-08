@@ -159,6 +159,36 @@ describe('the mixed world: every ActionNodes box is one solid block', () => {
     });
 });
 
+describe('⛓ an-boxes-followups (A): a box\'s UNLINKED members packed tight (the quay)', () => {
+    // ⚖ Robert, session 84c8ab35, 2026-12-08T00:25:50.612Z ("Yes, I want to do these follow ups.": keep a box's unlinked
+    // regions closer together). The quay (ferry, notice: no edge between them) measured with this file's harness: at the
+    // base (9585939d35, the members' components shelf-packed 1.5 · Lref apart) 309 × 79, side by side.
+    const BASE_QUAY = { w: 309, h: 79 };
+    const rules = mixedRules();
+    for (const view of VIEWS) {
+        it(`${view}: the quay is narrower than at the base, its members still apart`, () => {
+            const { ui, lcm } = build(rules, view);
+            const inputs = lcm.directionLayoutInputs(AS_BUILT);
+            const { positions } = run(lcm, 'soft');
+            const quay = anChecks(ui, inputs.nodes, positions).boxes.find((b) => b.label === 'the quay');
+            const size = { w: Math.round(quay.x2 - quay.x1), h: Math.round(quay.y2 - quay.y1) };
+            expect(size.w).toBeLessThan(BASE_QUAY.w);
+            expect(size).toEqual({ w: 94, h: 167 }); // AN_BLOCK_COMPONENT_GAP 0.4: stacked, one spacing-sized gap
+            expect(size.w * size.h).toBeLessThan(BASE_QUAY.w * BASE_QUAY.h);
+            // its two members: 0 overlaps (their node boxes apart by more than the final overlap margin)
+            const byId = new Map(inputs.nodes.map((n) => [n.id, n]));
+            const [a, b] = quay.members.map((id) => ({ n: byId.get(id), p: positions.get(id) }));
+            const apart = Math.max(Math.abs(a.p.x - b.p.x) - (a.n.w + b.n.w) / 2, Math.abs(a.p.y - b.p.y) - (a.n.h + b.n.h) / 2);
+            expect(apart).toBeGreaterThan(4);
+            ui.mapLook.dispose();
+        });
+    }
+    it('the tight gap is the block step\'s alone: directionLayout\'s own default is unchanged', () => {
+        expect(G.AN_BLOCK_COMPONENT_GAP).toBe(0.4);
+        expect(D.DIRECTION_LAYOUT_TUNING.componentGap).toBe(1.5);
+    });
+});
+
 it('AN_BOX_PAD is the group style\'s padding + border', () => {
     const st = S.GROUP_STYLES[0].style;
     expect(parseFloat(st.padding) + st['border-width']).toBe(G.AN_BOX_PAD);
