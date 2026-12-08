@@ -1149,8 +1149,7 @@ function buildSteps(visits, legs, id) {
                 goals.push({ kind: 'reach-pit', pit: { ...edge.pit }, why: `${edge.via} → L${next.level}`,
                     // ⛓ PIT PIN SOURCE GUARD (ON only; OFF the goal is byte-identical): the AP exit's same-source,
                     //   same-target pit tiles. No AP exit (not `--through`) → no field → the rung tries no sibling.
-                    ...(PIT_PIN.PIT_LANDING_PICK.enabled && v.exitOut
-                        ? { pitSiblings: PIT_PIN.pitSiblingTiles(PIT_PIN.pitExitRows(apRules, '1'), v.exitOut.name) } : {}) });
+                    ...(v.exitOut ? PIT_PIN.pitSiblingsFromRules(apRules, v.exitOut.name) : {}) });
             } else if (edge) {
                 // ⛓ fidelity BOSSFORK D3 (ON only: OFF no edge is `tentaclebeast@`): the mouth stands only once the beast
                 //   is dead, so its crossing is the fight first, unless this visit's goals already clear its report —

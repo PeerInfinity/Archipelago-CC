@@ -239,3 +239,12 @@ export function pitExitsField(rules, player, scope = globalThis) {
 export function pitSiblingsField(pitExits, exitName) {
     return Array.isArray(pitExits) ? { pitSiblings: pitSiblingTiles(pitExits, exitName) } : {};
 }
+
+/**
+ * The NODE producers' field (the survey's reach-pit push, the bare pass's exit goal; slice `seedling-hammer-bare-pit`):
+ * ON `{pitSiblings}` for the AP exit `exitName`, read off `rules` (`pitExitRows` → `pitSiblingTiles`); OFF `{}`. Reads the
+ * switch itself (node / the worker), not the page URL: the page's mapper goes through `pitExitsField` instead.
+ */
+export function pitSiblingsFromRules(rules, exitName, player = '1') {
+    return PIT_LANDING_PICK.enabled ? pitSiblingsField(pitExitRows(rules, player), exitName) : {};
+}
