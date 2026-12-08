@@ -46,12 +46,17 @@ function rulesFiles() {
 
 /** ⛓ The PIN — refused rooms per preset (every preset not named refuses none). Refuse-now refused 746 in 29. */
 const REFUSED_PER_PRESET = Object.freeze({
-    'seedling_playthrough_maze/AP_1': 66, 'tile_kinds_demo/AP_1': 5,
+    'seedling_playthrough_maze/AP_1': 67, 'tile_kinds_demo/AP_1': 5,
 });
+// ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; ⚖ Robert 2026-12-08 "Accept, L98 refused (Recommended)"):
+//   seedling_playthrough_maze 66 -> 67 — ALL OF L98 REFUSED (split level world, as L40): K-b′ splits L98 at its jellyfish
+//   into r2c4 + r3c3, so its one payload (held by level_98__r2c4, entrance [4,2]) is a two-component level world the
+//   single-room export refuses by name (16 tiles, r3c3's, beyond the gate); at 4ff463e955 `level_98` was a plain room.
 /** Rooms carrying each refusal (a room may carry several). */
 // Train 311 (rule T on every trap) moved the old per-feature pin obstacles 732→733: +1 = maze room level_108__r2c0, whose
 // tongue gates cut the AP sub-region level_108__r14c8. That room already refused here (shared_world, lava_pull), so no pin below moved.
-const ROOMS_PER_REFUSAL = Object.freeze({ shared_world: 66, tileKinds: 5, rule_gate: 7, lava_pull: 4 });
+// ⛓ tile-k-bprime-lure: shared_world 66 -> 67, level_98__r2c4 (above).
+const ROOMS_PER_REFUSAL = Object.freeze({ shared_world: 67, tileKinds: 5, rule_gate: 7, lava_pull: 4 });
 /** The whole-preset saves that are won't-play drafts naming a refused room. Refuse-now: 26 presets. */
 const WHOLE_SET_REFUSED = Object.freeze([]);
 /** Whole-set exits of derived rooms unreachable under the full inventory — each one under a `False_` gate. */
@@ -188,7 +193,7 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         expect(rooms).toBe(1192);
         // ⛓ the decision
         expect(refusedPer).toEqual(REFUSED_PER_PRESET);
-        expect(Object.values(refusedPer).reduce((a, b) => a + b, 0)).toBe(71);
+        expect(Object.values(refusedPer).reduce((a, b) => a + b, 0)).toBe(72); // ⛓ tile-k-bprime-lure: 71 -> 72, L98
         expect(perRefusal).toEqual(ROOMS_PER_REFUSAL);
         // ⛓ the REAL compile
         expect(compiled).toEqual({ ok: 1103, refused: 9, other: 80 });

@@ -74,7 +74,8 @@ describe('maze converted load: which object is the level', () => {
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 313/116/197 -> 314/116/198, the same chest delta (+1) on main's counts.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 314/116/198 -> 313/116/197 (L61 +2, L71 +1, L75 -4: -1 room-less region).
         // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([312, 116, 196]);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 312/116/196 -> 319/116/203 — +7 sidecars, all room-less regions of a shared level world: L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98's one room `level_98` -> level_98__r2c4 (the room) + level_98__r3c3.
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([319, 116, 203]);
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');
@@ -199,7 +200,8 @@ describe('maze converted load: a payload without engine fields takes no new path
         //   ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 48 -> 50 on main's count.
         expect(Object.fromEntries(ENGINE_ENTITY_FIELDS.map((f) => [f, count(f)])))
             // ⛓ rules-ap-chest-solid: + 7 rooms whose AP chest is a one-sided entry gate (41 -> 48)
-            .toEqual({ block_lib: 3, traps: 5, entry_gates: 50, block_sinks: 8, pulls: 4, pulsers: 0 });
+            // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): entry_gates 50 -> 51, level_98__r2c4 (L98's room, now a level world's) carries the K-b′ entry gate.
+            .toEqual({ block_lib: 3, traps: 5, entry_gates: 51, block_sinks: 8, pulls: 4, pulsers: 0 });
     });
 });
 

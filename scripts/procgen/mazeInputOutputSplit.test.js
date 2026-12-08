@@ -101,7 +101,8 @@ describe('which plain levels become level worlds: the item-axis test, not a list
         // ⛓ rules-axe-arc-build: 19 -> 18. L61 is still ONE level world, but no longer a PLAIN one: its axe-arc pocket rows
         // (r0c7 -> r6c12 at [8,6], r5c10 <-> r6c12) share exit tiles, so it is projected by the colliding-crossings arm.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 19 -> 18 on main's count.
-        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(18);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 18 -> 19, L98 (split at its jellyfish's K-b′ gate into r2c4 + r3c3) is a plain level world.
+        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(19);
         expect(report.maze_notes.some((n) => n.kind === 'colliding_crossings' && n.region_id === 'level_61')).toBe(true);
         expect([...levelWorlds.values()].filter((v) => v !== true)).toEqual([]);
     });

@@ -66,6 +66,9 @@ describe('⛓⛓ every derived committed room is never looser than native step()
         }
         expect(notDerives).toEqual([]);
         // ⛓ 3 rooms have a rule axis over 10 items, so the census tests its bounded design (all ≤2 / all ≥n-2)
-        expect(truth).toEqual({ rooms: 656, verdicts: { DERIVES: 656 }, nonExhaustive: 3, capped: 0 });
+        // ⛓ tile-k-bprime-lure (K-b′; ⚖ Robert 2026-12-08 "Accept, L98 refused (Recommended)"): 656 -> 655 — ALL OF L98
+        //   REFUSED (split level world, as L40): at 4ff463e955 `level_98` was a plain DERIVES room; K-b′ splits it into
+        //   r2c4 + r3c3, and the export refuses that level world by name (the slow file), so it leaves this corpus.
+        expect(truth).toEqual({ rooms: 655, verdicts: { DERIVES: 655 }, nonExhaustive: 3, capped: 0 });
     });
 });
