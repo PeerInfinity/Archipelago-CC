@@ -36,7 +36,9 @@ describe('red-first: a COMPOSED charge never reaches a world; a HAND term always
         const e = echoesOf(['level_49', 'level_50']);
         expect(e.byKind.ex).not.toContain('level_49/out_teleporter_32_128');
         expect(e.byKind.ex).toEqual([]);
-    });
+        // ⛓ tile-k-dstar-loosen: this first row pays the process's one-time producer build (wholeEventLayer's
+        //   buildPlaythroughAtlas), which the no-weapon term's clock sweep took from ~41 s to ~81 s locally (CI timed out at 60 s).
+    }, 180_000);
     it('L19: Boss Key 0\'s composed sealed-location charge is not copied; Shieldspire\'s LOCATION_GUARDS term is', () => {
         const e = echoesOf(['level_19']);
         expect(e.byKind.loc).toEqual(['level_19/Level 019 - Shieldspire']);

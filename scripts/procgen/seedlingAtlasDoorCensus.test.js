@@ -147,7 +147,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs; re-recorded from the producers (71fd35e4 -> b22a7784).
         // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
         //   pinch rows; re-recorded from the producers (b22a7784 -> b5341b18).
-        expect(c.atlasId).toBe('seedling-b5341b18');
+        // ⛓ tile-k-dstar-loosen (⚖ Robert 2026-12-06 "A: clock-robust, 18 rows"): the no-weapon term drops K's arm on 18 NotC2 rows (D* ≥ 25 px at every LavaChain phase);
+        //   re-recorded from the producers (b5341b18 -> ce9cfb45).
+        expect(c.atlasId).toBe('seedling-ce9cfb45');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.

@@ -95,7 +95,7 @@ const { levelSourceFromAtlas } = await imp('frontend/modules/seedlingDemo/atlasS
 // ⛓⛓ rules-axe-arc-build: the SpinningAxe spin-direction gates and the engine their certificate walks on.
 const AXE = await import('./seedlingAxeArcGates.js');
 const { createRunForStaging } = await imp('frontend/modules/seedlingDemo/tapeRunner.js');
-const { bootStaging } = await imp('frontend/modules/seedlingDemo/procgenOracle.js');
+const { bootStaging, GENERATED_BOOT_TIME } = await imp('frontend/modules/seedlingDemo/procgenOracle.js');
 const {
     deriveObstacleEvents, obstacleEventNames, deriveLockEvents, deriveButtonEvents, crossRoomButtonsOf, inRoomLatchButtonsOf, persistenceEffect, obstacleEventName, parseSolidId,
     deriveTalkEvents, crossRoomPrerequisitesOf,
@@ -753,6 +753,8 @@ function applyChaserPinch(atlas, regionId, level, analysis) {
         return memo.get(k);
     };
     const tilesOf = (id) => analysis.components.find((c) => c.id === id)?.tiles ?? [];
+    const theta = KG.dstarThetaFor([...new Set(guards.map((g) => g.body.split('@')[0]))]);
+    const clocks = KG.dstarClocksFor(level.entities ?? [], GENERATED_BOOT_TIME);
     for (const e of region?.subgraph?.internal_exits ?? []) {
         if (!containsArm(e.access_rule, armKeys)) continue;
         const cr = analysis.crossings.find((c) => (c.from === e.from && c.to === e.to) || (c.from === e.to && c.to === e.from));
@@ -760,8 +762,149 @@ function applyChaserPinch(atlas, regionId, level, analysis) {
         const { pinch, reach } = KG.pinchOfLane(lane, reachOf);
         playthroughChaserPinch.push({ region: regionId, pair: `${e.from}->${e.to}`, pinch, lane: lane.length,
             reach: reach.map((r) => `${r.body}@${r.at.join(',')}t${r.tick}`) });
-        if (pinch) e.access_rule = narrowArm(e.access_rule, armKeys, dropKeys);
+        if (pinch) { e.access_rule = narrowArm(e.access_rule, armKeys, dropKeys); continue; }
+        // tile-k-dstar-loosen: NotC2 here; the no-weapon term D* ≥ θ drops the arm.
+        const d = chaserDStarOfRow({ region, e, analysis, grid, level, theta, clocks, armKeys });
+        playthroughChaserDStar.push({ region: regionId, pair: `${e.from}->${e.to}`, bidirectional: e.bidirectional !== false,
+            theta, clocks: clocks.length, ...d });
+        if (d.loosen) e.access_rule = dropArmTerm(e.access_rule, armKeys);
     }
+}
+/**
+ * ⛓⛓ tile-k-dstar-loosen — K's NO-WEAPON TERM (`seedlingChaserPursuitGuard.js` § D*; ⚖ Robert 2026-12-06 "License 19-row
+ * build", 2026-12-07 "A: clock-robust, 18 rows"): on a K row that is NOT a pinch (NotC2), the arm is dropped when
+ * D* ≥ θ (`KG.dstarThetaFor`: the level's guards' max-axis contact gap + one tile; 25 px for LavaRunners).
+ * D* = the MINIMUM over the level's clock phases (`KG.dstarClocksFor`: one phase without a scheduled hazard in the room, a
+ * full LavaChain period with one) of: per direction, the BEST arrival's naked walk (`chaserNakedWalk`: no item but the Dark
+ * Suit where the row's rule asks for it) scored by the closest any live chaser comes before arrival (0 on a hit from any
+ * source, a model refusal or no arrival), and the WORSE of the row's directions. The lane is the first BFS path over the
+ * cells a holder of the arm (and the suit, when asked) may enter; the arrivals are the source's landings, its location tiles
+ * and EVERY tile of it beside ANY way of another crossing (`KG.crossingTilesAllWays`), so neither the analyzer's way order
+ * nor a choice of representative tile can move a verdict. Computed here, at build time; no runtime term.
+ * `dstar` is exact at the base phase; the other phases are walked only to decide the threshold (a row that fails at the base
+ * phase is not swept; a phase passes as soon as one arrival per direction reaches θ). `failPhase` names the first phase that
+ * failed. `playthroughChaserDStar` records every NotC2 row.
+ */
+export const playthroughChaserDStar = [];
+function dropArmTerm(rule, armKeys) {
+    if (!rule || typeof rule !== 'object') return rule;
+    if (carriesArm(rule, armKeys)) return { rule: 'True_' };
+    if (!Array.isArray(rule.children)) return rule;
+    const ch = rule.children.map((c) => dropArmTerm(c, armKeys));
+    if (rule.rule === 'And') {
+        const kept = ch.filter((c) => c.rule !== 'True_');
+        return kept.length === 0 ? { rule: 'True_' } : kept.length === 1 ? kept[0] : { ...rule, children: kept };
+    }
+    if (rule.rule === 'Or' && ch.some((c) => c.rule === 'True_')) return { rule: 'True_' };
+    return ch.every((c, k) => c === rule.children[k]) ? rule : { ...rule, children: ch };
+}
+// The suit's item, as the analyzer resolves its flag (a `Has` on it, whatever its count spelling).
+const suitItem = analyzerOptions.resolveCondition({ flag: KG.DSTAR_SUIT_FLAG })?.args?.item_name;
+if (!suitItem) throw new Error(`chaser D*: ${KG.DSTAR_SUIT_FLAG} does not resolve to a Has`);
+const holdsItem = (rule, item) => !!rule && typeof rule === 'object'
+    && ((rule.rule === 'Has' && rule.args?.item_name === item) || (rule.children ?? []).some((c) => holdsItem(c, item)));
+/** The rows' arrivals per direction (`[[from, to, [{boot, why, path}…]]…]`) — the geometry half of D*. */
+export function chaserDStarArrivals({ region, e, analysis, grid, suit }) {
+    const armFlags = Object.fromEntries(KG.DSTAR_LANE_FLAGS.map((f) => [f, true]));
+    const ok = KG.walkableCells(grid, { ...armFlags, ...(suit ? { [KG.DSTAR_SUIT_FLAG]: true } : {}) });
+    const comp = (id) => analysis.components.find((c) => c.id === id)?.tiles ?? [];
+    const sameRow = (c) => (c.from === e.from && c.to === e.to) || (c.from === e.to && c.to === e.from);
+    const dirOf = (from, to) => {
+        const src = comp(from);
+        const srcKeys = new Set(src.map(([x, y]) => `${x},${y}`));
+        const entries = [];
+        for (const x of region.exits ?? []) if (/^in_/.test(x.exit_id) && x.sub_region === from && x.entrance_tile) entries.push({ why: `landing ${x.exit_id}`, c: x.entrance_tile.join(',') });
+        for (const l of region.locations ?? []) if (l.sub_region === from && l.tile) entries.push({ why: `location ${l.name}`, c: l.tile.join(',') });
+        for (const o of analysis.crossings) {
+            if (sameRow(o) || !(o.from === from || o.to === from)) continue;
+            const other = o.from === from ? o.to : o.from;
+            const tiles = KG.crossingTilesAllWays(o);
+            const own = new Set(tiles.map(([u, v]) => `${u},${v}`));
+            for (const [x, y] of tiles) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const k = `${x + dx},${y + dy}`;
+                if (srcKeys.has(k) && !own.has(k)) entries.push({ why: `from ${other}`, c: k });
+            }
+        }
+        const dst = comp(to).map(([x, y]) => `${x},${y}`);
+        const arrivals = KG.nakedArrivals({ src, entries, ok, to }).map(([b, why]) => ({ boot: b, why, path: KG.lanePath(ok, b, dst) }))
+            .sort((p, q) => (p.boot < q.boot ? -1 : p.boot > q.boot ? 1 : 0));
+        return [from, to, dst, arrivals];
+    };
+    return (e.bidirectional !== false ? [[e.from, e.to], [e.to, e.from]] : [[e.from, e.to]]).map(([a, b]) => dirOf(a, b));
+}
+function chaserDStarOfRow({ region, e, analysis, grid, level, theta, clocks, armKeys }) {
+    // The walk holds what the row still asks for once the arm is dropped: And(Dark Suit, ARM) walks with the suit;
+    // Or(Dark Suit, ARM) (the suit an ALTERNATIVE to the arm) walks naked, since dropping the arm frees it entirely.
+    const suit = holdsItem(dropArmTerm(e.access_rule, armKeys), suitItem);
+    const dirs = chaserDStarArrivals({ region, e, analysis, grid, suit });
+    const score = (a, dst, time) => (a.path ? KG.nakedWalkScore(chaserNakedWalk(level.level, a.boot, a.path, dst, { suit, time })) : 0);
+    const [base, ...rest] = clocks;
+    const baseScores = dirs.map(([, , dst, arrivals]) => arrivals.map((a) => score(a, dst, base)));
+    const dstar = KG.dStarOf(baseScores.map((ss) => ss.map((minD) => ({ tEnd: 0, minD }))));
+    const out = { suit, dstar: Number.isFinite(dstar) ? dstar : null,
+        dirs: dirs.map(([a, b, , arrivals], k) => ({ dir: `${a}->${b}`, walks: arrivals.map((x, j) => ({ boot: x.boot, why: x.why, score: baseScores[k][j] })) })) };
+    if (!(dstar >= theta)) return { ...out, loosen: false, failPhase: base };
+    for (const time of rest) {
+        for (const [k, [, , dst, arrivals]] of dirs.entries()) {
+            const order = arrivals.map((a, j) => [a, baseScores[k][j]]).sort((p, q) => q[1] - p[1]).map(([a]) => a);
+            if (!order.some((a) => score(a, dst, time) >= theta)) return { ...out, loosen: false, failPhase: time };
+        }
+    }
+    return { ...out, loosen: true, failPhase: null };
+}
+/**
+ * tile-k-dstar-loosen — one NAKED walk on the production run (`createRunForStaging`: the chaser port `chasers.chaserStep`,
+ * `Bob.as:55-76`, `LavaRunner.as:17-18,84-93`; the staging is `chaserStandReach`'s at boot clock `time`, plus the Dark Suit
+ * when asked): the player boots on `boot` and drives to each `path` cell's centre in turn (at most `KG.NAKED_WALK.perCell`
+ * ticks a cell, `maxTicks` in all). Run A (damage on): `minD`, the closest any live chaser's centre comes to the player's
+ * before arrival, and `hits`, every player hit of any source before arrival. Run B (`noDamage`): `tEnd`, the tick the
+ * player's centre enters a `dst` tile. `refused`: the model threw.
+ */
+export function chaserNakedWalk(levelNo, boot, path, dst, { suit = false, time = GENERATED_BOOT_TIME } = {}) {
+    chaserStandSource ??= levelSourceFromAtlas(MAP);
+    const items = { ...STAND_ITEMS, ...(suit ? { [KG.DSTAR_SUIT_FLAG]: true } : {}) };
+    const [bx, by] = boot.split(',').map(Number);
+    const dstSet = new Set(dst);
+    const W = KG.NAKED_WALK;
+    const T16 = HP.T;
+    const one = (noDamage) => {
+        const staging = bootStaging({ boot: { level: levelNo, x: bx * T16, y: by * T16 }, items, pins: [...PIN_NAMES], time });
+        staging.rng = { ...staging.rng, seed: 1, split: true };
+        staging.noDamage = noDamage;
+        const run = createRunForStaging(staging, chaserStandSource);
+        let t = 0; let tEnd = null; let refused = null; let tFirst = null; let minD = Infinity; let hits = 0; let nHit = 0; let firstHit = null;
+        const step = (k) => {
+            run.advance(new Set(k)); t += 1;
+            const hs = run.playerHits ?? [];
+            for (const h of hs.slice(nHit)) {
+                if (tEnd === null) { hits += 1; firstHit ??= `${h.source}:${h.id ?? ''}@t${t - 1}`; }
+                if (h.source === 'chaser' && tFirst === null) tFirst = t - 1;
+            }
+            nHit = hs.length;
+            for (const c of run.entities('chasers') ?? []) {
+                if (!c.destroy && !c.dying && tEnd === null) minD = Math.min(minD, Math.hypot(c.x - run.state.x, c.y - run.state.y));
+            }
+            if (run.level === levelNo && dstSet.has(`${Math.floor(run.state.x / T16)},${Math.floor(run.state.y / T16)}`)) tEnd ??= t;
+        };
+        try {
+            for (const c of path.slice(1)) {
+                const [tx, ty] = c.split(',').map((v) => +v * T16 + T16 / 2);
+                for (let i = 0; i < W.perCell && tEnd === null && t < W.maxTicks; i += 1) {
+                    const dx = tx - run.state.x; const dy = ty - run.state.y;
+                    if (Math.abs(dx) <= W.tol && Math.abs(dy) <= W.tol) break;
+                    const k = [];
+                    if (Math.abs(dx) > W.tol) k.push(dx > 0 ? 'right' : 'left');
+                    if (Math.abs(dy) > W.tol) k.push(dy > 0 ? 'down' : 'up');
+                    step(k);
+                    if (run.level !== levelNo || (!noDamage && tFirst !== null && t > tFirst + W.afterContact)) break;
+                }
+                if (tEnd !== null || run.level !== levelNo) break;
+            }
+        } catch (err) { refused = String(err.message).slice(0, 120); }
+        return { tEnd, refused, minD, hits, firstHit };
+    };
+    const A = one(false); const B = one(true);
+    return { tEnd: B.tEnd, minD: Number.isFinite(A.minD) ? +A.minD.toFixed(1) : Infinity, hits: A.hits, firstHit: A.firstHit, refused: A.refused ?? B.refused };
 }
 /**
  * tile-k-arm-prime — the STAND behind ARM's pinch term: the player boots on cell `i` holding no item (so no arm and no
@@ -1495,6 +1638,7 @@ export function buildPlaythroughAtlas() {
     derivedTableAtlasRows.length = 0;
     pitChains.length = 0;
     playthroughChaserPinch.length = 0;
+    playthroughChaserDStar.length = 0;
     /**
      * ⛓⛓ THE ATLAS IS DERIVED; ONLY THE OVERLAY IS AUTHORED (plan §16.3, ⚖
      * ruled by the user 2026-08-25). Everything this call produces — one region
