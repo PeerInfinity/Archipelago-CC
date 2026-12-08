@@ -1,0 +1,7 @@
+REPLAY 0 ok=false kind=refusal work=641 answer=d57d560b20d9 ms=1586
+  live ok=false kind=refusal work=641 answer=-
+  passes=[{"pass":"dashless","ok":false,"kind":"refusal","ticks":null,"ms":1585,"work":641,"deadline":"phase-dodge","limit":"budget"},{"pass":"full","ok":false,"kind":"skipped","ticks":null,"ms":1,"work":0}]
+  message=solverBot(wasm-exit-103) reach-exit (0,64)->L104: the combat ladder is EXHAUSTED. The corridor passes through danger at (103.3,247.6) — hazard:beamtower@208,248 (a BeamTower's beam on its update 265 of this visit (side left) — the exact `collideRect` at THIS tick, not the volume) — and every rung of ⚖ §11.8a's order refused:
+  avoid: no admissible corridor with the danger map's 6 volume(s) forbidden — no walkable tile path in level 103 from tile (18,9) to (0,4). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes being separated by water
+  dodge: the PHASE arm's search stopped at the deadline after 98 preview(s) (`phase-dodge`) without a stall that clears beamtower@208,248; and the band-to-band lane: the lane walk meets hazard:beamtower@208,248 (a BeamTower's beam on its update 265 of this visit (side left) — the exact `collid
+  AXE_HUB_HUG enabled=false counts={"asked":0,"pulled":0,"crossed":0,"rows":[]}
