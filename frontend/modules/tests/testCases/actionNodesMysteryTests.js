@@ -50,7 +50,7 @@ import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../action
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
 import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
-import { expectedFirstLoops, firstLoopMismatches, paperLoopsOf } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
+import { expectedFirstLoops, firstLoopMismatches, foreignStates, paperLoopsOf } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
 
 
 const RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
@@ -147,6 +147,23 @@ async function closeUp(panelWasOpen, pageBefore, graphId) {
     if (graphId) clearHistory(graphId);
 }
 
+/**
+ * AN-NOONBELL-1: the page of `story` asked, and the last state went back about it. A row subscribes before it frames its
+ * page, so `seen` can also hold the previous case's requests and states (the page drops another story's state:
+ * mystery-clue-game ui/bridge.js); a bare "anything arrived" gate is met by those.
+ */
+const askedAbout = (seen, story) => seen.requests.some((r) => r?.story === story)
+    && seen.states.length > 0 && foreignStates([last(seen.states)], story).length === 0;
+
+/** A NON-failing log line naming the states of another story that `seen` collected (dropped by the page and the pin). */
+function logForeignStates(t, seen, story, where) {
+    const foreign = foreignStates(seen.states, story);
+    if (foreign.length) {
+        t.log(`${where}: ${foreign.length} state(s) of another story dropped (the page drops them too): ${
+            foreign.map((x) => `${x.story} L${x.loop} papers [${(x.papers ?? []).join(',')}]`).join('; ')}`);
+    }
+}
+
 function subscribeMystery(tc) {
     const seen = { requests: [], states: [], refusals: [], solved: [] };
     const handlers = {
@@ -173,12 +190,13 @@ async function papersAndLoop(tc) {
         if (!opened) return tc.getOverallResult();
         const { rules, block, mystery } = opened;
         graphId = block.graph_id;
-        const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
-            'the game\'s page asked and a state went back', TIMEOUT_MS, POLL_MS);
+        const asked = await tc.pollForCondition(() => askedAbout(seen, mystery.story),
+            `the game's page asked about ${mystery.story} and a state of it went back`, TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the game\'s page asked for the state and was answered', asked);
         if (!asked) return tc.getOverallResult();
-        tc.assertEqual('the page asked for the world\'s story', mystery.story, seen.requests[0].story);
-        tc.assertEqual('the page\'s version of the case is the world\'s (the pin holds)', mystery.version, seen.requests[0].version);
+        logForeignStates(tc, seen, mystery.story, 'papers and loop');
+        tc.assertEqual('the page asked for the world\'s story', mystery.story, last(seen.requests).story);
+        tc.assertEqual('the page\'s version of the case is the world\'s (the pin holds)', mystery.version, last(seen.requests).version);
         tc.assertEqual('nothing was refused', 0, seen.refusals.length);
         tc.assertEqual('the first state is loop 1', 1, last(seen.states).loop);
         tc.assertEqual('no paper is held at the start', '[]', JSON.stringify(last(seen.states).papers));
@@ -256,8 +274,8 @@ async function goalByPage(tc) {
         graphId = block.graph_id;
         const [goalLocation] = Object.entries(mystery.locations).find(([, q]) => q === mystery.goal) ?? [];
         tc.reportCondition(`the world names the goal question's location (${goalLocation})`, !!goalLocation);
-        const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
-            'the game\'s page asked and a state went back', TIMEOUT_MS, POLL_MS);
+        const asked = await tc.pollForCondition(() => askedAbout(seen, mystery.story),
+            `the game's page asked about ${mystery.story} and a state of it went back`, TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the game\'s page asked for the state and was answered', asked);
         if (!asked || !goalLocation) return tc.getOverallResult();
         tc.assertEqual(`the goal (${goalLocation}) is unchecked at the start`, false, checkedNow().has(goalLocation));
@@ -372,8 +390,8 @@ async function botPlaysFixture(tc, make, check) {
         const opened = await openOnSameMonday(tc, DEFAULT_PAGE_URL, preset ? { rulesPath: preset } : { fixtureRules: rules });
         if (!opened) return tc.getOverallResult();
         const { mystery } = opened;
-        const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
-            'the game\'s page asked and a state went back', TIMEOUT_MS, POLL_MS);
+        const asked = await tc.pollForCondition(() => askedAbout(seen, mystery.story),
+            `the game's page asked about ${mystery.story} and a state of it went back`, TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the game\'s page asked for the state and was answered', asked);
         if (!asked) return tc.getOverallResult();
         // ⛔ A question's location may be checked ONLY after the page's questionSolved for it: watch every snapshot.
@@ -671,10 +689,12 @@ async function caseDataOf(mystery) {
  * to hold the host's record; a mismatch names the id, the loop wanted, the page's and where the wanted one came from.
  * Returns the expected values.
  */
-async function pinFirstLoops(t, label, { caseData, states, solvedLoops }) {
+async function pinFirstLoops(t, label, { caseData, states, story, solvedLoops }) {
     const record = runtime().mysteryRecord();
     const visitIds = new Set(caseData.caseFiles.filter((f) => f.visit).map((f) => f.id));
-    const expected = expectedFirstLoops({ ...caseData, record, paperLoops: paperLoopsOf(states, visitIds), solvedLoops });
+    // AN-NOONBELL-1: only this story's states, as the page reads them (the previous row's case can share a visit id).
+    logForeignStates(t, { states }, story, label);
+    const expected = expectedFirstLoops({ ...caseData, record, paperLoops: paperLoopsOf(states, visitIds, { story }), solvedLoops });
     const read = () => {
         const w = pageWindow();
         if (!w?.__loops || JSON.stringify(w.__loops.record?.()) !== JSON.stringify(record)) return null;
@@ -704,7 +724,7 @@ async function typedRecordByPage(tc, preset) {
     const afterOneLoop = async ({ tc: t, mystery, seen }) => {
         caseData = await caseDataOf(mystery);
         t.assertEqual('one loop played before the null pin', 1, runtime().loopNumber);
-        const want = await pinFirstLoops(t, 'after loop 1', { caseData, states: seen.states, solvedLoops: solvedBrackets(watch) });
+        const want = await pinFirstLoops(t, 'after loop 1', { caseData, states: seen.states, story: mystery.story, solvedLoops: solvedBrackets(watch) });
         t.log(`after loop 1, solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to}${b.pending ? ' (pending: null allowed)' : ''}`).join('; ') || 'none'}`);
         const nullVisits = [...want.visits].filter(([, v]) => v.loop == null).map(([id]) => id);
         const nullObs = [...want.observations].filter(([, v]) => v.loop == null).map(([id]) => id);
@@ -785,7 +805,7 @@ async function typedRecordByPage(tc, preset) {
             const unasked = [...watch.solvedIn.keys()].filter((q) => !watch.askedIn.has(q));
             t.reportCondition(`every question the page solved was asked first (${[...watch.solvedIn].map(([q, l]) => `${q}: asked L${watch.askedIn.get(q)}, questionSolved L${l}`).join('; ')})`,
                 watch.solvedIn.size > 0 && unasked.length === 0);
-            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), states: seen.states, solvedLoops: solvedBrackets(watch) });
+            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), states: seen.states, story: mystery.story, solvedLoops: solvedBrackets(watch) });
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
             t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);

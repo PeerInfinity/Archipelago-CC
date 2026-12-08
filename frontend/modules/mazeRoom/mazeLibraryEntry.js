@@ -17,6 +17,7 @@
 // discipline).
 
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
 
 // Deterministic slot order: top-to-bottom, left-to-right.
 function byPosition(a, b) {
@@ -540,6 +541,8 @@ export function validateTileGridLibraryEntry(entry, deps) {
     if (entry.location_slots !== world.items.size) {
         errors.push(`location_slots ${entry.location_slots} contradicts payload slot count ${world.items.size}`);
     }
+    // ⛓ tile-d3-exit-pocket (⚖ Robert 2026-12-07): no target reachable only across another exit (mazeExitPocket.js).
+    for (const p of exitPocketsOf(world)) errors.push(exitPocketSentence(p));
     return { errors };
 }
 

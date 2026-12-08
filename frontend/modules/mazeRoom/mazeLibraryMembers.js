@@ -34,6 +34,7 @@ import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { TILE_SIZE } from '../seedlingDemo/levelWorld.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { MAZE_CONDITION_DEPS, mazeGridFor } from './mazeAtlasDerivation.js';
+import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { createMazeSetAdapter, createSetSession, downloadLibrary } from './mazeSetAdapter.js';
 import {
     LAB_SUBSTRATE, mazeLabAtlasDoor, mazeSetBindings, worldDownloadMembers, worldPartDescriptors, worldSetBindings,
@@ -133,6 +134,13 @@ export function librarySaveOf(record, kind, ctx = {}) {
         draft: true, wontPlay, members: strip(documentMembers(arm, draftDocuments(arm))), label,
     });
     if (kind === 'draft') return draftOf(null);
+    /**
+     * ⛓ tile-d3-exit-pocket (⚖ Robert 2026-12-07, "Won't-play draft"): a maze room holding a target reachable only
+     * across another exit (`mazeExitPocket.js`) saves as a won't-play DRAFT naming the room, the target and the exit.
+     * Asked FIRST, so the draft carries this sentence and not the download check's wrapper around it.
+     */
+    const pocket = exitPocketRefusalOf(record);
+    if (pocket) return draftOf(pocket);
     const { adapterFns, document, ruleKeys } = arm.bindings;
     const check = adapterFns.validateForDownload(arm.session);
     if (!check.ok) {
