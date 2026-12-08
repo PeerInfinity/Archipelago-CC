@@ -228,6 +228,10 @@ describe('R-A3: the derived-rule table on a shuffled doc', () => {
  * ⛓ rules-ap-chest-solid re-recorded 'placed' {on 9, off 6} -> {on 4, off 5}: a playthrough AP chest is a one-sided Solid,
  *   so L11's stairs (a shuffled stair) stand in r4c2, entered from L3's side only round the chest by the Swim, which moves
  *   the binding's reach. The direction is back to "the mutant refuses more"; still live, still never incomplete.
+ * ⛓ tile-k-bprime-lure (6b, ⚖ rules-16 via design-13: case (b)) re-recorded 'placed' {on 4, off 5} -> {on 6, off 5}: the
+ *   dead-end guard ON now refuses seeds 9 and 21 on their first draw too. K-b′'s L40 stair charge and L98 split change the
+ *   stair pool (seed 9's last placeable exit is level_43__r13c7 -> level_40__r35c20). Production re-draws them: in the
+ *   40-seed production run every seed still generates (max 11 of 50 draws), 9 of 40 with a different final layout.
  */
 describe('E3\'s dead-end mutant over the real Seedling stairs graph (40 seeds)', () => {
     const E = { mod: null };
@@ -259,7 +263,7 @@ describe('E3\'s dead-end mutant over the real Seedling stairs graph (40 seeds)',
         E.mod = await imp('frontend/modules/procgenCore/entranceRandomizer.js');
         E.rng = (await imp('frontend/modules/mazeRoom/procgenRng.js')).rngFor;
     });
-    for (const [sweep, refused] of [['placed', { on: 4, off: 5 }], ['events', { on: 0, off: 0 }]]) {
+    for (const [sweep, refused] of [['placed', { on: 6, off: 5 }], ['events', { on: 0, off: 0 }]]) {
         it(`sweep '${sweep}': live, never incomplete, refusals ${refused.on} → ${refused.off}`, () => {
             const on = measure(sweep, true);
             const off = measure(sweep, false);
