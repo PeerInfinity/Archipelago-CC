@@ -1,0 +1,19 @@
+# tools/stagecount.mjs (pass 0 = dashless, fine checkpoints, unbudgeted counting shouldStop), d=55, OFF; DEPTH=9 (innermost frames)
+{"d":55,"asks":4977,"bySite":{"walk":35,"axe-dodge":244,"phase-dodge":3832,"detour":866}}
+  2939 phase-dodge <- file>walkToUnder>climbLadder>climbLadderUnder>deriveChaserDetour>certify>phaseStall>deadlineReached>askDeadline
+   890 phase-dodge <- walkTo>walkToRun>file>walkToUnder>climbLadder>climbLadderUnder>phaseStall>deadlineReached>askDeadline
+   758 detour <- walkTo>walkToRun>file>walkToUnder>climbLadder>climbLadderUnder>deriveChaserDetour>fineDeadlineReached>askDeadline
+   236 axe-dodge <- file>walkToUnder>climbLadder>climbLadderUnder>axeStall>certified>askAxe>deadlineReached>askDeadline
+   108 detour <- walkTo>walkToRun>file>walkToUnder>climbLadder>climbLadderUnder>deriveChaserDetour>deadlineReached>askDeadline
+    14 walk <- walkExit>walkTo>walkToRun>file>walkToUnder>climbLadder>climbLadderUnder>fineDeadlineReached>askDeadline
+    10 walk <- walkExit>walkTo>walkToRun>file>walkToUnder>probeCorridor>probeSamples>fineDeadlineReached>askDeadline
+     9 walk <- walkExitOrPass>walkExit>walkTo>walkToRun>file>walkToUnder>drive>fineDeadlineReached>askDeadline
+     8 axe-dodge <- walkToRun>file>walkToUnder>climbLadder>climbLadderUnder>axeStall>askAxe>deadlineReached>askDeadline
+     3 phase-dodge <- walkExit>walkTo>walkToRun>file>walkToUnder>climbLadder>climbLadderUnder>deadlineReached>askDeadline
+     2 walk <- solveSegmentUnder>walkExitOrPass>walkExit>walkTo>walkToRun>file>walkToUnder>fineDeadlineReached>askDeadline
+# the site sequence, OFF (run-length): one main grid of 8 offsets x 89 lengths (713), then DETOUR's via set (381 fine asks),
+# then one stall grid per via candidate's certify (89 or 178 asks each), ~30 candidates; a second DETOUR climb after the
+# series partial is driven.
+seq walkx6 axe-dodgex244 walkx9 phase-dodgex713 walkx6 phase-dodgex90 detourx381 phase-dodgex178 detourx13 phase-dodgex89 detourx5 phase-dodgex89 detourx1 phase-dodgex89 detourx8 phase-dodgex89 detourx2 phase-dodgex89 detourx1 phase-dodgex89 detourx3 phase-dodgex178 detourx2 phase-dodgex178 detourx10 phase-dodgex89 detourx3 phase-dodgex89 detourx1 phase-dodgex89 detourx11 phase-dodgex89 detourx3 phase-dodgex89 detourx1 phase-dodgex89 detourx10 phase-dodgex89 detourx2 phase-dodgex89 detourx1 phase-dodgex89 detourx10 phase-dodgex89 detourx3 phase-dodgex89 detourx1 phase-dodgex89 detourx2 phase-dodgex89 detourx1 phase-dodgex89 detourx1 phase-dodgex89 detourx4 phase-dodgex178 walkx3 phase-dodgex90 detourx382 phase-dodgex89 detourx1 phase-dodgex89 detourx1 phase-dodgex89 detourx1 phase-dodgex89 detourx1 phase-dodgex2 walkx11
+# d=16 ON: the grid is 13 asks an offset (12 rest-length previews + the screen's own); what is left is DETOUR (3 via-set builds of 381)
+seq walkx6 axe-dodgex244 walkx9 phase-dodgex105 walkx6 phase-dodgex14 detourx381 ... walkx2 phase-dodgex14 detourx381 ... walkx4 phase-dodgex14 detourx381 ... phase-dodgex26 walkx4 phase-dodgex1 walkx9   (asks 2713: detour 1370, phase-dodge 1059, axe-dodge 244, walk 40)

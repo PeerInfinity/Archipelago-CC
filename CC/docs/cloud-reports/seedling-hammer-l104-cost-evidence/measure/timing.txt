@@ -1,0 +1,19 @@
+# tools/timeit.mjs, L104 leg (reqA request 1), env set A + AXE_PARTIAL_STALL + PHASE_SERIES_PARTIAL; one solveAnytime per budget after a warm-up; cloud box (4 cores, the surveys were NOT yet running)
+ON=0 (SEEDLING_PHASE_DODGE_ASK_PER_PREVIEW unset)
+{"d":55,"budget":2560,"ok":false,"work":2562,"ms":2049,"msPerUnit":0.8}
+{"d":55,"budget":10240,"ok":true,"work":4977,"ms":2745,"msPerUnit":0.55}
+{"d":16,"budget":2560,"ok":false,"work":2562,"ms":1967,"msPerUnit":0.77}
+{"d":16,"budget":10240,"ok":true,"work":8868,"ms":4011,"msPerUnit":0.45}
+{"d":31,"budget":2560,"ok":false,"work":2562,"ms":1936,"msPerUnit":0.76}
+{"d":31,"budget":10240,"ok":true,"work":6741,"ms":3537,"msPerUnit":0.52}
+{"d":0,"budget":2560,"ok":true,"work":321,"ms":1043,"msPerUnit":3.25}
+{"d":0,"budget":10240,"ok":true,"work":321,"ms":1100,"msPerUnit":3.43}
+ON=1
+{"d":55,"budget":2560,"ok":true,"work":1785,"ms":3001,"msPerUnit":1.68}
+{"d":55,"budget":10240,"ok":true,"work":1785,"ms":3253,"msPerUnit":1.82}
+{"d":16,"budget":2560,"ok":false,"work":2563,"ms":3885,"msPerUnit":1.52}
+{"d":16,"budget":10240,"ok":true,"work":2713,"ms":4122,"msPerUnit":1.52}
+{"d":31,"budget":2560,"ok":true,"work":2346,"ms":3870,"msPerUnit":1.65}
+{"d":31,"budget":10240,"ok":true,"work":2346,"ms":3814,"msPerUnit":1.63}
+{"d":0,"budget":2560,"ok":true,"work":289,"ms":1071,"msPerUnit":3.71}
+{"d":0,"budget":10240,"ok":true,"work":289,"ms":1043,"msPerUnit":3.61}

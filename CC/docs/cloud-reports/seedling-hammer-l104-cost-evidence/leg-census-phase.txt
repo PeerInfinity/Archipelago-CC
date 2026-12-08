@@ -1,0 +1,39 @@
+legs with a phase hazard (beam tower or lava chain) in their level: 34
+clear: 21
+single: 9
+loc: 2
+series: 2
+clear  level_72__r0c11 <- in_L73_32_144 -> exit:out_teleporter_176_0  [-]
+clear  level_72__r16c0 <- in_L71_304_96 -> exit:out_teleporter_0_256  [-]
+clear  level_75__r0c4 <- in_L74_16_144 -> exit:out_teleporter_64_0  [-]
+clear  level_75__r13c3 <- in_L71_96_0 -> exit:out_teleporter_64_224  [-]
+clear  level_76 <- in_L71_304_256 -> exit:out_teleporter_0_80  [-]
+single level_76 <- in_L71_304_256 -> exit:out_teleporter_304_112  [- > lavachain@128,64 > -]
+single level_76 <- in_L77_0_32 -> exit:out_teleporter_0_80  [- > lavachain@128,64 > -]
+clear  level_76 <- in_L77_0_32 -> exit:out_teleporter_304_112  [-]
+clear  level_78__r0c2 <- in_L79_64_224 -> exit:out_teleporter_32_0  [-]
+clear  level_78__r0c16 <- in_L77_96_304 -> exit:out_teleporter_256_0  [-]
+clear  level_79__r0c4 <- in_L80_32_304 -> exit:out_teleporter_64_0  [-]
+clear  level_79__r8c4 <- in_L78_32_0 -> exit:out_teleporter_64_224  [-]
+loc    level_79__r8c4 <- in_L78_32_0 -> location:Level 079 - Darksuit
+clear  level_99__r2c4 <- in_L100_48_96 -> exit:out_stairsup_48_96  [-]
+clear  level_99__r7c5 <- in_L98_112_112 -> exit:out_stairsdown_112_112  [-]
+loc    level_99__r7c5 <- in_L98_112_112 -> location:L99 flag 0: lock@80,96 cleared
+series level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64  [- > beamtower@144,200 > - > beamtower@208,248 > - > beamtower@144,200 > -]
+clear  level_103 <- in_L102_0_96 -> exit:out_teleporter_304_144  [-]
+clear  level_103 <- in_L104_144_128 -> exit:out_teleporter_0_64  [-]
+series level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144  [- > beamtower@144,200 > - > beamtower@208,248 > - > beamtower@144,200 > -]
+single level_104 <- in_L103_0_64 -> exit:out_teleporter_0_16  [- > beamtower@16,56 > - > beamtower@16,56 > - > beamtower@16,56 > -]
+clear  level_104 <- in_L103_0_64 -> exit:out_teleporter_144_128  [-]
+single level_104 <- in_L105_224_64 -> exit:out_teleporter_0_16  [- > beamtower@16,56 > -]
+single level_104 <- in_L105_224_64 -> exit:out_teleporter_144_128  [- > beamtower@16,56 > - > beamtower@16,56 > - > beamtower@16,56 > -]
+single level_105 <- in_L104_0_16 -> exit:out_teleporter_80_144  [- > beamtower@48,40 > - > beamtower@48,40 > - > beamtower@48,40 > - > beamtower@48,40 > -]
+clear  level_105 <- in_L104_0_16 -> exit:out_teleporter_224_64  [-]
+clear  level_105 <- in_L106_256_0 -> exit:out_teleporter_80_144  [-]
+single level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64  [- > beamtower@48,40 > - > beamtower@48,40 > - > beamtower@48,40 > - > beamtower@48,40 > -]
+clear  level_107 <- in_L102_224_96 -> exit:out_teleporter_0_48  [-]
+single level_107 <- in_L102_224_96 -> exit:out_teleporter_304_176  [- > beamtower@208,120 > beamtower@208,120+beamtower@208,136 > beamtower@208,136 > -]
+single level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48  [- > beamtower@208,136 > beamtower@208,120+beamtower@208,136 > beamtower@208,120 > -]
+clear  level_107 <- in_L108_0_32 -> exit:out_teleporter_304_176  [-]
+clear  level_108__r2c0 <- in_L107_304_176 -> exit:out_teleporter_0_32  [-]
+clear  level_108__r14c8 <- in_L109_0_112 -> exit:out_teleporter_224_224  [-]
