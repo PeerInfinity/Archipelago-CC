@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { canonicalJson, crc32, sha1 } from './hash.js';
 import { assignIds, buildManifest, dataVersionOf, ID_TABLES, manifestJson, romIdOf } from './manifest.js';
 import { readMazeRules } from './worldInput.js';
+import { packWorld, unpackWorld } from './packWorld.js';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
@@ -37,13 +38,32 @@ describe('nesRom manifest', () => {
         expect(m.data_version).not.toBe(build('procgen_maze/AP_2').manifest.data_version);
     });
 
-    it('topdown AP_1: a constant goal has no goal item; gates dedupe the 12 logic_gate instances', () => {
-        const { manifest: m, gatesByRoom } = build('procgen_topdown/AP_1');
-        expect(m.goal).toEqual({ kind: 'constant' });
+    it('topdown AP_1: the goal is the item its completion_condition checks; gates dedupe the 12 logic_gate instances', () => {
+        const rules = load('procgen_topdown/AP_1');
+        const completion = rules.game_info['1'].completion_condition;
+        expect(completion.type).toBe('item_check');
+        const { manifest: m, gatesByRoom } = buildManifest(readMazeRules(rules));
+        expect(m.goal).toEqual({ kind: 'item', item: m.items.find((i) => i.name === completion.item).id });
         const instances = [...gatesByRoom.values()].reduce((n, l) => n + l.length, 0);
         expect(instances).toBe(12);
         expect(m.gates.length).toBeLessThan(instances);
         expect(new Set(m.gates.map((g) => canonicalJson(g.rule))).size).toBe(m.gates.length);
+    });
+
+    it('a constant goal has no goal item: topdown AP_1 with its completion_condition made constant packs goal_item 0', () => {
+        // Synthetic on purpose: no committed preset is pinned to a constant goal (a real one may gain an item goal later).
+        const rules = structuredClone(load('procgen_topdown/AP_1'));
+        rules.game_info['1'].completion_condition = { type: 'constant', value: true };
+        const { manifest: m } = buildManifest(readMazeRules(rules));
+        expect(m.goal).toEqual({ kind: 'constant' });
+        // Victory is still an item and still placed (at 'Chalice Home'): the builder reads the goal ONLY from
+        // completion_condition and never infers one from a placed item.
+        const victory = m.items.find((i) => i.name === 'Victory');
+        expect(victory?.id).toBeGreaterThan(0);
+        expect(Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []).some((l) => l.item?.name === 'Victory')).toBe(true);
+        const packed = packWorld(rules);
+        expect(unpackWorld(packed.bytes).goalItem).toBe(0);
+        expect(unpackWorld(packWorld(load('procgen_topdown/AP_1')).bytes).goalItem).toBe(victory.id);
     });
 
     it('assignIds keeps every previous id, tombstones what left, appends what is new', () => {

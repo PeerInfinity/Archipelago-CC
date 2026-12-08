@@ -733,10 +733,11 @@ const NON_GRANTING = initialiseTargets().find((t) => !Object.values(substrateReg
  * `exporter[p].assume_bidirectional_exits`, so the differing key is `exporter`
  * and the row below pins that the flag is ALL that differs there — and the
  * embedded log — ⚖ Q3). A NEW differing key is a new gap, and turns this
- * list's row red.
+ * list's row red. `game_info` left the list at TOPDOWN-GOAL-1 (⚖ Robert 2026-12-08): the compile now carries
+ * the source's item goal, so it equals the hub's (the source's own) — a key that stopped differing.
  */
 const MUST_NOT = ['archipelago_version', 'canonical_placements', 'exporter', 'game_directory',
-    'game_info', 'game_name', 'seed_name', 'sphere_log', 'world'];
+    'game_name', 'seed_name', 'sphere_log', 'world'];
 /** ⛓ The keys both write, compared by what they MEAN (the compile re-spells ids, order, the item shape). */
 const BOTH_WRITE = ['itempool_counts', 'items', 'procgen_metadata', 'regions'];
 
