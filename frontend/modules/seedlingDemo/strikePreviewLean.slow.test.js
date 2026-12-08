@@ -5,7 +5,7 @@
  * (`strikePreviewLean.test.js`) holds the unarmed arm on L18.
  *
  * SLOW TIER (`npm run test:unit:slow`, ~4.5 min here): the witness is the L40 chest press kill on `spinner@880,848`
- * from `fixtures/l40bk2-witness/step67-boot.json` (`hammerOpportunisticStrike.test.js`'s boot), the kill whose per-tick
+ * from `fixtures/l40bk2-witness/step67-boot.json` (`hammerOpportunisticStrike.train.test.js`'s boot), the kill whose per-tick
  * re-derivation SPINNER880 measured, capped at tick 800 as that witness caps it:
  *   - EXACTNESS ON RECORDED INPUTS: at every walk an OFF solve's `deriveStrike` computes, the same walk asked again
  *     uncached and lean (a fresh strike policy each) — the same walk byte for byte if it arrived, the same `truncated`
@@ -68,7 +68,7 @@ function solveL40Chest(cap) {
     };
     let end = null;
     try {
-        // PRESS_KILL_CHASERS held OFF, as `hammerOpportunisticStrike.test.js` holds it for this boot.
+        // PRESS_KILL_CHASERS held OFF, as `hammerOpportunisticStrike.train.test.js` holds it for this boot.
         withPressKillChasers(false, () => withOpportunisticStrike(true, () => solveSegment({ run,
             goals: [{ kind: 'collect-placement', placement: { x: 880, y: 816 } }], name: 'lean', boot: staging.boot,
             dashMode: 'all' })));

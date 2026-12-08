@@ -90,6 +90,10 @@
       "frontend/modules/seedlingDemo/phasePartialPrefix.train.test.js": {
         "by": "seedling-hammer-lavachain-l72, cloud box (4 cores, idle), 2026-12-04",
         "ms": 39584
+      },
+      "frontend/modules/seedlingDemo/hammerOpportunisticStrike.train.test.js": {
+        "by": "tile-k-dstar-loosen, WSL box (idle but for one CI waiter), 2026-12-08: the file alone at 52e35ad4d3",
+        "ms": 158317
       }
     }
   },
@@ -133,6 +137,7 @@
     "frontend/modules/seedlingDemo/hammerStep189.train.test.js": 27.6,
     "frontend/modules/seedlingDemo/hammerL40ChestCorner.train.test.js": 431,
     "frontend/modules/seedlingDemo/hammerTentacleHitlessGrid.train.test.js": 19.7,
-    "frontend/modules/seedlingDemo/hammerEntry37Wall.train.test.js": 66
+    "frontend/modules/seedlingDemo/hammerEntry37Wall.train.test.js": 66,
+    "frontend/modules/seedlingDemo/hammerOpportunisticStrike.train.test.js": 158
   }
 }
