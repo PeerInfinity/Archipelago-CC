@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { canonicalJson, crc32, sha1 } from './hash.js';
-import { assignIds, buildManifest, dataVersionOf, ID_TABLES, manifestJson, romIdOf } from './manifest.js';
+import { canonicalJson, crc32 } from './hash.js';
+import { assignIds, buildManifest, dataVersionOf, ID_TABLES, manifestJson } from './manifest.js';
 import { readMazeRules } from './worldInput.js';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
@@ -25,14 +25,12 @@ describe('nesRom manifest', () => {
         expect(m.locations.every((l) => Number.isInteger(l.ap_id) && l.region > 0)).toBe(true);
     });
 
-    it('data_version is CRC-32 of the canonical JSON of the six id tables; rom_id is SHA-1 of the game name', () => {
+    it('data_version is CRC-32 of the canonical JSON of the six id tables; rom_id waits for the packed bytes', () => {
         const { manifest: m } = build('procgen_maze/AP_3');
         const tables = Object.fromEntries(ID_TABLES.map((t) => [t, m[t]]));
         expect(Number(m.data_version)).toBe(crc32(canonicalJson(tables)));
         expect(Number(m.data_version)).toBe(dataVersionOf(m));
-        const h = sha1('Procgen Maze');
-        expect(Number(m.rom_id)).toBe(((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0);
-        expect(romIdOf('Procgen Maze')).toBe(Number(m.rom_id));
+        expect(m.rom_id).toBeNull(); // romId.test.js: packWorld sets it from game + packed bytes
         expect(manifestJson(m)).toBe(manifestJson(build('procgen_maze/AP_3').manifest));
         expect(m.data_version).not.toBe(build('procgen_maze/AP_2').manifest.data_version);
     });

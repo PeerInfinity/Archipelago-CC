@@ -3,7 +3,8 @@
  * (plan §2 "Room and tile data", README § Data layout).
  *
  * `packWorld(rules)` = feature check → `deserializeMazeWorld` per room →
- * manifest (ids by name) → one data blob. `unpackWorld(bytes)` reads the blob
+ * manifest (ids by name) → one data blob → `manifest.rom_id` =
+ * `romIdFor(game, blob)` (manifest.js says what is hashed). `unpackWorld(bytes)` reads the blob
  * into flat, C-shaped tables (typed arrays and integers), which is what
  * `packedStepper.js` runs on. `describeUnpacked(tables, manifest)` puts the
  * names back, only so the round-trip test can hold the result equal to the
@@ -47,7 +48,7 @@
 import { TILE_FLOOR, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { checkWorldFeatures, ENGINE_FEATURES_V1 } from './features.js';
 import { readMazeRules } from './worldInput.js';
-import { buildManifest } from './manifest.js';
+import { buildManifest, hex32, romIdFor } from './manifest.js';
 import { compileGateTable } from './ruleBytecode.js';
 import { canonicalJson } from './hash.js';
 
@@ -188,7 +189,10 @@ export function packWorld(rules, opts = {}) {
     if (w.at > 0xFFFF) throw new Error(`packWorld: data is ${w.at} bytes, over 64 KB`);
     [offRooms, offItems, offEntrances, offGates, offBytecode].forEach((o, i) => w.patch16(offAt + i * 2, o));
     sizes.total = w.at;
-    return { bytes: Uint8Array.from(w.bytes), manifest, ids, sizes, input, built };
+    const bytes = Uint8Array.from(w.bytes);
+    // last: rom_id over (game, these bytes); nothing above reads it
+    manifest.rom_id = hex32(romIdFor(manifest.game, bytes));
+    return { bytes, manifest, ids, sizes, input, built };
 }
 
 /**
