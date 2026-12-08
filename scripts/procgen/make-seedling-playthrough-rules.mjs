@@ -38,7 +38,7 @@
  * regeneration gate, the shape every other generator in this tree uses.
  *
  * Usage:
- *   node scripts/procgen/make-seedling-playthrough-rules.mjs [--check] [--quiet]
+ *   node scripts/procgen/make-seedling-playthrough-rules.mjs [--check [--cached-walks]] [--quiet]   (--cached-walks: Rule K's D* walks from the committed cache; --check alone walks them fresh)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -146,7 +146,10 @@ export const PLAYTHROUGH_MAP = MAP;
 const WC = await imp('scripts/procgen/seedlingDStarWalkCache.js');
 const PRODUCER_MAIN = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 export const DSTAR_WALKS = WC.createWalkCache(MAP, {
-    fresh: (PRODUCER_MAIN && process.argv.includes('--check')) || process.env.SEEDLING_DSTAR_WALKS === 'fresh',
+    // `--check --cached-walks`: the atlas and preset are still rebuilt and byte-compared, and a stale key is still red,
+    // but the walks come from the cache (a caller that checks the build, not the cache; CI's Producer --checks walks fresh).
+    fresh: (PRODUCER_MAIN && process.argv.includes('--check') && !process.argv.includes('--cached-walks'))
+        || process.env.SEEDLING_DSTAR_WALKS === 'fresh',
 });
 const GAME_CONFIG = JSON.parse(fs.readFileSync(
     path.join(repoRoot, 'frontend/modules/flashPanel/games/seedling.json'), 'utf8'));

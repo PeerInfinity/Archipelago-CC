@@ -711,7 +711,9 @@ describe('⛔ E5 — the producer keeps the hole, and the committed atlas does n
         const { execFileSync } = await import('node:child_process');
         const md5 = (p) => createHash('md5').update(readFileSync(p)).digest('hex');
         const before = { atlas: md5(atlasPath), preset: md5(presetPath) };
-        const out = execFileSync(process.execPath, [producerPath, '--check'], { encoding: 'utf8' });
+        // `--cached-walks` (tile-k-dstar-loosen fix (a)): Rule K's naked walks come from the committed cache (a stale key is
+        // still red); the fresh walk-by-walk comparison is the producer's own --check (CI's Producer --checks).
+        const out = execFileSync(process.execPath, [producerPath, '--check', '--cached-walks'], { encoding: 'utf8' });
         const after = { atlas: md5(atlasPath), preset: md5(presetPath) };
 
         // ⛔ THE MD5, NOT THE EXIT CODE. `execFileSync` already throws on a
