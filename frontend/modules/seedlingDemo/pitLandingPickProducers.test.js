@@ -16,8 +16,10 @@ import { describe, expect, it } from 'vitest';
 import { realRoomPlaybackMap, resolveSeedlingAtlasGoal } from '../flashPanel/seedlingPlaybackController.js';
 import { RANDOMIZER_ARMS } from '../flashPanel/seedlingRandomizerEligibility.js';
 import { solverGoalFor } from './jsRuntimeSolver.js';
-import { pitExitRows, pitSiblingTiles, withPitLandingPick } from './pitLandingPick.js';
+import { pitExitRows, pitSiblingsFromRules, pitSiblingTiles, withPitLandingPick } from './pitLandingPick.js';
+import { bareExitGoal, legRulesPath } from '../../../scripts/procgen/seedling-divergence-bare.mjs';
 
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const PRESETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../presets');
 const LOADED = { eligibility: { eligible: true }, arm: RANDOMIZER_ARMS.ATLAS, entries: [], refused: [] };
 
@@ -70,4 +72,46 @@ describe('hammer-phase PIT PIN — the page producer of pitSiblings', () => {
                 expect([...owners]).toEqual([r.source]);
             }
         });
+});
+
+/**
+ * ⛓ slice `seedling-hammer-bare-pit`: the NODE BARE PASS (`seedling-divergence-bare.mjs`) is a third producer. Its exit
+ * goal carries, ON, the SAME `pitSiblings` the survey's reach-pit push writes (one helper, `pitSiblingsFromRules`) and
+ * the page producer resolves; OFF it is the four-field goal and no rules are read.
+ */
+describe('hammer-phase PIT PIN — the bare pass\'s pitSiblings equal the survey\'s and the page\'s', () => {
+    it.each(WORLDS.map((w) => [w.file, w]))('%s: ON same tiles as the survey and the page for every pit exit; OFF no field, no read',
+        (_f, w) => {
+            const rows = pitExitRows(w.rules, '1');
+            const on = withPitLandingPick(true, () => realRoomPlaybackMap(LOADED, w.rules));
+            const preset = w.file.split('/')[0];
+            for (const r of rows) {
+                const leg = { preset, level: r.level, goal: { kind: 'exit', name: r.name, tiles: r.tiles } };
+                const base = { kind: 'exit', level: r.level, tiles: r.tiles, name: r.name };
+                const reads = [];
+                const rulesOf = (p) => { reads.push(p); return w.rules; };
+                expect(withPitLandingPick(false, () => bareExitGoal(leg, rulesOf))).toEqual(base);
+                expect(reads).toEqual([]);
+                const bare = withPitLandingPick(true, () => bareExitGoal(leg, rulesOf));
+                expect(reads).toEqual([preset]);
+                const survey = withPitLandingPick(true, () => pitSiblingsFromRules(w.rules, r.name)).pitSiblings;
+                const page = resolveSeedlingAtlasGoal({ kind: 'exit', name: r.name }, on).goal.pitSiblings;
+                expect(bare).toEqual({ ...base, pitSiblings: survey });
+                expect(bare.pitSiblings).toEqual(page);
+                expect(bare.pitSiblings).toContainEqual(r.tiles[0]);
+            }
+        });
+
+    it('a leg with no preset gets no field ON (stricter), and the survey helper is {} OFF', () => {
+        const leg = { level: 1, goal: { kind: 'exit', name: 'x', tiles: [[0, 0]] } };
+        expect(withPitLandingPick(true, () => bareExitGoal(leg, () => { throw new Error('read'); })))
+            .toEqual({ kind: 'exit', level: 1, tiles: [[0, 0]], name: 'x' });
+        expect(withPitLandingPick(false, () => pitSiblingsFromRules(WORLDS[0].rules, 'x'))).toEqual({});
+    });
+
+    it('the bare pass reads the rules file the legs list builds a leg from (`<preset>/AP_1/AP_1_rules.json`)', () => {
+        const pt = WORLDS.find((w) => w.file === 'seedling_playthrough/AP_1/AP_1_rules.json');
+        expect(pt).toBeTruthy();
+        expect(JSON.parse(fs.readFileSync(legRulesPath(REPO, 'seedling_playthrough'), 'utf8'))).toEqual(pt.rules);
+    });
 });
