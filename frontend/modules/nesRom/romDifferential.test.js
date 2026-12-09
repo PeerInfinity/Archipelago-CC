@@ -1,9 +1,13 @@
 /**
- * nes-maze-rom S3a: the ROM differential, default tier (bounded; the full S2 counts are in
+ * nes-maze-rom S3a (walls and gates), driven since S3b through the host harness: the ROM
+ * differential, default tier (bounded; the full S2 counts are in
  * romDifferential.slow.test.js). The world's ROM (engine release + romImage) runs in jsnes
- * via nesEmulator; after every input its debug mirror must equal packedStepper AND
- * mazeRoom `step` (inventoryOverride). Walls and gates (S3a). The harness is
- * scripts/nesrom/nesMazeDiff.mjs; the CLI is scripts/nesrom/diff-nes-maze.mjs.
+ * via nesEmulator, attached by nesRom/apnesHost.js; per inventory of the gate-item
+ * lattice the items go in through the ring; after every input the ROM must equal the
+ * engine model in packedStepper.js, and the model must equal mazeRoom `step`. Exits raise
+ * EXIT_PENDING and are answered with the vanilla ARRIVE. The S3b legs (sphere walks,
+ * random grants, vanilla, STAY/PARK, save state, tapes) are in romWalks.test.js. The
+ * harness is scripts/nesrom/nesMazeDiff.mjs; the CLI is scripts/nesrom/diff-nes-maze.mjs.
  * Properties only: no count measured from a preset is pinned as a literal.
  */
 import { spawnSync } from 'node:child_process';
@@ -36,7 +40,8 @@ describe('ROM differential (default tier)', () => {
     it('procgen_maze/AP_1: every inventory, both gate modes, 0 divergences vs packedStepper and step', () => {
         const r = diff(preset('procgen_maze/AP_1'), { moves: 400, gateModes: [0, 1] });
         green(r, 2 * 2, 400);
-        expect(r.total.warps).toBeGreaterThan(0);
+        expect(r.total.exits).toBeGreaterThan(0);
+        expect(r.total.arrives).toBeGreaterThan(r.total.runs); // ARRIVE(start) + every exit's answer
     });
 
     it('AP_1 compound (AND/OR/TRUE/FALSE, count 2): every inventory, both modes, 0 divergences', () => {
@@ -51,12 +56,12 @@ describe('ROM differential (default tier)', () => {
         expect(r.data_bytes).toBeLessThanOrEqual(r.data_slot_capacity);
     });
 
-    it('NEGATIVE CONTROL: one wall bit flipped in the ROM data goes red (packedStepper and step both disagree)', () => {
+    it('NEGATIVE CONTROL: one wall bit flipped in the ROM data goes red (the ROM stays, the model moves)', () => {
         const r = diff(preset('procgen_maze/AP_1'), { moves: 50, maxInventories: 1, mutant: 'wallBit' });
         expect(r.mutation).toMatch(/floor -> wall/);
         expect(r.total.divergences).toBeGreaterThan(0);
         const fields = r.runs[0].divergences[0].fields;
-        expect(fields).toEqual(expect.arrayContaining(['x', 'step:pos']));
+        expect(fields).toEqual(expect.arrayContaining(['x', 'mb_x', 'step']));
     });
 
     it('NEGATIVE CONTROL: AND -> OR in the compound gate goes red (the gate bits disagree)', () => {
