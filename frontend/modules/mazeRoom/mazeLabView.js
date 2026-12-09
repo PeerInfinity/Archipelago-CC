@@ -39,7 +39,7 @@
  * for would make the thing it reports untestable from the other side.
  */
 
-import { createLifetimeHolder } from '../procgenCore/pageLifetime.js';
+import { createLifetime, createLifetimeHolder } from '../procgenCore/pageLifetime.js';
 import { enumerableValues } from '../procgenCore/templateContract.js';
 import { describeKeptKind, generationRows, ladderCost, tileAtPoint } from '../procgenCore/labView.js';
 import { COLORS, TILE_PX, drawWorld, plainView } from './mazeRoomRender.js';
@@ -115,7 +115,7 @@ import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
-import { drawLabFeatures, featureCellsOf } from './mazeLabFeatureDraw.js';
+import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
     copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
 } from './mazeDerivedCopy.js';
@@ -524,6 +524,16 @@ export function main() {
     let setRoomIndex = null;
     let setRoomSess = null;
     let setRoomTool = null;
+    /**
+     * ⛓ F3 lab-maze-exits-entry-gates — **THE OPEN ROOM'S OWN LIFETIME**, retired when the room closes or is dropped.
+     * ⛔ The room's editor used to register on `setArmLt`, which outlives every room: `destroy()` does not (and must
+     * not) retire the page's lifetime, so each room ever opened left its canvas `click` and key listeners live. A
+     * second room's click then ran the CLOSED room's tool first, which applied to the dead session and re-rendered the
+     * page above the canvas before the live tool read the cell, so the click landed rows off (measured in
+     * `maze-lab-authored-exit-and-gate`: three `cellAt` reads on one click, the third after a 600 px shift).
+     */
+    let setRoomLt = null;
+    let setRoomLtGen = 0;
     let setRoomEditor = null;
     let setFeature = createLabFeatureTool();
     let heldLibrary = null;
@@ -862,6 +872,7 @@ export function main() {
 
     /** ⛓ F2 — what the lab's feature pass drew on the last draw (`mazeLabFeatureDraw.drawLabFeatures`), for the readout. */
     let lastFeatureDraw = null;
+    let lastToolDraw = null;
     const draw = () => {
         const canvas = $('canvas');
         if (!state) return;
@@ -915,6 +926,21 @@ export function main() {
         //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
         //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
         lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
+        // ⛓ F3 lab-maze-exits-entry-gates — TOOL-TIME overlays, only while an exit / gate tool is armed (so no canvas
+        //   without one moves): the EDIT arm's entry gates (the SET arm's pass above already draws them), and the
+        //   selected interior exit's outline.
+        {
+            const feat = params.source === SOURCES.SET ? (setRoomSess ? setFeature : null)
+                : params.source === SOURCES.EDIT ? editFeature : null;
+            lastToolDraw = null;
+            if (feat?.armed) {
+                const gates = params.source === SOURCES.EDIT && feat.armed === 'gate'
+                    ? drawEntryGates(ctx, w, { tilePx: TILE_PX }) : null;
+                const sel = feat.armed === 'exit' ? feat.selectedIn(w) : null;
+                drawSelectedExit(ctx, sel, { tilePx: TILE_PX });
+                lastToolDraw = { armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates };
+            }
+        }
         // ⛓ CONTENT SETS PASS-1 — a placed kind whose baked pass differs from what `?packs=` declares now is DRIFT,
         //   said by name beside the picker (`mazeTileKinds.placedTileKindDrift`). Never re-lowered: the world is kept.
         const driftNote = $('labTileKindNote');
@@ -2491,6 +2517,8 @@ export function main() {
     const discardSetRoom = () => {
         setRoomTool?.destroy();
         setRoomTool = null;
+        if (setRoomLt?.alive()) setRoomLt.retire('the set room closed');
+        setRoomLt = null;
         setRoomSess = null;
         setRoomIndex = null;
         setRoomEditor = null;
@@ -2765,6 +2793,7 @@ export function main() {
         setRoomEditor.setTileKinds(labTileKinds);
         setFeature = createLabFeatureTool();
         if (editor?.selectedTileKind) setRoomEditor.selectTileKind(editor.selectedTileKind);
+        setRoomLt = createLifetime('maze-lab-set-room', ++setRoomLtGen);
         setRoomTool = mountEditorView({
             canvas: $('canvas'),
             session: setRoomSess,
@@ -2803,7 +2832,7 @@ export function main() {
                     render();
                 },
             }],
-            lifetime: setArmLt,
+            lifetime: setRoomLt,
             say,
             offRoom: () => 'that point is outside the room — the cell you name is the cell '
                 + 'that gets edited, so a click past the edge REFUSES rather than clamping '
@@ -4178,6 +4207,8 @@ export function main() {
                  * (`featureCellsOf`) and what the lab's own pass drew of it (`drawn`), so a row compares the two
                  * without reading pixels; and why it is view-only (`mazeDerivedCopy.viewOnlyKindOf`), or null.
                  */
+                /** ⛓ F3 — the armed exit / gate tool and what its overlay drew (`{armed, selectedExit, gatesDrawn}`), or null. */
+                featureTool: lastToolDraw,
                 openRoomFeatures: setRoomSess ? {
                     cells: featureCellsOf(setRoomSess.record()),
                     drawn: lastFeatureDraw,

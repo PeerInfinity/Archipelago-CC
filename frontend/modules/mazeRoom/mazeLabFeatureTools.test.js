@@ -286,3 +286,15 @@ describe('⛓ F3 — D3 after an exit or gate op', () => {
         expect(featurePocketWarning(w, { op: 'setTile' })).toBeNull(); // only after an exit or gate op
     });
 });
+
+describe('⛓ F3 — the selected exit\'s outline (a tool-time overlay)', () => {
+    it('draws one outline inside the selected exit\'s cell, and nothing with no selection', async () => {
+        const { drawSelectedExit, FEATURE_COLORS } = await import('./mazeLabFeatureDraw.js');
+        const calls = [];
+        const ctx = { save() {}, restore() {}, strokeRect: (...a) => calls.push(a), set strokeStyle(v) { calls.push(['style', v]); }, lineWidth: 1 };
+        expect(drawSelectedExit(ctx, null, { tilePx: 24 })).toBe(false);
+        expect(calls).toEqual([]);
+        expect(drawSelectedExit(ctx, { x: 2, y: 1 }, { tilePx: 24 })).toBe(true);
+        expect(calls).toEqual([['style', FEATURE_COLORS.selectedExit], [50, 26, 20, 20]]);
+    });
+});
