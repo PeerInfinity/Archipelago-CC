@@ -53,6 +53,7 @@ import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
 import { expectedFirstLoops, firstLoopMismatches, foreignStates, paperLoopsOf } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
 import { travelUnits } from '../../actionNodes/fixtures/travelUnits.js';
+import { skippedVisitsVerdict } from '../../actionNodes/fixtures/skippedVisits.js';
 import { travelCardText, whereYouAreText } from '../../actionNodes/regionWords.js';
 import { unitAmountOf } from '../../actionNodes/actionModel.js';
 
@@ -904,8 +905,11 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
             t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);
+            // AN-COUNTTEN-1 (Robert 20abbdf8): a visit not made is allowed only when the case was won in the last loop
+            // played (the goal's questionSolved, the run's own won-at loop); fixtures/skippedVisits.js.
             const byPaper = [...pinned.visits].filter(([, v]) => v.byPaper).map(([id]) => id);
-            t.reportCondition(`a full run made every visit, so every first loop is the record's (by paper only: ${byPaper.join(', ') || 'none'})`, byPaper.length === 0);
+            const skipped = skippedVisitsVerdict({ notMade: byPaper, wonLoop: watch.solvedIn.get(mystery.goal), lastLoop: rt.loopNumber });
+            t.reportCondition(`every visit the run made is the record's, and a visit not made waits on the win (${skipped.why})`, skipped.ok);
             const hourOf = (at) => {
                 const [h, m] = String(block.clock?.start ?? '00:00').split(':').map(Number);
                 const mins = h * 60 + m + at * (block.clock?.minutesPerUnit ?? 60);
