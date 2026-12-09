@@ -200,10 +200,9 @@ Other gates:
 - `check-procgen-docs.mjs`: ALL CHECKS PASSED.
 - `solve-seedling-{r8-battery,r8-d2-chain,r8-l18,r8-tail,r9-l3,r9-campaign}.mjs --check`: all six green.
 - `ci-producer-checks.mjs --jobs=3`: 100 run, **1 red**. The red is `action-nodes-compile`, which refused because `frontend/modules/mystery-clue-game` isn't initialised in this container. That is environmental, and the tree stayed clean.
-- CI `JavaScript Unit Tests` at `39c8e0c9`: see the line below.
 - For the planner: `gh workflow run unittests_frontend.yml -R PeerInfinity/Archipelago-CC --ref claude/wand-kill-chaser-classes-wlcuzy -f train_only=true`. I can't dispatch it (403).
 
-CI_RESULT_PLACEHOLDER
+**CI `JavaScript Unit Tests` at `39c8e0c9` (run 48359658907): GREEN.** The three shards passed 545/11644, 544/11169 and 544/10484, so the unfiltered suite is 1633 files / 33297 passed, 0 failed. The slow battery is 53/498, 0 failed.
 
 ## What the brief got wrong (measured)
 
