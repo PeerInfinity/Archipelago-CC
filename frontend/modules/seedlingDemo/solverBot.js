@@ -33359,7 +33359,8 @@ function solveSegmentUnder({
                     if (keepPartial && partial === null && walk.truncated?.kind === 'stopped') {
                         const ids = axePartialOf({ walk, at, ticks,
                             stopSources: probeSamples(walk.samples.slice(-1), dangerExcept)?.sources ?? null,
-                            inReach: (sm) => h.sources.some((s) => axeCanReach(s.axe, playerBoxAt(sm.x, sm.y))) });
+                            inReach: (sm) => h.sources.some((s) => axeCanReach(s.axe, playerBoxAt(sm.x, sm.y))),
+                            prefixDanger: () => probeSamples(walk.samples.slice(0, -1), dangerExcept) });
                         if (ids) {
                             partial = { at, ticks, walk, door, wps, partial: ids };
                             AXE_PARTIAL_STALL_COUNTS.kept += 1;
