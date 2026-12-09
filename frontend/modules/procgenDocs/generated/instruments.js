@@ -3516,7 +3516,12 @@ export const INSTRUMENTS = frz({
                     "name": "out"
                 }
             ],
-            "inheritedFlags": [],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
             "oneLiner": "check-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08, \"Flag, off; nightly check on\": costly accuracy goes behind a flag, and a check runs it on).",
             "path": "scripts/procgen/check-rule-k-dstar-on.mjs"
         },
