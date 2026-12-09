@@ -1,7 +1,7 @@
 // desktopLayout.js - Desktop Golden Layout setup and configuration
 // Extracted from init.js lines 1423-1902
 
-import { wirePanelLifecycle } from '../core/panelManager.js';
+import { wirePanelLifecycle, announcePanelReady } from '../core/panelManager.js';
 
 /**
  * Sets up Golden Layout for desktop mode
@@ -223,6 +223,8 @@ export function createGoldenLayoutComponentFactory(componentType, factoryDetails
       // this factory is the one Golden Layout uses; without this a provider's
       // onShow never ran on a tab switch).
       wirePanelLifecycle(container, uiProvider);
+      // ⛓ S1: the panel has MOUNTED — ensurePanel waits on this.
+      announcePanelReady(componentType);
     } catch (e) {
       log(
         'error',
