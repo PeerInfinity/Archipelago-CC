@@ -22,6 +22,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { argvHelp, isEntryPoint } from './argvHelp.js';
+
+argvHelp(import.meta.url);
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const EXPECTED_FILE = path.join(REPO, 'scripts/procgen/seedling-rule-k-dstar-on-expected.json');
@@ -144,4 +147,4 @@ async function main() {
     process.exit(failed ? 1 : 0);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (isEntryPoint(import.meta.url)) await main();
