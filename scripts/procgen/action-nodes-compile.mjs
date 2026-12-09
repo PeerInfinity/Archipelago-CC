@@ -40,7 +40,7 @@ import { argvHelp } from './argvHelp.js';
 import { ACTION_GRAPH_DRIVER, ACTION_NODES_GAME, compileActionGraph } from '../../frontend/modules/actionNodes/actionGraphCompiler.js';
 import { stringifyRulesJson } from '../../frontend/modules/shared/rulesJsonBuilder.js';
 import { goalIsMysteryQuestion } from '../../frontend/modules/actionNodes/actionGraph.js';
-import { boxOf, caseLogicOf, presentOf } from '../../frontend/modules/actionNodes/mysteryCaseLogic.js';
+import { boxOf, caseLogicOf, caseTravelOf, hasEffects, presentOf, refuseUnmodelled, visitLinksOf } from '../../frontend/modules/actionNodes/mysteryCaseLogic.js';
 import { GAME_SUBMODULE_PATH } from '../../frontend/modules/mysteryArchipelago/mysteryPage.js';
 
 argvHelp(import.meta.url);
@@ -107,6 +107,27 @@ export function casePresentForGraph(graph, repo = REPO) {
 export function caseBoxForGraph(graph, repo = REPO) {
     if (graph?.mystery?.present !== true) return null;
     return boxOf(caseExportOf(graph, repo));
+}
+
+/**
+ * AN-EFFECTS-1: the linked case's order mapped to the graph's terms (`visitLinksOf`: `needs.caused` → `after`,
+ * `shuts`), with the export, for a graph that says `mystery.present` and a case whose export uses effects or shuts;
+ * null otherwise (every hosted case today). An export's `travel` beyond what is modelled is refused by name either way.
+ */
+export function caseLinksForGraph(graph, repo = REPO) {
+    if (graph?.mystery?.present !== true) return null;
+    const visits = caseExportOf(graph, repo);
+    refuseUnmodelled(visits);
+    return hasEffects(visits) ? { links: visitLinksOf(visits, graph.start), visits } : null;
+}
+
+/**
+ * AN-REGIONS-1: the linked case's regions and travel in the graph's terms (`caseTravelOf`), for a graph that says
+ * `mystery.present`; null otherwise, and for a case without regions (every hosted case today).
+ */
+export function caseTravelForGraph(graph, repo = REPO) {
+    if (graph?.mystery?.present !== true) return null;
+    return caseTravelOf(caseExportOf(graph, repo));
 }
 
 function caseExportOf(graph, repo) {
@@ -192,6 +213,8 @@ function compileOne({ graphFile, outFile, seed, exists, fillAttempts, check, qui
             caseLogic: caseLogicForGraph(graph),
             casePresent: casePresentForGraph(graph),
             caseBox: caseBoxForGraph(graph),
+            caseLinks: caseLinksForGraph(graph),
+            caseTravel: caseTravelForGraph(graph),
             graphPath: relative(REPO, graphPath),
             exists,
             ...(fillAttempts === undefined ? {} : { fillAttempts }),

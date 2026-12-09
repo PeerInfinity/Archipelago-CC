@@ -45,7 +45,7 @@ import {
 
 // Import core settings schemas (top-level scopes; schema-as-default-source)
 import { registerCoreSettingsSchemas } from '../core/coreSettingsSchemas.js';
-import { wirePanelLifecycle, PANEL_MANUALLY_CLOSED_EVENT, LAYOUT_REPLACED_EVENT } from '../core/panelManager.js';
+import { wirePanelLifecycle, announcePanelReady, PANEL_MANUALLY_CLOSED_EVENT, LAYOUT_REPLACED_EVENT, panelOpenRefusalFor } from '../core/panelManager.js';
 import { openComponentTypes, reconcileModuleStates } from '../layout/moduleLayoutSync.js';
 
 // Import layout management
@@ -495,7 +495,9 @@ export async function initializeApplication(dependencies) {
 
       logger.debug('init', `Panel closed by user for ${moduleId}. Disabling module.`);
       // skipPanelDestroy: panel is already gone, no need to find and remove it.
-      moduleManagerApi.disableModule(moduleId, { skipPanelDestroy: true });
+      // reason 'panelClose': S1's ensurePanel may reopen a module the user
+      // closed the TAB of, never one switched off in Modules.
+      moduleManagerApi.disableModule(moduleId, { skipPanelDestroy: true, reason: 'panelClose' });
     }, 0);
   }, 'core');
 
@@ -955,6 +957,8 @@ function createModuleManagerApi(options) {
                           // onShow / onHide / onResize (T4, trap 1404), as
                           // desktopLayout's factory does.
                           wirePanelLifecycle(container, uiProvider);
+                          // ⛓ S1: mounted — ensurePanel waits on this.
+                          announcePanelReady(componentType);
                         } catch (e) {
                           logger.error(
                             'init',
@@ -1128,11 +1132,15 @@ function createModuleManagerApi(options) {
    *
    * Note: Does NOT uninitialize the module or remove it from memory
    */
-  api.disableModule = async (moduleId, { skipPanelDestroy = false } = {}) => {
+  api.disableModule = async (moduleId, { skipPanelDestroy = false, reason = 'user' } = {}) => {
     logger.info('init', `Attempted to disable ${moduleId}`);
     const moduleState = runtimeModuleStates.get(moduleId);
     if (moduleState) {
       moduleState.enabled = false;
+      // ⛓ S1 — RUNTIME ONLY, never persisted (the saved module config copies
+      // `enabled` alone): after a reload a tab-closed module reads as disabled
+      // and ensurePanel refuses it. S2 (close ≠ disable) makes this tag moot.
+      moduleState.disabledBy = reason;
       eventBus.publish('module:stateChanged', {
         moduleId,
         enabled: false,
@@ -1212,6 +1220,20 @@ function createModuleManagerApi(options) {
     }
     return result;
   };
+
+  /**
+   * Why `panelManager.ensurePanel` must NOT open `moduleId`'s panel, or null.
+   * ⚖ Robert 2026-12-08 (S1, liaison-12 uuid e82a9cbf): a module switched off
+   * in the Modules panel stays off when another panel asks for it. Opens: an
+   * enabled module; one disabled by closing its tab (`disabledBy:
+   * 'panelClose'`); one never loaded whose definition is enabled.
+   * @param {string} moduleId
+   * @returns {string|null} a PANEL_OPEN_REFUSALS code
+   */
+  api.panelOpenRefusal = (moduleId) => panelOpenRefusalFor(
+    moduleId ? combinedModeData.moduleConfig?.moduleDefinitions?.[moduleId] : undefined,
+    moduleId ? runtimeModuleStates.get(moduleId) : undefined
+  );
 
   api.getModuleState = (moduleId) => {
     return runtimeModuleStates.get(moduleId) || { initialized: false, enabled: false };

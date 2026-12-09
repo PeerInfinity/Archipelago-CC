@@ -6,14 +6,17 @@
  *
  * Seedling only (the panel hides the section for another game). On the wasm runtime it reads "JS runtime only" and its
  * buttons are disabled (⚖ "JS now, wasm later").
+ * ⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08 Q1 "Keep both"): the table lists the room's RUNS newest first, each
+ * under a header row (started at, n arrivals), with a Resume button on every checkpoint row. The picker chooses the run
+ * Export… writes (one run per file, the S3 file format).
  */
 
 const BTN = 'background:#e94560;color:#fff;border:none;padding:3px 8px;border-radius:3px;cursor:pointer;font-size:12px;';
 const CTL = 'background:#333;color:#e0e0e0;border:1px solid #555;padding:2px 4px;border-radius:3px;';
 const CELL = 'padding:1px 6px;border-bottom:1px solid #333;text-align:left;white-space:nowrap;';
 
-/** The table's columns (as the mock): #, arrived at, checks n/N, sphere, clock, match. */
-export const CHECKPOINT_COLUMNS = Object.freeze(['#', 'arrived at', 'checks', 'sphere', 'clock', 'match']);
+/** The table's columns (as the mock): #, arrived at, checks n/N, sphere, clock, match, and the row's Resume. */
+export const CHECKPOINT_COLUMNS = Object.freeze(['#', 'arrived at', 'checks', 'sphere', 'clock', 'match', '']);
 
 /** "✓" / "differs (…)" / "—" for one readout field. */
 export function verdictText(v, field) {
@@ -31,20 +34,27 @@ export function readoutText(readout) {
     return `${head} — ${parts.join(' · ')}`;
 }
 
-/** The row's "match" cell: the readout's verdict for the resumed row, else "—". */
-export function matchCell(readout, n) {
-    if (!readout || readout.k !== n) return '—';
+/** The row's "match" cell: the readout's verdict for the resumed row (`n` of run `runId`), else "—". */
+export function matchCell(readout, n, runId = readout?.runId) {
+    if (!readout || readout.k !== n || (readout.runId ?? null) !== (runId ?? null)) return '—';
     const fs = ['staging', 'request', 'target'].map((f) => readout[f]?.matches);
     if (fs.some((v) => v === false)) return 'differs';
     if (fs.every((v) => v === true)) return 'matches ✓';
     return '…';
 }
 
+/** A run's header row: "Run started <ISO, to the second> · n arrival(s)". */
+export function runHeaderText(run) {
+    const at = typeof run?.startedAt === 'string' ? run.startedAt.replace('T', ' ').slice(0, 19) : '?';
+    const n = run?.entries?.length ?? 0;
+    return `Run started ${at} · ${n} arrival${n === 1 ? '' : 's'}`;
+}
+
 const fmtSphere = (s) => (s && typeof s === 'object' ? `${s.integerSphere ?? '?'}.${s.fractionalSphere ?? '?'}` : (s ?? '—'));
 
 /**
  * @param {Document} doc
- * @param {{onResume: (k: number, play: boolean) => void, onExport: () => void, onImport: (text: string) => void,
+ * @param {{onResume: (runId: number, k: number, play: boolean) => void, onExport: (runId: number) => void, onImport: (text: string) => void,
  *   onClear: () => void}} handlers
  */
 export function buildCheckpointsSection(doc, handlers) {
@@ -57,11 +67,10 @@ export function buildCheckpointsSection(doc, handlers) {
         <thead><tr>${CHECKPOINT_COLUMNS.map((c) => `<th style="${CELL}color:#aaa;">${c}</th>`).join('')}</tr></thead>
         <tbody></tbody></table></div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">
-        <select class="flash-panel-ckpt-pick" style="${CTL}"></select>
-        <button class="flash-panel-ckpt-resume" style="${BTN}">Resume</button>
         <label style="display:flex;align-items:center;gap:3px;color:#ccc;"><input type="checkbox" class="flash-panel-ckpt-play" checked /> then press Play in the Playback Bot</label>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">
+        <select class="flash-panel-ckpt-pick" style="${CTL}" title="The run Export… writes"></select>
         <button class="flash-panel-ckpt-export" style="${BTN}">Export…</button>
         <button class="flash-panel-ckpt-import" style="${BTN}">Import…</button>
         <button class="flash-panel-ckpt-clear" style="${BTN}">Clear checkpoints</button>
@@ -71,11 +80,16 @@ export function buildCheckpointsSection(doc, handlers) {
       <div class="flash-panel-ckpt-message" style="color:#e9a045;white-space:pre-wrap;"></div>`;
     const q = (c) => root.querySelector(`.flash-panel-ckpt-${c}`);
     const el = {
-        root, status: q('status'), tbody: root.querySelector('tbody'), pick: q('pick'), resume: q('resume'), play: q('play'),
+        root, status: q('status'), tbody: root.querySelector('tbody'), pick: q('pick'), play: q('play'),
         export: q('export'), import: q('import'), clear: q('clear'), file: q('file'), readout: q('readout'), message: q('message'),
     };
-    el.resume.addEventListener('click', () => handlers.onResume?.(Number(el.pick.value), el.play.checked === true));
-    el.export.addEventListener('click', () => handlers.onExport?.());
+    // one listener for every row's Resume (the rows are redrawn at each render)
+    el.tbody.addEventListener('click', (ev) => {
+        const b = ev.target?.closest?.('.flash-panel-ckpt-resume');
+        if (!b || b.disabled) return;
+        handlers.onResume?.(Number(b.dataset.run), Number(b.dataset.k), el.play.checked === true);
+    });
+    el.export.addEventListener('click', () => handlers.onExport?.(Number(el.pick.value)));
     el.clear.addEventListener('click', () => handlers.onClear?.());
     el.import.addEventListener('click', () => el.file.click());
     el.file.addEventListener('change', async () => {
@@ -91,44 +105,71 @@ export function buildCheckpointsSection(doc, handlers) {
      * @param {{supported: boolean, why?: string, state?: object|null, busy?: boolean, message?: string}} v
      */
     function render({ supported, why = '', state = null, busy = false, message } = {}) {
-        const entries = state?.entries ?? [];
+        const runs = state?.runs ?? [];
+        const total = runs.reduce((n, r) => n + r.entries.length, 0);
+        const off = !supported || busy;
         root.dataset.supported = String(!!supported);
-        root.dataset.count = String(entries.length);
+        root.dataset.count = String(total);
+        root.dataset.runs = String(runs.length);
         el.status.textContent = !supported ? (why || 'JS runtime only')
-            : `${entries.length} checkpoint(s) for this room · recording ${state?.recording ? 'on' : 'off'}`
-              + (state && state.cursor < entries.length ? ` · the next arrival replaces #${state.cursor + 1} onward` : '');
+            : `${total} checkpoint(s) in ${runs.length} run(s) for this room · recording ${state?.recording ? 'on' : 'off'}`
+              + (state && state.loaded === false ? ' · reading the stored runs…' : '');
+        const doc = el.tbody.ownerDocument;
         el.tbody.textContent = '';
-        entries.forEach(({ info, record }, i) => {
-            const tr = el.tbody.ownerDocument.createElement('tr');
-            const n = i + 1;
-            const cells = [
-                String(n),
-                `L${info?.level ?? record.cp?.ctor?.level ?? '?'} ${info?.region ?? record.ap?.regionId ?? ''}`,
-                `${info?.checks ?? record.ap?.checked?.length ?? '?'}/${info?.total ?? '?'}`,
-                fmtSphere(info?.sphere),
-                info?.clock == null ? 'boot' : String(info.clock),
-                matchCell(state?.readout, n),
-            ];
-            for (const c of cells) {
-                const td = tr.ownerDocument.createElement('td');
+        for (const run of runs) {
+            const head = doc.createElement('tr');
+            head.className = 'flash-panel-ckpt-run';
+            head.dataset.run = String(run.id);
+            const th = doc.createElement('td');
+            th.colSpan = CHECKPOINT_COLUMNS.length;
+            th.style.cssText = `${CELL}color:#e94560;`;
+            th.textContent = runHeaderText(run);
+            head.append(th);
+            el.tbody.append(head);
+            run.entries.forEach(({ info, record }, i) => {
+                const tr = doc.createElement('tr');
+                tr.className = 'flash-panel-ckpt-row';
+                tr.dataset.run = String(run.id);
+                const n = i + 1;
+                const cells = [
+                    String(n),
+                    `L${info?.level ?? record.cp?.ctor?.level ?? '?'} ${info?.region ?? record.ap?.regionId ?? ''}`,
+                    `${info?.checks ?? record.ap?.checked?.length ?? '?'}/${info?.total ?? '?'}`,
+                    fmtSphere(info?.sphere),
+                    info?.clock == null ? 'boot' : String(info.clock),
+                    matchCell(state?.readout, n, run.id),
+                ];
+                for (const c of cells) {
+                    const td = doc.createElement('td');
+                    td.style.cssText = CELL;
+                    td.textContent = c;
+                    tr.append(td);
+                }
+                const td = doc.createElement('td');
                 td.style.cssText = CELL;
-                td.textContent = c;
+                const b = doc.createElement('button');
+                b.className = 'flash-panel-ckpt-resume';
+                b.style.cssText = BTN;
+                b.textContent = 'Resume';
+                b.dataset.run = String(run.id);
+                b.dataset.k = String(n);
+                b.disabled = off;
+                td.append(b);
                 tr.append(td);
-            }
-            el.tbody.append(tr);
-        });
+                el.tbody.append(tr);
+            });
+        }
         const keep = el.pick.value;
         el.pick.textContent = '';
-        entries.forEach((e, i) => {
-            const o = el.pick.ownerDocument.createElement('option');
-            o.value = String(i + 1);
-            o.textContent = `#${i + 1} — L${e.info?.level ?? e.record.cp?.ctor?.level} ${e.info?.region ?? e.record.ap?.regionId}`;
+        runs.forEach((run) => {
+            const o = doc.createElement('option');
+            o.value = String(run.id);
+            o.textContent = runHeaderText(run);
             el.pick.append(o);
         });
-        if (keep && Number(keep) <= entries.length) el.pick.value = keep;
-        const off = !supported || busy;
-        el.resume.disabled = off || entries.length === 0;
-        el.export.disabled = off || entries.length === 0;
+        if (keep && runs.some((r) => String(r.id) === keep)) el.pick.value = keep;
+        el.export.disabled = off || runs.length === 0;
+        el.pick.disabled = off || runs.length === 0;
         el.import.disabled = off;
         el.clear.disabled = off;
         el.readout.textContent = readoutText(state?.readout);

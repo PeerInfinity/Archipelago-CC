@@ -152,10 +152,11 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
 
     /**
      * ⛓⛓ THE 13 ROOMS S4 REFUSED (lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04): their ROUND TRIP is fixed — the
-     * lab's capture, its close and the door's save give the committed payload back byte for byte — but every one is a
-     * Seedling room, whose sideless exits a region library cannot declare, so the door refuses it BY NAME with the
-     * hosted lab's own validator sentence (⚖ lab-14 2026-12-05, refuse-by-name). This tier keeps the cheap eleven;
-     * level_16__r1c1 and level_63__r0c1 (~30 s each) are in the slow file's corpus sweep.
+     * lab's capture, its close and the door's save give the committed payload back byte for byte. F1
+     * lab-maze-interior-exits (⚖ Robert R3; ⚖ design-13 STOP B): a region library now declares their interior exits, so
+     * the door OPENS them — VIEW-ONLY until F2: an unedited close is a no-op, and an edit is refused BY NAME (at the set
+     * adapter's `replace-room`, and at the save). This tier keeps the cheap eleven; level_16__r1c1 and level_63__r0c1
+     * (~30 s each) are in the slow file's corpus sweep.
      */
     const FORMERLY_REFUSED = Object.freeze({
         level_53__r2c2: 'counted', level_71__r0c6: 'counted', level_73__r0c4: 'counted',
@@ -163,36 +164,77 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
         level_30__r0c4: 'struck_from', level_62: 'struck_from', level_65__r0c2: 'struck_from',
         level_92__r1c7: 'struck_from', level_101__r0c6: 'struck_from',
     });
-    it('⛓ seedling_playthrough_maze: the rooms S4 refused round-trip byte-equal, and the door refuses them by the lab\'s sentence', { timeout: 120_000 }, () => {
+    const VIEW_ONLY = /is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. Nothing was changed\./s;
+    it('⛓ seedling_playthrough_maze: the rooms S4 refused round-trip byte-equal, and the door OPENS them, view-only', { timeout: 120_000 }, () => {
         const rules = rulesOf('seedling_playthrough_maze/AP_1/AP_1_rules.json');
         for (const region of Object.keys(FORMERLY_REFUSED)) {
             const payload = rules.preset_sidecars['1'][region].playable_payload;
             const before = bytes(payload);
             expect(bytes(labRoundTrip(region, payload)), region).toBe(before);
-            const lab = fakeLab();
-            const results = [];
-            const res = openLoadedRoomInLab(stubPanel(rules, region), {
-                bus: lab.bus, transport: lab.transport, onDone: (r) => results.push(r),
-            });
-            expect(res.ok, region).toBe(false);
-            expect(res.why).toContain(`"${region}"`);
-            expect(res.why).toContain('exit_sides');
-            expect(res.why).toMatch(/no boundary side .*the room is NOT changed/);
-            expect(lab.transport.record).toBeNull();
-            expect(results).toEqual([]);
+            const panel = panelOn(rules, region);
+            const world = panel.world;
+            const { res, results, lab } = drive(panel);
+            expect(res.ok, res.why).toBe(true);
+            // ⛓ the lab holds the room's document: edge sides none, its interior exits counted
+            const held = lab.transport.record.entries[0];
+            expect(held.exit_sides, region).toEqual([]);
+            expect(held.interior_exits, region).toBe(payload.exits.length);
+            expect(results, region).toEqual([{ ok: true, regionId: region, changed: false }]);
+            expect(panel.world).toBe(world);
+            expect(_lastSavedPayloadOf(world)).toBeNull();
             expect(bytes(payload)).toBe(before);
         }
     });
 
-    it('⛔ seedling_atlas_maze: every room is refused by the lab\'s sentence, and none is touched', () => {
+    /**
+     * ⛔⛔ VIEW-ONLY, BY NAME (⚖ design-13 b1/b2). MUTANT: drop the view-only gate (`viewOnlyRefusal` → null) → the
+     * painted wall lands in the library and comes back to the panel; here it is refused at the close with the sentence.
+     */
+    it('⛔ an edit to a Seedling room is refused by name at the close, and the panel\'s room is untouched', () => {
+        const rules = rulesOf('seedling_playthrough_maze/AP_1/AP_1_rules.json');
+        const region = 'level_6';
+        const payload = rules.preset_sidecars['1'][region].playable_payload;
+        const before = bytes(payload);
+        const panel = panelOn(rules, region);
+        const { x, y } = freeFloorCell(payload);
+        expect(() => drive(panel, paintWall(x, y))).toThrow(VIEW_ONLY);
+        expect(_lastSavedPayloadOf(panel.world)).toBeNull();
+        expect(bytes(payload)).toBe(before);
+    });
+
+    it('⛔ a save that carries an edit (from any route) is refused by the round trip\'s view-only save, by name', () => {
+        const rules = rulesOf('seedling_playthrough_maze/AP_1/AP_1_rules.json');
+        const region = 'level_6';
+        const payload = rules.preset_sidecars['1'][region].playable_payload;
+        const panel = panelOn(rules, region);
+        const lab = fakeLab();
+        const results = [];
+        const res = openLoadedRoomInLab(panel, { bus: lab.bus, transport: lab.transport, onDone: (r) => results.push(r) });
+        expect(res.ok, res.why).toBe(true);
+        const held = { library: lab.transport.record, overlay: {} };
+        lab.announce(null, held);
+        lab.announce(0, held);
+        const { at } = freeFloorCell(payload);
+        const entry = held.library.entries[0];
+        const tiles = [...entry.payload.tiles];
+        tiles[at] = 1;
+        const edited = { ...held, library: { ...held.library, entries: [{ ...entry, payload: { ...entry.payload, tiles } }] } };
+        lab.announce(null, edited);
+        expect(results).toHaveLength(1);
+        expect(results[0].ok).toBe(false);
+        expect(results[0].why).toMatch(/"level_6" is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. The save carries an edit, so it is REFUSED; nothing was changed\./s);
+        expect(_lastSavedPayloadOf(panel.world)).toBeNull();
+    });
+
+    it('⛓ seedling_atlas_maze: every room opens (view-only), and none is touched', () => {
         const rules = rulesOf('seedling_atlas_maze/AP_1/AP_1_rules.json');
         const rooms = Object.entries(rules.preset_sidecars['1'])
             .filter(([, e]) => e.substrate === 'maze' && e.playable_payload !== undefined);
-        expect(rooms.length).toBeGreaterThan(0);
+        expect(rooms.length).toBe(10);
         for (const [region, e] of rooms) {
-            const r = roomBaseline(region, e.playable_payload);
-            expect(r.ok, region).toBe(false);
-            expect(r.why).toMatch(/exit_sides.*no boundary side/s);
+            const before = bytes(e.playable_payload);
+            expect(roomBaseline(region, e.playable_payload), region).toEqual({ ok: true });
+            expect(bytes(e.playable_payload)).toBe(before);
         }
     });
 });
@@ -202,14 +244,20 @@ describe('⛔⛔ the door checks its document with the hosted lab\'s REAL valida
         const payload = rulesOf(rel).preset_sidecars['1'][region].playable_payload;
         return mazeRegionRoundTrip.open({ regionId: region, payload }, { captureDeps: LAB_CAPTURE_DEPS }).session.record;
     };
-    it('a procgen room\'s document is a valid region library; a Seedling room\'s is refused for its sideless exits', () => {
+    it('a procgen room\'s document is a valid region library; so is a Seedling room\'s, its exits interior (F1)', () => {
         const procgen = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
         const pRegion = Object.keys(procgen.preset_sidecars['1'])[0];
         expect(validateRegionLibrary(docOf('procgen_maze/AP_1/AP_1_rules.json', pRegion)).errors).toEqual([]);
         expect(labLoadRefusal(docOf('procgen_maze/AP_1/AP_1_rules.json', pRegion), pRegion)).toBeNull();
         const seed = docOf('seedling_playthrough_maze/AP_1/AP_1_rules.json', 'level_28__r0c6');
-        expect(validateRegionLibrary(seed).errors.join(' ')).toMatch(/exit_sides\[0\] must be one of N\/E\/S\/W, got null/);
-        expect(labLoadRefusal(seed, 'level_28__r0c6')).toMatch(/"level_28__r0c6".*exit_sides.*no boundary side/s);
+        expect(seed.entries[0].exit_sides).toEqual([]);
+        expect(seed.entries[0].interior_exits).toBeGreaterThan(0);
+        expect(validateRegionLibrary(seed).errors).toEqual([]);
+        expect(labLoadRefusal(seed, 'level_28__r0c6')).toBeNull();
+        // ⛔ MUTANT: the capture forgets `interior_exits` → `[]` alone is refused again, by today's sentence
+        const { interior_exits: _n, ...bare } = seed.entries[0];
+        expect(labLoadRefusal({ ...seed, entries: [bare] }, 'level_28__r0c6'))
+            .toMatch(/"level_28__r0c6".*exit_sides must be a non-empty array/s);
     });
     it('⛔ a forced-invalid document: the refusal reaches the caller as the validator\'s sentence (no silent ok)', () => {
         const procgen = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
@@ -282,51 +330,32 @@ describe('⛓⛓⛓ one edit made in the lab comes back as exactly that edit in 
     });
 });
 
-describe('⛓⛓ the rooms S4 refused: one edit in each class comes back as exactly that edit (the round trip)', () => {
+describe('⛔⛔ the rooms S4 refused: an edit is refused BY NAME — view-only until F2 (F1, ⚖ design-13 STOP B)', () => {
+    /**
+     * ⛓ MOVED at F1 lab-maze-interior-exits (named in the as-built): lab-maze-refused-rooms-fix pinned that one edit in
+     * each class came back as exactly that edit through `labRoundTrip` — a path no reader could reach (the hosted lab
+     * refused every Seedling room's document). F1 opens these rooms, and design-13 ruled them VIEW-ONLY until F2's
+     * "Make an editable copy": the same edit is now REFUSED by name at the set adapter's `replace-room`, and the
+     * committed payload is untouched. The unedited round trip stays byte-faithful (the per-world block above and the
+     * slow corpus sweep); edit fidelity returns with F2's copy.
+     */
     const SPM = 'seedling_playthrough_maze/AP_1/AP_1_rules.json';
-    /** The keys whose bytes differ, and the tile indices that changed. */
-    const delta = (saved, original) => ({
-        keys: Object.keys({ ...saved, ...original }).filter((k) => bytes(saved[k]) !== bytes(original[k])),
-        tiles: saved.tiles.map((t, i) => (t !== original.tiles[i] ? i : -1)).filter((i) => i >= 0),
-    });
     const cellsOf = (payload) => [
         ...(payload.blocks ?? []), ...(payload.buttons ?? []), ...(payload.traps ?? []),
     ].map((c) => `${c.x},${c.y}`);
+    const VIEW_ONLY = /replace-room REFUSED — room 0 \(".*"\) is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. Nothing was changed\./s;
 
     it.each([
-        // both causes at once: a Dark Shield gate (counted, payload-only save) and a fire rock's struck_from
         ['level_53__r2c2', 'counted + struck_from'],
-        // a strike pole, the full save
         ['level_62', 'struck_from'],
-    ])('%s (%s): a wall painted in the lab is the ONE tile that changed', (region) => {
+    ])('%s (%s): a wall painted in the lab is refused by name, and the room is untouched', (region) => {
         const original = rulesOf(SPM).preset_sidecars['1'][region].playable_payload;
         const before = bytes(original);
-        const { x, y, at } = freeFloorCell(original, cellsOf(original));
-        const saved = labRoundTrip(region, original, paintWall(x, y));
-        expect(delta(saved, original)).toEqual({ keys: ['tiles'], tiles: [at] });
-        expect(Object.keys(saved)).toEqual(Object.keys(original));
-        expect(bytes(original)).toBe(before);
-    });
-
-    /**
-     * ⛔⛔ STALENESS (⚖ design-11): a counted room saved payload-only carries NO derived field, and a world built from it
-     * re-derives in the panel's Verifier, which refuses the count with the engine's own sentence (parity: the panel
-     * editor could not analyse it either). Nothing downstream picks the room up without re-deriving.
-     */
-    it('⛔ level_53__r2c2: an edited counted room keeps no derived field, and the Verifier re-derives and refuses', () => {
-        const region = 'level_53__r2c2';
-        const rules = rulesOf(SPM);
-        const original = rules.preset_sidecars['1'][region].playable_payload;
         const { x, y } = freeFloorCell(original, cellsOf(original));
-        const saved = labRoundTrip(region, original, paintWall(x, y));
-        for (const k of ['extracted_rules', 'access_rule', 'paths', 'locations', 'compiled', 'route_sets_capped']) {
-            expect(Object.hasOwn(saved, k), `stored payload carries ${k}`).toBe(false);
-        }
-        expect(bytes(saved.exits)).toBe(bytes(original.exits));
-        const panel = panelOn(rules, region);
-        panel.adoptRoomFromLab(panel.world, deserialize(saved));
-        expect(panel._rulesReadout).toBeNull();
-        expect(panel._verifierResult?.error).toMatch(/needs 2× 'Progressive Shield'/);
+        expect(() => labRoundTrip(region, original, paintWall(x, y))).toThrow(VIEW_ONLY);
+        expect(bytes(original)).toBe(before);
+        // ⛓ and with NO edit the round trip is still the room, byte for byte
+        expect(bytes(labRoundTrip(region, original))).toBe(before);
     });
 });
 
@@ -381,11 +410,11 @@ describe('⛔ a closed room lands only in the panel\'s current room', () => {
     });
 
     /**
-     * ⛓ Shared-world aliases exist only in the Seedling presets, whose rooms the hosted lab cannot load
-     * (lab-maze-refused-rooms-fix): the alias still resolves to its CARRIER, and the refusal names the carrier's room.
-     * The document's own name and id are pinned on a procgen room (`asPanelDocument`, the in-app door row).
+     * ⛓ Shared-world aliases exist only in the Seedling presets (lab-maze-refused-rooms-fix): the alias resolves to its
+     * CARRIER, and the door opens the CARRIER's room (F1: view-only). The document's own name and id are pinned on a
+     * procgen room (`asPanelDocument`, the in-app door row).
      */
-    it('⛓ a shared-world alias resolves to its CARRIER\'s room (and is refused by name for it)', () => {
+    it('⛓ a shared-world alias resolves to its CARRIER\'s room, which the door opens (view-only)', () => {
         const rules = rulesOf('seedling_playthrough_maze/AP_1/AP_1_rules.json');
         const sidecars = rules.preset_sidecars['1'];
         const [alias, a] = Object.entries(sidecars).find(([, e]) => e.shared_world && e.playable_payload === undefined);
@@ -394,9 +423,10 @@ describe('⛔ a closed room lands only in the panel\'s current room', () => {
         expect(carrier).not.toBe(alias);
         const lab = fakeLab();
         const res = openLoadedRoomInLab(stubPanel(rules, alias), { bus: lab.bus, transport: lab.transport });
-        expect(res.ok).toBe(false);
-        expect(res.why).toContain(`"${carrier}"`);
-        expect(lab.transport.record).toBeNull();
+        expect(res.ok, res.why).toBe(true);
+        expect(res.regionId).toBe(alias);
+        expect(lab.transport.record.entries[0].entry_id).toBe(carrier);
+        expect(lab.transport.record.entries[0].interior_exits).toBeGreaterThan(0);
     });
 
     it('⛓ the document is the PANEL\'s, by name and id (the lab files every close under it in Lab sets)', () => {

@@ -3,6 +3,7 @@
 
 import eventBus from './eventBus.js';
 import { centralRegistry } from './centralRegistry.js';
+import panelManager, { announcePanelReady } from './panelManager.js';
 
 // Helper function for logging
 function log(level, message, ...data) {
@@ -607,6 +608,8 @@ class MobileLayoutManager {
           if (typeof uiProvider.onMount === 'function') {
             uiProvider.onMount(mockContainer, componentState);
           }
+          // ⛓ S1: mounted — ensurePanel / ui:panelReady listeners.
+          announcePanelReady(componentType);
 
           // Panels will initialize themselves when they receive app:readyForUiDataLoad event
 
@@ -666,9 +669,19 @@ class MobileLayoutManager {
    */
   attachEventListeners() {
     // Listen for panel activation requests
+    // ⛓ S1: one ensure path (panelManager.ensurePanel → _ensureMobilePanel,
+    // which creates the instance if needed and shows it). `ensure: false`
+    // keeps the plain show.
+    panelManager.attachMobileLayout(this);
     eventBus.subscribe('ui:activatePanel', (payload) => {
       if (payload && payload.panelId) {
-        this.showPanel(payload.panelId);
+        if (payload.ensure === false) {
+          this.showPanel(payload.panelId);
+          return;
+        }
+        panelManager.ensurePanel(payload.panelId).catch((err) => {
+          log('warn', `Panel not opened: ${payload.panelId} (${err?.code ?? err?.message ?? err})`);
+        });
       }
     }, 'mobileLayoutManager');
 

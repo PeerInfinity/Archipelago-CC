@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "library_id": "demo-maze-pack-3dd25239",
+  "library_id": "demo-maze-pack-a5a4a62d",
   "name": "Demo Maze Pack",
   "description": "A small committed pack of four hand-picked 11x11 maze rooms (all four exit sides, 2–3 location slots each) for exercising the region-library content source. Generated deterministically; see scripts/procgen/region-library-validate.mjs.",
   "provenance": {
     "generator": "region-library demo (F3)",
-    "content_hash": "3dd25239"
+    "content_hash": "a5a4a62d"
   },
   "entries": [
     {
@@ -82,7 +82,7 @@
           1,
           1,
           0,
-          1,
+          0,
           1,
           1,
           1,
@@ -93,7 +93,7 @@
           1,
           1,
           0,
-          1,
+          0,
           1,
           1,
           1,
@@ -104,7 +104,7 @@
           1,
           1,
           0,
-          1,
+          0,
           1,
           1,
           1,
@@ -345,7 +345,7 @@
           0,
           1,
           0,
-          1,
+          0,
           0,
           0,
           0,
@@ -433,7 +433,7 @@
         ],
         "obstacleLib": {},
         "itemLib": {},
-        "longestShortestPath": 23
+        "longestShortestPath": 21
       },
       "carried_rules": null,
       "location_slots": 2
@@ -697,10 +697,10 @@
           1,
           1,
           0,
-          1,
           0,
           0,
           0,
+          0,
           1,
           0,
           0,
@@ -708,7 +708,7 @@
           1,
           1,
           0,
-          1,
+          0,
           1,
           1,
           0,
@@ -863,7 +863,7 @@
         ],
         "obstacleLib": {},
         "itemLib": {},
-        "longestShortestPath": 33
+        "longestShortestPath": 31
       },
       "carried_rules": null,
       "location_slots": 2

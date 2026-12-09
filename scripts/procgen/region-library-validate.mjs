@@ -25,8 +25,10 @@ import {
 
 
 import { argvHelp } from './argvHelp.js';
+import { preloadScriptContent } from './preloadContent.js';
 
 argvHelp(import.meta.url);
+await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
 const argv = process.argv.slice(2);
 const restamp = argv.includes('--restamp');
 const file = argv.find((a) => !a.startsWith('--'));

@@ -493,16 +493,16 @@ export class GraphInteractionManager {
     // Update visibility of labels based on zoom level
     if (zoom < this.ui.zoomLevels.hideAllLabels) {
       // Hide all labels
-      this.ui.cy.style()
-        .selector('node').style('label', '')
-        .selector('edge').style('label', '')
-        .update();
+      this.applyLabelRules([
+        ['node', ''],
+        ['edge', ''],
+      ]);
     } else if (zoom < this.ui.zoomLevels.showRegionNames) {
       // Still hide all labels
-      this.ui.cy.style()
-        .selector('node').style('label', '')
-        .selector('edge').style('label', '')
-        .update();
+      this.applyLabelRules([
+        ['node', ''],
+        ['edge', ''],
+      ]);
     } else if (zoom < this.ui.zoomLevels.showRegionCounts) {
       // Show only region names, no counts
       const staticData = stateManager.getStaticData();
@@ -527,62 +527,80 @@ export class GraphInteractionManager {
       });
       // Apply the labels and hide edge labels
       // Show location labels if forced (at same zoom as region labels)
-      this.ui.cy.style()
-        .selector('node.region').style('label', 'data(label)')
-        .selector(`node.${GROUP_CLASS}`).style('label', 'data(label)')
-        .selector('.location-node').style('label', forceShowLocationLabels ? 'data(label)' : '')
-        .selector('edge').style('label', '')
-        .update();
+      this.applyLabelRules([
+        ['node.region', 'data(label)'],
+        [`node.${GROUP_CLASS}`, 'data(label)'],
+        ['.location-node', forceShowLocationLabels ? 'data(label)' : ''],
+        ['edge', ''],
+      ]);
     } else if (zoom < this.ui.zoomLevels.showRegionEdgeLabels) {
       // Show region names with counts
       this.updateRegionLabelsWithCounts();
       // Show location labels if forced (at same zoom as region labels)
-      this.ui.cy.style()
-        .selector('node.region').style('label', 'data(label)')
-        .selector(`node.${GROUP_CLASS}`).style('label', 'data(label)')
-        .selector('.location-node').style('label', forceShowLocationLabels ? 'data(label)' : '')
-        .selector('edge').style('label', '')
-        .update();
+      this.applyLabelRules([
+        ['node.region', 'data(label)'],
+        [`node.${GROUP_CLASS}`, 'data(label)'],
+        ['.location-node', forceShowLocationLabels ? 'data(label)' : ''],
+        ['edge', ''],
+      ]);
     } else if (zoom < this.ui.zoomLevels.showLocationNodes) {
       // Show region nodes with counts and edge labels
       this.updateRegionLabelsWithCounts();
       // Apply all labels except location nodes (unless forced)
-      this.ui.cy.style()
-        .selector('node.region').style('label', 'data(label)')
-        .selector(`node.${GROUP_CLASS}`).style('label', 'data(label)')
-        .selector('node.player').style('label', 'data(label)')
-        .selector('.location-node').style('label', forceShowLocationLabels ? 'data(label)' : '')
-        .selector('edge[label]').style('label', edgeLabelStyle)
-        .selector('.region-location-edge').style('label', '')
-        .update();
+      this.applyLabelRules([
+        ['node.region', 'data(label)'],
+        [`node.${GROUP_CLASS}`, 'data(label)'],
+        ['node.player', 'data(label)'],
+        ['.location-node', forceShowLocationLabels ? 'data(label)' : ''],
+        ['edge[label]', edgeLabelStyle],
+        ['.region-location-edge', ''],
+      ]);
     } else if (zoom < this.ui.zoomLevels.showLocationLabels) {
       // Show everything except location labels
       this.updateRegionLabelsWithCounts();
-      this.ui.cy.style()
-        .selector('node.region').style('label', 'data(label)')
-        .selector(`node.${GROUP_CLASS}`).style('label', 'data(label)')
-        .selector('node.player').style('label', 'data(label)')
-        .selector('.location-node').style('label', forceShowLocationLabels ? 'data(label)' : '')
-        .selector('edge[label]').style('label', edgeLabelStyle)
-        .selector('.region-location-edge').style('label', '')
-        .update();
+      this.applyLabelRules([
+        ['node.region', 'data(label)'],
+        [`node.${GROUP_CLASS}`, 'data(label)'],
+        ['node.player', 'data(label)'],
+        ['.location-node', forceShowLocationLabels ? 'data(label)' : ''],
+        ['edge[label]', edgeLabelStyle],
+        ['.region-location-edge', ''],
+      ]);
     } else {
       // Show everything including location labels
       this.updateRegionLabelsWithCounts();
-      this.ui.cy.style()
-        .selector('node.region').style('label', 'data(label)')
-        .selector(`node.${GROUP_CLASS}`).style('label', 'data(label)')
-        .selector('node.player').style('label', 'data(label)')
-        .selector('.location-node').style('label', 'data(label)')
-        .selector('edge[label]').style('label', edgeLabelStyle)
-        .selector('.region-location-edge').style('label', '')
-        .update();
+      this.applyLabelRules([
+        ['node.region', 'data(label)'],
+        [`node.${GROUP_CLASS}`, 'data(label)'],
+        ['node.player', 'data(label)'],
+        ['.location-node', 'data(label)'],
+        ['edge[label]', edgeLabelStyle],
+        ['.region-location-edge', ''],
+      ]);
     }
 
     // Reapply path highlighting after any style updates that might have reset it
     this.highlightPathEdges();
     // ⛓ bot-plan-path: the labels above may have been rewritten: a drawn plan's suffixes follow.
     this.ui.botPlanLayer?.onLabelsRewritten?.();
+  }
+
+  /**
+   * Set the zoom band's label rules (`[[selector, label]]`) on the stylesheet. `cy.style().selector().style()` APPENDS
+   * blocks: run on every zoom/pan event, that grew the stylesheet without bound (3,400+ blocks after a few world loads),
+   * and every later restyle walks all of them. So the rules are written only when they differ from the last ones this
+   * wrote, or when the stylesheet changed since (its length moved, or it is another instance's): the blocks written last
+   * still win the cascade then, as nothing else here sets `label`.
+   */
+  applyLabelRules(rules) {
+    const style = this.ui.cy.style();
+    const key = JSON.stringify(rules);
+    const last = this._lastLabelRules;
+    if (last && last.style === style && last.key === key && last.length === style.length) return;
+    let s = style;
+    for (const [selector, label] of rules) s = s.selector(selector).style('label', label);
+    s.update();
+    this._lastLabelRules = { style, key, length: style.length };
   }
 
   updateRegionLabelsWithCounts() {

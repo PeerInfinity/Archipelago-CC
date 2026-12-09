@@ -2019,9 +2019,12 @@ function sidecarRegions(doc, slot) {
  *    payload. H6b made the assembler read the level's own portal ids, and the
  *    bounce door went 15/25 → **25/25** over the committed corpus — which left
  *    this claim with no bounce subject at all. The ten `seedling_atlas_maze`
- *    rooms are the refusal that remains, so the press-then-refuse arm drives
+ *    rooms were the refusal that remained, so the press-then-refuse arm drove
  *    one of those and slot 3 now asserts the OPPOSITE: every bounce region of
- *    the slot offers its room, `exit_up` regions included.
+ *    the slot offers its room, `exit_up` regions included. ⛓ **F1 (interior
+ *    exits) took that last subject too:** the atlas rooms now open view-only,
+ *    so the atlas arm asserts that the press OPENS `starting_house` VIEW-ONLY:
+ *    an edited close refused by name, an unedited one byte-equal.
  */
 export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testController) {
     try {
@@ -2082,31 +2085,137 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
             '⛓ every bounce region of slot 3 offers its room (H6b: was 3 of 5)',
             String(bounceRegions.length), String(bounceEnabled));
 
-        /* ── the check-(1) refusal, on the document that still fails it ──── */
+        /* ── the atlas room: F1 OPENS it VIEW-ONLY, it is no longer refused ──── */
+        // ⛓ F1 (lab-maze-interior-exits) — the ten `seedling_atlas_maze` rooms carry
+        //   interior (side-null) exits; the lab now opens them VIEW-ONLY and an
+        //   unedited close hands back the original payload byte-equal, so check (1)
+        //   no longer refuses them. No committed document fails check (1) any more
+        //   (the door sweep opens 1,192 of 1,192), so this arm asserts the opposite
+        //   of what it used to, as H6b did for slot 3: the press OPENS the room —
+        //   and it is VIEW-ONLY (⚖ design-13 b1; js-35): an EDITED close is refused
+        //   by name and moves nothing, an UNEDITED close returns the payload
+        //   byte-equal. ⛓ The lab host is the same panel-shaped stub
+        //   `apworldEditOpensTheLabDoorAndItsSaveIsOneOp` uses, so the row is the
+        //   only author of the close (see that row's note).
         const atlasPanel = await openHub(testController, ATLAS_MAZE_PRESET_PATH);
         if (atlasPanel) {
-            selectTab(atlasPanel, 'regions');
-            const refusedRegion = 'starting_house';
-            const before = await testController.pollForValue(
-                () => editButtonFor(refusedRegion), `the atlas room "${refusedRegion}"'s button`,
-                8000, 50);
-            testController.reportCondition(
-                '⛓ it starts ENABLED — the cheap half of the check cannot see the payload',
-                !!before && !before.disabled);
-            if (before) before.click();
-            const named = await testController.pollForValue(
-                () => {
-                    const b = editButtonFor(refusedRegion);
-                    return b && b.disabled && b.title ? b : null;
-                },
-                'the pressed button is disabled and names its reason', 8000, 50);
-            testController.reportCondition(
-                '⛔ …and after the press it is DISABLED with the reason in its title',
-                !!named && named.title.includes('UNCHANGED would already rewrite'));
-            testController.reportCondition(
-                'the status line says the same thing',
-                !!atlasPanel.statusLabel
-                    && atlasPanel.statusLabel.textContent.includes('Edit refused'));
+            const displaced = labPanelInstances().filter((p) => p.substrate === 'maze');
+            for (const p of displaced) unregisterLabPanelInstance(p);
+            const sent = { load: null, navigate: null, beside: null };
+            const host = {
+                substrate: 'maze',
+                iframeId: 'apworld-f1-atlas-stub',
+                // ⛓ F2 — the second argument is what travels BESIDE the document (`original` for a view-only room)
+                load: (payload, beside) => { sent.load = payload; sent.beside = beside ?? null; return true; },
+                navigate: (search) => { sent.navigate = search; return true; },
+                raise: () => true,
+                _note: () => {},
+            };
+            registerLabPanelInstance(host);
+            appEventBus.registerPublisher('procgenLab:levelChanged', 'tests');
+            const alerts = [];
+            const originalAlert = window.alert;
+            window.alert = (m) => { alerts.push(String(m)); };
+            try {
+                selectTab(atlasPanel, 'regions');
+                const atlasRegion = 'starting_house';
+                const player = atlasPanel.playerId;
+                const payloadNow = () => JSON.stringify(
+                    atlasPanel.rulesDoc.preset_sidecars[player][atlasRegion].playable_payload);
+                const payloadBefore = payloadNow();
+                const opsBefore = atlasPanel.session.ops().length;
+                const envelope = (room, record) => ({
+                    substrate: 'maze', iframeId: host.iframeId,
+                    payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
+                });
+                /** press Edit ▸, walk the door to "room 0 open", return the held record */
+                const pressAndOpen = async (label) => {
+                    sent.load = null; sent.navigate = null; sent.beside = null;
+                    const btn = await testController.pollForValue(
+                        () => editButtonFor(atlasRegion),
+                        `${label}: the atlas room "${atlasRegion}"'s button`, 8000, 50);
+                    testController.reportCondition(
+                        `${label}: the atlas room's Edit ▸ is ENABLED`, !!btn && !btn.disabled);
+                    if (!btn) return null;
+                    btn.click();
+                    const library = await testController.pollForValue(
+                        () => sent.load ?? null, `${label}: the maze lab was handed the room`, 30000, 50);
+                    testController.reportCondition(
+                        `${label}: the press OPENS the room — "Editing", never "Edit refused" (F1)`,
+                        !!library && String(atlasPanel._opMessage ?? '').startsWith(`Editing "${atlasRegion}"`));
+                    if (!library) return null;
+                    // ⛓ F2 (⚖ js-35 (a)) — a VIEW-ONLY room's ORIGINAL travels beside the document: the room's own
+                    //   committed payload, by id, with the map the document declares
+                    const orig = sent.beside?.original ?? null;
+                    testController.reportCondition(
+                        `${label}: the room's ORIGINAL travels beside the document (F2), not inside it`,
+                        !!orig && orig.region_id === atlasRegion && JSON.stringify(orig.playable_payload) === payloadNow()
+                            && orig.map_document === atlasPanel.rulesDoc.region_atlas?.[player]?.map_document
+                            && !JSON.stringify(library).includes('"original"'));
+                    const held = { library, overlay: {} };
+                    testController.eventBus.publishAs(
+                        'procgenLab:levelChanged', envelope(null, held), 'tests');
+                    await testController.pollForValue(
+                        () => sent.navigate ?? null, `${label}: the door asked for room 0`, 8000, 50);
+                    testController.eventBus.publishAs(
+                        'procgenLab:levelChanged', envelope(0, held), 'tests');
+                    return held;
+                };
+
+                // ── 1: an EDITED close is REFUSED by name, and nothing moves ──
+                const held1 = await pressAndOpen('edited close');
+                if (held1) {
+                    const entry = held1.library.entries[0];
+                    testController.reportCondition(
+                        '⛓ the room the door hands over declares its interior exits',
+                        entry.interior_exits > 0
+                            && entry.payload.exits.some((e) => e.side === null));
+                    const edited = JSON.parse(JSON.stringify(held1));
+                    const t = edited.library.entries[0].payload.tiles;
+                    const at = t.findIndex((v) => v === 0);
+                    t[at] = 1;                                   // one floor cell painted wall
+                    testController.eventBus.publishAs(
+                        'procgenLab:levelChanged', envelope(null, edited), 'tests');
+                    const refused = await testController.pollForCondition(
+                        () => String(atlasPanel._opMessage ?? '').startsWith('Save refused'),
+                        'the edited close answered', 8000, 50);
+                    const said = String(atlasPanel._opMessage ?? '');
+                    testController.reportCondition(
+                        `⛔ an EDITED close is REFUSED by name, VIEW-ONLY (${said.slice(0, 160)})`,
+                        refused && /is derived from Seedling level \d+: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)/.test(said)
+                            && /The save carries an edit, so it is REFUSED/.test(said));
+                    testController.assertEqual('…the refused edit added no op', String(opsBefore),
+                        String(atlasPanel.session.ops().length));
+                    testController.assertEqual('…and the room\'s payload is byte-equal',
+                        payloadBefore, payloadNow());
+                }
+
+                // ── 2: an UNEDITED close hands back the original payload byte-equal ──
+                const held2 = await pressAndOpen('unedited close');
+                if (held2) {
+                    testController.eventBus.publishAs(
+                        'procgenLab:levelChanged', envelope(null, held2), 'tests');
+                    // ⛓ MEASURED: the hub answers an unedited close "No change (…)" and
+                    //   records NO op — the save handed back the original payload.
+                    const answered = await testController.pollForCondition(
+                        () => /^(No change|Save refused)/.test(String(atlasPanel._opMessage ?? '')),
+                        'the unedited close answered', 8000, 50);
+                    const said = String(atlasPanel._opMessage ?? '');
+                    testController.reportCondition(
+                        `the unedited close is accepted as NO CHANGE (${said.slice(0, 120)})`,
+                        answered && said.startsWith('No change'));
+                    testController.assertEqual('…it added no op', String(opsBefore),
+                        String(atlasPanel.session.ops().length));
+                    testController.assertEqual(
+                        '⛓ b1: after the unedited close the room\'s playable_payload is BYTE-EQUAL',
+                        payloadBefore, payloadNow());
+                }
+            } finally {
+                window.alert = originalAlert;
+                atlasPanel._closeRoomEditor?.();
+                unregisterLabPanelInstance(host);
+                for (const p of displaced) registerLabPanelInstance(p);
+            }
         }
 
         /* ── the jta control: no room editor at all ──────────────────────── */
@@ -2471,7 +2580,9 @@ registerTest({
                + 'bounce region whose payload does not round-trip starts enabled (the cheap '
                + 'half of the check cannot see a payload), and after the press is DISABLED '
                + 'with its own reason in the title while a sibling in the same slot stays '
-               + 'open; and a jta region — a substrate with no roomEditor — is disabled '
+               + 'open; an atlas-maze room (interior exits) OPENS on the press VIEW-ONLY (F1): an '
+               + 'edited close is refused by name and an unedited close leaves its payload byte-equal; '
+               + 'and a jta region — a substrate with no roomEditor — is disabled '
                + 'without being pressed at all; and a Seedling region — a substrate that '
                + 'HAS a room editor and declares `regionRoundTrip: {refused}` — is disabled '
                + 'with the substrate\'s OWN sentence about its payload, which is the one case '

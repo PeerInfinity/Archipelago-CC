@@ -24,7 +24,7 @@ export const CENSUS_KEYS = [
     'idleLoops1', 'idleLoopsChallenge', 'idleLoops_substrate', 'prestigeBackup',
     'updateRate', 'latestTheme', 'loadingText', 'loadPredictor', 'disabledMenus', 'actionListHeight',
     'localhost/frontend/modules/flashPanel/seedling.swf/shrumsave',
-    'seedlingJsSave_0123456789abcdef', 'seedlingCheckpoints_0123456789abcdef',
+    'seedlingJsSave_0123456789abcdef',
     'seedlingRuffleSaveAside_localhost/frontend/modules/flashPanel/swf/seedling_injected.swf/shrumsave',
 ];
 
@@ -79,9 +79,10 @@ describe('storage census — IndexedDB, both ways', () => {
     const declared = idbDeclarations(declarations).map((d) => d.value);
     const opened = readSourceIdbOpens();
 
-    it('the census reads the tree: it finds the document library and the bounce demo page opening their databases', () => {
+    it('the census reads the tree: it finds the document library, the Seedling checkpoint database and the bounce demo page opening their databases', () => {
         expect(opened.map((o) => `${o.path} → ${o.name}`).sort()).toEqual([
             'modules/bounceDemo/djReal/index.html → bounceDjReal',
+            'modules/flashPanel/seedlingCheckpointIdb.js → archipelago-cc-seedling-checkpoints',
             'modules/procgenCore/documentLibraryIdb.js → archipelago-cc-document-library',
         ]);
     });
@@ -91,9 +92,12 @@ describe('storage census — IndexedDB, both ways', () => {
             .toEqual({ unresolved: [], undeclared: [], unopened: [], staleAllowed: [] });
     });
 
-    it('the library database is declared exactly once, by procgenLabPanel, as user data', () => {
-        expect(idbDeclarations(declarations).map((d) => [d.moduleId, d.value, d.kind]))
-            .toEqual([['procgenLabPanel', 'archipelago-cc-document-library', 'user']]);
+    it('each database is declared exactly once, as user data: the library by procgenLabPanel, the checkpoints by flashPanel', () => {
+        expect(idbDeclarations(declarations).map((d) => [d.moduleId, d.value, d.kind]).sort())
+            .toEqual([['flashPanel', 'archipelago-cc-seedling-checkpoints', 'user'], ['procgenLabPanel', 'archipelago-cc-document-library', 'user']]);
+    });
+    it('no localStorage key of the old checkpoint sets is declared any more (they are deleted at boot)', () => {
+        expect(ownerOf('seedlingCheckpoints_0123456789abcdef', declarations)).toBeFalsy();
     });
 
     it('RED both ways on synthetic inputs: an undeclared open, a declared name nobody opens, a stale allow-list entry', () => {

@@ -5313,8 +5313,10 @@ class ApworldEditorUI {
         return;
       }
       this.eventBus.publish('ui:activatePanel', { panelId: target.panelId });
+      // ⛓ S1 open-on-demand: a closed panel is reopened; one switched off in
+      //   the Modules panel stays off.
       this._opMessage = `Opened ${row.label} (${target.panelId}). ⚠ Nothing happens if that `
-        + 'panel is not in the current layout.';
+        + 'panel is switched off in the Modules panel.';
       this._renderChrome();
       return;
     }

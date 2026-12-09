@@ -101,7 +101,9 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
                 if (gs.addCustomAction(WAIT_ACTION, params) === false) break;
                 waited += w;
             }
-            if (gs.addCustomAction(ACT_ACTION, { nodeId, label, regionName: nodeId }) === false) break;
+            // AN-REGIONS-1: the way there rides IN the act (one entry), stated so Loops prices it.
+            const travel = plan.travels?.[k] ?? 0;
+            if (gs.addCustomAction(ACT_ACTION, { nodeId, label, regionName: nodeId, ...(travel > 0 ? { travel } : {}) }) === false) break;
             queued += 1;
         }
         if (queued < plan.acts) {

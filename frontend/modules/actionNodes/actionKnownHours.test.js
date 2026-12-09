@@ -308,16 +308,21 @@ describe('(v) the bot and the planner play by the logic: the same plans with the
     });
 });
 
-describe('(vi) a world with no learnt box is drawn exactly as before (every committed preset)', () => {
-    const presets = committedActionPresets();
-    it('no committed preset carries a box, and the export of none of their cases has one', () => {
+describe('(vi) a world with no learnt box is drawn exactly as before (every committed preset whose case has none)', () => {
+    // AN-REGIONS-2: The Last Tide is the first committed world whose case has a learnt box; a preset carries a box
+    // exactly when its case's export has one, and every other is drawn as before.
+    const all = committedActionPresets();
+    const presets = all.filter((r) => caseBoxForGraph(read(r.graph)) === null);
+    it('a committed preset carries a box exactly when its case\'s export has one; most have none', () => {
         expect(presets.length).toBeGreaterThan(0);
-        for (const r of presets) {
+        for (const r of all) {
             const rules = read(r.out);
-            expect(rules.action_nodes[P].mystery?.box, r.out).toBeUndefined();
-            expect(toldOfBlock(rules.action_nodes[P]), r.out).toBeNull();
-            const graph = read(r.graph);
-            expect(caseBoxForGraph(graph), r.graph).toBeNull();
+            const hasBox = caseBoxForGraph(read(r.graph)) !== null;
+            if (hasBox) expect(rules.action_nodes[P].mystery?.box?.kind, r.out).toBe('learnt');
+            else {
+                expect(rules.action_nodes[P].mystery?.box, r.out).toBeUndefined();
+                expect(toldOfBlock(rules.action_nodes[P]), r.out).toBeNull();
+            }
             void caseLogicForGraph; void casePresentForGraph;
         }
     });

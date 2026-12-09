@@ -18,7 +18,7 @@
  * Pure apart from what `context` hands in: no registry, no DOM, no I/O.
  */
 
-import { formatClock, formatMana, isReached, loopStartState, perform, waitOf } from './actionModel.js';
+import { formatClock, formatPoolTime, isReached, loopStartState, perform, travelOf, waitOf } from './actionModel.js';
 import { PLAN_KINDS, livePrices, planLoop } from './actionPlanner.js';
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
@@ -83,11 +83,12 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
         instances.set(to, n);
         path.push({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: exit, instanceNumber: n });
     };
-    const act = (id) => {
+    const act = (id, travel = 0) => {
         const node = model.nodes[model.nodeIx.get(id)];
         path.push({
             type: 'customAction', actionName: ACT_ACTION,
-            params: { nodeId: id, label: node.name, regionName: id },
+            // AN-REGIONS-1: the way there is IN the act (one entry), stated so Loops prices it with the act (`actTravelOf`).
+            params: { nodeId: id, label: node.name, regionName: id, ...(travel > 0 ? { travel } : {}) },
             sourceRegion: id, instanceNumber: instances.get(id) ?? 1,
         });
     };
@@ -97,7 +98,7 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
     let state = start;
     const wait = (id, units) => {
         const node = model.nodes[model.nodeIx.get(id)];
-        const amount = unit ? `${formatMana(units)} ${unit}` : formatMana(units);
+        const amount = formatPoolTime(units, { unit, minutesPerUnit: model.clock?.minutesPerUnit });
         path.push({
             type: 'customAction', actionName: WAIT_ACTION,
             // AN-HOURS-1: the label names no opening hour for a window the case keeps back (the wait itself is the plan's).
@@ -110,9 +111,11 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
         if (!hops) throw new Error(`actionLoopBot: no open route from '${at}' to '${id}'`);
         for (const h of hops) move(h.from, h.to, h.exit);
         at = id;
-        const w = waitOf(model, state, model.nodeIx.get(id));
+        const i = model.nodeIx.get(id);
+        const w = waitOf(model, state, i);
         if (w > 0) wait(id, w);
-        act(id);
+        // The wait above is measured from the arrival, so after it the way there is unchanged (`travelOf` reads `at`).
+        act(id, travelOf(model, state, i));
     };
     for (const id of plan) {
         visit(id);
@@ -162,6 +165,8 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
         const st = continueFrom.state;
         start = { counts: st.counts.slice(), stats: st.stats.slice(), resources: st.resources.slice(),
             mana: Number(continueFrom.mana) || 0, spent: 0, clock: st.clock ?? 0, known: (st.known ?? start.known ?? []).slice() };
+        // AN-REGIONS-1: where the running loop stands (the runtime's live state carries it in a graph with regions).
+        if (model.regioned) start.at = Number.isInteger(st.at) ? st.at : model.travelStart;
     }
     // AN-HOURS-1: `hiddenWindows` (node ids) changes only the texts — the wait labels and the reasoning lines.
     const p = planLoop(model, { items, checked, xp, start, solved, hiddenWindows });

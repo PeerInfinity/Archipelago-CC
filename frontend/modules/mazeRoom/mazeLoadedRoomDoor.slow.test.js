@@ -16,6 +16,14 @@
  * (by its sentence); the names-only extraction equals the extractor's minus its derived fields wherever the extractor
  * accepts; and the capture serializer adds `action_lib` to EXACTLY the payloads whose carried `struck_from` names an
  * action — every other room's capture is byte-identical to `serializeMazeWorld`'s.
+ *
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3 "Allow interior exits"; ⚖ design-13 STOP B): a region library declares
+ * interior exits (`exit_sides` edge sides only, `interior_exits` counted), so the door opens **all 1,192** and refuses
+ * **0** — the 126 VIEW-ONLY. The same sweep pins, through the REAL loader (`parseRegionLibrary` →
+ * `validateRegionLibrary` with the registry's capability check): every Seedling-derived room in a one-entry library AND
+ * in its whole preset's library; the 342 `side: null` exits byte-equal through capture → entry → load → save; and the
+ * view-only save hands back the ORIGINAL payload, verbatim, from either capture (the hub's and the lab's) — never a
+ * re-serialisation of a capture that drops `shared_world` / `entry_gates` / `traps` (⚖ design-13 b1).
  */
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,7 +32,12 @@ import { describe, expect, it } from 'vitest';
 
 import './mazeRoomLibrary.js'; // the registry's maze entry: the lab loader's capability check runs as in the app
 import { labRoundTrip, roomBaseline } from './mazeLoadedRoomDoor.js';
-import { captureSerialize, countedRequirements, namesOnlyExtraction } from './mazeLabCapture.js';
+import {
+    LAB_CAPTURE_DEPS, captureSerialize, captureSerializeCore, countedRequirements, levelWorldFields, namesOnlyExtraction,
+} from './mazeLabCapture.js';
+import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
+import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
+import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
@@ -45,9 +58,11 @@ function rulesFiles() {
     return out;
 }
 
-/** ⛔ The refusals: exactly the Seedling-derived presets' rooms, every one, by the lab's sentence. */
-const REFUSED_PRESETS = Object.freeze({ 'seedling_playthrough_maze/AP_1': 116, 'seedling_atlas_maze/AP_1': 10 });
-const REFUSED_SAYS = /the Maze Lab cannot open the room ".*": its region-library document is refused by `validateRegionLibrary` — .*exit_sides.*no boundary side/s;
+/** ⛓ F1: no room is refused (fix-13 refused the 126 Seedling-derived rooms here, by the lab's sentence). */
+const REFUSED_PRESETS = Object.freeze({});
+/** ⛓ F1: the rooms with interior exits — exactly the Seedling-derived presets' rooms, every exit side-null. */
+const INTERIOR_PRESETS = Object.freeze({ 'seedling_playthrough_maze/AP_1': 116, 'seedling_atlas_maze/AP_1': 10 });
+const INTERIOR_EXITS = 342;
 
 /** ⛓ The 3 rooms whose counted requirement the extractor refuses, and the 11 payloads whose capture gains action_lib. */
 const COUNTED = Object.freeze(['level_53__r2c2', 'level_71__r0c6', 'level_73__r0c4']
@@ -55,6 +70,26 @@ const COUNTED = Object.freeze(['level_53__r2c2', 'level_71__r0c6', 'level_73__r0
 const GAINS_ACTION_LIB = Object.freeze(['level_0__r1c6', 'level_3__r0c4', 'level_15__r1c5', 'level_16__r1c1',
     'level_30__r0c4', 'level_53__r2c2', 'level_62', 'level_63__r0c1', 'level_65__r0c2', 'level_92__r1c7',
     'level_101__r0c6'].map((r) => `seedling_playthrough_maze/AP_1 ${r}`).sort());
+
+/**
+ * ⛓ F2 (⚖ design-13 Q2) — the rooms whose pull `passes` the engine's emitter writes in canonical order: the engine holds
+ * them as a Set (`mazeRoomEngine.js` stepKey from>to) and reads them by membership only.
+ */
+const PASSES_REORDERED = Object.freeze(['level_77__r2c0', 'level_78__r0c2', 'level_80__r0c2']
+    .map((r) => `seedling_playthrough_maze/AP_1 ${r}`).sort());
+const stepsOf = (list) => (list ?? []).map((s) => JSON.stringify(s));
+/** Same pulls, `passes` compared as a set of the SAME length (no duplicate collapsed); every other key byte-equal. */
+function pullsSetEqual(want, got) {
+    if (!Array.isArray(want) || !Array.isArray(got) || want.length !== got.length) return false;
+    return want.every((w, i) => {
+        const { passes: pw, ...rw } = w;
+        const { passes: pg, ...rg } = got[i];
+        const a = stepsOf(pw);
+        const b = stepsOf(pg);
+        return JSON.stringify(rw) === JSON.stringify(rg) && a.length === b.length && new Set(a).size === a.length
+            && JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+    });
+}
 
 /** The extractor's output without its derived fields: what the capture reads. */
 const namesOf = (x) => JSON.stringify({
@@ -74,7 +109,16 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         const namesDiffer = [];
         const gainsActionLib = [];
         const captureMoves = [];
+        const levelWorldOnPlain = [];
+        const levelWorldMoves = [];
+        const passesReordered = [];
         const roundTripMoves = [];
+        const interiorBy = {};
+        let interiorExits = 0;
+        const oneEntryRefused = [];
+        const sidesMove = [];
+        const viewOnlyMoves = [];
+        const wholePreset = {};
         for (const [name, file] of rulesFiles()) {
             const rules = JSON.parse(readFileSync(file, 'utf8'));
             for (const [player, sidecars] of Object.entries(rules.preset_sidecars ?? {})) {
@@ -94,15 +138,61 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                     if (extracted) {
                         if (namesOf(extracted) !== namesOf(namesOnlyExtraction(world, { regionId: region }))) namesDiffer.push(key);
                         const today = serializeMazeWorld(world, extracted);
-                        const lab = captureSerialize(world, extracted);
+                        const lab = captureSerializeCore(world, extracted);
                         if (Object.hasOwn(lab, 'action_lib') && !Object.hasOwn(today, 'action_lib')) gainsActionLib.push(key);
                         const { action_lib: _a, ...rest } = lab;
                         if (JSON.stringify(rest) !== JSON.stringify(today)) captureMoves.push(key);
-                    } else if (Object.hasOwn(captureSerialize(world, namesOnlyExtraction(world, { regionId: region })), 'action_lib')) {
+                    } else if (Object.hasOwn(captureSerializeCore(world, namesOnlyExtraction(world, { regionId: region })), 'action_lib')) {
                         gainsActionLib.push(key);
+                    }
+                    // ⛓ F2 — (3) the level-world fields: NONE on a room without interior exits; on one with them, each
+                    //   field byte-equal to the room's own payload (pull `passes` set-equal, same length, on the rooms named)
+                    {
+                        const lw = levelWorldFields(world);
+                        const interior = (entry.playable_payload.exits ?? []).some((x) => x.side === null);
+                        if (!interior && lw !== null) levelWorldOnPlain.push(key);
+                        if (interior) {
+                            const core = captureSerializeCore(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
+                            const full = captureSerialize(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
+                            if (JSON.stringify(full) !== JSON.stringify({ ...core, ...lw })) levelWorldMoves.push(`${key} (composition)`);
+                            for (const [k, v] of Object.entries(lw ?? {})) {
+                                const want = entry.playable_payload[k];
+                                if (JSON.stringify(v) === JSON.stringify(want)) continue;
+                                if (k === 'pulls' && pullsSetEqual(want, v)) { passesReordered.push(key); continue; }
+                                levelWorldMoves.push(`${key} ${k}`);
+                            }
+                        }
                     }
                     if (JSON.stringify(labRoundTrip(region, entry.playable_payload)) !== JSON.stringify(entry.playable_payload)) {
                         roundTripMoves.push(key);
+                    }
+                    // ⛓ F1 — a room with interior exits: the real loader, the 342 sides, the view-only save
+                    const nulls = (entry.playable_payload.exits ?? []).filter((x) => x.side === null);
+                    if (nulls.length > 0 && player === '1') {
+                        interiorBy[name] = (interiorBy[name] ?? 0) + 1;
+                        interiorExits += nulls.length;
+                        const ctx = { regionId: region, payload: entry.playable_payload };
+                        const doc = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS }).session.record;
+                        const loaded = parseRegionLibrary(JSON.stringify(doc));
+                        if (!loaded.ok) oneEntryRefused.push(`${key}: ${loaded.errors.join(' · ')}`);
+                        (wholePreset[name] ??= []).push(doc.entries[0]);
+                        // capture → entry → load → save: the side-null exits come back byte-equal
+                        const back = mazeRegionRoundTrip.savePayload({ library: loaded.library ?? doc, overlay: {} },
+                            { ...ctx, captureDeps: LAB_CAPTURE_DEPS }).payload;
+                        const sides = (p) => JSON.stringify((p.exits ?? []).map((x) => [x.exit_id, x.side]));
+                        if (sides(back) !== sides(entry.playable_payload)) sidesMove.push(key);
+                        // …and the LOADED entry itself carries every one, side null (not only the save's copy)
+                        if (loaded.ok && sides(loaded.library.entries[0].payload) !== sides(entry.playable_payload)) {
+                            sidesMove.push(`${key} (loaded entry)`);
+                        }
+                        // ⛓ b1 — the view-only save is the ORIGINAL, from the hub's capture too (counted rooms aside:
+                        //   the hub's capture runs the extractor, which refuses them by its sentence, as at base)
+                        for (const deps of [undefined, LAB_CAPTURE_DEPS]) {
+                            let hub;
+                            try { hub = mazeRegionRoundTrip.open(ctx, deps ? { captureDeps: deps } : {}); } catch { continue; }
+                            const saved = mazeRegionRoundTrip.savePayload(hub.unedited, deps ? { ...ctx, captureDeps: deps } : ctx).payload;
+                            if (JSON.stringify(saved) !== JSON.stringify(entry.playable_payload)) viewOnlyMoves.push(key);
+                        }
                     }
                     const r = roomBaseline(region, entry.playable_payload);
                     if (r.ok) opened.push(key);
@@ -113,15 +203,22 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         // ⛔ non-vacuity: the sweep really read the corpus
         expect(presets.size).toBe(38);
         expect(opened.length + Object.keys(refused).length).toBe(1192);
-        const refusedBy = {};
-        for (const [key, why] of Object.entries(refused)) {
-            const preset = key.split(' ')[0];
-            refusedBy[preset] = (refusedBy[preset] ?? 0) + 1;
-            expect(why, key).toMatch(REFUSED_SAYS);
-            expect(why, key).toContain(`"${key.split(' ').pop()}"`);
+        // ⛔ F1: a refusal now is a regression, and it is printed whole
+        expect(refused).toEqual(REFUSED_PRESETS);
+        expect(opened.length).toBe(1192);
+        // ⛓ F1 — the interior-exit rooms, through the REAL loader, one-entry and whole-preset
+        expect(interiorBy).toEqual(INTERIOR_PRESETS);
+        expect(interiorExits).toBe(INTERIOR_EXITS);
+        expect(oneEntryRefused).toEqual([]);
+        expect(sidesMove).toEqual([]);
+        expect(viewOnlyMoves).toEqual([]);
+        for (const [preset, entries] of Object.entries(wholePreset)) {
+            const lib = stampLibraryIdentity({ schema_version: 1, library_id: 'whole', name: preset, entries });
+            const loaded = parseRegionLibrary(JSON.stringify(lib));
+            expect(loaded.errors, preset).toEqual([]);
+            expect(loaded.library.entries.length, preset).toBe(INTERIOR_PRESETS[preset]);
+            expect(loaded.library.entries.every((e) => e.exit_sides.length === 0 && e.interior_exits > 0), preset).toBe(true);
         }
-        expect(refusedBy).toEqual(REFUSED_PRESETS);
-        expect(opened.length).toBe(1066);
         // ⛓ the round trip is byte-faithful on EVERY room, the 126 the lab cannot load included (⚖ design-11)
         expect(roundTripMoves).toEqual([]);
         // ⛓ the capture deps, pinned on the corpus
@@ -129,6 +226,15 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         expect(extractorRefuses.sort()).toEqual(COUNTED);
         expect(namesDiffer).toEqual([]);
         expect(gainsActionLib.sort()).toEqual(GAINS_ACTION_LIB);
+        // ⛓ (1)/(2) are measured on `captureSerializeCore` — the capture as it was before F2 — on every room the extractor
+        //   accepts, with `action_lib` set aside (`gainsActionLib` pins it). ⛔ So this pin covers only the rooms the
+        //   extractor accepts, and it strips `action_lib`.
         expect(captureMoves).toEqual([]);
+        // ⛓ F2 lab-maze-derived-view-copy — (3): a room WITHOUT interior exits gets no level-world field, so its capture is
+        //   (1)/(2)'s, byte for byte (with `captureMoves` above: the 1,066 non-derived captures do not move); a room WITH
+        //   them keeps each field byte-equal to its payload, the pull `passes` of the rooms named set-equal (⚖ design-13 Q2)
+        expect(levelWorldOnPlain).toEqual([]);
+        expect(levelWorldMoves).toEqual([]);
+        expect([...new Set(passesReordered)].sort()).toEqual(PASSES_REORDERED);
     });
 });

@@ -458,6 +458,12 @@
 </header>
 <main>
   <div id="stage">
+    <!-- ⛓⛓ F2 lab-maze-derived-view-copy (⚖ Robert Q4, 2026-12-07): over an open SET room that is Seedling-derived
+         (VIEW-ONLY: the Seedling link and "Make an editable copy") or an editable copy of one (the link only); hidden
+         for every other room. See mazeDerivedCopy.derivedBannerOf. -->
+    <div id="labDerivedBanner" class="line" hidden><span id="labDerivedText"></span>
+      <a id="labDerivedLink" target="_blank" rel="noopener"></a><span id="labDerivedLinkNote" class="note"></span>
+      <button id="labDerivedCopy" type="button" hidden>Make an editable copy</button></div>
     <canvas id="canvas" width="220" height="220"></canvas>
     <!-- ⛓⛓ MAZE LINK WIRES (step 3): the room's button → door/trap/pulser wires, drawn over the room by the editor
          tool's overlay (EDIT, or an open SET room). Default ON, as the Seedling editor's links toggle. A highlighted X

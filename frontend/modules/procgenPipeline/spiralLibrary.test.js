@@ -16,6 +16,11 @@ import {
     serializeSpiralEnvelope, deserializeSpiralEnvelope,
 } from './spiralSteps.js';
 import { createRng } from '../shared/rng.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { mazeRegionRoundTrip } from '../mazeRoom/mazeRegionRoundTrip.js';
+import { LAB_CAPTURE_DEPS } from '../mazeRoom/mazeLabCapture.js';
+import { derivedRoomCopyOf } from '../mazeRoom/mazeDerivedCopy.js';
 
 const maze = substrateRegistry.get('maze');
 
@@ -92,6 +97,52 @@ describe('region library as a spiral content source', () => {
         const lib = library(nubs);
         const cfg = config(lib, (id) => ({ [id]: 6 }));
         expect(() => arrangeShuffledSpiral(cfg)).toThrow(/no entry fits slot sides/);
+    });
+
+    /**
+     * ⛓⛓ F1 lab-maze-interior-exits (⚖ design-13): an entry with INTERIOR exits (`interior_exits`, side-null exits —
+     * every Seedling-derived room) is never a candidate: the stitcher joins EDGE sides only. MUTANT: drop the
+     * `interior_exits` guard → the sided-and-interior entry is picked (its declared sides fit every slot).
+     */
+    it('F1: an entry with interior exits is never picked — sideless or sided — and alone it fails loudly', () => {
+        const sc = JSON.parse(readFileSync(fileURLToPath(new URL(
+            '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)), 'utf8')).preset_sidecars['1'];
+        const rooms = Object.keys(sc).filter((r) => sc[r].playable_payload && !sc[r].playable_payload.shared_world).slice(0, 6);
+        expect(rooms).toHaveLength(6);
+        const seedling = rooms.map((region) => {
+            const ctx = { regionId: region, payload: sc[region].playable_payload };
+            return mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS }).session.record.entries[0];
+        });
+        expect(seedling.every((e) => e.exit_sides.length === 0 && e.interior_exits > 0)).toBe(true);
+        // sideless: no slot fits, by the engine's own sentence
+        expect(() => arrangeShuffledSpiral(config(library(seedling), (id) => ({ [id]: 4 }))))
+            .toThrow(/no entry fits slot sides/);
+        // sided AND interior (a declared edge side does not make it a candidate), beside one plain room
+        const sided = seedling.map((e) => ({ ...e, exit_sides: ['N', 'E', 'S', 'W'] }));
+        const lib = library([...sided, mazeEntry('plain', 1)]);
+        const { grid } = arrangeShuffledSpiral(config(lib, (id) => ({ [id]: 4 })));
+        const regions = [...grid.allRegions()];
+        expect(regions).toHaveLength(4);
+        const sizes = regions.map((r) => r.playable_payload.tiles.length);
+        expect(sizes.every((n) => n === 81)).toBe(true); // all four are the 9×9 plain room, no Seedling room
+    });
+
+    /**
+     * ⛓ F2 lab-maze-derived-view-copy (⚖ design-13 D13-1) — an EDITABLE COPY of a derived room (no `level`, its
+     * `converted_from` provenance, its interior exits kept) is never a candidate either: the filter stays keyed on
+     * `interior_exits`, never on `level`. MUTANT: key the filter on `level` → the copies are picked.
+     */
+    it('F2: an editable copy (no `level`) is never picked either — sideless or sided', () => {
+        const sc = JSON.parse(readFileSync(fileURLToPath(new URL(
+            '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)), 'utf8')).preset_sidecars['1'];
+        const rooms = Object.keys(sc).filter((r) => sc[r].playable_payload && !sc[r].playable_payload.shared_world).slice(0, 6);
+        const copies = rooms.map((region) => derivedRoomCopyOf(sc[region].playable_payload, { regionId: region }).entry);
+        expect(copies.every((e) => e && !('level' in e.payload) && e.converted_from && e.interior_exits > 0)).toBe(true);
+        expect(() => arrangeShuffledSpiral(config(library(copies), (id) => ({ [id]: 4 }))))
+            .toThrow(/no entry fits slot sides/);
+        const sided = copies.map((e) => ({ ...e, exit_sides: ['N', 'E', 'S', 'W'] }));
+        const { grid } = arrangeShuffledSpiral(config(library([...sided, mazeEntry('plain', 1)]), (id) => ({ [id]: 4 })));
+        expect([...grid.allRegions()].every((r) => r.playable_payload.tiles.length === 81)).toBe(true);
     });
 
     it('rejects an empty library at arrange time', () => {

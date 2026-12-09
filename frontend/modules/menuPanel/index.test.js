@@ -213,7 +213,7 @@ describe('menuPanel module', () => {
         await boot();
         loadDoc(withExits(3));
         expect(dispatcher.published).toHaveLength(0);
-        expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel' } }]);
+        expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel', ensure: false } }]);
         expect(getMenuContent().exits).toHaveLength(3);
     });
 
@@ -221,14 +221,14 @@ describe('menuPanel module', () => {
         await boot({ resolvedStart: 'region_0_0' });
         loadDoc(withExits(2));
         expect(dispatcher.published).toHaveLength(0);
-        expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel' } }]);
+        expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel', ensure: false } }]);
     });
 
     it('⛓ skip ON, a start with no exit: no move, the panel raises itself', async () => {
         await boot();
         loadDoc(withExits(0));
         expect(dispatcher.published).toHaveLength(0);
-        expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel' } }]);
+        expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel', ensure: false } }]);
     });
 
     // --- skip OFF ------------------------------------------------------------
@@ -237,7 +237,7 @@ describe('menuPanel module', () => {
         await boot({ skipMenu: false });
         load();
         expect(dispatcher.published).toHaveLength(0);
-        expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel' } }]);
+        expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel', ensure: false } }]);
     });
 
     it('the cached setting is what procgenPlayer will read', async () => {

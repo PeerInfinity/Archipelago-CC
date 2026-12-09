@@ -55,7 +55,7 @@ import {
     makeAndRule, makeExit, makeHasRule, makeLocation, makeOrRule, makeRegion, makeRulesJsonScaffold, makeTrueRule,
 } from '../shared/rulesJsonBuilder.js';
 import { createRng } from '../shared/rng.js';
-import { checkTypedPresent, questionsOf, solvedRequiredOf, toldBoonsOf } from './mysteryCaseLogic.js';
+import { checkCaseLinks, checkCaseTravel, checkTypedPresent, questionsOf, solvedRequiredOf, toldBoonsOf } from './mysteryCaseLogic.js';
 import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
 import { DEFAULT_LOCATION_COST, DEFAULT_MANA_PER_ITEM, START_REGION_MOVE_COST } from '../shared/procgen/loopCostDefaults.js';
 import { GOAL_ITEM } from '../procgenCore/goalItem.js';
@@ -328,6 +328,8 @@ function payloadOf(graph, model, id, { locationName, exits }) {
     // AN-TIME-1: each written only when the node has it, so a graph without windows or knowledge compiles to exactly
     // the bytes it did before.
     if (n.window) payload.window = { ...n.window };
+    // AN-EFFECTS-1: written only when the node shuts others, so a graph without `shuts` compiles to the same bytes.
+    if (n.shuts) payload.shuts = [...n.shuts];
     if (n.requires?.knowledge) {
         payload.requires.knowledge = Object.fromEntries(n.requires.knowledge.map((k) => [k, { name: graph.knowledge[k].name }]));
     }
@@ -340,6 +342,16 @@ function payloadOf(graph, model, id, { locationName, exits }) {
     }
     if (locationName) payload.location = locationName;
     if (n.position) payload.position = { ...n.position };
+    // AN-REGIONS-1: only in a graph with regions (byte identity for every other graph): the node's region, and its
+    // name, which the registry entry's `compositeMap.displayRegionOf` folds the node under (the box's label). The
+    // start, which no visit needs to reach, stands in `travel.start` for the display.
+    if (graph.regions && graph.travel) {
+        const region = n.region ?? (n.kind === 'start' ? graph.travel.start : undefined);
+        if (region !== undefined) {
+            payload.region = region;
+            payload.region_name = graph.regions[region].name;
+        }
+    }
     return payload;
 }
 
@@ -357,6 +369,10 @@ function payloadOf(graph, model, id, { locationName, exits }) {
  * @param {{day: number, clock: string[], visits: string[]}|null} [opts.casePresent] - AN-REC-1: the case's typed present
  *   (`mysteryCaseLogic.js` `presentOf` of its export); checked when the graph says `mystery.present`
  * @param {{kind: string, told: object}|null} [opts.caseBox] - AN-HOURS-1: what the case's box keeps back
+ * @param {object|null} [opts.caseTravel] - AN-REGIONS-1: the export's regions in the graph's terms (`caseTravelOf`),
+ *   for a typed graph; held by `checkCaseTravel`
+ * @param {{links: object, visits: object}|null} [opts.caseLinks] - AN-EFFECTS-1: the export's order mapped (`visitLinksOf`)
+ *   and the export, for a typed graph whose case has effects or shuts; null = nothing to hold the graph to
  *   (`mysteryCaseLogic.js` `boxOf` of its export); carried into `action_nodes[p].mystery.box` for a typed graph
  * @param {string[]|null} [opts.exists] - the content packs the graph is the resolved structure of (`frontend/packs/`
  *   ids). Given, `provenance[p]` records these pack ids and NOT the graph's own `provenance` block: a world looks its
@@ -365,10 +381,15 @@ function payloadOf(graph, model, id, { locationName, exits }) {
  */
 export function compileActionGraph(graph, {
     playerId = 1, seed = 1, budget = DEFAULT_STATE_BUDGET, graphPath = null, exists = null,
-    fillAttempts = DEFAULT_FILL_ATTEMPTS, caseLogic = null, casePresent = null, caseBox = null,
+    fillAttempts = DEFAULT_FILL_ATTEMPTS, caseLogic = null, casePresent = null, caseBox = null, caseLinks = null,
+    caseTravel = null,
 } = {}) {
     // AN-REC-1: a typed present is held to the export before anything else (refused by name when they do not fit).
     const presentDay = graph.mystery?.present === true ? checkTypedPresent(graph, casePresent) : null;
+    // AN-EFFECTS-1: a typed graph is held to its export's effects and shuts (`visitLinksOf`; null = none to hold).
+    if (presentDay != null) checkCaseLinks(graph, caseLinks?.links ?? null, caseLinks?.visits ?? null);
+    // AN-REGIONS-1: and to its export's regions and travel (`caseTravelOf`; null with no regions on either side).
+    if (presentDay != null) checkCaseTravel(graph, caseTravel);
     // AN-HOURS-1: a learnt box, in the graph's boons (display only; refused by name when it does not fit).
     const box = presentDay != null ? toldBoonsOf(graph, caseBox) : null;
     // AN-MYST-2: the case's questions with their logic, mapped to boons (refused by name when they do not fit).
@@ -679,8 +700,10 @@ export function mysterySlotDataOf(graph) {
  * ⛓ EVERY ITEM HAS A ROW but the goal item (AN-REC-3, an AN-MYST-3 defect fixed): the EVENT items (`Knows: <flag>`,
  * AN-TIME-2; `Solved: <question>`, AN-MYST-3) once had none, so each took the default and added 10 to every later
  * loop's pool — a 4-hour day became 14, then 24, and the bot made visits past the end of a typed day. Each now has a
- * row of mana 0 (its `boon_id` is its item name, the id the runtime gives a row anyway). Victory arrives when the
- * world is won, so it needs none. `actionEventMana.test.js` holds this for every committed world.
+ * row of mana 0 (its `boon_id` is its item name, the id the runtime gives a row anyway). The goal item has no row
+ * (so no Resources-panel row): the runtime's per-item mana table (`perItemManaTableOf`) gives it 0 (AN-GOALMANA-1,
+ * ⚖ Robert 2026-12-08), because the world can be won while visits remain. `actionEventMana.test.js` holds both for
+ * every committed world.
  */
 export function actionNodesBlockOf(graph, model = buildActionModel(graph), { presentDay = null, box = null } = {}) {
     const boosts = {};
@@ -709,6 +732,11 @@ export function actionNodesBlockOf(graph, model = buildActionModel(graph), { pre
         ...(graph.clock ? { clock: { ...graph.clock } } : {}),
         // AN-TIME-2: the pool's display name, only when the graph names one.
         ...(graph.pool ? { pool: { ...graph.pool } } : {}),
+        // AN-REGIONS-1: only when the graph declares regions (byte identity for every other graph).
+        ...(graph.regions && graph.travel ? {
+            regions: Object.fromEntries(Object.entries(graph.regions).map(([k, v]) => [k, { name: v.name }])),
+            travel: { start: graph.travel.start, cost: graph.travel.cost, ...(graph.travel.between ? { between: graph.travel.between.map((b) => ({ ...b })) } : {}) },
+        } : {}),
         ...(graph.knowledge ? { knowledge: Object.fromEntries(Object.entries(graph.knowledge).map(([k, v]) => [k, { name: v.name, item: knowledgeItemNameOf(v.name) }])) } : {}),
         // AN-REC-1: only for a case with a typed present (the runtime keeps every loop's visits and gives `record`).
         // AN-HOURS-1: and, only for a case whose box tells what was learnt, which paper (boon) tells each node's window

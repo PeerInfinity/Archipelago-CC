@@ -268,7 +268,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         pushStepGate(true);
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
         if (isFocusLocked?.()) return;
-        eventBus.publish('ui:activatePanel', { panelId: 'omsiSubstrateWrapperPanel' });
+        eventBus.publish('ui:activatePanel', { panelId: 'omsiSubstrateWrapperPanel', ensure: false });
     });
 
     // The bridge's mana mirroring (drains, gains, budget-bonus

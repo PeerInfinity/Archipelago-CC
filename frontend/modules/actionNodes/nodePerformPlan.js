@@ -32,7 +32,8 @@
  * Pure: no registry, no DOM, no I/O.
  */
 
-import { formatClock, formatMana, perform, waitOf, whyNot } from './actionModel.js';
+import { formatClock, formatPoolTime, perform, regionNameOf, travelOf, waitOf, whyNot } from './actionModel.js';
+import { travelClickText } from './regionWords.js';
 import { hopsBetween } from './actionLoopBot.js';
 import { NODE_STATES, nodeStateOf, queueEndState } from './nodeStates.js';
 import { NOT_NOW, SHOWN, maskWhy } from './knownHours.js';
@@ -98,7 +99,7 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
     if (i === undefined) return { ok: false, code: PERFORM_REFUSALS.unknownNode, text: `'${nodeId}' is not a node of this world` };
     const node = model.nodes[i];
     const { live, queue = [], costs, isDiscovered = () => true, at = null, startRegions = [], unit = '', hidden = () => SHOWN } = input ?? {};
-    const amount = (n) => (unit ? `${formatMana(n)} ${unit}` : formatMana(n));
+    const amount = (n) => formatPoolTime(n, { unit, minutesPerUnit: model?.clock?.minutesPerUnit });
     const end = queueEndState(model, live, queue, { costs, hidden });
     if (end.stoppedAt) {
         const stop = model.nodes[model.nodeIx.get(end.stoppedAt.nodeId)]?.name ?? end.stoppedAt.nodeId;
@@ -142,6 +143,8 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
     let acts = 0;
     let capped = null;
     const waits = [];
+    // AN-REGIONS-1: each performance's way there (only the first can be other than 0: after it the loop stands there).
+    const travels = [];
     while (acts < wanted) {
         // AN-HOURS-1: a later performance that would wait for (or miss) a hidden window stops the plan, "not now".
         const why = maskWhy(whyNot(model, s, i, { costs, ignoreMana: !Number.isFinite(s.mana) }), told, waitOf(model, s, i));
@@ -150,14 +153,17 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
             break;
         }
         waits.push(waitOf(model, s, i));
+        travels.push(travelOf(model, s, i));
         s = perform(model, s, i, { costs });
         acts += 1;
     }
     const wait = waits.reduce((a, b) => a + b, 0);
     const route = hops.length ? `${hops.length} hop(s), then ` : '';
     const waitText = wait > 0 ? `waits ${amount(wait)} (opens ${formatClock(model, node.from)}), then ` : '';
+    const travel = travels.reduce((a, b) => a + b, 0);
+    const travelText = travel > 0 ? `${travelClickText(amount(travel), regionNameOf(model, s))}, then ` : '';
     const text = capped
-        ? `${route}${waitText}${node.name} ×${acts} of the ${wanted} left (stopped: ${capped.text})`
-        : `${route}${waitText}${node.name} ×${acts}`;
-    return { ok: true, nodeId, name: node.name, hops, acts, wanted, capped, text, waits, wait };
+        ? `${route}${travelText}${waitText}${node.name} ×${acts} of the ${wanted} left (stopped: ${capped.text})`
+        : `${route}${travelText}${waitText}${node.name} ×${acts}`;
+    return { ok: true, nodeId, name: node.name, hops, acts, wanted, capped, text, waits, wait, ...(model.regioned ? { travels } : {}) };
 }

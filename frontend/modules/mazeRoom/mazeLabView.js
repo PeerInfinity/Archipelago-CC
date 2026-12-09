@@ -112,6 +112,10 @@ import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
+import { drawLabFeatures, featureCellsOf } from './mazeLabFeatureDraw.js';
+import {
+    copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
+} from './mazeDerivedCopy.js';
 import { MAZE_CONTENT_ROLES } from './mazeContent.js';
 import { browserPackIo } from '../procgenPipeline/worldContent.js';
 import { browserDecoder, browserRasteriser } from '../artLibrary/artLibrary.js';
@@ -190,10 +194,19 @@ import { mountSetEditor } from '../procgenCore/setEditorView.js';
 import { compileRegionAtlas, substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
-    loadServedIndex, loadServedLibrary, parseRegionLibrary,
+    loadServedIndex, loadServedLibrary, parseRegionLibrary, registryCapabilityCheck,
 } from '../procgenPipeline/regionLibraryLoader.js';
+import { EXIT_POCKET_PREFIX, exitPocketNoteOf, pocketsAsWarnings } from './mazeExitPocket.js';
+
+/**
+ * ⛓ tile-d3-exit-pocket (⚖ design-13 ruling (C), 2026-12-07) — **THE LAB'S OPEN DOORS** (Recent sets, paste/upload,
+ * a world's region-library part) read a library with an `exit pocket:` as a WARNING, so a won't-play draft saved
+ * for a pocket, or a saved copy of a pack from before its repair, still opens to be carved. ⛔ Only these doors:
+ * the served-pack pick and `?library=` keep the plain check, and every other capability error stays an error here.
+ */
+const parseForOpen = (text) => parseRegionLibrary(text, { capabilityCheck: pocketsAsWarnings(registryCapabilityCheck) });
 import {
-    createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord,
+    createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
 } from './mazeSetAdapter.js';
 import { readBundle } from '../presets/documentBundle.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
@@ -227,6 +240,17 @@ const $ = (id) => document.getElementById(id);
  * of pages and arms typed here would be the second place W3 §9.2's three field
  * names live, and `arm` is deliberately not the same word on the two pages.
  */
+/**
+ * ⛓ F1 lab-maze-interior-exits — the room adapter of a VIEW-ONLY room: the lab's own, with every op refused by the
+ * sentence (`reason: 'view-only'`). Reading, drawing and the cell space are the lab adapter's, unchanged.
+ */
+export function viewOnlyEditAdapter(adapter, sentence) {
+    return Object.freeze({
+        ...adapter,
+        apply: () => ({ ok: false, description: `⛔ ${sentence}`, reason: 'view-only' }),
+    });
+}
+
 const ROOM_EDITOR_DECLARATIONS = Object.freeze({
     [FLASH_SEEDLING_ENTRY.id]: FLASH_SEEDLING_ENTRY.roomEditor,
 });
@@ -499,6 +523,15 @@ export function main() {
     let heldLibrary = null;
     let heldOverlay = null;
     let setSource = null;
+    /**
+     * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ Robert Q2; ⚖ js-35 (a)–(e)) — **THE ORIGINAL ROOM THE HOST SENT BESIDE THE
+     * DOCUMENT** (`procgenLab:load`'s optional `original`, `{region_id, playable_payload, map_document?}`): only a
+     * VIEW-ONLY room 0's, and only the press reads it. ⛔ RUNTIME ONLY: never in the record, never filed, never
+     * downloaded, never stored. `pendingOriginal` rides one host load into `holdLibrary`; every load — a host's without
+     * one, a paste, Recent sets, a world — replaces or drops it.
+     */
+    let heldOriginal = null;
+    let pendingOriginal = null;
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE WORLD, BESIDE THE LIBRARY.** A world
      * is held INSTEAD of a library, never as well: its parts ARE the documents,
@@ -819,6 +852,8 @@ export function main() {
     };
     const linkOverlay = () => linkView()?.shapes ?? [];
 
+    /** ⛓ F2 — what the lab's feature pass drew on the last draw (`mazeLabFeatureDraw.drawLabFeatures`), for the readout. */
+    let lastFeatureDraw = null;
     const draw = () => {
         const canvas = $('canvas');
         if (!state) return;
@@ -868,6 +903,10 @@ export function main() {
             tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, fogEnabled: false, isTileVisible: () => true,
             tileArt: labTileArt, tileKinds: labTileKinds ?? {},
         });
+        // ⛓ F2 lab-maze-derived-view-copy (⚖ Robert R5 "with every feature drawn") — the features `drawWorld` has no art
+        //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
+        //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
+        lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
         // ⛓ CONTENT SETS PASS-1 — a placed kind whose baked pass differs from what `?packs=` declares now is DRIFT,
         //   said by name beside the picker (`mazeTileKinds.placedTileKindDrift`). Never re-lowered: the world is kept.
         const driftNote = $('labTileKindNote');
@@ -2616,7 +2655,15 @@ export function main() {
         }
         discardSetRoom();
         setRoomIndex = index;
-        setRoomSess = createEditSession(labEditAdapter, world, {
+        /**
+         * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS OPENS VIEW-ONLY UNTIL F2** (⚖ design-13 STOP B).
+         * It opens and draws; every edit is refused BY NAME at the session (its adapter refuses each op), so a close
+         * mints nothing and the room comes back as it went in. The set adapter refuses a changing `replace-room` too
+         * (`mazeSetAdapter.viewOnlyRefusal`), so no other route edits it either.
+         */
+        const viewOnly = viewOnlyRefusal(entry, index);
+        const roomAdapter = viewOnly ? viewOnlyEditAdapter(labEditAdapter, viewOnly) : labEditAdapter;
+        setRoomSess = createEditSession(roomAdapter, world, {
             base: roomBaseTag(library, local, entry),
         });
         /**
@@ -2634,7 +2681,7 @@ export function main() {
         setRoomTool = mountEditorView({
             canvas: $('canvas'),
             session: setRoomSess,
-            adapter: labEditAdapter,
+            adapter: roomAdapter,
             // ⛔ THE GEOMETRY STAYS THIS PAGE'S, and it is the SAME `cellAt` the
             //   EDIT arm uses — it reads `canvasWorld()`, which is this room.
             cellAt,
@@ -2679,8 +2726,10 @@ export function main() {
         // ⛓ lab-maze-refused-rooms-fix (⚖ design-11 condition 1) — a room whose access the block-world search cannot
         //   count (a Dark Shield gate) opens and edits, and the lab SAYS it does not analyse its access.
         const countedNote = countedRequirementsNote(world);
-        say(`OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
-            + 'CLOSE to fold every edit into ONE `replace-room`' + (countedNote ? ` ${countedNote}` : ''));
+        say(viewOnly
+            ? `OPENED room ${index} ("${entry?.entry_id}") VIEW-ONLY — ${viewOnly}`
+            : `OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
+                + 'CLOSE to fold every edit into ONE `replace-room`' + (countedNote ? ` ${countedNote}` : ''));
         /**
          * ⛔ **THE PAGE RENDERS HERE, AND THE MOUNT'S OWN `render()` IS NOT THE
          * SAME ONE.** `editSetRowOpen` calls `openRoomAt` and then the MOUNT's
@@ -2893,6 +2942,7 @@ export function main() {
      */
     const holdLibrary = (res, how) => {
         if (!res.ok) {
+            pendingOriginal = null;
             setNote(`⛔ REFUSED — \`validateRegionLibrary\` says: ${res.errors.join(' · ')}`, true);
             return false;
         }
@@ -2906,6 +2956,9 @@ export function main() {
         heldWorldDocs = null;
         worldNotes = [];
         heldLibrary = res.library;
+        // ⛓ F2 — the host's original rides THIS load only; any other load drops the one held before
+        heldOriginal = pendingOriginal;
+        pendingOriginal = null;
         setSource = how;
         try {
             openSetSession();
@@ -2926,6 +2979,7 @@ export function main() {
             return true;
         }
         remountSetEditor();
+        const otherWarnings = res.warnings.filter((w) => !w.includes(EXIT_POCKET_PREFIX));
         setNote(`LOADED ${heldLibrary.library_id} (${how}) — `
             + (droppedWorld
                 ? '⚠ the WORLD held before it was DROPPED (a world\'s parts ARE its documents, '
@@ -2937,8 +2991,9 @@ export function main() {
                 : ', NO overlay (⚠ every LINK, every location and every authored rule lives '
                   + 'there — and for the maze the links ARE the graph, so the REPORT will '
                   + 'refuse the export until one arrives or you draw them here)')
-            + (res.warnings.length ? ` ⚠ ${res.warnings.length} warning(s): ${res.warnings[0]}`
-                : ''));
+            + (exitPocketNoteOf(res.warnings) ? ` · ${exitPocketNoteOf(res.warnings)}` : '')
+            + (otherWarnings.length ? ` ⚠ ${otherWarnings.length} warning(s): ${otherWarnings[0]}`
+                : ''), exitPocketNoteOf(res.warnings) !== '');
         return true;
     };
 
@@ -2973,11 +3028,13 @@ export function main() {
         }
         /** ⛓ EACH PART'S OWN DOOR, in the world's own declaration order. */
         const validated = [];
+        const pocketNotes = [];
         for (const part of built.parts) {
             const member = members.find((m) => m.kind === part.kind);
             if (member === undefined) { validated.push(member); continue; }
             if (part.kind === 'region-library') {
-                const res = parseRegionLibrary(JSON.stringify(member.doc));
+                const res = parseForOpen(JSON.stringify(member.doc));
+                pocketNotes.push(...(res.warnings ?? []));
                 if (!res.ok) {
                     setNote(`⛔ NOT LOADED — part "${part.id}" is a REGION LIBRARY and `
                         + `\`validateRegionLibrary\` refuses it: ${res.errors.join(' · ')}`, true);
@@ -3003,11 +3060,12 @@ export function main() {
             setNote(`⛔ NOT LOADED — ${bound.errors.join(' · ')}`, true);
             return false;
         }
-        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay };
+        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal };
         heldWorld = world;
         heldWorldDocs = bound.docs;
         heldLibrary = null;
         heldOverlay = null;
+        heldOriginal = null; // ⛓ F2 — a world is another load: the original held beside a library goes
         worldNotes = bound.notes;
         setSource = how;
         try {
@@ -3016,7 +3074,7 @@ export function main() {
             /** ⛔ EVERY HELD DOCUMENT GOES BACK, not just the world: a refusal
              *  must leave the arm exactly as it found it, and the LIBRARY it was
              *  showing is part of that. */
-            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay } = previous);
+            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal } = previous);
             openSetSession();
             remountSetEditor();
             setNote(`⛔ NOT LOADED — this world does not open: ${e.message}`, true);
@@ -3031,7 +3089,9 @@ export function main() {
             + (previous.heldLibrary
                 ? ' ⚠ the LIBRARY held before it was DROPPED: a world\'s parts ARE its documents'
                 : '')
-            + (bound.notes.length ? ` ⚠ ${bound.notes.join(' | ')}` : ''));
+            + (bound.notes.length ? ` ⚠ ${bound.notes.join(' | ')}` : '')
+            + (exitPocketNoteOf(pocketNotes) ? ` · ${exitPocketNoteOf(pocketNotes)}` : ''),
+        exitPocketNoteOf(pocketNotes) !== '');
         return true;
     };
 
@@ -3084,7 +3144,7 @@ export function main() {
      */
     const takeSetJson = (parsed, how) => {
         const sniff = sniffSetDocument(parsed);
-        if (sniff.kind === 'library') return holdLibrary(parseRegionLibrary(JSON.stringify(parsed)), how);
+        if (sniff.kind === 'library') return holdLibrary(parseForOpen(JSON.stringify(parsed)), how);
         if (sniff.kind === 'overlay') return holdOverlay(parsed, how);
         setNote(`⛔ NOT LOADED — ${sniff.why}`, true);
         return false;
@@ -3124,7 +3184,7 @@ export function main() {
         }
         let ok = true;
         if (byKind.has('region-library')) {
-            ok = holdLibrary(parseRegionLibrary(JSON.stringify(byKind.get('region-library'))), how);
+            ok = holdLibrary(parseForOpen(JSON.stringify(byKind.get('region-library'))), how);
         }
         if (ok && byKind.has('overlay')) ok = holdOverlay(byKind.get('overlay'), how);
         if (ok && skipped.length) {
@@ -3148,7 +3208,7 @@ export function main() {
             });
         }
         heldOverlay = overlay;
-        const ok = holdLibrary(parseRegionLibrary(JSON.stringify(set)), how);
+        const ok = holdLibrary(parseForOpen(JSON.stringify(set)), how);
         if (ok && overlay && heldOverlay !== overlay) return holdOverlay(overlay, how);
         return ok;
     };
@@ -3515,6 +3575,156 @@ export function main() {
      * RENDER
      * ══════════════════════════════════════════════════════════════════ */
 
+    /**
+     * ⛓⛓ F2 lab-maze-derived-view-copy — **THE BANNER OVER AN OPEN SEEDLING ROOM** (⚖ Robert Q4, 2026-12-07):
+     * `mazeDerivedCopy.derivedBannerOf`'s text, the Seedling link decided by `seedlingOriginOf` (from the host's map
+     * when it sent one beside a derived room, from a copy's own `converted_from`, else the stated reason), and "Make an
+     * editable copy" on a derived room only. Hidden for every other room, with no room open, and under a world.
+     */
+    let lastBanner = null;
+    let lastCopy = null;
+    const renderDerivedBanner = () => {
+        const box = $('labDerivedBanner');
+        if (!box) return null;
+        const entry = params.source === SOURCES.SET && setSession && !heldWorld && setRoomSess !== null
+            && setRoomIndex !== null ? mazeEntryAt(setSession.record(), setRoomIndex).entry : null;
+        const beside = heldOriginal && entry && heldOriginal.region_id === entry.entry_id ? heldOriginal : null;
+        const b = entry ? derivedBannerOf(entry, beside) : null;
+        box.hidden = b === null;
+        const a = $('labDerivedLink');
+        if (b === null) {
+            lastBanner = null;
+            $('labDerivedText').textContent = '';
+            a.removeAttribute('href');
+            a.textContent = '';
+            $('labDerivedLinkNote').textContent = '';
+            $('labDerivedCopy').hidden = true;
+            return null;
+        }
+        const origin = seedlingOriginOf({ payload: { level: b.level }, rules: null, convertedFrom: b.convertedFrom });
+        $('labDerivedText').textContent = b.text;
+        a.hidden = !origin?.linkable;
+        if (origin?.linkable) {
+            a.href = frontendUrl(origin.url);
+            a.textContent = seedlingLinkLabel(b.level);
+        } else {
+            a.removeAttribute('href');
+            a.textContent = '';
+        }
+        $('labDerivedLinkNote').textContent = origin?.linkable ? '' : (origin?.reason ?? '');
+        $('labDerivedLinkNote').className = origin?.linkable ? 'note' : 'note bad';
+        $('labDerivedCopy').hidden = !b.press;
+        lastBanner = {
+            kind: b.kind, level: b.level, room: b.room, text: b.text,
+            link: origin?.linkable ? a.href : null, linkReason: origin?.linkable ? null : (origin?.reason ?? null),
+            press: b.press,
+        };
+        return lastBanner;
+    };
+
+    /**
+     * ⛓ F2 — FILE ONE RECORD AS A NEW LAB SET, beside the arm's own writer and never through it: a fresh engine over
+     * the same library (`mazeLibraryEngine`, the writer's member builder), started on a NULL lineage, so the copy is a
+     * lineage of its own and the held session's lineage, parent and pending draft are untouched (⚖ design-13 b1). A
+     * copy has interior exits, so it is filed as a WON'T-PLAY draft (its export stays refused, D13-2).
+     */
+    const fileAsNewLabSet = async (library) => {
+        const [{ createLibraryEngine }, { MAZE_LIBRARY_PAGE }, { libraryDbName }, { newTabId }] = await Promise.all([
+            import('./mazeLibraryEngine.js'), import('./mazeLibrary.js'), import('../seedlingDemo/watchLibrary.js'),
+            import('../seedlingDemo/watchLibraryCore.js'),
+        ]);
+        await ensureSetSchemas();
+        // ⛓ THE PAGE'S OWN DATABASE, the one its writer and "Recent sets" use (`libraryDbName`, fixed at first use)
+        const dbName = libraryDbName();
+        const engine = createLibraryEngine({
+            dbName, schemas: { rulesSchema, atlasSchema },
+            source: { page: MAZE_LIBRARY_PAGE, tab_id: newTabId() },
+        });
+        try {
+            await engine.start({ lineageId: null, parent: null });
+            const answer = await engine.save({
+                record: setRecord(library, emptyMazeOverlay()), kind: 'version', savedBecause: 'room-close',
+            });
+            return answer.status === 'saved'
+                ? { ok: true, lineageId: answer.lineage_id, entryId: answer.entry_id, draft: answer.draft,
+                    wontPlay: answer.wontPlay ?? null, dbName }
+                : { ok: false, why: answer.why ?? answer.status };
+        } finally {
+            engine.close?.();
+        }
+    };
+
+    /**
+     * ⛓⛓ F2 — **"MAKE AN EDITABLE COPY"** (⚖ Robert Q1 "Refuse, point to preset", Q2 "New Lab set, say where",
+     * 2026-12-07). `mazeDerivedCopy.editableCopyPress` makes the copy from the ORIGINAL (the host's, beside the
+     * document; or the held payload when it IS the room) or refuses by name (#2 / #3); the copy becomes a NEW one-room
+     * Lab set (`fileAsNewLabSet`), named "<room> (editable copy)", and the lab says where it went. ⛔ HOSTED (a host is
+     * connected): the held document and its session are not touched — the copy is only filed. STANDALONE: the arm then
+     * opens the copy, continuing ITS lineage. Nothing is ever written to a committed preset or a host's document.
+     */
+    const pressEditableCopy = async () => {
+        const index = setRoomIndex;
+        if (!setSession || heldWorld || setRoomSess === null || index === null) {
+            lastCopy = { ok: false, sentence: 'no room of a held library is open' };
+            say('⛔ \'Make an editable copy\' — no room of a held library is open. Nothing was copied.', true);
+            render();
+            return lastCopy;
+        }
+        const { entry } = mazeEntryAt(setSession.record(), index);
+        const made = editableCopyPress({ entry, room: index, original: heldOriginal });
+        if (!made.ok) {
+            lastCopy = { ok: false, sentence: made.sentence };
+            say(`⛔ ${made.sentence}`, true);
+            render();
+            return lastCopy;
+        }
+        const parsed = parseRegionLibrary(JSON.stringify(copyLibraryOf(made)));
+        if (!parsed.ok) {
+            lastCopy = { ok: false, sentence: `the copy does not validate — ${parsed.errors.join(' · ')}` };
+            say(`⛔ ${copyInvalidSentence(entry, index, parsed.errors)}`, true);
+            render();
+            return lastCopy;
+        }
+        let filed;
+        try {
+            filed = await fileAsNewLabSet(parsed.library);
+        } catch (e) {
+            filed = { ok: false, why: `${e?.name ?? 'Error'}: ${e?.message ?? e}` };
+        }
+        if (!filed.ok) {
+            lastCopy = { ok: false, sentence: `the copy could not be filed — ${filed.why}` };
+            say(`⛔ ${copyNotFiledSentence(entry, index, filed.why)}`, true);
+            render();
+            return lastCopy;
+        }
+        const hosted = bridge?.connected === true;
+        lastCopy = {
+            ok: true, name: made.name, libraryId: parsed.library.library_id, lineageId: filed.lineageId,
+            entryId: filed.entryId, draft: filed.draft, hosted, opened: !hosted, dbName: filed.dbName,
+        };
+        if (hosted) {
+            say(copyFiledSentence(made.name));
+            render();
+            return lastCopy;
+        }
+        // ⛓ STANDALONE — the arm opens the copy, continuing the lineage it was filed in (a draft's parent is null)
+        libraryOrigin = { lineageId: filed.lineageId, parent: null };
+        heldOverlay = null;
+        try {
+            holdLibrary(parsed, 'Make an editable copy');
+        } finally {
+            libraryOrigin = null;
+        }
+        // ⛔ The MOUNT re-renders after `openSetRoomAt` (as the URL path does, MEASURED 2026-10-19): without it the strip
+        //   says "no room open" and CLOSE stays disabled. "It is open here." is said only when the room did open.
+        const opened = openSetRoomAt(0);
+        lastCopy = { ...lastCopy, opened: !!opened };
+        if (opened) setUi?.render();
+        say(opened ? copyOpenedHereSentence(made.name) : copyFiledSentence(made.name));
+        render();
+        return lastCopy;
+    };
+
     const render = () => {
         const src = params.source;
         $('generatePanel').hidden = src !== SOURCES.GENERATE;
@@ -3573,6 +3783,7 @@ export function main() {
         const witness = witnessOf(state, walkReport);
         $('identity').textContent = describeState(state, lastSolve, witness);
         const seedlingLink = renderSeedlingLink();
+        renderDerivedBanner();
         if (witness.seam) say(witness.seam, true);
         $('status').textContent = message || '—';
         $('status').className = messageBad ? 'bad' : 'ok';
@@ -3872,6 +4083,27 @@ export function main() {
                 openRoomBase: setRoomSess ? setRoomSess.payload().base : null,
                 openRoomTool: setRoomTool?.tool ?? null,
                 /**
+                 * ⛓ F2 lab-maze-derived-view-copy — the open room's features: what its WORLD carries
+                 * (`featureCellsOf`) and what the lab's own pass drew of it (`drawn`), so a row compares the two
+                 * without reading pixels; and why it is view-only (`mazeDerivedCopy.viewOnlyKindOf`), or null.
+                 */
+                openRoomFeatures: setRoomSess ? {
+                    cells: featureCellsOf(setRoomSess.record()),
+                    drawn: lastFeatureDraw,
+                    viewOnly: (() => {
+                        const { entry } = mazeEntryAt(setSession.record(), setRoomIndex);
+                        return viewOnlyKindOf(entry);
+                    })(),
+                } : null,
+                /**
+                 * ⛓ F2 — the banner as drawn (kind, level, room, its text, the link's href or the reason it has none,
+                 * whether the press is offered), or null; whether a host original is held (never its bytes); and
+                 * the last press's answer.
+                 */
+                derivedBanner: lastBanner,
+                heldOriginal: heldOriginal ? { region_id: heldOriginal.region_id } : null,
+                copy: lastCopy,
+                /**
                  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE THIRD SESSION.** A world
                  * strip can have a maze room open HERE and a Seedling room open
                  * in `watch.html` — never both (§9.6 #3), which is what makes
@@ -4139,6 +4371,8 @@ export function main() {
          * documents beside it, as a bundle's), a library through `holdLibrary` with its overlay. The session it opens
          * continues that set's lineage (`libraryOrigin`, for exactly that call).
          */
+        // ⛓ F2 — the banner's "Make an editable copy"
+        lt.on($('labDerivedCopy'), 'click', () => { void pressEditableCopy(); });
         lt.on($('labSetRecent'), 'click', async () => {
             const m = await import('./mazeLibrary.js');
             if (!lt.alive()) return;
@@ -5127,16 +5361,20 @@ export function main() {
      * make the host's next navigate a second, contradictory decision about what
      * the reader is looking at.
      */
-    const loadFromHost = (payload) => {
+    const loadFromHost = (payload, { original = null } = {}) => {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
             $('labSetText').value = JSON.stringify(payload, null, 2);
             ensureSetSchemas().then(() => {
+                // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
+                pendingOriginal = sniff.kind === 'library' ? original : null;
                 takeSetJson(payload, 'the HOST');
+                pendingOriginal = null;
                 render();
             });
             return;
         }
+        heldOriginal = null;
         $('labText').value = JSON.stringify(payload, null, 2);
         loadFromBox();
     };

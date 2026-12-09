@@ -11,6 +11,7 @@ import { putLevelSets } from '../procgenCore/levelSetReference.js';
 import { createLibraryFront } from '../procgenCore/levelSetLibrary.js';
 import { INITIALISE_DRIVER } from '../apworldEditor/initialiseDriver.js';
 import { FOLDED_JSON_CLASS, foldedJsonViewHtml, wireFoldedJsonView } from './foldedJsonView.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 const DEV_INDEX_PATH = './presets/preset_files.json';
 const LIVE_INDEX_PATH = './presets/preset_files.live.json';
@@ -2914,7 +2915,8 @@ export class PresetUI {
             const sphereIndex = cell.dataset.sphereIndex;
             if (!sphereIndex) return;
             this.eventBus.publish('ui:activatePanel', { panelId: 'spoilerChecklistPanel' });
-            this.eventBus.publish('spoilerChecklist:scrollToSphere', { sphereIndex });
+            // ⛓ S1: scroll once the panel exists (it may have been created).
+            afterPanelOpen('spoilerChecklistPanel', () => this.eventBus.publish('spoilerChecklist:scrollToSphere', { sphereIndex }));
           });
         }
       }

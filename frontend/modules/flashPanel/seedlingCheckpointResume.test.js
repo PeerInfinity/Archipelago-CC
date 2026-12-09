@@ -11,6 +11,8 @@
  *   - `resumeSeedlingCheckpoint` runs refuse → ap → items → arrival → events → report, and the restore comes only after
  *     the page holds the checkpoint's items.
  * The live witness is the in-app pair `seedling-js-runtime-checkpoint-resume{,-refusals}` (seedling-js batch).
+ * The deep record (⚖ Robert 2026-12-07, "Retry until settled"): its sorted checks are not an accessible order, so the
+ * AP step re-sends in passes; live witness `seedling-js-runtime-checkpoint-deep-resume` (the L69 record, seedling-js batch).
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +59,7 @@ function recordAt(ctor, extra = {}) {
  * and the state manager (a `user:locationCheck` checks the location; the item reaches the page `deliverAfter` polls
  * later). The game is at the start, reporting.
  */
-function harness({ loop = false, deliverAfter = 2 } = {}) {
+function harness({ loop = false, deliverAfter = 2, accept = () => true } = {}) {
     const subs = new Map();
     const eventBus = { subscribe: (n, fn) => { subs.set(n, fn); return () => subs.delete(n); }, publish: () => {} };
     const moves = [];
@@ -88,7 +90,12 @@ function harness({ loop = false, deliverAfter = 2 } = {}) {
     }, 20);
     const dispatcher = {
         publish: (name, data) => {
-            if (name === 'user:locationCheck') { checked.add(data.locationName); order.push(`check:${data.locationName}`); return; }
+            if (name === 'user:locationCheck') {
+                order.push(`check:${data.locationName}`);
+                // the state manager's gate: a check it cannot reach is rejected (`not_accessible`), not queued
+                if (accept(data.locationName, checked)) checked.add(data.locationName);
+                return;
+            }
             if (name !== 'user:regionMove') return;
             moves.push(data);
             order.push(`move:${data.targetRegion}`);
@@ -369,6 +376,98 @@ describe('resumeSeedlingCheckpoint — the order', () => {
             const r = await resumeSeedlingCheckpoint(h.panel, recordAt(owlsDoorSpawn()),
                 { glue: h.glue, runtime: h.runtime, stateManager: h.sm, settleMs: 3000 });
             expect(r).toMatchObject({ ok: true, digest: 'D-OTHER', stagingMatches: false });
+        } finally { h.stop(); }
+    });
+});
+
+/**
+ * ⚖ Robert 2026-12-07 ("Retry until settled"): the record's `checked` is SORTED, so a deep checkpoint's order is not an
+ * accessible one. The L69 witness (hammer-l69-s2): four chests sorted before the checks that open them, rejected
+ * `not_accessible`, and the single settle refused at 'ap'. The resume re-sends the still-missing names in passes.
+ */
+describe('resumeSeedlingCheckpoint — a deep record (sorted order is not an accessible order)', () => {
+    // GATE (an event) opens KEY, KEY opens the chest; the names sort the chest FIRST and its chain after it.
+    const KEY = 'Z1 - Key';
+    const GATE = 'Z2 - Gate';
+    const gated = (name, checked) => (name === CHEST ? checked.has(KEY) : name === KEY ? checked.has(GATE) : true);
+    const deepRecord = () => recordAt(owlsDoorSpawn(), { ap: { checked: [GATE, KEY, CHEST], events: [GATE], regionId: OWLS,
+        arrivedFrom: { exit_id: 'stairs_up', source_region: START } } });
+    const wireEvents = (h, accept) => {
+        h.glue.collectEvent = vi.fn(async (n) => {
+            h.order.push(`event:${n}`);
+            if (accept(n, h.checked)) h.checked.add(n);
+        });
+    };
+
+    it('the record sorts the chest before what gates it (the shape the rows below need)', () => {
+        expect(deepRecord().ap.checked).toEqual([CHEST, KEY, GATE]);
+    });
+
+    it('settles in passes: refuse → ap → items → arrival → events → report', async () => {
+        const h = harness({ deliverAfter: 1, accept: gated });
+        try {
+            wireEvents(h, gated);
+            const r = await resumeSeedlingCheckpoint(h.panel, deepRecord(),
+                { glue: h.glue, runtime: h.runtime, stateManager: h.sm, settleMs: 3000 });
+            expect(r).toMatchObject({ ok: true, digest: 'D-REC' });
+            expect(r.steps).toEqual(RESUME_STEPS);
+            expect([...h.checked].sort()).toEqual([CHEST, KEY, GATE]);
+            // pass 1 sends all three in sorted order (only the gate lands), pass 2 the two still missing (the key),
+            // pass 3 the chest alone
+            expect(h.order.slice(0, 6)).toEqual([`check:${CHEST}`, `check:${KEY}`, `event:${GATE}`, `check:${CHEST}`, `check:${KEY}`,
+                `check:${CHEST}`]);
+            expect(h.sm.pingWorker).toHaveBeenCalledWith('checkpoint-resume', 5000);
+            expect(h.runtime.restoreCheckpoint).toHaveBeenCalledTimes(1);
+        } finally { h.stop(); }
+    });
+
+    it('never re-publishes a name that already landed', async () => {
+        const h = harness({ deliverAfter: 1, accept: gated });
+        try {
+            wireEvents(h, gated);
+            h.checked.add(GATE); // landed before the resume (part of the record, so no "cannot uncheck")
+            const r = await resumeSeedlingCheckpoint(h.panel, deepRecord(),
+                { glue: h.glue, runtime: h.runtime, stateManager: h.sm, settleMs: 3000 });
+            expect(r.ok).toBe(true);
+            const sent = h.order.filter((o) => o.startsWith('check:') || o.startsWith('event:'));
+            expect(sent).toEqual([`check:${CHEST}`, `check:${KEY}`, `check:${CHEST}`]);
+            expect(sent).not.toContain(`event:${GATE}`);
+        } finally { h.stop(); }
+    });
+
+    it('a check that never becomes accessible: refused at "ap" by name, in bounded passes, the game NOT moved', async () => {
+        const NEVER = 'Z9 - Never';
+        const accept = (n, c) => n !== NEVER && gated(n, c);
+        const h = harness({ deliverAfter: 1, accept });
+        try {
+            wireEvents(h, accept);
+            const record = recordAt(owlsDoorSpawn(), { ap: { checked: [GATE, KEY, CHEST, NEVER], events: [GATE], regionId: OWLS,
+                arrivedFrom: null } });
+            const settleMs = 200;
+            const t0 = Date.now();
+            const r = await resumeSeedlingCheckpoint(h.panel, record, { glue: h.glue, runtime: h.runtime, stateManager: h.sm, settleMs });
+            const took = Date.now() - t0;
+            expect(r).toMatchObject({ ok: false, step: 'ap', steps: ['refuse'] });
+            expect(r.reason).toBe(`the AP state did not settle: ${NEVER} still unchecked (the checks that did land stay; the game was not moved)`);
+            expect([...h.checked].sort()).toEqual([CHEST, KEY, GATE]);
+            // passes: 3 that land one name each, then 1 that lands none (the fixed point) — never past checks + 1
+            expect(h.order.filter((o) => o === `check:${NEVER}`)).toHaveLength(4);
+            expect(h.sm.pingWorker).toHaveBeenCalledTimes(4);
+            // only the fixed-point pass waits out settleMs
+            expect(took).toBeLessThan(settleMs * 2 + 500);
+            expect(h.runtime.restoreCheckpoint).not.toHaveBeenCalled();
+            expect(h.moves).toEqual([]);
+        } finally { h.stop(); }
+    });
+
+    it('a 1-check record takes one pass, exactly as before (one publish, one ping)', async () => {
+        const h = harness({ deliverAfter: 1 });
+        try {
+            const r = await resumeSeedlingCheckpoint(h.panel, recordAt(owlsDoorSpawn()),
+                { glue: h.glue, runtime: h.runtime, stateManager: h.sm, settleMs: 3000 });
+            expect(r.steps).toEqual(RESUME_STEPS);
+            expect(h.order.filter((o) => o.startsWith('check:'))).toEqual([`check:${CHEST}`]);
+            expect(h.sm.pingWorker.mock.calls.filter((c) => c[0] === 'checkpoint-resume')).toHaveLength(1);
         } finally { h.stop(); }
     });
 });

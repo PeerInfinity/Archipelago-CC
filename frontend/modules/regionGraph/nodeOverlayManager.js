@@ -12,6 +12,20 @@ const LAYOUT_WIDTH = 120;
 const LAYOUT_HEIGHT = 80;
 
 /**
+ * ⛓ an-cards-fit: a provider that sets `sizeNodesByCard: true` (the ActionNodes node card) has its carded nodes sized
+ * by the card itself: the layout spaces the REAL card (`offsetWidth` × `offsetHeight`; LAYOUT_WIDTH × LAYOUT_HEIGHT
+ * while the card is not in the DOM or not laid out), the node KEEPS that size after the layout (so a compound box drawn
+ * around it encloses the card, and edges end at the card's border), and a card that changes size (a record box opened,
+ * an answer line) resizes its node, so its box follows. The layout is NOT re-run: the next run reads the new size.
+ * Any other provider (vibeCodingSim's callback) keeps the fixed pre-size and the shrink after the layout, unchanged.
+ */
+export const cardSizeOf = (el) => {
+  const w = el?.offsetWidth ?? 0;
+  const h = el?.offsetHeight ?? 0;
+  return w > 0 && h > 0 ? { width: w, height: h } : { width: LAYOUT_WIDTH, height: LAYOUT_HEIGHT };
+};
+
+/**
  * Manages DOM overlays rendered on top of Cytoscape graph nodes.
  *
  * Overlay providers are registered by external modules (e.g. vibeCodingSim)
@@ -33,7 +47,12 @@ export class NodeOverlayManager {
     this._overlayElements = new Map(); // nodeId → DOM element
     this._cyListeners = null;      // stored so we can remove them
     this._overlayStyleApplied = false;
+    this._cardSized = false;       // the last rebuild sized its nodes by card (teardown restores them)
+    this._resizeObserver = null;   // sizeNodesByCard only: card element → its node's size
   }
+
+  /** Whether the provider asks for its carded nodes to be sized by the card (an-cards-fit). */
+  get sizesByCard() { return !!this.provider?.sizeNodesByCard; }
 
   // --- Public API (called from index.js public functions) ---
 
@@ -88,6 +107,7 @@ export class NodeOverlayManager {
 
     container.innerHTML = '';
     this._overlayElements.clear();
+    this._resizeObserver?.disconnect();
 
     this.ui.cy.nodes('.region').forEach(node => {
       if (node.hasClass('player')) return;
@@ -100,7 +120,9 @@ export class NodeOverlayManager {
       this._attachInteractionHandlers(el, nodeId, node);
       container.appendChild(el);
       this._overlayElements.set(nodeId, el);
+      if (this.sizesByCard) this._observeCard(el);
     });
+    this._cardSized = this.sizesByCard;
 
     this._syncViewport();
     this._applyStyleOverrides();
@@ -128,6 +150,7 @@ export class NodeOverlayManager {
    */
   presizeNodes() {
     if (!this.ui.cy || !this.provider) return;
+    const byCard = this.sizesByCard;
     this.ui.cy.nodes('.region').forEach(node => {
       if (node.hasClass('player')) return;
       // Start regions (e.g. Menu) carry their own smaller class-based
@@ -136,6 +159,12 @@ export class NodeOverlayManager {
       // at LAYOUT_WIDTH/HEIGHT after layout, since _shrinkNodes only
       // restores nodes tagged .has-overlay.
       if (node.hasClass('start-region')) return;
+      if (byCard) {
+        // ⛓ an-cards-fit: the card's measured size (the fixed size while it has no laid-out card).
+        const { width, height } = cardSizeOf(this._overlayElements.get(node.data('regionName') || node.id()));
+        node.style({ width, height, shape: 'rectangle' });
+        return;
+      }
       node.style({ width: LAYOUT_WIDTH, height: LAYOUT_HEIGHT, shape: 'rectangle' });
     });
   }
@@ -147,7 +176,12 @@ export class NodeOverlayManager {
    */
   _shrinkNodes() {
     if (!this.ui.cy) return;
-    this.ui.cy.nodes('.has-overlay').removeStyle('width height');
+    if (this.sizesByCard) {
+      // ⛓ an-cards-fit: a carded node keeps its card's size (its box encloses the card); never the stylesheet's 60×45.
+      this._fitNodesToCards();
+    } else {
+      this.ui.cy.nodes('.has-overlay').removeStyle('width height');
+    }
     // Defensive: if a previous presizeNodes pass ran before
     // start-region nodes were tagged (e.g. provider registered before
     // graph rebuild added the class), strip their inline sizing too
@@ -155,6 +189,48 @@ export class NodeOverlayManager {
     this.ui.cy.nodes('.start-region').removeStyle('width height shape');
   }
 
+
+  /** sizeNodesByCard: each carded node (`.has-overlay`) at its card's current size. */
+  _fitNodesToCards() {
+    if (!this.ui.cy) return;
+    this.ui.cy.startBatch();
+    this.ui.cy.nodes('.has-overlay').forEach(node => this._fitNodeToCard(node));
+    this.ui.cy.endBatch();
+  }
+
+  _fitNodeToCard(node) {
+    const el = this._overlayElements.get(node.data('regionName') || node.id());
+    if (!el) return;
+    const { width, height } = cardSizeOf(el);
+    if (node.numericStyle?.('width') === width && node.numericStyle?.('height') === height) return;
+    node.style({ width, height });
+  }
+
+  /** sizeNodesByCard: a card that changes size resizes its node (no layout run), then re-centres the cards. */
+  _observeCard(el) {
+    if (typeof ResizeObserver === 'undefined') return;
+    if (!this._resizeObserver) {
+      this._resizeObserver = new ResizeObserver((entries) => this._onCardsResized(entries.map(e => e.target)));
+    }
+    this._resizeObserver.observe(el);
+  }
+
+  /** The nodes of the given card elements take the cards' sizes (tests call this directly: node has no ResizeObserver). */
+  _onCardsResized(elements) {
+    if (!this.ui.cy || !this.sizesByCard) return;
+    let changed = false;
+    this.ui.cy.startBatch();
+    for (const el of elements) {
+      const nodeId = el?.dataset?.nodeId;
+      if (!nodeId || this._overlayElements.get(nodeId) !== el) continue;
+      const node = this.ui.cy.getElementById(nodeId);
+      if (!node || node.length === 0 || !node.hasClass('has-overlay')) continue;
+      this._fitNodeToCard(node);
+      changed = true;
+    }
+    this.ui.cy.endBatch();
+    if (changed) this._syncPositions();
+  }
 
   // --- Container management ---
 
@@ -359,8 +435,15 @@ export class NodeOverlayManager {
     const container = this._getContainer();
     if (container) container.innerHTML = '';
     this._overlayElements.clear();
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = null;
+    const cardSized = this._cardSized;
+    this._cardSized = false;
 
     if (this.ui.cy) {
+      // ⛓ an-cards-fit: a card-sized node goes back to the stylesheet's size with its card (another provider's nodes
+      // are left as they were).
+      if (cardSized) this.ui.cy.nodes('.has-overlay').removeStyle('width height');
       this.ui.cy.nodes('.has-overlay').removeClass('has-overlay');
 
       // Restore endpoint arrows and remove mid-edge arrows

@@ -37,6 +37,7 @@ import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 import { deserializeOrRefuse } from '../procgenCore/deserializeRefusal.js';
 import { exitSidesOf, sideMayHoldAnotherExit } from '../procgenCore/exitSides.js';
 import { itemNamesInDocument, undefinedRuleItems } from '../procgenCore/ruleItemNames.js';
+import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
 import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/substrateConfigRecord.js';
 import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRules.js';
 import { extractItemRequirementFromRule } from './ruleRequirements.js';
@@ -4450,6 +4451,10 @@ function buildLibraryContentSource(sourceId, doc) {
         instantiate: ({ region_id, regionSize, exitSides, held = null, introduced = null }) => {
             const need = new Set(exitSides);
             const fitting = entries.filter((e) => {
+                // ⛓ F1 lab-maze-interior-exits (⚖ design-13): an entry with INTERIOR exits (teleporters / doors /
+                //   seams, `interior_exits`) is never a candidate — the stitcher joins EDGE sides only, and today every
+                //   such entry is a Seedling-derived room. Identity on every library without the field.
+                if (e.interior_exits > 0) return false;
                 const has = new Set(e.exit_sides ?? []);
                 for (const s of need) if (!has.has(s)) return false;
                 return true;
@@ -5879,6 +5884,7 @@ function buildSphereLibrarySource(sourceId, doc) {
             // a substrate that declares none is asked nothing.
             const refusals = [];
             const fitting = entries.filter((e) => {
+                if (e.interior_exits > 0) return false; // ⛓ F1 — interior exits are never a candidate (as the spiral's)
                 if ((e.exit_sides?.length ?? 0) < neededSides.length || (e.location_slots ?? 0) < nLocs) return false;
                 const refuse = substrateRegistry.get(e.substrate)?.libraryEntryRefusal;
                 const why = typeof refuse === 'function' ? refuse(e, {
@@ -7846,9 +7852,12 @@ export function priceSubstrateRegions(scaffold, { playerId = '1', params = null 
  * `start_regions`, `items`, `itempool_counts`, `canonical_placements`,
  * `preset_sidecars`, the identity keys (`game_name`, `seed_name`, …); carried by
  * their own opts: `item_groups`, `starting_items`, `exporter`'s
- * `assume_bidirectional_exits`. `game_info`: its completion condition names the
- * source's goal, which the compiled world inherits as the scaffold default (see
- * `completionConditionItem`). The rest of `exporter` (alttp's
+ * `assume_bidirectional_exits`. `game_info`: the compile writes its own, but an
+ * `item_check` completion condition of the source is carried onto it when the
+ * compiled world holds that item (`sourceGoalItemOf`; ⚖ Robert 2026-12-08 —
+ * Adventure/APCalc complete on `Victory`, ALttP on `Triforce`); a goal item the
+ * layout did not place, or a non-item goal, keeps the scaffold's constant-true.
+ * The rest of `exporter` (alttp's
  * `use_auto_indirect_conditions`): a hint to the Python exporter about the
  * SOURCE world's entrances, which the compile re-cut.
  */
@@ -7857,6 +7866,15 @@ export const TOPDOWN_SOURCE_CARRY = Object.freeze({
     worldIdentityKeys: Object.freeze(['game', 'world_class_name', 'world_directory']),
     regionGraphKeys: Object.freeze(['name', 'exits', 'locations', 'entrances']),
 });
+
+/**
+ * The SOURCE world's goal item, when its completion condition is a plain `item_check` (`{type:'item_check', item}`);
+ * null for no source, a constant goal, or any other rule shape. Read off the source, never named per game.
+ */
+export function sourceGoalItemOf(source, playerId) {
+    const cond = source?.game_info?.[String(playerId)]?.completion_condition;
+    return cond?.type === 'item_check' && typeof cond.item === 'string' ? cond.item : null;
+}
 
 /** Write the `TOPDOWN_SOURCE_CARRY` blocks of `source` onto `scaffold` (slot `playerId`). */
 function carrySourceBlocks(scaffold, source, playerId) {
@@ -7963,7 +7981,9 @@ export function buildRulesJson(grid, opts = {}) {
         // this item (state.has(itemName) at runtime). Grid-growth
         // passes the scenario's victory item here so the generated
         // worldgen package satisfies AP's test_completion_condition.
-        // Top-down leaves this null and inherits the scaffold default.
+        // Top-down leaves this null: with a `source`, the source's own
+        // `item_check` goal is carried instead (`sourceGoalItemOf`), when the
+        // compiled world holds that item; otherwise constant-true stays.
         completionConditionItem = null,
         // ⛓ M1 (R8) — the SOURCE Menu a top-down layout stripped
         // (`finalizeTopDown`'s `menuRegion`), emitted IN PLACE OF the synthetic
@@ -8070,6 +8090,19 @@ export function buildRulesJson(grid, opts = {}) {
             .filter((name) => Object.hasOwn(scaffold.items[playerId], name));
         const pool = scaffold.itempool_counts[playerId];
         for (const name of scaffold.starting_items[playerId]) pool[name] = (pool[name] || 0) + 1;
+    }
+
+    // A top-down compile completes on its SOURCE's goal item (⚖ Robert 2026-12-08), written only now that the
+    // compiled regions and starting items are on the scaffold, so `unplacedGoalSentence` can tell whether this
+    // world holds it. Not held (a partial layout cut it off) → the scaffold's constant-true stands, as before.
+    // An explicit `completionConditionItem` (grid growth) was written above and is never overridden here.
+    const sourceGoal = completionConditionItem ? null : sourceGoalItemOf(source, playerId);
+    if (sourceGoal) {
+        const before = scaffold.game_info[playerId].completion_condition;
+        scaffold.game_info[playerId].completion_condition = { type: 'item_check', item: sourceGoal };
+        if (unplacedGoalSentence(scaffold, playerId) !== null) {
+            scaffold.game_info[playerId].completion_condition = before;
+        }
     }
 
     // The slot's flag: every back-exit inherits the forward exit's rule.

@@ -180,17 +180,9 @@ function twoStepLayout(nodes, edges, opts, mode, cross, floorGap, floorBands) {
     const local = new Map();
     let iterations = 0;
     for (const d of floorGroups) {
-        const ns = d.members.map((id) => byId.get(id));
-        const out = directionLayout(ns, internal.get(d.key), opts);
-        iterations += out.stats.iterations;
-        let x1 = Infinity; let y1 = Infinity; let x2 = -Infinity; let y2 = -Infinity;
-        for (const n of ns) {
-            const p = out.positions.get(String(n.id));
-            const w = Math.max(1, +n.w || 1); const h = Math.max(1, +n.h || 1);
-            x1 = Math.min(x1, p.x - w / 2); x2 = Math.max(x2, p.x + w / 2);
-            y1 = Math.min(y1, p.y - h / 2); y2 = Math.max(y2, p.y + h / 2);
-        }
-        local.set(d.key, { positions: out.positions, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, w: x2 - x1 + 2 * pad, h: y2 - y1 + 2 * pad });
+        const L = layoutAlone(d.members.map((id) => byId.get(id)), internal.get(d.key), opts, pad);
+        iterations += L.iterations;
+        local.set(d.key, L);
     }
     // (2) the blocks: one node per floor group, one edge per linked pair, its preference the links' directions summed.
     // ⛓ region-graph-floors: a pair with a VERTICAL edge is a floor link: only its vertical directions, and `floorGap`.
@@ -252,6 +244,154 @@ function twoStepLayout(nodes, edges, opts, mode, cross, floorGap, floorBands) {
 }
 
 const round = (x) => Math.round(x * 100) / 100;
+
+/**
+ * Lay out `ns` ALONE over `edges` (their own internal edges) → `{ positions, cx, cy, w, h, iterations }`: the
+ * positions, the centre of the nodes' boxes' extent, and that extent plus `pad` on every side. Step (1) of
+ * `twoStepLayout` (a floor group) and of `boxedDirectionLayout` (an always-boxed group).
+ */
+function layoutAlone(ns, edges, opts, pad) {
+    const out = directionLayout(ns, edges, opts);
+    let x1 = Infinity; let y1 = Infinity; let x2 = -Infinity; let y2 = -Infinity;
+    for (const n of ns) {
+        const p = out.positions.get(String(n.id));
+        const w = Math.max(1, +n.w || 1); const h = Math.max(1, +n.h || 1);
+        x1 = Math.min(x1, p.x - w / 2); x2 = Math.max(x2, p.x + w / 2);
+        y1 = Math.min(y1, p.y - h / 2); y2 = Math.max(y2, p.y + h / 2);
+    }
+    return { positions: out.positions, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, w: x2 - x1 + 2 * pad, h: y2 - y1 + 2 * pad, iterations: out.stats.iterations };
+}
+
+/* ── always-boxed groups as blocks (an-boxes-tight) ───────────────────────────────────────────────────────────── */
+
+/**
+ * The reach (graph px) of a drawn box beyond its members' node boxes: `subRegionGroups.js` `GROUP_STYLES`' padding (14)
+ * plus its border (2). Kept here as a number (this file imports no panel module); `anBoxBlocks.test.js` holds it equal
+ * to the style.
+ */
+export const AN_BOX_PAD = 16;
+/** The id prefix of an always-boxed group's block node: a control character, so it never names a real node. */
+export const AN_BLOCK_PREFIX = '\u0003anBlock:';
+/**
+ * ⛓ an-boxes-followups (A). The gap between an always-boxed group's UNLINKED members (its disconnected components), in
+ * units of `directionLayout`'s Lref (mean node size + the spacing), used ONLY in step (1) of `boxedDirectionLayout`, in
+ * place of `DIRECTION_LAYOUT_TUNING.componentGap` (1.5): at the default spacing (40) and node size (~62) it is ~41 px,
+ * about the spacing two LINKED neighbours aim for, so a box like the quay (ferry, notice: no edge between them) is no
+ * wider than a linked pair would be. Always above `directionLayout`'s final overlap margin (≤ 4 px), so members never
+ * touch. Everything outside an always-boxed block keeps the default.
+ */
+export const AN_BLOCK_COMPONENT_GAP = 0.4;
+
+/**
+ * ⛓ an-boxes-tight. ⚖ Robert, session 84c8ab35, 2026-12-07T18:16:22.149Z ("Yes please." to treating each ActionNodes box
+ * as one block so the boxes don't overlap). `groupedDirectionLayout`, with every ALWAYS-BOXED group (`nodes` carrying
+ * `block`: their box's id, `subRegionGroups.js` `isAlwaysBoxedNode`) placed as ONE RIGID BLOCK:
+ *   (1) the group's members laid out ALONE over their own edges (`layoutAlone`, twoStep's step 1; their `group` pull acts
+ *       here only);
+ *   (2) the group becomes ONE node of the main run: its members' extent + 2 · `AN_BOX_PAD` each side (its own box's reach,
+ *       and room for a neighbouring box's), `group` null, its floor group the members' (when they disagree, the smallest;
+ *       counted in `stats.anBlocks.disagreements`); an edge between a member and an outside node is re-pointed at the
+ *       block (id, `pref`, `vertical` kept: `directionLayout` sums the preferences of several edges on one pair, and
+ *       twoStep's block step sums them per pair as before); an edge inside the group drops out;
+ *   (3) `groupedDirectionLayout` over that graph, with the grouping as set: its final overlap pass (or twoStep's block
+ *       placement) keeps every other node off the block;
+ *   (4) each member = the block's centre + its offset from step (1).
+ * A one-member group is a block too. ⛔ No node with `block`: the very same `groupedDirectionLayout` call (byte-identical).
+ */
+export function boxedDirectionLayout(nodes, edges, opts = {}) {
+    const byBlock = new Map();
+    for (const n of nodes) {
+        if (n.block == null) continue;
+        const k = String(n.block);
+        if (!byBlock.has(k)) byBlock.set(k, []);
+        byBlock.get(k).push(n);
+    }
+    if (byBlock.size === 0) return groupedDirectionLayout(nodes, edges, opts);
+    const lopts = { strength: opts.strength ?? DIRECTION_STRENGTH_SCHEMA.default, spacing: opts.spacing ?? DIRECTION_SPACING_SCHEMA.default, tuning: opts.tuning ?? {} };
+    // (A) the members' unlinked components packed tight, in this call only.
+    const blockOpts = { ...lopts, tuning: { ...lopts.tuning, componentGap: AN_BLOCK_COMPONENT_GAP } };
+    const keys = [...byBlock.keys()].sort(cmp);
+    const blockOf = new Map();
+    for (const k of keys) for (const n of byBlock.get(k)) blockOf.set(String(n.id), AN_BLOCK_PREFIX + k);
+    const internal = new Map(keys.map((k) => [AN_BLOCK_PREFIX + k, []]));
+    const reducedEdges = [];
+    for (const e of edges) {
+        const s = String(e.source); const t = String(e.target);
+        const bs = blockOf.get(s); const bt = blockOf.get(t);
+        if (bs !== undefined && bs === bt) { internal.get(bs).push(e); continue; }
+        reducedEdges.push(bs === undefined && bt === undefined ? e : { ...e, source: bs ?? s, target: bt ?? t });
+    }
+    const local = new Map();
+    const reducedNodes = nodes.filter((n) => !blockOf.has(String(n.id)));
+    let disagreements = 0; let members = 0;
+    for (const k of keys) {
+        const id = AN_BLOCK_PREFIX + k;
+        const ns = byBlock.get(k).slice().sort((a, b) => cmp(String(a.id), String(b.id)));
+        members += ns.length;
+        const L = layoutAlone(ns, internal.get(id), blockOpts, 2 * AN_BOX_PAD);
+        local.set(id, { ...L, members: ns.map((n) => String(n.id)) });
+        const fgs = [...new Set(ns.map((n) => n.floorGroup).filter((g) => g != null))].sort(cmp);
+        if (fgs.length > 1) disagreements += 1;
+        reducedNodes.push({ id, w: L.w, h: L.h, group: null, floorGroup: fgs.length ? fgs[0] : null });
+    }
+    const out = groupedDirectionLayout(reducedNodes, reducedEdges, opts);
+    const positions = new Map();
+    for (const [id, p] of out.positions) {
+        const L = local.get(id);
+        if (!L) { positions.set(id, p); continue; }
+        for (const m of L.members) {
+            const q = L.positions.get(m);
+            positions.set(m, { x: round(p.x + q.x - L.cx), y: round(p.y + q.y - L.cy) });
+        }
+    }
+    const sorted = new Map([...positions.entries()].sort((x, y) => cmp(x[0], y[0])));
+    const expand = (ids) => ids.flatMap((id) => local.get(id)?.members ?? [id]).sort(cmp);
+    const blocks = out.blocks ? out.blocks.map((b) => ({ ...b, members: expand(b.members) })) : null;
+    return {
+        positions: sorted,
+        blocks,
+        stats: {
+            ...out.stats, nodes: nodes.length, edges: edges.length,
+            anBlocks: { blocks: keys.length, members, disagreements, pad: AN_BOX_PAD, iterations: [...local.values()].reduce((a, L) => a + L.iterations, 0) },
+        },
+    };
+}
+
+/**
+ * The always-boxed boxes at `positions` (each `block` group's members' node boxes + `pad`) checked against every drawn box
+ * (those and each nested box: the members sharing a `group`) → `{ anBoxOverlaps, anIntruders }`: pairs of an always-boxed
+ * box and another box that overlap, and nodes (not its members) whose box overlaps an always-boxed box. Null when no
+ * node has `block`.
+ */
+export function anBoxCheck(nodes, positions, pad = AN_BOX_PAD) {
+    if (!nodes.some((n) => n.block != null)) return null;
+    const by = new Map();
+    for (const n of nodes) {
+        const always = n.block != null;
+        const k = always ? `a:${n.block}` : n.group != null ? `g:${n.group}` : null;
+        if (k === null) continue;
+        if (!by.has(k)) by.set(k, { always, members: new Set(), x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity });
+        const b = by.get(k); const p = positions.get(String(n.id));
+        if (!p) continue;
+        b.members.add(String(n.id));
+        b.x1 = Math.min(b.x1, p.x - n.w / 2 - pad); b.x2 = Math.max(b.x2, p.x + n.w / 2 + pad);
+        b.y1 = Math.min(b.y1, p.y - n.h / 2 - pad); b.y2 = Math.max(b.y2, p.y + n.h / 2 + pad);
+    }
+    const boxes = [...by.entries()].sort((x, y) => cmp(x[0], y[0])).map(([, b]) => b).filter((b) => b.members.size > 0);
+    const hit = (a, b) => a.x1 < b.x2 - 1e-6 && b.x1 < a.x2 - 1e-6 && a.y1 < b.y2 - 1e-6 && b.y1 < a.y2 - 1e-6;
+    let anBoxOverlaps = 0;
+    for (let i = 0; i < boxes.length; i += 1) for (let j = i + 1; j < boxes.length; j += 1) {
+        if ((boxes[i].always || boxes[j].always) && hit(boxes[i], boxes[j])) anBoxOverlaps += 1;
+    }
+    let anIntruders = 0;
+    for (const n of nodes) {
+        const p = positions.get(String(n.id));
+        if (!p) continue;
+        const box = { x1: p.x - n.w / 2, y1: p.y - n.h / 2, x2: p.x + n.w / 2, y2: p.y + n.h / 2 };
+        if (boxes.some((b) => b.always && !b.members.has(String(n.id)) && hit(box, b))) anIntruders += 1;
+    }
+    return { anBoxOverlaps, anIntruders };
+}
 
 /* ── stacking by floor (region-graph-floor-stacking) ──────────────────────────────────────────────────────────── */
 
