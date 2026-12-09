@@ -35,6 +35,20 @@ describe('compact reach ≡ full reach (cells order, has, cuts, states; lazy pla
         expect(() => check(L40, 3)).toThrow();
         expect(() => check(withRopes[1], 12)).toThrow();
     }, 120_000);
+    it('the ONE kept re-search is per entry: a second entry evicts it, and asking the first again re-searches it', () => {
+        const fake = (tag) => ({ cells: new Map([['1,1', 'k']]), cuts: new Map(), states: 1, planTo: () => [tag] });
+        const calls = { a: 0, b: 0 };
+        const a = compactReach(fake('a'), () => { calls.a += 1; return fake('a'); });
+        const b = compactReach(fake('b'), () => { calls.b += 1; return fake('b'); });
+        expect([a.planTo('1,1'), a.planTo('1,1')]).toEqual([['a'], ['a']]);
+        expect(calls).toEqual({ a: 1, b: 0 });
+        expect(b.planTo('1,1')).toEqual(['b']);
+        expect(a.planTo('1,1')).toEqual(['a']);
+        expect(calls).toEqual({ a: 2, b: 1 });
+        COMPACT_REACH.mutant = () => []; // a different mutant is a different re-search: the slot does not answer it
+        a.planTo('1,1');
+        expect(calls).toEqual({ a: 3, b: 1 });
+    });
     it('a compact value holds no state keys: iterating `cells` itself refuses, by name', () => {
         const full = nativeReachUnder(enteredAt(L40, L40.sharedWorld.regions[0]), []);
         const c = compactReach(full, () => full);

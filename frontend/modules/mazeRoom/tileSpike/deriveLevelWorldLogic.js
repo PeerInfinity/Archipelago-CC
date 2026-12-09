@@ -140,6 +140,8 @@ function upSetJudge(guard, reachOf, engine) {
  * lazy-plan pin's mutant, shown red). Every caller leaves both alone.
  */
 export const COMPACT_REACH = { on: true, mutant: null, replans: 0, misses: 0 };
+/** The one re-search `compactReach` keeps: its entry, the mutant it ran under, its full value. */
+const LAST_REDO = { owner: null, mutant: null, full: null };
 
 /**
  * ⛓ COMPACT REACH (session tile-l12-one-world; measured by tile-l12-level-world; ⚖ Robert 2026-11-04 "A: Build after R-A3
@@ -180,7 +182,17 @@ export function compactReach(full, again) {
     const cutSet = new Set(cutKeys);
     const cuts = { size: cutKeys.length, has: (k) => cutSet.has(k), keys: () => cutKeys[Symbol.iterator]() };
     // One re-search per plan asked, used once and dropped. `COMPACT_REACH.mutant(set)` (pin only) re-searches ANOTHER inventory.
-    const redo = () => { COMPACT_REACH.replans += 1; return again(COMPACT_REACH.mutant); };
+    // ⛓ THE LAST RE-SEARCH, kept (tile-k-bprime-main, byte-identical): the gate quotient turns lattice misses into cache HITS, and
+    // every pair the walk prices at a hit asked its own re-search of the SAME entry (L72: 1 → 331 replans, L75: 2 → 101). One slot
+    // holds the newest re-search with the entry and the mutant it ran under; a re-search is deterministic, so the plan is the same.
+    const self = {};
+    const redo = () => {
+        if (LAST_REDO.owner === self && LAST_REDO.mutant === COMPACT_REACH.mutant) return LAST_REDO.full;
+        COMPACT_REACH.replans += 1;
+        const again1 = again(COMPACT_REACH.mutant);
+        Object.assign(LAST_REDO, { owner: self, mutant: COMPACT_REACH.mutant, full: again1 });
+        return again1;
+    };
     return {
         cells, cuts, states: full.states, compact: true,
         planTo: (cell) => redo().planTo(cell),
