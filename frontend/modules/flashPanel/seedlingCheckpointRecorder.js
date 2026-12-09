@@ -23,12 +23,22 @@
  *   · firstTarget — the first Playback Bot `_publishWalkTo(target)` made IN the arrival's region since the previous
  *     arrival was recorded (the bot republishes its head on the crossing's `regionMove`, which can come just before
  *     the boot; and after a resume, Play publishes the same head in the same region). Taken before the bot's de-dupe.
- * A RESUME (`beginResume` → S2 → `markResumed(k, result)`) records nothing: the next arrival is #k+1 and replaces
- * #k+1 onward (⚖ §4); its first request and target fill the MATCH READOUT against #k's recorded ones instead.
- * A new recording (a fresh recorder: an AP load) keeps the stored set visible and replaces it from its first arrival.
+ * A RESUME (`beginResume` → S2 → `markResumed(k, result, runId)`) records nothing; its first request and target fill
+ * the MATCH READOUT against #k's recorded ones instead.
+ * ⛓⛓ RUNS (seedling-checkpoints-idb; ⚖ Robert 2026-12-08 Q1 "Keep both" — nothing is erased until Clear checkpoints):
+ *   · the room's runs are `runs`, NEWEST FIRST; `entries` is the newest run's (what the in-app rows read).
+ *   · a recording (a fresh recorder: an AP load) opens a NEW run at its FIRST arrival — not before, so a load that
+ *     records nothing adds no empty run; the stored runs stay as they were.
+ *   · a walk resumed from run R's #k is a NEW run whose first entries are R's #1…#k (copies), then its own arrivals;
+ *     R is not touched.
+ *   · an import is a new run; Clear removes every run of the room.
+ * ⛓ THE LOAD GATE: the stored runs are read asynchronously (`store.load()`, started at create). Until that read
+ * resolves NOTHING is written — an arrival meanwhile is recorded in memory, and when the read lands the stored runs are
+ * put BELOW the runs this recorder opened, and those are written then. An arrival can never overwrite or hide a stored
+ * run.
  */
 import { apStateAtArrival, checkedOf, makeCheckpointRecord, solveRequestIdentity } from './seedlingCheckpointResume.js';
-import { replaceFrom } from './seedlingCheckpointStore.js';
+import { newRunId, replaceFrom } from './seedlingCheckpointStore.js';
 
 /** How long an arrival boot may take to settle (the binding's arrival landing) before it is given up, named. */
 export const RECORDER_SETTLE_MS = 10000;
@@ -48,7 +58,7 @@ export function matchVerdict(recorded, seen) {
  * @param {object} o.runtime     the JS page's core (`onSaveChange`, `exportCheckpoint`, `arrivalStagingDigest`, `run`, `playback`)
  * @param {object} o.glue        the Seedling region glue (`binding`, `isBotWalking`, `eventCollector`)
  * @param {string} o.mountKey    the panel's `_apLoadKey`
- * @param {object} o.store       `createCheckpointStore({mountKey})`
+ * @param {object} o.store       `createCheckpointStore({mountKey})` (async `load`, `saveRun`, `clear`)
  * @param {() => object|null} o.getSnapshot   the state manager's latest snapshot
  * @param {() => string|null} o.readRegion    gameState's current region
  * @param {() => object|null} [o.getBot]      the Playback Bot panel (its `_publishWalkTo` is observed)
@@ -60,9 +70,16 @@ export function matchVerdict(recorded, seen) {
 export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSnapshot, readRegion, getBot = () => null,
     digestOf, enabled = () => true, facts = {}, onChange = () => {}, log = () => {}, now = () => Date.now(),
     timers = globalThis, settleMs = RECORDER_SETTLE_MS, pollMs = RECORDER_POLL_MS } = {}) {
-    let entries = store.load();
-    /** How many stored entries the next arrival keeps (0 = a new recording replaces the set). */
-    let cursor = 0;
+    /** The room's runs, newest first: `[{id, startedAt, entries}]`. */
+    let runs = [];
+    /** The run this recording appends to (null: the next arrival opens a new run). */
+    let current = null;
+    /** The entries a new run starts with (a resume from #k: the resumed run's #1…#k). */
+    let prefix = [];
+    /** ⛓ THE LOAD GATE: false until the stored runs were read; the runs written meanwhile wait in `dirty`. */
+    let loaded = false;
+    const dirty = new Set();
+    let lastError = null;
     let lastArrivedFrom;
     let bootSeq = 0;
     let curBoot = null;
@@ -77,7 +94,16 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
     const skips = [];
     const stats = { boots: 0, recorded: 0, skipped: 0, requests: 0, targets: 0 };
 
-    const state = () => ({ entries, cursor, readout, skips: skips.slice(-8), stats: { ...stats }, recording: enabled() });
+    const newest = () => runs[0]?.entries ?? [];
+    const state = () => ({ runs, entries: newest(), current: current?.id ?? null, loaded, lastError, readout,
+        skips: skips.slice(-8), stats: { ...stats }, recording: enabled() });
+    const save = (run) => {
+        if (!run) return;
+        if (!loaded) { dirty.add(run); return; }
+        void store.saveRun(run);
+    };
+    const runById = (id) => runs.find((r) => r.id === id) ?? null;
+
     const changed = () => { try { onChange(state()); } catch (err) { log(`[checkpoints] a listener threw: ${err.message}`, 'error'); } };
     const skip = (why) => {
         stats.skipped += 1;
@@ -167,14 +193,20 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
     function arrive(boot) {
         const b = glue.binding;
         if (b.arrivedByStartHop) { lastArrivedFrom = b.arrivedFrom; skip(`boot ${boot.seq}: the start hop (a new game or a Restart) is not a checkpoint`); changed(); return; }
-        if (b.arrivedFrom === lastArrivedFrom) { skip(`boot ${boot.seq}: the same arrival re-booted (no crossing since #${cursor})`); changed(); return; }
+        if (b.arrivedFrom === lastArrivedFrom) { skip(`boot ${boot.seq}: the same arrival re-booted (no crossing since the last record)`); changed(); return; }
         if (!enabled()) { lastArrivedFrom = b.arrivedFrom; skip(`boot ${boot.seq}: recording is off`); changed(); return; }
         const cp = runtime.exportCheckpoint?.() ?? null;
         if (!cp) { skip(`boot ${boot.seq}: the page has no checkpoint for it`); changed(); return; }
         const snapshot = getSnapshot?.() ?? null;
         const ap = apStateAtArrival({ snapshot, glue });
         const record = makeCheckpointRecord({ ap, cp, mountKey, stagingDigest: runtime.arrivalStagingDigest?.() ?? cp.digest ?? null });
-        const index = Math.min(cursor, entries.length);
+        if (!current) {
+            current = { id: newRunId(runs, now()), startedAt: new Date(now()).toISOString(), entries: prefix.slice() };
+            prefix = [];
+            runs = [current, ...runs];
+        }
+        const run = current;
+        const index = run.entries.length;
         const info = {
             n: index + 1,
             level: cp.ctor.level,
@@ -188,13 +220,12 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
             walking: walking(),
             firstRequestPerTick: null,
         };
-        entries = replaceFrom(entries, index, { record, info });
-        cursor = entries.length;
+        run.entries = replaceFrom(run.entries, index, { record, info });
         lastArrivedFrom = b.arrivedFrom;
         stats.recorded += 1;
-        capture = { kind: 'record', index, boot, region: ap.regionId, markSeq: markSeqFor(), request: null, target: null };
-        store.save(entries);
-        log(`[checkpoints] #${index + 1} recorded: level ${cp.ctor.level} (${ap.regionId}), ${info.checks} check(s)`);
+        capture = { kind: 'record', run, index, boot, region: ap.regionId, markSeq: markSeqFor(), request: null, target: null };
+        save(run);
+        log(`[checkpoints] #${index + 1} recorded (run ${run.id}): level ${cp.ctor.level} (${ap.regionId}), ${info.checks} check(s)`);
         changed();
         void fill();
     }
@@ -235,17 +266,17 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
         }
         if (!moved || capture !== c || disposed) return;
         if (c.kind === 'record') {
-            const e = entries[c.index];
-            if (!e) return;
+            const e = c.run.entries[c.index];
+            if (!e || !runs.includes(c.run)) return;
             const r = e.record;
             const record = makeCheckpointRecord({ ap: r.ap, cp: r.cp, mountKey: r.mountKey, stagingDigest: r.stagingDigest,
                 firstRequestDigest: r.firstRequestDigest ?? c.request?.digest ?? null,
                 firstTarget: r.firstTarget ?? c.target ?? null });
             const info = { ...e.info, firstRequestPerTick: e.info?.firstRequestPerTick ?? c.request?.perTick ?? null };
-            entries = entries.map((x, i) => (i === c.index ? { record, info } : x));
-            store.save(entries);
+            c.run.entries = c.run.entries.map((x, i) => (i === c.index ? { record, info } : x));
+            save(c.run);
         } else if (readout) {
-            const rec = entries[c.index]?.record ?? null;
+            const rec = c.run?.entries[c.index]?.record ?? null;
             if (c.request) {
                 readout.request = { recorded: rec?.firstRequestDigest ?? null, seen: c.request.digest, perTick: c.request.perTick,
                     matches: matchVerdict(rec?.firstRequestDigest ?? null, c.request.digest) };
@@ -259,9 +290,29 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
         changed();
     }
 
+    // ⛓ THE LOAD GATE — read the stored runs; until then nothing is written
+    const whenLoaded = Promise.resolve().then(() => store.load()).catch((err) => {
+        log(`[checkpoints] the stored runs were not read: ${err?.message ?? err}`, 'error');
+        return [];
+    }).then((stored) => {
+        lastError = store.lastError ?? null;
+        if (disposed) return;
+        // a run opened meanwhile shares an id with a stored one only by the clock: it moves to a free id (never the
+        // stored run, which stays as it was)
+        for (const r of runs) if (stored.some((x) => x.id === r.id)) r.id = newRunId([...stored, ...runs], r.id);
+        runs = [...runs, ...stored].sort((x, y) => y.id - x.id);
+        loaded = true;
+        for (const r of dirty) if (runs.includes(r)) void store.saveRun(r);
+        dirty.clear();
+        changed();
+    });
+
     return {
-        get entries() { return entries; },
-        get cursor() { return cursor; },
+        get runs() { return runs; },
+        /** The newest run's entries (the one a walk is recording, or the last one stored). */
+        get entries() { return newest(); },
+        get loaded() { return loaded; },
+        whenLoaded,
         get readout() { return readout; },
         get stats() { return { ...stats }; },
         get skips() { return skips.slice(); },
@@ -277,43 +328,58 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
             if (glue?.binding) lastArrivedFrom = glue.binding.arrivedFrom;
         },
         /**
-         * The resume of #k landed (`result` = S2's `{ok: true, …}`): the next arrival is #k+1; this arrival's first
-         * request and first target fill the match readout against #k's.
+         * The resume of run `runId`'s #k landed (`result` = S2's `{ok: true, …}`): the next arrival opens a NEW run that
+         * starts with that run's #1…#k (the resumed run is not touched); this arrival's first request and first target
+         * fill the match readout against #k's.
          */
-        markResumed(k, result) {
+        markResumed(k, result, runId = runs[0]?.id) {
             suspended = false;
             if (settleTimer !== null) { timers.clearTimeout(settleTimer); settleTimer = null; }
-            cursor = Math.max(0, Math.min(k, entries.length));
+            const from = runById(runId);
+            const kk = Math.max(0, Math.min(k, from?.entries.length ?? 0));
+            prefix = (from?.entries ?? []).slice(0, kk).map((e) => clone(e));
+            current = null;
             lastArrivedFrom = glue?.binding?.arrivedFrom;
-            const rec = entries[k - 1]?.record ?? null;
+            const rec = from?.entries[k - 1]?.record ?? null;
             readout = {
                 k,
+                runId: from?.id ?? null,
                 staging: { recorded: rec?.stagingDigest ?? null, seen: result?.digest ?? null, matches: result?.stagingMatches ?? null },
                 request: { recorded: rec?.firstRequestDigest ?? null, seen: null, perTick: null, matches: null },
                 target: { recorded: rec?.firstTarget ?? null, seen: null, matches: null },
             };
-            capture = curBoot ? { kind: 'resume', index: k - 1, boot: curBoot, region: glue?.binding?.region ?? null,
+            capture = curBoot ? { kind: 'resume', run: from, index: k - 1, boot: curBoot, region: glue?.binding?.region ?? null,
                 markSeq: markSeqFor(), request: null, target: null } : null;
             changed();
             void fill();
         },
-        /** Replace the whole set (an import); the next arrival keeps all of it. */
-        replaceAll(next) {
-            entries = next.slice();
-            cursor = entries.length;
-            readout = null;
-            store.save(entries);
+        /** An import: a NEW run holding `next` (nothing is replaced); the recording goes on in its own run. */
+        addRun(next) {
+            const run = { id: newRunId(runs, now()), startedAt: new Date(now()).toISOString(), entries: next.slice() };
+            runs = [run, ...runs];
+            save(run);
             changed();
+            return run;
         },
-        /** Forget the set (Clear): the key is removed, the next arrival is #1. */
-        clear() {
-            entries = [];
-            cursor = 0;
+        /** Clear checkpoints: every run of the room is deleted; the next arrival opens run #1 of an empty room. */
+        async clear() {
+            await whenLoaded;
+            runs = [];
+            current = null;
+            prefix = [];
             readout = null;
             capture = null;
-            const r = store.clear();
             changed();
-            return r;
+            return store.clear();
+        },
+        /** The database was deleted elsewhere (the Storage panel): forget the runs, write nothing. */
+        forget() {
+            runs = [];
+            current = null;
+            prefix = [];
+            readout = null;
+            capture = null;
+            changed();
         },
         dispose() {
             if (disposed) return;

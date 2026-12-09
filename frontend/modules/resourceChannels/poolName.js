@@ -17,6 +17,12 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 /** The pool's name when no substrate of the loaded world names one. */
 export const DEFAULT_POOL = Object.freeze({ name: 'Mana', unit: '' });
 
+/**
+ * How far under a whole number the progress line's amount done may sit and still count as that number: float residue of
+ * the (progress / 100) × cost round trip, ~1e-16 × cost (the same 1e-9 as loopState's PROGRESS_EPSILON, in units here).
+ */
+export const DONE_EPSILON = 1e-9;
+
 /** The substrate ids of the loaded world (procgenPlayer's warehouse), or none. */
 export function loadedWorldSubstrates() {
     try {
@@ -68,9 +74,15 @@ export function poolOfWorld(substrates = loadedWorldSubstrates(), registry = sub
  * decimal, as before). The amount done is floored to a whole unit and, when the pool names a unit, printed through the
  * SAME `poolAmount` — so a clocked world reads "Progress: 30 min of 1 h" / "Progress: 1 h of 2 h" — and is the bare
  * count otherwise ("Progress: 1 of 2 mana", byte-unchanged). Takes the raw numbers so any caller prints the same line.
+ *
+ * AN-PROGRESS-2 (⚖ Robert 2026-12-08, "Yes, small slice"): both callers rebuild `soFar` as (progress / 100) × cost, and
+ * that round trip lands a hair UNDER a whole step (1 of 3 → progress 33.33333333333333 → 0.9999999999999998), which a
+ * bare floor turns into one step short ("0 h of 1 h 30 min", "0 of 3 mana"). The floor is taken after lifting by
+ * `DONE_EPSILON`: only a value within 1e-9 below a whole number moves; a step genuinely part-done (0.5, 0.999) still
+ * floors down.
  */
 export function queueProgressText(soFar, cost, pool = poolOfWorld()) {
-    const done = Math.floor(soFar);
+    const done = Math.floor(soFar + DONE_EPSILON);
     return `Progress: ${pool.unit ? poolAmount(done, pool) : done} of ${poolAmount(parseFloat(cost.toFixed(1)), pool)}`;
 }
 

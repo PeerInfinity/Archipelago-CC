@@ -582,8 +582,10 @@ describe('MessageHandler: local generated-world rules + server placements', () =
 
 /**
  * The rules a world_generator world SENDS (slot_data.worldgen_rules, sdc-embedded-rules E3).
- * ⚖ (Robert, 2026-11-06): exact-seed preset → server doc → local doc → wait; a refused server doc
- * (format stamp, a retired shape, the ID check) falls back to the local doc with a console line.
+ * ⚖ (Robert, 2026-11-06): server doc → local doc → wait; a refused server doc (format stamp, a retired
+ * shape, the ID check) falls back to the local doc with a console line. Exact-seed rules of the SAME world are
+ * kept; of another world, the room's doc wins (⚖ Robert 2026-12-08, superseding "exact preset first":
+ * messageHandler.roomRulesFirst.test.js).
  */
 describe('MessageHandler: the rules the server sends (worldgen_rules)', () => {
   let handler;
@@ -679,7 +681,7 @@ describe('MessageHandler: the rules the server sends (worldgen_rules)', () => {
     expect(loads(bus)[0].data.jsonData).toEqual(expected);
   });
 
-  it('an exact-seed preset still wins: the server doc is not used', async () => {
+  it('exact-seed rules of the SAME world still win: the server doc is not used', async () => {
     loadInApp({ ...LOCAL, seed_name: SEED });
     handler.chosenGame = null;
     await logInWith(withRules({ [WORLDGEN_RULES_KEY]: structuredClone(ENVELOPE) }));

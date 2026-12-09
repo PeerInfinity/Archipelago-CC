@@ -16,6 +16,7 @@
 // literal node: imports — this module is in the bundled browser graph.
 
 import { computeContentHash, stampIdentity } from '../procgenCore/contentIdentity.js';
+import { itemNamesInRule } from '../procgenCore/ruleItemNames.js';
 
 export const REGION_LIBRARY_SCHEMA_VERSION = 1;
 
@@ -206,6 +207,64 @@ export function validateRegionLibrary(library, opts = {}) {
         }
     });
 
+    // ⛓ BOUNCE-1 (⚖ Robert 2026-12-07) — a WARNING, never an error: sphere growth reassigns every captured item,
+    // so a pack that carries only some of its gate items is fine there; a shuffled spiral keeps them, and cannot
+    // be finished (its compile refuses it — spiralSteps `unreachableSentence`).
+    for (const { entry_id, items } of uncarriedGateItems(library)) {
+        warn(`entry "${entry_id}" gates on ${items.map((n) => `"${n}"`).join(', ')}, which no entry of this pack `
+            + 'carries — fine for sphere growth, which reassigns items; a shuffled spiral keeps each entry\'s '
+            + 'captured items, so a spiral world built from this pack alone cannot reach what it gates');
+    }
+
     const stats = { entries: entries.length, substrates: substrateCounts };
     return { ok: errors.length === 0, errors, warnings, stats };
+}
+
+/**
+ * The item names one content entry's carried rules GATE on: every item a referenced obstacle's `clear_set` names
+ * (location `paths`, `exitPaths`), plus every item an `access_rule` / `exitRules` rule names. In first-seen order.
+ */
+function gateItemsOf(entry) {
+    const cr = entry?.carried_rules;
+    if (cr == null || typeof cr !== 'object') return [];
+    const names = new Set();
+    const defs = cr.obstacleDefs ?? {};
+    const addPaths = (paths) => {
+        for (const path of Array.isArray(paths) ? paths : []) {
+            for (const id of path?.obstacles ?? []) {
+                for (const set of defs[id]?.clear_set ?? []) for (const n of set ?? []) names.add(n);
+            }
+        }
+    };
+    for (const loc of Array.isArray(cr.locations) ? cr.locations : []) {
+        addPaths(loc?.paths);
+        if (loc?.access_rule) itemNamesInRule(loc.access_rule).forEach((n) => names.add(n));
+    }
+    for (const paths of Object.values(cr.exitPaths ?? {})) addPaths(paths);
+    for (const rule of Object.values(cr.exitRules ?? {})) itemNamesInRule(rule).forEach((n) => names.add(n));
+    return [...names];
+}
+
+/**
+ * ⛓ BOUNCE-1 — each content entry's gate items that NO entry of the same pack carries (a captured location
+ * `item`): `[{entry_id, items}]`, entries in pack order, `[]` when the pack is closed over its gates. A procedural
+ * entry (`carried_rules` null) re-derives its rules and contributes nothing.
+ *
+ * @param {object} library
+ * @returns {Array<{entry_id: string, items: string[]}>}
+ */
+export function uncarriedGateItems(library) {
+    const entries = Array.isArray(library?.entries) ? library.entries : [];
+    const carried = new Set();
+    for (const e of entries) {
+        for (const loc of Array.isArray(e?.carried_rules?.locations) ? e.carried_rules.locations : []) {
+            if (typeof loc?.item === 'string') carried.add(loc.item);
+        }
+    }
+    const out = [];
+    for (const e of entries) {
+        const items = gateItemsOf(e).filter((n) => !carried.has(n));
+        if (items.length) out.push({ entry_id: e.entry_id, items });
+    }
+    return out;
 }
