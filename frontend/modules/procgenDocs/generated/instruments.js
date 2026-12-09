@@ -143,8 +143,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 165,
-            "count": 217,
+            "browser": 166,
+            "count": 218,
             "id": "probe"
         },
         {
@@ -259,13 +259,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 547,
-        "browser": 236,
+        "blockStyle": 548,
+        "browser": 237,
         "cited": 297,
-        "files": 569,
+        "files": 570,
         "lineStyle": 22,
-        "withDocblock": 569,
-        "withFlags": 486
+        "withDocblock": 570,
+        "withFlags": 487
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -20360,6 +20360,55 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-wand-mobiles — ⛓⛓⛓ seedling-fidelity-wand D1: A WAND SHOT AND WHAT IT OPENS, ASKED OF THE GAME TICK BY SAMPLED TICK (`probe-seedling-darktrap-mobiles.mjs`'s shape, one class over).",
             "path": "scripts/procgen/probe-seedling-wand-mobiles.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-wandchaserkill.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "dump"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-wandchaserkill — ⛓ SEEDLING FIDELITY WANDCHASERKILL (wave 75): THE WAND KILL OF A NON-BULB BRIDGED CHASER, ON THE GAME, TICK BY SAMPLED TICK, AGAINST THE MODEL.",
+            "path": "scripts/procgen/probe-seedling-wandchaserkill.mjs"
         },
         {
             "argvHelpers": [
