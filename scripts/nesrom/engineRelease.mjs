@@ -15,7 +15,11 @@ import { fileURLToPath } from 'node:url';
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const ENGINE_DIR = join(REPO_ROOT, 'frontend/modules/nesRom/engine');
 
-export function loadEngineRelease(dir = ENGINE_DIR) {
+/**
+ * `NES_ENGINE_DIR` (env) points the loader at another release tree (a local engine build
+ * made with the engine repo's tools/make-release.mjs, or a mutant build): the same checks.
+ */
+export function loadEngineRelease(dir = process.env.NES_ENGINE_DIR || ENGINE_DIR) {
     const need = ['engine.nes', 'engine.layout.json', 'release.json'];
     for (const f of need) {
         if (!existsSync(join(dir, f))) {

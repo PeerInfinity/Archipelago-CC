@@ -1,38 +1,62 @@
 /**
- * nesMazeDiff.mjs — the ROM differential (nes-maze-rom S3a; S2's harness/diff.mjs, ported
- * into Archipelago-CC over the nesEmulator adapter).
+ * nesMazeDiff.mjs — the ROM differential (nes-maze-rom S3a, extended in S3b).
  *
- * The ROM (engine release + world, built by nesRom/romImage.js) runs in the emulator; the
- * SAME inputs go to two references:
- *   (1) nesRom/packedStepper.js over the same packed bytes (the engine's executable spec);
- *   (2) mazeRoom/mazeRoomEngine.js `step(world, state, input, inventoryOverride)` (the JS
- *       maze engine, the arc's reference), one room world per region.
- * After every input the ROM's debug mirror must equal both: room, x, y, step counter,
- * refusal; and packedStepper's location/exit report, the room's gate_open bits and the
- * held inventory. Walls and gates only (S3a): items, the ring, exits-as-protocol and the
- * goal are S3b. An accepted step onto an exit is answered by the host with ARRIVE(the
- * exit's vanilla entrance), a forced warp (spec §6.2), so the walk covers other rooms.
+ * The ROM (engine release + world, built by nesRom/romImage.js) runs in the emulator
+ * (nesEmulator), driven by the HOST side of the mailbox (nesRom/apnesHost.js) exactly as
+ * a frontend would drive it. The same inputs and the same item grants go to two references:
+ *   (1) the engine model in nesRom/packedStepper.js (createEngine / engineInput /
+ *       engineCommand / engineApplyItem) over the same packed bytes: the C engine's spec;
+ *   (2) mazeRoom `step` over the maze's own worlds (jsReference.mjs): `inventoryOverride`
+ *       = the ring's counts in host mode, `step`'s own pickups in vanilla mode; exits
+ *       land where `resolveMazeArrival` says.
+ * After every input and every grant, at a quiescent point (the mirror stable, the host's
+ * command acked, every ring slot applied), the ROM must equal the model: room/region_id,
+ * x, y, step, refusal, rom_state, inventory counts, goal, items_processed, loc_checked,
+ * loc_seq, the event fields, the pending exit, STAY's cell, the room's gate bits, no
+ * engine error; and the model must equal `step`: room, x, y, turn, held items, goal, the
+ * checked locations, and the exit's name. At the end of a walk the whole mailbox (fixed
+ * block + arrays) is hashed and compared with the model's rebuild of it (mailboxDigest).
  *
- * Per inventory of the lattice (every count 0..max of every item a gate names; the
- * all-zero inventory first) and gate mode, one fresh boot: BOOTING -> BOOT_WAIT, the spec
- * §6.1 host side (loc_known, gate_mode, gates, the harness inventory, items_sent = 0,
- * host_ack LAST), AWAIT_ARRIVAL, ARRIVE(start) -> PLAYING, then N seeded inputs
- * (mulberry32), one joypad press each.
+ * Legs (each a fresh boot, so a leg is replayable from its tape):
+ *   runDifferential   S3a's walls/gates leg: per inventory of the gate-item lattice and
+ *                     gate mode, the inventory goes in through the ring, then N seeded
+ *                     moves. Exits are answered with the vanilla ARRIVE.
+ *   runSphereWalk     (a) sphere order: findPath to each location in sphere_log order;
+ *                     each check is answered by the host granting that location's item
+ *                     through the ring (the server's echo). Must end with goal = 1.
+ *   runRandomWalks    (b) seeded random inputs with a seeded random grant schedule
+ *                     (unknown ring ids included); exits answered with the vanilla ARRIVE.
+ *   runVanillaWalk    no host: the ROM times out into VANILLA, grants its own items, follows
+ *                     its own exit table; a scripted walk to the goal.
+ *   runStayParkWalk   exits answered in turn with ARRIVE, STAY, and PARK then ARRIVE.
+ *   runSaveStateLeg   EXIT_PENDING: an input is ignored; save; answer; play on; load; the
+ *                     host's §7 re-sync resends its answer and refills the ring.
+ * A walk records a TAPE (tape-envelope.md: game "apnes-maze", inputs as one-frame hold
+ * spans on the frame clock, the game's own `grants`), and `runTape` replays one.
  *
  * Node only (the adapter imports jsnes); no browser, no box lock.
  */
+import { createHash } from 'node:crypto';
 import { createNesEmulator, SPACE_PRG_RAM } from '../../frontend/modules/nesEmulator/nesEmulator.js';
 import { buildRomImage } from '../../frontend/modules/nesRom/romImage.js';
 import { unpackWorld } from '../../frontend/modules/nesRom/packWorld.js';
-import { arrive, gateOpen, IN_WAIT, stepPacked } from '../../frontend/modules/nesRom/packedStepper.js';
+import {
+    CMD_ARRIVE, CMD_PARK, CMD_STAY, createEngine, engineApplyItem, engineArrive, engineCommand, engineInput,
+    enginePlayable, gateOpen, IN_WAIT, RS_EXIT_PENDING,
+} from '../../frontend/modules/nesRom/packedStepper.js';
 import { ruleItemCounts, OP_AND, OP_HAS, OP_OR, OP_TRUE } from '../../frontend/modules/nesRom/ruleBytecode.js';
 import { KIND_GATE } from '../../frontend/modules/nesRom/dataFormat.js';
+import { createApnesHost, MB as MBF } from '../../frontend/modules/nesRom/apnesHost.js';
+import { entranceName } from '../../frontend/modules/nesRom/exitTable.js';
 import {
-    createState, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, step,
-} from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
+    createJsWalker, INPUT_NAMES, jsArrive, jsGrant, jsHeld, jsInput, jsStay,
+} from './jsReference.mjs';
+import { planLeg, sphereOrder } from './sphereWalk.mjs';
 
-const INPUT_NAMES = ['N', 'E', 'S', 'W', 'WAIT'];
-const JS_INPUTS = [INPUT_N, INPUT_E, INPUT_S, INPUT_W, INPUT_WAIT];
+export const TAPE_GAME = 'apnes-maze';
+export const TAPE_VERSION = 1;
+/** packedStepper input → the tape's key (tape-envelope.md: right up left down a b select start). */
+export const TAPE_KEYS = ['up', 'right', 'down', 'left', 'a'];
 const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v);
 
 /**
@@ -65,15 +89,15 @@ export const MUTANTS = {
     /** One wall bit flipped: the first floor cell east of the start cell becomes a wall. */
     wallBit(image, built, layout) {
         const t = unpackWorld(built.packed.bytes);
-        const s = arrive(t, t.startEntrance, 0);
-        const room = t.rooms[s.room - 1];
-        const cell = s.y * room.width + s.x + 1;
+        const room = t.rooms[t.entranceRoom[t.startEntrance] - 1];
+        const x = t.entranceX[t.startEntrance], y = t.entranceY[t.startEntrance];
+        const cell = y * room.width + x + 1;
         if (room.walls[cell]) throw new Error('wallBit mutant: the cell east of the start is already a wall');
-        const wallsOff = readWallsOffset(built.packed.bytes, s.room);
+        const wallsOff = readWallsOffset(built.packed.bytes, t.entranceRoom[t.startEntrance]);
         const at = layout.image.data_slot_file_offset + wallsOff + (cell >> 3);
         const out = Uint8Array.from(image);
         out[at] ^= 1 << (cell & 7);
-        return { image: out, what: `room ${s.room} cell ${cell} (east of the start) floor -> wall, data byte ${wallsOff + (cell >> 3)}` };
+        return { image: out, what: `room ${t.entranceRoom[t.startEntrance]} cell ${cell} (east of the start) floor -> wall, data byte ${wallsOff + (cell >> 3)}` };
     },
     /** AND -> OR in the compound gate's bytecode: HAS key_red 2, TRUE, AND 2 becomes ... OR 2. */
     andToOr(image, built, layout) {
@@ -98,7 +122,7 @@ function readWallsOffset(bytes, id) {
     return dv.getUint16(offRooms + (id - 1) * 8 + 4, true);
 }
 
-function mulberry32(seed) {
+export function mulberry32(seed) {
     let a = seed >>> 0;
     return () => {
         a = (a + 0x6D2B79F5) >>> 0;
@@ -109,226 +133,597 @@ function mulberry32(seed) {
     };
 }
 
-/**
- * @param {{ engine: Uint8Array, layout: object, rules: object, moves?: number, seed?: number,
- *           gateModes?: number[], maxInventories?: number, mutant?: string, maxDivergences?: number }} o
- */
-export function runDifferential(o) {
-    const { engine, layout: L, rules } = o;
-    const MOVES = o.moves ?? 1000;
-    const SEED = o.seed ?? 1;
-    const GATE_MODES = o.gateModes ?? [0];
-    const MAX_DIV = o.maxDivergences ?? 5;
-    const built = buildRomImage({ engine, layout: L, rules });
+/** Build the ROM once per world (and mutant); rigs share it. */
+export function buildWorld({ engine, layout, rules, mutant = null }) {
+    const built = buildRomImage({ engine, layout, rules });
     let rom = built.bytes;
     let mutation = null;
-    if (o.mutant) {
-        if (!MUTANTS[o.mutant]) throw new Error(`runDifferential: unknown mutant ${o.mutant}`);
-        ({ image: rom, what: mutation } = MUTANTS[o.mutant](rom, built, L));
+    if (mutant) {
+        if (!MUTANTS[mutant]) throw new Error(`nesMazeDiff: unknown mutant ${mutant}`);
+        ({ image: rom, what: mutation } = MUTANTS[mutant](rom, built, layout));
     }
-    const { packed } = built;
-    const t = unpackWorld(packed.bytes);
-    const mbl = built.mailbox;
-    const MBF = Object.fromEntries(Object.entries(L.mailbox.fixed).map(([k, v]) => [k, num(v)]));
+    return { built, rom, mutation, layout, rules };
+}
+
+/**
+ * One boot of the ROM with its references. `exits`: 'vanilla-arrive' (answer every exit
+ * with ARRIVE at resolveMazeArrival's cell), 'cycle' (ARRIVE, STAY, PARK+ARRIVE in turn)
+ * or 'manual' (the caller answers). `vanilla`: no host attaches (spec §8).
+ */
+export function createRig(world, o = {}) {
+    const { built, rom, layout: L } = world;
+    const vanilla = !!o.vanilla;
+    const gateMode = vanilla ? 0 : (o.gateMode ?? 0);
+    const maxDiv = o.maxDivergences ?? 5;
+    const pk = built.packed;
+    const t = unpackWorld(pk.bytes);
+    const rooms = pk.input.rooms;
+    const byId = (table) => new Map(table.filter((e) => !e.retired).map((e) => [e.id, e.name]));
+    const regionName = byId(pk.manifest.regions);
+    const itemName = byId(pk.manifest.items);
+    const locName = byId(pk.manifest.locations);
     const DBF = Object.fromEntries(Object.entries(L.debug_mirror.fields).map(([k, v]) => [k, num(v)]));
     const RS = L.rom_states;
-    const MB = num(L.mailbox.offset), DBG = num(L.debug_mirror.offset), HINV = num(L.harness_inventory.offset);
+    const MBO = num(L.mailbox.offset), DBG = num(L.debug_mirror.offset);
+    const H = built.scan.header;
 
-    // the JS maze worlds, by packed room id
-    const roomWorld = new Map();
-    for (const [name, world] of packed.input.rooms) roomWorld.set(packed.ids.regions.get(name), world);
+    const emu = createNesEmulator(rom);
+    const mb = (off) => emu.readMem(SPACE_PRG_RAM, MBO + off);
+    const mb16 = (off) => mb(off) | (mb(off + 1) << 8);
+    const mb32 = (off) => (mb16(off) | (mb16(off + 2) << 16)) >>> 0;
+    const dbg = (off) => emu.readMem(SPACE_PRG_RAM, DBG + off);
+    const dbg16 = (off) => dbg(off) | (dbg(off + 1) << 8);
+    const dbg32 = (off) => (dbg16(off) | (dbg16(off + 2) << 16)) >>> 0;
+    const stableMirror = () => (dbg(DBF.seq) & 1) === 0;
 
-    // the inventory lattice
+    const gateBits = new Uint8Array(Math.max(1, (t.gateCount + 7) >> 3));
+    const model = createEngine(t, vanilla);
+    const host = vanilla ? null : createApnesHost({ mem: emu, header: H, gateMode, gateBits });
+    const rig = {
+        world, t, pk, rooms, emu, host, model, js: null, vanilla, gateMode, L, H,
+        divergences: [], transitions: [], tally: {
+            moves: 0, accepted: 0, refused: 0, ignored: 0, waits: 0, gate_passes: 0, gate_refusals: 0, exits: 0,
+            arrives: 0, stays: 0, parks: 0, checks: 0, grants: 0, unknown_grants: 0, step_refusal_agree: 0, rooms: new Set(),
+        },
+        tape: {
+            game: TAPE_GAME, tape_version: TAPE_VERSION, boot: null, tick_count: 0, inputs: [], grants: [],
+            host: vanilla ? { mode: 'vanilla' } : { mode: 'hosted', gate_mode: gateMode, exits: o.exits ?? 'vanilla-arrive' },
+            world: { game: pk.manifest.game, rom_id: pk.manifest.rom_id, data_version: pk.manifest.data_version },
+        },
+        lastExit: null, // the JS exit of the last accepted step (name + arrival)
+        queue: [], // host commands waiting to be sent: [{cmd, arg, js}]
+        exitCycle: 0,
+        exitsPolicy: o.exits ?? 'vanilla-arrive',
+        goalFrame: null,
+    };
+    let lastState = -1;
+
+    rig.frame = () => {
+        emu.frame();
+        const s = mb(MBF.rom_state);
+        if (s !== lastState) { rig.transitions.push({ frame: emu.frames, state: s, tick: mb32(MBF.tick) }); lastState = s; }
+        if (rig.goalFrame === null && mb(MBF.goal) === 1) rig.goalFrame = emu.frames;
+        if (!host) return;
+        host.poll();
+        if (host.pendingExit && rig.queue.length === 0 && rig.exitsPolicy !== 'manual') rig.answerExit();
+        if (rig.queue.length && (host.acked() || host.pendingExit)) rig.sendNext();
+    };
+    rig.until = (cond, max, what) => {
+        for (let i = 0; i < max; i++) { if (cond()) return true; rig.frame(); }
+        if (cond()) return true;
+        throw new Error(`timed out after ${max} frames waiting for ${what} (rom_state ${mb(MBF.rom_state)}, engine_error ${dbg(DBF.engine_error)})`);
+    };
+
+    /** The policy's answer to the pending exit (the JS exit of the step that raised it). */
+    rig.answerExit = () => {
+        const ex = rig.lastExit;
+        const arrive = () => ({ cmd: CMD_ARRIVE, arg: pk.ids.entrances.get(ex.arrival.entrance) ?? 0, js: () => jsArrive(rig.js, ex.arrival) });
+        let plan;
+        if (rig.exitsPolicy === 'cycle') {
+            const k = rig.exitCycle++ % 3;
+            plan = k === 0 ? [arrive()] : k === 1 ? [{ cmd: CMD_STAY, arg: 0, js: () => jsStay(rig.js) }] : [{ cmd: CMD_PARK, arg: 0, js: null }, arrive()];
+        } else plan = [arrive()];
+        rig.queue.push(...plan);
+        rig.sendNext();
+    };
+    rig.sendNext = () => {
+        const c = rig.queue.shift();
+        host.send(c.cmd, c.arg);
+        const done = engineCommand(t, model, c.cmd, c.arg);
+        if (!done) rig.divergences.push({ at: 'command', what: `the model ignored command ${c.cmd}(${c.arg}) in state ${model.romState}` });
+        if (c.cmd === CMD_ARRIVE) { rig.tally.arrives += 1; rig.tally.rooms.add(model.room); }
+        if (c.cmd === CMD_STAY) rig.tally.stays += 1;
+        if (c.cmd === CMD_PARK) rig.tally.parks += 1;
+        c.js?.();
+    };
+    /** Quiescent: mirror stable, commands acked and none queued, no exit pending, every ring slot applied. */
+    rig.settle = (what) => rig.until(() => stableMirror() && (!host || (host.acked() && rig.queue.length === 0 && !host.pendingExit
+        && mb(MBF.rom_state) !== RS.EXIT_PENDING && (mb(MBF.rom_state) !== RS.PLAYING || mb16(MBF.items_processed) === mb16(MBF.items_sent)))), 40, what);
+
+    // ---- the comparisons ----
+    rig.held = () => jsHeld(rig.js);
+    rig.compare = (label) => {
+        const got = {
+            rom_state: dbg(DBF.rom_state), mb_state: mb(MBF.rom_state), room: dbg16(DBF.room), mb_region: mb16(MBF.region_id),
+            x: dbg(DBF.x), y: dbg(DBF.y), mb_x: mb(MBF.player_x), mb_y: mb(MBF.player_y), step: dbg32(DBF.step), mb_step: mb32(MBF.step),
+            goal: dbg(DBF.goal), mb_goal: mb(MBF.goal), items_processed: dbg16(DBF.items_processed), mb_items_processed: mb16(MBF.items_processed),
+            loc_seq: mb(MBF.loc_seq), event_seq: mb(MBF.event_seq), event_type: mb(MBF.event_type), event_arg: mb16(MBF.event_arg),
+            pending_exit: dbg16(DBF.pending_exit), from_x: dbg(DBF.from_x), from_y: dbg(DBF.from_y),
+            engine_error: dbg(DBF.engine_error), vanilla: dbg(DBF.vanilla),
+        };
+        const m = model;
+        const state = m.romState;
+        const want = {
+            rom_state: state, mb_state: state, room: m.room, mb_region: m.room, x: m.x, y: m.y, mb_x: m.x, mb_y: m.y,
+            step: m.turn, mb_step: m.turn, goal: m.goal, mb_goal: m.goal, items_processed: m.itemsProcessed, mb_items_processed: m.itemsProcessed,
+            loc_seq: m.locSeq, event_seq: m.eventSeq, event_type: m.eventType, event_arg: m.eventArg,
+            pending_exit: m.pendingExit, from_x: m.fromX, from_y: m.fromY, engine_error: 0, vanilla: m.vanilla,
+        };
+        const bad = Object.keys(want).filter((f) => got[f] !== want[f]);
+        for (let id = 1; id <= 255; id++) {
+            const w = id <= t.itemCount ? m.counts[id] : 0;
+            if (dbg(DBF.inventory + id) !== w) { bad.push(`inventory[${id}]`); break; }
+        }
+        const lb = Math.ceil(t.locationCount / 8);
+        for (let i = 0; i < lb; i++) if (mb(H.off_loc_checked + i) !== m.locChecked[i]) { bad.push(`loc_checked[${i}]`); break; }
+        if (m.room) {
+            const bits = new Uint8Array(num(L.debug_mirror.fields.gate_bits_size));
+            const ov = t.rooms[m.room - 1].overlay;
+            for (let i = 0; i < ov.n; i++) {
+                if (ov.kind[i] !== KIND_GATE) continue;
+                const id = ov.arg[i];
+                if (gateOpen(t, id, m.counts, gateMode, gateBits)) bits[(id - 1) >> 3] |= 1 << ((id - 1) & 7);
+            }
+            for (let i = 0; i < bits.length; i++) if (dbg(DBF.gate_bits + i) !== bits[i]) { bad.push(`gate_bits[${i}]`); break; }
+        }
+        // the model against the JS maze engine
+        const js = rig.js;
+        if (js) {
+            if (regionName.get(m.room) !== js.room) bad.push('step:room');
+            if (js.state.player_pos.x !== m.x || js.state.player_pos.y !== m.y) bad.push('step:pos');
+            if (js.state.turn !== m.turn) bad.push('step:turn');
+            const held = rig.held();
+            for (let id = 1; id <= t.itemCount; id++) {
+                const h = held.get(itemName.get(id)) ?? 0;
+                if (vanilla ? (h > 0) !== (m.counts[id] > 0) : h !== m.counts[id]) { bad.push(`step:held[${itemName.get(id)}]`); break; }
+            }
+            if (t.goalItem && (m.goal === 1) !== ((held.get(itemName.get(t.goalItem)) ?? 0) > 0)) bad.push('step:goal');
+            const checked = [];
+            for (let id = 1; id <= t.locationCount; id++) if ((m.locChecked[(id - 1) >> 3] >> ((id - 1) & 7)) & 1) checked.push(locName.get(id));
+            if (checked.length !== js.checked.size || checked.some((n) => !js.checked.has(n))) bad.push('step:checked');
+        }
+        if (bad.length && rig.divergences.length < maxDiv) {
+            rig.divergences.push({ frame: emu.frames, label, fields: bad, got, want, js: js && { room: js.room, ...js.state.player_pos, turn: js.state.turn } });
+        }
+        return bad.length === 0;
+    };
+
+    /** The whole mailbox as bytes, and the model's rebuild of every byte the ROM owns. */
+    rig.mailboxDigest = () => {
+        const bytes = new Uint8Array(H.mailbox_size);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = mb(i);
+        return createHash('sha256').update(bytes).digest('hex');
+    };
+    rig.modelMailboxDigest = () => {
+        // the ROM-owned bytes from the model, the host-owned bytes from the host's own writes (read back)
+        const bytes = new Uint8Array(H.mailbox_size);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = mb(i); // host-owned bytes + ring as written
+        const put = (off, v, n) => { for (let k = 0; k < n; k++) bytes[off + k] = (v >>> (8 * k)) & 0xFF; };
+        const m = model;
+        put(MBF.mb_magic, 0x424D5041, 4); // "APMB"
+        bytes[MBF.mb_layout] = 1;
+        bytes[MBF.rom_state] = m.romState;
+        put(MBF.step, m.turn, 4);
+        bytes[MBF.event_seq] = m.eventSeq; bytes[MBF.event_type] = m.eventType; put(MBF.event_arg, m.eventArg, 2);
+        put(MBF.items_processed, m.itemsProcessed, 2);
+        bytes[MBF.loc_seq] = m.locSeq;
+        put(MBF.region_id, m.room, 2);
+        bytes[MBF.goal] = m.goal;
+        bytes[MBF.player_x] = m.x; bytes[MBF.player_y] = m.y;
+        for (let i = 0; i < Math.ceil(t.locationCount / 8); i++) bytes[H.off_loc_checked + i] = m.locChecked[i];
+        // tick, boot_nonce and cmd_ack are the ROM's clock and handshake: not modelled, read back
+        return createHash('sha256').update(bytes).digest('hex');
+    };
+
+    // ---- the actions (each recorded on the tape) ----
+    /** One joypad press. Returns stepPacked's result, null (refused) or 'ignored' (not playable). */
+    rig.press = (input) => {
+        const playable = enginePlayable(model);
+        const before = dbg16(DBF.inputs);
+        let r = 'ignored', j = 'ignored';
+        if (playable) {
+            const gateCell = rig.gateCellOf(input);
+            r = engineInput(t, model, input, gateMode, gateBits);
+            j = jsInput(rig.js, input);
+            if ((r === null) !== (j === null)) {
+                if (rig.divergences.length < maxDiv) rig.divergences.push({ frame: emu.frames, label: INPUT_NAMES[input], fields: ['step:refusal'], packed: r, js: j });
+            } else rig.tally.step_refusal_agree += 1;
+            if (gateCell) { if (r === null) rig.tally.gate_refusals += 1; else rig.tally.gate_passes += 1; }
+            if (r && r.exit) rig.lastExit = j?.exit ?? null; // before the frames: the host answers inside them
+        }
+        rig.tape.inputs.push({ key: TAPE_KEYS[input], from: emu.frames, to: emu.frames + 1 });
+        emu.setButtons([L.inputs.buttons[INPUT_NAMES[input]]]); rig.frame();
+        emu.setButtons([]); rig.frame();
+        rig.tally.moves += 1;
+        if (!playable) {
+            rig.tally.ignored += 1;
+            rig.until(stableMirror, 5, 'mirror');
+            if (dbg16(DBF.inputs) !== before) rig.divergences.push({ frame: emu.frames, label: `${INPUT_NAMES[input]} (frozen)`, fields: ['inputs'] });
+            rig.compare(`${INPUT_NAMES[input]} (ignored)`);
+            return 'ignored';
+        }
+        rig.until(() => dbg16(DBF.inputs) === ((before + 1) & 0xFFFF) && stableMirror(), 10, `input ${rig.tally.moves}`);
+        if (input === IN_WAIT) rig.tally.waits += 1;
+        if (r === null) {
+            rig.tally.refused += 1;
+            if (dbg(DBF.last_refused) !== 1) rig.divergences.push({ frame: emu.frames, label: INPUT_NAMES[input], fields: ['refused'] });
+        } else {
+            rig.tally.accepted += 1;
+            if (r.loc && j?.loc) rig.tally.checks += 1;
+            if (r.exit) {
+                rig.tally.exits += 1;
+                const name = j?.exit?.name;
+                if (pk.ids.exits.get(name) !== r.exit) rig.divergences.push({ frame: emu.frames, label: INPUT_NAMES[input], fields: ['exit:name'], packed: r.exit, js: name });
+                if (vanilla) rig.tally.rooms.add(model.room);
+            }
+        }
+        if (rig.exitsPolicy !== 'manual') rig.settle(`settle after input ${rig.tally.moves}`);
+        rig.compare(INPUT_NAMES[input]);
+        return r;
+    };
+
+    /** The host grants item `id` through the ring (HOST_GATES: the gate bits first, §9). */
+    rig.grant = (id) => {
+        if (gateMode === 1) {
+            const counts = Uint8Array.from(model.counts);
+            if (id >= 1 && id <= t.itemCount && counts[id] < 255) counts[id] += 1;
+            const bits = new Uint8Array(gateBits.length);
+            for (let g = 1; g <= t.gateCount; g++) if (gateOpen(t, g, counts)) bits[(g - 1) >> 3] |= 1 << ((g - 1) & 7);
+            gateBits.set(bits);
+            host.setGateBits(gateBits);
+        }
+        rig.tape.grants.push({ tick: emu.frames, item: id });
+        host.grant(id);
+        rig.tally.grants += 1;
+        if (!(id >= 1 && id <= t.itemCount)) rig.tally.unknown_grants += 1;
+        const want = host.received.length;
+        rig.until(() => mb16(MBF.items_processed) === want && stableMirror(), 10, `ring item ${want}`);
+        engineApplyItem(t, model, id);
+        if (id >= 1 && id <= t.itemCount) jsGrant(rig.js, itemName.get(id));
+        rig.compare(`grant ${id}`);
+    };
+
+    rig.gateCellOf = (input) => {
+        if (input > 3 || !model.room) return 0;
+        const room = t.rooms[model.room - 1];
+        const nx = model.x + [0, 1, 0, -1][input], ny = model.y + [-1, 0, 1, 0][input];
+        if (nx < 0 || ny < 0 || nx >= room.width || ny >= room.height) return 0;
+        const c = ny * room.width + nx;
+        if (room.walls[c]) return 0;
+        for (let i = 0; i < room.overlay.n; i++) if (room.overlay.cell[i] === c && room.overlay.kind[i] === KIND_GATE) return 1;
+        return 0;
+    };
+
+    /** Power-on to the start: §6.1 + ARRIVE(start) (hosted), or the §8 timeout (vanilla). */
+    rig.boot = () => {
+        rig.until(() => mb(MBF.rom_state) === RS.BOOT_WAIT, 30, 'BOOT_WAIT');
+        const nonce = mb(MBF.boot_nonce);
+        const magic = String.fromCharCode(mb(0), mb(1), mb(2), mb(3));
+        if (magic !== 'APMB' || mb(MBF.mb_layout) !== 1 || nonce === 0) rig.divergences.push({ at: 'boot', magic, nonce });
+        const startRoom = regionName.get(t.entranceRoom[t.startEntrance]);
+        const sx = t.entranceX[t.startEntrance], sy = t.entranceY[t.startEntrance];
+        // the JS side starts where the maze starts: Menu -> GameStart's room at its entrance
+        const jsStart = pk.input.rooms.get(startRoom).entrance;
+        if (jsStart.x !== sx || jsStart.y !== sy || pk.ids.entrances.get(entranceName(startRoom, jsStart.x, jsStart.y)) !== t.startEntrance) {
+            rig.divergences.push({ at: 'start', packed: { startRoom, sx, sy }, js: jsStart });
+        }
+        rig.js = createJsWalker(rooms, { vanilla, room: startRoom, x: jsStart.x, y: jsStart.y });
+        rig.tape.boot = { x: sx, y: sy, room: t.entranceRoom[t.startEntrance], entrance: t.startEntrance };
+        if (vanilla) {
+            rig.until(() => mb(MBF.rom_state) === RS.VANILLA && dbg16(DBF.room) !== 0 && stableMirror(), num(L.boot_wait_frames) + 10, 'VANILLA');
+            engineArrive(t, model, t.startEntrance);
+        } else {
+            rig.until(() => mb(MBF.rom_state) === RS.AWAIT_ARRIVAL, 5, 'AWAIT_ARRIVAL');
+            rig.queue.push({ cmd: CMD_ARRIVE, arg: t.startEntrance, js: null });
+            rig.sendNext();
+            rig.settle('ARRIVE(start)');
+        }
+        rig.tally.rooms.add(model.room);
+        rig.compare('start');
+    };
+
+    rig.result = (extra = {}) => {
+        const stateNames = Object.fromEntries(Object.entries(RS).map(([n, v]) => [v, n]));
+        const digest = rig.mailboxDigest();
+        const modelDigest = rig.modelMailboxDigest();
+        if (digest !== modelDigest) rig.divergences.push({ at: 'end', fields: ['mailbox_digest'], got: digest, want: modelDigest });
+        rig.tape.tick_count = emu.frames;
+        return {
+            ...extra,
+            gate_mode: gateMode === 1 ? 'HOST_GATES' : 'ROM_RULES',
+            vanilla,
+            transitions: rig.transitions.slice(0, 4).map((x) => `${stateNames[x.state]}@frame${x.frame}/tick${x.tick}`),
+            ...rig.tally, rooms: rig.tally.rooms.size,
+            goal: model.goal, goal_frame: rig.goalFrame, frames: emu.frames,
+            mailbox_digest: digest,
+            host: host && { attaches: host.attaches, resets: host.resets, ring_writes: host.ringWrites, resent: host.resent },
+            divergences: rig.divergences,
+            tape: rig.tape,
+        };
+    };
+    return rig;
+}
+
+function totals(runs, fields) {
+    const total = { runs: runs.length, divergences: 0 };
+    for (const f of fields) total[f] = 0;
+    for (const r of runs) {
+        for (const f of fields) total[f] += r[f] ?? 0;
+        total.divergences += r.divergences.length;
+    }
+    return total;
+}
+const TOTAL_FIELDS = ['moves', 'accepted', 'refused', 'ignored', 'gate_passes', 'gate_refusals', 'exits', 'arrives', 'stays', 'parks',
+    'checks', 'grants', 'unknown_grants', 'step_refusal_agree', 'frames'];
+
+function guarded(fn, label) {
+    try { return fn(); } catch (e) { return { label, error: e.message, divergences: [{ error: e.message }] }; }
+}
+
+/**
+ * S3a's leg: per inventory of the gate-item lattice and gate mode, one boot; the inventory
+ * goes in through the ring after ARRIVE(start); then N seeded moves (S2's seeds and walk).
+ */
+export function runDifferential(o) {
+    const world = buildWorld(o);
+    const { built } = world;
+    const pk = built.packed;
+    const MOVES = o.moves ?? 1000;
+    const SEED = o.seed ?? 1;
     const gateItems = new Map();
-    for (const g of packed.manifest.gates) ruleItemCounts(g.rule, 'nesMazeDiff', gateItems);
-    const latticeItems = [...gateItems.entries()].map(([name, max]) => ({ name, id: packed.ids.items.get(name), max }))
-        .sort((a, b) => a.id - b.id);
+    for (const g of pk.manifest.gates) ruleItemCounts(g.rule, 'nesMazeDiff', gateItems);
+    const latticeItems = [...gateItems.entries()].map(([name, max]) => ({ name, id: pk.ids.items.get(name), max })).sort((a, b) => a.id - b.id);
     const inventories = [];
     (function walk(i, acc) {
         if (i === latticeItems.length) { inventories.push([...acc]); return; }
         for (let c = 0; c <= latticeItems[i].max; c++) { acc.push(c); walk(i + 1, acc); acc.pop(); }
     })(0, []);
     const invs = inventories.slice(0, o.maxInventories || Infinity);
-
-    function runOne(invIndex, inv, gateMode) {
-        const counts = new Uint8Array(t.itemCount + 1);
-        latticeItems.forEach((it, k) => { counts[it.id] = inv[k]; });
-        const override = new Map(latticeItems.filter((it, k) => inv[k] > 0).map((it) => [it.name, counts[it.id]]));
-        const gateBits = new Uint8Array(Math.max(1, (t.gateCount + 7) >> 3));
-        for (let id = 1; id <= t.gateCount; id++) if (gateOpen(t, id, counts)) gateBits[(id - 1) >> 3] |= 1 << ((id - 1) & 7);
-
-        const emu = createNesEmulator(rom);
-        const mb = (off) => emu.readMem(SPACE_PRG_RAM, MB + off);
-        const mb16 = (off) => mb(off) | (mb(off + 1) << 8);
-        const mb32 = (off) => (mb16(off) | (mb16(off + 2) << 16)) >>> 0;
-        const setMb = (off, v) => emu.writeMem(SPACE_PRG_RAM, MB + off, v & 0xFF);
-        const dbg = (off) => emu.readMem(SPACE_PRG_RAM, DBG + off);
-        const dbg16 = (off) => dbg(off) | (dbg(off + 1) << 8);
-        const dbg32 = (off) => (dbg16(off) | (dbg16(off + 2) << 16)) >>> 0;
-        const divergences = [];
-        const transitions = [];
-        let lastState = -1;
-        const frame = () => {
-            emu.frame();
-            const s = mb(MBF.rom_state);
-            if (s !== lastState) { transitions.push({ frame: emu.frames, state: s, tick: mb32(MBF.tick) }); lastState = s; }
-        };
-        const until = (cond, max, what) => {
-            for (let i = 0; i < max; i++) { if (cond()) return; frame(); }
-            if (!cond()) throw new Error(`timed out after ${max} frames waiting for ${what} (rom_state ${mb(MBF.rom_state)}, engine_error ${dbg(DBF.engine_error)})`);
-        };
-        const stableMirror = () => (dbg(DBF.seq) & 1) === 0;
-
-        until(() => mb(MBF.rom_state) === RS.BOOT_WAIT, 30, 'BOOT_WAIT');
-        const nonce = mb(MBF.boot_nonce);
-        const boot = { nonce, magic: String.fromCharCode(mb(0), mb(1), mb(2), mb(3)), layout: mb(MBF.mb_layout) };
-        if (boot.magic !== 'APMB' || boot.layout !== 1 || nonce === 0) divergences.push({ at: 'boot', boot });
-        for (let i = 0; i < mbl.sizes.loc_known; i++) setMb(mbl.offsets.loc_known + i, 0);
-        setMb(MBF.gate_mode, gateMode);
-        if (gateMode === 1) for (let i = 0; i < mbl.sizes.gates; i++) setMb(mbl.offsets.gates + i, gateBits[i]);
-        emu.writeMem(SPACE_PRG_RAM, HINV, num(L.harness_inventory.enable_magic));
-        for (let id = 1; id <= t.itemCount; id++) emu.writeMem(SPACE_PRG_RAM, HINV + id, counts[id]);
-        setMb(MBF.items_sent, 0); setMb(MBF.items_sent + 1, 0);
-        setMb(MBF.host_ack, nonce);
-        until(() => mb(MBF.rom_state) === RS.AWAIT_ARRIVAL, 5, 'AWAIT_ARRIVAL');
-
-        let cmdSeq = 0;
-        const sendArrive = (entrance) => {
-            setMb(MBF.cmd_arg, entrance & 0xFF); setMb(MBF.cmd_arg + 1, entrance >> 8);
-            setMb(MBF.cmd, 1);
-            cmdSeq = (cmdSeq + 1) & 0xFF;
-            setMb(MBF.cmd_seq, cmdSeq);
-            until(() => mb(MBF.cmd_ack) === cmdSeq && stableMirror(), 10, `cmd_ack ${cmdSeq}`);
-            frame();
-        };
-        // the JS maze state: one room world at a time; the step counter carries across rooms
-        const jsArrive = (st) => {
-            const js = createState(roomWorld.get(st.room));
-            js.player_pos = { x: st.x, y: st.y };
-            js.turn = st.turn;
-            return js;
-        };
-
-        let s = arrive(t, t.startEntrance, 0);
-        let js = jsArrive(s);
-        sendArrive(t.startEntrance);
-        if (mb(MBF.rom_state) !== RS.PLAYING) divergences.push({ at: 'arrive(start)', rom_state: mb(MBF.rom_state) });
-
-        const expectGateBits = (room) => {
-            const bits = new Uint8Array(num(L.debug_mirror.fields.gate_bits_size));
-            const ov = t.rooms[room - 1].overlay;
-            for (let i = 0; i < ov.n; i++) {
-                if (ov.kind[i] !== KIND_GATE) continue;
-                const id = ov.arg[i];
-                if (gateOpen(t, id, counts, gateMode, gateBits)) bits[(id - 1) >> 3] |= 1 << ((id - 1) & 7);
-            }
-            return bits;
-        };
-        const compare = (k, label, expect, jsState) => {
-            const got = {
-                rom_state: dbg(DBF.rom_state), room: dbg16(DBF.room), x: dbg(DBF.x), y: dbg(DBF.y), step: dbg32(DBF.step),
-                refused: dbg(DBF.last_refused), loc: dbg16(DBF.last_loc), exit: dbg16(DBF.last_exit), exitEntrance: dbg16(DBF.last_exit_entrance),
-                gate_mode: dbg(DBF.gate_mode), engine_error: dbg(DBF.engine_error),
-                mb_step: mb32(MBF.step), mb_region: mb16(MBF.region_id), mb_x: mb(MBF.player_x), mb_y: mb(MBF.player_y), mb_state: mb(MBF.rom_state),
-            };
-            const want = {
-                rom_state: RS.PLAYING, room: expect.room, x: expect.x, y: expect.y, step: expect.turn,
-                refused: expect.refused, loc: expect.loc, exit: expect.exit, exitEntrance: expect.exitEntrance,
-                gate_mode: gateMode, engine_error: 0,
-                mb_step: expect.turn, mb_region: expect.room, mb_x: expect.x, mb_y: expect.y, mb_state: RS.PLAYING,
-            };
-            const bad = Object.keys(want).filter((f) => got[f] !== want[f]);
-            // reference (2): the JS maze engine's state
-            if (jsState.player_pos.x !== got.x || jsState.player_pos.y !== got.y) bad.push('step:pos');
-            if (jsState.turn !== got.step) bad.push('step:turn');
-            const gb = expectGateBits(expect.room);
-            for (let i = 0; i < gb.length; i++) if (dbg(DBF.gate_bits + i) !== gb[i]) { bad.push(`gate_bits[${i}]`); break; }
-            for (let id = 1; id <= 255; id++) {
-                const w = id <= t.itemCount ? counts[id] : 0;
-                if (dbg(DBF.inventory + id) !== w) { bad.push(`inventory[${id}]`); break; }
-            }
-            if (bad.length) divergences.push({ k, label, fields: bad, got, want, js: { ...jsState.player_pos, turn: jsState.turn } });
-        };
-        compare(0, 'arrive(start)', { ...s, refused: 0, loc: 0, exit: 0, exitEntrance: 0 }, js);
-
-        const r = mulberry32((SEED * 0x9E3779B1 + invIndex * 7919 + gateMode * 104729) >>> 0);
-        const gateCellOf = (st, input) => {
-            if (input > 3) return 0;
-            const room = t.rooms[st.room - 1];
-            const nx = st.x + [0, 1, 0, -1][input], ny = st.y + [-1, 0, 1, 0][input];
-            if (nx < 0 || ny < 0 || nx >= room.width || ny >= room.height) return 0;
-            const c = ny * room.width + nx;
-            if (room.walls[c]) return 0;
-            for (let i = 0; i < room.overlay.n; i++) if (room.overlay.cell[i] === c && room.overlay.kind[i] === KIND_GATE) return 1;
-            return 0;
-        };
-        const tally = { moves: 0, accepted: 0, refused: 0, waits: 0, gate_passes: 0, gate_refusals: 0, warps: 0, step_refusal_agree: 0, rooms: new Set([s.room]) };
-        for (let k = 1; k <= MOVES; k++) {
-            const input = Math.floor(r() * 5);
-            const want = stepPacked(t, s, input, counts, gateMode, gateBits);
-            const jsNext = step(roomWorld.get(s.room), js, JS_INPUTS[input], override);
-            if ((want === null) !== (jsNext === null)) {
-                divergences.push({ k, label: INPUT_NAMES[input], fields: ['step:refusal'], packed: want, js: jsNext && { ...jsNext.player_pos, turn: jsNext.turn } });
-            } else tally.step_refusal_agree += 1;
-            if (gateCellOf(s, input)) { if (want === null) tally.gate_refusals += 1; else tally.gate_passes += 1; }
-            const before = dbg16(DBF.inputs);
-            const btn = L.inputs.buttons[INPUT_NAMES[input]];
-            emu.setButtons([btn]); frame();
-            emu.setButtons([]); frame();
-            until(() => dbg16(DBF.inputs) === ((before + 1) & 0xFFFF) && stableMirror(), 10, `input ${k}`);
-            tally.moves += 1;
-            if (input === IN_WAIT) tally.waits += 1;
-            if (want === null) {
-                tally.refused += 1;
-                compare(k, `${INPUT_NAMES[input]} (refused)`, { ...s, refused: 1, loc: 0, exit: 0, exitEntrance: 0 }, js);
-            } else {
-                tally.accepted += 1;
-                if (jsNext) js = jsNext;
-                compare(k, INPUT_NAMES[input], { ...want, refused: 0 }, js);
-                s = { room: want.room, x: want.x, y: want.y, turn: want.turn };
-                if (want.exit && want.exitEntrance) {
-                    s = arrive(t, want.exitEntrance, s.turn);
-                    js = jsArrive(s);
-                    sendArrive(want.exitEntrance);
-                    tally.warps += 1;
-                    tally.rooms.add(s.room);
-                    compare(k, `warp ARRIVE(${want.exitEntrance})`, { ...s, refused: 0, loc: want.loc, exit: want.exit, exitEntrance: want.exitEntrance }, js);
-                }
-            }
-            if (divergences.length >= MAX_DIV) break;
-        }
-        const stateNames = Object.fromEntries(Object.entries(RS).map(([n, v]) => [v, n]));
-        return {
-            inventory: Object.fromEntries(latticeItems.map((it, i) => [it.name, inv[i]])),
-            gate_mode: gateMode === 1 ? 'HOST_GATES' : 'ROM_RULES',
-            boot, transitions: transitions.map((x) => `${stateNames[x.state]}@frame${x.frame}/tick${x.tick}`),
-            ...tally, rooms: tally.rooms.size, frames: emu.frames, divergences,
-        };
-    }
-
     const runs = [];
-    const total = { runs: 0, moves: 0, accepted: 0, refused: 0, gate_passes: 0, gate_refusals: 0, warps: 0, step_refusal_agree: 0, divergences: 0 };
-    for (const gm of GATE_MODES) {
-        invs.forEach((inv, i) => {
-            let res;
-            try { res = runOne(i, inv, gm); } catch (e) { res = { inventory: inv, gate_mode: gm, error: e.message, divergences: [{ error: e.message }] }; }
+    for (const gm of o.gateModes ?? [0]) {
+        invs.forEach((inv, invIndex) => {
+            const res = guarded(() => {
+                const rig = createRig(world, { gateMode: gm, maxDivergences: o.maxDivergences });
+                rig.boot();
+                latticeItems.forEach((it, k) => { for (let c = 0; c < inv[k]; c++) rig.grant(it.id); });
+                const r = mulberry32((SEED * 0x9E3779B1 + invIndex * 7919 + gm * 104729) >>> 0);
+                for (let k = 1; k <= MOVES && rig.divergences.length < (o.maxDivergences ?? 5); k++) rig.press(Math.floor(r() * 5));
+                return rig.result({ inventory: Object.fromEntries(latticeItems.map((it, i) => [it.name, inv[i]])) });
+            }, `inv ${invIndex}`);
             runs.push(res);
-            total.runs += 1;
-            for (const f of ['moves', 'accepted', 'refused', 'gate_passes', 'gate_refusals', 'warps', 'step_refusal_agree']) total[f] += res[f] ?? 0;
-            total.divergences += res.divergences.length;
             o.onRun?.(res);
         });
     }
     return {
-        rom_id: built.manifest.rom_id,
-        data_bytes: packed.bytes.length,
-        data_slot_capacity: num(L.data_slot.max_size),
-        header_prg_offset: built.scan.offset,
-        mailbox_bytes: mbl.total,
-        mutation,
-        lattice_items: latticeItems.map((x) => `${x.name}#${x.id}<=${x.max}`),
-        inventories: invs.length,
-        total,
-        runs,
+        rom_id: pk.manifest.rom_id, data_bytes: pk.bytes.length, data_slot_capacity: num(o.layout.data_slot.max_size),
+        header_prg_offset: built.scan.offset, mailbox_bytes: built.mailbox.total, mutation: world.mutation,
+        lattice_items: latticeItems.map((x) => `${x.name}#${x.id}<=${x.max}`), inventories: invs.length,
+        total: totals(runs, TOTAL_FIELDS), runs,
     };
+}
+
+/** The AP item of every location (this player's own), by location id. */
+function locationItems(world) {
+    const pk = world.built.packed;
+    const out = new Map();
+    for (const e of sphereOrderAll(world.rules)) {
+        const id = pk.ids.locations.get(e.location);
+        if (id && e.item) out.set(id, pk.ids.items.get(e.item));
+    }
+    return out;
+}
+function sphereOrderAll(rules, player = '1') {
+    const out = [];
+    for (const r of Object.values(rules.regions?.[player] ?? {})) {
+        for (const l of r.locations ?? []) {
+            const own = l.item?.player === undefined || String(l.item.player) === String(player);
+            out.push({ location: l.name, item: own ? l.item?.name ?? null : null });
+        }
+    }
+    return out;
+}
+
+/** The server: every new check is echoed back as that location's own item, through the ring. */
+function serverEcho(rig, items) {
+    for (const loc of rig.host.takeChecks()) {
+        const item = items.get(loc);
+        if (item) rig.grant(item);
+    }
+}
+
+/**
+ * (a) The sphere walk: findPath to each location in sphere_log order (sphereWalk.mjs);
+ * every check is echoed back by the host as that location's item. Must end with goal = 1.
+ */
+export function runSphereWalk(o) {
+    const world = o.world ?? buildWorld(o);
+    return guarded(() => {
+        const rig = createRig(world, { gateMode: o.gateMode ?? 0, maxDivergences: o.maxDivergences });
+        const items = locationItems(world);
+        const order = sphereOrder(world.rules);
+        rig.boot();
+        let legs = 0;
+        for (const step of order) {
+            const at = { room: rig.js.room, x: rig.js.state.player_pos.x, y: rig.js.state.player_pos.y };
+            if (rig.js.checked.has(step.location)) continue; // checked on the way to an earlier one
+            const leg = planLeg(rig.rooms, at, step.location, rig.held());
+            if (!leg) { rig.divergences.push({ at: 'plan', location: step.location, sphere: step.sphere }); break; }
+            legs += 1;
+            for (const input of leg.inputs) {
+                const r = rig.press(input);
+                if (r === null) { rig.divergences.push({ at: 'walk', location: step.location, fields: ['refused on a planned step'] }); break; }
+                serverEcho(rig, items);
+            }
+            if (rig.divergences.length) break;
+        }
+        return rig.result({ leg: 'sphere', locations: order.length, legs });
+    }, 'sphere');
+}
+
+/**
+ * (b) Seeded random walks with a random grant schedule: per move, with probability
+ * `grantRate`, the host grants a random item id (now and then one the ROM does not know).
+ * Exits are answered with the vanilla ARRIVE.
+ */
+export function runRandomWalks(o) {
+    const world = o.world ?? buildWorld(o);
+    const t = unpackWorld(world.built.packed.bytes);
+    const runs = [];
+    const keepTapes = o.keepTapes ?? 'failing';
+    for (let w = 0; w < (o.walks ?? 10); w++) {
+        const res = guarded(() => {
+            const rig = createRig(world, { gateMode: o.gateMode ?? 0, maxDivergences: o.maxDivergences });
+            const r = mulberry32(((o.seed ?? 1) * 0x85EBCA6B + w * 0xC2B2AE35) >>> 0);
+            rig.boot();
+            for (let k = 0; k < (o.moves ?? 100) && rig.divergences.length === 0; k++) {
+                if (r() < (o.grantRate ?? 0.05)) {
+                    const unknown = r() < 0.1;
+                    rig.grant(unknown ? t.itemCount + 1 + Math.floor(r() * 3) : 1 + Math.floor(r() * t.itemCount));
+                }
+                rig.press(Math.floor(r() * 5));
+            }
+            return rig.result({ leg: 'random', walk: w });
+        }, `walk ${w}`);
+        if (keepTapes !== 'all' && !(keepTapes === 'failing' && res.divergences.length)) delete res.tape;
+        runs.push(res);
+        o.onRun?.(res);
+    }
+    return { rom_id: world.built.packed.manifest.rom_id, mutation: world.mutation, total: totals(runs, TOTAL_FIELDS), runs };
+}
+
+/** Vanilla (no host): a scripted walk to every location in sphere order, so to the goal. */
+export function runVanillaWalk(o) {
+    const world = o.world ?? buildWorld(o);
+    return guarded(() => {
+        const rig = createRig(world, { vanilla: true, maxDivergences: o.maxDivergences });
+        const order = sphereOrder(world.rules);
+        rig.boot();
+        for (const step of order) {
+            if (rig.js.checked.has(step.location)) continue;
+            const at = { room: rig.js.room, x: rig.js.state.player_pos.x, y: rig.js.state.player_pos.y };
+            const leg = planLeg(rig.rooms, at, step.location, rig.held());
+            if (!leg) { rig.divergences.push({ at: 'plan', location: step.location }); break; }
+            for (const input of leg.inputs) {
+                if (rig.press(input) === null) { rig.divergences.push({ at: 'walk', location: step.location }); break; }
+            }
+            if (rig.divergences.length) break;
+        }
+        const vg = num(world.layout.debug_mirror.offset) + num(world.layout.debug_mirror.fields.vanilla_grants);
+        const vanillaGrants = rig.emu.readMem(SPACE_PRG_RAM, vg) | (rig.emu.readMem(SPACE_PRG_RAM, vg + 1) << 8);
+        return rig.result({ leg: 'vanilla', locations: order.length, vanilla_grants: vanillaGrants, model_vanilla_grants: rig.model.vanillaGrants });
+    }, 'vanilla');
+}
+
+/** Exits answered in turn with ARRIVE, STAY, and PARK then ARRIVE; random moves and grants. */
+export function runStayParkWalk(o) {
+    const world = o.world ?? buildWorld(o);
+    const t = unpackWorld(world.built.packed.bytes);
+    return guarded(() => {
+        const rig = createRig(world, { exits: 'cycle', maxDivergences: o.maxDivergences });
+        const r = mulberry32(((o.seed ?? 1) * 0x27D4EB2F) >>> 0);
+        rig.boot();
+        for (let k = 0; k < (o.moves ?? 300) && rig.divergences.length === 0; k++) {
+            if (r() < 0.03) rig.grant(1 + Math.floor(r() * t.itemCount));
+            rig.press(Math.floor(r() * 5));
+        }
+        return rig.result({ leg: 'stay-park' });
+    }, 'stay-park');
+}
+
+/**
+ * EXIT_PENDING and a save state (spec §7): walk until an exit is pending; an input then
+ * is ignored; save; answer ARRIVE, play on and grant; load the state; the host's
+ * afterLoadState must resend its answer with a new cmd_seq and refill the ring; the ROM
+ * then equals the model restored to the save point plus the resent answer and the grants.
+ */
+export function runSaveStateLeg(o) {
+    const world = o.world ?? buildWorld(o);
+    const t = unpackWorld(world.built.packed.bytes);
+    return guarded(() => {
+        const rig = createRig(world, { exits: 'manual', maxDivergences: o.maxDivergences });
+        const r = mulberry32(((o.seed ?? 1) * 0x165667B1) >>> 0);
+        rig.boot();
+        for (let id = 1; id <= t.itemCount; id++) rig.grant(id); // every gate open: an exit is in reach
+        let guard = 0;
+        while (!rig.host.pendingExit && guard++ < 5000) {
+            rig.press(Math.floor(r() * 4));
+            rig.until(() => rig.emu.readMem(SPACE_PRG_RAM, num(world.layout.debug_mirror.offset)) % 2 === 0, 5, 'mirror');
+            if (rig.model.romState !== RS_EXIT_PENDING) rig.settle('settle');
+            rig.frame();
+        }
+        if (!rig.host.pendingExit) throw new Error('no exit reached');
+        rig.compare('EXIT_PENDING');
+        const exitNow = rig.lastExit;
+        rig.press(0); // frozen: ignored
+        const saved = { emu: rig.emu.saveState(), model: structuredClone(rig.model), js: structuredClone({ ...rig.js, rooms: null }) };
+        // answer, play on, grant two items
+        rig.queue.push({ cmd: CMD_ARRIVE, arg: rig.pk.ids.entrances.get(exitNow.arrival.entrance), js: () => jsArrive(rig.js, exitNow.arrival) });
+        rig.sendNext();
+        rig.settle('answered');
+        rig.compare('answered');
+        rig.exitsPolicy = 'vanilla-arrive';
+        for (let k = 0; k < 10; k++) rig.press(Math.floor(r() * 5));
+        rig.grant(1 + Math.floor(r() * t.itemCount));
+        rig.grant(1 + Math.floor(r() * t.itemCount));
+        const extra = rig.host.received.slice(saved.model.itemsProcessed);
+        // load
+        rig.emu.loadState(saved.emu);
+        Object.assign(rig.model, structuredClone(saved.model));
+        rig.js = { ...structuredClone(saved.js), rooms: rig.rooms };
+        rig.host.afterLoadState();
+        const resent = rig.host.resent;
+        engineCommand(t, rig.model, CMD_ARRIVE, rig.pk.ids.entrances.get(exitNow.arrival.entrance));
+        jsArrive(rig.js, exitNow.arrival);
+        rig.settle('after load');
+        for (const id of extra) { engineApplyItem(t, rig.model, id); jsGrant(rig.js, rig.world.built.packed.manifest.items.find((i) => i.id === id).name); }
+        rig.compare('after load + resend + refill');
+        for (let k = 0; k < 20; k++) rig.press(Math.floor(r() * 5));
+        const res = rig.result({ leg: 'save-state', resent, refilled: extra.length });
+        delete res.tape; // a load rewinds the machine: this run is not a tape
+        return res;
+    }, 'save-state');
+}
+
+/**
+ * Replay a tape (tape-envelope.md; game "apnes-maze"): its inputs and grants at their
+ * frames, its host policy for exits. Returns the run (divergences, tallies, digest).
+ */
+export function runTape(tape, o) {
+    if (tape.game !== TAPE_GAME || tape.tape_version !== TAPE_VERSION) throw new Error(`runTape: not an ${TAPE_GAME} v${TAPE_VERSION} tape`);
+    const world = o.world ?? buildWorld(o);
+    if (tape.world?.rom_id && tape.world.rom_id !== world.built.packed.manifest.rom_id) {
+        throw new Error(`runTape: the tape was made for rom_id ${tape.world.rom_id}, this world is ${world.built.packed.manifest.rom_id}`);
+    }
+    return guarded(() => {
+        const rig = createRig(world, {
+            vanilla: tape.host?.mode === 'vanilla', gateMode: tape.host?.gate_mode ?? 0, exits: tape.host?.exits ?? 'vanilla-arrive',
+            maxDivergences: o.maxDivergences,
+        });
+        rig.boot();
+        const events = [
+            ...tape.inputs.map((s) => ({ tick: s.from, press: TAPE_KEYS.indexOf(s.key) })),
+            ...(tape.grants ?? []).map((g) => ({ tick: g.tick, grant: g.item })),
+        ].sort((a, b) => a.tick - b.tick);
+        for (const e of events) {
+            while (rig.emu.frames < e.tick) rig.frame();
+            if (rig.emu.frames !== e.tick) { rig.divergences.push({ at: 'tape', fields: ['tick'], want: e.tick, got: rig.emu.frames }); break; }
+            if (e.press !== undefined) {
+                if (e.press < 0) throw new Error('runTape: unknown key');
+                rig.press(e.press);
+            } else rig.grant(e.grant);
+            if (rig.divergences.length) break;
+        }
+        while (rig.emu.frames < tape.tick_count) rig.frame();
+        return rig.result({ leg: 'tape' });
+    }, 'tape');
 }

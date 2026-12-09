@@ -4398,8 +4398,8 @@
         "name": "level_39__r0c9",
         "exits": [
           {
-            "name": "level_39__r0c9 -> level_40__r26c13",
-            "connected_region": "level_40__r26c13",
+            "name": "level_39__r0c9 -> level_40__r35c20",
+            "connected_region": "level_40__r35c20",
             "access_rule": {
               "rule": "True_"
             }
@@ -4741,6 +4741,16 @@
             "access_rule": {
               "rule": "True_"
             }
+          },
+          {
+            "name": "level_40__r23c29 -> level_40__r35c20",
+            "connected_region": "level_40__r35c20",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "L40 flag 12: wandlock@480,560 cleared"
+              }
+            }
           }
         ],
         "locations": [
@@ -4795,133 +4805,15 @@
             }
           },
           {
-            "name": "level_40__r26c13 -> level_40__r32c36",
-            "connected_region": "level_40__r32c36",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                {
-                  "rule": "And",
-                  "children": [
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Fire"
-                      }
-                    },
-                    {
-                      "rule": "Or",
-                      "children": [
-                        {
-                          "rule": "Has",
-                          "args": {
-                            "item_name": "Progressive Sword"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
-                            "item_name": "Ghost Spear"
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "L40 flag 12: wandlock@480,560 cleared"
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "name": "level_40__r26c13 -> level_40__r36c35",
-            "connected_region": "level_40__r36c35",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                {
-                  "rule": "And",
-                  "children": [
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Fire"
-                      }
-                    },
-                    {
-                      "rule": "Or",
-                      "children": [
-                        {
-                          "rule": "Has",
-                          "args": {
-                            "item_name": "Progressive Sword"
-                          }
-                        },
-                        {
-                          "rule": "Has",
-                          "args": {
-                            "item_name": "Ghost Spear"
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "L40 flag 12: wandlock@480,560 cleared"
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "name": "level_40__r26c13 -> level_40__r48c54",
-            "connected_region": "level_40__r48c54",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Fire"
-                  }
-                },
-                {
-                  "rule": "Or",
-                  "children": [
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Progressive Sword"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Ghost Spear"
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "name": "level_40__r26c13 -> level_43__r13c7",
-            "connected_region": "level_43__r13c7",
+            "name": "level_40__r26c13 -> level_40__r30c10",
+            "connected_region": "level_40__r30c10",
             "access_rule": {
               "rule": "True_"
             }
           },
           {
-            "name": "level_40__r26c13 -> level_39__r0c9",
-            "connected_region": "level_39__r0c9",
+            "name": "level_40__r26c13 -> level_43__r13c7",
+            "connected_region": "level_43__r13c7",
             "access_rule": {
               "rule": "True_"
             }
@@ -5002,50 +4894,135 @@
             "access_rule": {
               "rule": "True_"
             }
+          }
+        ],
+        "locations": []
+      },
+      "level_40__r30c10": {
+        "name": "level_40__r30c10",
+        "exits": [
+          {
+            "name": "level_40__r30c10 -> level_40__r26c13",
+            "connected_region": "level_40__r26c13",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield"
+                  }
+                }
+              ]
+            }
           },
           {
-            "name": "level_40__r26c13 -> level_43__r13c7 #13",
-            "connected_region": "level_43__r13c7",
+            "name": "level_40__r30c10 -> level_40__r31c8",
+            "connected_region": "level_40__r31c8",
             "access_rule": {
               "rule": "True_"
             }
           }
         ],
-        "locations": [
+        "locations": []
+      },
+      "level_40__r31c8": {
+        "name": "level_40__r31c8",
+        "exits": [
           {
-            "name": "Level 040 - Totem Part 160,640",
-            "id": 30000019,
+            "name": "level_40__r31c8 -> level_40__r30c10",
+            "connected_region": "level_40__r30c10",
             "access_rule": {
-              "rule": "True_"
-            },
-            "item": {
-              "name": "Totem Shard",
-              "player": 1,
-              "advancement": true,
-              "type": "progression"
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield"
+                  }
+                }
+              ]
             }
           },
           {
-            "name": "Level 040 - Chest",
-            "id": 30000018,
+            "name": "level_40__r31c8 -> level_40__r35c20",
+            "connected_region": "level_40__r35c20",
             "access_rule": {
-              "rule": "True_"
-            },
-            "item": {
-              "name": "Seal",
-              "player": 1,
-              "advancement": true,
-              "type": "progression"
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield",
+                    "count": 2
+                  }
+                }
+              ]
             }
           }
-        ]
+        ],
+        "locations": []
       },
       "level_40__r32c36": {
         "name": "level_40__r32c36",
         "exits": [
           {
-            "name": "level_40__r32c36 -> level_40__r26c13",
-            "connected_region": "level_40__r26c13",
+            "name": "level_40__r32c36 -> level_40__r35c20",
+            "connected_region": "level_40__r35c20",
             "access_rule": {
               "rule": "And",
               "children": [
@@ -5135,12 +5112,183 @@
           }
         ]
       },
+      "level_40__r35c20": {
+        "name": "level_40__r35c20",
+        "exits": [
+          {
+            "name": "level_40__r35c20 -> level_40__r23c29",
+            "connected_region": "level_40__r23c29",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "L40 flag 12: wandlock@480,560 cleared"
+              }
+            }
+          },
+          {
+            "name": "level_40__r35c20 -> level_40__r32c36",
+            "connected_region": "level_40__r32c36",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "And",
+                  "children": [
+                    {
+                      "rule": "Has",
+                      "args": {
+                        "item_name": "Fire"
+                      }
+                    },
+                    {
+                      "rule": "Or",
+                      "children": [
+                        {
+                          "rule": "Has",
+                          "args": {
+                            "item_name": "Progressive Sword"
+                          }
+                        },
+                        {
+                          "rule": "Has",
+                          "args": {
+                            "item_name": "Ghost Spear"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "L40 flag 12: wandlock@480,560 cleared"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_40__r35c20 -> level_40__r31c8",
+            "connected_region": "level_40__r31c8",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "level_40__r35c20 -> level_40__r36c35",
+            "connected_region": "level_40__r36c35",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "And",
+                  "children": [
+                    {
+                      "rule": "Has",
+                      "args": {
+                        "item_name": "Fire"
+                      }
+                    },
+                    {
+                      "rule": "Or",
+                      "children": [
+                        {
+                          "rule": "Has",
+                          "args": {
+                            "item_name": "Progressive Sword"
+                          }
+                        },
+                        {
+                          "rule": "Has",
+                          "args": {
+                            "item_name": "Ghost Spear"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "L40 flag 12: wandlock@480,560 cleared"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_40__r35c20 -> level_40__r48c46",
+            "connected_region": "level_40__r48c46",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield",
+                    "count": 2
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_40__r35c20 -> level_43__r13c7",
+            "connected_region": "level_43__r13c7",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "level_40__r35c20 -> level_39__r0c9",
+            "connected_region": "level_39__r0c9",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Level 040 - Totem Part 160,640",
+            "id": 30000019,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Totem Shard",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
       "level_40__r36c35": {
         "name": "level_40__r36c35",
         "exits": [
           {
-            "name": "level_40__r36c35 -> level_40__r26c13",
-            "connected_region": "level_40__r26c13",
+            "name": "level_40__r36c35 -> level_40__r32c36",
+            "connected_region": "level_40__r32c36",
             "access_rule": {
               "rule": "And",
               "children": [
@@ -5171,8 +5319,8 @@
             }
           },
           {
-            "name": "level_40__r36c35 -> level_40__r32c36",
-            "connected_region": "level_40__r32c36",
+            "name": "level_40__r36c35 -> level_40__r35c20",
+            "connected_region": "level_40__r35c20",
             "access_rule": {
               "rule": "And",
               "children": [
@@ -5205,12 +5353,85 @@
         ],
         "locations": []
       },
+      "level_40__r48c46": {
+        "name": "level_40__r48c46",
+        "exits": [
+          {
+            "name": "level_40__r48c46 -> level_40__r35c20",
+            "connected_region": "level_40__r35c20",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_40__r48c46 -> level_40__r51c46",
+            "connected_region": "level_40__r51c46",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield",
+                    "count": 2
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "locations": []
+      },
       "level_40__r48c54": {
         "name": "level_40__r48c54",
         "exits": [
           {
-            "name": "level_40__r48c54 -> level_40__r26c13",
-            "connected_region": "level_40__r26c13",
+            "name": "level_40__r48c54 -> level_40__r51c46",
+            "connected_region": "level_40__r51c46",
             "access_rule": {
               "rule": "And",
               "children": [
@@ -5277,6 +5498,92 @@
             },
             "side": "level_40__r48c54",
             "across": []
+          }
+        ]
+      },
+      "level_40__r51c46": {
+        "name": "level_40__r51c46",
+        "exits": [
+          {
+            "name": "level_40__r51c46 -> level_40__r48c46",
+            "connected_region": "level_40__r48c46",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield",
+                    "count": 2
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_40__r51c46 -> level_40__r48c54",
+            "connected_region": "level_40__r48c54",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Fire"
+                  }
+                },
+                {
+                  "rule": "Or",
+                  "children": [
+                    {
+                      "rule": "Has",
+                      "args": {
+                        "item_name": "Progressive Sword"
+                      }
+                    },
+                    {
+                      "rule": "Has",
+                      "args": {
+                        "item_name": "Ghost Spear"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Level 040 - Chest",
+            "id": 30000018,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Seal",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
           }
         ]
       },
@@ -5599,8 +5906,8 @@
             }
           },
           {
-            "name": "level_43__r13c7 -> level_40__r26c13",
-            "connected_region": "level_40__r26c13",
+            "name": "level_43__r13c7 -> level_40__r35c20",
+            "connected_region": "level_40__r35c20",
             "access_rule": {
               "rule": "True_"
             }
@@ -7806,6 +8113,16 @@
             }
           },
           {
+            "name": "level_54__r1c8 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
             "name": "level_54__r1c8 -> level_54__r8c11",
             "connected_region": "level_54__r8c11",
             "access_rule": {
@@ -7892,6 +8209,16 @@
             }
           },
           {
+            "name": "level_54__r8c11 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
             "name": "level_54__r8c11 -> level_54__r18c19",
             "connected_region": "level_54__r18c19",
             "access_rule": {
@@ -7960,6 +8287,16 @@
           {
             "name": "level_54__r10c5 -> level_54__r1c8",
             "connected_region": "level_54__r1c8",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r10c5 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
             "access_rule": {
               "rule": "Has",
               "args": {
@@ -8044,6 +8381,16 @@
             }
           },
           {
+            "name": "level_54__r13c9 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
             "name": "level_54__r13c9 -> level_54__r8c11",
             "connected_region": "level_54__r8c11",
             "access_rule": {
@@ -8112,6 +8459,16 @@
           {
             "name": "level_54__r16c8 -> level_54__r1c8",
             "connected_region": "level_54__r1c8",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r16c8 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
             "access_rule": {
               "rule": "Has",
               "args": {
@@ -8193,6 +8550,13 @@
               "args": {
                 "item_name": "Progressive Swim"
               }
+            }
+          },
+          {
+            "name": "level_54__r18c15 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
+            "access_rule": {
+              "rule": "True_"
             }
           },
           {
@@ -8287,6 +8651,16 @@
             }
           },
           {
+            "name": "level_54__r18c19 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
             "name": "level_54__r18c19 -> level_54__r27c8",
             "connected_region": "level_54__r27c8",
             "access_rule": {
@@ -8374,7 +8748,176 @@
             }
           },
           {
+            "name": "level_54__r19c13 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
             "name": "level_54__r19c13 -> level_54__r8c11",
+            "connected_region": "level_54__r8c11",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          }
+        ],
+        "locations": []
+      },
+      "level_54__r20c6": {
+        "name": "level_54__r20c6",
+        "exits": [
+          {
+            "name": "level_54__r20c6 -> level_54__r10c5",
+            "connected_region": "level_54__r10c5",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r20c6 -> level_54__r13c9",
+            "connected_region": "level_54__r13c9",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r20c6 -> level_54__r16c8",
+            "connected_region": "level_54__r16c8",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r20c6 -> level_54__r18c19",
+            "connected_region": "level_54__r18c19",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r20c6 -> level_54__r19c13",
+            "connected_region": "level_54__r19c13",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r20c6 -> level_54__r1c8",
+            "connected_region": "level_54__r1c8",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r20c6 -> level_54__r18c15",
+            "connected_region": "level_54__r18c15",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Swim"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_54__r20c6 -> level_54__r27c8",
+            "connected_region": "level_54__r27c8",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Swim"
+                  }
+                },
+                {
+                  "rule": "Or",
+                  "children": [
+                    {
+                      "rule": "Has",
+                      "args": {
+                        "item_name": "Progressive Sword"
+                      }
+                    },
+                    {
+                      "rule": "Has",
+                      "args": {
+                        "item_name": "Ghost Spear"
+                      }
+                    },
+                    {
+                      "rule": "Has",
+                      "args": {
+                        "item_name": "Wand"
+                      }
+                    },
+                    {
+                      "rule": "Has",
+                      "args": {
+                        "item_name": "Progressive Shield"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_54__r20c6 -> level_54__r8c11",
             "connected_region": "level_54__r8c11",
             "access_rule": {
               "rule": "Has",
@@ -8402,6 +8945,16 @@
           {
             "name": "level_54__r27c8 -> level_54__r18c19",
             "connected_region": "level_54__r18c19",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_54__r27c8 -> level_54__r20c6",
+            "connected_region": "level_54__r20c6",
             "access_rule": {
               "rule": "Has",
               "args": {
@@ -27787,8 +28340,8 @@
             }
           },
           {
-            "name": "level_93__r5c7 -> level_98",
-            "connected_region": "level_98",
+            "name": "level_93__r5c7 -> level_98__r3c3",
+            "connected_region": "level_98__r3c3",
             "access_rule": {
               "rule": "True_"
             }
@@ -28007,15 +28560,68 @@
         ],
         "locations": []
       },
-      "level_98": {
-        "name": "level_98",
+      "level_98__r2c4": {
+        "name": "level_98__r2c4",
         "exits": [
           {
-            "name": "level_98 -> level_99__r7c5",
+            "name": "level_98__r2c4 -> level_98__r3c3",
+            "connected_region": "level_98__r3c3",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "locations": []
+      },
+      "level_98__r3c3": {
+        "name": "level_98__r3c3",
+        "exits": [
+          {
+            "name": "level_98__r3c3 -> level_98__r2c4",
+            "connected_region": "level_98__r2c4",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "level_98__r3c3 -> level_99__r7c5",
             "connected_region": "level_99__r7c5",
             "access_rule": {
               "rule": "Or",
               "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield",
+                    "count": 2
+                  }
+                },
                 {
                   "rule": "Has",
                   "args": {
@@ -28033,19 +28639,12 @@
                   "args": {
                     "item_name": "Wand"
                   }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Progressive Shield",
-                    "count": 2
-                  }
                 }
               ]
             }
           },
           {
-            "name": "level_98 -> level_93__r5c7",
+            "name": "level_98__r3c3 -> level_93__r5c7",
             "connected_region": "level_93__r5c7",
             "access_rule": {
               "rule": "Has",
@@ -28471,8 +29070,8 @@
             }
           },
           {
-            "name": "level_99__r7c5 -> level_98",
-            "connected_region": "level_98",
+            "name": "level_99__r7c5 -> level_98__r3c3",
+            "connected_region": "level_98__r3c3",
             "access_rule": {
               "rule": "True_"
             }
@@ -30864,7 +31463,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-c315befb",
+      "atlas_id": "seedling-986eaff1",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
@@ -46037,12 +46636,12 @@
           },
           "exits": [
             {
-              "exit_id": "level_39__r0c9 -> level_40__r26c13",
+              "exit_id": "level_39__r0c9 -> level_40__r35c20",
               "x": 9,
               "y": 0,
               "side": null,
-              "exitName": "level_39__r0c9 -> level_40__r26c13",
-              "targetRegion": "level_40__r26c13",
+              "exitName": "level_39__r0c9 -> level_40__r35c20",
+              "targetRegion": "level_40__r35c20",
               "targetExitId": null,
               "isTeleporter": true,
               "atlas_exit_id": "out_teleporter_144_0",
@@ -48032,11 +48631,11 @@
           },
           "exits": [
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7",
+              "exit_id": "level_40__r35c20 -> level_43__r13c7",
               "x": 20,
               "y": 36,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7",
+              "exitName": "level_40__r35c20 -> level_43__r13c7",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48047,11 +48646,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_39__r0c9",
+              "exit_id": "level_40__r35c20 -> level_39__r0c9",
               "x": 30,
               "y": 57,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_39__r0c9",
+              "exitName": "level_40__r35c20 -> level_39__r0c9",
               "targetRegion": "level_39__r0c9",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48092,11 +48691,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #2",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7",
               "x": 14,
               "y": 27,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #2",
+              "exitName": "level_40__r26c13 -> level_43__r13c7",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48107,11 +48706,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #3",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #2",
               "x": 15,
               "y": 27,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #3",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #2",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48122,11 +48721,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #4",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #3",
               "x": 23,
               "y": 27,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #4",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #3",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48137,11 +48736,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #5",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #4",
               "x": 24,
               "y": 27,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #5",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #4",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48152,11 +48751,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #6",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #5",
               "x": 14,
               "y": 28,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #6",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #5",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48167,11 +48766,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #7",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #6",
               "x": 15,
               "y": 28,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #7",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #6",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48182,11 +48781,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #8",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #7",
               "x": 23,
               "y": 28,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #8",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #7",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48197,11 +48796,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #9",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #8",
               "x": 24,
               "y": 28,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #9",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #8",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48212,11 +48811,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #10",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #9",
               "x": 14,
               "y": 29,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #10",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #9",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48227,11 +48826,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #11",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #10",
               "x": 15,
               "y": 29,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #11",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #10",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48242,11 +48841,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #12",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #11",
               "x": 14,
               "y": 30,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #12",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #11",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -48257,11 +48856,11 @@
               }
             },
             {
-              "exit_id": "level_40__r26c13 -> level_43__r13c7 #13",
+              "exit_id": "level_40__r26c13 -> level_43__r13c7 #12",
               "x": 15,
               "y": 30,
               "side": null,
-              "exitName": "level_40__r26c13 -> level_43__r13c7 #13",
+              "exitName": "level_40__r26c13 -> level_43__r13c7 #12",
               "targetRegion": "level_43__r13c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -54938,6 +55537,83 @@
               "display": {
                 "mode": "tree"
               }
+            },
+            "atlas_gate_6": {
+              "id": "atlas_gate_6",
+              "name": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield)",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Or",
+                "children": [
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Progressive Sword"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Ghost Spear"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Wand"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Progressive Shield"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              }
+            },
+            "atlas_gate_7": {
+              "id": "atlas_gate_7",
+              "name": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield x2)",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Or",
+                "children": [
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Progressive Sword"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Ghost Spear"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Wand"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Progressive Shield",
+                      "count": 2
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              }
             }
           },
           "blocks": [
@@ -55173,6 +55849,24 @@
               "gate": "atlas_gate_5"
             },
             {
+              "x": 8,
+              "y": 30,
+              "dir": "N",
+              "gate": "atlas_gate_6"
+            },
+            {
+              "x": 9,
+              "y": 30,
+              "dir": "E",
+              "gate": "atlas_gate_6"
+            },
+            {
+              "x": 12,
+              "y": 30,
+              "dir": "E",
+              "gate": "atlas_gate_6"
+            },
+            {
               "x": 32,
               "y": 30,
               "dir": "E",
@@ -55183,6 +55877,36 @@
               "y": 30,
               "dir": "W",
               "gate": "atlas_gate_3"
+            },
+            {
+              "x": 8,
+              "y": 39,
+              "dir": "S",
+              "gate": "atlas_gate_7"
+            },
+            {
+              "x": 46,
+              "y": 47,
+              "dir": "N",
+              "gate": "atlas_gate_6"
+            },
+            {
+              "x": 46,
+              "y": 47,
+              "dir": "S",
+              "gate": "atlas_gate_7"
+            },
+            {
+              "x": 46,
+              "y": 50,
+              "dir": "N",
+              "gate": "atlas_gate_7"
+            },
+            {
+              "x": 46,
+              "y": 50,
+              "dir": "S",
+              "gate": "atlas_gate_7"
             }
           ],
           "block_sinks": [
@@ -60354,9 +61078,14 @@
               "level_40__r4c4",
               "level_40__r23c29",
               "level_40__r26c13",
+              "level_40__r30c10",
+              "level_40__r31c8",
               "level_40__r32c36",
+              "level_40__r35c20",
               "level_40__r36c35",
-              "level_40__r48c54"
+              "level_40__r48c46",
+              "level_40__r48c54",
+              "level_40__r51c46"
             ],
             "rows": [
               ".....................................................A......",
@@ -60389,34 +61118,34 @@
               ".............DDDDDDDDDDDDDDD.CCC..C.........C...C...........",
               ".............DDDD.....DDDD...CCC..C........CC...C...........",
               ".............DDDD.....DDDD...CCC..C........CCCCCC...........",
-              "........DDDDDDDDD............C.C.CC............CC...........",
-              "........D....DDDD............CCC.CC.........................",
-              "........D....................CCC....E...EEE.................",
-              "........D....................CCC....EEEEEEE.................",
-              "........D....................CCC....E...EEE.................",
-              "........D...........D...............E.......................",
-              "........D...........D.........D....F..........D.............",
-              "........D..........DDD........D.....D.........D.............",
-              "........D...........D.........D.....D.........D.............",
-              "........DDDD........D.........D.....D........DDD............",
-              "........DDDD........D.........D.....D........DDD............",
-              "........DDDD........D.........D.....D........DDD............",
-              "........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD............",
-              "..............................D...............D.............",
-              "..............................D...............D.............",
-              "..............................D...............D.............",
-              "..............................D...............D.............",
-              "..............................D...............D.............",
-              "..............................D...............D.......GGG...",
-              "..............................D...............D.......G.G...",
-              "..............................D...............D.......G.G...",
-              "..............................D...............D........D....",
-              "..............................D...............D........D....",
-              "..............................D...............DDDDDDDDDD....",
-              "..............................D.............................",
-              "..............................D.............................",
-              "..............................D.............................",
-              "..............................D............................."
+              "..........EE.DDDD............C.C.CC............CC...........",
+              "........F....DDDD............CCC.CC.........................",
+              "........F....................CCC....G...GGG.................",
+              "........F....................CCC....GGGGGGG.................",
+              "........F....................CCC....G...GGG.................",
+              "........F...........H...............G.......................",
+              "........F...........H.........H....I..........H.............",
+              "........F..........HHH........H.....H.........H.............",
+              "........F...........H.........H.....H.........H.............",
+              ".........HHH........H.........H.....H........HHH............",
+              "........HHHH........H.........H.....H........HHH............",
+              "........HHHH........H.........H.....H........HHH............",
+              "........HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH............",
+              "..............................H...............H.............",
+              "..............................H...............H.............",
+              "..............................H...............H.............",
+              "..............................H...............H.............",
+              "..............................H.............................",
+              "..............................H...............J.......KKK...",
+              "..............................H...............J.......K.K...",
+              "..............................H.......................K.K...",
+              "..............................H...............L........L....",
+              "..............................H...............L........L....",
+              "..............................H...............LLLLLLLLLL....",
+              "..............................H.............................",
+              "..............................H.............................",
+              "..............................H.............................",
+              "..............................H............................."
             ],
             "entrances": {
               "level_40__r0c53": {
@@ -60432,20 +61161,40 @@
                 "y": 23
               },
               "level_40__r26c13": {
-                "x": 30,
-                "y": 56
+                "x": 13,
+                "y": 26
+              },
+              "level_40__r30c10": {
+                "x": 10,
+                "y": 30
+              },
+              "level_40__r31c8": {
+                "x": 8,
+                "y": 31
               },
               "level_40__r32c36": {
                 "x": 36,
                 "y": 32
               },
+              "level_40__r35c20": {
+                "x": 30,
+                "y": 56
+              },
               "level_40__r36c35": {
                 "x": 35,
                 "y": 36
               },
+              "level_40__r48c46": {
+                "x": 46,
+                "y": 48
+              },
               "level_40__r48c54": {
                 "x": 54,
                 "y": 48
+              },
+              "level_40__r51c46": {
+                "x": 46,
+                "y": 51
               }
             },
             "links": {
@@ -60454,15 +61203,27 @@
               "level_40__r4c4>level_40__r0c53": "level_40__r4c4 -> level_40__r0c53",
               "level_40__r23c29>level_40__r0c53": "level_40__r23c29 -> level_40__r0c53",
               "level_40__r23c29>level_40__r26c13": "level_40__r23c29 -> level_40__r26c13",
+              "level_40__r23c29>level_40__r35c20": "level_40__r23c29 -> level_40__r35c20",
+              "level_40__r35c20>level_40__r23c29": "level_40__r35c20 -> level_40__r23c29",
               "level_40__r26c13>level_40__r23c29": "level_40__r26c13 -> level_40__r23c29",
-              "level_40__r26c13>level_40__r32c36": "level_40__r26c13 -> level_40__r32c36",
-              "level_40__r32c36>level_40__r26c13": "level_40__r32c36 -> level_40__r26c13",
-              "level_40__r26c13>level_40__r36c35": "level_40__r26c13 -> level_40__r36c35",
-              "level_40__r36c35>level_40__r26c13": "level_40__r36c35 -> level_40__r26c13",
-              "level_40__r26c13>level_40__r48c54": "level_40__r26c13 -> level_40__r48c54",
-              "level_40__r48c54>level_40__r26c13": "level_40__r48c54 -> level_40__r26c13",
+              "level_40__r26c13>level_40__r30c10": "level_40__r26c13 -> level_40__r30c10",
+              "level_40__r30c10>level_40__r26c13": "level_40__r30c10 -> level_40__r26c13",
+              "level_40__r30c10>level_40__r31c8": "level_40__r30c10 -> level_40__r31c8",
+              "level_40__r31c8>level_40__r30c10": "level_40__r31c8 -> level_40__r30c10",
+              "level_40__r31c8>level_40__r35c20": "level_40__r31c8 -> level_40__r35c20",
+              "level_40__r32c36>level_40__r35c20": "level_40__r32c36 -> level_40__r35c20",
+              "level_40__r35c20>level_40__r32c36": "level_40__r35c20 -> level_40__r32c36",
               "level_40__r32c36>level_40__r36c35": "level_40__r32c36 -> level_40__r36c35",
-              "level_40__r36c35>level_40__r32c36": "level_40__r36c35 -> level_40__r32c36"
+              "level_40__r36c35>level_40__r32c36": "level_40__r36c35 -> level_40__r32c36",
+              "level_40__r35c20>level_40__r31c8": "level_40__r35c20 -> level_40__r31c8",
+              "level_40__r35c20>level_40__r36c35": "level_40__r35c20 -> level_40__r36c35",
+              "level_40__r36c35>level_40__r35c20": "level_40__r36c35 -> level_40__r35c20",
+              "level_40__r35c20>level_40__r48c46": "level_40__r35c20 -> level_40__r48c46",
+              "level_40__r48c46>level_40__r35c20": "level_40__r48c46 -> level_40__r35c20",
+              "level_40__r48c46>level_40__r51c46": "level_40__r48c46 -> level_40__r51c46",
+              "level_40__r51c46>level_40__r48c46": "level_40__r51c46 -> level_40__r48c46",
+              "level_40__r48c54>level_40__r51c46": "level_40__r48c54 -> level_40__r51c46",
+              "level_40__r51c46>level_40__r48c54": "level_40__r51c46 -> level_40__r48c54"
             }
           },
           "atlas_region": "level_40",
@@ -60486,7 +61247,19 @@
         "substrate": "maze",
         "shared_world": "level_40"
       },
+      "level_40__r30c10": {
+        "substrate": "maze",
+        "shared_world": "level_40"
+      },
+      "level_40__r31c8": {
+        "substrate": "maze",
+        "shared_world": "level_40"
+      },
       "level_40__r32c36": {
+        "substrate": "maze",
+        "shared_world": "level_40"
+      },
+      "level_40__r35c20": {
         "substrate": "maze",
         "shared_world": "level_40"
       },
@@ -60494,7 +61267,15 @@
         "substrate": "maze",
         "shared_world": "level_40"
       },
+      "level_40__r48c46": {
+        "substrate": "maze",
+        "shared_world": "level_40"
+      },
       "level_40__r48c54": {
+        "substrate": "maze",
+        "shared_world": "level_40"
+      },
+      "level_40__r51c46": {
         "substrate": "maze",
         "shared_world": "level_40"
       },
@@ -61705,12 +62486,12 @@
               }
             },
             {
-              "exit_id": "level_43__r13c7 -> level_40__r26c13",
+              "exit_id": "level_43__r13c7 -> level_40__r35c20",
               "x": 11,
               "y": 29,
               "side": null,
-              "exitName": "level_43__r13c7 -> level_40__r26c13",
-              "targetRegion": "level_40__r26c13",
+              "exitName": "level_43__r13c7 -> level_40__r35c20",
+              "targetRegion": "level_40__r35c20",
               "targetExitId": null,
               "isTeleporter": true,
               "atlas_exit_id": "out_stairsup_176_464",
@@ -74266,6 +75047,44 @@
               "display": {
                 "mode": "tree"
               }
+            },
+            "atlas_gate_2": {
+              "id": "atlas_gate_2",
+              "name": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield)",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Or",
+                "children": [
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Progressive Sword"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Ghost Spear"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Wand"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Progressive Shield"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              }
             }
           },
           "entry_gates": [
@@ -74346,6 +75165,18 @@
               "y": 16,
               "dir": "N",
               "gate": "atlas_gate_1"
+            },
+            {
+              "x": 6,
+              "y": 22,
+              "dir": "S",
+              "gate": "atlas_gate_2"
+            },
+            {
+              "x": 7,
+              "y": 22,
+              "dir": "E",
+              "gate": "atlas_gate_2"
             }
           ],
           "shared_world": {
@@ -74359,6 +75190,7 @@
               "level_54__r18c15",
               "level_54__r18c19",
               "level_54__r19c13",
+              "level_54__r20c6",
               "level_54__r27c8"
             ],
             "rows": [
@@ -74382,16 +75214,16 @@
               "........EEE.........",
               ".........E.....FF..G",
               ".............H.FFFF.",
-              "......F.FF.....FFF..",
-              "......F.FFFF..FFFF..",
-              "......FFFFFFFFFFF...",
+              "......I.FF.....FFF..",
+              "......I.FFFF..FFFF..",
+              "........FFFFFFFFF...",
               "........FF.FFFFFF...",
               ".........F..FFFF....",
               "............FFF.....",
               ".............FF.....",
-              "........I....F......",
+              "........J....F......",
               "....................",
-              "........I..........."
+              "........J..........."
             ],
             "entrances": {
               "level_54__r1c8": {
@@ -74426,6 +75258,10 @@
                 "x": 13,
                 "y": 19
               },
+              "level_54__r20c6": {
+                "x": 6,
+                "y": 20
+              },
               "level_54__r27c8": {
                 "x": 8,
                 "y": 27
@@ -74443,6 +75279,8 @@
               "level_54__r19c13>level_54__r10c5": "level_54__r19c13 -> level_54__r10c5",
               "level_54__r10c5>level_54__r1c8": "level_54__r10c5 -> level_54__r1c8",
               "level_54__r1c8>level_54__r10c5": "level_54__r1c8 -> level_54__r10c5",
+              "level_54__r10c5>level_54__r20c6": "level_54__r10c5 -> level_54__r20c6",
+              "level_54__r20c6>level_54__r10c5": "level_54__r20c6 -> level_54__r10c5",
               "level_54__r10c5>level_54__r8c11": "level_54__r10c5 -> level_54__r8c11",
               "level_54__r8c11>level_54__r10c5": "level_54__r8c11 -> level_54__r10c5",
               "level_54__r13c9>level_54__r16c8": "level_54__r13c9 -> level_54__r16c8",
@@ -74454,6 +75292,8 @@
               "level_54__r19c13>level_54__r13c9": "level_54__r19c13 -> level_54__r13c9",
               "level_54__r13c9>level_54__r1c8": "level_54__r13c9 -> level_54__r1c8",
               "level_54__r1c8>level_54__r13c9": "level_54__r1c8 -> level_54__r13c9",
+              "level_54__r13c9>level_54__r20c6": "level_54__r13c9 -> level_54__r20c6",
+              "level_54__r20c6>level_54__r13c9": "level_54__r20c6 -> level_54__r13c9",
               "level_54__r13c9>level_54__r8c11": "level_54__r13c9 -> level_54__r8c11",
               "level_54__r8c11>level_54__r13c9": "level_54__r8c11 -> level_54__r13c9",
               "level_54__r16c8>level_54__r18c15": "level_54__r16c8 -> level_54__r18c15",
@@ -74463,6 +75303,8 @@
               "level_54__r19c13>level_54__r16c8": "level_54__r19c13 -> level_54__r16c8",
               "level_54__r16c8>level_54__r1c8": "level_54__r16c8 -> level_54__r1c8",
               "level_54__r1c8>level_54__r16c8": "level_54__r1c8 -> level_54__r16c8",
+              "level_54__r16c8>level_54__r20c6": "level_54__r16c8 -> level_54__r20c6",
+              "level_54__r20c6>level_54__r16c8": "level_54__r20c6 -> level_54__r16c8",
               "level_54__r16c8>level_54__r8c11": "level_54__r16c8 -> level_54__r8c11",
               "level_54__r8c11>level_54__r16c8": "level_54__r8c11 -> level_54__r16c8",
               "level_54__r18c15>level_54__r18c19": "level_54__r18c15 -> level_54__r18c19",
@@ -74471,6 +75313,7 @@
               "level_54__r19c13>level_54__r18c15": "level_54__r19c13 -> level_54__r18c15",
               "level_54__r18c15>level_54__r1c8": "level_54__r18c15 -> level_54__r1c8",
               "level_54__r1c8>level_54__r18c15": "level_54__r1c8 -> level_54__r18c15",
+              "level_54__r18c15>level_54__r20c6": "level_54__r18c15 -> level_54__r20c6",
               "level_54__r18c15>level_54__r27c8": "level_54__r18c15 -> level_54__r27c8",
               "level_54__r27c8>level_54__r18c15": "level_54__r27c8 -> level_54__r18c15",
               "level_54__r18c15>level_54__r8c11": "level_54__r18c15 -> level_54__r8c11",
@@ -74480,17 +75323,28 @@
               "level_54__r18c19>level_54__r16c8": "level_54__r18c19 -> level_54__r16c8",
               "level_54__r18c19>level_54__r19c13": "level_54__r18c19 -> level_54__r19c13",
               "level_54__r18c19>level_54__r1c8": "level_54__r18c19 -> level_54__r1c8",
+              "level_54__r18c19>level_54__r20c6": "level_54__r18c19 -> level_54__r20c6",
+              "level_54__r20c6>level_54__r18c19": "level_54__r20c6 -> level_54__r18c19",
               "level_54__r18c19>level_54__r27c8": "level_54__r18c19 -> level_54__r27c8",
               "level_54__r27c8>level_54__r18c19": "level_54__r27c8 -> level_54__r18c19",
               "level_54__r18c19>level_54__r8c11": "level_54__r18c19 -> level_54__r8c11",
               "level_54__r19c13>level_54__r18c19": "level_54__r19c13 -> level_54__r18c19",
               "level_54__r19c13>level_54__r1c8": "level_54__r19c13 -> level_54__r1c8",
               "level_54__r1c8>level_54__r19c13": "level_54__r1c8 -> level_54__r19c13",
+              "level_54__r19c13>level_54__r20c6": "level_54__r19c13 -> level_54__r20c6",
+              "level_54__r20c6>level_54__r19c13": "level_54__r20c6 -> level_54__r19c13",
               "level_54__r19c13>level_54__r8c11": "level_54__r19c13 -> level_54__r8c11",
               "level_54__r8c11>level_54__r19c13": "level_54__r8c11 -> level_54__r19c13",
               "level_54__r1c8>level_54__r18c19": "level_54__r1c8 -> level_54__r18c19",
+              "level_54__r1c8>level_54__r20c6": "level_54__r1c8 -> level_54__r20c6",
+              "level_54__r20c6>level_54__r1c8": "level_54__r20c6 -> level_54__r1c8",
               "level_54__r1c8>level_54__r8c11": "level_54__r1c8 -> level_54__r8c11",
               "level_54__r8c11>level_54__r1c8": "level_54__r8c11 -> level_54__r1c8",
+              "level_54__r20c6>level_54__r18c15": "level_54__r20c6 -> level_54__r18c15",
+              "level_54__r20c6>level_54__r27c8": "level_54__r20c6 -> level_54__r27c8",
+              "level_54__r20c6>level_54__r8c11": "level_54__r20c6 -> level_54__r8c11",
+              "level_54__r8c11>level_54__r20c6": "level_54__r8c11 -> level_54__r20c6",
+              "level_54__r27c8>level_54__r20c6": "level_54__r27c8 -> level_54__r20c6",
               "level_54__r8c11>level_54__r18c19": "level_54__r8c11 -> level_54__r18c19"
             }
           },
@@ -74528,6 +75382,10 @@
         "shared_world": "level_54"
       },
       "level_54__r19c13": {
+        "substrate": "maze",
+        "shared_world": "level_54"
+      },
+      "level_54__r20c6": {
         "substrate": "maze",
         "shared_world": "level_54"
       },
@@ -98318,12 +99176,12 @@
           },
           "exits": [
             {
-              "exit_id": "level_93__r5c7 -> level_98",
+              "exit_id": "level_93__r5c7 -> level_98__r3c3",
               "x": 7,
               "y": 5,
               "side": null,
-              "exitName": "level_93__r5c7 -> level_98",
-              "targetRegion": "level_98",
+              "exitName": "level_93__r5c7 -> level_98__r3c3",
+              "targetRegion": "level_98__r3c3",
               "targetExitId": null,
               "isTeleporter": true,
               "atlas_exit_id": "out_teleporter_112_80",
@@ -99324,23 +100182,24 @@
           }
         }
       },
-      "level_98": {
+      "level_98__r2c4": {
         "substrate": "maze",
+        "shared_world": "level_98",
         "playable_payload": {
           "width": 15,
           "height": 13,
-          "tiles": [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,0,0,1,1,1,1,1,0,0,1,1,1,1,1,0,0,0,1,1,1,1,1,0,0,0,1,1,1,1,0,0,1,1,1,1,1,1,1,0,0,1,1,1,1,0,0,1,1,0,0,0,1,1,0,0,1,1,1,1,0,0,1,0,0,0,0,0,1,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1],
+          "tiles": [0,0,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,1,1,1,0,0,0,1,1,1,1,0,0,1,1,1,1,0,1,0,1,0,1,0,1,1,1,1,1,1,1,0,0,1,0,0,0,1,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,0,0,1,1,1,1,1,0,1,1,1,1,1,0,0,0,0,1,1,1,1,1,0,1,1,1,1,1,0,0],
           "entrance": {
             "x": 4,
             "y": 2
           },
           "exits": [
             {
-              "exit_id": "level_98 -> level_99__r7c5",
+              "exit_id": "level_98__r3c3 -> level_99__r7c5",
               "x": 7,
               "y": 7,
               "side": null,
-              "exitName": "level_98 -> level_99__r7c5",
+              "exitName": "level_98__r3c3 -> level_99__r7c5",
               "targetRegion": "level_99__r7c5",
               "targetExitId": null,
               "isTeleporter": true,
@@ -99351,11 +100210,11 @@
               }
             },
             {
-              "exit_id": "level_98 -> level_93__r5c7",
+              "exit_id": "level_98__r3c3 -> level_93__r5c7",
               "x": 7,
               "y": 12,
               "side": null,
-              "exitName": "level_98 -> level_93__r5c7",
+              "exitName": "level_98__r3c3 -> level_93__r5c7",
               "targetRegion": "level_93__r5c7",
               "targetExitId": null,
               "isTeleporter": true,
@@ -99368,7 +100227,122 @@
           ],
           "obstacles": [
             {
+              "x": 6,
+              "y": 1,
+              "id": "atlas_gate_0"
+            },
+            {
               "x": 7,
+              "y": 1,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 8,
+              "y": 1,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 6,
+              "y": 2,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 8,
+              "y": 2,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 5,
+              "y": 4,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 6,
+              "y": 4,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 4,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 8,
+              "y": 4,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 9,
+              "y": 4,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 4,
+              "y": 5,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 5,
+              "y": 5,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 6,
+              "y": 5,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 5,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 8,
+              "y": 5,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 9,
+              "y": 5,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 10,
+              "y": 5,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 4,
+              "y": 6,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 5,
+              "y": 6,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 9,
+              "y": 6,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 10,
+              "y": 6,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 4,
+              "y": 7,
+              "id": "atlas_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 7,
+              "id": "atlas_gate_1"
+            },
+            {
+              "x": 10,
               "y": 7,
               "id": "atlas_gate_0"
             }
@@ -99384,6 +100358,21 @@
           "obstacleLib": {
             "atlas_gate_0": {
               "id": "atlas_gate_0",
+              "name": "Progressive Swim",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "Progressive Swim"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              }
+            },
+            "atlas_gate_1": {
+              "id": "atlas_gate_1",
               "name": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand)",
               "clear_set_type": "rule",
               "clear_rule": {
@@ -99420,6 +100409,134 @@
               "display": {
                 "mode": "tree"
               }
+            },
+            "atlas_gate_2": {
+              "id": "atlas_gate_2",
+              "name": "Progressive Swim x2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "Progressive Swim",
+                  "count": 2
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              }
+            },
+            "atlas_gate_3": {
+              "id": "atlas_gate_3",
+              "name": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield)",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Or",
+                "children": [
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Progressive Sword"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Ghost Spear"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Wand"
+                    }
+                  },
+                  {
+                    "rule": "Has",
+                    "args": {
+                      "item_name": "Progressive Shield"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              }
+            }
+          },
+          "entry_gates": [
+            {
+              "x": 6,
+              "y": 2,
+              "dir": "N",
+              "gate": "atlas_gate_2"
+            },
+            {
+              "x": 8,
+              "y": 2,
+              "dir": "N",
+              "gate": "atlas_gate_2"
+            },
+            {
+              "x": 4,
+              "y": 3,
+              "dir": "S",
+              "gate": "atlas_gate_3"
+            },
+            {
+              "x": 6,
+              "y": 3,
+              "dir": "N",
+              "gate": "atlas_gate_2"
+            },
+            {
+              "x": 7,
+              "y": 3,
+              "dir": "N",
+              "gate": "atlas_gate_2"
+            },
+            {
+              "x": 8,
+              "y": 3,
+              "dir": "N",
+              "gate": "atlas_gate_2"
+            }
+          ],
+          "shared_world": {
+            "key": "level_98",
+            "regions": [
+              "level_98__r2c4",
+              "level_98__r3c3"
+            ],
+            "rows": [
+              "...............",
+              "...............",
+              "....A.....B....",
+              "...B......BB...",
+              "..BBB.....BBB..",
+              "..BB.......BB..",
+              "..BB..BBB..BB..",
+              "..BB.BBBBB.BB..",
+              "..BBBBBBBBBBB..",
+              "...BBBBBBBBB...",
+              "....BBBBBBB....",
+              ".......B.......",
+              ".......B......."
+            ],
+            "entrances": {
+              "level_98__r2c4": {
+                "x": 4,
+                "y": 2
+              },
+              "level_98__r3c3": {
+                "x": 7,
+                "y": 11
+              }
+            },
+            "links": {
+              "level_98__r2c4>level_98__r3c3": "level_98__r2c4 -> level_98__r3c3",
+              "level_98__r3c3>level_98__r2c4": "level_98__r3c3 -> level_98__r2c4"
             }
           },
           "atlas_region": "level_98",
@@ -99430,6 +100547,10 @@
             "y": 0
           }
         }
+      },
+      "level_98__r3c3": {
+        "substrate": "maze",
+        "shared_world": "level_98"
       },
       "level_99__r2c4": {
         "substrate": "maze",
@@ -99459,12 +100580,12 @@
               }
             },
             {
-              "exit_id": "level_99__r7c5 -> level_98",
+              "exit_id": "level_99__r7c5 -> level_98__r3c3",
               "x": 7,
               "y": 7,
               "side": null,
-              "exitName": "level_99__r7c5 -> level_98",
-              "targetRegion": "level_98",
+              "exitName": "level_99__r7c5 -> level_98__r3c3",
+              "targetRegion": "level_98__r3c3",
               "targetExitId": null,
               "isTeleporter": true,
               "atlas_exit_id": "out_stairsdown_112_112",
@@ -104116,7 +105237,12 @@
             "level_39__r25c9",
             "level_39__r2c11",
             "level_40__r26c13",
+            "level_40__r30c10",
+            "level_40__r31c8",
+            "level_40__r35c20",
+            "level_40__r48c46",
             "level_40__r48c54",
+            "level_40__r51c46",
             "level_43__r13c7"
           ],
           "sphere_locations": [
@@ -104241,6 +105367,7 @@
             "level_54__r18c19",
             "level_54__r19c13",
             "level_54__r1c8",
+            "level_54__r20c6",
             "level_54__r27c8",
             "level_54__r8c11",
             "level_55",
@@ -105314,7 +106441,8 @@
             "level_93__r5c7",
             "level_96",
             "level_97",
-            "level_98",
+            "level_98__r2c4",
+            "level_98__r3c3",
             "level_99__r2c4",
             "level_99__r2c7",
             "level_99__r6c12",

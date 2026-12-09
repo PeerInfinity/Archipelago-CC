@@ -32,6 +32,26 @@
         "run": 47169488572,
         "job": 144478601379,
         "ms": 425052
+      },
+      "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.train.test.js": {
+        "run": 48229276698,
+        "job": 148048696647,
+        "ms": 1342963
+      },
+      "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js": {
+        "run": 48229276698,
+        "job": 148048696929,
+        "ms": 1040469
+      },
+      "frontend/modules/mazeRoom/tileSpike/compactReach.train.test.js": {
+        "run": 48229276698,
+        "job": 148048696647,
+        "ms": 61026
+      },
+      "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.train.test.js": {
+        "run": 48229276698,
+        "job": 148048697069,
+        "ms": 95722
       }
     },
     "local": {
@@ -108,7 +128,7 @@
     "frontend/modules/seedlingDemo/hammerStagedHuntScanMemo.train.test.js": 486,
     "frontend/modules/seedlingDemo/hammerEscapeExact.train.test.js": 443,
     "frontend/modules/seedlingDemo/fidelityL40Bk2Solver.train.test.js": 425,
-    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js": 423,
+    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js": 1040,
     "frontend/modules/seedlingDemo/hammerSpinnerPress.train.test.js": 380,
     "frontend/modules/seedlingDemo/hammerBk2Combat.train.test.js": 372,
     "frontend/modules/seedlingDemo/hammerSouthDoor.train.test.js": 345,
@@ -120,7 +140,7 @@
     "frontend/modules/seedlingDemo/hammerTurretApproach.train.test.js": 264,
     "frontend/modules/seedlingDemo/hammerKill880StandHold.train.test.js": 258,
     "frontend/modules/seedlingDemo/hammerPocketBurn.train.test.js": 238,
-    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.train.test.js": 235,
+    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.train.test.js": 1343,
     "frontend/modules/seedlingDemo/hammerChooserPair.train.test.js": 234,
     "scripts/procgen/derive-seedling-wallflyer-nohit.train.test.js": 177,
     "frontend/modules/seedlingDemo/hammerPitWest.train.test.js": 158,
@@ -143,6 +163,8 @@
     "frontend/modules/seedlingDemo/hammerTentacleHitlessGrid.train.test.js": 19.7,
     "frontend/modules/seedlingDemo/hammerEntry37Wall.train.test.js": 66,
     "frontend/modules/seedlingDemo/hammerAxeHubHug.train.test.js": 10,
-    "frontend/modules/seedlingDemo/hammerOpportunisticStrike.train.test.js": 158
+    "frontend/modules/seedlingDemo/hammerOpportunisticStrike.train.test.js": 158,
+    "frontend/modules/mazeRoom/tileSpike/compactReach.train.test.js": 61,
+    "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.train.test.js": 96
   }
 }
