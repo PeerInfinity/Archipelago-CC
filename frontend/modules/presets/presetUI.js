@@ -11,7 +11,7 @@ import { putLevelSets } from '../procgenCore/levelSetReference.js';
 import { createLibraryFront } from '../procgenCore/levelSetLibrary.js';
 import { INITIALISE_DRIVER } from '../apworldEditor/initialiseDriver.js';
 import { FOLDED_JSON_CLASS, foldedJsonViewHtml, wireFoldedJsonView } from './foldedJsonView.js';
-import { afterPanelOpen } from '../../app/core/panelManager.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 const DEV_INDEX_PATH = './presets/preset_files.json';
 const LIVE_INDEX_PATH = './presets/preset_files.live.json';

@@ -3,6 +3,7 @@ import { recordPanelUi } from './panelUiRegistry.js';
 import eventBus from './eventBus.js';
 import { GoldenLayout } from '../../libs/golden-layout/js/esm/golden-layout.js';
 import { centralRegistry } from './centralRegistry.js'; // Corrected import
+import { afterPanelOpen, setPanelOpener } from './panelOpener.js';
 
 // Helper function for logging with fallback
 /** Published when a panel's tab is closed (not when a layout swap destroys it). */
@@ -1704,20 +1705,9 @@ class PanelManager {
 export { PanelManager };
 
 const panelManager = new PanelManager();
+setPanelOpener(panelManager);
 export default panelManager;
 
-/**
- * Run `fn` once `panelId` is open — at once (synchronously, as before S1) when
- * it already is, else after `ensurePanel` settles. A refusal still runs `fn`:
- * the navigate went out before S1 whether or not anyone heard it.
- * For the activate-then-navigate callers (design check §2.3).
- *
- * @returns {Promise<void>}
- */
-export function afterPanelOpen(panelId, fn, manager = panelManager) {
-  if (manager.hasPanel(panelId)) {
-    fn();
-    return Promise.resolve();
-  }
-  return manager.ensurePanel(panelId, { focus: false }).then(() => fn(), () => fn());
-}
+// Re-exported for callers that already import panelManager.js; code the procgen
+// CLIs also import must take it from panelOpener.js (see that file).
+export { afterPanelOpen };

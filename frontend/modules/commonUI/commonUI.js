@@ -7,7 +7,7 @@ import { isRegionReachable } from '../regionView/regionViewModel.js';
 import { helperDefinitionFor } from './helperDefinition.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
-import { afterPanelOpen } from '../../app/core/panelManager.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 // eventBus will be injected during module initialization
 let eventBus = null;
 

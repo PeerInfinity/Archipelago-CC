@@ -19,7 +19,7 @@ import {
   resetUnknownEvaluationCounter,
   logAndGetUnknownEvaluationCounter,
 } from '../commonUI/index.js';
-import { afterPanelOpen } from '../../app/core/panelManager.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {

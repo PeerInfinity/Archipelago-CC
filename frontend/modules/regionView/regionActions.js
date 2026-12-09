@@ -27,7 +27,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { executeRegionMovePath, buildStepsFromRegionList } from '../shared/pathExecutor.js';
 import { planRoute, isRestartStep } from '../procgenCore/restartRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
-import { afterPanelOpen } from '../../app/core/panelManager.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 /* ── where the player is ─────────────────────────────────────────────── */
 

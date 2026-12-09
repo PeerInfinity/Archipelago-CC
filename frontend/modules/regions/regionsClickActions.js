@@ -13,7 +13,7 @@
  */
 import { BUILT_IN_IDS, REGIONS_OPEN_ID, PANEL_ACTION_IDS } from '../regionView/clickActions.js';
 import { showRegionInRegionsPanel } from '../regionView/regionActions.js';
-import { afterPanelOpen } from '../../app/core/panelManager.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 /** Tick / untick the Regions panel's "Show All Regions" box and fire its change, only on a change. */
 export function setShowAllRegionsBox(enabled, doc = (typeof document !== 'undefined' ? document : null)) {

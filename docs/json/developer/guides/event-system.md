@@ -75,7 +75,7 @@ closed and an enabled panel the layout never had.
   `frontend/app/core/panelOpenOnDemand.test.js`, so a new one has to choose.
 - **`ui:panelReady { panelId }`** is published when a panel's UI has mounted. `ensurePanel` resolves after it.
   To send a follow-up event (a navigate, a scroll) to a panel that may have just been created, use
-  `afterPanelOpen(panelId, fn)` from `app/core/panelManager.js`: `fn` runs at once when the panel is open, and
+  `afterPanelOpen(panelId, fn)` from `app/core/panelOpener.js`: `fn` runs at once when the panel is open, and
   after the panel mounts otherwise.
 - Under Loops' *Keep this panel focused* lock (`isFocusLocked`), or with `ensurePanel(id, { focus: false })`,
   a panel is opened without taking focus.

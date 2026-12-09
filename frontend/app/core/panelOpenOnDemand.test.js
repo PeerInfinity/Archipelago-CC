@@ -315,6 +315,21 @@ describe('wiring in the app (source rows on the real files)', () => {
         expect(init).toContain('moduleState.disabledBy = reason;');
     });
 
+    it('⛔ the callers the procgen CLIs also import reach the panel manager through panelOpener.js, which imports nothing', () => {
+        // CI 48192941074: importing panelManager.js constructs its singleton (stdout log, Golden Layout),
+        // which turned the procgen-help gate and cliContract's empty-stdout rows red.
+        expect(source('app/core/panelOpener.js')).not.toMatch(/^\s*import\b/m);
+        for (const rel of [
+            'modules/regions/regionBlockBuilder.js', 'modules/regions/regionsClickActions.js', 'modules/regions/index.js',
+            'modules/regionView/regionActions.js', 'modules/commonUI/commonUI.js', 'modules/locations/locationUI.js',
+            'modules/presets/presetUI.js', 'modules/quickLaunch/quickLaunchUI.js',
+        ]) {
+            const text = source(rel);
+            expect(text, rel).not.toMatch(/from '[^']*app\/core\/panelManager\.js'/);
+            expect(text, rel).toMatch(/from '\.\.\/\.\.\/app\/core\/panelOpener\.js'/);
+        }
+    });
+
     it('the module manager\'s refusal is the shared rule', () => {
         expect(source('app/initialization/index.js')).toMatch(/api\.panelOpenRefusal = \(moduleId\) => panelOpenRefusalFor\(/);
     });

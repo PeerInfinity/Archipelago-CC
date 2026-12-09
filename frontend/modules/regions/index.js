@@ -7,7 +7,7 @@ import { isRegionReachable } from '../regionView/regionViewModel.js';
 import eventBus from '../../app/core/eventBus.js';
 import { registerClickAction, unregisterClickAction } from '../regionView/clickActions.js';
 import { REGIONS_OPEN_ACTION, REGIONS_SCROLL_TO_ACTION } from './regionsClickActions.js';
-import { afterPanelOpen } from '../../app/core/panelManager.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {

@@ -12,7 +12,7 @@
 import eventBus from '../../app/core/eventBus.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
-import panelManager from '../../app/core/panelManager.js';
+import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { DOCS_LINK_TARGETS, docsHref } from '../../app/config/docsBase.js';
 import { debounce } from '../commonUI/index.js';
 import { DOCS_INDEX, HELP_SECTIONS } from './generated/docsIndex.js';
@@ -155,6 +155,8 @@ export function headerText(catalog) {
  * (`ui:activatePanel` alone would refuse it).
  */
 export function activate(moduleId, componentType) {
+    const panelManager = getPanelOpener();
+    if (!panelManager) return Promise.resolve(undefined);
     return panelManager.ensurePanel(componentType ?? moduleId, { moduleId, allowDisabled: true })
         .catch((err) => {
             console.warn(`[quickLaunch] ${componentType ?? moduleId} not opened:`, err?.code ?? err?.message ?? err);

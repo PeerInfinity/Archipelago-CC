@@ -9,7 +9,7 @@ import { stateManagerProxySingleton } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { regionGraphLocationAddsToPath } from '../regionGraph/clickActionsSettings.js';
 import { getModuleEventBus } from './index.js';
-import { afterPanelOpen } from '../../app/core/panelManager.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
