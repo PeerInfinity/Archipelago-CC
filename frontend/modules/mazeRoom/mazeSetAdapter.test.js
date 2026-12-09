@@ -846,7 +846,7 @@ describe('⛓⛓⛓ a maze ROOM session closes into the library as ONE `replace-
         const mutantRoom = roomSessionAt(mutantSet, 0);
         expect(() => closeRoomSession(mutantSet, mutantRoom, 0, {
             capture: { ...MAZE_CAPTURE_DEPS, serialize: (w) => serializeMazeLevel(w) },
-        })).toThrow(/replace-room REFUSED — room 0 \(".*"\): its exit \S+ was an edge exit \(side N\) and the edit returns it with no side; no tool makes an interior exit until F3\. An edit never changes an exit's kind; nothing was changed\./);
+        })).toThrow(/replace-room REFUSED — room 0 \(".*"\): its exit \S+ was an edge exit \(side N\) and the edit returns it with no side\. An edit never changes an exit's kind; nothing was changed\./);
         expect(mutantSet.ops()).toHaveLength(0);
         expect(mutantSet.record().library.entries[0].payload.exits[0].side).toBe('N');
         expect(mutantSet.record().library.entries[0].exit_sides).toEqual(entryAt(sessionOf(), 0).exit_sides);

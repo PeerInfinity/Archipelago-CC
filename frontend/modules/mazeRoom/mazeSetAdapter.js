@@ -133,8 +133,8 @@ function exitKindChange(before, after) {
             return isInteriorExit(old)
                 ? `its exit ${ex.exit_id} was an interior exit (no side) and the edit returns it on side `
                     + `${JSON.stringify(ex.side)}`
-                : `its exit ${ex.exit_id} was an edge exit (side ${old.side}) and the edit returns it with no side; `
-                    + 'no tool makes an interior exit until F3';
+                // ⛓ F3 (⚖ Robert Q5 4fd6bb0a "Drop that clause"): the "no tool makes an interior exit until F3" clause is gone
+                : `its exit ${ex.exit_id} was an edge exit (side ${old.side}) and the edit returns it with no side`;
         }
     }
     return null;
