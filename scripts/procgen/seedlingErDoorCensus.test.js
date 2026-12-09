@@ -143,7 +143,9 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
             'level_12__r13c6 -> level_5__r1c1 LANDING/terrain',
             'level_16__r3c7 -> level_17 DEPARTURE',
             'level_17 -> level_16__r3c7 LANDING',
-            'level_98 -> level_99__r7c5 DEPARTURE',   // ⛓ rules-k-pursuit-resume: L99's stairs member re-keyed r2c7 -> r7c5
+            // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): L98 splits (r3c3 holds every door; r2c4 a door-less pocket),
+            //   so its stairs leave from level_98__r3c3; the same rule, Or(Shield×2, Ghost Spear, Sword, Wand).
+            'level_98__r3c3 -> level_99__r7c5 DEPARTURE',   // ⛓ rules-k-pursuit-resume: L99's stairs member re-keyed r2c7 -> r7c5
         ]);
         expect(c.gates.stairsRows.every((r) => r.owners.every((o) => o.owner !== 'UNATTRIBUTED'))).toBe(true);
     });
