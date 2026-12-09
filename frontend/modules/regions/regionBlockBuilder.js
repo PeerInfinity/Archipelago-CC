@@ -9,6 +9,7 @@ import { stateManagerProxySingleton } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { regionGraphLocationAddsToPath } from '../regionGraph/clickActionsSettings.js';
 import { getModuleEventBus } from './index.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -654,9 +655,10 @@ export class RegionBlockBuilder {
             if (showAllEnabled) {
               // In "Show All" mode, navigate to the source region
               this.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });
-              this.eventBus.publish('ui:navigateToRegion', {
+              // ⛓ S1: navigate once the panel exists (it may have been created).
+              afterPanelOpen('regionsPanel', () => this.eventBus.publish('ui:navigateToRegion', {
                 regionName: entrance.sourceRegion
-              });
+              }));
               log('info', `[Entrance Block] Navigating to region: ${entrance.sourceRegion} (Show All mode)`);
             } else {
               // Normal mode - execute region move to source region
@@ -889,10 +891,10 @@ export class RegionBlockBuilder {
                 // First activate the regions panel if not already active
                 this.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });
 
-                // Then navigate to the target region
-                this.eventBus.publish('ui:navigateToRegion', {
+                // Then navigate to the target region (⛓ S1: once it exists)
+                afterPanelOpen('regionsPanel', () => this.eventBus.publish('ui:navigateToRegion', {
                   regionName: connectedRegionName
-                });
+                }));
 
                 log('info', `[Exit Block] Navigating to region: ${connectedRegionName} (Show All mode)`);
               } else {
@@ -1425,10 +1427,11 @@ export class RegionBlockBuilder {
       this.eventBus.publish('ui:activatePanel', { panelId: 'dungeonsPanel' });
       log('info', `Published ui:activatePanel for dungeonsPanel.`);
 
-      this.eventBus.publish('ui:navigateToDungeon', {
+      // ⛓ S1: navigate once the panel exists (it may have been created).
+      afterPanelOpen('dungeonsPanel', () => this.eventBus.publish('ui:navigateToDungeon', {
         dungeonName: dungeonName,
         sourcePanel: 'regions',
-      });
+      }));
       log(
         'info',
         `Published ui:navigateToDungeon for ${dungeonName}.`

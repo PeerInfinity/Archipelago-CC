@@ -290,7 +290,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe('jta:loadRegion', () => {
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
         if (isFocusLocked?.()) return;
-        eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel' });
+        eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel', ensure: false });
     });
 
     // Stash each per-visit fine recording the bridge slices, for the loops

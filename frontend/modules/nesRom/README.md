@@ -1,6 +1,10 @@
 # nesRom: a maze world as NES ROM data
 
-The converter's data half for the `nes-maze-rom` arc: it turns a committed maze preset into the bytes a generic NES maze engine reads, plus the AP mailbox header and manifest the host needs. Everything here is pure, synchronous JavaScript with no DOM and no substrate named in its logic, so it runs in node, vitest and a page alike. No ROM is written yet: the C engine and its `engine.layout.json` arrive in a later slice, and until then the engine's facts come from placeholders (`ENGINE_FEATURES_V1`, `PLACEHOLDER_LAYOUT`).
+The converter's data half for the `nes-maze-rom` arc: it turns a committed maze preset into the bytes a generic NES maze engine reads, plus the AP mailbox header and manifest the host needs. Everything here is pure, synchronous JavaScript with no DOM and no substrate named in its logic, so it runs in node, vitest and a page alike. `romImage.js` writes a packed world into the released engine image (`engine/`, below) and gives a playable `.nes`; the world is passed as a rules.json object, never a path, so a world built in the app converts the same way as a committed preset.
+
+## The engine release (`engine/`)
+
+`engine/` is a git submodule: `PeerInfinity/ap-nes-maze-engine` (MIT), `branch = release`. That branch holds built files only, written by the engine repo's CI after its build and differential pass on `main`: `engine.nes` (MMC3, with an empty data slot and an empty AP header slot), `engine.layout.json` (the slots' file offsets, the mailbox and debug-mirror offsets, `image.sha256`) and `release.json` (the source commit, the llvm-mos pin, each file's size and sha256). A gitlink bump is a new engine version. `romImage.js` refuses a layout it does not know (`KNOWN_ENGINE_LAYOUTS`: engine name, spec, data format version, engine version, mapper) and an engine image whose sha256 is not the layout's, so the converter learns each new engine version in the same change as the pointer bump. The engine C source and its own differential are in that repository's `main` branch.
 
 The JS maze engine (`mazeRoom/mazeRoomEngine.js`) stays the reference. Every table here is read through the maze's own functions (`deserializeMazeWorld`, `resolveMazeArrival`), and the tests hold the results equal to the maze's own answers (`isObstacleCleared`, `step`).
 
@@ -17,9 +21,14 @@ The JS maze engine (`mazeRoom/mazeRoomEngine.js`) stays the reference. Every tab
 | `packWorld.js` | `packWorld` (rules.json → data blob + manifest + measured sizes), `unpackWorld` (blob → flat tables), `describeUnpacked` (names back, for the round-trip test). The layout is documented at the top of the file. |
 | `packedStepper.js` | The engine's step over the unpacked tables: the executable spec the C engine is transcribed from. |
 | `apHeader.js` | The 64-byte AP header (spec §2) with its CRC-16/CCITT-FALSE, the mailbox array layout (spec §5), and the host's header scan. |
-| `hash.js` | CRC-32, CRC-16/CCITT-FALSE, SHA-1 and canonical JSON. |
+| `hash.js` | CRC-32, CRC-16/CCITT-FALSE, SHA-1, SHA-256 and canonical JSON. |
+| `romImage.js` | `buildRomImage({ engine, layout, rules })`: checks the layout (`checkEngineLayout`) and the engine image (`checkEngineImage`), packs the world, writes the data blob and the 64-byte AP header at `engine.layout.json`'s file offsets, and requires exactly one valid header at the slot, carrying the manifest's rom_id. The look is the engine's built-in placeholder CHR. |
+
+The emulator is reached only through `../nesEmulator/nesEmulator.js` (jsnes 3.1.0, Apache-2.0, a pinned npm dependency): `createNesEmulator(bytes)` → `readMem(space, offset)` / `writeMem` (space 0 = console RAM, 1 = cartridge PRG-RAM, the spec's `mailbox_space` numbering), `setButtons([...])`, `frame()`, `saveState()` / `loadState()`. Nothing else imports jsnes.
 
 The driver `scripts/nesrom/pack-maze-world.mjs <preset dir> [--json]` packs a preset and prints its ids per table, data bytes per table and mailbox bytes. It writes nothing.
+
+`scripts/nesrom/make-nes-maze-rom.mjs <preset dir> [--out f.nes] [--check f.nes] [--json]` builds the ROM from the engine release (`--check` exits 1 on any byte difference). `scripts/nesrom/diff-nes-maze.mjs <preset dir> [--moves N] [--gate-mode rom|host|both] [--variant compound] [--mutant wallBit|andToOr]` is the ROM differential (`scripts/nesrom/nesMazeDiff.mjs`): the ROM in jsnes against `packedStepper.js` and `mazeRoom` `step` (with `inventoryOverride`) after every input, walls and gates; `--variant compound` is AP_1 with a rule-tree door that uses every bytecode op (the only leg that catches an AND/OR mix-up).
 
 ## rom_id
 
@@ -52,5 +61,8 @@ Each file has a vitest beside it. The four acceptance pins:
 - `packWorld.test.js`: `unpackWorld(packWorld(w))` equals `deserializeMazeWorld` on every v1 field of every room.
 - `packedStepper.test.js`: the packed stepper equals `mazeRoomEngine.step` over every reachable (state, input, inventory) of every room, and reports the same location and exit.
 - `features.test.js`: `seedling_atlas_maze/AP_1` is refused by room and feature.
+
+- `romImage.test.js`: for `procgen_maze` AP_1, AP_3 and `procgen_topdown` AP_1, exactly one valid header at the slot with packWorld's rom_id, a byte-identical rebuild, an in-memory world giving the same bytes, nothing changed outside the two slots; the engine files equal `release.json`; unknown layouts are refused by name.
+- `romDifferential.test.js` (bounded) and `romDifferential.slow.test.js` (S2's counts: 1,000 moves per inventory of each full lattice): 0 divergences vs `packedStepper` and `step`, plus two negative controls (one wall bit; AND → OR on the compound leg).
 
 The test worlds are `procgen_maze` AP_1–3 and `procgen_topdown` AP_1.
