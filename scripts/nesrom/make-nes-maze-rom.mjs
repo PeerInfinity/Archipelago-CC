@@ -155,7 +155,11 @@ if (checkFile) {
             const a = want.toString('utf8').split('\n'), b = files[k].toString('utf8').split('\n');
             let i = 0;
             while (i < a.length && a[i] === b[i]) i += 1;
-            out.push(`${rel_}: differs from line ${i + 1} (committed ${JSON.stringify((a[i] ?? '').slice(0, 120))}, rebuilt ${JSON.stringify((b[i] ?? '').slice(0, 120))})`);
+            const la = a[i] ?? '', lb = b[i] ?? '';
+            let c = 0;
+            while (c < la.length && la[c] === lb[c]) c += 1;
+            const at = (l) => JSON.stringify(l.slice(Math.max(0, c - 40), c + 80));
+            out.push(`${rel_}: differs from line ${i + 1} column ${c + 1} (committed ${at(la)}, rebuilt ${at(lb)})`);
         }
     }
     summary.check = out.length ? `STALE: ${out.join('; ')}` : 'identical (image, manifest, build info)';
