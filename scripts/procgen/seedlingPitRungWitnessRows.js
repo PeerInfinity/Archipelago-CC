@@ -3,7 +3,7 @@
  * `CC/docs/cloud-reports/seedling-hammer-pit-rung.md`) — the rows' shared solve: a divergence leg solved the way
  * `seedling-divergence-bare.mjs`'s `oneLeg` solves it (the empty dump: atlas records; the leg's staged events; the
  * worker's `ANYTIME_PASSES` through the in-place produce service), in process so the rung's note can be read.
- * Used by `seedlingPitRungWitness.test.js` (default tier) and `seedlingPitRungWitness.slow.test.js`.
+ * Used by `seedlingPitRungWitness.test.js` (default tier) and `frontend/modules/seedlingDemo/pitRungWitness.slow.test.js`.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

@@ -1,13 +1,13 @@
 /**
  * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-rung`, report
  * `CC/docs/cloud-reports/seedling-hammer-pit-rung.md`) — the bare pass's witness leg (`PIT_RUNG_WITNESS`), solved as
- * the bare pass solves it (`seedlingPitRungWitnessRows.js`), with the source guard narrowed to the one sibling whose
+ * the bare pass solves it (`scripts/procgen/seedlingPitRungWitnessRows.js`), with the source guard narrowed to the one sibling whose
  * route dies on botDriverV2's dwell check (`BotDriverV2Error`): the goal's own plan must stand, byte for byte OFF's.
  * SLOW tier: measured ~2.5 min for this row alone (the default tier's injected twin is `pitLandingPickCatch.test.js`).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { loadWitnessLeg, solveWitnessLeg } from './seedlingPitRungWitnessRows.js';
+import { loadWitnessLeg, solveWitnessLeg } from '../../../scripts/procgen/seedlingPitRungWitnessRows.js';
 
 let W;
 let off;
