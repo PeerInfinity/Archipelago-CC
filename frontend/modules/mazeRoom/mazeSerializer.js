@@ -584,8 +584,6 @@ export function serializeMazeWorld(world, extractedRules, baseObstacleLib = DEFA
             targetExitId: e.targetExitId ?? null,
             isBackExit: e.isBackExit ?? false,
             isTeleporter: e.isTeleporter ?? false,
-            // ⛓ tile-arrival-fix: the game's landing in the target, when the exit carries one (atlas worlds only).
-            ...(e.arrivalTile ? { arrivalTile: { x: e.arrivalTile.x, y: e.arrivalTile.y } } : {}),
         });
     }
 

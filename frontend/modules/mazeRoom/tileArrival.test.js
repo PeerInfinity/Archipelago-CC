@@ -179,8 +179,9 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
     });
 });
 
-describe('tile-arrival-fix — the certifier\'s `landings` option is test-only', () => {
-    it('no production file passes `landings` to certifyPlaythroughMaze', () => {
+describe('tile-arrival-fix — the `landings` and `fromOnly` options are test-only', () => {
+    /** Every non-test `.js` / `.mjs` under frontend/modules and scripts (fixtures count as production here: they are not run alone). */
+    const productionFiles = () => {
         const files = [];
         const walkDir = (d) => {
             for (const n of readdirSync(d)) {
@@ -188,16 +189,27 @@ describe('tile-arrival-fix — the certifier\'s `landings` option is test-only',
                 const p = join(d, n);
                 const st = statSync(p);
                 if (st.isDirectory()) walkDir(p);
-                else if (/\.(m?js)$/.test(n) && !/\.(test|slow\.test|train\.test|calib\.test)\.js$/.test(n)) files.push(p);
+                else if (/\.(m?js)$/.test(n) && !/\.(test|slow\.test|train\.test|calib\.test)\.m?js$/.test(n)) files.push(p);
             }
         };
         for (const d of ['frontend/modules', 'scripts']) walkDir(join(REPO, d));
-        const callers = files.filter((f) => readFileSync(f, 'latin1').includes('certifyPlaythroughMaze('));
+        return files;
+    };
+
+    it('no production file passes `landings` to certifyPlaythroughMaze', () => {
+        const callers = productionFiles().filter((f) => readFileSync(f, 'latin1').includes('certifyPlaythroughMaze('));
         expect(callers.length).toBeGreaterThan(1); // not vacuous: the probe and the certifier itself
         const passing = callers.filter((f) => {
             const src = readFileSync(f, 'latin1').replace(/export function certifyPlaythroughMaze\(/g, '');
             return [...src.matchAll(/certifyPlaythroughMaze\(([^;]*?)\)\s*[;,)]/gs)].some((m) => /\blandings\s*[:,}]/.test(m[1]));
         }).map((f) => relative(REPO, f));
         expect(passing).toEqual([]);
+    });
+
+    it('no production file passes `fromOnly` to deriveLevelWorldLogic (only its definition names it)', () => {
+        const files = productionFiles();
+        expect(files.some((f) => readFileSync(f, 'latin1').includes('deriveLevelWorldLogic('))).toBe(true); // not vacuous
+        const naming = files.filter((f) => /\bfromOnly\b/.test(readFileSync(f, 'latin1'))).map((f) => relative(REPO, f));
+        expect(naming).toEqual(['frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js']);
     });
 });
