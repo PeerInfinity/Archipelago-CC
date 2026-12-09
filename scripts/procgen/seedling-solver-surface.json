@@ -7,6 +7,7 @@
     "axePartialStall.js",
     "axePricedCrossing.js",
     "axeTurnSide.js",
+    "beamWallLane.js",
     "bossTotemPolicy.js",
     "botDriverV1.js",
     "botDriverV2.js",
@@ -1561,15 +1562,16 @@
       "class": "physics",
       "form": "live-state",
       "files": {
+        "beamWallLane.js": 1,
         "botDriverV2.js": 3,
         "bulbPlacement.js": 1,
         "bulbShove.js": 3,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
-        "solverBot.js": 161,
+        "solverBot.js": 164,
         "wandChaserWindow.js": 2
       },
-      "sites": 190,
+      "sites": 194,
       "seen": "both",
       "via": [
         "direct",
@@ -1721,9 +1723,9 @@
         "dangerMap.js": 3,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 395
+        "solverBot.js": 396
       },
-      "sites": 471,
+      "sites": 472,
       "seen": "both",
       "via": [
         "direct",

@@ -248,6 +248,8 @@ import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidate
 import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
 // ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, OFF): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
 import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesPartial, phaseSeriesPartialOf } from './phaseSeriesPartial.js';
+// ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF): the PHASE arm's walk along ONE band rides the floor's far wall while it fires.
+import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
@@ -34158,6 +34160,7 @@ function solveSegmentUnder({
             const phased = hit.sources.map((s) => s.id).join(', ');
             let viaWhy = null;
             let laneWhy = null;
+            let wallWhy = null; // ⛓ BEAM_WALL_LANE (OFF: never set)
             if (dodgesSpent >= PHASE_DODGE_RUNG.maxPerSegment) {
                 dodgeWhy = `this segment has already stalled ${dodgesSpent} time(s) for a `
                     + `clocked danger (PHASE_DODGE_RUNG.maxPerSegment ${PHASE_DODGE_RUNG.maxPerSegment}) — `
@@ -34213,6 +34216,60 @@ function solveSegmentUnder({
                         }
                     }
                 }
+                /**
+                 * ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF: skipped) — THE WALL LANE before the stall grid:
+                 * when every reason is a beam tower's beam and no lane walk was kept above, the corridor is previewed
+                 * with its aim on the floor's edge the firing band never reaches (`beamWallLaneSteer`), after a stall
+                 * where the walk stands of 0, then 1..period-1 by the rung's step (one deadline ask each), and the
+                 * first walk that is CLEAN is kept (see the loop). Driven as a lane (its crossing is the walk's
+                 * arrival); none kept falls through to the stall grid, its reason named.
+                 */
+                if (BEAM_WALL_LANE.enabled && !dodge && !tripped && !axisAligned
+                    && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
+                    wallDodge: {
+                        const towers = roomPhase.filter((x) => x.tag === 'beamtower');
+                        const planOpts = solverPlanOpts(run, new Set(), {});
+                        const steer = beamWallLaneSteer(run, towers, clock, tolerance, corridor,
+                            (x, y) => plannerObstacleAt(run.world, x, y, null, planOpts) === null);
+                        if (steer === null) { wallWhy = 'a tower\'s live `y` is unknown'; break wallDodge; }
+                        // a stall where the walk stands (0, then the PHASE rung's own grid), each walk kept only CLEAN:
+                        // no danger on the probe and no beam at its update-exact price (BEAMLANE's crossing rule; no
+                        // progress partial — an axe or a body ahead stays the stall grid's question)
+                        for (let ticks = 0; ticks < PHASE_DODGE_RUNG.period; ticks += ticks === 0 ? 1 : PHASE_DODGE_RUNG.step) {
+                            if (deadlineReached('phase-dodge')) { tripped = true; break wallDodge; }
+                            previews += 1;
+                            BEAM_WALL_LANE_COUNTS.asked += 1;
+                            const walk = previewWalk(run, corridor, tolerance, { strike: strikePolicyFor(run, { dashMode }),
+                                steer, ...(ticks > 0 ? { stall: { at: 0, ticks } } : {}) });
+                            const crossedEarly = walk.truncated?.kind === 'crossed'
+                                && (walk.samples.at(-1)?.wp ?? -1) < corridor.length - 1;
+                            if (walk.truncated && (walk.truncated.kind !== 'crossed' || crossedEarly)) {
+                                wallWhy = `the wall-lane walk stopped (${walk.truncated.kind}`
+                                    + `${crossedEarly ? ' before the corridor\'s last leg' : ''}: ${walk.truncated.why})`;
+                                noteBeamWallLane({ tick: run.ticksCompleted, stall: ticks, kept: false, why: walk.truncated.kind });
+                                continue;
+                            }
+                            const met = probeSamples(walk.samples, dangerExcept);
+                            if (met || walk.samples.some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
+                                wallWhy = met ? `the wall-lane walk meets ${reasonsOf(met)} at `
+                                    + `(${met.x.toFixed(1)},${met.y.toFixed(1)}) on tick ${met.tick}`
+                                    : 'the wall-lane walk is beamed at its update-exact price';
+                                noteBeamWallLane({ tick: run.ticksCompleted, stall: ticks, kept: false,
+                                    met: met ? met.sources.map((x) => x.id) : ['beam'],
+                                    ...(met ? { at: { x: met.x, y: met.y, tick: met.tick } } : {}) });
+                                continue;
+                            }
+                            BEAM_WALL_LANE_COUNTS.kept += 1;
+                            noteBeamWallLane({ tick: run.ticksCompleted, stall: ticks, kept: true, walked: walk.samples.length });
+                            dodge = { at: 0, ticks: walk.samples.length, walk, door: null, wps: corridor, wall: true,
+                                lane: { ticks: walk.samples.length, walked: walk.samples.length, wall: true, stall: ticks,
+                                    towers: towers.map((x) => `${x.tag}@${x.x},${x.y}`) } };
+                            break wallDodge;
+                        }
+                        wallWhy = `no stall of 0..${PHASE_DODGE_RUNG.period - 1} (step ${PHASE_DODGE_RUNG.step}) clears it; `
+                            + `the last: ${wallWhy}`;
+                    }
+                }
                 if (!dodge && !tripped) dodge = phaseStall(corridor, hit, PHASE_DODGE_RUNG.offsets);
                 if (!dodge && !tripped) {
                     const stalls = new Map();
@@ -34253,6 +34310,7 @@ function solveSegmentUnder({
                             + `(${previews} preview(s))${viaWhy ? `; and bent through via cells: ${viaWhy}` : ''}`;
                     // ⛓ BEAMLANE D1: the lane's own reason, named (absent OFF).
                     if (laneWhy) dodgeWhy += `; and the band-to-band lane: ${laneWhy}`;
+                    if (wallWhy) dodgeWhy += `; and the wall lane: ${wallWhy}`; // ⛓ BEAM_WALL_LANE (OFF: never set)
                 }
             }
             if (dodge) {
@@ -34263,6 +34321,7 @@ function solveSegmentUnder({
                     ...(dodge.partial ? { partial: dodge.partial } : {}) });
                 if (dodge.at === null) return { wps: dodge.wps, escalations };
                 const upto = dodge.upto ?? dodge.at + dodge.ticks; // ⛓ PHASE_SERIES_PARTIAL: through the gap (OFF: never set)
+                if (dodge.wall) BEAM_WALL_LANE_COUNTS.driven += 1; // ⛓ BEAM_WALL_LANE (OFF: never set)
                 /**
                  * ⛓ fidelity L105 D1b (`previewBeamTowerDrift`, OFF: not asked) — THE PREVIEW IS DRIVEN ONLY WHILE THE
                  * RUN IS ON IT. The arm plays the preview's keys open-loop, so a run the game moved off the previewed
