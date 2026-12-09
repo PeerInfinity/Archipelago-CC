@@ -40,6 +40,7 @@ import {
   WORLDGEN_RULES_KEY,
   WORLDGEN_RULES_OMITTED_KEY,
 } from './localRulesOverlay.js';
+import { worldIdentity, worldIdentityDifference } from './roomRulesIdentity.js';
 import { applyReceivedItems, goalMet } from './goalCheck.js';
 import { readRoomSpoilerData } from './spoilerData.js';
 import { applyServerItemGroups, itemNameGroupsKey, readServerItemGroups } from './serverItemGroups.js';
@@ -299,6 +300,9 @@ export class MessageHandler {
     // runtime packets held, no waiting state, until the scouts say whether the room is the same.
     this._seedlessRoom = null;
     this._seedlessVerify = null;
+    // The exact-seed rules this RoomInfo connected with (a committed preset, or rules already loaded), until
+    // Connected says whether the room sends another world (_roomRulesReplaceExactSeed; sdc-room-rules-first).
+    this._exactSeedRules = null;
     this._awaitingGameChoice = false;
     // Whether the game in the last Connect came from the loaded rules, rather
     // than from the player, the room or a preset of this room (see
@@ -474,6 +478,7 @@ export class MessageHandler {
         // already see the build as started.
         if (build && !build.connected) this._beginServerBuild(command);
         else if (verify && !verify.connected) this._beginSeedlessVerify(command);
+        else if (this._roomRulesReplaceExactSeed(command)) break;
         else this._handleConnected(command);
         break;
 
@@ -639,6 +644,7 @@ export class MessageHandler {
     this._cancelServerBuild({ carry: true });
     this._cancelRulesWait();
     this._cancelSeedlessVerify();
+    this._exactSeedRules = null;
     const roomInfoSeq = ++this._roomInfoSeq;
     const roomGames = roomGamesOf(data);
     if (roomGames.length > 0) {
@@ -727,6 +733,10 @@ export class MessageHandler {
     const raw = getLastRawJsonData?.();
     const doc = raw?.rawJsonData;
     const player = raw?.selectedPlayerInfo?.playerId;
+    if (doc && player !== undefined && player !== null
+      && isSameSeed(doc.seed_name, roomSeedName) && doc.world?.[String(player)]?.game === game) {
+      this._recordExactSeedRules(doc, player, game, `The loaded ${game} rules (${raw.source ?? 'loaded rules'})`);
+    }
     if (doc && player !== undefined && player !== null && this._upstreamGoal?.doc !== doc
       && isSameSeed(doc.seed_name, roomSeedName) && doc.world?.[String(player)]?.game === game) {
       this._upstreamGoal = null;
@@ -1074,8 +1084,13 @@ export class MessageHandler {
       return false;
     }
     this._upstreamGoal = null;
+    // Taken before the goal is marked in it: the identity is the world as the preset ships it.
+    const identity = isSameSeed(jsonData?.seed_name, roomSeedName) ? worldIdentity(jsonData, preset.playerId) : null;
     const goal = roomSeedName ? this._preparePresetGoal(jsonData, preset.playerId, preset.game, roomSeedName) : null;
     const loaded = await this._loadRulesDocument(jsonData, preset.playerId, preset.path);
+    if (loaded && identity) {
+      this._recordExactSeedRules(null, preset.playerId, preset.game, `The committed preset ${preset.path}`, identity);
+    }
     if (loaded && goal) {
       this._upstreamGoal = { goal, doc: jsonData, slot: String(preset.playerId), seedName: String(roomSeedName) };
       await this._applyServerGoal();
@@ -1890,24 +1905,87 @@ export class MessageHandler {
     });
   }
 
+  /** What checkLocalWorld checks a document against: the slot's game, locations and the DataPackage's ids; null with no tables. */
+  _roomForWorldCheck(game, connected) {
+    const tables = this.dataPackage?.games?.[game];
+    if (!tables) return null;
+    return {
+      slotGame: connected.slot_info?.[String(connected.slot)]?.game ?? game,
+      locationIds: [...(connected.missing_locations || []), ...(connected.checked_locations || [])],
+      itemNameToId: tables.item_name_to_id || {},
+      locationNameToId: tables.location_name_to_id || {},
+    };
+  }
+
+  /**
+   * The rules this RoomInfo connected with were matched to the room by its exact seed (a committed preset, or
+   * rules already loaded). Kept until Connected, where _roomRulesReplaceExactSeed compares them with the room's.
+   */
+  _recordExactSeedRules(doc, player, game, label, identity = null) {
+    this._exactSeedRules = {
+      identity: identity ?? worldIdentity(doc, player),
+      game,
+      label,
+      seedName: this.roomInfo?.seed_name ?? null,
+    };
+  }
+
+  /**
+   * ⚖ Robert, 2026-12-08: "the room data should take precedence over the preset, if the room has the rules"
+   * (supersedes 2026-11-06 (c) "exact preset first"). At Connected, when the rules connected with were matched
+   * to the room by its exact seed and the room sends its own world (slot_data.worldgen_rules, readable and
+   * passing the ID check) that is NOT the same world (roomRulesIdentity.js), one console warning names the
+   * stale rules and the room's document is loaded instead: an overlay build from this Connected, as any room
+   * without a preset (the Connected and the runtime packets held until it loads). The same world, no
+   * worldgen_rules, worldgen_rules_omitted, or a document that is refused: false, and today's path goes on.
+   *
+   * @returns {boolean} whether the room's document replaces them (the build has begun)
+   */
+  _roomRulesReplaceExactSeed(connected) {
+    const exact = this._exactSeedRules;
+    this._exactSeedRules = null;
+    if (!exact || !isSameSeed(exact.seedName, this.roomInfo?.seed_name)) return false;
+    const sent = connected?.slot_data?.[WORLDGEN_RULES_KEY];
+    if (sent === undefined) return false;
+    const server = readWorldgenRules(sent);
+    if (server.refusal) {
+      log('info', `[MessageHandler] Keeping the exact-seed rules: the server's are refused (${server.refusal}).`);
+      return false;
+    }
+    const game = connected.slot_info?.[String(connected.slot)]?.game ?? exact.game;
+    const room = this._roomForWorldCheck(game, connected);
+    if (!room) {
+      log('info', `[MessageHandler] Keeping the exact-seed rules: the DataPackage has no ${game} to check the server's by.`);
+      return false;
+    }
+    const check = checkLocalWorld(server.doc, server.player, room);
+    if (!check.ok) {
+      log('info', `[MessageHandler] Keeping the exact-seed rules: the server's don't match this room (${check.problems.join('; ')}).`);
+      return false;
+    }
+    const why = worldIdentityDifference(exact.identity, worldIdentity(server.doc, server.player));
+    if (!why) return false;
+    this._printToConsole(`${exact.label} is not this room's world (${why}); using the rules the server sent.`, 'warning');
+    this._setServerBuild({
+      game, mode: 'overlay', local: null, presetsAtOtherSeeds: null, connected: null, held: [], timer: null,
+    });
+    this._beginServerBuild(connected);
+    return true;
+  }
+
   /**
    * The room's rules for an overlay build: the document the server sent
    * (slot_data.worldgen_rules), else the local generated world's, each
    * checked against the room first; the server's placements and slot_data are
    * then laid over it. null when there is no document at all (the caller
    * waits for one). A local document that fails the check throws, naming what
-   * differs. (⚖ order, Robert 2026-11-06: exact-seed preset → server doc →
-   * local doc → wait; the exact-seed preset never reaches here.)
+   * differs. (⚖ order, Robert 2026-11-06: server doc → local doc → wait. An
+   * exact-seed preset or loaded document reaches here only when the room's own
+   * world differs from it: _roomRulesReplaceExactSeed, ⚖ Robert 2026-12-08.)
    */
   _overlayRulesForSlot(build, connected) {
-    const tables = this.dataPackage?.games?.[build.game];
-    if (!tables) throw new Error(`the server's DataPackage has no ${build.game}`);
-    const room = {
-      slotGame: connected.slot_info?.[String(connected.slot)]?.game ?? build.game,
-      locationIds: [...(connected.missing_locations || []), ...(connected.checked_locations || [])],
-      itemNameToId: tables.item_name_to_id || {},
-      locationNameToId: tables.location_name_to_id || {},
-    };
+    const room = this._roomForWorldCheck(build.game, connected);
+    if (!room) throw new Error(`the server's DataPackage has no ${build.game}`);
     const slotData = connected.slot_data || {};
     let chosen = null;
     if (slotData[WORLDGEN_RULES_KEY] !== undefined && !build.skipServer) {

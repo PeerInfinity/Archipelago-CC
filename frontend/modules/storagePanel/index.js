@@ -7,6 +7,7 @@ import eventBus from '../../app/core/eventBus.js';
 import { onStorageWriteFailure } from '../../app/core/storageQuota.js';
 import { MODULE_ID, StoragePanelUI } from './storagePanelUI.js';
 import { showQuotaNotice } from './quotaNotice.js';
+import { DATABASE_CLEARED_EVENT } from './idbDatabases.js';
 import { getModuleManager, setInitializationApi } from './moduleManagerRef.js';
 
 export const moduleInfo = {
@@ -46,6 +47,8 @@ export function register(registrationApi) {
     }
     registrationApi.registerPanelComponent(moduleInfo.componentType, StoragePanelUI);
     registrationApi.registerEventBusPublisher('ui:activatePanel');
+    // ⛓ seedling-checkpoints-idb — a database Clear is announced, so its owner forgets what it showed (flashPanel).
+    registrationApi.registerEventBusPublisher(DATABASE_CLEARED_EVENT);
     // Registered at register time, before any module initialises, so a settings
     // write that fails during boot is shown too.
     unsubscribeQuota?.();

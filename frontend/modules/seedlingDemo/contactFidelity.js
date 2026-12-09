@@ -2616,9 +2616,10 @@ export const CONTACT_FIDELITY = {
      * (L28, L88, L91), IceTrap (L45, L46, L53, L54), LavaTrap (L77, L78, L80, L108), SandTrap (L6, L8, L16, L36), Turret
      * (L29, L59, L62, L65), WallFlyer (L22, L25, L27).
      * Needs `darkTrapLight` for the darktraps; composes with every key. `SEEDLING_WAND_SHOT_TRAP_BODIES=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ON by default in the flip candidate `fidelity-flip/wandtrapbodies` (⚖ Robert 2026-12-04: "Prepare the flip"; it
+     * lands only on his SHA-bound OK).
      */
-    wandShotTrapBodies: false,
+    wandShotTrapBodies: true,
     /**
      * ⛓ fidelity WANDENEMYBODIES (wave 68) — A WAND SHOT STOPS ON A LIVE TURRET, LAVATRAP, WALLFLYER, ICETRAP, SANDTRAP
      * OR DRILL, AND THE HIT IS THE GAME'S (wave 67's residue; L59/L62/L65's turret and L78's lavatraps on the late walk).
