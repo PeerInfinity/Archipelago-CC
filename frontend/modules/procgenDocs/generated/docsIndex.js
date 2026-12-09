@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 32,
         "headings": 1384,
         "indexHeadings": 2,
-        "lines": 37720,
+        "lines": 37721,
         "pages": 4,
-        "words": 601675
+        "words": 602018
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -243,7 +243,7 @@ export const DOCS_INDEX = frz({
             "file": "maze-lab.md",
             "h1": "The Maze Lab Page",
             "headings": 23,
-            "lines": 359,
+            "lines": 360,
             "links": [
                 "architecture.md",
                 "editing-core.md",
@@ -254,7 +254,7 @@ export const DOCS_INDEX = frz({
                 "seedling-editor.md"
             ],
             "path": "docs/json/developer/procgen/maze-lab.md",
-            "words": 8348
+            "words": 8691
         },
         {
             "description": "Sphere growth is the primary procgen driver: instead of growing a world and then discovering its progression structure, it **plans the progression first** — which items belong to which sphere — and then grows a world guaranteed to realise that plan. The plan doubles as a verification oracle, so every generated world ships with a proof that its progression matches the intent.",

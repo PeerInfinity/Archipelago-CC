@@ -327,6 +327,9 @@ export function mazeDisconnectEffectOf(rows, room, value) {
  * `rules.json` download and the writer's version (a won't-play draft, as for every refused set) — until F7's export.
  * Every set with no such room exports exactly as before. ⛓ F2 (⚖ Robert Q3 "Correct it", 2026-12-07): the sentence
  * no longer says the capture drops the shared-world fields (since F2 it keeps them); the refusal is unchanged.
+ * ⛓ F3 lab-maze-exits-entry-gates (⚖ Robert dabab599 Q3 "Add the clause"): a maze-native room with interior exits the
+ * lab's Exit tool placed is named too ("…or a room with authored interior exits…"); the refusal and its rooms are
+ * unchanged.
  * @returns {string|null} the sentence, or null
  */
 export function interiorExportRefusal(entries) {
@@ -337,8 +340,9 @@ export function interiorExportRefusal(entries) {
     const more = rooms.length > 1 ? ` (and ${rooms.length - 1} more room(s) like it)` : '';
     const name = e.name && e.name !== e.entry_id ? ` ("${e.name}")` : '';
     return `the room "${e.entry_id ?? `#${i}`}"${name} cannot be exported: it carries interior exits `
-        + `(${interiorExitCount(e.payload.exits)} — teleporters / doors / seams)${more}. It is a Seedling-derived room `
-        + 'or an editable copy of one, and the lab cannot yet derive rules for interior exits, so a rules file would be '
+        + `(${interiorExitCount(e.payload.exits)} — teleporters / doors / seams)${more}. It is a Seedling-derived room, `
+        + 'an editable copy of one, or a room with authored interior exits, and the lab cannot yet derive rules for '
+        + 'interior exits, so a rules file would be '
         + 'LOOSER than the room. REFUSED by name (the whole export, never a partial file) until interior-exit export (F7) '
         + 'lands.';
 }
