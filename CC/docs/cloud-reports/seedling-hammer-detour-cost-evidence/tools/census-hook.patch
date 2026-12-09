@@ -1,0 +1,44 @@
+diff --git a/frontend/modules/seedlingDemo/solverBot.js b/frontend/modules/seedlingDemo/solverBot.js
+index b0a44a78..3dff2ad1 100644
+--- a/frontend/modules/seedlingDemo/solverBot.js
++++ b/frontend/modules/seedlingDemo/solverBot.js
+@@ -30142,6 +30142,7 @@ export function deriveChaserDetour(run, {
+             why: 'deadline — the caller\'s anytime '
+                 + 'deadline (`shouldStop`) was reached before the DETOUR search, so it was not run' };
+     }
++    globalThis.__detourT0 = performance.now();
+     const pitch = planOpts.lattice ?? DEFAULT_LATTICE;
+     const from = { x: run.state.x, y: run.state.y };
+     const home = nodeAt(from.x, from.y, pitch);
+@@ -30251,6 +30252,7 @@ export function deriveChaserDetour(run, {
+         return top;
+     };
+     const toAim = (v) => Math.hypot(aim.x - v.x, aim.y - v.y);
++    const __C = globalThis.__detourCensus ? { cells: cols * rows - 1, pitch, cols, rows, home, vias: vias.length, pops: [], from, aim, t0: globalThis.__detourT0, t1: performance.now() } : null;
+     // A planned node: `prefix` is its corridor through its last via.
+     const pushPlanned = (seq, prefix) => heapPush({ seq, prefix,
+         est: corridorLength(from, prefix) + toAim(seq[seq.length - 1]) });
+@@ -30279,6 +30281,7 @@ export function deriveChaserDetour(run, {
+                 why: deadlineWhy() };
+         }
+         const node = heapPop();
++        if (__C) __C.pops.push({ est: node.est, seq: node.seq.map((v) => [v.x, v.y]), lazy: !node.prefix });
+         const last = node.seq[node.seq.length - 1];
+         if (!node.prefix) {
+             const more = leg(node.seq[node.seq.length - 2], last, null);
+@@ -30301,6 +30304,7 @@ export function deriveChaserDetour(run, {
+             previews += 1;
+             const r = certify(wps);
+             if (!r.hit && (!r.truncated || r.truncated.kind === 'crossed')) {
++                if (__C) globalThis.__detourCensus({ ...__C, t2: performance.now(), ok: true, previews, planned, ans: node.seq.map((v) => [v.x, v.y]), wps: wps.map((w) => [w.x, w.y]), allVias: vias.map((v) => [v.x, v.y]) });
+                 return { wps, vias: node.seq.map((v) => ({ x: v.x, y: v.y })), previews,
+                     candidates, planned, ticks: r.ticks, length: Math.round(corridorLength(from, wps)) };
+             }
+@@ -30319,6 +30323,7 @@ export function deriveChaserDetour(run, {
+             pushLazy([...node.seq, v], node.prefix, baseLength);
+         }
+     }
++    if (__C) globalThis.__detourCensus({ ...__C, t2: performance.now(), ok: false, previews, planned, unasked: open.length, allVias: vias.map((v) => [v.x, v.y]) });
+     return {
+         wps: null,
+         previews,

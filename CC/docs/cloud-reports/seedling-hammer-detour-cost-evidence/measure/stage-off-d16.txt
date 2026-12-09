@@ -1,0 +1,13 @@
+{"d":16,"asks":2713,"bySite":{"walk":40,"axe-dodge":244,"phase-dodge":1059,"detour":1370},"why":""}
+  1137 detour <- climbLadder>climbLadderUnder>deriveChaserDetour>fineDeadlineReached>askDeadline
+   973 phase-dodge <- phaseStall>certified>askPhase>deadlineReached>askDeadline
+   236 axe-dodge <- axeStall>certified>askAxe>deadlineReached>askDeadline
+   233 detour <- climbLadder>climbLadderUnder>deriveChaserDetour>deadlineReached>askDeadline
+    70 phase-dodge <- certify>phaseStall>askPhase>deadlineReached>askDeadline
+    27 walk <- walkToUnder>climbLadder>climbLadderUnder>fineDeadlineReached>askDeadline
+    11 walk <- walkToUnder>probeCorridor>probeSamples>fineDeadlineReached>askDeadline
+    11 phase-dodge <- climbLadderUnder>phaseStall>askPhase>deadlineReached>askDeadline
+     8 axe-dodge <- climbLadderUnder>axeStall>askAxe>deadlineReached>askDeadline
+     5 phase-dodge <- walkToUnder>climbLadder>climbLadderUnder>deadlineReached>askDeadline
+     2 walk <- walkToRun>file>walkToUnder>fineDeadlineReached>askDeadline
+seq walkx6 axe-dodgex244 walkx9 phase-dodgex105 walkx6 phase-dodgex14 detourx381 phase-dodgex26 detourx13 phase-dodgex13 detourx5 phase-dodgex13 detourx1 phase-dodgex13 detourx8 phase-dodgex13 detourx2 phase-dodgex13 detourx1 phase-dodgex13 detourx3 phase-dodgex26 detourx2 phase-dodgex26 detourx10 phase-dodgex13 detourx3 phase-dodgex13 detourx1 phase-dodgex13 detourx11 phase-dodgex13 detourx3 phase-dodgex13 detourx1 phase-dodgex13 detourx10 phase-dodgex13 detourx2 phase-dodgex13 detourx1 phase-dodgex13 detourx10 phase-dodgex13 detourx3 phase-dodgex13 detourx1 phase-dodgex13 detourx2 phase-dodgex13 detourx1 phase-dodgex13 detourx1 phase-dodgex13 detourx4 phase-dodgex26 detourx2 phase-dodgex26 detourx2 phase-dodgex26 walkx2 phase-dodgex14 detourx381 phase-dodgex26 detourx13 phase-dodgex13 detourx1 phase-dodgex13 detourx2 phase-dodgex13 detourx1 phase-dodgex26 detourx10 phase-dodgex13 detourx5 phase-dodgex13 detourx7 phase-dodgex13 detourx4 phase-dodgex13 detourx1 phase-dodgex13 detourx4 phase-dodgex27 walkx4 phase-dodgex14 detourx381 phase-dodgex26 detourx13 phase-dodgex13 detourx6 phase-dodgex13 detourx1 phase-dodgex13 detourx5 phase-dodgex13 detourx1 phase-dodgex13 detourx1 phase-dodgex26 detourx2 phase-dodgex26 detourx12 phase-dodgex13 detourx1 phase-dodgex13 detourx9 phase-dodgex13 detourx1 phase-dodgex13 detourx8 phase-dodgex13 detourx1 phase-dodgex13 detourx7 phase-dodgex13 detourx1 phase-dodgex13 detourx2 phase-dodgex13 detourx1 phase-dodgex13 detourx4 phase-dodgex26 walkx4 phase-dodgex1 walkx9
