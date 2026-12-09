@@ -1,9 +1,10 @@
 /**
- * nes-maze-rom S3c acceptance 3: the pixels. The COMMITTED procgen_maze/AP_3 ROM
- * (`frontend/presets/procgen_maze/AP_3/nes/AP_3.nes`, ⚖ Q5) boots in headless jsnes with no host, falls
- * back to VANILLA and draws its start room. For every cell of that room:
+ * nes-maze-rom S3c acceptance 3: the pixels. The procgen_maze/AP_3 ROM, built on demand in memory
+ * (buildRomImage over the engine release; ROMs are never committed, ⚖ Robert 2026-12-09), boots in
+ * headless jsnes with no host, falls back to VANILLA and draws its start room. For every cell of that room:
  *   - the colour on screen equals the colour decoded INDEPENDENTLY from the ROM file's own bytes: the
- *     data header's art offsets, the palette bytes, the metatile table and the 2bpp CHR are read here
+ *     data header's art offsets, the palette bytes, the metatile table and the 2bpp CHR are read here from
+ *     the image bytes
  *     with a DataView (not through chr.js or unpackWorld's art), the cell's look chosen the way the
  *     engine does (wall > gate look > exit > entrance > floor; the player and each unchecked location
  *     as a sprite on top). Checked per pixel, and as the cell's dominant colour;
@@ -11,7 +12,6 @@
  *   - a door cell shows its content-set row's colour, and the ROM's palette bytes hold that colour.
  * Colours are compared as jsnes renders them (its NTSC table). ⛔ No preset-derived value is pinned.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -19,6 +19,7 @@ import { createNesEmulator } from '../nesEmulator/nesEmulator.js';
 import { KIND_EXIT, KIND_GATE, KIND_LOCATION } from './dataFormat.js';
 import { unpackWorld } from './packWorld.js';
 import { scanHeader } from './apHeader.js';
+import { buildRomImage } from './romImage.js';
 import { TRANSPARENT, buildArt, NES_MASTER_RGB } from './chr.js';
 import { readMazeRules } from './worldInput.js';
 import { buildManifest } from './manifest.js';
@@ -30,8 +31,9 @@ import { createEngine, engineArrive, engineInput } from './packedStepper.js';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 const PRESET = join(REPO, 'frontend/presets/procgen_maze/AP_3');
-const ROM = new Uint8Array(readFileSync(join(PRESET, 'nes/AP_3.nes')));
 const rel = loadEngineRelease();
+const RULES = readPresetRules(PRESET);
+const ROM = buildRomImage({ engine: rel.engine, layout: rel.layout, rules: RULES, art: nesArtSourcesSync(RULES) }).bytes;
 // the engine's room origin (src/engine.c ROOM_OX/ROOM_OY, in tiles): every cell is one 16×16 attribute quadrant
 const ROOM_OX = 2, ROOM_OY = 2;
 const rgb = (nesIndex) => NES_MASTER_RGB[nesIndex & 0x3F];
@@ -118,8 +120,8 @@ const dominant = (values) => {
     return [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
 };
 
-describe('the committed procgen_maze/AP_3 ROM on screen (S3c acceptance 3)', () => {
-    const rules = readPresetRules(PRESET);
+describe('the procgen_maze/AP_3 ROM on screen (S3c acceptance 3)', () => {
+    const rules = RULES;
     const input = readMazeRules(rules, '1');
     const built = buildManifest(input);
     const art = buildArt(input, built, nesArtSourcesSync(rules));

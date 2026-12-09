@@ -218,7 +218,7 @@ export function buildManifest(input, opts = {}) {
     return { manifest, ids, exitTable, gatesByRoom, locationCells };
 }
 
-/** The manifest as `<rom>.apmbx.json` text (canonical: stable bytes for `--check`). */
+/** The manifest as `<rom>.apmbx.json` text (canonical: stable bytes). */
 export function manifestJson(manifest) {
     return canonicalJson(manifest);
 }

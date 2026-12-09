@@ -10,9 +10,6 @@
  * harness is scripts/nesrom/nesMazeDiff.mjs; the CLI is scripts/nesrom/diff-nes-maze.mjs.
  * Properties only: no count measured from a preset is pinned as a literal.
  */
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -69,22 +66,5 @@ describe('ROM differential (default tier)', () => {
         expect(r.mutation).toMatch(/AND at data byte \d+ -> OR/);
         expect(r.total.divergences).toBeGreaterThan(0);
         expect(r.runs[0].divergences.some((d) => d.fields?.some((f) => f.startsWith('gate_bits')))).toBe(true);
-    });
-});
-
-describe('make-nes-maze-rom.mjs --out / --check', () => {
-    it('--check passes on its own output and fails (exit 1) on one changed byte', () => {
-        const dir = mkdtempSync(join(tmpdir(), 'nesrom-'));
-        try {
-            const cli = (...a) => spawnSync(process.execPath, [join(REPO, 'scripts/nesrom/make-nes-maze-rom.mjs'), ...a], { encoding: 'utf8' });
-            const out = join(dir, 'ap3.nes');
-            const w = cli(join(REPO, 'frontend/presets/procgen_maze/AP_3'), '--out', out);
-            expect(w.status, w.stderr).toBe(0);
-            expect(cli(join(REPO, 'frontend/presets/procgen_maze/AP_3'), '--check', out).status).toBe(0);
-            const b = readFileSync(out); b[1000] ^= 0x10; writeFileSync(out, b);
-            const c = cli(join(REPO, 'frontend/presets/procgen_maze/AP_3'), '--check', out);
-            expect(c.status).toBe(1);
-            expect(c.stdout).toMatch(/DIFFERS: 1 byte\(s\) differ, first at file offset 1000 .*data slot/);
-        } finally { rmSync(dir, { recursive: true, force: true }); }
     });
 });
