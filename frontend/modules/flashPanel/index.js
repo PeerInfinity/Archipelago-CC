@@ -512,7 +512,7 @@ export function getActivePanelInstance() {
  */
 export function activateOnLoadRegion(bus, isFocusLocked, focusGame) {
   if (isFocusLocked?.()) return false;
-  bus?.publish?.('ui:activatePanel', { panelId: moduleInfo.componentType });
+  bus?.publish?.('ui:activatePanel', { panelId: moduleInfo.componentType, ensure: false });
   // ⛓ T2b U2a — and the KEYBOARD with it. A tab that was already in front
   // gets no 'show', so the focus is asked for here too.
   focusGame?.('a region load activated the panel');
