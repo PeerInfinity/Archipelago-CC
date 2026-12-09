@@ -368,6 +368,12 @@ export function xcSecondCallAdmitted(weapon, { earlier, slashing, firing, wandin
 }
 
 /**
+ * ⛓ fidelity WANDCHASERKILL — the bridged chaser classes whose WAND kill `wandShotChaserKill` stages (the death, then
+ * `dieEffects("Wand")`'s Explosion): those the game witnessed. Every other class keeps `wandChaserKillStaging`'s refusal.
+ */
+export const WAND_CHASER_KILL_STAGED = Object.freeze(['bob', 'bobsoldier', 'flyer', 'jellyfish', 'lavarunner', 'puncher']);
+
+/**
  * ⛓ fidelity WANDCHASERHIT — what a wand KILL of a bridged chaser of class `tag` is, by its class's `startDeath`:
  * `'drop'` for the Bulb (`Bulb.startDeath` is EMPTY, `Bulb.as:65-68`: no `dieEffects`, no Explosion; the drop-death
  * staging), else the refusal's reason (`Bob`/`Jellyfish`/`Puncher` `startDeath` and `Enemy.startDeath` call
@@ -3360,7 +3366,10 @@ export function createLevelRun({
             }
         }
         const killStaging = wandChaserKillStaging(c.tag);
-        if (killStaging !== 'drop' && enemyHit({ ...c }, opts).killed) {
+        // ⛓ fidelity WANDCHASERKILL (`wandShotChaserKill`, OFF; needs `wandShotKill`): a witnessed class's kill is staged.
+        const chaserKill = killStaging !== 'drop' && CONTACT_FIDELITY.wandShotChaserKill && CONTACT_FIDELITY.wandShotKill
+            && WAND_CHASER_KILL_STAGED.includes(c.tag);
+        if (killStaging !== 'drop' && !chaserKill && enemyHit({ ...c }, opts).killed) {
             throw new Error(`levelRun: a wand shot (${s.id}) KILLS ${c.id} at tick ${ticksCompleted} in level ${level} `
                 + `(hits ${c.hits} + ${opts.d} reach hitsMax ${c.hitsMax}): ${killStaging}. Refused by name (WANDCHASERHIT).`);
         }
@@ -3375,6 +3384,7 @@ export function createLevelRun({
             c.v.y += verdict.force * Math.sin(a);
         }
         if (verdict.killed) stageChaserKill(c, 'wand', 'a wand kill', { shot: s.id });
+        if (verdict.killed && chaserKill) queueWandChaserKillBlast(s, c);
         event.chaser = c.tag;
         event.landed = verdict.landed;
         event.killed = verdict.killed;
@@ -3489,6 +3499,26 @@ export function createLevelRun({
         if (blast) pendingWandKillBlasts.push(blast);
         wandKills.push({ t, level, id, as3, shot: s.id, x: at?.x ?? null, y: at?.y ?? null,
             blast: blast ? { x: blast.x, y: blast.y, radius: blast.radius } : null });
+    }
+    /**
+     * ⛓ fidelity WANDCHASERKILL (`wandShotChaserKill`) — `dieEffects("Wand")` for a bridged chaser the shot killed
+     * (`Bob`/`Jellyfish`/`Puncher.startDeath` = `play("die")` + `dieEffects(t)`; `Flyer`/`LavaRunner` inherit Bob's;
+     * `BobSoldier` runs `Enemy.startDeath` = `destroy = true` + `dieEffects(t)`): `new Explosion(x, y, ["Player",
+     * "Enemy"], max(width, height), 1)` (`Enemy.as:189-209`), its centre the body's `int` point as the shot's update
+     * found it (the shot steps before the chaser this tick), its radius `int(max(w, h) * 0.65)` of the class's hitbox
+     * (`chaserBoxAt`). It joins wave 71's queue: `drainWandKillBlastsNow` places it in this tick's `updateLists()`
+     * (the player half, `applyPlayerHit`; a second body through wave 71's / 73's arms). The death itself is
+     * `stageChaserKill`'s, shared with every other chaser kill. ⛔ No cosmetic RNG is drawn (the sprite's angle).
+     */
+    function queueWandChaserKillBlast(s, c) {
+        const t = ticksCompleted + 1;
+        const box = chaserBoxAt(c.tag, c.x, c.y);
+        const size = Math.max(box.right - box.x, box.bottom - box.y);
+        const blast = { level, id: c.id, as3: CHASERS[c.tag].as3, t,
+            x: Math.trunc(c.x), y: Math.trunc(c.y), radius: Math.trunc(size * WAND_KILL_BLAST.radiusCoeff) };
+        pendingWandKillBlasts.push(blast);
+        wandKills.push({ t, level, id: c.id, as3: blast.as3, shot: s.id, x: c.x, y: c.y,
+            blast: { x: blast.x, y: blast.y, radius: blast.radius } });
     }
     /** `LavaTrap.as:35` `add("die", [3, 4, 5, 6, 7, 8], chompAnimSpeed)`, `chompAnimSpeed` 10 (`:19`). */
     const WAND_KILL_LAVATRAP_DIE = Object.freeze({ frames: 6, rate: 10, src: 'Enemies/LavaTrap.as:19, :35, :161-169' });

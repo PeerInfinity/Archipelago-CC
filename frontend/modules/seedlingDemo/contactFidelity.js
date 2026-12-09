@@ -2876,6 +2876,12 @@ export const CONTACT_FIDELITY = {
      * ⛔ OFF by default (no flip licence).
      */
     wandKillBlastBodies: false,
+    /**
+     * ⛓ fidelity WANDCHASERKILL (wave 75) — THE WAND KILL OF A NON-BULB BRIDGED CHASER: wave 74's refusal by name
+     * (`levelRun.wandChaserKillStaging`) replaced, class by witnessed class, with the game's kill.
+     * DOC-PENDING (filled with the witnesses).
+     */
+    wandShotChaserKill: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3364,6 +3370,9 @@ if (globalThis.process?.env?.SEEDLING_WAND_SHOT_KILL === '0') CONTACT_FIDELITY.w
 // ⛓ fidelity WANDKILLBLAST: `SEEDLING_WAND_KILL_BLAST_BODIES=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_WAND_KILL_BLAST_BODIES === '1') CONTACT_FIDELITY.wandKillBlastBodies = true;
 if (globalThis.process?.env?.SEEDLING_WAND_KILL_BLAST_BODIES === '0') CONTACT_FIDELITY.wandKillBlastBodies = false;
+// ⛓ fidelity WANDCHASERKILL: `SEEDLING_WAND_SHOT_CHASER_KILL=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_KILL === '1') CONTACT_FIDELITY.wandShotChaserKill = true;
+if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_KILL === '0') CONTACT_FIDELITY.wandShotChaserKill = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {
