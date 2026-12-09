@@ -11,7 +11,7 @@ The JS maze engine (`mazeRoom/mazeRoomEngine.js`) stays the reference. Every tab
 | `features.js` | Maps every payload key, obstacle library key and room size to a feature, and refuses a world that needs one the engine lacks, naming the room and the feature. Unclassified keys are refused too (default deny). |
 | `worldInput.js` | Reads one player's rules.json: each room through `deserializeMazeWorld`, plus the AP regions, items, item pool counts and completion condition. |
 | `exitTable.js` | Exits (`<room>/<AP exit name>`) and entrances (`<room>@x,y`). An exit lands where `resolveMazeArrival` says; the start is `Menu → GameStart`'s room at its entrance. |
-| `manifest.js` | The id tables of the mailbox spec §3, dense from 1 by name, with tombstones against a previous manifest. Also `data_version` (CRC-32) and `rom_id` (SHA-1). |
+| `manifest.js` | The id tables of the mailbox spec §3, dense from 1 by name, with tombstones against a previous manifest. Also `data_version` (CRC-32) and `romIdFor` (SHA-1, see below). |
 | `ruleBytecode.js` | Compiles a gate's clearance rule to the spec §9 ops and interprets the bytecode. Any other rule kind is refused by name. |
 | `dataFormat.js` | The constants of the packed data layout. |
 | `packWorld.js` | `packWorld` (rules.json → data blob + manifest + measured sizes), `unpackWorld` (blob → flat tables), `describeUnpacked` (names back, for the round-trip test). The layout is documented at the top of the file. |
@@ -20,6 +20,10 @@ The JS maze engine (`mazeRoom/mazeRoomEngine.js`) stays the reference. Every tab
 | `hash.js` | CRC-32, CRC-16/CCITT-FALSE, SHA-1 and canonical JSON. |
 
 The driver `scripts/nesrom/pack-maze-world.mjs <preset dir> [--json]` packs a preset and prints its ids per table, data bytes per table and mailbox bytes. It writes nothing.
+
+## rom_id
+
+⚖ Robert, 2026-12-08: `rom_id` is a hash of the game name and the world data, so no world needs to come from a preset to get its own id. It is the first 4 bytes, read big-endian, of SHA-1 over `utf8(game name) ‖ 0x00 ‖ packed world data`, where the packed world data is exactly the blob `packWorld` returns (the `APMZ` data header and every table after it). The 64-byte AP header is not hashed (it carries the rom_id), and neither is `data_version`. The packed data holds ids, not names, so two worlds that differ only in how their regions or items are named get the same rom_id and different `data_version`s. No preset path, seed or file name goes in. `buildManifest` leaves `rom_id` null; `packWorld` packs first and then sets it with `romIdFor(game, bytes)` from `manifest.js`, the same function a ROM builder calls. `buildHeader` writes the manifest's rom_id and refuses a manifest that has none.
 
 ## Rule bytecode
 

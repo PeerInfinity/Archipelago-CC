@@ -15,9 +15,26 @@
  *   gates     = every distinct clearance rule, named by its canonical JSON
  *
  * `data_version` = CRC-32 of the canonical JSON (sorted keys, no whitespace) of
- * the six id tables. `rom_id` = the first 4 bytes of SHA-1 of the game name.
+ * the six id tables.
+ *
+ * `rom_id` (⚖ Robert 2026-12-08, "Hash of name + world data") = the first 4
+ * bytes, read big-endian, of SHA-1 over the byte string
+ *
+ *     utf8(game name) ‖ 0x00 ‖ packed world data
+ *
+ * where "packed world data" is exactly `packWorld(...).bytes`: the 32-byte
+ * `APMZ` data header, room table, item table, entrance table, gate offset
+ * table, bytecode, wall maps and overlays (packWorld.js § Data layout). It
+ * does NOT include the 64-byte AP header (which carries rom_id itself, so
+ * there is no circularity) and it does NOT include `data_version`: the packed
+ * bytes hold ids, not names, so two worlds equal in every byte but naming
+ * their regions/items differently share a rom_id and differ by data_version.
+ * Nothing about where the world came from (preset path, seed, file name) is
+ * hashed: a world built in the app and never written gets the id its preset
+ * twin gets. `buildManifest` leaves `rom_id` null; `packWorld` sets it from
+ * its own bytes through `romIdFor`, the one function a ROM builder calls too.
  */
-import { canonicalJson, crc32, sha1, toHex } from './hash.js';
+import { canonicalJson, crc32, sha1, utf8 } from './hash.js';
 import { clearanceRule } from './ruleBytecode.js';
 import { buildExitTable } from './exitTable.js';
 
@@ -45,9 +62,23 @@ function idMap(table) {
     return new Map(table.filter((e) => !e.retired).map((e) => [e.name, e.id]));
 }
 
-/** `rom_id` as an unsigned 32-bit integer (big-endian read of SHA-1's first 4 bytes). */
-export function romIdOf(game) {
-    const h = sha1(String(game));
+/**
+ * `rom_id` as an unsigned 32-bit integer: the big-endian read of the first 4
+ * bytes of SHA-1(utf8(game) ‖ 0x00 ‖ packedBytes). `packedBytes` is the data
+ * blob `packWorld` returns (never the AP header). The game name alone is not
+ * an id: every procgen maze world is called "Procgen Maze".
+ */
+export function romIdFor(game, packedBytes) {
+    if (typeof game !== 'string' || game.length === 0) throw new Error('romIdFor: game must be a non-empty string');
+    if (!(packedBytes instanceof Uint8Array) || packedBytes.length === 0) {
+        throw new Error('romIdFor: packedBytes must be the packed world data (a non-empty Uint8Array)');
+    }
+    const name = utf8(game);
+    const msg = new Uint8Array(name.length + 1 + packedBytes.length);
+    msg.set(name, 0);
+    msg[name.length] = 0x00;
+    msg.set(packedBytes, name.length + 1);
+    const h = sha1(msg);
     return ((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0;
 }
 
@@ -58,7 +89,7 @@ export function dataVersionOf(manifest) {
     return crc32(canonicalJson(tables));
 }
 
-const hex32 = (n) => `0x${(n >>> 0).toString(16).padStart(8, '0')}`;
+export const hex32 = (n) => `0x${(n >>> 0).toString(16).padStart(8, '0')}`;
 
 /**
  * The gate rule of every obstacle cell, per room: `Map<room, [{x, y, obstacleId, rule, key}]>`.
@@ -138,7 +169,7 @@ export function buildManifest(input, opts = {}) {
     const manifest = {
         spec: SPEC_VERSION,
         game: input.game,
-        rom_id: hex32(romIdOf(input.game)),
+        rom_id: null, // set by packWorld from the packed bytes (romIdFor)
         data_version: null,
         start_entrance: entranceIds.get(exitTable.start),
         goal: completion?.type === 'item_check' ? { kind: 'item', item: goalItem } : { kind: completion?.type ?? 'none' },
