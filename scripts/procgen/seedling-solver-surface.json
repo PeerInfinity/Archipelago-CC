@@ -18,6 +18,7 @@
     "crusherBait.js",
     "dangerMap.js",
     "decisionTrace.js",
+    "detourLazyVias.js",
     "director.js",
     "encounters.js",
     "forcedHit.js",
@@ -1724,9 +1725,9 @@
         "dangerMap.js": 3,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 396
+        "solverBot.js": 400
       },
-      "sites": 472,
+      "sites": 476,
       "seen": "both",
       "via": [
         "direct",
@@ -2075,9 +2076,9 @@
       "files": {
         "botDriverV2.js": 1,
         "solveProgress.js": 1,
-        "solverBot.js": 28
+        "solverBot.js": 29
       },
-      "sites": 30,
+      "sites": 31,
       "seen": "both",
       "via": [
         "const-alias",
@@ -2661,9 +2662,9 @@
       "files": {
         "botDriverV2.js": 3,
         "solveProgress.js": 1,
-        "solverBot.js": 28
+        "solverBot.js": 29
       },
-      "sites": 32,
+      "sites": 33,
       "seen": "both",
       "via": [
         "const-alias",
@@ -5668,9 +5669,9 @@
         "botDriverV2.js": 54,
         "bulbPlacement.js": 2,
         "crusherBait.js": 4,
-        "solverBot.js": 271
+        "solverBot.js": 273
       },
-      "sites": 331,
+      "sites": 333,
       "seen": "static",
       "via": [
         "import"

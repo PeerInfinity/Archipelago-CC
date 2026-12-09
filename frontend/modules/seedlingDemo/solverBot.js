@@ -252,6 +252,7 @@ import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesParti
 import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
 // ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF): the PHASE arm asks `phase-dodge` once per preview.
 import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
+import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
@@ -30170,6 +30171,11 @@ export function deriveChaserDetour(run, {
             };
         }
     }
+    // ⛓ DETOUR COST (`DETOUR_LAZY_VIAS`, OFF): the same search with the via set planned only as far as it is reached.
+    if (DETOUR_LAZY_VIAS.enabled) {
+        return deriveChaserDetourLazyVias(run, { aim, allowTeleporter, planOpts, certify, maxVias, maxPreviews,
+            maxPlanned, pitch, from, home });
+    }
     const legs = new Map();
     let planned = 0;
     const leg = (a, b, tele) => {
@@ -30341,6 +30347,205 @@ export function deriveChaserDetour(run, {
             + `last via, ${previews} preview(s) of the ${maxPreviews} bound spent and ${planned} `
             + `leg(s) of the ${maxPlanned} planned`
             + `${open.length > 0 ? `, ${open.length} candidate(s) left unasked` : ''}.`,
+    };
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE DETOUR COST — `deriveChaserDetour`'s search with its VIA SET PLANNED LAZILY
+ * (`DETOUR_LAZY_VIAS`, ON only; detourLazyVias.js). Called after the rung's first `detour` ask and its
+ * `DETOUR_VIA_BOUND` check.
+ *
+ * Every lattice cell (home excepted) enters the heap as a lazy ROOT whose cost is the straight line from the player
+ * plus the straight line to the aim, less `LAZY_ROOT_SLACK`: a lower bound on the planned root's cost, because the
+ * planner's corridor ends on the cell. A root is planned (one fine `detour` ask) when it reaches the top, and goes
+ * back in at its planned cost when the walk can plan to it. A 2-via extension is pushed for every cell, and when it
+ * reaches the top its last cell is asked about first; a cell the walk cannot plan to drops it unasked. The eager
+ * search pushes extensions only to plannable cells, so the nodes that remain are exactly its nodes, popped in its
+ * order (a bound never overtakes the exact cost it bounds), and each is asked `detour` and worked as there.
+ *
+ * `planned` starts at the whole via set, which the eager search plans before its loop, so `maxPlanned` binds at the
+ * same node. A refusal plans the cells it never reached before it counts, so `vias`, `unasked` and `bound` are the
+ * eager search's. Returns what `deriveChaserDetour` returns whenever no deadline trips.
+ */
+function deriveChaserDetourLazyVias(run, {
+    aim, allowTeleporter, planOpts, certify, maxVias, maxPreviews, maxPlanned, pitch, from, home,
+}) {
+    const counts = DETOUR_LAZY_VIAS.counts;
+    counts.calls += 1;
+    const cells = [];
+    const cols = Math.ceil(((run.world.width ?? 0) * TILE_SIZE) / pitch);
+    const rows = Math.ceil(((run.world.height ?? 0) * TILE_SIZE) / pitch);
+    for (let ty = 0; ty < rows; ty += 1) {
+        for (let tx = 0; tx < cols; tx += 1) {
+            if (tx === home.tx && ty === home.ty) continue;
+            cells.push(nodeCentre(tx, ty, pitch));
+        }
+    }
+    counts.cells += cells.length;
+    let planned = cells.length;
+    let previews = 0;
+    let rootLegsPlanned = 0;
+    // A root's answer: its planned leg, `null` for a cell the walk cannot plan to (eager's via-set filter).
+    const roots = new Map();
+    const cellKey = (c) => `${c.x},${c.y}`;
+    const deadlineInViaSet = () => ({ wps: null, previews, planned, bound: { name: 'deadline', site: 'detour' },
+        why: `deadline — the caller's anytime deadline (\`shouldStop\`) was reached while the DETOUR search planned `
+            + `its via cells as it reached them, after ${rootLegsPlanned} of ${cells.length} cell leg(s) and `
+            + `${previews} preview(s), so the rest of the search was not run` });
+    /** The cell's root leg, planned on first ask; `undefined` when the deadline tripped first. */
+    const resolve = (c) => {
+        const k = cellKey(c);
+        if (roots.has(k)) return roots.get(k);
+        if (fineDeadlineReached('detour')) return undefined;
+        rootLegsPlanned += 1;
+        counts.planned += 1;
+        const wps = planWaypointsOrNull(run.world, from, c, null, planOpts);
+        const ok = wps && wps.length > 0 ? wps : null;
+        roots.set(k, ok);
+        return ok;
+    };
+    const legs = new Map();
+    const leg = (a, b, tele) => {
+        const k = `${a.x},${a.y}>${b.x},${b.y}`;
+        if (!legs.has(k)) {
+            planned += 1;
+            legs.set(k, planWaypointsOrNull(run.world, a, b, tele, planOpts));
+        }
+        return legs.get(k);
+    };
+    // ⛔ `deriveChaserDetour`'s own order, heap and costs, unchanged.
+    const order = (a, b) => {
+        if (a.est !== b.est) return a.est - b.est;
+        for (let i = 0; i < Math.min(a.seq.length, b.seq.length); i += 1) {
+            if (a.seq[i].y !== b.seq[i].y) return a.seq[i].y - b.seq[i].y;
+            if (a.seq[i].x !== b.seq[i].x) return a.seq[i].x - b.seq[i].x;
+        }
+        if (a.seq.length !== b.seq.length) return a.seq.length - b.seq.length;
+        return (a.prefix ? 0 : 1) - (b.prefix ? 0 : 1);
+    };
+    const open = [];
+    const heapPush = (n) => {
+        open.push(n);
+        for (let i = open.length - 1; i > 0;) {
+            const up = (i - 1) >> 1;
+            if (order(open[i], open[up]) >= 0) break;
+            [open[i], open[up]] = [open[up], open[i]];
+            i = up;
+        }
+    };
+    const heapPop = () => {
+        const top = open[0];
+        const tail = open.pop();
+        if (open.length > 0) {
+            open[0] = tail;
+            for (let i = 0; ;) {
+                const l = 2 * i + 1;
+                const r = l + 1;
+                let m = i;
+                if (l < open.length && order(open[l], open[m]) < 0) m = l;
+                if (r < open.length && order(open[r], open[m]) < 0) m = r;
+                if (m === i) break;
+                [open[i], open[m]] = [open[m], open[i]];
+                i = m;
+            }
+        }
+        return top;
+    };
+    const toAim = (v) => Math.hypot(aim.x - v.x, aim.y - v.y);
+    const pushPlanned = (seq, prefix) => heapPush({ seq, prefix,
+        est: corridorLength(from, prefix) + toAim(seq[seq.length - 1]) });
+    const pushLazy = (seq, base, baseLength) => {
+        const a = seq[seq.length - 2];
+        const v = seq[seq.length - 1];
+        heapPush({ seq, prefix: null, base, baseLength,
+            est: baseLength + Math.hypot(v.x - a.x, v.y - a.y) + toAim(v) });
+    };
+    for (const c of cells) {
+        heapPush({ seq: [c], prefix: null, root: true,
+            est: Math.hypot(c.x - from.x, c.y - from.y) + toAim(c) - LAZY_ROOT_SLACK });
+    }
+    let candidates = 0;
+    let pruned = 0;
+    const deadlineWhy = () => `deadline — the caller's anytime deadline (\`shouldStop\`) was `
+        + `reached in the DETOUR search after ${previews} preview(s) and ${planned} leg(s), so `
+        + 'the rest of the search was not run';
+    while (open.length > 0 && previews < maxPreviews && planned < maxPlanned) {
+        const top = open[0];
+        if (top.root) {
+            heapPop();
+            const wps = resolve(top.seq[0]);
+            if (wps === undefined) return deadlineInViaSet();
+            if (wps) pushPlanned(top.seq, wps);
+            continue;
+        }
+        if (!top.prefix) {
+            const via = resolve(top.seq[top.seq.length - 1]);
+            if (via === undefined) return deadlineInViaSet();
+            if (via === null) { heapPop(); continue; }
+        }
+        // From here, `deriveChaserDetour`'s own iteration.
+        if (deadlineReached('detour')) {
+            return { wps: null, previews, planned, bound: { name: 'deadline', site: 'detour' },
+                why: deadlineWhy() };
+        }
+        const node = heapPop();
+        const last = node.seq[node.seq.length - 1];
+        if (!node.prefix) {
+            const more = leg(node.seq[node.seq.length - 2], last, null);
+            if (more && more.length > 0) pushPlanned(node.seq, [...node.base, ...more]);
+            continue;
+        }
+        const tail = leg(last, aim, allowTeleporter);
+        let prefixClear = null;
+        if (tail) {
+            const wps = [...node.prefix, ...tail];
+            candidates += 1;
+            previews += 1;
+            const r = certify(wps);
+            if (!r.hit && (!r.truncated || r.truncated.kind === 'crossed')) {
+                return { wps, vias: node.seq.map((v) => ({ x: v.x, y: v.y })), previews,
+                    candidates, planned, ticks: r.ticks, length: Math.round(corridorLength(from, wps)) };
+            }
+            if (r.hit) prefixClear = r.hitWp >= node.prefix.length;
+        }
+        if (node.seq.length >= maxVias || previews >= maxPreviews) continue;
+        if (prefixClear === null) {
+            previews += 1;
+            const p = certify(node.prefix);
+            prefixClear = !p.hit && !p.truncated;
+        }
+        if (!prefixClear) { pruned += 1; continue; }
+        const baseLength = corridorLength(from, node.prefix);
+        for (const v of cells) {
+            if (v.x === last.x && v.y === last.y) continue;
+            pushLazy([...node.seq, v], node.prefix, baseLength);
+        }
+    }
+    // ⛔ A refusal: plan the cells never reached, so the counts below are the eager search's.
+    for (const c of cells) {
+        if (roots.has(cellKey(c))) continue;
+        counts.settled += 1;
+        if (resolve(c) === undefined) return deadlineInViaSet();
+    }
+    const vias = cells.filter((c) => roots.get(cellKey(c)) !== null);
+    // The eager heap holds a root only for a plannable cell and an extension only to one.
+    const unasked = open.filter((n) => n.prefix || roots.get(cellKey(n.seq[n.seq.length - 1])) !== null).length;
+    return {
+        wps: null,
+        previews,
+        planned,
+        bound: unasked === 0 ? null : {
+            name: 'DETOUR_RUNG',
+            hit: [previews >= maxPreviews ? 'maxPreviews' : null,
+                planned >= maxPlanned ? 'maxPlanned' : null].filter(Boolean),
+            previews, maxPreviews, planned, maxPlanned, maxVias, unasked,
+        },
+        why: `no corridor bent through at most ${maxVias} via cell(s) of the ${vias.length} `
+            + `the walk can plan to probes clean: ${candidates} candidate corridor(s) previewed `
+            + `with the bodies stepped against each, ${pruned} prefix(es) dangerous before their `
+            + `last via, ${previews} preview(s) of the ${maxPreviews} bound spent and ${planned} `
+            + `leg(s) of the ${maxPlanned} planned`
+            + `${unasked > 0 ? `, ${unasked} candidate(s) left unasked` : ''}.`,
     };
 }
 
