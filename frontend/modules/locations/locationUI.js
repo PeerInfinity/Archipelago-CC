@@ -19,6 +19,7 @@ import {
   resetUnknownEvaluationCounter,
   logAndGetUnknownEvaluationCounter,
 } from '../commonUI/index.js';
+import { afterPanelOpen } from '../../app/core/panelManager.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -1709,11 +1710,11 @@ export class LocationUI {
       this.eventBus.publish('ui:activatePanel', { panelId: 'dungeonsPanel' });
       log('info', `[LocationUI] Published ui:activatePanel for dungeonsPanel.`);
 
-      // Then publish navigation
-      this.eventBus.publish('ui:navigateToDungeon', {
+      // Then publish navigation (⛓ S1: once the panel exists)
+      afterPanelOpen('dungeonsPanel', () => this.eventBus.publish('ui:navigateToDungeon', {
         dungeonName: dungeonName,
         sourcePanel: 'locations',
-      });
+      }));
       log(
         'info',
         `[LocationUI] Published ui:navigateToDungeon for ${dungeonName}.`

@@ -27,6 +27,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { executeRegionMovePath, buildStepsFromRegionList } from '../shared/pathExecutor.js';
 import { planRoute, isRestartStep } from '../procgenCore/restartRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
+import { afterPanelOpen } from '../../app/core/panelManager.js';
 
 /* ── where the player is ─────────────────────────────────────────────── */
 
@@ -263,5 +264,6 @@ export function addLocationCheckToPath(h, locationName, regionName) {
 /** Activate the Regions panel and navigate it to `regionName`. Reads `h.eventBus`. */
 export function showRegionInRegionsPanel(h, regionName) {
     h.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });
-    h.eventBus.publish('ui:navigateToRegion', { regionName });
+    // ⛓ S1: navigate once the panel exists (it may have been created).
+    afterPanelOpen('regionsPanel', () => h.eventBus.publish('ui:navigateToRegion', { regionName }));
 }

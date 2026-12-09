@@ -7,6 +7,7 @@ import { isRegionReachable } from '../regionView/regionViewModel.js';
 import eventBus from '../../app/core/eventBus.js';
 import { registerClickAction, unregisterClickAction } from '../regionView/clickActions.js';
 import { REGIONS_OPEN_ACTION, REGIONS_SCROLL_TO_ACTION } from './regionsClickActions.js';
+import { afterPanelOpen } from '../../app/core/panelManager.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -233,10 +234,10 @@ function handleExitClicked(data, propagationOptions) {
     // First activate the regions panel if not already active
     _moduleEventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });
 
-    // Then navigate to the target region
-    _moduleEventBus.publish('ui:navigateToRegion', {
+    // Then navigate to the target region (⛓ S1: once the panel exists)
+    afterPanelOpen('regionsPanel', () => _moduleEventBus.publish('ui:navigateToRegion', {
       regionName: destinationRegion
-    });
+    }));
   } else {
     // Normal mode - execute region move via dispatcher
     log('info', `[${moduleId} Module] Processing exit click: moving to ${destinationRegion} via ${exitName}`);

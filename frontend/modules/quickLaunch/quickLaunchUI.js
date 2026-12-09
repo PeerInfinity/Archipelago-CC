@@ -12,6 +12,7 @@
 import eventBus from '../../app/core/eventBus.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import panelManager from '../../app/core/panelManager.js';
 import { DOCS_LINK_TARGETS, docsHref } from '../../app/config/docsBase.js';
 import { debounce } from '../commonUI/index.js';
 import { DOCS_INDEX, HELP_SECTIONS } from './generated/docsIndex.js';
@@ -145,24 +146,20 @@ export function headerText(catalog) {
 /**
  * Bring a panel forward, reopening it if it was closed.
  *
- * Desktop (a Golden Layout instance exists): `moduleManager.enableModule` — it
- * activates an open panel's tab, recreates a closed one in its column, and
- * loads a module that was never enabled. `ui:activatePanel` is NOT used there:
- * the panel manager's handler does nothing for a tab that is not in the layout.
- *
- * Mobile (no `window.goldenLayoutInstance`): `enableModule` reaches the desktop
- * panel manager, which the mobile layout never initializes — for an enabled
- * module it logs "Cannot activate panel" and returns, for a disabled one
- * `createPanelForComponent` refuses. The mobile layout manager subscribes
- * `ui:activatePanel` and shows the tab (`mobileLayoutManager.js` showPanel), so
- * on mobile this publishes that instead; it reaches the tabs mobile built at boot.
+ * ⛓ S1: `panelManager.ensurePanel` is the one place that handles both
+ * layouts. Desktop: an open tab is activated; a closed one is recreated in its
+ * column by `moduleManager.enableModule`, which also loads a module that was
+ * never enabled. Mobile: the mobile layout's panel is shown (its tabs are built
+ * at boot). `allowDisabled`: this is an explicit user opener, so a module
+ * switched off in Modules IS switched back on, as Quick Launch always did
+ * (`ui:activatePanel` alone would refuse it).
  */
 export function activate(moduleId, componentType) {
-    if (typeof window !== 'undefined' && window.goldenLayoutInstance) {
-        return getModuleManager()?.enableModule(moduleId);
-    }
-    eventBus.publish('ui:activatePanel', { panelId: componentType }, MODULE_ID);
-    return undefined;
+    return panelManager.ensurePanel(componentType ?? moduleId, { moduleId, allowDisabled: true })
+        .catch((err) => {
+            console.warn(`[quickLaunch] ${componentType ?? moduleId} not opened:`, err?.code ?? err?.message ?? err);
+            return undefined;
+        });
 }
 
 export class QuickLaunchUI {

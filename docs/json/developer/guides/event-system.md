@@ -60,6 +60,26 @@ class ModuleB_UI {
 }
 ```
 
+### Opening a panel: `ui:activatePanel`
+
+`ui:activatePanel { panelId }` asks for a panel. If the panel has a tab, the tab is brought forward. If it has
+no tab, the panel is **opened** in its module's column (`panelManager.ensurePanel`). That covers a tab the user
+closed and an enabled panel the layout never had.
+
+- **A module switched off in the Modules panel stays off.** It is not opened. The same goes for a module its
+  mode config disables. Explicit openers that always switched modules on (Quick Launch, tutorials, direct
+  `enableModule` callers) still do.
+- **`{ panelId, ensure: false }`** only brings an existing tab forward and never opens one. A *background*
+  raise uses it: a substrate raising itself on a region load, the Loops queue, a world load. A tab the user
+  closed then stays closed. Every production publish is classified one way or the other in
+  `frontend/app/core/panelOpenOnDemand.test.js`, so a new one has to choose.
+- **`ui:panelReady { panelId }`** is published when a panel's UI has mounted. `ensurePanel` resolves after it.
+  To send a follow-up event (a navigate, a scroll) to a panel that may have just been created, use
+  `afterPanelOpen(panelId, fn)` from `app/core/panelManager.js`: `fn` runs at once when the panel is open, and
+  after the panel mounts otherwise.
+- Under Loops' *Keep this panel focused* lock (`isFocusLocked`), or with `ensurePanel(id, { focus: false })`,
+  a panel is opened without taking focus.
+
 ## Tier 2: The Event Dispatcher
 
 The `eventDispatcher` is a more sophisticated system designed for handling events that should be processed in a specific, prioritized order. It sends an event down a "chain of command," and the first eligible module that handles it can stop the event from propagating further.

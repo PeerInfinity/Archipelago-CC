@@ -7,6 +7,7 @@ import { isRegionReachable } from '../regionView/regionViewModel.js';
 import { helperDefinitionFor } from './helperDefinition.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
+import { afterPanelOpen } from '../../app/core/panelManager.js';
 // eventBus will be injected during module initialization
 let eventBus = null;
 
@@ -2922,8 +2923,8 @@ class CommonUI {
       eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });
       log('info', `[commonUI] Published ui:activatePanel for regionsPanel.`);
 
-      // Then publish navigation
-      eventBus.publish('ui:navigateToRegion', { regionName: regionName });
+      // Then publish navigation (⛓ S1: once the panel exists)
+      afterPanelOpen('regionsPanel', () => eventBus.publish('ui:navigateToRegion', { regionName: regionName }));
       log(
         'info',
         `[commonUI] Published ui:navigateToRegion for ${regionName}.`
