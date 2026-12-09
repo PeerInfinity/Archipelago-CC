@@ -28,7 +28,7 @@ const HELPERS = JSON.parse(readFileSync(join(REPO, 'frontend/modules/mazeRoom/ti
 const REGIONS = RULES.regions['1'];
 
 describe('tile-arrival-fix — train pins', () => {
-    it('(b) the whole game certified at PLAY\'s landings raises exactly the 3 explained problems', () => {
+    it(`(b) the whole game certified at PLAY's landings raises exactly the ${EXPLAINED_PROBLEMS.length} explained problems`, () => {
         const { problems } = certifyPlaythroughMaze(RULES, HELPERS, {
             native: true, atlas: ATLAS, permissive: playthroughPermissiveLocations(), landings: playLandings(),
         });
