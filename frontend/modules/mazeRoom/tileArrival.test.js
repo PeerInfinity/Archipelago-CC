@@ -1,0 +1,203 @@
+/**
+ * ⛓ tile-arrival-fix (⚖ Robert 2026-12-09 "Game's tile, 1 exception"): maze PLAY lands every cross-level crossing of
+ * `seedling_playthrough_maze` on the GAME's tile (the source exit's `arrivalTile` = the certifier's `atlasLandings`),
+ * except the named `ARRIVAL_TILE_EXCEPTIONS`, which keep landing on the exit back (the door). Reset Player in a shared
+ * level world goes back to the part of the level the player is in.
+ *
+ * Play is driven as the app drives it: `buildWarehouse` (the maze's own deserializer) → `arrivedFromFor` (procgenPlayer's
+ * `user:regionMove`) → `mazeSpawn` (the panel's `_adoptLoadedRegion`). Nothing here re-implements a landing.
+ *
+ * The heavy pins (the whole-game certifier at play's landings; the exception set recomputed) are in
+ * `tileSpike/tileArrival.train.test.js`; the certifier at the regions where play ≠ the game is in
+ * `tileSpike/tileArrivalCertify.test.js`.
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import { ARRIVAL_TILE_EXCEPTIONS, arrivalTileException, sharedWorldResetCell } from './mazeArrival.js';
+import { createState, getExitAt, getObstacle, isFloor, sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
+import { CROSSINGS, G, REPO, RULES, SIDECARS, WAREHOUSE, landOf } from './tileArrival.fixture.js';
+
+const same = (a, b) => a?.x === b?.x && a?.y === b?.y;
+/**
+ * The AP region a landing puts the player in: the cell's owner; on a "no news" cell ('.': a landing obstacle, the
+ * partition's seam) the panel keeps the arrival region, so the pin asks the NEAREST owned floor cells (4-neighbour
+ * walk through '.') — they must all be one region's. `null` when they disagree or none is reached.
+ */
+const owner = (c, at) => {
+    const w = WAREHOUSE.get(c.target).world;
+    if (!w.sharedWorld) return c.target;
+    const own = sharedWorldOwnerAt(w, at.x, at.y);
+    if (own !== null) return own;
+    let frontier = [at];
+    const seen = new Set([`${at.x},${at.y}`]);
+    while (frontier.length > 0) {
+        const found = new Set();
+        const next = [];
+        for (const p of frontier) {
+            for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) {
+                const q = { x: p.x + dx, y: p.y + dy };
+                const k = `${q.x},${q.y}`;
+                if (seen.has(k) || !isFloor(w, q.x, q.y)) continue;
+                seen.add(k);
+                const o = sharedWorldOwnerAt(w, q.x, q.y);
+                if (o !== null) found.add(o); else next.push(q);
+            }
+        }
+        if (found.size > 0) return found.size === 1 ? [...found][0] : null;
+        frontier = next;
+    }
+    return null;
+};
+
+describe('tile-arrival-fix — play lands on the game\'s tile', () => {
+    it('the warehouse and the crossings are the committed preset\'s (not vacuous)', () => {
+        expect(WAREHOUSE.size()).toBe(Object.keys(SIDECARS).length);
+        expect(WAREHOUSE.refused.size).toBe(0);
+        expect(G.size).toBeGreaterThanOrEqual(300);
+        // every game landing is a crossing the app can make
+        const names = new Set(CROSSINGS.map((c) => c.exitName));
+        expect([...G.keys()].filter((k) => !names.has(k))).toEqual([]);
+    });
+
+    it('(a) every crossing the atlas lands lands on the game\'s tile G, except the named list (on the door)', () => {
+        const off = [];
+        let onG = 0;
+        for (const c of CROSSINGS) {
+            const g = G.get(c.exitName);
+            if (!g) continue;
+            const at = landOf(c);
+            if (arrivalTileException(c.exitName, c.target)) continue;
+            if (same(at, g)) onG += 1; else off.push(`${c.exitName}: (${at.x},${at.y}) ≠ G (${g.x},${g.y})`);
+        }
+        expect(off).toEqual([]);
+        expect(onG).toBe(G.size - ARRIVAL_TILE_EXCEPTIONS.length);
+    });
+
+    it('(g) the exception is keyed on (source exit, target region) and lands on the door (11,0) exactly', () => {
+        expect(ARRIVAL_TILE_EXCEPTIONS.map((x) => [x.sourceExit, x.target])).toEqual([
+            ['level_73__r8c2 -> level_72__r0c11', 'level_72__r0c11'],
+        ]);
+        for (const x of ARRIVAL_TILE_EXCEPTIONS) expect(x.reason.length).toBeGreaterThan(40);
+        const c = CROSSINGS.find((k) => k.exitName === 'level_73__r8c2 -> level_72__r0c11');
+        expect(c).toBeTruthy();
+        expect(landOf(c)).toEqual({ x: 11, y: 0 });
+        expect(G.get(c.exitName)).toEqual({ x: 11, y: 1 });
+        const w = WAREHOUSE.get(c.target).world;
+        expect(getExitAt(w, 11, 0)?.targetRegion).toBe('level_73__r8c2');
+        // keyed on BOTH: the same source exit with another target, or another exit into the target, is not excepted
+        expect(arrivalTileException('level_73__r8c2 -> level_72__r0c11', 'level_72__r6c17')).toBe(false);
+        expect(arrivalTileException('somewhere -> level_72__r0c11', 'level_72__r0c11')).toBe(false);
+    });
+
+    it('(d) region pin: every transition\'s play landing is owned by the arrival region, on the maze\'s floor', () => {
+        const bad = [];
+        let seam = 0;
+        for (const c of CROSSINGS) {
+            const at = landOf(c);
+            const w = WAREHOUSE.get(c.target).world;
+            // On an unowned seam cell the nearest owned cells may be two regions': there the landing must be the
+            // landing OBSTACLE the game puts the crossing on (L0's rocks, L71's shield lock, L112's rock lock), and the
+            // panel's region is the arrival's until a step onto an owned cell crosses.
+            const o = owner(c, at);
+            if (o === null && w.sharedWorld && sharedWorldOwnerAt(w, at.x, at.y) === null && getObstacle(w, at.x, at.y)) seam += 1;
+            else if (o !== c.target) bad.push(`${c.exitName}: (${at.x},${at.y}) owned by ${o}`);
+            else if (!isFloor(w, at.x, at.y)) bad.push(`${c.exitName}: (${at.x},${at.y}) is not floor`);
+        }
+        expect(bad).toEqual([]);
+        expect(seam).toBe(5);
+    });
+
+    it('mutant: play back to the first-exit pick (no tile, no region) misses G and the arrival region', () => {
+        const offG = CROSSINGS.filter((c) => G.has(c.exitName) && !same(landOf(c, { mutant: true }), G.get(c.exitName)));
+        const wrongRegion = CROSSINGS.filter((c) => owner(c, landOf(c, { mutant: true })) !== c.target);
+        expect(offG.length).toBeGreaterThan(300);
+        // the measure's (A): 6 crossings landed in another sub-region
+        expect(wrongRegion.length).toBeGreaterThanOrEqual(6);
+    });
+
+    /**
+     * ⛓ The arrivals that land ON an exit tile. The fix's own (the named exception's door) walk off in one move; the
+     * two that do not are the GAME's landing and today's alike (`PAD_LANDINGS`): L3 r8c6's pad is boxed by a rock the
+     * player STRIKES first (sword / spear / fire), and L84 r2c4 lands inside Seedling's 3×3 teleporter grid, where every
+     * neighbour is another teleporter. Neither is moved by this fix (the mutant lands there too).
+     */
+    it('(f) an arrival ON an exit tile walks off in one move, without re-triggering it (or is a named pad, as today)', () => {
+        const PAD_LANDINGS = ['level_11__r0c2 -> level_3__r8c6', 'level_83 -> level_84__r2c4'];
+        const everyItem = new Set();
+        const walk = (r) => { if (r?.rule === 'Has') everyItem.add(r.args.item_name); for (const k of r?.children ?? []) walk(k); };
+        for (const r of Object.values(RULES.regions['1'])) for (const e of r.exits ?? []) walk(e.access_rule);
+        const walksOff = (w, at) => {
+            const s = createState(w);
+            s.player_pos = { ...at };
+            s.inventory = new Set(everyItem);
+            return ['N', 'S', 'E', 'W'].map((d) => step(w, s, d)?.player_pos)
+                .some((p) => p && !(p.x === at.x && p.y === at.y) && !getExitAt(w, p.x, p.y));
+        };
+        const onDoor = [];
+        for (const c of CROSSINGS) {
+            const at = landOf(c);
+            const w = WAREHOUSE.get(c.target).world;
+            if (!getExitAt(w, at.x, at.y)) continue;
+            const today = landOf(c, { mutant: true });
+            onDoor.push({ name: c.exitName, target: c.target, off: walksOff(w, at),
+                todayStuck: Boolean(getExitAt(w, today.x, today.y)) && !walksOff(w, today) });
+        }
+        expect(onDoor.filter((d) => arrivalTileException(d.name, d.target)).map((d) => d.off))
+            .toEqual(ARRIVAL_TILE_EXCEPTIONS.map(() => true));
+        expect(onDoor.filter((d) => !d.off).map((d) => d.name).sort()).toEqual(PAD_LANDINGS);
+        // ⛓ not made worse: today's landing for each is an exit tile with no walk off too
+        expect(onDoor.filter((d) => !d.off).map((d) => [d.name, d.todayStuck])).toEqual(PAD_LANDINGS.map((n) => [n, true]));
+    });
+
+    it('(e) Reset Player in a shared world lands in the CURRENT sub-region, for every non-carrier member', () => {
+        const members = [];
+        for (const region of WAREHOUSE.keys()) {
+            const w = WAREHOUSE.get(region).world;
+            if (!w.sharedWorld || SIDECARS[region]?.playable_payload) continue; // a carrier's entrance is its own
+            members.push(region);
+        }
+        const bad = [];
+        let wasElsewhere = 0;
+        for (const m of members) {
+            const w = WAREHOUSE.get(m).world;
+            if (sharedWorldOwnerAt(w, w.entrance.x, w.entrance.y) !== m) wasElsewhere += 1; // the carrier's entrance
+            // with no arrival, and with every arrival a crossing into it gives
+            const arrivals = [null, ...CROSSINGS.filter((c) => c.target === m).map((c) => landOf(c))];
+            for (const a of arrivals) {
+                const cell = sharedWorldResetCell(w, m, a);
+                if (!cell || sharedWorldOwnerAt(w, cell.x, cell.y) !== m) bad.push(`${m} from ${JSON.stringify(a)} → ${JSON.stringify(cell)}`);
+            }
+        }
+        expect(bad).toEqual([]);
+        expect(members.length).toBe(203);
+        expect(wasElsewhere).toBeGreaterThanOrEqual(199);
+        // a plain world keeps createState's entrance
+        const plain = WAREHOUSE.keys().find((r) => !WAREHOUSE.get(r).world.sharedWorld);
+        expect(sharedWorldResetCell(WAREHOUSE.get(plain).world, plain, { x: 0, y: 0 })).toBeNull();
+    });
+});
+
+describe('tile-arrival-fix — the certifier\'s `landings` option is test-only', () => {
+    it('no production file passes `landings` to certifyPlaythroughMaze', () => {
+        const files = [];
+        const walkDir = (d) => {
+            for (const n of readdirSync(d)) {
+                if (n === 'node_modules' || n.startsWith('.')) continue;
+                const p = join(d, n);
+                const st = statSync(p);
+                if (st.isDirectory()) walkDir(p);
+                else if (/\.(m?js)$/.test(n) && !/\.(test|slow\.test|train\.test|calib\.test)\.js$/.test(n)) files.push(p);
+            }
+        };
+        for (const d of ['frontend/modules', 'scripts']) walkDir(join(REPO, d));
+        const callers = files.filter((f) => readFileSync(f, 'latin1').includes('certifyPlaythroughMaze('));
+        expect(callers.length).toBeGreaterThan(1); // not vacuous: the probe and the certifier itself
+        const passing = callers.filter((f) => {
+            const src = readFileSync(f, 'latin1').replace(/export function certifyPlaythroughMaze\(/g, '');
+            return [...src.matchAll(/certifyPlaythroughMaze\(([^;]*?)\)\s*[;,)]/gs)].some((m) => /\blandings\s*[:,}]/.test(m[1]));
+        }).map((f) => relative(REPO, f));
+        expect(passing).toEqual([]);
+    });
+});
