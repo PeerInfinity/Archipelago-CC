@@ -878,7 +878,7 @@ export const SHIPPED_PRESETS = Object.freeze([
         label: 'Region libraries (shuffled spiral)',
         group: PRESET_GROUPS.shuffledSpiral,
         description: 'Pre-built regions as the only content source: the served '
-            + 'Demo Maze Pack ×3 and Demo Bounce Pack ×2, no substrate quota. '
+            + 'Demo Maze Pack ×3 and Demo Bounce Pack ×3, no substrate quota. '
             + 'Look at the Region libraries subsection (both packs ticked, with '
             + 'their counts) and at the library rooms on the composite map; the '
             + 'selection is carried by file, so a pack that changes on disk is '
@@ -897,7 +897,7 @@ export const SHIPPED_PRESETS = Object.freeze([
             substrateMode: 'quotas',
             libraries: [
                 { source: 'served', file: 'demo-maze-pack.json', library_id: 'demo-maze-pack-a5a4a62d', count: 3 },
-                { source: 'served', file: 'demo-bounce-pack.json', library_id: 'demo-bounce-pack-0b3f5b39', count: 2 },
+                { source: 'served', file: 'demo-bounce-pack.json', library_id: 'demo-bounce-pack-22aec231', count: 3 },
             ],
         },
     },

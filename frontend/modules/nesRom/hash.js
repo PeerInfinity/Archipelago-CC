@@ -5,7 +5,7 @@
  *
  *   crc32(bytes)          CRC-32 (IEEE 802.3, reflected, poly 0xEDB88320): `data_version`, spec §3.
  *   crc16CcittFalse(b)    CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflection, no xorout): `header_crc`, spec §2.
- *   sha1(bytes)           SHA-1, 20 bytes: `rom_id` = its first 4 bytes over the game name, spec §2.
+ *   sha1(bytes)           SHA-1, 20 bytes: `rom_id` = its first 4 bytes over game name ‖ 0x00 ‖ packed data (manifest.js `romIdFor`), spec §2.
  *   canonicalJson(value)  keys sorted at every depth, no whitespace (spec §3).
  */
 

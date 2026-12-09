@@ -786,7 +786,7 @@ describe('documentLibrary — source pins', () => {
         expect(importsOf('documentLibraryIdb.js')).toEqual(['./documentLibrary.js']);
     });
 
-    it('only documentLibraryIdb.js opens an IndexedDB database in the app\'s own sources', () => {
+    it('only documentLibraryIdb.js (and, its own database, the Seedling checkpoint store) opens an IndexedDB database in the app\'s own sources', () => {
         const submodules = [...readFileSync(join(REPO, '.gitmodules'), 'latin1').matchAll(/^\s*path\s*=\s*(.+)$/gm)]
             .map((m) => join(REPO, m[1].trim()));
         const skip = new Set(['node_modules', 'libs', 'dist', 'external', '.git']);
@@ -806,6 +806,8 @@ describe('documentLibrary — source pins', () => {
         expect(found.sort()).toEqual([
             // pre-existing: the standalone bounce demo page caches the original SWF it fetched (its own DB, its own page)
             'modules/bounceDemo/djReal/index.html',
+            // ⛓ seedling-checkpoints-idb: the Seedling checkpoint runs, its own database (storageCensus declares it)
+            'modules/flashPanel/seedlingCheckpointIdb.js',
             'modules/procgenCore/documentLibraryIdb.js',
         ]);
     });
