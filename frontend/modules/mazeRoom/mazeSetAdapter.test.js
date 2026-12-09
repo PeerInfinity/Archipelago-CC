@@ -35,11 +35,14 @@ import { serializeMazeWorld } from './mazeSerializer.js';
 import { serializeMazeLevel } from './procgenMaze.js';
 import { captureExtract, captureSerialize } from './mazeLabCapture.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
+import { NATIVE_MARKER, viewOnlyKindOf } from './mazeDerivedCopy.js';
+import { interiorExportRefusal } from './mazeSetLab.js';
 import {
     LIBRARY_FIELDS, MAZE_CAPTURE_DEPS, MazeSetAdapterError, ROOM_FIELDS, SET_OP_KINDS,
     closeRoomSession, createMazeSetAdapter, createSetSession, deriveAtlasOf, downloadLibrary,
     emptyMazeOverlay, exitRuleKey, exitsOfRoom, isMazeSetRefusal, locationRuleKey, readSetCell,
-    rulesJsonOf, setRecord, setWriteOps, validateForDownload, whatLinksHere,
+    rulesJsonOf, setRecord, setWriteOps, validateForDownload, viewOnlyRefusal, whatLinksHere,
 } from './mazeSetAdapter.js';
 
 const LIBRARY = JSON.parse(readFileSync(
@@ -990,11 +993,79 @@ describe('⛓⛓ F1 — a Seedling-derived room in a library: interior exits, vi
         expect(desc).toMatch(VIEW_ONLY);
     });
 
-    it('⛔ a sided room handed back with a NEW side-null exit is refused (no tool makes an interior exit until F3)', () => {
+    /**
+     * ⛓ F3 lab-maze-exits-entry-gates (⚖ js-37 / design-14, Phase 0 § 2.2): a NEW side-null exit is the Exit tool's, not a
+     * kind change. The room stays EDITABLE (marked `maze_native` at entry level, carried by every later close), the exit
+     * keeps `side: null`, and it is counted in `interior_exits`.
+     * ⛔ MUTANTS: the F1 "new interior exit … until F3" branch restored (this row refuses); the marker not written (the
+     * room turns view-only: the second close refuses); the marker dropped on the second close.
+     */
+    it('⛓ F3 — a sided room handed back with a NEW side-null exit is accepted, marked maze_native, and stays editable', () => {
         const s = sessionOf();
         const entry = entryAt(s, 0);
-        const extra = { ...entry.payload.exits[0], exit_id: 'f1_new', side: null };
-        const desc = refusal(s, { op: 'replace-room', room: 0, payload: { ...entry.payload, exits: [...entry.payload.exits, extra] } });
-        expect(desc).toMatch(/its new exit f1_new has no side \(an interior exit\), and no tool makes an interior exit until F3/);
+        const { width, tiles, entrance } = entry.payload;
+        const taken = new Set([...entry.payload.exits, entrance, ...(entry.payload.items ?? [])].map((c) => `${c.x},${c.y}`));
+        const at = tiles.findIndex((t, k) => t === 0 && !taken.has(`${k % width},${Math.floor(k / width)}`));
+        const extra = { exit_id: 'f3_new', x: at % width, y: Math.floor(at / width), side: null };
+        const r = s.apply({ op: 'replace-room', room: 0, payload: { ...entry.payload, exits: [...entry.payload.exits, extra] } });
+        expect(r.ok, r.description).toBe(true);
+        const after = entryAt(s, 0);
+        expect(after.maze_native).toBe(true);
+        expect(after.interior_exits).toBe(1);
+        expect(after.payload.exits.find((x) => x.exit_id === 'f3_new').side).toBeNull();
+        expect(viewOnlyRefusal(after, 0)).toBeNull();
+        // a second, unchanged close keeps the mark and is a no-op on the entry
+        const again = s.apply({ op: 'replace-room', room: 0, payload: after.payload });
+        expect(again.ok, again.description).toBe(true);
+        expect(JSON.stringify(entryAt(s, 0))).toBe(JSON.stringify(after));
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ F3 lab-maze-exits-entry-gates — THE `maze_native` MARK GATES EDITABILITY ONLY (⚖ js-37 (2), design-14 (a))
+ * ══════════════════════════════════════════════════════════════════════ */
+describe('⛓⛓ F3 — `maze_native`: written by the close of an editable room that gains interior exits, read for editability only', () => {
+    /** A one-room session whose room gained an interior exit through replace-room (the lab's close after the Exit tool). */
+    const markedSession = () => {
+        const s = sessionOf();
+        const entry = s.record().library.entries[0];
+        const { width, tiles, entrance } = entry.payload;
+        const taken = new Set([...entry.payload.exits, entrance, ...(entry.payload.items ?? [])].map((c) => `${c.x},${c.y}`));
+        const at = tiles.findIndex((t, k) => t === 0 && !taken.has(`${k % width},${Math.floor(k / width)}`));
+        const extra = { exit_id: 'f3_new', x: at % width, y: Math.floor(at / width), side: null };
+        const r = s.apply({ op: 'replace-room', room: 0, payload: { ...entry.payload, exits: [...entry.payload.exits, extra] } });
+        expect(r.ok, r.description).toBe(true);
+        return s;
+    };
+
+    it('the REAL loader accepts a library holding the mark (no validator hunk): download validation and parseRegionLibrary', () => {
+        const s = markedSession();
+        expect(s.record().library.entries[0][NATIVE_MARKER]).toBe(true);
+        const v = validateForDownload(s);
+        expect(v.errors).toEqual([]);
+        const parsed = parseRegionLibrary(JSON.stringify(downloadLibrary(s).library));
+        expect(parsed.errors).toEqual([]);
+        expect(parsed.ok).toBe(true);
+        expect(parsed.library.entries[0][NATIVE_MARKER]).toBe(true);
+    });
+
+    /** ⛔ MUTANT: the export keyed on the mark (a marked room let through) — this row goes red. */
+    it('⛔ a marked room with interior exits is STILL refused at export by name (the mark never feeds export)', () => {
+        const entries = markedSession().record().library.entries;
+        expect(interiorExportRefusal(entries)).toMatch(/cannot be exported: it carries interior exits \(1 — teleporters \/ doors \/ seams\)/);
+    });
+
+    /** ⛔ MUTANT: the mark read before `level` — a forged mark on a Seedling-derived room would open it editable. */
+    it('⛔ a forged mark on a Seedling-derived room leaves it view-only, by `derived`', () => {
+        const payload = JSON.parse(readFileSync(fileURLToPath(new URL(
+            '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)), 'utf8')).preset_sidecars['1'].level_6.playable_payload;
+        expect(viewOnlyKindOf({ entry_id: 'level_6', payload, [NATIVE_MARKER]: true })?.kind).toBe('derived');
+    });
+
+    it('⛔ an unmarked interior room (an F1-era capture) stays view-only; the mark alone makes it editable', () => {
+        const entry = markedSession().record().library.entries[0];
+        const { [NATIVE_MARKER]: _m, ...unmarked } = entry;
+        expect(viewOnlyKindOf(unmarked)?.kind).toBe('interior');
+        expect(viewOnlyKindOf(entry)).toBeNull();
     });
 });

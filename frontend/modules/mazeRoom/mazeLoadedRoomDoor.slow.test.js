@@ -33,7 +33,7 @@ import { describe, expect, it } from 'vitest';
 import './mazeRoomLibrary.js'; // the registry's maze entry: the lab loader's capability check runs as in the app
 import { labRoundTrip, roomBaseline } from './mazeLoadedRoomDoor.js';
 import {
-    LAB_CAPTURE_DEPS, captureSerialize, captureSerializeCore, countedRequirements, levelWorldFields, namesOnlyExtraction,
+    LAB_CAPTURE_DEPS, authoredEntryGates, captureSerialize, captureSerializeCore, countedRequirements, levelWorldFields, namesOnlyExtraction,
 } from './mazeLabCapture.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
@@ -110,6 +110,7 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         const gainsActionLib = [];
         const captureMoves = [];
         const levelWorldOnPlain = [];
+        const authoredGatesOnPlain = [];
         const levelWorldMoves = [];
         const passesReordered = [];
         const roundTripMoves = [];
@@ -151,6 +152,15 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                         const lw = levelWorldFields(world);
                         const interior = (entry.playable_payload.exits ?? []).some((x) => x.side === null);
                         if (!interior && lw !== null) levelWorldOnPlain.push(key);
+                        // ⛓ F3 — (4) the authored-gate branch writes on NO committed room: a room without interior exits
+                        //   either holds no gate or its tile kinds already wrote them (the five `tile_kinds_demo` rooms)
+                        if (!interior) {
+                            const plain = captureSerialize(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
+                            const core = captureSerializeCore(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
+                            if (authoredEntryGates(world, core) !== null || JSON.stringify(plain) !== JSON.stringify(core)) {
+                                authoredGatesOnPlain.push(key);
+                            }
+                        }
                         if (interior) {
                             const core = captureSerializeCore(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
                             const full = captureSerialize(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
@@ -234,6 +244,7 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         //   (1)/(2)'s, byte for byte (with `captureMoves` above: the 1,066 non-derived captures do not move); a room WITH
         //   them keeps each field byte-equal to its payload, the pull `passes` of the rooms named set-equal (⚖ design-13 Q2)
         expect(levelWorldOnPlain).toEqual([]);
+        expect(authoredGatesOnPlain).toEqual([]);
         expect(levelWorldMoves).toEqual([]);
         expect([...new Set(passesReordered)].sort()).toEqual(PASSES_REORDERED);
     });
