@@ -1,0 +1,1 @@
+{"D":5,"MODE":"start","ok":false,"stalls":null,"rowClean":0,"cleanList":[],"tried":49,"tally":{"row:beamtower@208,248":49,"leg0:beamtower@144,200":13}}

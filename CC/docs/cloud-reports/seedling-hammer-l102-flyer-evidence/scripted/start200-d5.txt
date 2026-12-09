@@ -1,0 +1,1 @@
+{"D":5,"MODE":"start","ok":false,"stalls":null,"rowClean":19,"cleanList":[117,118,119,120,121,122,127,128,133,149,150,151,152,153,154,163,198,199,200],"tried":151,"tally":{"row:beamtower@208,248":8,"row:flyer@192,144":124,"leg0:beamtower@144,200":50,"rest:spinningaxe@112,144":17,"rest:beamtower@144,200":2}}

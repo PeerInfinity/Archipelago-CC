@@ -1,0 +1,5 @@
+{"D":5,"MODE":"early","ok":false,"stalls":null,"rowClean":6,"rowFirst":[0,0],"tried":36,"tally":{"rest:spinningaxe@112,144":6,"row:beamtower@208,248":30,"leg0:beamtower@144,200":13,"leg0:beamtower@208,248":13}}
+
+real	0m11.464s
+user	0m8.692s
+sys	0m0.316s

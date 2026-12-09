@@ -1,0 +1,5 @@
+{"D":5,"MODE":"start","ok":false,"stalls":null,"rowClean":0,"rowFirst":null,"tried":539,"tally":{"row:beamtower@208,248":36,"row:flyer@192,144":503,"leg0:beamtower@144,200":13}}
+
+real	1m25.144s
+user	1m17.496s
+sys	0m0.982s
