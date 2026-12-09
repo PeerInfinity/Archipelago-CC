@@ -192,7 +192,7 @@ describe('HAZ-1 — the skips: each its own reason, and no rng draw', () => {
         const w = crossing();
         w.obstacleLib = { gate: { kind: 'door', clear_set: [items] } };
         w.obstacles = new Map([['3,1', 'gate']]);
-        expect(hazardLawAxis(w)).toEqual({ skip: HAZARD_ROOM_SKIPS.axisTooLarge });
+        expect(hazardLawAxis(w)).toEqual({ skip: HAZARD_ROOM_SKIPS.axisTooLarge, size: HAZARD_LAW_MAX_AXIS + 1 });
         expect(placeNeutralHazards(w, { count: 1, shapeMix: PACK_MIX }, countingRng(1)).skip).toBe(HAZARD_ROOM_SKIPS.axisTooLarge);
     });
 
@@ -341,7 +341,9 @@ describe('HAZ-1/HAZ-2 — a whole world naming the pack (the shipped hazards def
             expect(thrown.message).toContain('the room "pack_room" cannot be exported');
             expect(thrown.message).toContain('hazards (');
             expect(mazeFeaturesOf(s.playable_payload)).toContain('moving_hazard');
-            expect(derivationStatus('moving_hazard', derivationContext(s.playable_payload)).verdict).toBe('refuse');
+            // ⛓ HAZ-EXPORT-1: C0's unpriced row derives (verified per export, `mazeHazardRule`); `mazeGridFor` above still
+            //   refuses the field. Whether a GENERATED room exports through the lab is pinned in mazeExportDerivedRules.
+            expect(derivationStatus('moving_hazard', derivationContext(s.playable_payload)).verdict).toBe('derives');
         }
     }, 120_000);
 

@@ -89,7 +89,7 @@ export function hazardLawAxis(world) {
     for (const p of world.pulsers ?? []) if (p?.token) held.add(p.token);
     for (const t of Object.values(world.trapLib ?? {})) if (t?.active) held.add(t.active);
     const items = [...out].filter((i) => !held.has(i)).sort();
-    if (items.length > HAZARD_LAW_MAX_AXIS) return { skip: HAZARD_ROOM_SKIPS.axisTooLarge };
+    if (items.length > HAZARD_LAW_MAX_AXIS) return { skip: HAZARD_ROOM_SKIPS.axisTooLarge, size: items.length };
     return { items };
 }
 

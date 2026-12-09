@@ -116,7 +116,7 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
         priced: row('derives', 'thin: 2 hand rooms, 0 corpus'),
     }),
     moving_hazard: Object.freeze({
-        unpriced: row('refuse', '`step` does not model moving hazards; play applies them (`hazardRuntime`), and the derived rule assumes every hazard can be waited out — measured false: a hazard bouncing along a one-wide corridor blocks the far side even when waiting. Pending the user\'s content-pack decision on moving hazards'),
+        unpriced: row('derives', 'verified per export: the hazard rule (mazeHazardRule.hazardReachRule) is the native reach, `step` plus `hazardRuntime` time-expanded, phase 0 on entry, waits bounded by the LCM, ANDed onto the engine rule and checked over every inventory of the room\'s axis; past a bound (an unreadable hazard or axis, an axis over 10, a search over its state cap) the export refuses by name'),
         priced: row('refuse', 'the runtime refuses an item-action world with hazards by name (`planItemActions`)'),
     }),
     /* ── Seedling features the maze does not model (fidelity fences); no maze edit half declares them. ── */
