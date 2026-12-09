@@ -704,7 +704,9 @@ describe('who takes the box', () => {
             // fidelity WANDKILL: the plain wand's kill of the six Enemy classes, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-wandkill.mjs',
             // fidelity WANDKILLBLAST: the wand kill's Explosion — its player half and a staged second body, on the game (import door: `isEntryPoint` → main())
-            'probe-seedling-wandkillblast.mjs'];
+            'probe-seedling-wandkillblast.mjs',
+            // fidelity WANDCHASERKILL: the wand kill of the six non-Bulb bridged chasers, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-wandchaserkill.mjs'];
         const isGuarded = (f) => {
             const text = readFileSync(join(HERE, f), 'utf8');
             return text.includes('takeBoxLockOrExit(')
