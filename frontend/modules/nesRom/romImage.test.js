@@ -96,7 +96,9 @@ describe('refusals', () => {
     const withLayout = (patch) => { const l = structuredClone(layout); patch(l); return l; };
     it('a layout this converter does not know is refused by name', () => {
         expect(() => checkEngineLayout(withLayout((l) => { l.spec = '2.0'; }))).toThrow(/unknown spec "2.0"/);
-        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 2; }))).toThrow(/unknown data_format_version 2/);
+        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version += 1; }))).toThrow(new RegExp(`unknown data_format_version ${layout.data_format_version + 1}`));
+        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 1; }))).toThrow(/unknown data_format_version 1/); // S3b's format
+        expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.2.0'; }))).toThrow(/unknown engine_version "0.2.0"/); // S3b's engine
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '9.9.9'; }))).toThrow(/unknown engine_version "9.9.9"/);
         expect(() => checkEngineLayout(withLayout((l) => { l.engine = 'other'; }))).toThrow(/engine "other"/);
         expect(() => checkEngineLayout(withLayout((l) => { l.board.mapper = 0; }))).toThrow(/mapper 0/);

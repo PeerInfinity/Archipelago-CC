@@ -73,6 +73,6 @@ Each file has a vitest beside it. The four acceptance pins:
 - `apnesHost.test.js`: the host against a fake memory: attach order, ring overflow, reset, save-state reloads.
 - `chr.test.js`: the palette is jsnes's, the quantiser is the CIE76 nearest, the font is read from the PNG equal to its producer's glyphs, the looks follow Q6, the allocator refuses a world with too many colours (with the numbers), the CHR decodes back to the looks.
 - `romCommitted.test.js`: the committed AP_3 ROM has exactly one valid header; `--check` passes, and turns red on a changed preset colour and on a moved engine release.
-- `romPixels.test.js`: the committed AP_3 ROM in jsnes: in every room, each cell's dominant colour on screen equals the colour decoded from the ROM's own CHR, metatile and palette bytes, and equals chr.js's look for that cell.
+- `romPixels.test.js`: the committed AP_3 ROM in jsnes (VANILLA), in its start room and in the first room with doors (walked to on the engine model's shortest path): every pixel of every cell equals the colour decoded from the ROM file's own CHR, metatile and palette bytes, each cell's dominant colour equals chr.js's look, and each door shows its content-set colour.
 
 The test worlds are `procgen_maze` AP_1–3 and `procgen_topdown` AP_1.
