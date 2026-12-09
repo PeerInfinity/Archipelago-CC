@@ -21,7 +21,7 @@ No planner follow-up arrived during the session.
   hitless (scripted walk plus the solver's own rest). That walk solves 58 of the 60 phases OFF refuses. Together with
   OFF it covers 178 of 180.
 - **The solver build of that walk is NOT landable as built.** On the leg it solves 108/180 against OFF's 120/180
-  (40 gained, 52 lost, no hits on either side). L104 leg: `L104_RESULT`.
+  (40 gained, 52 lost, no hits on either side). On the L104 leg (`level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144`) it **loses nothing**: 180/180 ON and OFF, the same 180 answers, 0 hits. The arm was asked 148 times there, and every time the stance was inside a chaser's leash (`unsafe` 148, kept 0) (`evidence/sweep/l104-*.jsonl`).
 - **The game agrees with the model**: wasm `seedling_bot_ap_p4h`, two newly solved L102 arrivals (d=5, d=10), each
   played twice. All four plays were GAME YES with 0 hits and 0 contact ticks, ending in level 104. No fidelity hand-over.
 - **The one thing to know first:** the flyer is beaten by *where* the walk waits, not by how long. What loses phases is
@@ -193,7 +193,9 @@ arrival.
   - `level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64`
 - **No chaser at the door, 3 legs.** The stance is safe, so the arm CAN run there if the PHASE arm reaches it with a
   beam reason:
-  - `level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144` (the brief's L104 leg, measured in §2);
+  - `level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144` (the brief's L104 leg). Measured in §2, the arm is asked
+    there 148 times, but at the stance where the walk stands mid-leg a chaser is always within its leash, so it never
+    previews: 180/180 either way. The census looks at the arrival and the doorstep only, not the mid-leg stance;
   - `level_107 <- in_L102_224_96 -> exit:out_teleporter_304_176`
   - `level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48`
 - **Clear (the plain walk never enters a beam reach), 9 legs.** The arm is not reached on them.
