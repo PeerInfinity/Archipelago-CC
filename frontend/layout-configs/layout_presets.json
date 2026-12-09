@@ -380,8 +380,8 @@
             },
             {
               "type": "component",
-              "componentType": "modulesPanel",
-              "title": "Modules"
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             }
           ]
         }
@@ -460,8 +460,8 @@
             },
             {
               "type": "component",
-              "componentType": "modulesPanel",
-              "title": "Modules"
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             }
           ]
         }
@@ -540,8 +540,8 @@
             },
             {
               "type": "component",
-              "componentType": "modulesPanel",
-              "title": "Modules"
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             }
           ]
         },
@@ -659,8 +659,8 @@
             },
             {
               "type": "component",
-              "componentType": "modulesPanel",
-              "title": "Modules"
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             }
           ]
         }
@@ -734,8 +734,8 @@
             },
             {
               "type": "component",
-              "componentType": "modulesPanel",
-              "title": "Modules"
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             }
           ]
         }

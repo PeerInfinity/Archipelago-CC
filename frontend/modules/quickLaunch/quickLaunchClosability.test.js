@@ -130,3 +130,25 @@ describe('⚖ 512327e7: a mode may leave Quick Launch out at launch', () => {
         }
     });
 });
+
+describe('⚖ fbd8c274: modes that had Modules but not Quick Launch now open Quick Launch in its place', () => {
+    const presets = JSON.parse(source('layout-configs/layout_presets.json'));
+    const types = (o) => (Array.isArray(o) ? o.flatMap(types)
+        : (o && typeof o === 'object')
+            ? [...(o.type === 'component' ? [o.componentType] : []), ...Object.values(o).flatMap(types)] : []);
+    const SWAPPED = ['metamath', 'depgraph', 'textadventure', 'vibecoding', 'apcalc'];
+    it.each(SWAPPED)('%s has a Quick Launch tab, no Modules tab, and its Quick Launch is unclosable', (name) => {
+        const t = types(presets[name]);
+        expect(t.filter((x) => x === 'quickLaunchPanel')).toHaveLength(1);
+        expect(t).not.toContain('modulesPanel');
+        expect(types(lockUnclosable(presets[name], new Set(['quickLaunchPanel'])))).toEqual(t);
+        const locked = JSON.stringify(lockUnclosable(presets[name], new Set(['quickLaunchPanel'])));
+        expect(locked).toMatch(/"componentType":"quickLaunchPanel","title":"Quick Launch","isClosable":false/);
+    });
+    it('no preset opens Modules without Quick Launch', () => {
+        for (const [name, cfg] of Object.entries(presets)) {
+            const t = types(cfg);
+            if (t.includes('modulesPanel')) expect([name, t.includes('quickLaunchPanel')]).toEqual([name, true]);
+        }
+    });
+});
