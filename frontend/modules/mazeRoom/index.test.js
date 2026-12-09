@@ -65,7 +65,7 @@ describe('mazeRoom index — maze:loadRegion wiring', () => {
         eventBus.publish('maze:loadRegion', { region_id: 'region_0_0', world: {}, arrivedFrom: null });
         const activate = eventBus.published.find((p) => p.event === 'ui:activatePanel');
         expect(activate).toBeDefined();
-        expect(activate.data).toEqual({ panelId: 'mazeRoomPanel' });
+        expect(activate.data).toEqual({ panelId: 'mazeRoomPanel', ensure: false });
     });
 
     it('buffers the payload when no panel instance is registered', () => {

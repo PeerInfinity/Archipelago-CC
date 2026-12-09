@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalJson, crc16CcittFalse, crc32, sha1, toHex, utf8 } from './hash.js';
+import { createHash } from 'node:crypto';
+import { canonicalJson, crc16CcittFalse, crc32, sha1, sha256, toHex, utf8 } from './hash.js';
 
 describe('nesRom hash', () => {
     it('CRC-32 has the standard check value', () => {
@@ -16,6 +17,16 @@ describe('nesRom hash', () => {
         expect(toHex(sha1('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq')))
             .toBe('84983e441c3bd26ebaae4aa1f95129e5e54670f1');
         expect(toHex(sha1('a'.repeat(1000)))).toBe('291e9a6c66994949b57ba5e650361e98fc36b1ba');
+    });
+    it('SHA-256 matches the FIPS 180 vectors and node:crypto across block boundaries', () => {
+        expect(toHex(sha256('abc'))).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+        expect(toHex(sha256(''))).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+        expect(toHex(sha256('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq')))
+            .toBe('248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1');
+        for (const n of [55, 56, 63, 64, 65, 1000, 40976]) {
+            const b = Uint8Array.from({ length: n }, (_, i) => (i * 131 + 7) & 0xFF);
+            expect(toHex(sha256(b))).toBe(createHash('sha256').update(b).digest('hex'));
+        }
     });
     it('canonical JSON sorts keys at every depth and has no whitespace', () => {
         expect(canonicalJson({ b: 1, a: [{ d: 2, c: 3 }], u: undefined })).toBe('{"a":[{"c":3,"d":2}],"b":1}');

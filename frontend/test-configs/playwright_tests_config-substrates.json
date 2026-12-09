@@ -2844,6 +2844,12 @@
             "_comment": "AN-REGIONS-2 (⚖ Robert 2026-12-07 'Also host Last Tide', 'Two steps (Recommended)'; names 'Yes, use them (Recommended)'): the committed The Last Tide preset, the third typed mystery world and the first with regions, played as an-mystery-closing-film-record plays The Closing Film (the same row function over its own preset). Each act's `at` includes the way to its region (fixtures/travelUnits.js, the game's rule), and some act paid one; every observation the case declares is placed, in 1..present; then on the page: Resources' 'You are at …', a card's way to another region, and the Region Graph's AN region boxes (per group), every word regionWords.js's."
         },
         {
+            "id": "an-mystery-count-at-ten-record",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "AN-COUNTTEN-1 (⚖ Robert 2026-12-07 'Host Count at Ten (Recommended)'; names 'Yes, use them (Recommended)' and shared labels 'Yes, numbered (Recommended)', 2026-12-08): the committed Count at Ten preset, the fourth typed mystery world (half hours, effects, a learnt box, no regions), played as an-mystery-closing-film-record plays The Closing Film (the same row function over its own preset): at least two loops, every loop in the record in order, each act's `at` its start, every observation the case declares placed in 1..present."
+        },
+        {
             "id": "playback-bot-loop-mode-maze",
             "enabled": true,
             "category": "Playback Bot",
@@ -3136,6 +3142,36 @@
             "enabled": true,
             "category": "Seedling wasm runtime",
             "_comment": "seedling-js-restart-arm-fix. seedling_atlas on wasm: a controller walk up the owl's nest stairs (the earlier engine use), stopped; the Menu's Restart with no walk in flight arms no arrival watch (stoppedWalks 0, watching 0); the same stairs by keys then cross and nothing is held. Red on main (the unconditional arm). Batch seedling-wasm."
+        },
+        {
+            "id": "panel-on-demand-reopens-closed-tab",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-twice-one-tab",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-focus-lock-no-focus",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-modules-off-stays-off",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-navigate-lands-on-new-panel",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-background-raise-keeps-closed",
+            "enabled": true,
+            "category": "Panel open on demand"
         }
     ]
 }

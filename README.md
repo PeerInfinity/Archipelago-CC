@@ -166,3 +166,4 @@ Licences and terms for everything below that is not MIT are in [NOTICE.md](NOTIC
 - Uses [metamath-py](https://pypi.org/project/metamath-py/) for the MetaMath apworld
 - Flash games recompiled to WebAssembly with SWFRecomp and SWFModernRuntime by LittleCube (MIT), via the [SWFRecomp-CC](https://github.com/PeerInfinity/SWFRecomp-CC) fork; the in-browser recompiler's bundled libraries are listed in [swfrecomp-browser](https://github.com/PeerInfinity/swfrecomp-browser)
 - Optional Flash playback through [Ruffle](https://ruffle.rs/), loaded from a CDN
+- NES maze ROMs: the engine is [ap-nes-maze-engine](https://github.com/PeerInfinity/ap-nes-maze-engine) (MIT, this project's own), built with [llvm-mos](https://llvm-mos.org) (Apache-2.0 with LLVM exceptions); they run in [jsnes](https://github.com/bfirsh/jsnes) by Ben Firshman (Apache-2.0)
