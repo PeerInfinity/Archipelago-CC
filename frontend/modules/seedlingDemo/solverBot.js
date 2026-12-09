@@ -34498,6 +34498,9 @@ function solveSegmentUnder({
                 }
                 const wpAt = dodge.walk.samples[upto - 1]?.wp ?? 0;
                 if (dodge.series) PHASE_SERIES_PARTIAL_COUNTS.driven += 1;
+                // ⛓ WALL_LANE_LEASH_STALL (OFF: never set): driven past the band, the walk re-plans from where it stands
+                // (the steered walk may still aim at a waypoint it has passed — the row's far end below the climb)
+                if (dodge.leash && dodge.partial) return { escalations };
                 // ⛓ fidelity SPINNINGAXE D2: a PARTIAL stall says so, so the walk re-probes (`partialDodgeReprobe`).
                 return { wps: dodge.wps.slice(Math.max(0, wpAt)), escalations,
                     ...(dodge.partial ? { partial: dodge.partial } : {}) };
