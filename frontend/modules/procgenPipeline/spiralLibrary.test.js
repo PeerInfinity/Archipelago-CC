@@ -145,6 +145,30 @@ describe('region library as a spiral content source', () => {
         expect([...grid.allRegions()].every((r) => r.playable_payload.tiles.length === 81)).toBe(true);
     });
 
+    /**
+     * ⛓ F3 lab-maze-exits-entry-gates (⚖ design-15 condition 2) — candidacy IGNORES `maze_native`: the same library with
+     * every entry marked arranges byte-identically to the unmarked one, and a marked interior room is never picked.
+     * MUTANT: key candidacy on the mark (admit a marked interior entry, or drop a marked plain one) → this row goes red.
+     */
+    it('F3: `maze_native` never changes candidacy — marked and unmarked arrange identically', () => {
+        const arranged = (entries) => [...arrangeShuffledSpiral(config(library(entries), (id) => ({ [id]: 4 }))).grid.allRegions()]
+            .map((r) => JSON.stringify([r.cell, Array.from(r.playable_payload.tiles)]));
+        const plain = [mazeEntry('a', 1), mazeEntry('b', 2), mazeEntry('c', 3)];
+        const mark = (e) => ({ ...e, maze_native: true });
+        expect(arranged(plain.map(mark))).toEqual(arranged(plain));
+        // a marked interior room (sided, so only the interior guard keeps it out) is never picked
+        const sc = JSON.parse(readFileSync(fileURLToPath(new URL(
+            '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)), 'utf8')).preset_sidecars['1'];
+        const rooms = Object.keys(sc).filter((r) => sc[r].playable_payload && !sc[r].playable_payload.shared_world).slice(0, 6);
+        const interior = rooms.map((region) => mazeRegionRoundTrip.open({ regionId: region, payload: sc[region].playable_payload },
+            { captureDeps: LAB_CAPTURE_DEPS }).session.record.entries[0]);
+        const markedSided = interior.map((e) => ({ ...mark(e), exit_sides: ['N', 'E', 'S', 'W'] }));
+        expect(markedSided.every((e) => e.interior_exits > 0)).toBe(true);
+        const regions = [...arrangeShuffledSpiral(config(library([...markedSided, mazeEntry('plain', 1)]), (id) => ({ [id]: 4 })))
+            .grid.allRegions()];
+        expect(regions.every((r) => r.playable_payload.tiles.length === 81)).toBe(true);
+    });
+
     it('rejects an empty library at arrange time', () => {
         const lib = library([mazeEntry('a', 1)]);
         lib.entries = [];
