@@ -74,7 +74,6 @@ const STALE_REFUSES = [
     'held door, no presser (unpriced) :: held_door',
     'rope, no action (unpriced) :: rope',
     'pole, no action (unpriced) :: light_pole',
-    'hazard (moving, cyclic) :: moving_hazard',
     'hazard (moving, cyclic) (priced) :: moving_hazard',
     'hazard on an item-action world :: moving_hazard',
 ];
@@ -201,7 +200,9 @@ describe('moving hazards are measured against the RUNTIME, which `step` does not
         const ex = extractPathsAndObstacles(along, { regionId: 'r' });
         expect(ex.exits.length).toBe(1);
         expect(ex.exits[0].paths.length).toBeGreaterThan(0);
-        expect(derivationStatus('moving_hazard', { priced: false }).verdict).toBe('refuse');
+        // ⛓ HAZ-EXPORT-1: so the unpriced row derives only through the export's VERIFIED hazard rule (`mazeHazardRule`).
+        expect(derivationStatus('moving_hazard', { priced: false }).verdict).toBe('derives');
+        expect(derivationStatus('moving_hazard', { priced: false }).why).toMatch(/verified per export/);
     });
 
     it('the runtime refuses an item-action world with hazards by name (the priced row\'s reason)', () => {

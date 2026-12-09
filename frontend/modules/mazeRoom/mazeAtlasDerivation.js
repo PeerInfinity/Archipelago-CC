@@ -64,6 +64,7 @@ import {
 } from './mazeDerivationStatus.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
+import { hazardExportRules } from './mazeHazardRule.js';
 import {
     BASE_LOCATION_FIELDS, OVERLAY_SCHEMA_VERSION, ROOM_OVERLAY_FIELDS, RULE_TARGET_PREFIXES,
     applyOverlayRules, createSetOverlay, exitRuleKey, locationRuleKey,
@@ -672,6 +673,11 @@ export function deriveExportAtlas(atlas, entries, overlay, { now = () => perform
         } catch (e) {
             fail(exportRefusalSentence(room, [{ derivation: true, feature: 'analysis', count: 1, cell: null, detail: `the engine refused it — ${e.message}` }]));
         }
+        // ⛓ HAZ-EXPORT-1: `step` and the extractor never read `hazards`; the room's hazard rule (`mazeHazardRule`, the
+        //   native oracle from the same starts) is ANDed on and VERIFIED, or the room refuses by name.
+        const hazarded = hazardExportRules(payload, rules, { origins });
+        if (hazarded.refusals) fail(exportRefusalSentence(room, hazarded.refusals));
+        rules = hazarded;
         if (rules.mode !== null && (rules.mode === 'priced') !== priced) {
             fail(exportRefusalSentence(room, [{
                 derivation: true, feature: 'mode', count: 1, cell: null,

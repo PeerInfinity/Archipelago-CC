@@ -205,8 +205,8 @@ const REFUSED = Object.freeze([
     ['held door, no presser', 'held door, no presser (unpriced)', 'held_door (1 — unpriced room: refuse'],
     ['rope in path mode', 'rope, no action (unpriced)', 'rope (1 — unpriced room: refuse'],
     ['pole in path mode', 'pole, no action (unpriced)', 'light_pole (1 — unpriced room: refuse'],
-    /** ⚖ Robert a96041c3 Q3 + content-10: the room's own `hazards` stays a JUDGED container (HAZ-1 generates them). */
-    ['moving hazard (path)', 'hazard (moving, cyclic)', 'moving_hazard (1 — unpriced room: refuse'],
+    /** ⚖ Robert a96041c3 Q3 + content-10: the room's own `hazards` stays a JUDGED container (HAZ-1 generates them).
+     *  ⛓ HAZ-EXPORT-1: an UNPRICED hazard room derives a verified hazard rule (`mazeHazardRule.test.js`); priced refuses. */
     ['moving hazard (priced)', 'hazard on an item-action world', 'moving_hazard (1 — priced room: refuse'],
     /** ⛔ MUTANT: an unclaimed obstacleLib record allowed (fail closed: the census's `ruleObs` carries `kind: 'gate'`,
      *  which no edit half of C0 claims). */
