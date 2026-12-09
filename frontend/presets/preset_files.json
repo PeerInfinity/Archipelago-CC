@@ -7110,5 +7110,24 @@
         "has_procgen_data": true
       }
     }
+  },
+  "action_nodes_count_at_ten": {
+    "name": "Action Nodes Count at Ten",
+    "folders": {
+      "AP_1": {
+        "seed": 1,
+        "games": [
+          {
+            "player": 1,
+            "name": "Player1",
+            "game": "Action Nodes"
+          }
+        ],
+        "files": [
+          "AP_1_rules.json"
+        ],
+        "has_procgen_data": true
+      }
+    }
   }
 }
