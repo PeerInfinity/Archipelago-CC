@@ -14,6 +14,12 @@
  * test-substrates (category below, which no other batch claims), registered
  * after quickLaunchTests.js (testDiscovery.js).
  *
+ * ⚖ S2 (Robert, same answer d25ebfe1): closing a tab only HIDES it — the module
+ * stays enabled, so its dispatcher handlers keep running. Only the Modules
+ * checkbox disables a module. `closeTab` below asserts that; the two delivery
+ * rows close the Console / Regions tab and prove the module's handler still
+ * receives its event (RED before S2: the dispatcher skipped a closed module).
+ *
  * The panelManager imports are a namespace on purpose: at a base without S1 the
  * file still imports, so the reopen row can be shown RED there.
  */
@@ -56,7 +62,7 @@ function publish(tc, event, payload) {
     tc.eventBus.publish(event, payload, PUBLISHER);
 }
 
-/** Close `componentType`'s tab as its × does; wait until its module reads disabled. */
+/** Close `componentType`'s tab as its × does; the tab goes and (⚖ S2) the module stays ENABLED. */
 async function closeTab(tc, componentType) {
     const moduleId = moduleOf(componentType);
     tc.reportCondition(`${componentType} is registered`, Boolean(moduleId));
@@ -67,11 +73,13 @@ async function closeTab(tc, componentType) {
     tc.reportCondition(`${componentType} has a tab and is enabled at the start`,
         tabItem(componentType) !== null && moduleEnabled(moduleId));
     await window.panelManager.destroyPanelByComponentType(componentType);
-    const closed = await tc.pollForCondition(
-        () => tabItem(componentType) === null && !moduleEnabled(moduleId),
-        `${componentType} to be closed (tab gone, module disabled)`, ACTION_TIMEOUT_MS, POLL_MS);
-    tc.reportCondition(`closing ${componentType}'s tab disables ${moduleId}`, closed);
-    return closed ? moduleId : null;
+    const closed = await tc.pollForCondition(() => tabItem(componentType) === null,
+        `${componentType}'s tab to be gone`, ACTION_TIMEOUT_MS, POLL_MS);
+    // Before S2 the disable came one tick after the tab went: watch past it.
+    await sleep(QUIET_MS);
+    tc.reportCondition(`closing ${componentType}'s tab leaves ${moduleId} enabled (S2: close only hides)`,
+        closed && moduleEnabled(moduleId));
+    return closed && moduleEnabled(moduleId) ? moduleId : null;
 }
 
 /** Put the panel back: a tab in its column, NOT in front, module enabled. */
@@ -191,25 +199,26 @@ async function modulesOffStaysOff(tc) {
 async function navigateLandsOnNewPanel(tc) {
     const afterPanelOpen = panelManagerModule.afterPanelOpen;
     tc.reportCondition('afterPanelOpen exists', typeof afterPanelOpen === 'function');
+    // ⛓ S2: the method is watched on the panel CLASS's prototype (taken from
+    //   the open panel before it is closed), recording which instance ran it.
+    //   S1 wrapped the new instance a microtask after its ui:panelReady; when
+    //   the module stays enabled (S2) the panel is re-created through the
+    //   boot factory, whose item is not yet findable then.
     const heard = [];
-    const off = tc.eventBus.subscribe(PANEL_READY, (p) => {
-        if (p?.panelId !== DUNGEONS_PANEL) return;
-        // Golden Layout builds the component BEFORE the item joins its stack;
-        // a microtask later it is findable, and still ahead of ensurePanel's
-        // resolution (so ahead of the navigate).
-        queueMicrotask(() => {
-            const ui = getPanelUi(tabItem(DUNGEONS_PANEL)?.container);
-            const original = ui?.navigateToAndExpandDungeon;
-            if (typeof original === 'function') {
-                ui.navigateToAndExpandDungeon = function (name, ...rest) {
-                    heard.push(name);
-                    return original.call(this, name, ...rest);
-                };
-            }
-        });
-    }, PUBLISHER);
+    let proto = null;
+    let original = null;
     const probe = 'S1 navigate probe';
     try {
+        await restore(tc, DUNGEONS_PANEL);
+        const openUi = getPanelUi(tabItem(DUNGEONS_PANEL)?.container);
+        proto = openUi ? Object.getPrototypeOf(openUi) : null;
+        original = proto?.navigateToAndExpandDungeon ?? null;
+        tc.reportCondition('the Dungeons panel class has navigateToAndExpandDungeon', typeof original === 'function');
+        if (typeof original !== 'function') return tc.getOverallResult();
+        proto.navigateToAndExpandDungeon = function (name, ...rest) {
+            heard.push({ ui: this, name });
+            return original.call(this, name, ...rest);
+        };
         const moduleId = await closeTab(tc, DUNGEONS_PANEL);
         if (!moduleId || typeof afterPanelOpen !== 'function') return tc.getOverallResult();
         // The pair, as the dungeon links publish it.
@@ -217,11 +226,13 @@ async function navigateLandsOnNewPanel(tc) {
         tc.eventBus.registerPublisher('ui:navigateToDungeon', PUBLISHER);
         await afterPanelOpen(DUNGEONS_PANEL, () => tc.eventBus.publish('ui:navigateToDungeon',
             { dungeonName: probe, sourcePanel: 'tests' }, PUBLISHER));
-        const landed = await tc.pollForCondition(() => heard.includes(probe),
-            'the new Dungeons panel to handle the navigate', ACTION_TIMEOUT_MS, POLL_MS);
+        const landed = await tc.pollForCondition(() => {
+            const fresh = getPanelUi(tabItem(DUNGEONS_PANEL)?.container);
+            return !!fresh && fresh !== openUi && heard.some((h) => h.ui === fresh && h.name === probe);
+        }, 'the new Dungeons panel to handle the navigate', ACTION_TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the navigate lands on the freshly created Dungeons panel', landed);
     } finally {
-        off?.();
+        if (proto && original) proto.navigateToAndExpandDungeon = original;
         await restore(tc, DUNGEONS_PANEL);
     }
     return tc.getOverallResult();
@@ -238,12 +249,73 @@ async function backgroundRaiseLeavesClosedTabClosed(tc) {
         publish(tc, TEXT_ADVENTURE_LOAD_REGION, {}); // what a region change into it publishes
         await sleep(QUIET_MS);
         tc.reportCondition('the closed substrate tab stays closed on a region load', tabItem(TEXT_ADVENTURE_PANEL) === null);
-        tc.reportCondition('its module stays disabled', !moduleEnabled(moduleId));
+        tc.reportCondition('its module stays enabled (S2: close only hides)', moduleEnabled(moduleId));
     } finally {
         await restore(tc, TEXT_ADVENTURE_PANEL);
     }
     return tc.getOverallResult();
 }
+
+/**
+ * Wrap `moduleId`'s dispatcher handler for `eventName` with a RECORDER (it does
+ * not call through: no check is applied, no region moved), and switch the OTHER
+ * modules' handlers for the event off for the probe (`entry.enabled = false`,
+ * which the dispatcher honours), so the module's ENABLED state is the only
+ * thing deciding whether the probe reaches it. Answers `{ calls, undo }`, or
+ * null if the module registers no such handler.
+ */
+function recordDispatcherHandler(eventName, moduleId) {
+    const entries = window.eventDispatcher?.getHandlers?.()?.get(eventName) ?? [];
+    const entry = entries.find((e) => e.moduleId === moduleId);
+    if (!entry) return null;
+    const original = entry.handlerFunction;
+    const others = entries.filter((e) => e !== entry).map((e) => [e, e.enabled]);
+    for (const [e] of others) e.enabled = false;
+    const calls = [];
+    entry.handlerFunction = (data) => { calls.push(data); };
+    return {
+        calls,
+        undo: () => {
+            entry.handlerFunction = original;
+            for (const [e, was] of others) { if (was === undefined) delete e.enabled; else e.enabled = was; }
+        },
+    };
+}
+
+/**
+ * ⚖ S2: close `componentType`'s tab, publish `eventName` through the app's
+ * dispatcher, and require `moduleId`'s handler to receive it.
+ */
+async function closedTabStillDelivers(tc, componentType, eventName, payload) {
+    const moduleId = moduleOf(componentType);
+    const handlers = window.eventDispatcher?.getHandlers?.()?.get(eventName) ?? [];
+    tc.log(`${eventName} handlers: ${handlers.map((h) => h.moduleId).join(', ')}`);
+    let rec = null;
+    try {
+        const closed = await closeTab(tc, componentType);
+        // At a base without S2 the module is disabled now; the delivery below is
+        // what the row is about, so it runs either way.
+        rec = recordDispatcherHandler(eventName, moduleId);
+        tc.reportCondition(`${moduleId} registers a dispatcher handler for ${eventName}`, !!rec);
+        if (!rec) return tc.getOverallResult();
+        window.eventDispatcher.publish('tests', eventName, payload, { initialTarget: 'bottom' });
+        const heard = await tc.pollForCondition(() => rec.calls.length > 0,
+            `${moduleId}'s ${eventName} handler to be called`, 3000, 50);
+        tc.reportCondition(`with its tab closed, ${moduleId} still handles ${eventName}`, heard && !!closed);
+    } finally {
+        rec?.undo();
+        await restore(tc, componentType);
+    }
+    return tc.getOverallResult();
+}
+
+/** Console (client) closed → a location check still reaches the client (it would go to the server). */
+const closedConsoleStillChecks = (tc) => closedTabStillDelivers(tc, 'clientPanel', 'user:locationCheck',
+    { locationName: 'S2 delivery probe', sourceModule: 'tests' });
+
+/** Regions closed → user:regionMove still reaches the regions module. */
+const closedRegionsStillMoves = (tc) => closedTabStillDelivers(tc, 'regionsPanel', 'user:regionMove',
+    { sourceRegion: 'S2 probe source', targetRegion: 'S2 probe target', exitName: null });
 
 const TESTS = [
     ['panel-on-demand-reopens-closed-tab', 'Open on demand: ui:activatePanel reopens a closed tab',
@@ -266,8 +338,16 @@ const TESTS = [
         navigateLandsOnNewPanel],
     ['panel-on-demand-background-raise-keeps-closed', 'Open on demand: a region load does not reopen a closed substrate',
         'Closes the Text Adventure tab, publishes textAdventure:loadRegion (its focus-only self-raise); the tab '
-        + 'stays closed and the module disabled.',
+        + 'stays closed and the module enabled (S2: closing a tab only hides it).',
         backgroundRaiseLeavesClosedTabClosed],
+    ['panel-on-demand-closed-console-still-checks', 'Close only hides: the Console closed, a location check still reaches the client',
+        'Closes the Console (client) tab as its × does: the module stays enabled. A user:locationCheck published '
+        + 'through the dispatcher reaches the client\'s handler (recorded, not applied). RED before S2.',
+        closedConsoleStillChecks],
+    ['panel-on-demand-closed-regions-still-moves', 'Close only hides: Regions closed, user:regionMove still reaches regions',
+        'Closes the Regions tab; a user:regionMove published through the dispatcher reaches the regions '
+        + 'module\'s handler (recorded, not applied). RED before S2.',
+        closedRegionsStillMoves],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

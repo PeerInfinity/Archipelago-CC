@@ -37,7 +37,7 @@ export const PANEL_READY_TIMEOUT_MS = 10000;
 export const PANEL_OPEN_REFUSALS = Object.freeze({
   /** No registered panel component (the module is not loaded: disabled in its mode config, or unknown). */
   NOT_REGISTERED: 'PANEL_NOT_REGISTERED',
-  /** The module is disabled, and not by closing its tab (the Modules checkbox, or its mode config). */
+  /** The module is disabled (the Modules checkbox, or its mode config). Closing a tab never disables (S2). */
   MODULE_DISABLED: 'MODULE_DISABLED',
   /** No layout (desktop or mobile) and no module manager to open it with. */
   NO_LAYOUT: 'NO_LAYOUT',
@@ -49,19 +49,18 @@ export const PANEL_OPEN_REFUSALS = Object.freeze({
 
 /**
  * The open-on-demand rule for one module (the module manager's
- * `panelOpenRefusal` applies it to its own state). Opens: an enabled module;
- * one disabled by closing its TAB (`disabledBy: 'panelClose'`, runtime only);
- * one never loaded whose definition is enabled. Refuses everything else.
+ * `panelOpenRefusal` applies it to its own state). Opens: an enabled module
+ * (closing its tab leaves it enabled, S2); one never loaded whose definition
+ * is enabled. Refuses everything else.
  *
  * @param {object|undefined} definition  the module's mode-config definition
- * @param {object|undefined} state       its runtime state `{ enabled, disabledBy? }`
+ * @param {object|undefined} state       its runtime state `{ enabled }`
  * @returns {string|null} a PANEL_OPEN_REFUSALS code, or null to open
  */
 export function panelOpenRefusalFor(definition, state) {
   if (!definition) return PANEL_OPEN_REFUSALS.NOT_REGISTERED;
   if (!state) return definition.enabled === false ? PANEL_OPEN_REFUSALS.MODULE_DISABLED : null;
   if (state.enabled === true) return null;
-  if (state.disabledBy === 'panelClose') return null;
   return PANEL_OPEN_REFUSALS.MODULE_DISABLED;
 }
 
@@ -168,8 +167,9 @@ class PanelManager {
   /**
    * Run `fn` (a synchronous `goldenLayout.loadLayout(...)`) as a LAYOUT SWAP:
    * the items Golden Layout destroys meanwhile are still unmapped, but they do
-   * NOT publish PANEL_MANUALLY_CLOSED_EVENT — nobody closed them, and publishing
-   * disabled every module whose tab the new layout rebuilds (trap 1424). The
+   * NOT publish PANEL_MANUALLY_CLOSED_EVENT — nobody closed them (before S2,
+   * publishing disabled every module whose tab the new layout rebuilds, trap
+   * 1424). The
    * caller reconciles module states afterwards (LAYOUT_REPLACED_EVENT).
    * Synchronous is enough: measured, every itemDestroyed of a loadLayout has
    * fired by the time it returns, and none after the next tick.
@@ -326,9 +326,9 @@ class PanelManager {
                 );
               }
 
-              // Publish ui:panelManuallyClosed centrally so the modules panel
-              // checkbox stays in sync without each module needing to do it.
-              // Not during a layout swap: the layout is being replaced, not
+              // Publish ui:panelManuallyClosed centrally for whoever follows
+              // tab closes. It does NOT disable the module (⚖ S2: closing a
+              // tab only hides it). Not during a layout swap: the layout is being replaced, not
               // closed by anyone (see withLayoutSwap).
               const componentEntry = centralRegistry.panelComponents.get(componentType);
               if (this.isLayoutSwapInProgress()) {

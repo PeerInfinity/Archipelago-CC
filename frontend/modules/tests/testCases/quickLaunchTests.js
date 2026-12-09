@@ -22,7 +22,7 @@
  *
  * Handles (quick-launch Q1 W0 (e)): a panel is closed the way its × does with
  * `window.panelManager.destroyPanelByComponentType(type)` (it fires Golden
- * Layout's itemDestroyed → `ui:panelManuallyClosed` → the module is disabled);
+ * Layout's itemDestroyed → `ui:panelManuallyClosed`; ⚖ S2: the module stays enabled);
  * a tab is found with `window.goldenLayoutInstance.getAllContentItems()`, the
  * call `panelManager.activatePanel` itself searches.
  */
@@ -148,13 +148,16 @@ async function quickLaunchButtonReopensClosedPanel(testController) {
 
     try {
         await window.panelManager.destroyPanelByComponentType(CLOSE_TARGET);
-        const disabled = await testController.pollForCondition(
-            () => !moduleEnabled(moduleId) && tabItem(CLOSE_TARGET) === null,
-            `${moduleId} to be disabled after its tab is closed`,
+        const gone = await testController.pollForCondition(
+            () => tabItem(CLOSE_TARGET) === null,
+            `${CLOSE_TARGET}'s tab to be gone`,
             ACTION_TIMEOUT_MS,
             POLL_MS,
         );
-        testController.reportCondition('closing the tab disables the module', disabled);
+        // ⚖ S2: closing a tab only hides it. Before S2 the disable came a tick later: watch past it.
+        await new Promise((r) => setTimeout(r, 800));
+        testController.reportCondition('closing the tab hides it and leaves the module enabled (S2)',
+            gone && moduleEnabled(moduleId));
         const dotOff = await testController.pollForCondition(
             () => rowButton(root, CLOSE_TARGET)?.querySelector('.ql-dot.ql-off') != null,
             `${CLOSE_TARGET}'s dot to show closed`,

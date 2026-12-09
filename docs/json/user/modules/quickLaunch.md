@@ -97,7 +97,7 @@ Two more settings are saved the same way:
 
 ## Reopening a closed panel
 
-Closing a tab with its **×** disables its module. To get it back, click its button in **All panels** (or tick it in the Modules panel). If you closed the Quick Launch panel itself, reopen it from the Modules panel.
+Closing a tab with its **×** only hides it: its module keeps running (the Console still sends your checks, for example). To get it back, click its button in **All panels**. Only unticking a module in the Modules panel switches it off. If you closed the Quick Launch panel itself, reopen it from the Modules panel by unticking and ticking it again.
 
 ## Settings
 
