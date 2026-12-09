@@ -4,8 +4,8 @@
  * virtual groups (Unfiled, All panels, Help) as `<details>` sections.
  *
  * Everything drawn comes from `buildCatalog` over the live registry at render
- * time; the panel re-renders on `module:stateChanged` so the state dots follow
- * panels being opened and closed. The DOM is built with createElement +
+ * time; the panel re-renders on `module:stateChanged` and on a tab closing or
+ * opening, so each row's dot (open / running (no tab) / off) follows. The DOM is built with createElement +
  * textContent throughout.
  */
 
@@ -83,7 +83,36 @@ export const MISSING_ICON = '✕';
 export const filedText = (n) => `${n}×`;
 export const filedTitle = (n) => `Filed ${n === 1 ? 'once' : `${n} times`} in your groups`;
 export const MODULES_TARGET = Object.freeze({ moduleId: 'modules', componentType: 'modulesPanel' });
-const REFRESH_EVENTS = ['module:stateChanged', 'app:readyForUiDataLoad', 'settings:changed'];
+/**
+ * What redraws the panel. `ui:panelManuallyClosed` / `ui:panelReady`: a tab
+ * closing or (re)opening moves a dot between "open" and "running (no tab)"
+ * without any module state changing (⚖ S2: closing a tab only hides it).
+ */
+const REFRESH_EVENTS = ['module:stateChanged', 'app:readyForUiDataLoad', 'settings:changed',
+    'ui:panelManuallyClosed', 'ui:panelReady'];
+
+/**
+ * ⚖ Robert 2026-12-09 (Q1 "Three states", uuid 4fd6bb0a): a panel row's dot.
+ * off = its module is switched off (the Modules checkbox); open = it has a tab;
+ * running = it is on with no tab (its tab was closed, or a saved layout left it out).
+ */
+export const DOT_STATES = Object.freeze({
+    open: Object.freeze({ className: 'ql-open', title: 'open' }),
+    running: Object.freeze({ className: 'ql-running', title: 'running (no tab)' }),
+    off: Object.freeze({ className: 'ql-off', title: 'off' }),
+});
+
+/** The dot for a module that is `enabled` and does or does not `hasTab`. */
+export function dotState(enabled, hasTab) {
+    if (!enabled) return DOT_STATES.off;
+    return hasTab ? DOT_STATES.open : DOT_STATES.running;
+}
+
+/** Whether `componentType` has a tab now (no panel manager — a unit test — reads as open). */
+function hasTab(componentType) {
+    const opener = getPanelOpener();
+    return opener?.hasPanel ? opener.hasPanel(componentType) : true;
+}
 /** The Mini panels section redraws on its own module's event (and on the ones above). */
 const MINI_CHANGED_EVENT = 'miniPanels:changed';
 
@@ -826,8 +855,9 @@ export class QuickLaunchUI {
         title.className = 'ql-title';
         title.textContent = item.title;
         const dot = document.createElement('span');
-        dot.className = `ql-dot ${item.enabled ? 'ql-on' : 'ql-off'}`;
-        dot.title = item.enabled ? 'enabled (open)' : 'closed';
+        const state = dotState(item.enabled, hasTab(item.componentType));
+        dot.className = `ql-dot ${state.className}`;
+        dot.title = state.title;
         button.append(icon, title, dot);
         if (this.view === VIEWS.cards) {
             li.classList.add('ql-card');

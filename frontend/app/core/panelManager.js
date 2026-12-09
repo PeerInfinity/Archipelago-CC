@@ -4,6 +4,7 @@ import eventBus from './eventBus.js';
 import { GoldenLayout } from '../../libs/golden-layout/js/esm/golden-layout.js';
 import { centralRegistry } from './centralRegistry.js'; // Corrected import
 import { afterPanelOpen, setPanelOpener } from './panelOpener.js';
+import { lockUnclosable, unclosableComponentTypes } from '../layout/closability.js';
 
 // Helper function for logging with fallback
 /** Published when a panel's tab is closed (not when a layout swap destroys it). */
@@ -1384,12 +1385,14 @@ class PanelManager {
           // addItem resolves the config, creates the ContentItem, then calls addChild.
           // addChild alone requires an already-instantiated ComponentItem (not a config),
           // and throws Assert SACC88532 if given a plain object.
-          const newItemIndex = targetStack.addItem({
+          // A stack's addItem bypasses the instance guard (closability.js), so
+          // an unclosable panel's lock is applied here.
+          const newItemIndex = targetStack.addItem(lockUnclosable({
             type: 'component',
             componentType: componentType,
             title: expectedTitleStr,
             componentState: additionalState || {},
-          });
+          }, unclosableComponentTypes(centralRegistry.getAllPanelComponents())));
           const newItem = targetStack.contentItems[newItemIndex];
           log('info', '[PanelManager V9] Added to target stack successfully.');
           return newItem;
