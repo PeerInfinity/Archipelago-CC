@@ -155,7 +155,7 @@ async function quickLaunchButtonReopensClosedPanel(testController) {
             POLL_MS,
         );
         // ⚖ S2: closing a tab only hides it. Before S2 the disable came a tick later: watch past it.
-        await new Promise((r) => setTimeout(r, 800));
+        await new Promise((r) => setTimeout(r, 150));
         testController.reportCondition('closing the tab hides it and leaves the module enabled (S2)',
             gone && moduleEnabled(moduleId));
         const dotOff = await testController.pollForCondition(

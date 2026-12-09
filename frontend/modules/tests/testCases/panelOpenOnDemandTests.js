@@ -32,6 +32,7 @@ const CATEGORY = 'Panel open on demand';
 const PANEL_READY = 'ui:panelReady';
 const ACTION_TIMEOUT_MS = 10000;
 const QUIET_MS = 800; // how long a NON-event is watched for
+const CLOSE_SETTLE_MS = 150; // past the pre-S2 tab-close disable (one setTimeout 0 tick)
 const POLL_MS = 100;
 const PUBLISHER = 'tests';
 
@@ -75,8 +76,9 @@ async function closeTab(tc, componentType) {
     await window.panelManager.destroyPanelByComponentType(componentType);
     const closed = await tc.pollForCondition(() => tabItem(componentType) === null,
         `${componentType}'s tab to be gone`, ACTION_TIMEOUT_MS, POLL_MS);
-    // Before S2 the disable came one tick after the tab went: watch past it.
-    await sleep(QUIET_MS);
+    // Before S2 the disable came one tick (setTimeout 0) after the tab went:
+    // watch a few ticks past it, no longer (QUIET_MS cost every row 0.8 s).
+    await sleep(CLOSE_SETTLE_MS);
     tc.reportCondition(`closing ${componentType}'s tab leaves ${moduleId} enabled (S2: close only hides)`,
         closed && moduleEnabled(moduleId));
     return closed && moduleEnabled(moduleId) ? moduleId : null;

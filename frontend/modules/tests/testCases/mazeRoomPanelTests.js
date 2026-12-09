@@ -67,7 +67,7 @@ async function botLinkReopensClosedBot(testController) {
             () => tabItem(PLAYBACK_BOT_COMPONENT) === null,
             `${PLAYBACK_BOT_MODULE}'s tab gone after it is closed`, ACTION_TIMEOUT_MS, POLL_MS);
         // ⚖ S2: closing a tab only hides it. Before S2 the disable came a tick later: watch past it.
-        await new Promise((r) => setTimeout(r, 800));
+        await new Promise((r) => setTimeout(r, 150));
         const closed = gone && moduleEnabled(PLAYBACK_BOT_MODULE);
         testController.reportCondition('closing the bot tab hides it and leaves the module enabled (S2)', closed);
         if (!closed) return testController.getOverallResult();
