@@ -37,6 +37,7 @@ export const HOLD = {
     'wandonly': { hasWand: true },                       // Wand and nothing else
     'naked': {},                                        // control: no arm
     'naked-suit': { hasDarkSuit: true },                // control: no arm, Dark Suit (an And(Dark Suit, ARM) shape)
+    'sword1': { hasSword: true },                     // rules-l73-spear-witness: Progressive Sword x1 alone
     'sword-noshield': { hasSword: true, hasDarkSword: true, hasFire: true }, // control: the route's Sword ×2 (+Fire), no Shield ×1
     'route': null,                                      // the step-195 boot's own items, untouched
 };

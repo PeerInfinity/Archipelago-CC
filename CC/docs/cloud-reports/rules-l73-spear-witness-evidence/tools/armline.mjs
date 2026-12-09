@@ -146,7 +146,7 @@ export function author(L) {
     // (d) DUEL (rules-k-arms-witness): while walking, a live chaser with no i-frames within duel.D px stops the walk; the
     // player stands (the auto-arm fires at whatever lines up, in any direction) until it is out of range, harmless or dead,
     // at most duel.cap standing ticks over the line
-    let duelUsed = 0;
+    let duelUsed = 0; let blockAt = null; let blockN = 0;
     const tick = (k, standing = false) => {
         if (L.duel && !standing && duelUsed < L.duel.cap) {
             const near = live().some((c) => (c.hitsTimer ?? 0) <= 0 && Math.hypot(c.x - run.state.x, c.y - run.state.y) <= L.duel.D);
@@ -176,6 +176,14 @@ export function author(L) {
             const k = [];
             if (Math.abs(dx) > tol) k.push(dx > 0 ? 'right' : 'left');
             if (Math.abs(dy) > tol) k.push(dy > 0 ? 'down' : 'up');
+            // rules-l73-spear-witness, BREAK_PRESS=1: a sword/spear holder whose walk has not moved for 4 ticks presses
+            // primary facing its walk (a BreakableRock is "Solid" and breaks on any slash/stab, `Player.as:1091-1093`,
+            // `BreakableRock.as:56-66`); generic: no tile or level is named, the press is just tried on a blocked walk
+            if (process.env.BREAK_PRESS === '1' && (arm === 'sword' || arm === 'spear')) {
+                const p0 = `${run.state.x.toFixed(1)},${run.state.y.toFixed(1)}`;
+                if (p0 === blockAt) blockN++; else { blockAt = p0; blockN = 0; }
+                if (blockN >= 4 && keys.length - lastPress > 20) { blockN = 0; const d = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left'); raw([d, 'primary']); if (done() || contacts) return true; continue; }
+            }
             tick(k);
         }
         return false;
