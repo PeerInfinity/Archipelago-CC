@@ -138,25 +138,23 @@ describe('(4) AN-PROGRESS-1: the queue row\'s "Progress:" reads both numbers as 
     };
     const presetOf = (graph) => join(REPO, committedActionPresets().find((r) => r.graph.endsWith(`/${graph}`)).out);
 
-    it('a world counted in half hours: "Progress: 30 min of 1 h" (the done amount floors to a whole unit first)', () => {
+    // AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"; "'0 min' on all clock
+    // worlds"): the done amount floors to the MINUTE in a clocked world (was a whole unit: "30 min" for 1.9 of 2 half
+    // hours, "1 h" for 1.5 of 2 hours), to a TENTH in a mana world (was the whole count), and nothing done reads "0 min".
+    it('a world counted in half hours: "Progress: 57 min of 1 h" (the done amount floors to the minute)', () => {
         expect(progressOf(join(HERE, 'fixtures/regions-toy.rules.json'), [[1, 2], [1.9, 2], [0, 3], [3, 3]]))
-            .toEqual(['Progress: 30 min of 1 h', 'Progress: 30 min of 1 h', 'Progress: 0 h of 1 h 30 min', 'Progress: 1 h 30 min of 1 h 30 min']);
+            .toEqual(['Progress: 30 min of 1 h', 'Progress: 57 min of 1 h', 'Progress: 0 min of 1 h 30 min', 'Progress: 1 h 30 min of 1 h 30 min']);
     });
 
-    it('an hour case: "Progress: 1 h of 2 h" (was "Progress: 1 of 2 h")', () => {
+    it('an hour case: "Progress: 1 h of 2 h" (was "Progress: 1 of 2 h"); 1.5 of 2 → "1 h 30 min of 2 h"', () => {
         expect(progressOf(presetOf('noon-bell.json'), [[1, 2], [1.5, 2], [2, 3]]))
-            .toEqual(['Progress: 1 h of 2 h', 'Progress: 1 h of 2 h', 'Progress: 2 h of 3 h']);
+            .toEqual(['Progress: 1 h of 2 h', 'Progress: 1 h 30 min of 2 h', 'Progress: 2 h of 3 h']);
     });
 
-    it('a mana world is unchanged: the bare count, byte for byte the old expression', () => {
-        const pairs = [[1, 2], [1.5, 2], [0, 7], [2.99, 3.25]];
-        const old = (soFar, cost, pool) => `Progress: ${Math.floor(soFar)} of ${poolAmountOld(parseFloat(cost.toFixed(1)), pool)}`;
-        const poolAmountOld = (n, pool) => `${n} ${pool.name.toLowerCase()}`;
-        for (const graph of ['example-village.json']) { // omsi-first-town, the other mana world, adds 7 s for the same pool
-            const pool = loadedWorldPool(presetOf(graph));
-            expect(pool.unit, graph).toBe('');
-            expect(pairs.map(([a, c]) => queueProgressText(a, c, pool)), graph).toEqual(pairs.map(([a, c]) => old(a, c, pool)));
-        }
-        expect(queueProgressText(1, 2, loadedWorldPool(presetOf('example-village.json')))).toBe('Progress: 1 of 2 mana');
+    it('a mana world: the bare count, to the tenth', () => {
+        const pool = loadedWorldPool(presetOf('example-village.json')); // omsi-first-town, the other mana world, adds 7 s for the same pool
+        expect(pool.unit).toBe('');
+        expect([[1, 2], [1.5, 2], [0, 7], [2.99, 3.25]].map(([a, c]) => queueProgressText(a, c, pool)))
+            .toEqual(['Progress: 1 of 2 mana', 'Progress: 1.5 of 2 mana', 'Progress: 0 of 7 mana', 'Progress: 2.9 of 3.3 mana']);
     });
 });

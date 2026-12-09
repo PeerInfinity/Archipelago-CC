@@ -338,6 +338,27 @@ export function poolAmountOf(model, n) {
 }
 
 /**
+ * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"): how finely the Loops
+ * "Progress:" line counts the amount done in a clocked world (a `clock` and a `pool.unit`, the worlds `formatPoolTime`
+ * prints as clock time), in steps per unit: one a minute, `minutesPerUnit`. Null in any other world, which takes the
+ * line's default (poolName.js `PROGRESS_STEPS_PER_UNIT`, a tenth).
+ */
+export function progressStepsOf(model) {
+    const mpu = model?.clock?.minutesPerUnit;
+    return model?.pool?.unit && mpu > 0 ? mpu : null;
+}
+
+/**
+ * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "'0 min' on all clock worlds"): what the Loops "Progress:" line prints for
+ * NOTHING done yet in a clocked world (a `clock` and a `pool.unit`): "0 min", so the line reads "0 min of 1 h" where
+ * `formatPoolTime(0)` gives "0 h" ("0 h of 30 min"). Null in any other world (its zero is the old one). Only the
+ * progress line reads it; every other zero amount keeps `formatPoolTime`'s "0 h".
+ */
+export function progressZeroOf(model) {
+    return model?.pool?.unit && model?.clock?.minutesPerUnit > 0 ? '0 min' : null;
+}
+
+/**
  * A length of time with the pool's unit when it has one, else the bare number ("2"). AN-UNITS-1: in a world with a
  * `clock` it is clock time ("30 min", "1 h", "1 h 30 min"): see `formatPoolTime`.
  */

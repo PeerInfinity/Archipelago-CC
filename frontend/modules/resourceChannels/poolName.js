@@ -2,8 +2,9 @@
  * resourceChannels/poolName — **WHAT THE SHARED POOL IS CALLED IN THE LOADED WORLD** (ActionNodes AN-TIME-2, design §4).
  *
  * The pool is gameState's mana. A substrate whose world names it differently ("Time", unit "h") declares
- * `loopSupport.pool() → {name, unit, amount?} | null` on its registry entry (AN-UNITS-1: `amount(n)`, optional, the
- * world's own printer of an amount, e.g. clock time "1 h 30 min"; this module never knows what the unit means); the Loops and Resources panels read it through the
+ * `loopSupport.pool() → {name, unit, amount?, progressSteps?, progressZero?} | null` on its registry entry (AN-UNITS-1: `amount(n)`, optional, the
+ * world's own printer of an amount, e.g. clock time "1 h 30 min"; AN-FRACPROGRESS-1: `progressSteps`, optional, how many
+ * steps of a unit the progress line counts (default a tenth), and `progressZero`, optional, its text for nothing done; this module never knows what the unit means); the Loops and Resources panels read it through the
  * loaded world's substrates (procgenPlayer's warehouse, as the Resources panel always has) and fall back to "Mana".
  * A substrate may also declare `loopSupport.clockLine(mana) → {now, left, leftText, ends} | null`: the Resources panel's
  * Time line ("Time: 11:00 · 6 h left · the day ends 17:00").
@@ -61,6 +62,8 @@ export function poolOfWorld(substrates = loadedWorldSubstrates(), registry = sub
             if (p && typeof p.name === 'string' && p.name) {
                 const pool = { name: p.name, unit: typeof p.unit === 'string' ? p.unit : '' };
                 if (typeof p.amount === 'function') pool.amount = p.amount;
+                if (Number.isInteger(p.progressSteps) && p.progressSteps >= 1) pool.progressSteps = p.progressSteps;
+                if (typeof p.progressZero === 'string' && p.progressZero) pool.progressZero = p.progressZero;
                 return pool;
             }
         } catch { /* a substrate's hook must not break a label */ }
@@ -69,21 +72,50 @@ export function poolOfWorld(substrates = loadedWorldSubstrates(), registry = sub
 }
 
 /**
+ * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"): how many steps of a unit the progress line
+ * counts when the pool names none — a tenth, the resolution the total is printed to. A clocked pool names its own
+ * (`progressSteps`: one a minute).
+ */
+export const PROGRESS_STEPS_PER_UNIT = 10;
+
+/**
  * The Loops panel's progress sentence, "Progress: <done> of <total>", on the queue row and the current-action label
- * (AN-PROGRESS-1, ⚖ Robert 2026-12-07 "Both as time", 2026-12-08 "Same as the queue line"): `soFar` and `cost` are the action's raw amounts of the pool. The total is `poolAmount` of the cost (to one
- * decimal, as before). The amount done is floored to a whole unit and, when the pool names a unit, printed through the
- * SAME `poolAmount` — so a clocked world reads "Progress: 30 min of 1 h" / "Progress: 1 h of 2 h" — and is the bare
- * count otherwise ("Progress: 1 of 2 mana", byte-unchanged). Takes the raw numbers so any caller prints the same line.
+ * (AN-PROGRESS-1, ⚖ Robert 2026-12-07 "Both as time", 2026-12-08 "Same as the queue line"): `soFar` and `cost` are the
+ * action's raw amounts of the pool. The total is `poolAmount` of the cost (to one decimal, as before). When the pool
+ * names a unit the amount done is printed through the SAME `poolAmount` ("Progress: 24 min of 1 h"); otherwise it is
+ * the bare count ("Progress: 1.4 of 3 mana"). Takes the raw numbers so any caller prints the same line.
+ *
+ * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"): the amount done is floored
+ * to a STEP below a whole unit — 1/`pool.progressSteps` of a unit when the pool names it (a clocked ActionNodes world:
+ * a minute), else a tenth (`PROGRESS_STEPS_PER_UNIT`; every other pool, the default "Mana" one included). A floor,
+ * never a round: the last tick before the end reads "59 min of 1 h" / "2.9 of 3 mana", and only the end itself (or its
+ * residue, below) prints the total. A bare count prints to the step's decimals, a whole one bare ("1", never "1.0").
  *
  * AN-PROGRESS-2 (⚖ Robert 2026-12-08, "Yes, small slice"): both callers rebuild `soFar` as (progress / 100) × cost, and
- * that round trip lands a hair UNDER a whole step (1 of 3 → progress 33.33333333333333 → 0.9999999999999998), which a
- * bare floor turns into one step short ("0 h of 1 h 30 min", "0 of 3 mana"). The floor is taken after lifting by
- * `DONE_EPSILON`: only a value within 1e-9 below a whole number moves; a step genuinely part-done (0.5, 0.999) still
- * floors down.
+ * that round trip lands a hair UNDER a step (1 of 3 → progress 33.33333333333333 → 0.9999999999999998), which a bare
+ * floor turns into one step short ("0.9 of 3 mana"). The floor is taken after lifting by `DONE_EPSILON` (in units):
+ * only a value within 1e-9 below a step moves; a step genuinely part-done (0.999 → "0.9") still floors down.
+ *
+ * The total prints at one decimal, so a cost between tenths (a region-XP discount: 3 at level 1 is 2.857, 10 is 9.524)
+ * prints rounded. The line ENDS at "<total> of <total>" (once `soFar` is within `DONE_EPSILON` of the cost: "2.9 of
+ * 2.9 mana", where the floor alone stopped at "2.8"), and before the end it stays at least a step under the printed
+ * total ("9.4 of 9.5 mana", where the floor alone read "9.5 of 9.5" for the last 0.024 mana).
+ *
+ * A pool with `progressZero` (⚖ Robert 2026-12-09, "'0 min' on all clock worlds": every clocked ActionNodes world)
+ * prints it for nothing done — "Progress: 0 min of 1 h", not "0 h of 1 h" — and only then.
  */
 export function queueProgressText(soFar, cost, pool = poolOfWorld()) {
-    const done = Math.floor(soFar + DONE_EPSILON);
-    return `Progress: ${pool.unit ? poolAmount(done, pool) : done} of ${poolAmount(parseFloat(cost.toFixed(1)), pool)}`;
+    const steps = pool.progressSteps ?? PROGRESS_STEPS_PER_UNIT;
+    const total = parseFloat(cost.toFixed(1));
+    const ended = soFar + DONE_EPSILON >= cost;
+    let done = Math.floor((soFar + DONE_EPSILON) * steps) / steps;
+    // The end prints the total itself; before it, never the total: one step under it when the floor would reach the
+    // printed (rounded) total — a cost an XP discount left between tenths, 9.524 → "of 9.5" (option 1, see above).
+    if (ended) done = total;
+    else if (done >= total) done = Math.max(0, Math.round(total * steps) - 1) / steps;
+    const doneText = done === 0 && pool.progressZero ? pool.progressZero
+        : pool.unit ? poolAmount(done, pool) : parseFloat(done.toFixed(Math.ceil(Math.log10(steps))));
+    return `Progress: ${doneText} of ${poolAmount(total, pool)}`;
 }
 
 /** The clock line of the loaded world (the first substrate that has one), or null. */
