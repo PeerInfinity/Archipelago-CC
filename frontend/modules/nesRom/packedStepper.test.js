@@ -18,6 +18,10 @@ import {
     arrive, gateOpen, GATE_MODE_HOST_GATES, IN_E, IN_N, IN_S, IN_W, IN_WAIT, stepPacked,
 } from './packedStepper.js';
 import { exitName } from './exitTable.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+/** packWorld with the world's own art sources (S3c: format 2 carries the art). */
+const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
@@ -110,7 +114,7 @@ function differential(packed) {
 describe('packedStepper = mazeRoomEngine.step (acceptance 3)', () => {
     for (const p of WORLDS) {
         it(`${p}: every reachable (state, input, inventory), 0 divergences`, () => {
-            const r = differential(packWorld(load(p)));
+            const r = differential(packArt(load(p)));
             expect(r.divergences).toEqual([]);
             expect(r.transitions).toBeGreaterThan(100);
             expect(r.refusals).toBeGreaterThan(0);
@@ -120,7 +124,7 @@ describe('packedStepper = mazeRoomEngine.step (acceptance 3)', () => {
     }
 
     it('HOST_GATES mode reads the gate bits: bits = the bytecode answers give the same step', () => {
-        const packed = packWorld(load('procgen_topdown/AP_1'));
+        const packed = packArt(load('procgen_topdown/AP_1'));
         const t = unpackWorld(packed.bytes);
         const counts = new Uint8Array(t.itemCount + 1);
         counts[packed.ids.items.get('Yellow Key')] = 1;
@@ -134,7 +138,7 @@ describe('packedStepper = mazeRoomEngine.step (acceptance 3)', () => {
     });
 
     it('an off-grid or unknown input is refused', () => {
-        const packed = packWorld(load('procgen_maze/AP_1'));
+        const packed = packArt(load('procgen_maze/AP_1'));
         const t = unpackWorld(packed.bytes);
         const s = arrive(t, packed.manifest.start_entrance);
         expect(stepPacked(t, s, 9, new Uint8Array(t.itemCount + 1))).toBeNull();

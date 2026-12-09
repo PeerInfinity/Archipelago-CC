@@ -13,6 +13,10 @@ import { packWorld, unpackWorld } from './packWorld.js';
 import {
     clearanceRule, compileGateTable, compileRule, evalBytecode, ruleItemCounts, MAX_STACK,
 } from './ruleBytecode.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+/** packWorld with the world's own art sources (S3c: format 2 carries the art). */
+const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
@@ -43,7 +47,7 @@ function packedCounts(m, itemIdOf, size) {
 describe('ruleBytecode = the maze clearance evaluator (acceptance 1)', () => {
     for (const p of WORLDS) {
         it(`${p}: every gate instance × its exhaustive inventory lattice`, () => {
-            const { bytes, input, ids } = packWorld(load(p));
+            const { bytes, input, ids } = packArt(load(p));
             const t = unpackWorld(bytes);
             let checks = 0;
             let instances = 0;

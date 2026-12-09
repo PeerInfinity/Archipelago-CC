@@ -1,0 +1,540 @@
+/**
+ * nesRom/chr — the world's LOOKS as NES art: metatiles, CHR tiles and palettes (slice S3c).
+ *
+ * ⚖ Q6 (Robert 2026-12-08, uuid 1697a82c…, "Art key, else colour + letter"): a look whose art key the
+ * world's content stack draws from a PNG frame becomes that frame (16×16, quantised to the NES palette);
+ * every other look is a square in the row's colour carrying the first letter of its symbol, from
+ * `SeedlingFont.png`. ⚖ Q7: no pixel here is drawn by hand: each one comes from a frame, from the font, or
+ * from a flat colour fill. Nothing in `concepts.js`, `MAZE_ART_KEYS` or the maze's art table changes; this
+ * module only READS them (`COLORS`, `MAZE_ART_KEYS`, the item and obstacle rows the presentation pass baked).
+ *
+ * Pure and deterministic: no fs, no DOM, no node:*. The caller decodes the font sheet and any art frames
+ * (`scripts/nesrom/nesArt.mjs` in node) and passes them as `{ width, height, rgba }`.
+ *
+ * ── The steps ──────────────────────────────────────────────────────────────
+ *   1. `lookRecipes(input, built, frames)`: which looks the packed world needs and where each comes from.
+ *      Fixed looks: floor, wall, exit, entrance (background) and player (sprite). Then one per gate overlay
+ *      (the obstacle's row: a concept gate, a coloured door; a plain logic gate has none), one per AP item
+ *      and one per location (the item its cell shows). Items, locations and the player are SPRITES; the rest
+ *      are background. Equal recipes share one look.
+ *   2. `renderLook`: 16×16 pixels as NES colour indices (`TRANSPARENT` where a frame is see-through).
+ *   3. `flatColourMap` / `quantise`: the nearest NES master colour by CIE76 (below).
+ *   4. `allocatePalettes`: greedy background and sprite sub-palettes around one shared backdrop colour.
+ *      A world that does not fit is REFUSED with the numbers; no colour is ever dropped.
+ *   5. `writeChr`: 2bpp tiles, deduplicated (tile 0 is always the blank tile), and the metatile table:
+ *      four tile indices (TL, TR, BL, BR) and a sub-palette per look.
+ *
+ * ── The NES palette ────────────────────────────────────────────────────────
+ * `NES_MASTER_RGB` is the 64-entry NTSC table the emulator renders with (jsnes 3.1.0,
+ * `src/ppu/palette-table.js` `loadNTSCPalette`, Apache-2.0, stored there as 0xBBGGRR and written here as
+ * 0xRRGGBB); `chr.test.js` holds the two equal, so a different emulator table is a red test, not a drift.
+ * The quantiser picks from `NES_CANDIDATES`, 54 colours: the ten blacks collapse to 0x0F (0x0D is the
+ * "blacker than black" level that upsets some TVs), and 0x20 is left out (on hardware it is 0x30's white).
+ * Distance = CIE76: the squared Euclidean distance in CIELAB (sRGB, D65 white). Ties go to the lower NES
+ * index, so the answer does not depend on the candidates' order.
+ *
+ * ⚠ NEAREST, KEEPING DISTINCT ROW COLOURS DISTINCT (`flatColourMap`). The maze's flat colours are muted
+ * (#2a2a2a floor, #b84040 red door) and the NES palette is not: by plain nearest, the floor lands on the
+ * wall's black, and in other distances three of AP_3's six door colours land on one brown. A look that
+ * stops telling a red door from a yellow one has lost what the colour was for. So the flat colours of the
+ * looks (each row colour) are quantised TOGETHER: repeatedly, of every pair (colour not
+ * yet placed, NES colour not yet taken) the closest one is fixed (ties: the colour's hex, then the NES
+ * index). Each colour gets the nearest NES colour no other row colour already holds; equal source colours
+ * stay one colour. Plain nearest, with no such care: an art frame's pixels (a picture's shades may merge)
+ * and the colour `getItemRenderHints` HASHES for an item that has no row (it carries no meaning; the
+ * letter is what tells such items apart, as in the maze). More distinct row colours than the 54
+ * candidates is refused by number.
+ */
+import { COLORS } from '../mazeRoom/mazeRoomRender.js';
+import { MAZE_ART_KEYS } from '../mazeRoom/mazeTileArt.js';
+import { isConceptGate } from '../mazeRoom/mazeConcepts.js';
+import { getItemRenderHints } from '../shared/procgen/library.js';
+import { CHR_TILE_BYTES, METATILE_ENTRY_BYTES, PALETTE_BYTES } from './dataFormat.js';
+
+export class NesArtError extends Error {
+    constructor(message, details = null) {
+        super(message);
+        this.name = 'NesArtError';
+        this.details = details;
+    }
+}
+
+/** jsnes 3.1.0's NTSC table as 0xRRGGBB, NES index 0x00..0x3F. */
+export const NES_MASTER_RGB = Object.freeze([
+    0x525252, 0x0000B4, 0x0000A0, 0x3D00B1, 0x690074, 0x5B0000, 0x5F0000, 0x401800,
+    0x102F00, 0x084A08, 0x006700, 0x004212, 0x00286D, 0x000000, 0x000000, 0x000000,
+    0xE7D5C4, 0x0040FF, 0x220EDC, 0x6B47FF, 0x9F00D7, 0xD70A68, 0xBC1900, 0xB15400,
+    0x5B6A00, 0x038C00, 0x00AB00, 0x00882C, 0x0072A4, 0x000000, 0x000000, 0x000000,
+    0xF8F8F8, 0x3CABFF, 0x8179FF, 0xC55BFF, 0xF248FF, 0xFF49DF, 0xFF6D47, 0xF7B400,
+    0xFFE000, 0x75E300, 0x2BF403, 0x2EB878, 0x18E2E5, 0x787878, 0x000000, 0x000000,
+    0xFFFFFF, 0xBEF2FF, 0xB8B8F8, 0xD8B8F8, 0xFFB6FF, 0xFFC3FF, 0xFFD1C7, 0xFFDA9A,
+    0xF8ED88, 0xDDFF83, 0xB8F8B8, 0xACF8F5, 0xB0FFFF, 0xF8D8F8, 0x000000, 0x000000,
+]);
+
+const BLACKS = new Set([0x0D, 0x0E, 0x0F, 0x1D, 0x1E, 0x1F, 0x2E, 0x2F, 0x3E, 0x3F]);
+/** The quantiser's 54 colours (see the header), ascending NES index. */
+export const NES_CANDIDATES = Object.freeze(
+    Array.from({ length: 64 }, (_, i) => i).filter((i) => i === 0x0F || (!BLACKS.has(i) && i !== 0x20)),
+);
+
+/** A pixel with no colour (a see-through frame pixel). Background: the backdrop shows; sprite: index 0. */
+export const TRANSPARENT = -1;
+export const LOOK_PX = 16;
+export const MAX_SUB_PALETTES = 4;
+export const SUB_PALETTE_COLOURS = 3;
+export const MAX_TILES = 256;
+/** The JS painters' own defaults for a row that names no colour (mazeRoomRender / mazeConcepts / library). */
+export const DEFAULT_DOOR_COLOUR = '#b84040';
+export const DEFAULT_CONCEPT_GATE_COLOUR = '#b06eb8';
+
+/** The fixed looks, and the thing in `MAZE_ART_KEYS` (and colour in `COLORS`) each one reads. */
+export const FIXED_LOOKS = Object.freeze([
+    Object.freeze({ name: 'floor', thing: 'floor', layer: 'bg' }),
+    Object.freeze({ name: 'wall', thing: 'wall', layer: 'bg' }),
+    Object.freeze({ name: 'exit', thing: 'exit', layer: 'bg' }),
+    Object.freeze({ name: 'entrance', thing: 'entrance', layer: 'bg' }),
+    Object.freeze({ name: 'player', thing: 'player', layer: 'sprite' }),
+]);
+
+// ── colours ──────────────────────────────────────────────────────────────
+
+/** '#rgb', '#rrggbb' or 'hsl(h, s%, l%)' → [r, g, b]. Anything else is refused by name. */
+export function parseCssColour(text, where = 'colour') {
+    const s = String(text).trim().toLowerCase();
+    let m = /^#([0-9a-f]{3})$/.exec(s);
+    if (m) return [...m[1]].map((c) => parseInt(c + c, 16));
+    m = /^#([0-9a-f]{6})$/.exec(s);
+    if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+    m = /^hsl\(\s*(-?[\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)$/.exec(s);
+    if (m) {
+        const h = ((Number(m[1]) % 360) + 360) % 360, sat = Number(m[2]) / 100, l = Number(m[3]) / 100;
+        const k = (n) => (n + h / 30) % 12;
+        const a = sat * Math.min(l, 1 - l);
+        const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+        return [f(0), f(8), f(4)].map((v) => Math.round(v * 255));
+    }
+    throw new NesArtError(`nesRom chr: ${where} "${text}" is not a colour this converter reads (#rgb, #rrggbb, hsl())`);
+}
+
+export function rgbOfNes(index) {
+    const v = NES_MASTER_RGB[index];
+    return [(v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF];
+}
+
+const srgbLinear = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const labF = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+/** [r, g, b] (0..255, sRGB) → CIELAB [L, a, b] (D65). */
+export function lab([r, g, b]) {
+    const R = srgbLinear(r), G = srgbLinear(g), B = srgbLinear(b);
+    const x = labF((0.4124564 * R + 0.3575761 * G + 0.1804375 * B) / 0.95047);
+    const y = labF(0.2126729 * R + 0.7151522 * G + 0.0721750 * B);
+    const z = labF((0.0193339 * R + 0.1191920 * G + 0.9503041 * B) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+/** The CIE76 distance, squared (header). */
+export function cie76(a, b) {
+    const p = lab(a), q = lab(b);
+    return (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
+}
+
+const quantCache = new Map();
+/** The nearest NES colour (an index from `NES_CANDIDATES`) to an [r, g, b]: plain nearest, for art pixels. */
+export function quantise(rgb) {
+    const key = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+    const hit = quantCache.get(key);
+    if (hit !== undefined) return hit;
+    let best = -1, bestD = Infinity;
+    for (const i of NES_CANDIDATES) {
+        const d = cie76(rgb, rgbOfNes(i));
+        if (d < bestD) { best = i; bestD = d; }
+    }
+    quantCache.set(key, best);
+    return best;
+}
+
+const hexRgb = ([r, g, b]) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+
+/**
+ * The looks' flat colours, quantised together (header: nearest, keeping distinct colours distinct).
+ * @param colours CSS colour strings (any spelling; equal RGBs are one colour)
+ * @returns Map<'#rrggbb', NES index>
+ */
+export function flatColourMap(colours) {
+    const rgbs = new Map();
+    for (const c of colours) { const rgb = parseCssColour(c); rgbs.set(hexRgb(rgb), rgb); }
+    if (rgbs.size > NES_CANDIDATES.length) {
+        throw new NesArtError(`nesRom chr: the looks name ${rgbs.size} distinct flat colours; the NES has ${NES_CANDIDATES.length} to give`);
+    }
+    const pairs = [];
+    for (const [hex, rgb] of rgbs) for (const i of NES_CANDIDATES) pairs.push([cie76(rgb, rgbOfNes(i)), hex, i]);
+    pairs.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) || a[2] - b[2]);
+    const out = new Map();
+    const taken = new Set();
+    for (const [, hex, i] of pairs) {
+        if (out.has(hex) || taken.has(i)) continue;
+        out.set(hex, i);
+        taken.add(i);
+        if (out.size === rgbs.size) break;
+    }
+    return out;
+}
+const flatOf = (map, css, where) => {
+    const v = map.get(hexRgb(parseCssColour(css, where)));
+    if (v === undefined) throw new NesArtError(`nesRom chr: ${where}: colour ${css} was not quantised with the others`);
+    return v;
+};
+
+// ── step 1: the recipes ──────────────────────────────────────────────────
+
+const firstLetter = (symbol) => (typeof symbol === 'string' && symbol.length > 0 ? symbol[0] : null);
+
+/** `hashed`: the colour is `getItemRenderHints`' hash of an item with no row (it means nothing; plain nearest). */
+function colourRecipe(layer, colour, letter, what, hashed = false) {
+    return { layer, source: 'colour', colour, letter, artKey: null, what, hashed };
+}
+function artRecipe(layer, artKey, frame, what) {
+    return { layer, source: 'art', colour: null, letter: null, artKey, frame, what };
+}
+const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed]);
+
+/** An item's look: its concept's art frame, else its row's colour + the first letter of its label. */
+function itemRecipe(itemId, itemLib, frames, what) {
+    const concept = itemLib?.[itemId]?.concept;
+    const art = typeof concept === 'string' ? frames?.item?.get(concept) : null;
+    if (art) return artRecipe('sprite', art.key, art.frame, what);
+    const hints = getItemRenderHints(itemId, itemLib);
+    const hasRow = !!itemLib?.[itemId];
+    return colourRecipe('sprite', hints.color, firstLetter(hints.label), what, !hasRow);
+}
+
+/** A gate's look, or null for a plain logic gate (the maze paints no tile for one; mazeRoomRender §5). */
+function gateRecipe(def, frames, what) {
+    if (isConceptGate(def)) {
+        const art = frames?.gate?.get(def.concept);
+        if (art) return artRecipe('bg', art.key, art.frame, what);
+        return colourRecipe('bg', def.color ?? DEFAULT_CONCEPT_GATE_COLOUR, firstLetter(def.symbol), what);
+    }
+    if (def?.clear_set_type === 'rule') return null;
+    return colourRecipe('bg', def?.color ?? DEFAULT_DOOR_COLOUR, firstLetter(def?.symbol), what);
+}
+
+/**
+ * Every look the packed world needs.
+ * @param input  `worldInput.readMazeRules`
+ * @param built  `manifest.buildManifest` (ids, gatesByRoom, locationCells)
+ * @param frames `{ thing: Map<thing,{key,frame}>, gate: Map<concept,{key,frame}>, item: Map<concept,{key,frame}> }` or null
+ * @returns {{ looks: [recipe & {id, uses: string[]}], fixed: {floor, wall, exit, entrance, player}: id,
+ *             gateLook: Map<"room|x,y|obstacleId", id>, itemLook: Uint8Array (by item id), locationLook: Uint8Array (by location id) }}
+ */
+export function lookRecipes(input, built, frames = null) {
+    const looks = [];
+    const byKey = new Map();
+    const add = (recipe, use) => {
+        const k = recipeKey(recipe);
+        let look = byKey.get(k);
+        if (!look) {
+            look = { ...recipe, id: looks.length + 1, uses: [] };
+            looks.push(look);
+            byKey.set(k, look);
+        }
+        look.uses.push(use);
+        return look.id;
+    };
+    const fixed = {};
+    for (const f of FIXED_LOOKS) {
+        const art = frames?.thing?.get(f.thing);
+        const row = MAZE_ART_KEYS[f.thing];
+        if (!row) throw new NesArtError(`nesRom chr: MAZE_ART_KEYS has no "${f.thing}"`);
+        const colour = COLORS[row.colors[0]];
+        fixed[f.name] = add(art ? artRecipe(f.layer, art.key, art.frame, f.name)
+            : colourRecipe(f.layer, colour, null, f.name), f.name);
+    }
+
+    const gateLook = new Map();
+    for (const [room, list] of built.gatesByRoom) {
+        const world = input.rooms.get(room);
+        for (const g of list) {
+            const r = gateRecipe(world.obstacleLib?.[g.obstacleId], frames, `gate ${g.obstacleId}`);
+            gateLook.set(`${room}|${g.x},${g.y}|${g.obstacleId}`, r ? add(r, `${room} (${g.x},${g.y}) ${g.obstacleId}`) : 0);
+        }
+    }
+
+    // an item's row: the first room (manifest order) whose library has it, else the shared library
+    const roomOrder = built.manifest.regions.filter((r) => !r.retired).map((r) => r.name);
+    const libOf = (itemId) => {
+        for (const room of roomOrder) {
+            const lib = input.rooms.get(room)?.itemLib;
+            if (lib && Object.prototype.hasOwnProperty.call(lib, itemId)) return lib;
+        }
+        return undefined;
+    };
+    const itemLook = new Uint8Array(built.manifest.items.length + 1);
+    for (const it of built.manifest.items) {
+        if (it.retired) continue;
+        itemLook[it.id] = add(itemRecipe(it.name, libOf(it.name), frames, `item ${it.name}`), `item ${it.name}`);
+    }
+    const locationLook = new Uint8Array(built.manifest.locations.length + 1);
+    for (const [name, cell] of built.locationCells) {
+        if (!cell.item) continue;
+        const lib = input.rooms.get(cell.room)?.itemLib;
+        locationLook[cell.id] = add(itemRecipe(cell.item, lib, frames, `item ${cell.item}`), `location ${name}`);
+    }
+    return { looks, fixed, gateLook, itemLook, locationLook };
+}
+
+// ── step 2: pixels ───────────────────────────────────────────────────────
+
+/** The font sheet's glyph for `ch` (cell grid from `make-seedling-font.mjs`: 4×8 cells, 16 columns, from ' '). */
+export const FONT_CELL = Object.freeze({ w: 4, h: 8, cols: 16, first: 32, last: 126 });
+/** Where a letter sits in a look: its font cell scaled ×2 (8×16), the 3-column ink centred (x 5..10). */
+export const LETTER_SCALE = 2;
+export const LETTER_X = 5;
+export const LETTER_Y = 0;
+
+export function glyphInk(font, ch, where = 'letter') {
+    const code = ch.codePointAt(0);
+    if (code < FONT_CELL.first || code > FONT_CELL.last) {
+        throw new NesArtError(`nesRom chr: ${where} "${ch}" is not in SeedlingFont.png (printable ASCII only)`);
+    }
+    const i = code - FONT_CELL.first;
+    const cx = (i % FONT_CELL.cols) * FONT_CELL.w, cy = Math.floor(i / FONT_CELL.cols) * FONT_CELL.h;
+    if (!font || cx + FONT_CELL.w > font.width || cy + FONT_CELL.h > font.height) {
+        throw new NesArtError(`nesRom chr: the font sheet (${font?.width}×${font?.height}) has no cell for "${ch}"`);
+    }
+    const ink = [];
+    for (let y = 0; y < FONT_CELL.h; y++) {
+        const row = [];
+        for (let x = 0; x < FONT_CELL.w; x++) row.push(font.rgba[((cy + y) * font.width + cx + x) * 4 + 3] >= 128);
+        ink.push(row);
+    }
+    return ink;
+}
+
+/** A look's 16×16 pixels as NES colour indices (or TRANSPARENT), row-major. */
+export function renderLook(recipe, font, flat) {
+    const px = new Int16Array(LOOK_PX * LOOK_PX);
+    if (recipe.source === 'art') {
+        const { width, height, rgba } = recipe.frame;
+        for (let y = 0; y < LOOK_PX; y++) {
+            for (let x = 0; x < LOOK_PX; x++) {
+                const sx = Math.floor(((x + 0.5) * width) / LOOK_PX), sy = Math.floor(((y + 0.5) * height) / LOOK_PX);
+                const o = (sy * width + sx) * 4;
+                px[y * LOOK_PX + x] = rgba[o + 3] < 128 ? TRANSPARENT : quantise([rgba[o], rgba[o + 1], rgba[o + 2]]);
+            }
+        }
+        return px;
+    }
+    px.fill(recipe.hashed ? quantise(parseCssColour(recipe.colour, recipe.what)) : flatOf(flat, recipe.colour, recipe.what));
+    if (recipe.letter) {
+        const ink = glyphInk(font, recipe.letter, recipe.what);
+        // the letter is CUT OUT of the square (colour 0 of the metatile): on the background that is the
+        // backdrop, the wall's black, as the maze's black label; on a sprite it shows what lies under it
+        const inkColour = TRANSPARENT;
+        for (let gy = 0; gy < FONT_CELL.h; gy++) {
+            for (let gx = 0; gx < FONT_CELL.w; gx++) {
+                if (!ink[gy][gx]) continue;
+                for (let dy = 0; dy < LETTER_SCALE; dy++) {
+                    for (let dx = 0; dx < LETTER_SCALE; dx++) {
+                        const x = LETTER_X + gx * LETTER_SCALE + dx, y = LETTER_Y + gy * LETTER_SCALE + dy;
+                        if (x < LOOK_PX && y < LOOK_PX) px[y * LOOK_PX + x] = inkColour;
+                    }
+                }
+            }
+        }
+    }
+    return px;
+}
+
+// ── step 4: palettes ─────────────────────────────────────────────────────
+
+const lookName = (l) => `#${l.id} ${l.what}`;
+const hexNes = (i) => `0x${i.toString(16).padStart(2, '0')}`;
+
+/** The most frequent colour of `pixels` (ties: lower index), ignoring TRANSPARENT; null when none. */
+function dominant(pixels) {
+    const n = new Map();
+    for (const c of pixels) if (c !== TRANSPARENT) n.set(c, (n.get(c) ?? 0) + 1);
+    let best = null, bestN = -1;
+    for (const [c, k] of [...n].sort((a, b) => a[0] - b[0])) if (k > bestN) { best = c; bestN = k; }
+    return best;
+}
+
+/**
+ * Greedy first-fit-decreasing over colour sets: looks with more colours first (ties: look id); each goes to
+ * the open sub-palette that already holds most of its colours and still has room, else opens a new one.
+ * Returns `{ palettes: number[][], of: Map<lookId, sub> }` or throws a NesArtError quoting the numbers.
+ */
+function packSets(layer, entries) {
+    const order = [...entries].sort((a, b) => b.set.length - a.set.length || a.look.id - b.look.id);
+    const palettes = [];
+    const of = new Map();
+    const misfits = [];
+    for (const e of order) {
+        let best = -1, bestOverlap = -1;
+        palettes.forEach((p, i) => {
+            const union = new Set([...p, ...e.set]);
+            if (union.size > SUB_PALETTE_COLOURS) return;
+            const overlap = e.set.filter((c) => p.includes(c)).length;
+            if (overlap > bestOverlap) { best = i; bestOverlap = overlap; }
+        });
+        if (best < 0 && palettes.length < MAX_SUB_PALETTES && e.set.length <= SUB_PALETTE_COLOURS) { palettes.push([]); best = palettes.length - 1; }
+        if (best < 0) { misfits.push(e); continue; }
+        for (const c of e.set) if (!palettes[best].includes(c)) palettes[best].push(c);
+        of.set(e.look.id, best);
+    }
+    const distinct = new Set(entries.flatMap((e) => e.set));
+    if (misfits.length) {
+        const slots = MAX_SUB_PALETTES * SUB_PALETTE_COLOURS;
+        const lines = misfits.map((e) => `${lookName(e.look)} {${e.set.map(hexNes).join(', ')}}`);
+        throw new NesArtError(
+            `nesRom chr: the ${layer} looks do not fit the NES palettes: ${entries.length} looks need `
+            + `${distinct.size} distinct colours (${layer === 'sprite' ? 'colour 0 of a sprite is see-through' : 'besides the backdrop'}); ${MAX_SUB_PALETTES} sub-palettes × `
+            + `${SUB_PALETTE_COLOURS} = ${slots} slots, and every look's colours must share one sub-palette. `
+            + `Did not fit (${misfits.length}): ${lines.join('; ')}`,
+            { layer, looks: entries.length, colours: distinct.size, slots, misfits: misfits.map((e) => ({ look: e.look.id, what: e.look.what, colours: e.set })) },
+        );
+    }
+    for (const p of palettes) p.sort((a, b) => a - b);
+    return { palettes, of };
+}
+
+/**
+ * @param looks [{id, layer, what, pixels}]
+ * @returns {{ backdrop, bg: number[][], sprite: number[][], subOf: Map<lookId, 0..3>, bytes: Uint8Array(32) }}
+ * The backdrop is the wall look's most frequent colour (`fixed.wall`): the screen outside the room is the
+ * backdrop, so the room sits in its own wall colour, and a flat wall costs no slot.
+ */
+export function allocatePalettes(looks, wallLookId) {
+    const wall = looks.find((l) => l.id === wallLookId);
+    const backdrop = dominant(wall?.pixels ?? []);
+    if (backdrop === null) throw new NesArtError('nesRom chr: the wall look has no opaque pixel to give the backdrop');
+    const setOf = (l, dropBackdrop) => [...new Set([...l.pixels].filter((c) => c !== TRANSPARENT && !(dropBackdrop && c === backdrop)))]
+        .sort((a, b) => a - b);
+    const bg = packSets('background', looks.filter((l) => l.layer === 'bg').map((look) => ({ look, set: setOf(look, true) })));
+    // a sprite's colour 0 is see-through, so every colour it shows takes a slot, the backdrop's included
+    const sp = packSets('sprite', looks.filter((l) => l.layer === 'sprite').map((look) => ({ look, set: setOf(look, false) })));
+    const subOf = new Map([...bg.of, ...sp.of]);
+    const bytes = new Uint8Array(PALETTE_BYTES);
+    const fill = (palettes, at) => {
+        for (let s = 0; s < MAX_SUB_PALETTES; s++) {
+            bytes[at + s * 4] = backdrop;
+            for (let k = 0; k < SUB_PALETTE_COLOURS; k++) bytes[at + s * 4 + 1 + k] = palettes[s]?.[k] ?? backdrop;
+        }
+    };
+    fill(bg.palettes, 0);
+    fill(sp.palettes, 16);
+    return { backdrop, bg: bg.palettes, sprite: sp.palettes, subOf, bytes };
+}
+
+// ── step 5: CHR + metatiles ──────────────────────────────────────────────
+
+/** The 2bpp NES tile (16 bytes: plane 0 rows then plane 1 rows; bit 7 = leftmost) of an 8×8 block of 0..3. */
+export function tileBytes(idx8x8) {
+    const out = new Uint8Array(CHR_TILE_BYTES);
+    for (let y = 0; y < 8; y++) {
+        let lo = 0, hi = 0;
+        for (let x = 0; x < 8; x++) {
+            const v = idx8x8[y * 8 + x];
+            lo |= (v & 1) << (7 - x);
+            hi |= ((v >> 1) & 1) << (7 - x);
+        }
+        out[y] = lo;
+        out[8 + y] = hi;
+    }
+    return out;
+}
+
+/**
+ * @returns {{ chr: Uint8Array (tiles × 16), tileCount, metatiles: Uint8Array (looks × 5) }}
+ * Tile 0 is the blank tile (every pixel colour 0); the engine fills the screen with it.
+ */
+export function writeChr(looks, pal) {
+    const tiles = [new Uint8Array(CHR_TILE_BYTES)];
+    const tileIndex = new Map([[tiles[0].join(','), 0]]);
+    const metatiles = new Uint8Array(looks.length * METATILE_ENTRY_BYTES);
+    looks.forEach((look, i) => {
+        const sub = pal.subOf.get(look.id) ?? 0;
+        const palette = look.layer === 'bg' ? pal.bg[sub] ?? [] : pal.sprite[sub] ?? [];
+        const idxOf = (c) => {
+            if (c === TRANSPARENT) return 0;
+            if (look.layer === 'bg' && c === pal.backdrop) return 0;
+            const k = palette.indexOf(c);
+            if (k < 0) throw new NesArtError(`nesRom chr: ${lookName(look)}: colour ${hexNes(c)} is not in its sub-palette ${sub}`);
+            return k + 1;
+        };
+        [[0, 0], [8, 0], [0, 8], [8, 8]].forEach(([ox, oy], q) => {
+            const block = new Uint8Array(64);
+            for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) block[y * 8 + x] = idxOf(look.pixels[(oy + y) * LOOK_PX + ox + x]);
+            const bytes = tileBytes(block);
+            const k = bytes.join(',');
+            let t = tileIndex.get(k);
+            if (t === undefined) {
+                t = tiles.length;
+                if (t >= MAX_TILES) throw new NesArtError(`nesRom chr: the looks need more than ${MAX_TILES} distinct 8×8 tiles (one pattern table)`);
+                tiles.push(bytes);
+                tileIndex.set(k, t);
+            }
+            metatiles[i * METATILE_ENTRY_BYTES + q] = t;
+        });
+        metatiles[i * METATILE_ENTRY_BYTES + 4] = sub;
+    });
+    const chr = new Uint8Array(tiles.length * CHR_TILE_BYTES);
+    tiles.forEach((t, i) => chr.set(t, i * CHR_TILE_BYTES));
+    return { chr, tileCount: tiles.length, metatiles };
+}
+
+// ── the sprite budget ────────────────────────────────────────────────────
+
+/** NES hardware: 64 sprites, 8 on one scanline. A look is 2×2 sprites, so 2 per line and 4 in all. */
+export const MAX_SPRITES = 64;
+export const MAX_SPRITES_PER_LINE = 8;
+
+/**
+ * The engine draws the player and every unchecked location of the room as sprites. Refuses, with the
+ * numbers, a room where some cell row holds more locations than fit on a line beside the player
+ * ((8 − 2) / 2 = 3), or more than fit in OAM beside the player ((64 − 4) / 4 = 15).
+ * @param cells `Map<room, [{x, y}]>`: the cells of the room's located looks
+ */
+export function checkSpriteBudget(cells) {
+    const perLine = (MAX_SPRITES_PER_LINE - 2) / 2, perRoom = (MAX_SPRITES - 4) / 4;
+    const bad = [];
+    for (const [room, list] of cells) {
+        if (list.length > perRoom) bad.push(`${room}: ${list.length} location sprites (at most ${perRoom} beside the player: ${MAX_SPRITES} sprites, 4 per look)`);
+        const rows = new Map();
+        for (const c of list) rows.set(c.y, (rows.get(c.y) ?? 0) + 1);
+        for (const [y, n] of [...rows].sort((a, b) => a[0] - b[0])) {
+            if (n > perLine) bad.push(`${room} row ${y}: ${n} location sprites on one line (at most ${perLine} beside the player: ${MAX_SPRITES_PER_LINE} per scanline, 2 per look)`);
+        }
+    }
+    if (bad.length) throw new NesArtError(`nesRom chr: the NES cannot show every location sprite: ${bad.join('; ')}`, { bad });
+}
+
+// ── all together ─────────────────────────────────────────────────────────
+
+/**
+ * The art of a read world: `{ looks, fixed, gateLook, itemLook, locationLook, palettes, chr, tileCount, metatiles, report }`.
+ * `sources` = `{ font: {width, height, rgba}, frames }` (`scripts/nesrom/nesArt.mjs`).
+ */
+export function buildArt(input, built, sources) {
+    if (!sources?.font?.rgba) throw new NesArtError('nesRom chr: no font: pass sources.font, SeedlingFont.png decoded ({width, height, rgba})');
+    const r = lookRecipes(input, built, sources.frames ?? null);
+    const located = new Map();
+    for (const cell of built.locationCells.values()) {
+        if (!r.locationLook[cell.id]) continue;
+        if (!located.has(cell.room)) located.set(cell.room, []);
+        located.get(cell.room).push({ x: cell.x, y: cell.y });
+    }
+    checkSpriteBudget(located);
+    if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
+    const flat = flatColourMap([...r.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour)]);
+    for (const look of r.looks) look.pixels = renderLook(look, sources.font, flat);
+    const palettes = allocatePalettes(r.looks, r.fixed.wall);
+    const { chr, tileCount, metatiles } = writeChr(r.looks, palettes);
+    const report = r.looks.map((l) => ({
+        id: l.id, what: l.what, layer: l.layer, source: l.source,
+        ...(l.source === 'art' ? { art_key: l.artKey } : { colour: l.colour, letter: l.letter, ...(l.hashed ? { hashed: true } : {}) }),
+        nes_colours: [...new Set(l.pixels)].filter((c) => c !== TRANSPARENT).sort((a, b) => a - b),
+        sub_palette: palettes.subOf.get(l.id) ?? 0, uses: l.uses.length,
+    }));
+    return { ...r, flat, palettes, chr, tileCount, metatiles, report };
+}

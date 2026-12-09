@@ -84,7 +84,7 @@ describe('make-nes-maze-rom.mjs --out / --check', () => {
             const b = readFileSync(out); b[1000] ^= 0x10; writeFileSync(out, b);
             const c = cli(join(REPO, 'frontend/presets/procgen_maze/AP_3'), '--check', out);
             expect(c.status).toBe(1);
-            expect(c.stdout).toMatch(/DIFFERS: 1 byte\(s\), first at file offset 1000/);
+            expect(c.stdout).toMatch(/DIFFERS: 1 byte\(s\) differ, first at file offset 1000 .*data slot/);
         } finally { rmSync(dir, { recursive: true, force: true }); }
     });
 });
