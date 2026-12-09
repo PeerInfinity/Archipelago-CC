@@ -22,11 +22,17 @@
  *     (`ENEMY_CLASSES[tag].aggro.range`, centre to centre, `leashSafe`): a wait there wakes nothing;
  *   - THE DOORSTEP: the plain walk's last sample before its first sample inside the reach of the hit's own phase sources
  *     (`phaseHazardCanReach`, the PHASE arm's own doorstep test);
- *   - THE WALK: the corridor previewed with the doorstep as its first waypoint, walked plainly to it (`gatedSteer`), and
- *     on with the wall-lane steer, after a stall at the stance of 0..`periods`·period-1 ticks (one deadline ask each);
- *   - KEPT: the first walk that is clean on its probe and at the beams' update-exact price — or, the PHASE arm's own
- *     progress rule, whose first danger is no phase source and lies past the last sample any phase hazard can reach
- *     (driven up to it; the next probe meets that danger alone).
+ *   - THE WALK: the corridor with the doorstep inserted before the waypoint it lies on, walked plainly up to it
+ *     (`gatedSteer`) and on with the wall-lane steer, after a stall at the stance of 0..`periods`·period-1 ticks (one
+ *     deadline ask each);
+ *   - KEPT, the first stall whose walk is clean (probe and `hitsPhase`) PAST THE HIT: up to the first sample, after it
+ *     entered the hit sources' reach, that is outside it again — driven as a partial up to there, after which the walk
+ *     RE-PLANS from where it stands (`{ escalations }`, no stale waypoints); else a walk clean to its end (a lane); else
+ *     the PHASE arm's own progress rule (first danger no phase source, past the last reachable sample).
+ * ⚠ MEASURED VERDICT (report §3–§5): on the witness leg ON solves 108 of 180 phases against OFF's 120 — 40 gained, 52
+ * lost, no hits either side. The loss is the selection: the first clean stall commits the walk, and whether the rest
+ * solves depends on the NEXT hazard's clock at the cut (the leg's axe), which this arm does not read. Not landable as
+ * built; kept OFF as the measured shape.
  * Nothing here reads a level, a coordinate or a class name: the room's chasers and their census leash, the hit's phase
  * sources, the corridor, the PHASE rung's own `period`.
  * ⛓ THE THREAD: read inside `solveSegment`'s PHASE arm (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread
