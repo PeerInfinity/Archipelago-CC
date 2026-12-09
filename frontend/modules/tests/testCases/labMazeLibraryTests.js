@@ -1203,12 +1203,24 @@ async function testMazeLabAuthoredExitAndGate(tc) {
       ...emptyMazeOverlay(),
       links: [...RING.map(([a, ea, b, eb]) => ({ from: [a, ea], to: [b, eb], one_way: false })), ...extra],
     });
+    /**
+     * Click a cell; returns how many times the page read the canvas's rect during the click: ONE per live click
+     * listener that turns a press into a cell (`cellAt`): the page's `selectTile` publisher and the open room's tool.
+     */
     const clickCell = (x, y) => {
       const canvas = doc().getElementById('canvas');
       const r = canvas.getBoundingClientRect();
-      canvas.dispatchEvent(new (win().MouseEvent)('click', {
-        bubbles: true, clientX: r.left + ((x + 0.5) * r.width) / SIZE11.width, clientY: r.top + ((y + 0.5) * r.height) / SIZE11.height,
-      }));
+      let reads = 0;
+      const own = canvas.getBoundingClientRect;
+      canvas.getBoundingClientRect = function () { reads += 1; return own.call(this); };
+      try {
+        canvas.dispatchEvent(new (win().MouseEvent)('click', {
+          bubbles: true, clientX: r.left + ((x + 0.5) * r.width) / SIZE11.width, clientY: r.top + ((y + 0.5) * r.height) / SIZE11.height,
+        }));
+      } finally {
+        delete canvas.getBoundingClientRect;
+      }
+      return reads;
     };
     const openRoom = async (i) => {
       doc().getElementById(`editSetRowOpen_${i}`).click();
@@ -1309,7 +1321,10 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     tc.assertEqual('the palette box is still one button per PALETTE_ENTRIES row (10)', 10,
       doc().querySelectorAll('#labSetPalette button').length);
     arm('exit');
-    clickCell(at.x, at.y);
+    // ⛓ js-37: a CLOSED room leaves no live click listener — room 3 was opened and closed before this one, so a third
+    //   read here is its tool still answering clicks (the defect F3's per-room lifetime fixed)
+    tc.assertEqual('the click reaches ONE room tool (selectTile + the open room: 2 rect reads), not a closed room\'s too',
+      2, clickCell(at.x, at.y));
     const placed = await tc.pollForCondition(() => S()?.openRoomOps === 1, 'the exit was placed (one room op)', WAIT, 50);
     tc.assertEqual('the status line says the exit was placed (⚖ Robert Q6)', `Placed interior exit exit_4 at (${at.x},${at.y}).`,
       placed ? status().slice(0, `Placed interior exit exit_4 at (${at.x},${at.y}).`.length) : status());
