@@ -531,18 +531,7 @@
           "name": "Chest",
           "vanilla_item": "Seal"
         }
-      ],
-      "rules": {
-        "exit:out_stairsup_112_112": {
-          "rule": "Or",
-          "children": [
-            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-            { "rule": "Has", "args": { "item_name": "Wand" } },
-            { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-          ]
-        }
-      }
+      ]
     },
     "106": {
       "locations": [
@@ -596,6 +585,6 @@
       ]
     }
   },
-  "provenance": { "content_hash": "ff57646b" },
-  "overlay_id": "seedling-vanilla-overlay-ff57646b"
+  "provenance": { "content_hash": "1a3b0e59" },
+  "overlay_id": "seedling-vanilla-overlay-1a3b0e59"
 }

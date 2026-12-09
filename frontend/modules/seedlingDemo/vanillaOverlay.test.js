@@ -95,8 +95,11 @@ describe('⛓⛓ E5 — the lift, and what it put through the adapter', () => {
         //   ⛓ rules-certifier-tail: 7 -> 13 — a door is charged what EVERY way onto its tile pays (the Swim of the water it
         //   stands in or before), and six of the thirteen so charged sit in split levels (L0, L51 x2, L54 x2, L89's door
         //   to L90); L3's door to L111 was already here. L49, L55, L56 and L91 are one region each and lift.
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 13 -> 14 — L98 splits at its jellyfish's gate (r2c4 + r3c3), so
+        //   its stairs' kill-lock rule is pinned to sub-region r3c3 and no longer lifts: THE EDITOR OVERLAY NO LONGER SHOWS
+        //   THE L98 STAIR KILL-LOCK (the AP world keeps the rule; the overlay's sub-region limit, as for L0/L51/L54/L89).
         expect(LIFT.expressed.filter((o) => o.op === 'set-access-rule'))
-            .toHaveLength(atlasRules.length - 13);
+            .toHaveLength(atlasRules.length - 14);
         expect(LIFT.cannotRules).toEqual([
             { region: 'level_0', exit_id: 'out_teleporter_240_0', sub_region: 'r2c13' },
             { region: 'level_3', exit_id: 'out_teleporter_0_64', sub_region: 'r0c4' },
@@ -113,6 +116,8 @@ describe('⛓⛓ E5 — the lift, and what it put through the adapter', () => {
             { region: 'level_89', exit_id: 'out_teleporter_160_304', sub_region: 'r11c12' },
             // ⛓ RULES waterfall-door: the teleporter atop L89's fall, reached only by climbing it
             { region: 'level_89', exit_id: 'out_teleporter_208_0', sub_region: 'r1c10' },
+            // ⛓ tile-k-bprime-lure: L98's stairs under its kill-lock, in r3c3 since K-b′ splits L98
+            { region: 'level_98', exit_id: 'out_stairsup_112_112', sub_region: 'r3c3' },
         ]);
     });
 
@@ -316,13 +321,15 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
         // ⛓ tile-l89-feather-swim: 15,909 -> 16,007 B — L89's Feather lifts its rule, Has(Progressive Swim) (bound to its cheapest way).
         // ⛓ rules-ap-chest-solid: 16,007 -> 16,702 B — L63's and L80's chests are bound through their Dark Suit stance now (the
         //   chest cell is a one-sided crossing), so each lifts its location rule (Has(Dark Suit); L80's K arm And).
-        expect(Buffer.byteLength(committed, 'utf8')).toBe(16702);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 16,702 -> 16,266 B — L98's stairs rule leaves the overlay (above).
+        expect(Buffer.byteLength(committed, 'utf8')).toBe(16266);
         // ⛓ rules-r4b-followup: the bytes hold (out_pit_3_7 -> out_pit_3_8, the same length); the id moves.
         // ⛓ rules-certifier-tail: f9c6d0ec -> 2ef0551f (the four Swim rules above).
         // ⛓ tile-rules-automation-r-a3: 2ef0551f -> 8eefdf47 (L34's door re-spelled to Wand, L98's stairs reordered).
         // ⛓ tile-l89-feather-swim: 8eefdf47 -> 5897516c (L89's Feather carries its new rule, Has(Progressive Swim)).
         // ⛓ rules-ap-chest-solid: 5897516c -> ff57646b (the two chest rules above).
-        expect(JSON.parse(committed).overlay_id).toBe('seedling-vanilla-overlay-ff57646b');
+        // ⛓ tile-k-bprime-lure: ff57646b -> 1a3b0e59 (L98's stairs rule leaves the overlay).
+        expect(JSON.parse(committed).overlay_id).toBe('seedling-vanilla-overlay-1a3b0e59');
         // ⛔ AND THE SUFFIXES ARE GONE — the artifact, not the producer.
         expect(committed).not.toMatch(/Chest \(L\d/);
     });
@@ -333,7 +340,7 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
         expect(Object.values(committed.rooms)
             .reduce((n, r) => n + (r.locations ?? []).length, 0)).toBe(48);
         expect(Object.values(committed.rooms)
-            .reduce((n, r) => n + Object.keys(r.rules ?? {}).length, 0)).toBe(32); // ⛓ rules-ap-chest-solid: +2 (L63's and L80's chests, Dark Suit); tile-l89-feather-swim: +1 (L89 Feather, Swim); RULES (B): +2 arena doors; burnable-trees: +5 sealed doors; kill-locks: +1 (L98's stairs); game-truth-gaps: +2 L57 arena doors; R4b: +2 L69 arena doors, +7 boss kills; location-crossing: +1 (L19 Boss Key 0); certifier-tail: +4 (the Swim of L49's, L55's, L56's and L91's doors)
+            .reduce((n, r) => n + Object.keys(r.rules ?? {}).length, 0)).toBe(31); // ⛓ tile-k-bprime-lure: -1 (L98's stairs: no longer lifts, L98 split);  ⛓ rules-ap-chest-solid: +2 (L63's and L80's chests, Dark Suit); tile-l89-feather-swim: +1 (L89 Feather, Swim); RULES (B): +2 arena doors; burnable-trees: +5 sealed doors; kill-locks: +1 (L98's stairs); game-truth-gaps: +2 L57 arena doors; R4b: +2 L69 arena doors, +7 boss kills; location-crossing: +1 (L19 Boss Key 0); certifier-tail: +4 (the Swim of L49's, L55's, L56's and L91's doors)
         // ⛔ EVERY authored name is unique WITHIN ITS ROOM — `mark-location`'s
         //    own law since E6a, asserted on the artifact rather than only on the
         //    fold. ⛓ Across rooms it is NOT unique any more, and the row below
@@ -497,7 +504,8 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16
             //   two-body pinch rows; re-recorded from the producers (5bfa702d -> fe2659db; atlas id b22a7784 -> b5341b18).
             //   No sub-region, exit or location moves; the overlay fixture is byte-equal to a fresh build.
-            .toBe('fe2659dbba390218f9657f8c15d245ce');
+            // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): re-recorded from the producers (fe2659db -> 00ed4888; atlas id b5341b18 -> b8b02b00).
+            .toBe('00ed4888496bb3aaa9774cae0cc46a67');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);
@@ -550,13 +558,14 @@ describe('⛓⛓ E5 — the REPORT over vanilla + the lifted overlay', () => {
     // ⛓ rules-location-crossing: the locations 38 -> 37 — L19's Boss Key 0 lifts its Sword rule.
     // ⛓ rules-certifier-tail: 320 -> 316 — L49's, L55's, L56's and L91's doors lift their Swim.
     // ⛓ tile-l89-feather-swim: the locations 37 -> 36 — L89's Feather lifts its Swim rule (bound to its cheapest way).
-    it('moves 334 free exits + 0 locations to 316 + 34, and the export stays ALLOWED', () => {
+    it('moves 334 free exits + 0 locations to 317 + 34, and the export stays ALLOWED', () => {
         const before = freeEdgesOf(reportWith(emptyOverlay()).rules);
         const after = freeEdgesOf(reportWith(LIFT.overlay).rules);
 
         expect(before.filter((e) => e.kind === 'exit')).toHaveLength(334);
         expect(before.filter((e) => e.kind === 'location')).toHaveLength(0);
-        expect(after.filter((e) => e.kind === 'exit')).toHaveLength(316);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 316 -> 317 — L98's stairs stay free in the overlay (its rule no longer lifts).
+        expect(after.filter((e) => e.kind === 'exit')).toHaveLength(317);
         // ⛓ rules-ap-chest-solid: 36 -> 34, L63's and L80's chests carry their Dark Suit rule now.
         expect(after.filter((e) => e.kind === 'location')).toHaveLength(34);
 
@@ -573,13 +582,13 @@ describe('⛓⛓ E5 — the REPORT over vanilla + the lifted overlay', () => {
          */
         const gone = before.filter((e) => e.kind === 'exit')
             .filter((e) => !after.some((a) => a.region === e.region && a.name === e.name));
-        expect(gone).toHaveLength(18); // ⛓ RULES kill-locks: + L98's stairs under its kill-lock; game-truth-gaps: + L56's pit, the mouth; R4b: + L70's pit, the Lights' exit; certifier-tail: + the Swim of L49's, L55's, L56's and L91's doors
+        expect(gone).toHaveLength(17); // ⛓ tile-k-bprime-lure: - L98's stairs (L98 split, its rule pinned to r3c3); ⛓ RULES kill-locks: + L98's stairs under its kill-lock; game-truth-gaps: + L56's pit, the mouth; R4b: + L70's pit, the Lights' exit; certifier-tail: + the Swim of L49's, L55's, L56's and L91's doors
         expect(gone.map((e) => e.name).sort()).toEqual([
             'level_113 -> level_115', 'level_113 -> level_115 #2', 'level_24 -> level_12', 'level_24 -> level_12 #2',
             'level_32 -> level_30 #2', 'level_32 -> level_30 #3', 'level_34 -> level_12 #2',
             'level_49 -> level_50', 'level_55 -> level_52', 'level_56 -> level_52', 'level_91 -> level_89',
             'level_56 -> level_57', 'level_57 -> level_58', 'level_69 -> level_36', 'level_70 -> level_69',
-            'level_82 -> level_96', 'level_96 -> level_82', 'level_98 -> level_99',
+            'level_82 -> level_96', 'level_96 -> level_82', // ⛓ tile-k-bprime-lure: - 'level_98 -> level_99' (L98 split)
         ].sort());
         const ruled = reportWith(LIFT.overlay).atlas.regions
             .flatMap((r) => (r.exits ?? []).filter((e) => e.access_rule)
@@ -591,7 +600,7 @@ describe('⛓⛓ E5 — the REPORT over vanilla + the lifted overlay', () => {
                 'level_49 out_teleporter_32_128', 'level_55 out_teleporter_80_48', 'level_56 out_teleporter_0_112',
                 'level_91 out_teleporter_16_144', 'level_56 out_pit_6_10', 'level_57 out_tentaclebeast_80_48',
                 'level_69 out_lightbosscontroller_72_72', 'level_70 out_pit_3_8',
-                'level_82 out_teleporter_144_0', 'level_96 out_teleporter_32_64', 'level_98 out_stairsup_112_112'].sort());
+                'level_82 out_teleporter_144_0', 'level_96 out_teleporter_32_64'].sort()); // ⛓ tile-k-bprime-lure: - 'level_98 out_stairsup_112_112'
         // …and the fourteen locations that are NOT free are the fourteen the
         //   playthrough guards (⛓ R4b: the three, + the seven boss kills; ⛓ location-crossing: + L19's Boss Key 0;
         //   ⛓ tile-l89-feather-swim: + L89's Feather, Swim; ⛓ rules-ap-chest-solid: + L63's and L80's chests, Dark Suit).

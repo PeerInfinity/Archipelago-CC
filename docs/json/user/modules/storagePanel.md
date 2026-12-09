@@ -45,6 +45,15 @@ The sets you make in the Procgen Lab are kept in a separate browser database, `a
 - **Clear leftover drafts** removes every draft that nothing is using. A draft is the rolling copy an open lab tab keeps while you edit. A tab closed without saving leaves its draft behind. It asks first.
 - **Drafts older than 7 days are cleared by themselves** each time the panel draws (opening it, or **Refresh**), unless something is using them. The panel says how many it cleared. Numbered versions are never cleared because of their age.
 
+## Other browser databases (IndexedDB)
+
+The panel also lists the site's other IndexedDB databases, each with a **Clear** that deletes the whole database after it asks first:
+
+- **Seedling checkpoints** (`archipelago-cc-seedling-checkpoints`) are under **Your data**, in the *Flash Panel* group. The line counts the rooms, runs and checkpoints it holds, and its size. Clearing it empties the Flash Panel's Checkpoints table too. To clear only one room's checkpoints, use **Clear checkpoints** in the Flash Panel.
+- A database that no module declares is listed under **Unknown**, as *No owner declared*.
+
+If another tab or panel has the database open, the browser does not delete it yet. The panel says so, and the delete finishes once that connection closes.
+
 The page keeps whatever it has already loaded. If you clear the current mode's saved settings, this page still has them in memory, and the next setting you change is saved again. The removal takes effect when you reload.
 
 ## When the banner appears

@@ -421,7 +421,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         }
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
         if (isFocusLocked?.()) return;
-        eventBus.publish('ui:activatePanel', { panelId: NOIZ2SA_PANEL_COMPONENT_TYPE });
+        eventBus.publish('ui:activatePanel', { panelId: NOIZ2SA_PANEL_COMPONENT_TYPE, ensure: false });
     }, 'noiz2saSubstrate');
 
     // Training (N5): the mana spent in a Noiz2sa region — live play, the Bot block and an instant Playback alike.

@@ -293,7 +293,9 @@ describe('the closure (design-11: no reverse import, no side effects into closur
     ];
     it('no C0 module is in the engine closure', () => {
         const closure = importClosure(ENGINE_ROOT);
-        expect(closure.length).toBe(42);
+        // ⛓ tile-k-bprime-lure: 42 -> 43 — mazeRoom/tileSpike/gateQuotient.js (M2, the gate-quotient memo key) joins the
+        //   engine closure through deriveLevelWorldLogic.js; it is not a C0 module (the filter below still reads []).
+        expect(closure.length).toBe(43);
         expect(closure.filter((f) => C0_MODULES.includes(f))).toEqual([]);
     });
 

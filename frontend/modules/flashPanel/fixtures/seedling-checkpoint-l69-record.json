@@ -1,6 +1,6 @@
 {
- "_comment": "seedling-checkpoint-deep-resume: the L69 checkpoint record (hammer-l69-s2, taken on seedling_playthrough AP_14089154938208861744, JS runtime, at the pit arrival from level_70). mountKey is trimmed to its sha256 (the full key is ~389 KB of the preset's own rooms); the row checks the page's _apLoadKey against it and puts the page's key back. ap.checked is SORTED (makeCheckpointRecord): 4 chests sort before the checks that open them.",
- "mountKeySha256": "272bbf7d2d4bd7491e83ed4724361939ef942067265d27978e7ab3fea0b2dc82",
+ "_comment": "seedling-checkpoint-deep-resume: the L69 checkpoint record (hammer-l69-s2, taken on seedling_playthrough AP_14089154938208861744, JS runtime, at the pit arrival from level_70). mountKey is trimmed to its sha256 (the full key is ~389 KB of the preset's own rooms); the row checks the page's _apLoadKey against it and puts the page's key back. ap.checked is SORTED (makeCheckpointRecord): 4 chests sort before the checks that open them. mountKeySha256 re-taken after tile-k-bprime-main (K-b′ on main) rewrote the preset (seedlingMountKey keys its sidecars, atlas, links, events and placement by content; the record fields are unchanged).",
+ "mountKeySha256": "e7d6d920c42f9ca3aabec4c2fbdea1bb73fdb4f82f87873b74ea61a52f898e8b",
  "record": {
   "kind": "seedling-checkpoint-record",
   "version": 1,

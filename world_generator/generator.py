@@ -12,7 +12,7 @@ from typing import Any, List, Optional, Dict
 
 from ._embedded_rules import WORLDGEN_RULES_FILE, build_embedded_rules_doc, embedded_rules_file_bytes
 from ._unknown_kind import lossy_codegen, unobtainable_record
-from .extractors import extract_all, apply_name_substitutions, ExtractedData, sanitize_identifier
+from .extractors import extract_all, apply_name_substitutions, ExtractedData, sanitize_identifier, name_built_exits
 from .templates import (
     generate_items_py,
     generate_locations_py,
@@ -459,6 +459,8 @@ class WorldGenerator:
         # per-player cap (rules_in_slot_data_max_kb) measures these bytes.
         rules_doc = build_embedded_rules_doc(self._substituted_json, self.player_id,
                                              self.data.metadata.game_name, Path(output_dir).name)
+        # ...with its exits named as the built world names them (Regions.py), not as the source does.
+        name_built_exits(rules_doc, self.player_id)
         rules_path = output_dir / WORLDGEN_RULES_FILE
         if not dry_run:
             rules_path.write_bytes(embedded_rules_file_bytes(rules_doc, self.player_id))

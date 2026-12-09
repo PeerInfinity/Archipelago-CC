@@ -285,7 +285,7 @@ function maybeStartHop() {
     // player plays the menu, so put it in front of them — skip OFF, or a start
     // with several exits (never skipped, whatever the setting).
     if (!skipMenu || (atStart && !skipsStart(rawJsonData, playerId, region, skipMenu))) {
-        moduleEventBus?.publish?.('ui:activatePanel', { panelId: MENU_PANEL_COMPONENT_TYPE });
+        moduleEventBus?.publish?.('ui:activatePanel', { panelId: MENU_PANEL_COMPONENT_TYPE, ensure: false });
         return;
     }
 

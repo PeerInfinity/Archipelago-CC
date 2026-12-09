@@ -3,6 +3,7 @@ import { recordPanelUi } from './panelUiRegistry.js';
 import eventBus from './eventBus.js';
 import { GoldenLayout } from '../../libs/golden-layout/js/esm/golden-layout.js';
 import { centralRegistry } from './centralRegistry.js'; // Corrected import
+import { afterPanelOpen, setPanelOpener } from './panelOpener.js';
 
 // Helper function for logging with fallback
 /** Published when a panel's tab is closed (not when a layout swap destroys it). */
@@ -14,6 +15,90 @@ export const PANEL_MANUALLY_CLOSED_EVENT = 'ui:panelManuallyClosed';
  * initializer reconciles module states on it (syncModuleStatesToLayout).
  */
 export const LAYOUT_REPLACED_EVENT = 'layout:replaced';
+
+/**
+ * Published by every panel factory once a panel's UI has MOUNTED (root element
+ * in the container, `onMount` called); payload `{ panelId }` = the
+ * componentType. `ensurePanel` waits on it before resolving, so a caller can
+ * await a panel before it sends a navigate event. Registered as a `panelManager`
+ * publish in init.js / init-bundled.js (⛔ the app bus drops an unregistered
+ * publish).
+ */
+export const PANEL_READY_EVENT = 'ui:panelReady';
+
+/** How long `ensurePanel` waits for a created panel's `ui:panelReady`. */
+export const PANEL_READY_TIMEOUT_MS = 10000;
+
+/**
+ * Why `ensurePanel` would not open a panel. ⚖ Robert 2026-12-08 (S1): a module
+ * switched off in the Modules panel stays off when another panel asks for it;
+ * on-demand opening applies to closed tabs and never-opened panels only.
+ */
+export const PANEL_OPEN_REFUSALS = Object.freeze({
+  /** No registered panel component (the module is not loaded: disabled in its mode config, or unknown). */
+  NOT_REGISTERED: 'PANEL_NOT_REGISTERED',
+  /** The module is disabled, and not by closing its tab (the Modules checkbox, or its mode config). */
+  MODULE_DISABLED: 'MODULE_DISABLED',
+  /** No layout (desktop or mobile) and no module manager to open it with. */
+  NO_LAYOUT: 'NO_LAYOUT',
+  /** The module was enabled but no tab of the type appeared. */
+  NOT_CREATED: 'PANEL_NOT_CREATED',
+  /** The tab appeared but its factory never announced a mount (it threw). */
+  NOT_MOUNTED: 'PANEL_NOT_MOUNTED',
+});
+
+/**
+ * The open-on-demand rule for one module (the module manager's
+ * `panelOpenRefusal` applies it to its own state). Opens: an enabled module;
+ * one disabled by closing its TAB (`disabledBy: 'panelClose'`, runtime only);
+ * one never loaded whose definition is enabled. Refuses everything else.
+ *
+ * @param {object|undefined} definition  the module's mode-config definition
+ * @param {object|undefined} state       its runtime state `{ enabled, disabledBy? }`
+ * @returns {string|null} a PANEL_OPEN_REFUSALS code, or null to open
+ */
+export function panelOpenRefusalFor(definition, state) {
+  if (!definition) return PANEL_OPEN_REFUSALS.NOT_REGISTERED;
+  if (!state) return definition.enabled === false ? PANEL_OPEN_REFUSALS.MODULE_DISABLED : null;
+  if (state.enabled === true) return null;
+  if (state.disabledBy === 'panelClose') return null;
+  return PANEL_OPEN_REFUSALS.MODULE_DISABLED;
+}
+
+/** The rejection `ensurePanel` gives; `code` is one of PANEL_OPEN_REFUSALS. */
+export class PanelOpenRefused extends Error {
+  constructor(code, componentType, moduleId) {
+    super(`ensurePanel: ${componentType ?? moduleId ?? '?'} not opened (${code})`);
+    this.name = 'PanelOpenRefused';
+    this.code = code;
+    this.componentType = componentType ?? null;
+    this.moduleId = moduleId ?? null;
+  }
+}
+
+/**
+ * Announce a mounted panel. ⛔ Every factory that builds a panel calls this
+ * after `onMount` (desktopLayout.js, the dynamic-enable factory in
+ * initialization/index.js, mobileLayoutManager.createPanelInstance).
+ */
+export function announcePanelReady(componentType, bus = eventBus) {
+  try {
+    bus?.publish?.(PANEL_READY_EVENT, { panelId: componentType }, 'panelManager');
+  } catch (err) {
+    log('error', `${PANEL_READY_EVENT} for ${componentType} threw:`, err);
+  }
+}
+
+/** Loops' "Keep this panel focused" lock (false when Loops is absent). */
+function isLoopsFocusLocked() {
+  try {
+    // Probe first: getPublicFunction logs an error when Loops is absent.
+    if (!centralRegistry.publicFunctions?.get?.('loops')?.has?.('isFocusLocked')) return false;
+    return centralRegistry.getPublicFunction('loops', 'isFocusLocked')?.() === true;
+  } catch {
+    return false;
+  }
+}
 
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
@@ -74,6 +159,9 @@ class PanelManager {
     this.panelMapById = new Map(); // Map<string, { componentType: string, panelInstance: object }>
     this.isInitialized = false; // Add initialization flag
     this.layoutSwapDepth = 0; // > 0 while withLayoutSwap() runs
+    this._ensuring = new Map(); // componentType → the in-flight ensurePanel creation (one per type)
+    this.mobileLayout = null; // set by mobileLayoutManager.attachEventListeners
+    this.moduleManager = null; // tests inject one; the app's is window.moduleManagerApi
     log('info', 'PanelManager instance created');
   }
 
@@ -148,13 +236,24 @@ class PanelManager {
       // );
 
       // Subscribe to ui:activatePanel event
+      // ⛓ S1 open-on-demand: a panel that is asked for opens if it is closed
+      // (ensurePanel). `ensure: false` keeps the old focus-only behaviour —
+      // the background publishers (substrate self-raise on a region load, the
+      // Loops queue, a world load) use it, so a tab the user closed is not
+      // reopened behind their back (pinned in panelOpenOnDemand.test.js).
       eventBus.subscribe('ui:activatePanel', (payload) => {
         if (payload && payload.panelId) {
           log(
             'info',
-            `[PanelManager] Received ui:activatePanel for ${payload.panelId}.`
+            `[PanelManager] Received ui:activatePanel for ${payload.panelId}${payload.ensure === false ? ' (focus only)' : ''}.`
           );
-          this.activatePanel(payload.panelId);
+          if (payload.ensure === false) {
+            this.activatePanel(payload.panelId);
+            return;
+          }
+          this.ensurePanel(payload.panelId).catch((err) => {
+            log('info', `[PanelManager] ui:activatePanel ${payload.panelId}: ${err?.code ?? err?.message ?? err}`);
+          });
         }
       }, 'panelManager');
 
@@ -908,6 +1007,220 @@ class PanelManager {
   // --- END NEW METHOD --- //
 
   /**
+   * Open a panel if it is not open, then resolve with its container once its UI
+   * has MOUNTED. Idempotent: an open tab is activated (if `focus`), never
+   * duplicated, and concurrent calls for one type share one creation.
+   *
+   * - Desktop: a missing tab is created by the module manager's `enableModule`
+   *   (the module's declared column; a never-loaded module is imported).
+   *   Loops' focus lock, or `focus: false`, creates it WITHOUT focusing (the
+   *   stack's previous tab is put back in front).
+   * - Mobile: the mobile layout builds its panels up front; this creates the
+   *   instance if needed and shows it (if `focus`).
+   * - ⚖ A module that is disabled other than by closing its tab (the Modules
+   *   checkbox, its mode config) is NOT enabled: the promise rejects with a
+   *   PanelOpenRefused (`MODULE_DISABLED` / `PANEL_NOT_REGISTERED`).
+   *   `allowDisabled: true` is for the explicit user openers that always
+   *   enabled (Quick Launch).
+   *
+   * @param {string} typeOrId  a componentType or a moduleId
+   * @param {{focus?: boolean, allowDisabled?: boolean, moduleId?: string, timeoutMs?: number}} [opts]
+   * @returns {Promise<object>} the panel's container (GL ComponentContainer, or the mobile panel element)
+   */
+  ensurePanel(typeOrId, { focus = true, allowDisabled = false, moduleId: moduleIdHint = null, timeoutMs = PANEL_READY_TIMEOUT_MS } = {}) {
+    const { componentType, moduleId } = this._resolvePanelIds(typeOrId, moduleIdHint);
+    if (!this.goldenLayout) {
+      return this._ensureMobilePanel(componentType, moduleId, focus);
+    }
+    if (componentType) {
+      const existing = this._findComponentItem(componentType);
+      if (existing) {
+        if (focus) this.activatePanel(componentType);
+        return Promise.resolve(existing.container);
+      }
+      const pending = this._ensuring.get(componentType);
+      if (pending) {
+        return pending.then((container) => {
+          if (focus && !isLoopsFocusLocked()) this.activatePanel(componentType);
+          return container;
+        });
+      }
+    }
+    if (!componentType && !(allowDisabled && moduleId)) {
+      return Promise.reject(new PanelOpenRefused(PANEL_OPEN_REFUSALS.NOT_REGISTERED, typeOrId, moduleId));
+    }
+    const key = componentType ?? `module:${moduleId}`;
+    const created = this._createPanelOnDemand(componentType, moduleId, { focus, allowDisabled, timeoutMs })
+      .finally(() => this._ensuring.delete(key));
+    this._ensuring.set(key, created);
+    return created;
+  }
+
+  /**
+   * True when `panelId` has a tab (desktop) or a registered panel (mobile), or
+   * when there is no layout to open one in. The activate-then-navigate callers
+   * use it to keep today's synchronous navigate when the panel is open.
+   */
+  hasPanel(panelId) {
+    if (this.goldenLayout) return !!this._findComponentItem(panelId);
+    if (this.mobileLayout) return !!this.mobileLayout.panels?.get?.(panelId)?.instance;
+    return true;
+  }
+
+  /** Mobile layout handle (set by mobileLayoutManager when it attaches). */
+  attachMobileLayout(mobileLayout) {
+    this.mobileLayout = mobileLayout;
+  }
+
+  _moduleManager() {
+    return this.moduleManager
+      ?? (typeof window !== 'undefined' ? window.moduleManagerApi : null)
+      ?? null;
+  }
+
+  _resolvePanelIds(typeOrId, moduleIdHint = null) {
+    const components = centralRegistry.panelComponents;
+    if (moduleIdHint) {
+      return {
+        componentType: centralRegistry.getComponentTypeForModule?.(moduleIdHint)
+          ?? (components?.has?.(typeOrId) ? typeOrId : null),
+        moduleId: moduleIdHint,
+      };
+    }
+    if (components?.has?.(typeOrId)) {
+      return { componentType: typeOrId, moduleId: components.get(typeOrId)?.moduleId ?? null };
+    }
+    const fromModule = centralRegistry.getComponentTypeForModule?.(typeOrId);
+    if (fromModule) return { componentType: fromModule, moduleId: typeOrId };
+    return { componentType: null, moduleId: null };
+  }
+
+  _findComponentItem(componentType) {
+    if (!componentType || !this.goldenLayout?.getAllContentItems) return null;
+    return this.goldenLayout.getAllContentItems().find((item) => item.isComponent
+      && (item.container?.componentType ?? item.componentType) === componentType) ?? null;
+  }
+
+  _activeItemsByStack() {
+    const active = new Map();
+    for (const item of this.goldenLayout?.getAllContentItems?.() ?? []) {
+      if (item.isStack && typeof item.getActiveComponentItem === 'function') {
+        active.set(item, item.getActiveComponentItem());
+      }
+    }
+    return active;
+  }
+
+  /**
+   * Wait for `ui:panelReady` of a type. Subscribed BEFORE the creation: Golden
+   * Layout builds a component synchronously inside `addItem`, so the event
+   * fires during `enableModule`. `componentType` may be unknown until the
+   * module registers (a never-loaded module): the types seen are kept.
+   */
+  _waitForPanelReady(componentType, timeoutMs) {
+    const seen = new Set();
+    let unsubscribe = null;
+    let timer = null;
+    let settle = null;
+    const cleanup = () => {
+      clearTimeout(timer);
+      // Not inside the publish loop: unsubscribing mid-forEach skips a sibling.
+      const unsub = unsubscribe;
+      unsubscribe = null;
+      if (unsub) queueMicrotask(unsub);
+    };
+    const promise = new Promise((resolve, reject) => {
+      settle = { resolve, reject };
+      unsubscribe = eventBus.subscribe(PANEL_READY_EVENT, (payload) => {
+        const id = payload?.panelId;
+        if (!id) return;
+        seen.add(id);
+        if (componentType && id === componentType) {
+          cleanup();
+          resolve(id);
+        }
+      }, 'panelManager');
+      timer = setTimeout(() => {
+        cleanup();
+        reject(new PanelOpenRefused(PANEL_OPEN_REFUSALS.NOT_MOUNTED, componentType, null));
+      }, timeoutMs);
+    });
+    return {
+      promise,
+      /** Settle now if `type` was already seen (its type was learnt late). */
+      resolveIfSeen(type) {
+        if (type && seen.has(type)) {
+          cleanup();
+          settle.resolve(type);
+        } else if (type && !componentType) {
+          componentType = type;
+        }
+      },
+      cancel: cleanup,
+    };
+  }
+
+  async _createPanelOnDemand(componentType, moduleId, { focus, allowDisabled, timeoutMs }) {
+    const manager = this._moduleManager();
+    if (!manager || typeof manager.enableModule !== 'function') {
+      throw new PanelOpenRefused(PANEL_OPEN_REFUSALS.NO_LAYOUT, componentType, moduleId);
+    }
+    if (!allowDisabled) {
+      const reason = typeof manager.panelOpenRefusal === 'function'
+        ? manager.panelOpenRefusal(moduleId)
+        : null;
+      if (reason) {
+        log('info', `[PanelManager] ensurePanel: not opening ${componentType} (module ${moduleId}): ${reason}.`);
+        throw new PanelOpenRefused(reason, componentType, moduleId);
+      }
+    }
+    const wantFocus = focus && !isLoopsFocusLocked();
+    const activeBefore = wantFocus ? null : this._activeItemsByStack();
+    const ready = this._waitForPanelReady(componentType, timeoutMs);
+    try {
+      await manager.enableModule(moduleId);
+    } catch (err) {
+      ready.cancel();
+      throw err;
+    }
+    const type = componentType ?? centralRegistry.getComponentTypeForModule?.(moduleId) ?? null;
+    const item = this._findComponentItem(type);
+    if (!item) {
+      ready.cancel();
+      throw new PanelOpenRefused(PANEL_OPEN_REFUSALS.NOT_CREATED, type, moduleId);
+    }
+    if (activeBefore) {
+      const stack = item.parent;
+      const previous = activeBefore.get(stack);
+      if (previous && previous !== item && stack?.contentItems?.includes?.(previous)
+          && typeof stack.setActiveComponentItem === 'function') {
+        stack.setActiveComponentItem(previous);
+      }
+    }
+    ready.resolveIfSeen(type);
+    await ready.promise;
+    return item.container;
+  }
+
+  _ensureMobilePanel(componentType, moduleId, focus) {
+    const mobile = this.mobileLayout;
+    const panel = componentType ? mobile?.panels?.get?.(componentType) : null;
+    if (!mobile || !panel) {
+      return Promise.reject(new PanelOpenRefused(
+        mobile ? PANEL_OPEN_REFUSALS.NOT_REGISTERED : PANEL_OPEN_REFUSALS.NO_LAYOUT,
+        componentType, moduleId));
+    }
+    if (!panel.instance && typeof mobile.createPanelInstance === 'function') {
+      mobile.createPanelInstance(componentType);
+    }
+    if (focus) mobile.showPanel(componentType);
+    if (!panel.instance) {
+      return Promise.reject(new PanelOpenRefused(PANEL_OPEN_REFUSALS.NOT_MOUNTED, componentType, moduleId));
+    }
+    return Promise.resolve(panel.element ?? null);
+  }
+
+  /**
    * Returns true when a panel with the given componentType is the
    * active tab in its Golden Layout stack. Used by callers that want
    * to gate a side effect on "is the user currently looking at this
@@ -1389,4 +1702,12 @@ class PanelManager {
   }
 }
 
-export default new PanelManager();
+export { PanelManager };
+
+const panelManager = new PanelManager();
+setPanelOpener(panelManager);
+export default panelManager;
+
+// Re-exported for callers that already import panelManager.js; code the procgen
+// CLIs also import must take it from panelOpener.js (see that file).
+export { afterPanelOpen };

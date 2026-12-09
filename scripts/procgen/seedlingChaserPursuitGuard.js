@@ -94,15 +94,16 @@
  */
 import { CHASERS, chaserStep } from '../../frontend/modules/seedlingDemo/chasers.js';
 import { ENEMY_CLASSES, ENEMY_IFRAMES, PUZZLEMENT_HAZARDS } from '../../frontend/modules/seedlingDemo/combat.js';
+import { LAVA_CHAIN, TIME_PER_FRAME } from '../../frontend/modules/seedlingDemo/lavaChain.js';
 import { IGNEOUS } from '../../frontend/modules/seedlingDemo/igneousLava.js';
 import { WAND_WINDOW } from '../../frontend/modules/seedlingDemo/wandVerb.js';
-import { LAVA_CHAIN, TIME_PER_FRAME } from '../../frontend/modules/seedlingDemo/lavaChain.js';
 import { newDrill, stepDrill, stepDrillGraphic } from '../../frontend/modules/seedlingDemo/drill.js';
 import * as PP from '../../frontend/modules/seedlingDemo/playerPhysicsV1.js';
 import { KILL_LOCK_BODY_CLASSES, KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 import { PLAYER_GUARD_PROFILE, guardClassOf, bodyRegion } from './seedlingFireChaserGuard.js';
 import { stampOccupancy } from './seedlingTrapTongueGuard.js';
 import { T, BLOCKING, TERRAIN_TILE, label, xy } from './seedlingHolderParking.js';
+import { anyOf } from '../../frontend/modules/flashPanel/seedlingSemantics.js';
 
 const NO_ROCK = Object.freeze({ tiles: [] });
 const DIRS4 = Object.freeze([[0, -1], [1, 0], [0, 1], [-1, 0]]);
@@ -306,7 +307,7 @@ export function pinchOfLane(lane, reachOf, { window = PINCH_WINDOW } = {}) {
     return { pinch: new Set(reach.map((r) => r.body)).size >= 2, reach };
 }
 
-// ── D*: the no-weapon term (tile-k-dstar-loosen) ──────────────────────────────────────────────────────────────────────
+// ── The lure walk's bounds and the room's clock phases (K-b′; the same definitions as tile-k-dstar-loosen r3) ───────────
 
 /** The naked walk's bounds (the witness's `exposure.mjs`): at most `perCell` ticks toward each lane cell centre, `maxTicks`
  * in all; a cell centre is reached within `tol` px on both axes; the damage-on run stops `afterContact` ticks after its first
@@ -450,7 +451,7 @@ export function dstarClocksFor(entities, base, { hazards = PUZZLEMENT_HAZARDS, p
     return Array.from({ length: period }, (_, k) => base + k);
 }
 
-// ── K's cut, with (b)─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── K's cut, with (b) ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The default `doorwayOf`: every exempt cell names one doorway, so no exempt run is ever a chain of two. */
 export const ONE_DOORWAY = () => ['doorway'];
@@ -569,5 +570,288 @@ export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
     let out = onto;
     for (const { arm, cells } of armCells.values()) out = stampOccupancy(out, cells, arm);
     const charged = new Set([...armCells.values()].flatMap(({ cells }) => [...cells]));
-    return { grid: out, guards, dropped, refused, charged: cellsOf(charged) };
+    // K-b′ (tile-k-bprime-lure): the bodies K kept no cut for, when the caller supplies the engine's lures.
+    const pinned = room.standLure && room.movingLure
+        ? stampBottlenecks(room, out, new Set(guards.map((g) => g.body)), { armOf })
+        : { cells: out, bottlenecks: [] };
+    return { grid: pinned.cells, guards, dropped, refused, charged: cellsOf(charged), bottlenecks: pinned.bottlenecks };
+}
+
+// ── K-b′: THE PIN TERM, A MOVING LURE (tile-k-bprime-lure; ⚖ Robert 2026-12-07 "Build the moving lure") ─────────────────
+// A contact homer K keeps no cut for (it is not faster than the player, so (b) drops it) still GATES a passage when it
+// SPAWNS on a cut vertex of the player's no-key graph (the `open`, unconditioned cells) and the player cannot get past it.
+// The witness rules-l40-pinned-witness (history repo, `CC/docs/cloud-reports/`) played L40's four such bodies on the game
+// (138 pages, model = game on every one) and found that a STANDING lure (the prototype P2: the player stands on a cell and
+// waits) over-tightens: it gives a body that must WALK to the cut vertex the time to get there, and it ignores the Shield ×1
+// shove (`Player.as:1691-1705`: `shieldBump` → `Enemy.knockback(shieldForce 5)` on every moving tick), which clears a lone
+// Bob off a one-tile path. The term here keeps P2's census (the resting cut cells and their sides, P2's FREE sides) and
+// replaces its GATED verdict by a MOVING lure:
+//   - per resting cut cell q, per side X of q (a component of the open graph less q) that P2 left GATED, the TARGETS are the
+//     cells the player must reach to have crossed the bottleneck: walking out of q away from X, every cut vertex of the
+//     chain and the first non-cut cell that ends it, within the body's leash of q (`lureTargets`);
+//   - per holding class H (`LURE_HOLDINGS`: none, and Shield ×1, the classes whose contact physics differ; Fire does not
+//     touch a homer's path) and per target t, the player boots on X's cell beside q and walks the BFS path to t at walk
+//     speed, with EVERY body on the level live (bodies in series: a body is never judged alone; on L40 a lone corridor Bob
+//     is shoved clear but two in series jam), in each VARIANT (`lureVariants`): a start delay of 0 or half the body's
+//     wake (`halfWakeOf`), times the tile-centre line and the two wall-hugging lines (`lureHugOffsets`);
+//   - (H, t) is FREE when, at every clock phase of the room (`dstarClocksFor`), some variant reaches t with 0 hits. The
+//     engine's own contact test decides (the corridor's margin is −0.3 px: a tile clearance cannot);
+//   - the side is free for H when every target is; the charge on the step from X into q is the kill arm,
+//     `Or(that, Shield ×1)` when Shield ×1 frees the side, and nothing when the empty holding does. K-b′ only ADDS gates:
+//     no row loosens.
+// SCOPE (⚖ design-13 2026-12-07, from the L74 ruling): a class with a DROP DEATH (`CHASERS[tag].dropDeath`, the Bulb:
+// `Enemies/Bulb.as:35-86`, its `endAnim` writes lava under it) is out of K-b′'s scope (`bottleneckInScope`). The witness
+// rules-l74-bulb-death-control (history 021abdb) overturned the bulb-gate witness: a Shield shove drowns the Bulb in its own
+// lava, so L74's choke is GAME YES for every holding its row admits (⚖ Robert 2026-12-04 "Close: no rule change").
+// No level literal: the census reads the grid, the class rows (`runRange`, speed, hitbox), the player's hitbox and walk speed,
+// the class's death row and the engine (the producer's callbacks).
+
+const LURE_DIR = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
+
+/** Articulation points of the 4-graph over `nodes` (a Set of cell indices): iterative Tarjan. */
+export function cutVertices(nodes, width, height) {
+    const disc = new Map(); const low = new Map(); const ap = new Set(); let t = 0;
+    for (const root of [...nodes].sort((a, b) => a - b)) {
+        if (disc.has(root)) continue;
+        const stack = [[root, -1, neighbours(root, width, height).filter((n) => nodes.has(n)), 0]];
+        disc.set(root, t); low.set(root, t); t += 1;
+        let rootKids = 0;
+        while (stack.length) {
+            const top = stack[stack.length - 1];
+            const [u, parent, ns] = top;
+            if (top[3] < ns.length) {
+                const v = ns[top[3]]; top[3] += 1;
+                if (!disc.has(v)) {
+                    disc.set(v, t); low.set(v, t); t += 1;
+                    if (u === root) rootKids += 1;
+                    stack.push([v, u, neighbours(v, width, height).filter((n) => nodes.has(n)), 0]);
+                } else if (v !== parent) low.set(u, Math.min(low.get(u), disc.get(v)));
+            } else {
+                stack.pop();
+                if (parent >= 0) {
+                    low.set(parent, Math.min(low.get(parent), low.get(u)));
+                    if (parent !== root && low.get(u) >= disc.get(parent)) ap.add(parent);
+                }
+            }
+        }
+        if (rootKids > 1) ap.add(root);
+    }
+    return ap;
+}
+
+/** The standing lure's bounds (P2's, kept so the resting cells are the census's): a body still for `still` ticks is pinned. */
+export const STAND_LURE = Object.freeze({ ticks: 600, still: 30 });
+
+/** The holding classes the moving lure walks with: none, and the plain shield's shove. */
+export const LURE_HOLDINGS = Object.freeze([
+    Object.freeze({ name: 'none', flags: Object.freeze({}) }),
+    Object.freeze({
+        name: 'Shield×1', flags: Object.freeze({ hasShield: true }),
+        cite: 'Player.as:1691-1705 (`shieldBump`: `o.knockback(shieldForce 5)` on every moving tick; with hasDarkShield it also '
+            + 'hits for 0.5, which is the kill arm\'s own disjunct)',
+    }),
+]);
+
+/**
+ * The wall-hugging offsets (px, from a tile centre, across the line of travel): the player box flush with each wall of a
+ * one-tile path. `normalHitbox = new Rectangle(2, 2, 4, 5)` (`Player.as:295`, `playerPhysicsV1.HITBOX`) spans x−2 … x+2,
+ * y−2 … y+3: in a 16 px tile the centre x runs −6 … +6, the centre y −6 … +5.
+ */
+export function lureHugOffsets({ hitbox = PP.HITBOX, tile = T } = {}) {
+    return {
+        x: [-(tile / 2 - hitbox.originX), tile / 2 - (hitbox.width - hitbox.originX)],
+        y: [-(tile / 2 - hitbox.originY), tile / 2 - (hitbox.height - hitbox.originY)],
+    };
+}
+
+/**
+ * Half a body's WAKE, in ticks: the time its pursuit (measured off the port, `bodySpeedOn` on a walk tile) takes to close
+ * half its leash (`runRange`, e.g. `Bob.as:21` 80). The second start delay: the body is drawn halfway out before the walk.
+ */
+export function halfWakeOf(tag, { classOf = guardClassOf, speedOf = bodySpeedOn } = {}) {
+    const cls = classOf(tag);
+    const v = speedOf(tag, null);
+    if (!(cls.runRange > 0) || !(v > 0)) throw new Error(`rule K-b′: ${tag} has no leash or no pursuit speed; its wake is not derivable`);
+    return Math.ceil(cls.runRange / 2 / v);
+}
+
+/** The walk variants for one body: start delay {0, half wake} × {the centre line, the two hugs}. */
+export function lureVariants(tag, opts = {}) {
+    const hugs = lureHugOffsets(opts);
+    const wake = halfWakeOf(tag, opts);
+    const out = [];
+    for (const delay of [0, wake]) for (const hug of [null, 0, 1]) out.push({ delay, hug: hug === null ? null : { x: hugs.x[hug], y: hugs.y[hug] } });
+    return out;
+}
+
+/** The components of `open` less `q`, as a Map cell → side number (1, 2, …, numbered by q's neighbours in N, E, S, W order). */
+export function sidesOf(q, open, width, height) {
+    const seen = new Map();
+    let k = 0;
+    for (const n0 of neighbours(q, width, height)) {
+        if (!open.has(n0) || seen.has(n0)) continue;
+        k += 1; const st = [n0]; seen.set(n0, k);
+        while (st.length) {
+            const u = st.pop();
+            for (const v of neighbours(u, width, height)) if (v !== q && open.has(v) && !seen.has(v)) { seen.set(v, k); st.push(v); }
+        }
+    }
+    return seen;
+}
+
+/**
+ * The moving lure's TARGETS for the step into `q` from side `side`: walking out of q away from that side, every open cell
+ * reached through cut vertices (`ap`) only, i.e. the chain of the bottleneck and the first non-cut cell that ends each
+ * branch of it, kept within `reach` px of q's centre (the body's leash: past it the body does not follow). Sorted.
+ */
+export function lureTargets(q, side, { open, ap, sides, width, height, reach }) {
+    const [qx, qy] = xy(q, width);
+    const centre = [qx * T + T / 2, qy * T + T / 2];
+    const out = new Set();
+    const st = neighbours(q, width, height).filter((n) => open.has(n) && sides.get(n) !== side);
+    const seen = new Set([q, ...st]);
+    while (st.length) {
+        const c = st.pop();
+        if (cellPointDistance(c, centre, width) > reach) continue;
+        out.add(c);
+        if (!ap.has(c)) continue;
+        for (const v of neighbours(c, width, height)) if (open.has(v) && !seen.has(v)) { seen.add(v); st.push(v); }
+    }
+    return [...out].sort((a, b) => a - b);
+}
+
+/** The BFS path (cell indices) over `open` from `from` to `to` (neighbours in N, E, S, W order), or null. */
+export function openPath(open, from, to, width, height) {
+    const prev = new Map([[from, null]]);
+    const q = [from];
+    for (let h = 0; h < q.length; h += 1) {
+        const c = q[h];
+        if (c === to) { const p = []; for (let z = c; z !== null; z = prev.get(z)) p.unshift(z); return p; }
+        for (const n of neighbours(c, width, height)) if (open.has(n) && !prev.has(n)) { prev.set(n, c); q.push(n); }
+    }
+    return null;
+}
+
+/**
+ * One body's census: whether it spawns on a cut vertex of the open graph, its RESTING cut cells (the spawn and every cut
+ * cell a standing lure pins it on: `standLure(body, [x, y])` → `{outcome: 'drown'|'reach'|'pin'|…, at: [x, y]}`) and the
+ * sides of each (P2's verdict: a side is FREE when some standing lure in it drowns the body or ends it off every cut
+ * vertex). Null for a body that is not a leashed contact homer with a port and a class row, or that spawns off the open graph.
+ */
+export function bottleneckCensusOf(body, { grid, centre, standLure, classOf = guardClassOf, contactOf = contactHitsOf,
+    enemyClasses = ENEMY_CLASSES, chasers = CHASERS }) {
+    const cls = classOf(body.tag);
+    if (!(cls.homing && cls.runRange > 0 && contactOf(body.tag)) || !chasers[body.tag] || !enemyClasses[body.tag]) return null;
+    const { width, height, cells } = grid;
+    const open = new Set();
+    for (let i = 0; i < cells.length; i += 1) if (cells[i].kind === 'open' && !(cells[i].conditions?.length)) open.add(i);
+    const s = Math.floor(centre[1] / T) * width + Math.floor(centre[0] / T);
+    if (!open.has(s)) return null;
+    const ap = cutVertices(open, width, height);
+    if (!ap.has(s)) return { body: label(body), tag: body.tag, spawn: xy(s, width), spawnCut: false };
+    const lures = new Map();
+    for (const p of [...open].sort((a, b) => a - b)) {
+        if (p === s || cellPointDistance(p, centre, width) > cls.runRange + T) continue;
+        const r = standLure(body, xy(p, width));
+        lures.set(p, { ...r, at: r.at ? r.at[1] * width + r.at[0] : s });
+    }
+    const resting = new Set([s]);
+    for (const r of lures.values()) if (r.outcome === 'pin' && ap.has(r.at)) resting.add(r.at);
+    const gates = [];
+    for (const q of [...resting].sort((a, b) => a - b)) {
+        const sides = sidesOf(q, open, width, height);
+        for (const n of neighbours(q, width, height)) {
+            if (!open.has(n)) continue;
+            const side = sides.get(n);
+            const free = [...lures.entries()].some(([p, r]) => sides.get(p) === side && (r.outcome === 'drown' || !ap.has(r.at)));
+            const [qx, qy] = xy(q, width); const [nx, ny] = xy(n, width);
+            const dir = Object.entries(LURE_DIR).find(([, [dx, dy]]) => nx + dx === qx && ny + dy === qy)[0];
+            gates.push({ q, from: n, dir, side, free, sides });
+        }
+    }
+    const tally = {};
+    for (const r of lures.values()) tally[r.outcome] = (tally[r.outcome] ?? 0) + 1;
+    return { body: label(body), tag: body.tag, spawn: xy(s, width), spawnCut: true, open, ap, runRange: cls.runRange,
+        resting: [...resting].sort((a, b) => a - b).map((i) => xy(i, width)), lures: tally, gates };
+}
+
+/**
+ * The moving lure's verdict on one P2-GATED side: per holding class, per target, FREE when at every clock some variant is
+ * clean. `movingLure({body, path: [[x, y]…], flags, delay, hug, time})` → `{clean}` (the producer's engine walk).
+ * Returns `{targets, free: {[holding]: bool}, perTarget}`; a target with no path is not free.
+ */
+export function movingLureVerdict(body, gate, census, { grid, movingLure, clocks, variants, holdings = LURE_HOLDINGS, targetsOf = lureTargets }) {
+    const { width, height } = grid;
+    const targets = targetsOf(gate.q, gate.side, { open: census.open, ap: census.ap, sides: gate.sides, width, height, reach: census.runRange });
+    const free = {};
+    const perTarget = [];
+    for (const [k, h] of holdings.entries()) {
+        // Settled: the empty holding frees the side, so the verdict is FREE whatever the others do (not walked).
+        if (k > 0 && free[holdings[0].name]) { free[h.name] = null; continue; }
+        let all = targets.length > 0;
+        for (const t of targets) {
+            // Settled: one target already failed this holding, so the side is not free for it (the rest are not walked).
+            if (!all) { perTarget.push({ holding: h.name, target: xy(t, width), free: null }); continue; }
+            const p = openPath(census.open, gate.from, t, width, height);
+            const ok = !!p && clocks.every((time) => variants.some((v) => movingLure({
+                body, path: p.map((i) => xy(i, width)), flags: h.flags, delay: v.delay, hug: v.hug, time,
+            }).clean));
+            perTarget.push({ holding: h.name, target: xy(t, width), free: ok });
+            if (!ok) all = false;
+        }
+        free[h.name] = all;
+    }
+    return { targets: targets.map((i) => xy(i, width)), free, perTarget };
+}
+
+/** Is the body's class in K-b′'s scope? Not when it dies by a DROP (`CHASERS[tag].dropDeath`: `Bulb.as:35-86`). */
+export const bottleneckInScope = (tag, { chasers = CHASERS } = {}) => !chasers[tag]?.dropDeath;
+
+/**
+ * Stamp K-b′ for the bodies K kept no cut for (`keptBodies`), onto `out`. Each P2-GATED side the moving lure does not free
+ * for the empty holding becomes an `enter[dir]` gate on q (the analyzer's one-way gate; the cell turns `directional`):
+ * the charge, or `Or(charge, Shield ×1)` where Shield ×1 frees it. Returns `{cells: grid, bottlenecks: [record…]}`.
+ */
+export function stampBottlenecks(room, out, keptBodies, { armOf = killArmOf, holdings = LURE_HOLDINGS, variantsOf = lureVariants, targetsOf = lureTargets,
+    inScope = bottleneckInScope } = {}) {
+    const { grid, bodies, centreOf, standLure, movingLure, clocksOf = () => [undefined] } = room;
+    let clocks = null;   // read only where a side is walked (a room with no K-b′ side never needs its clock)
+    let cells = out.cells.slice();
+    const records = [];
+    const shieldOf = (h) => Object.keys(h.flags).map((f) => ({ flag: f }));
+    for (const body of [...bodies].sort((a, b) => (label(a) < label(b) ? -1 : label(a) > label(b) ? 1 : 0))) {
+        if (keptBodies.has(label(body))) continue;
+        if (!inScope(body.tag)) {
+            // recorded only where it would have been a K-b′ body (spawned on a cut vertex); no lure is walked for it
+            const seen = bottleneckCensusOf(body, { grid, centre: centreOf(body), standLure: () => ({ outcome: 'out of scope' }) });
+            if (seen?.spawnCut) records.push({ body: label(body), spawn: seen.spawn, scope: 'out: dropDeath (CHASERS[tag].dropDeath)' });
+            continue;
+        }
+        const census = bottleneckCensusOf(body, { grid, centre: centreOf(body), standLure });
+        if (!census?.spawnCut) continue;
+        const arm = armOf(body.tag);
+        const rec = { body: census.body, spawn: census.spawn, resting: census.resting, lures: census.lures, gates: [] };
+        records.push(rec);
+        if (arm.refuse || arm.free) { rec.arm = arm.refuse ?? 'free'; continue; }
+        const charge = arm.arm;
+        const variants = variantsOf(body.tag);
+        for (const g of census.gates) {
+            const at = { q: xy(g.q, grid.width), from: xy(g.from, grid.width), dir: g.dir, side: g.side };
+            if (g.free) { rec.gates.push({ ...at, verdict: 'FREE (standing lure)' }); continue; }
+            clocks ??= clocksOf();
+            const v = movingLureVerdict(body, g, census, { grid, movingLure, clocks, variants, holdings, targetsOf });
+            const [none, ...rest] = holdings;
+            if (v.free[none.name]) { rec.gates.push({ ...at, verdict: 'FREE (moving lure)', targets: v.targets, perTarget: v.perTarget }); continue; }
+            const freeing = rest.filter((h) => v.free[h.name]);
+            const cond = freeing.length ? anyOf(...(charge.any ?? [charge]), ...freeing.flatMap(shieldOf)) : charge;
+            rec.gates.push({ ...at, verdict: freeing.length ? `GATED unless ${freeing.map((h) => h.name).join(', ')}` : 'GATED',
+                charge: cond, targets: v.targets, perTarget: v.perTarget });
+            const c = cells[g.q];
+            const prior = c.enter?.[g.dir];
+            if (prior === null) continue;
+            cells[g.q] = { ...c, kind: c.kind === 'open' ? 'directional' : c.kind, labels: [...(c.labels ?? []), 'bottleneck'],
+                enter: { ...(c.enter ?? {}), [g.dir]: [...(Array.isArray(prior) ? prior : prior === undefined ? [] : [prior]), cond] } };
+        }
+    }
+    return { cells: { ...out, cells }, bottlenecks: records };
 }

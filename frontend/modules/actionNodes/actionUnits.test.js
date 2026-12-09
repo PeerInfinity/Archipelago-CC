@@ -7,8 +7,10 @@
  *       texts are gathered by `fixtures/unitStrings.js` (cards, refusals, wait labels, click plans, the live bot, the
  *       runtime's amounts and clock line, the Resources panel's "+N" and the queue row's "of N" through the registry's
  *       pool hook); `fixtures/units-before.strings.json` is that same collector run on the slice's base (03813d65f1).
- *       Noon Bell and Closing Film (60 minutes a unit) are the hosted cases; example-village and omsi-first-town
- *       (no clock, no pool) are the mana worlds.
+ *       Noon Bell and Closing Film (60 minutes a unit) are the hosted cases; The Last Tide (30 minutes a unit)
+ *       was enrolled by AN-REGIONS-2, recorded with this printer as it was first hosted, and Count at Ten (30 minutes
+ *       a unit) by AN-COUNTTEN-1, the same way; example-village and omsi-first-town (no clock, no pool) are the mana
+ *       worlds.
  *   (2) a world counted in half hours (`fixtures/regions-toy`, minutesPerUnit 30) prints "30 min", "1 h", "1 h 30 min".
  *   (3) the printer itself: no unit → the bare number; a unit with no clock → "<n> <unit>"; zero, a fraction, a negative.
  *   (4) AN-PROGRESS-1: the queue row's "Progress: <done> of <total>" (`queueProgressText`, the printer loopUI calls)
@@ -51,7 +53,13 @@ describe('(1) every committed world prints exactly what it printed before', () =
             expect(texts.some((t) => /^of \d+ h$/.test(t)), `${graph}: the queue row's of N`).toBe(true);
         }
         expect(all.some((t) => /^\+\d+ mana$/.test(t))).toBe(true);
-        expect(all.some((t) => / min\b/.test(t))).toBe(false);
+        // Minutes appear only where a unit is not a whole hour (The Last Tide's half hours, enrolled by AN-REGIONS-2):
+        // a world counted in hours, or with no clock, never prints "min"; a sub-hour world does.
+        const minutesPerUnit = (graph) => JSON.parse(readFileSync(join(REPO, graph), 'utf8')).clock?.minutesPerUnit;
+        const subHour = (graph) => minutesPerUnit(graph) !== undefined && minutesPerUnit(graph) % 60 !== 0;
+        for (const [graph, texts] of Object.entries(BEFORE)) {
+            expect(Object.values(texts).some((t) => / min\b/.test(t)), graph).toBe(subHour(graph));
+        }
     });
 
     it.each(presets.map((r) => [r.graph.split('/').pop(), r]))('%s: every amount text byte-identical', (_name, r) => {

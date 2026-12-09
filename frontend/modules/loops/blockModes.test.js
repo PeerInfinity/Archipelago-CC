@@ -401,7 +401,7 @@ describe('per-block mode — execution parks the right visit', () => {
     loopState._manualActionEntered = false;
     loopState.isProcessing = true;
     tick(loopState);
-    expect(activated).toContainEqual({ panelId: 'cqPanel' });
+    expect(activated).toContainEqual({ panelId: 'cqPanel', ensure: false });
   });
 
   it('does NOT park on the A#2 (playback) visit', () => {

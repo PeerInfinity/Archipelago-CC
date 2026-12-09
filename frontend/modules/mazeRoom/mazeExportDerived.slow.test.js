@@ -46,12 +46,20 @@ function rulesFiles() {
 
 /** ⛓ The PIN — refused rooms per preset (every preset not named refuses none). Refuse-now refused 746 in 29. */
 const REFUSED_PER_PRESET = Object.freeze({
-    'seedling_playthrough_maze/AP_1': 66, 'tile_kinds_demo/AP_1': 5,
+    'seedling_playthrough_maze/AP_1': 67, 'tile_kinds_demo/AP_1': 5,
 });
+// ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; ⚖ Robert 2026-12-08 "Accept, L98 refused (Recommended)"):
+//   seedling_playthrough_maze 66 -> 67 — ALL OF L98 REFUSED (split level world, as L40): K-b′ splits L98 at its jellyfish
+//   into r2c4 + r3c3, so its one payload (held by level_98__r2c4, entrance [4,2]) is a two-component level world the
+//   single-room export refuses by name (16 tiles, r3c3's, beyond the gate); at 4ff463e955 `level_98` was a plain room.
 /** Rooms carrying each refusal (a room may carry several). */
 // Train 311 (rule T on every trap) moved the old per-feature pin obstacles 732→733: +1 = maze room level_108__r2c0, whose
 // tongue gates cut the AP sub-region level_108__r14c8. That room already refused here (shared_world, lava_pull), so no pin below moved.
-const ROOMS_PER_REFUSAL = Object.freeze({ shared_world: 66, tileKinds: 5, rule_gate: 7, lava_pull: 4 });
+// ⛓ tile-k-bprime-lure: shared_world 66 -> 67, level_98__r2c4 (above).
+// ⛓ tile-k-bprime-lure: rule_gate 7 → 8, measured at the K-b′ tip (base: L0, L53, L63, L65, L71, L73, L100; tip: those + L40).
+// The cause is K-b′'s ×2 LURE GATE: L40 (level_40__r0c53, already refused for shared_world) now carries
+// Has(Progressive Shield, count 2), a counted rule, and the priced search holds a SET inventory ("refuses a counted rule by name").
+const ROOMS_PER_REFUSAL = Object.freeze({ shared_world: 67, tileKinds: 5, rule_gate: 8, lava_pull: 4 });
 /** The whole-preset saves that are won't-play drafts naming a refused room. Refuse-now: 26 presets. */
 const WHOLE_SET_REFUSED = Object.freeze([]);
 /** Whole-set exits of derived rooms unreachable under the full inventory — each one under a `False_` gate. */
@@ -188,12 +196,14 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         expect(rooms).toBe(1192);
         // ⛓ the decision
         expect(refusedPer).toEqual(REFUSED_PER_PRESET);
-        expect(Object.values(refusedPer).reduce((a, b) => a + b, 0)).toBe(71);
+        expect(Object.values(refusedPer).reduce((a, b) => a + b, 0)).toBe(72); // ⛓ tile-k-bprime-lure: 71 -> 72, L98
         expect(perRefusal).toEqual(ROOMS_PER_REFUSAL);
-        // ⛓ the REAL compile
-        expect(compiled).toEqual({ ok: 1103, refused: 9, other: 80 });
+        // ⛓ the REAL compile. ⛓ tile-k-bprime-lure: ok 1103 -> 1102, other 80 -> 81 — L98's split (K-b′): the one-room
+        //   level_98 compiled (and derived); its sidecar is level_98__r2c4 now, a floor of two components (shared_world), which
+        //   the compile refuses by its own sentence, not SAYS. Measured per room, base 4ff463e955 vs tip: the only compile move.
+        expect(compiled).toEqual({ ok: 1102, refused: 9, other: 81 });
         // ⛓ never weaker than the extractor (never looser than native step(): `mazeExportDerived.train.test.js`)
-        expect(derivedRooms).toBe(659);
+        expect(derivedRooms).toBe(658); // ⛓ tile-k-bprime-lure: 659 -> 658, the same L98 room (above)
         expect(weaker).toEqual([]);
         // ⛓ ⚖ 5be4aa6b: one-room saves
         expect(saved).toEqual({ version: 747, refusedDraft: 5, otherDraft: 440 });

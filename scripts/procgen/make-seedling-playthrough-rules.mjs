@@ -717,12 +717,100 @@ function stampChaserGuards(level, grid, onto) {
         if (trapCells.has(i)) ids.push(`trap@${x},${y}`);
         return ids.length ? ids : [`cell@${x},${y}`];
     };
-    const out = KG.stampChaserGuards({ grid, onto, tileTypes: HP.tileTypesOf(level, grid.width), bodies, centreOf, exempt, doorwayOf });
+    const out = KG.stampChaserGuards({ grid, onto, tileTypes: HP.tileTypesOf(level, grid.width), bodies, centreOf, exempt, doorwayOf,
+        standLure: chaserStandLure(level.level, centreOf), movingLure: chaserMovingLure(level.level),
+        clocksOf: () => KG.dstarClocksFor(level.entities ?? [], GENERATED_BOOT_TIME) });
     if (out.refused.length) throw new Error(`chaser guards: L${level.level}: ${out.refused.join('; ')}`);
     if (out.guards.length || out.dropped.length) {
         playthroughChaserGuards.set(level.level, { guards: out.guards, dropped: out.dropped, charged: out.charged });
     }
+    if (out.bottlenecks.length) playthroughChaserBottlenecks.set(level.level, out.bottlenecks);
     return out.grid;
+}
+/**
+ * ⛓⛓ tile-k-bprime-lure — K-b′, THE PIN TERM (`seedlingChaserPursuitGuard.js` § K-b′; ⚖ Robert 2026-12-07 "Build the moving
+ * lure"): a contact homer K keeps no cut for, spawned on a cut vertex of the open graph, gates the step into each of its
+ * resting cut cells from every side no lure frees. Both lures run on the production run (`createRunForStaging`: the chaser
+ * port `chasers.chaserStep`, `Bob.as:55-76`, `Puncher.as:62-73`; every body on the level live), staged as
+ * `chaserStandReach` stages (`bootStaging`, the tile's top-left pixel, the pins, rng seed 1). Memoized per call key, since
+ * `stampChaserGuards` runs once per grid variant. `playthroughChaserBottlenecks` records every body and side, per level.
+ */
+export const playthroughChaserBottlenecks = new Map();
+const lureMemo = new Map();
+const lureMemoOf = (k, f) => { if (!lureMemo.has(k)) lureMemo.set(k, f()); return lureMemo.get(k); };
+/** The STANDING lure (the census's resting cells): the player, holding nothing, stands on [x, y]; the body (matched by its
+ * spawn centre) ends `drown` (removed with no hit), `killed`, `reach` (its hit lands), `other-hit`, `left`, `refused` or
+ * `pin` (still for `KG.STAND_LURE.still` ticks, or at the end of `KG.STAND_LURE.ticks`). */
+function chaserStandLure(levelNo, centreOf) {
+    return (body, [cx, cy]) => lureMemoOf(`stand|${levelNo}|${body.tag}@${body.x},${body.y}|${cx},${cy}`, () => {
+        chaserStandSource ??= levelSourceFromAtlas(MAP);
+        const [bx, by] = centreOf(body);
+        const staging = bootStaging({ boot: { level: levelNo, x: cx * HP.T, y: cy * HP.T }, items: STAND_ITEMS, pins: [...PIN_NAMES] });
+        staging.rng = { ...staging.rng, seed: 1, split: true };
+        const run = createRunForStaging(staging, chaserStandSource);
+        const find = () => (run.entities('chasers') ?? []).filter((e) => e.tag === body.tag);
+        const first = find().sort((a, b) => Math.hypot(a.x - bx, a.y - by) - Math.hypot(b.x - bx, b.y - by))[0];
+        if (!first) return { outcome: 'absent' };
+        const id = first.id ?? null;
+        const me = () => find().find((e) => (id !== null ? e.id === id : true));
+        const cellOf = (e) => [Math.floor(e.x / HP.T), Math.floor(e.y / HP.T)];
+        let still = 0; let last = [first.x, first.y];
+        for (let t = 0; t < KG.STAND_LURE.ticks; t += 1) {
+            try { run.advance(new Set()); } catch { return { outcome: 'refused' }; }
+            if (run.level !== levelNo) return { outcome: 'left' };
+            const e = me();
+            if (!e || e.destroy) return { outcome: (e?.hits ?? 0) > 0 ? 'killed' : 'drown' };
+            if (run.playerHits.some((h) => String(h.id ?? '').includes(`${body.tag}@${body.x},${body.y}`))) return { outcome: 'reach', at: cellOf(e) };
+            if (run.playerHits.length) return { outcome: 'other-hit', at: cellOf(e) };
+            still = Math.hypot(e.x - last[0], e.y - last[1]) < 0.01 ? still + 1 : 0;
+            last = [e.x, e.y];
+            if (still > KG.STAND_LURE.still) return { outcome: 'pin', at: cellOf(e) };
+        }
+        return { outcome: 'pin', at: cellOf(me()) };
+    });
+}
+/** The MOVING lure: the player boots on `path[0]` holding only `flags`, stands `delay` ticks, then drives to each path cell's
+ * centre in turn (offset across the line of travel by `hug`), at most `KG.NAKED_WALK.perCell` ticks a cell and
+ * `KG.NAKED_WALK.maxTicks` in all, until it enters the last cell. `clean` = it entered it with no player hit of any source
+ * (and the model did not refuse). */
+export function chaserMovingLure(levelNo) {
+    return ({ path, flags = {}, delay = 0, hug = null, time = GENERATED_BOOT_TIME }) => lureMemoOf(
+        `move|${levelNo}|${path.map((c) => c.join(',')).join(';')}|${JSON.stringify(flags)}|${delay}|${hug ? `${hug.x},${hug.y}` : '-'}|${time}`,
+        () => chaserLureWalk(levelNo, path, { flags, delay, hug, time }));
+}
+export function chaserLureWalk(levelNo, path, { flags = {}, delay = 0, hug = null, time = GENERATED_BOOT_TIME } = {}) {
+    chaserStandSource ??= levelSourceFromAtlas(MAP);
+    const W = KG.NAKED_WALK;
+    const T16 = HP.T;
+    const [bx, by] = path[0];
+    const [gx, gy] = path[path.length - 1];
+    const staging = bootStaging({ boot: { level: levelNo, x: bx * T16, y: by * T16 }, items: { ...STAND_ITEMS, ...flags }, pins: [...PIN_NAMES], time });
+    staging.rng = { ...staging.rng, seed: 1, split: true };
+    const run = createRunForStaging(staging, chaserStandSource);
+    let t = 0;
+    const at = () => run.level === levelNo && Math.floor(run.state.x / T16) === gx && Math.floor(run.state.y / T16) === gy;
+    const step = (k) => { run.advance(new Set(k)); t += 1; };
+    try {
+        for (let i = 0; i < delay && !run.playerHits.length; i += 1) step([]);
+        for (let j = 1; j < path.length && !run.playerHits.length && !at(); j += 1) {
+            const [cx, cy] = path[j]; const [, py] = path[j - 1];
+            const horiz = cy === py;
+            const tx = cx * T16 + T16 / 2 + (hug && !horiz ? hug.x : 0);
+            const ty = cy * T16 + T16 / 2 + (hug && horiz ? hug.y : 0);
+            for (let i = 0; i < W.perCell && t < W.maxTicks; i += 1) {
+                const dx = tx - run.state.x; const dy = ty - run.state.y;
+                if (Math.abs(dx) <= W.tol && Math.abs(dy) <= W.tol) break;
+                const k = [];
+                if (Math.abs(dx) > W.tol) k.push(dx > 0 ? 'right' : 'left');
+                if (Math.abs(dy) > W.tol) k.push(dy > 0 ? 'down' : 'up');
+                step(k);
+                if (run.level !== levelNo || run.playerHits.length || at()) break;
+            }
+            if (run.level !== levelNo) break;
+        }
+    } catch (err) { return { clean: false, refused: String(err.message).slice(0, 120), t }; }
+    const hits = run.playerHits.length;
+    return { clean: hits === 0 && at(), hits, firstHit: hits ? `${run.playerHits[0].source}:${run.playerHits[0].id ?? ''}` : null, t };
 }
 /**
  * ⛓⛓ tile-k-arm-prime — ARM' (`seedlingChaserPursuitGuard.js` § ARM'; ⚖ Robert 2026-12-06 "Build + witness in parallel"):
