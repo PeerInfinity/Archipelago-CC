@@ -438,14 +438,16 @@ describe('⛓⛓ real preset rooms through the REAL compile', () => {
     });
 });
 
-/* ══════════════════════ GENERATED MOVING HAZARDS (HAZ-1) ══════════════════════ */
+/* ══════════════════════ GENERATED MOVING HAZARDS (HAZ-1, HAZ-EXPORT-1) ══════════════════════ */
 
 /**
- * ⛔ A GENERATED hazard room refuses by name through THIS export (lab-15, after train 312). HAZ-1's own pack test
- * pins the strict `mazeGridFor` path; this row pins `rulesJsonOf`, which the derived export now goes through. The
- * world is the shipped hazards demo naming the `hazards` pack, built exactly as `mazeHazardsPack.test.js` builds it.
+ * ⚖ A GENERATED hazard room EXPORTS (Robert 2026-12-09, uuid 4fd6bb0a: "Yes, export them"). The generator keeps its
+ * hazards harmless (⚖ 7ffa9308), so the verified hazard rule (`mazeHazardRule.js`) must add nothing there: each
+ * room's exported rules equal the rules of the same room with its hazards removed, target by target. Red the day
+ * the hazard conjunct tightens a neutral room. The world is the shipped hazards demo naming the `hazards` pack,
+ * built exactly as `mazeHazardsPack.test.js` builds it.
  */
-describe('⛔⛔ a GENERATED moving-hazard room refuses by name through the derived export', async () => {
+describe('a GENERATED moving-hazard room derives with the engine\'s rules through the derived export', async () => {
     const { join } = await import('node:path');
     const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
     const { nodePackIo } = await import('../contentPacks/nodePackIo.js');
@@ -455,18 +457,21 @@ describe('⛔⛔ a GENERATED moving-hazard room refuses by name through the deri
     for (const rel of REGISTRY_LIBRARIES) await import(join(ROOT, rel)); // eslint-disable-line no-await-in-loop
     const BASE = SHIPPED_PRESETS.find((p) => p.id === 'shipped:maze-hazards-loop-demo').state;
 
-    it('every room the hazards pack places hazards in refuses as moving_hazard, the whole export', async () => {
+    it('every room the hazards pack places hazards in exports the rules it would carry without them', async () => {
         const rj = (await runPresetHeadless(await prepareRunFromState(
             { ...clone(BASE), params: { ...BASE.params, enableHazards: false, exists: ['hazards'] } },
             { io: nodePackIo() }))).rulesJson;
         const hazardRooms = Object.values(rj.preset_sidecars ?? {}).flatMap((r) => Object.values(r))
             .filter((s) => s.substrate === 'maze' && s.playable_payload?.hazards?.length);
         expect(hazardRooms.length).toBeGreaterThan(0);
+        let targets = 0;
         for (const s of hazardRooms) {
-            const msg = refusalOf(() => exportOne(clone(s.playable_payload)));
-            expect(msg).toContain('the room "r0" cannot be exported: it carries ');
-            expect(msg).toMatch(/moving_hazard \(\d+ — (un)?priced room: refuse/);
-            expect(msg).toMatch(/⛔ REFUSED by name/);
+            const withHazards = exportedRules(exportOne(clone(s.playable_payload)));
+            const { hazards: _h, ...bare } = clone(s.playable_payload);
+            const engineOnly = exportedRules(exportOne(bare));
+            expect(withHazards).toEqual(engineOnly);
+            targets += Object.keys(withHazards.exits).length + Object.keys(withHazards.locations).length;
         }
+        expect(targets).toBeGreaterThan(0);
     }, 120_000);
 });
