@@ -291,18 +291,8 @@ describe('L40 — the corpse\'s kill rides on its annotated lock and the crossin
         ]);
     }, 300_000);
 
-    it('a mutant world with the cells back at Fire alone is caught LOOSER, as before the ruling', () => {
-        const rules = structuredClone(compile(LV));
-        const p = l40(rules);
-        for (const entry of Object.values(p.obstacleLib)) {
-            if (JSON.stringify(entry.clear_rule) === JSON.stringify(AND)) entry.clear_rule = { rule: 'Has', args: { item_name: 'Fire' } };
-        }
-        const out = certifyPlaythroughMaze(rules, HELPERS, { native: true, atlas: ATLAS });
-        // ⛓ tile-rules-automation-r-a5: L40's body is r26c13 (r23c29 is the t2-button column since its wand lock costs flag 12).
-        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): the arrivals' side is level_40__r35c20 now; the SAME mutant, caught LOOSER from it.
-        expect(out.problems.filter((x) => x.startsWith('level_40__r35c20 → ') && x.includes('holding [Fire]: derived true, atlas false')).length,
-            JSON.stringify(out.problems)).toBeGreaterThan(0);
-    }, 300_000);
+    // ⛓ tile-k-bprime-main (⚖ rules-16, "T"): the mutant (these cells back at Fire alone, caught LOOSER) moved to the train tier,
+    // `sphereOrderLevels.train.test.js`: 84–86 s of CI under K-b′'s 12-region L40, the row that kept this file over 1.5× main.
 });
 
 describe('L43 — clean; its locations wait for five Totem Shards', () => {

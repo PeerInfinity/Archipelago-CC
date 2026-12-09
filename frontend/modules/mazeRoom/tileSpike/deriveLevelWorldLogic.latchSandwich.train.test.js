@@ -8,6 +8,7 @@
  *     the prune REMOVED makes the two counts equal and reds the ratio; ⛓ R-A5);
  *   - SCRIPTED (`scriptedStep` + the helper bodies), prune on ≡ the native prune-off answer (scripted ≡ native is the parity suites').
  * The search-count pin alone runs on push: `deriveLevelWorldLogic.latchSandwich.slow.test.js`.
+ * Below them, L40 UNLAID (every latch stripped): the prune is a no-op. It ran on push until tile-k-bprime-main (⚖ rules-16, "T").
  *
  *   npm run test:unit:train -- frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.train.test.js
  */
@@ -15,9 +16,9 @@ import { describe, it, expect } from 'vitest';
 import { deserializeMazeWorld } from '../mazeRoomEngine.js';
 import { deriveLevelWorldLogic, deriveEntryLogic } from './deriveLevelWorldLogic.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, L40_REGIONS } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, unlayLatches, L40_REGIONS } from './deriveLevelWorldLogic.fixture.js';
 
-const WORLD = () => deserializeMazeWorld(RULES.preset_sidecars['1'].level_40__r0c53.playable_payload);
+const WORLD = (rules = RULES) => deserializeMazeWorld(rules.preset_sidecars['1'].level_40__r0c53.playable_payload);
 /** The whole answer, in one string; `engine` = the summed real work. */
 function derive(opts) {
     const w = WORLD();
@@ -51,4 +52,21 @@ describe('latch sandwich — L40 laid: prune on ≡ prune off', () => {
         off ??= derive({ native: true, latchSandwich: false });
         expect(derive({ native: false }).out).toBe(off.out);
     }, 900_000);
+});
+
+describe('latch sandwich — L40 unlaid: the prune is a no-op', () => {
+    // ⛓ tile-k-bprime-main (⚖ rules-16, "T"): moved here from `deriveLevelWorldLogic.latchSandwich.slow.test.js` (slow tier, on push),
+    // unchanged. K-b′'s L40 axis ×6 made it 142–191 s of CI, the whole gap between that file and 1.5× main. The rows above prove
+    // laid on ≡ off; this one proves the prune skips nothing when there is no latch to lift, a different property.
+    it('L40 with every latch unlaid: the prune is a no-op — 0 skipped, the same searches as prune off', () => {
+        const bare = unlayLatches();
+        const on = deriveLevelWorldLogic(WORLD(bare), HELPERS, { native: true });
+        const off = deriveLevelWorldLogic(WORLD(bare), HELPERS, { native: true, latchSandwich: false });
+        // ⛓ R-A4b: 328,476 → 376,330 states (+14.6%): `unlayLatches` strips the buttons but not L40's flag-8 BossLock, a sided opener
+        // whose per-visit mark splits the search states. This pin guards the prune's no-op, not a bound.
+        // ⛓ R-A5: the literal counts (267 / 376,330, then 745 / 983,510 with L40's seven regions) are dropped: the pin is the no-op
+        // itself, on ≡ off with 0 skipped (⚖ design-4: derive, type no literal count).
+        expect(on.engine.skipped).toBe(0);
+        expect(off.engine).toEqual(on.engine);
+    }, 360_000); // ⛓ tile-k-bprime-lure: 120 → 360 s — CI wall 142–191 s at 32feb4b85b (L40's axis ×6, K-b′), ~2× headroom
 });
