@@ -31037,7 +31037,6 @@ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase
     const door = { x: doorSm.x, y: doorSm.y };
     const k = Math.max(0, doorSm.wp ?? 0);
     const wps = [...corridor.slice(0, k), door, ...corridor.slice(k)];
-    globalThis.__WLLS_DEBUG?.push({ door, di, wps: wps.map((w) => [w.x, w.y]), t: run.ticksCompleted });
     const planOpts = solverPlanOpts(run, new Set(), {});
     const steer = beamWallLaneSteer(run, towers, clock, tolerance, wps,
         (x, y) => plannerObstacleAt(run.world, x, y, null, planOpts) === null);
@@ -31052,7 +31051,6 @@ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase
             ...(ticks > 0 ? { stall: { at: 0, ticks } } : {}) });
         const crossedEarly = walk.truncated?.kind === 'crossed' && (walk.samples.at(-1)?.wp ?? -1) < wps.length - 1;
         if (walk.truncated && (walk.truncated.kind !== 'crossed' || crossedEarly)) {
-            globalThis.__WLLS_DEBUG?.push({ ticks, tr: walk.truncated.kind, tol: tolerance, end: walk.samples.at(-1) && [walk.samples.at(-1).x, walk.samples.at(-1).y, walk.samples.at(-1).tick, walk.samples.at(-1).wp] });
             out.why = `the walk stopped (${walk.truncated.kind}${crossedEarly ? ' before the corridor\'s last leg' : ''})`;
             continue;
         }
@@ -31072,7 +31070,6 @@ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase
             }
         }
         const met = probeSamples(walk.samples, dangerExcept);
-        globalThis.__WLLS_DEBUG?.push({ ticks, tr: walk.truncated?.kind, met: met ? `${met.sources.map((x) => x.id)}@${met.tick}(${met.x.toFixed(0)},${met.y.toFixed(0)})` : null });
         if (!met) {
             if (walk.samples.some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
                 out.why = 'the walk is beamed at its update-exact price';
@@ -34385,7 +34382,7 @@ function solveSegmentUnder({
                     }
                 }
                 // ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF: skipped) — see `wallLaneLeashStall.js`
-                if (WALL_LANE_LEASH_STALL.enabled && !globalThis.process?.env?.WLLS_AFTER && !dodge && !tripped && !axisAligned
+                if (WALL_LANE_LEASH_STALL.enabled && !dodge && !tripped && !axisAligned
                     && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
                     const got = wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase, clock, hitsPhase,
                         probeSamples, dangerExcept, reasonsOf, ask: () => deadlineReached('phase-dodge') });
@@ -34395,15 +34392,6 @@ function solveSegmentUnder({
                     else if (got.why) wallWhy = `${wallWhy ? `${wallWhy}; ` : ''}the leash stall: ${got.why}`;
                 }
                 if (!dodge && !tripped) dodge = phaseStall(corridor, hit, PHASE_DODGE_RUNG.offsets);
-                if (WALL_LANE_LEASH_STALL.enabled && globalThis.process?.env?.WLLS_AFTER && !dodge && !tripped && !axisAligned
-                    && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
-                    const got = wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase, clock, hitsPhase,
-                        probeSamples, dangerExcept, reasonsOf, ask: () => deadlineReached('phase-dodge') });
-                    previews += got.previews;
-                    if (got.tripped) tripped = true;
-                    if (got.dodge) dodge = got.dodge;
-                    else if (got.why) wallWhy = `${wallWhy ? `${wallWhy}; ` : ''}the leash stall: ${got.why}`;
-                }
                 if (!dodge && !tripped) {
                     const stalls = new Map();
                     const detour = deriveChaserDetour(run, {
