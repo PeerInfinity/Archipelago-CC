@@ -212,8 +212,9 @@ describe('L93: building7\'s door is its own sub-region, up the waterfall', () =>
         expect(exitOf('in_L98_112_192').sub_region).toBe('r5c7');
         expect(exitRule('level_93__r10c7', 'level_93__r5c7')).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim', count: 2 } });
         expect(exitRule('level_93__r5c7', 'level_93__r10c7')).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim' } });
-        expect(exitRule('level_93__r5c7', 'level_98')).toEqual({ rule: 'True_' });
-        expect(exitRule('level_93__r10c7', 'level_98')).toBeUndefined();
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): L98 splits; the landing is level_98__r3c3 (every L98 door), still True_.
+        expect(exitRule('level_93__r5c7', 'level_98__r3c3')).toEqual({ rule: 'True_' });
+        expect(exitRule('level_93__r10c7', 'level_98__r3c3')).toBeUndefined();
     });
 
     it('the probe boots on the cells the atlas names: r10c7 for the pool, the L98 landing for the reverse', async () => {

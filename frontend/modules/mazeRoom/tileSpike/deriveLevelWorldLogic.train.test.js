@@ -28,5 +28,7 @@ describe('seedling_playthrough_maze — the scripted tile definition on the samp
         expect(lines).toEqual(sampleLines);
         // ⛓ RULES l63-pole-crossings: the poles' Ghost Sword arm grows L63's subset universe 4x; measured scripted on its two
         // sample regions, main's preset 18.6 + 17.8 s → 61.7 + 58.8 s (+84 s over the ~450 s pass), so 600 s left too thin a margin.
-    }, 900_000);
+        // ⛓ tile-k-bprime-lure: 900 → 1,800 s — CI wall 1,103 s at fdcc3c58f5 (550 s at base 4ff463e955): the sample's
+        // level_40__r23c29 certifies L40's world, whose item axis K-b′'s lure gates grow ×6 (512 → 3,072 points); ~1.6× headroom.
+    }, 1_800_000);
 });
