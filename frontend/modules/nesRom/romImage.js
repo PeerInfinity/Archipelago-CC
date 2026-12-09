@@ -21,7 +21,8 @@
  * capabilities) into the header slot, at engine.layout.json's FILE offsets; then scan
  * the result and require exactly one valid header, at the layout's slot, carrying
  * the manifest's rom_id. Nothing else in the image changes: the look is the engine's
- * built-in placeholder CHR (S2), which a later data format replaces.
+ * built-in placeholder CHR (S2), which a later data format replaces. The world's
+ * features are checked against the release's `features` list (features.js).
  */
 import { DATA_FORMAT_VERSION } from './dataFormat.js';
 import { packWorld } from './packWorld.js';
@@ -38,7 +39,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     engine: 'ap-nes-maze-engine',
     spec: [SPEC_VERSION],
     data_format_version: [DATA_FORMAT_VERSION],
-    engine_version: ['0.1.0'],
+    // 0.2.0 (S3b): the ring, location checks, exits (EXIT_PENDING, ARRIVE/PARK/STAY), the
+    // vanilla fallback and the goal flag; the mirror grew to 0x160 and the S2
+    // harness-inventory block is gone, so a 0.1.0 release is refused (its harness differs).
+    engine_version: ['0.2.0'],
     mapper: [4],
 });
 
@@ -106,7 +110,9 @@ export function buildRomImage({ engine, layout, rules, player = '1', packOpts = 
     checkEngineLayout(layout);
     const eng = engine instanceof Uint8Array ? engine : Uint8Array.from(engine);
     checkEngineImage(eng, layout);
-    const packed = packWorld(rules, { ...packOpts, player });
+    // the world's features are checked against the RELEASE's list (S3b: 0.2.0 implements
+    // every v1 feature, so a world is refused by name only for something it truly lacks)
+    const packed = packWorld(rules, { engineFeatures: layout.features, ...packOpts, player });
     const slotMax = num(layout.data_slot.max_size);
     if (packed.bytes.length > slotMax) throw new Error(`${who}: the world packs to ${packed.bytes.length} bytes; the data slot holds ${slotMax}`);
     const headerLayout = headerLayoutOf(layout);
