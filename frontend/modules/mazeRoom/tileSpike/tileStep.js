@@ -231,6 +231,39 @@ export function scriptedEffectiveInventory(world, carried, playerPos, blocks, ti
 }
 
 /**
+ * ⛓ ONE EFFECTIVE INVENTORY PER STATE (tile-k-bprime-main, ⚖ rules-17 "byte-identical speed-up"): a search expands a state
+ * once and steps it with every input macro, and each step asked `scriptedEffectiveInventory` of the SAME state again — 70% of
+ * the scripted L40 calib row (the buttons' and ropes' helpers on fresh tiles). Memoised by the state object, and used only
+ * while the arguments it was computed from still read the same (world, tile lib, helpers by identity; the inventory, cell,
+ * blocks, cuts and latches by content), so a caller that mutates a state between steps gets a fresh answer. The value is
+ * the one `scriptedEffectiveInventory` returns, which no caller mutates (its no-button path already hands back `carried`).
+ */
+const EFFECTIVE = new WeakMap();
+const contentOf = (inventory) => (inventory instanceof Map
+    ? [...inventory].map(([item, n]) => `${item}×${n}`) : [...inventory]).sort().join('\u0001');
+function stateEffectiveInventory(world, state, tileLib, helpers) {
+    const sig = `${contentOf(state.inventory)}|${state.player_pos.x},${state.player_pos.y}|${state.blocks?.join(';') ?? '-'}`
+        + `|${state.broken?.join(';') ?? '-'}|${state.latched?.join(';') ?? '-'}`;
+    const hit = EFFECTIVE.get(state);
+    if (hit && hit.world === world && hit.tileLib === tileLib && hit.helpers === helpers && hit.sig === sig) return hit.inv;
+    const inv = scriptedEffectiveInventory(world, state.inventory, state.player_pos, state.blocks, tileLib, helpers, state.broken, state.latched);
+    // ⛓ ENFORCED, not assumed: a memoised COPY refuses every mutation by name. (`carried` itself — the no-button path — is the
+    // state's own inventory, handed back exactly as before the memo: the memo is re-validated by content, so it cannot go stale.)
+    if (inv !== state.inventory) lockInventory(inv);
+    EFFECTIVE.set(state, { world, tileLib, helpers, sig, inv });
+    return inv;
+}
+const LOCKED = (name) => () => { throw new Error(`scripted effective inventory: a memoised value is shared — ${name} refused`); };
+function lockInventory(inv) {
+    for (const m of inv instanceof Map ? ['set', 'delete', 'clear'] : ['add', 'delete', 'clear']) {
+        Object.defineProperty(inv, m, { value: LOCKED(m), enumerable: false });
+    }
+    return Object.freeze(inv);
+}
+/** Test-only: the memoised effective inventory of `state` (the lock pin). */
+export { stateEffectiveInventory as _stateEffectiveInventory };
+
+/**
  * The LANE condition at the player's cell of `state` (a search's arrival in a live lane reaches nothing).
  * The primitive covers LANE cells only: elsewhere no trap aims, and the helper is not asked.
  */
@@ -358,7 +391,7 @@ function scriptedStepCore(world, state, input, helpers, tileLib, { latch = true 
         // WAIT is reeled onto the trap; two armed traps over the cell is refused, as natively.
         const armed = pullArmedAt(world, state);
         if (armed.length === 0) return { next: waited, refused: null };
-        const ctx = makeContext(helpers, scriptedEffectiveInventory(world, state.inventory, state.player_pos, state.blocks, tileLib, helpers, state.broken, state.latched));
+        const ctx = makeContext(helpers, stateEffectiveInventory(world, state, tileLib, helpers));
         const here = { x: state.player_pos.x, y: state.player_pos.y };
         const takers = armed.filter((p) => callHelper(ctx, tileLib.pull.fires, here, { ...tileAt(world, here.x, here.y, state.blocks, state.player_pos, state.broken, null, null), pull: clearSetOf(world, p.gate) }));
         if (takers.length > 1) return noInput;
@@ -383,7 +416,7 @@ function scriptedStepCore(world, state, input, helpers, tileLib, { latch = true 
         const actionId = input.slice(USE_PREFIX.length);
         const entry = state.facing === undefined ? undefined : world.actionLib?.[actionId];
         if (!entry) return noInput;
-        const inv = scriptedEffectiveInventory(world, state.inventory, state.player_pos, state.blocks, tileLib, helpers, state.broken, state.latched);
+        const inv = stateEffectiveInventory(world, state, tileLib, helpers);
         if (!actionUsable(entry, inv)) {
             return { next: null, refused: { primitive: 'strike', cell: null, helper: null, item: actionItems(entry).join(' + ') } };
         }
@@ -455,7 +488,7 @@ function scriptedStepCore(world, state, input, helpers, tileLib, { latch = true 
     if (pullMoveContested(world, state.player_pos, { x: nx, y: ny }, state.pullArmed)) {
         return { next: null, refused: { primitive: 'pull', cell: { x: nx, y: ny }, helper: null } };
     }
-    const inv = scriptedEffectiveInventory(world, state.inventory, state.player_pos, state.blocks, tileLib, helpers, state.broken, state.latched);
+    const inv = stateEffectiveInventory(world, state, tileLib, helpers);
     const ctx = makeContext(helpers, inv);
     const target = tileAt(world, nx, ny, state.blocks, state.player_pos, state.broken, null, input);
     // the armed traps take a step inside their disc too (the native `pullsTaking`)
