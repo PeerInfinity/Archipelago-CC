@@ -23,7 +23,7 @@ if (arg('play')) {
     const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
     const HOST = `http://localhost:${process.env.SEEDLING_PORT || '8000'}`;
     const repeat = Number(arg('repeat') ?? 2);
-    takeBoxLockOrExit({ name: 'seedling-hammer-l104-cost witness', kind: 'browser' });
+    takeBoxLockOrExit({ name: 'seedling-hammer-detour-cost witness', kind: 'browser' });
     const browser = await chromium.launch({ args: HEADLESS_LOGIC_ONLY_ARGS });
     const call = (page, n, a) => page.evaluate(([name, x]) => String(x === undefined ? window.__swfBridge.game[name]() : window.__swfBridge.game[name](x)), [n, a]);
     const until = async (page, fn, ms) => { for (const t0 = Date.now(); ;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) throw new Error('timeout'); await page.waitForTimeout(100); } };
