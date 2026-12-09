@@ -1,0 +1,13 @@
+# MEASURE-ONLY, base 1fb6afad47, ON+WBA+REPROBE (env-onwba-rp.txt), leg `level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64`,
+# captured request (axe-next req-rp-axe3, requests[0]) with staging.seam.time +9, budget 2560. A temporary console.error in the AXE
+# arm's `certified` (at the keep) and at the partial's drive (not committed). sm = [tick, x, y, held] of the kept walk's first samples.
+DBGKEEP {"t":396,"at":0,"ticks":3,"door":0,"hitAt":0,"htick":397,"n":54,"sm":[[397,103,154.53,""],[398,103,153.78,""],[399,103,153.28,""],[400,103,153.03,"down"],[401,103,153.83,"down"],[402,103,155.18,"down"]],"stopAt":[450,103.00398454117644,197.82860836379163],"ids":["beamtower@144,200"],"probeStall":{"x":103.00398454117644,"y":154.52860836379168,"tick":397,"danger":true,"horizon":1,"mode":"transit","sources":[{"kind":"hazard","id":"spinningaxe@112,144","arm":"blade","axe":{"cx":120,"cy":152,"rate":5,"period":72,"updates":397},"why":"a SpinningAxe's 32 px blade on its update 397 of this visit (rate 5, 185°) — the exact `collideLine`/`collideRect` at THIS tick, not the disc"}]},"probeAll":{"tick":397,"x":103.00398454117644,"y":154.52860836379168,"src":["spinningaxe@112,144"]}}
+DBGDRIVE {"t":399,"hits":[{"t":397,"level":103,"source":"spinningaxe","id":"spinningaxe@112,144","hits":1,"hitsMax":3,"died":false,"shake":5,"knockback":{"dx":0,"dy":4.980973490458727,"landed":{"x":false,"y":true}}}],"x":103.00398454117644,"y":164.97152883516785}
+# => the walk stopped at sample 53 (t450, beamtower@144,200), but its stall sample 0 (t397) probes dangerous on the axe:
+#    previewWalk's stallHere() never asks stopWhen, and axePartialOf read `stopped` as a clean prefix.
+
+# axePartialOf rejection reasons (tools/why.mjs, with a temporary per-reason counter inside axePartialOf; head's fix in place):
+{"d":9,"ok":false,"work":1990,"why":{"stopAtAxe":411,"stopInReach":6,"prefixDanger":259}}
+{"d":15,"ok":false,"work":2562,"why":{"stopAtAxe":65,"neverInReach":31}}
+{"d":16,"ok":false,"work":2562,"why":{"stopAtAxe":66,"neverInReach":30}}
+{"d":17,"ok":false,"work":2562,"why":{"stopAtAxe":67,"neverInReach":29}}
