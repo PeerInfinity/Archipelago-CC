@@ -1,0 +1,163 @@
+BENIGN(landing on crossing) L0 r11c19->r7c6 rows=[r11c19->r7c6]
+SIDE FROM L0 r11c19 comp=[19,11] landings=[in_L12_0_80@18,11] locations=[] source-rows=[r11c19->r7c6]
+L0 crossing r11c19<->r7c6 touches r11c19 only at door 19,11  rows: r11c19->r7c6, r7c6->r11c19  tiles: 18,11 17,11
+BENIGN(landing on crossing) L0 r6c5->r7c6 rows=[r6c5->r7c6]
+SIDE FROM L0 r6c5 comp=[5,6] landings=[in_L1_64_112@5,7] locations=[] source-rows=[r6c5->r7c6]
+L0 crossing r6c5<->r7c6 touches r6c5 only at door 5,6  rows: r6c5->r7c6, r7c6->r6c5  tiles: 5,7 6,7
+BENIGN(landing on crossing) L0 r7c6->r11c19 rows=[r11c19->r7c6]
+SIDE TO L0 r11c19 comp=[19,11] landings=[in_L12_0_80@18,11] locations=[] source-rows=[r11c19->r7c6]
+L0 crossing r7c6<->r11c19 touches r11c19 only at door 19,11  rows: r11c19->r7c6, r7c6->r11c19  tiles: 18,11 19,11
+BENIGN(landing on crossing) L0 r7c6->r6c5 rows=[r6c5->r7c6]
+SIDE TO L0 r6c5 comp=[5,6] landings=[in_L1_64_112@5,7] locations=[] source-rows=[r6c5->r7c6]
+L0 crossing r7c6<->r6c5 touches r6c5 only at door 5,6  rows: r6c5->r7c6, r7c6->r6c5  tiles: 5,7 5,6
+BENIGN(landing on crossing) L5 r1c1->r1c5 rows=[r1c1->r1c5]
+SIDE FROM L5 r1c1 comp=[1,1] landings=[in_L12_96_240@1,2] locations=[] source-rows=[r1c1->r1c5]
+L5 crossing r1c1<->r1c5 touches r1c1 only at door 1,1  rows: r1c1->r1c5  tiles: 1,2 1,3 1,4
+BENIGN(landing on crossing) L5 r1c5->r1c1 rows=[r1c1->r1c5]
+SIDE TO L5 r1c1 comp=[1,1] landings=[in_L12_96_240@1,2] locations=[] source-rows=[r1c1->r1c5]
+L5 crossing r1c5<->r1c1 touches r1c1 only at door 1,1  rows: r1c1->r1c5  tiles: 1,3 1,2 1,1
+SOURCE-VIA-DOOR L16 r3c7->r6c8 rows=[r3c7->r6c8]
+SIDE FROM L16 r3c7 comp=[7,3 7,4] landings=[in_L17_32_48@7,3] locations=[] source-rows=[r3c7->r6c8]
+L16 crossing r3c7<->r6c8 touches r3c7 only at door 7,4  rows: r3c7->r6c8, r6c8->r3c7  tiles: 7,5 7,6 8,6
+DEST-VIA-DOOR L16 r6c8->r3c7 rows=[r3c7->r6c8]
+SIDE TO L16 r3c7 comp=[7,3 7,4] landings=[in_L17_32_48@7,3] locations=[] source-rows=[r3c7->r6c8]
+L16 crossing r6c8<->r3c7 touches r3c7 only at door 7,4  rows: r3c7->r6c8, r6c8->r3c7  tiles: 7,6 7,5 7,4
+BENIGN(landing on crossing) L48 r4c3->r7c0 rows=[]
+SIDE TO L48 r7c0 comp=[0,7] landings=[in_L53_208_64@1,7] locations=[] source-rows=[]
+L48 crossing r4c3<->r7c0 touches r7c0 only at door 0,7  rows: r4c3->r7c0  tiles: 2,7 1,7 0,7
+BENIGN(landing on crossing) L48 r7c0->r4c3 rows=[]
+SIDE FROM L48 r7c0 comp=[0,7] landings=[in_L53_208_64@1,7] locations=[] source-rows=[]
+L48 crossing r7c0<->r4c3 touches r7c0 only at door 0,7  rows: r4c3->r7c0  tiles: 1,7 2,7 3,7
+BENIGN(no landing) L71 r0c6->r16c19 rows=[r16c19->r0c6]
+SIDE TO L71 r16c19 comp=[19,16] landings=[] locations=[] source-rows=[r16c19->r0c6]
+L71 crossing r0c6<->r16c19 touches r16c19 only at door 19,16  rows: r0c6->r16c19, r16c19->r0c6  tiles: 18,16 19,16
+BENIGN(no landing) L71 r16c19->r0c6 rows=[r16c19->r0c6]
+SIDE FROM L71 r16c19 comp=[19,16] landings=[] locations=[] source-rows=[r16c19->r0c6]
+L71 crossing r16c19<->r0c6 touches r16c19 only at door 19,16  rows: r0c6->r16c19, r16c19->r0c6  tiles: 18,16 17,16
+SOURCE-VIA-DOOR L72 r0c11->r6c17 rows=[r0c11->r6c17]
+SIDE FROM L72 r0c11 comp=[11,0 11,1] landings=[in_L73_32_144@11,1] locations=[] source-rows=[r0c11->r6c17]
+L72 crossing r0c11<->r6c17 touches r0c11 only at door 11,0  rows: r0c11->r6c17  tiles: 12,0 13,0 14,0 15,0 15,1 15,2 15,3 15,4 15,5 15,6 15,7
+DEST-VIA-DOOR L72 r6c17->r0c11 rows=[r0c11->r6c17]
+SIDE TO L72 r0c11 comp=[11,0 11,1] landings=[in_L73_32_144@11,1] locations=[] source-rows=[r0c11->r6c17]
+L72 crossing r6c17<->r0c11 touches r0c11 only at door 11,0  rows: r0c11->r6c17  tiles: 15,6 15,5 15,4 15,3 15,2 15,1 15,0 14,0 13,0 12,0 11,0
+SOURCE-VIA-DOOR L73 r0c4->r4c4 rows=[r0c4->r4c4]
+SIDE FROM L73 r0c4 comp=[4,0 4,1] landings=[in_L74_288_144@4,1] locations=[] source-rows=[r0c4->r4c4]
+L73 crossing r0c4<->r4c4 touches r0c4 only at door 4,0  rows: r0c4->r4c4  tiles: 3,0 2,0 2,1 2,2 1,2 1,3 1,4 1,5 2,5
+SOURCE-VIA-DOOR L73 r0c4->r8c2 rows=[r0c4->r8c2]
+SIDE FROM L73 r0c4 comp=[4,0 4,1] landings=[in_L74_288_144@4,1] locations=[] source-rows=[r0c4->r8c2]
+L73 crossing r0c4<->r8c2 touches r0c4 only at door 4,0  rows: r0c4->r8c2  tiles: 3,0 2,0 2,1 2,2 1,2 1,3 1,4 1,5 0,5 0,6 0,7 0,8 1,8 2,8
+DEST-VIA-DOOR L73 r4c4->r0c4 rows=[r0c4->r4c4]
+SIDE TO L73 r0c4 comp=[4,0 4,1] landings=[in_L74_288_144@4,1] locations=[] source-rows=[r0c4->r4c4]
+L73 crossing r4c4<->r0c4 touches r0c4 only at door 4,0  rows: r0c4->r4c4  tiles: 1,5 1,4 1,3 1,2 1,1 1,0 2,0 3,0 4,0
+DEST-VIA-DOOR L73 r8c2->r0c4 rows=[r0c4->r8c2]
+SIDE TO L73 r0c4 comp=[4,0 4,1] landings=[in_L74_288_144@4,1] locations=[] source-rows=[r0c4->r8c2]
+L73 crossing r8c2<->r0c4 touches r0c4 only at door 4,0  rows: r0c4->r8c2  tiles: 1,8 0,8 0,7 0,6 0,5 0,4 0,3 0,2 0,1 0,0 1,0 2,0 3,0 4,0
+DEST-VIA-DOOR L74 r1c7->r8c1 rows=[]
+SIDE TO L74 r8c1 comp=[1,8 1,9] landings=[in_L75_64_0@1,8] locations=[] source-rows=[]
+L74 crossing r1c7<->r8c1 touches r8c1 only at door 1,9  rows: r1c7->r8c1  tiles: 7,3 7,4 7,5 7,6 7,7 7,8 7,9 6,9 5,9 4,9 3,9 2,9 1,9
+DEST-VIA-DOOR L74 r2c11->r8c1 rows=[]
+SIDE TO L74 r8c1 comp=[1,8 1,9] landings=[in_L75_64_0@1,8] locations=[] source-rows=[]
+L74 crossing r2c11<->r8c1 touches r8c1 only at door 1,9  rows: r2c11->r8c1  tiles: 11,6 11,7 11,8 11,9 10,9 9,9 8,9 7,9 6,9 5,9 4,9 3,9 2,9 1,9
+DEST-VIA-DOOR L74 r2c2->r8c18 rows=[]
+SIDE TO L74 r8c18 comp=[18,8 18,9] landings=[in_L73_64_0@18,8] locations=[] source-rows=[]
+L74 crossing r2c2<->r8c18 touches r8c18 only at door 18,9  rows: r2c2->r8c18  tiles: 7,3 8,3 9,3 9,4 10,4 10,5 10,6 11,6 11,7 12,7 13,7 13,8 14,8 15,8 16,8 16,9 17,9 18,9
+SOURCE-VIA-DOOR L74 r8c1->r1c7 rows=[]
+SIDE FROM L74 r8c1 comp=[1,8 1,9] landings=[in_L75_64_0@1,8] locations=[] source-rows=[]
+L74 crossing r8c1<->r1c7 touches r8c1 only at door 1,9  rows: r1c7->r8c1  tiles: 2,9 3,9 4,9 5,9 5,8 6,8 6,7 6,6 6,5 6,4 7,4 7,3 7,2
+SOURCE-VIA-DOOR L74 r8c1->r2c11 rows=[]
+SIDE FROM L74 r8c1 comp=[1,8 1,9] landings=[in_L75_64_0@1,8] locations=[] source-rows=[]
+L74 crossing r8c1<->r2c11 touches r8c1 only at door 1,9  rows: r2c11->r8c1  tiles: 2,9 3,9 4,9 5,9 5,8 6,8 6,7 6,6 6,5 7,5 8,5 9,5 10,5 11,5
+SOURCE-VIA-DOOR L74 r8c1->r8c18 rows=[r8c1->r8c18]
+SIDE FROM L74 r8c1 comp=[1,8 1,9] landings=[in_L75_64_0@1,8] locations=[] source-rows=[r8c1->r8c18]
+L74 crossing r8c1<->r8c18 touches r8c1 only at door 1,9  rows: r8c1->r8c18  tiles: 2,9 3,9 4,9 5,9 6,9 7,9 8,9 9,9 10,9 11,9 12,9 13,9 14,9 15,9 16,9 17,9 18,9
+DEST-VIA-DOOR L74 r8c1->r8c18 rows=[]
+SIDE TO L74 r8c18 comp=[18,8 18,9] landings=[in_L73_64_0@18,8] locations=[] source-rows=[]
+L74 crossing r8c1<->r8c18 touches r8c18 only at door 18,9  rows: r8c1->r8c18  tiles: 2,9 3,9 4,9 5,9 6,9 7,9 8,9 9,9 10,9 11,9 12,9 13,9 14,9 15,9 16,9 17,9 18,9
+SOURCE-VIA-DOOR L74 r8c18->r2c2 rows=[]
+SIDE FROM L74 r8c18 comp=[18,8 18,9] landings=[in_L73_64_0@18,8] locations=[] source-rows=[]
+L74 crossing r8c18<->r2c2 touches r8c18 only at door 18,9  rows: r2c2->r8c18  tiles: 17,9 16,9 16,8 15,8 14,8 13,8 13,7 12,7 11,7 11,6 10,6 10,5 10,4 9,4 9,3 8,3 7,3 6,3
+SOURCE-VIA-DOOR L74 r8c18->r8c1 rows=[]
+SIDE FROM L74 r8c18 comp=[18,8 18,9] landings=[in_L73_64_0@18,8] locations=[] source-rows=[]
+L74 crossing r8c18<->r8c1 touches r8c18 only at door 18,9  rows: r8c1->r8c18  tiles: 17,9 16,9 15,9 14,9 13,9 12,9 11,9 10,9 9,9 8,9 7,9 6,9 5,9 4,9 3,9 2,9 1,9
+DEST-VIA-DOOR L74 r8c18->r8c1 rows=[r8c1->r8c18]
+SIDE TO L74 r8c1 comp=[1,8 1,9] landings=[in_L75_64_0@1,8] locations=[] source-rows=[r8c1->r8c18]
+L74 crossing r8c18<->r8c1 touches r8c1 only at door 1,9  rows: r8c1->r8c18  tiles: 17,9 16,9 15,9 14,9 13,9 12,9 11,9 10,9 9,9 8,9 7,9 6,9 5,9 4,9 3,9 2,9 1,9
+SOURCE-VIA-DOOR L78 r0c16->r0c2 rows=[r0c16->r0c2]
+SIDE FROM L78 r0c16 comp=[16,0 16,1 15,2 16,2 15,3 16,3 15,4 16,4] landings=[in_L77_96_304@16,1] locations=[] source-rows=[r0c16->r0c2]
+L78 crossing r0c16<->r0c2 touches r0c16 only at door 16,0  rows: r0c16->r0c2  tiles: 15,0 14,0 13,0 12,0 11,0 10,0 9,0 8,0 7,0 6,0 5,0 4,0 3,0 2,0
+DEST-VIA-DOOR L78 r0c16->r0c2 rows=[]
+SIDE TO L78 r0c2 comp=[2,0 2,1] landings=[in_L79_64_224@2,1] locations=[] source-rows=[]
+L78 crossing r0c16<->r0c2 touches r0c2 only at door 2,0  rows: r0c16->r0c2  tiles: 15,0 14,0 13,0 12,0 11,0 10,0 9,0 8,0 7,0 6,0 5,0 4,0 3,0 2,0
+SOURCE-VIA-DOOR L78 r0c16->r4c2 rows=[r0c16->r4c2]
+SIDE FROM L78 r0c16 comp=[16,0 16,1 15,2 16,2 15,3 16,3 15,4 16,4] landings=[in_L77_96_304@16,1] locations=[] source-rows=[r0c16->r4c2]
+L78 crossing r0c16<->r4c2 touches r0c16 only at door 16,0  rows: r0c16->r4c2  tiles: 15,0 14,0 13,0 12,0 11,0 10,0 9,0 8,0 8,1 7,1 7,2 6,2 6,3 5,3 4,3 3,3 3,4 2,4
+SOURCE-VIA-DOOR L78 r0c2->r0c16 rows=[]
+SIDE FROM L78 r0c2 comp=[2,0 2,1] landings=[in_L79_64_224@2,1] locations=[] source-rows=[]
+L78 crossing r0c2<->r0c16 touches r0c2 only at door 2,0  rows: r0c16->r0c2  tiles: 3,0 4,0 5,0 6,0 7,0 8,0 9,0 10,0 11,0 12,0 13,0 14,0 15,0 16,0
+DEST-VIA-DOOR L78 r0c2->r0c16 rows=[r0c16->r0c2]
+SIDE TO L78 r0c16 comp=[16,0 16,1 15,2 16,2 15,3 16,3 15,4 16,4] landings=[in_L77_96_304@16,1] locations=[] source-rows=[r0c16->r0c2]
+L78 crossing r0c2<->r0c16 touches r0c16 only at door 16,0  rows: r0c16->r0c2  tiles: 3,0 4,0 5,0 6,0 7,0 8,0 9,0 10,0 11,0 12,0 13,0 14,0 15,0 16,0
+SOURCE-VIA-DOOR L78 r0c2->r3c12 rows=[r0c2->r3c12]
+SIDE FROM L78 r0c2 comp=[2,0 2,1] landings=[in_L79_64_224@2,1] locations=[] source-rows=[r0c2->r3c12]
+L78 crossing r0c2<->r3c12 touches r0c2 only at door 2,0  rows: r0c2->r3c12  tiles: 3,0 4,0 5,0 6,0 7,0 8,0 9,0 10,0 11,0 12,0 12,1 12,2 12,3
+SOURCE-VIA-DOOR L78 r0c2->r5c12 rows=[r0c2->r5c12]
+SIDE FROM L78 r0c2 comp=[2,0 2,1] landings=[in_L79_64_224@2,1] locations=[] source-rows=[r0c2->r5c12]
+L78 crossing r0c2<->r5c12 touches r0c2 only at door 2,0  rows: r0c2->r5c12  tiles: 3,0 4,0 5,0 6,0 7,0 8,0 9,0 10,0 11,0 12,0 13,0 14,0 14,1 14,2 14,3 14,4 14,5 13,5
+DEST-VIA-DOOR L78 r3c12->r0c2 rows=[r0c2->r3c12]
+SIDE TO L78 r0c2 comp=[2,0 2,1] landings=[in_L79_64_224@2,1] locations=[] source-rows=[r0c2->r3c12]
+L78 crossing r3c12<->r0c2 touches r0c2 only at door 2,0  rows: r0c2->r3c12  tiles: 12,2 12,1 12,0 11,0 10,0 9,0 8,0 7,0 6,0 5,0 4,0 3,0 2,0
+DEST-VIA-DOOR L78 r4c2->r0c16 rows=[r0c16->r4c2]
+SIDE TO L78 r0c16 comp=[16,0 16,1 15,2 16,2 15,3 16,3 15,4 16,4] landings=[in_L77_96_304@16,1] locations=[] source-rows=[r0c16->r4c2]
+L78 crossing r4c2<->r0c16 touches r0c16 only at door 16,0  rows: r0c16->r4c2  tiles: 2,3 3,3 3,2 3,1 3,0 4,0 5,0 6,0 7,0 8,0 9,0 10,0 11,0 12,0 13,0 14,0 15,0 16,0
+DEST-VIA-DOOR L78 r5c12->r0c2 rows=[r0c2->r5c12]
+SIDE TO L78 r0c2 comp=[2,0 2,1] landings=[in_L79_64_224@2,1] locations=[] source-rows=[r0c2->r5c12]
+L78 crossing r5c12<->r0c2 touches r0c2 only at door 2,0  rows: r0c2->r5c12  tiles: 13,4 14,4 14,3 14,2 14,1 14,0 13,0 12,0 11,0 10,0 9,0 8,0 7,0 6,0 5,0 4,0 3,0 2,0
+BENIGN(landing on crossing) L93 r10c7->r5c7 rows=[r5c7->r10c7]
+SIDE TO L93 r5c7 comp=[7,5] landings=[in_L98_112_192@7,6] locations=[] source-rows=[r5c7->r10c7]
+L93 crossing r10c7<->r5c7 touches r5c7 only at door 7,5  rows: r10c7->r5c7, r5c7->r10c7  tiles: 7,9 7,8 7,7 7,6 7,5
+BENIGN(landing on crossing) L93 r5c7->r10c7 rows=[r5c7->r10c7]
+SIDE FROM L93 r5c7 comp=[7,5] landings=[in_L98_112_192@7,6] locations=[] source-rows=[r5c7->r10c7]
+L93 crossing r5c7<->r10c7 touches r5c7 only at door 7,5  rows: r10c7->r5c7, r5c7->r10c7  tiles: 7,6 7,7 7,8 7,9 7,10
+BENIGN(landing on crossing) L112 r0c7->r2c2 rows=[r0c7->r2c2]
+SIDE FROM L112 r0c7 comp=[7,0] landings=[in_L113_64_144@7,1 in_L113_80_144@7,1] locations=[] source-rows=[r0c7->r2c2]
+L112 crossing r0c7<->r2c2 touches r0c7 only at door 7,0  rows: r0c7->r2c2  tiles: 7,1 7,2
+BENIGN(landing on crossing) L112 r2c2->r0c7 rows=[r0c7->r2c2]
+SIDE TO L112 r0c7 comp=[7,0] landings=[in_L113_64_144@7,1 in_L113_80_144@7,1] locations=[] source-rows=[r0c7->r2c2]
+L112 crossing r2c2<->r0c7 touches r0c7 only at door 7,0  rows: r0c7->r2c2  tiles: 7,1 7,0
+BENIGN(landing on crossing) L115 r2c2->r9c4 rows=[r9c4->r2c2]
+SIDE TO L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[r9c4->r2c2]
+L115 crossing r2c2<->r9c4 touches r9c4 only at door 4,9  rows: r2c2->r9c4, r9c4->r2c2  tiles: 3,3 3,4 3,5 3,6 4,6 4,7 4,8 4,9
+BENIGN(landing on crossing) L115 r4c4->r9c4 rows=[r9c4->r4c4]
+SIDE TO L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[r9c4->r4c4]
+L115 crossing r4c4<->r9c4 touches r9c4 only at door 4,9  rows: r4c4->r9c4, r9c4->r4c4  tiles: 4,6 4,7 4,8 4,9
+BENIGN(landing on crossing) L115 r5c1->r9c4 rows=[r9c4->r5c1]
+SIDE TO L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[r9c4->r5c1]
+L115 crossing r5c1<->r9c4 touches r9c4 only at door 4,9  rows: r5c1->r9c4, r9c4->r5c1  tiles: 3,6 4,6 4,7 4,8 4,9
+BENIGN(landing on crossing) L115 r6c7->r9c4 rows=[r9c4->r6c7]
+SIDE TO L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[r9c4->r6c7]
+L115 crossing r6c7<->r9c4 touches r9c4 only at door 5,9  rows: r6c7->r9c4, r9c4->r6c7  tiles: 6,6 6,7 6,8 5,8 5,9
+BENIGN(landing on crossing) L115 r8c2->r9c4 rows=[]
+SIDE TO L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[]
+L115 crossing r8c2<->r9c4 touches r9c4 only at door 4,9  rows: r8c2->r9c4  tiles: 3,8 4,8 4,9
+BENIGN(landing on crossing) L115 r8c7->r9c4 rows=[]
+SIDE TO L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[]
+L115 crossing r8c7<->r9c4 touches r9c4 only at door 5,9  rows: r8c7->r9c4  tiles: 6,8 5,8 5,9
+BENIGN(landing on crossing) L115 r9c4->r2c2 rows=[r9c4->r2c2]
+SIDE FROM L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[r9c4->r2c2]
+L115 crossing r9c4<->r2c2 touches r9c4 only at door 4,9  rows: r2c2->r9c4, r9c4->r2c2  tiles: 4,8 4,7 4,6 3,6 3,5 3,4 3,3 3,2
+BENIGN(landing on crossing) L115 r9c4->r4c4 rows=[r9c4->r4c4]
+SIDE FROM L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[r9c4->r4c4]
+L115 crossing r9c4<->r4c4 touches r9c4 only at door 4,9  rows: r4c4->r9c4, r9c4->r4c4  tiles: 4,8 4,7 4,6 4,5
+BENIGN(landing on crossing) L115 r9c4->r5c1 rows=[r9c4->r5c1]
+SIDE FROM L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[r9c4->r5c1]
+L115 crossing r9c4<->r5c1 touches r9c4 only at door 4,9  rows: r5c1->r9c4, r9c4->r5c1  tiles: 4,8 4,7 4,6 3,6 2,6
+BENIGN(landing on crossing) L115 r9c4->r6c7 rows=[r9c4->r6c7]
+SIDE FROM L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[r9c4->r6c7]
+L115 crossing r9c4<->r6c7 touches r9c4 only at door 5,9  rows: r6c7->r9c4, r9c4->r6c7  tiles: 5,8 5,7 5,6 6,6 7,6
+BENIGN(landing on crossing) L115 r9c4->r8c2 rows=[]
+SIDE FROM L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[]
+L115 crossing r9c4<->r8c2 touches r9c4 only at door 4,9  rows: r8c2->r9c4  tiles: 4,8 3,8 2,8
+BENIGN(landing on crossing) L115 r9c4->r8c7 rows=[]
+SIDE FROM L115 r9c4 comp=[4,9 5,9] landings=[in_L113_112_0@4,8 in_L113_128_0@5,8] locations=[] source-rows=[]
+L115 crossing r9c4<->r8c7 touches r9c4 only at door 5,9  rows: r8c7->r9c4  tiles: 5,8 6,8 7,8
+TOTAL 54

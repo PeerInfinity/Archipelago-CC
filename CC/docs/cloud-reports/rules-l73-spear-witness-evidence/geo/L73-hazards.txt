@@ -1,0 +1,26 @@
+L73 r0c4-r1c6 HOLD=hasSpear lane=4,1 > 5,1[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 6,1 lava=0 bodies<=48px: breakablerock@64,48(25px), lavarunner@32,24(40px)
+L73 r0c4-r2c3 HOLD=hasSpear lane=4,1 > 4,2[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 3,2 lava=0 bodies<=48px: bulb@80,80(41px), breakablerock@64,48(11px), lavarunner@32,24(29px)
+L73 r0c4-r2c5 HOLD=hasSpear lane=4,1 > 5,1[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 5,2 lava=0 bodies<=48px: bulb@80,80(41px), breakablerock@64,48(25px), lavarunner@32,24(40px)
+L73 r0c4-r4c4 HOLD=hasSpear lane=4,1 > 4,2[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 4,3[any(hasSword|hasSpear)] > 4,4 lava=0 bodies<=48px: bulb@80,80(11px), breakablerock@64,48(11px), lavarunner@32,24(40px)
+L73 r1c6-r2c5 HOLD=hasSpear lane=6,1 > 5,1[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 5,2 lava=0 bodies<=48px: bulb@80,80(41px), breakablerock@64,48(25px)
+L73 r2c3-r2c5 HOLD=hasSpear lane=3,2 > 4,2[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 5,2 lava=0 bodies<=48px: bulb@80,80(41px), breakablerock@64,48(11px), lavarunner@32,24(29px)
+L73 r2c3-r4c4 HOLD=hasSpear lane=3,2 > 4,2[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 4,3[any(hasSword|hasSpear)] > 4,4 lava=0 bodies<=48px: bulb@80,80(11px), breakablerock@64,48(11px), lavarunner@32,24(29px)
+L73 r2c5-r4c4 HOLD=hasSpear lane=5,2 > 4,2[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 4,3[any(hasSword|hasSpear)] > 4,4 lava=0 bodies<=48px: bulb@80,80(11px), breakablerock@64,48(11px), lavarunner@32,24(43px)
+L73 r3c7-r4c4 HOLD=hasSpear lane=7,3 > 7,4[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 6,4 lava=0 bodies<=48px: bulb@80,80(25px), breakablerock@64,48(47px)
+L73 r3c7-r5c7 HOLD=hasSpear lane=7,3 > 7,4[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 7,5 lava=0 bodies<=48px: bulb@80,80(41px)
+L73 r4c4-r5c7 HOLD=hasSpear lane=6,4 > 7,4[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 7,5 lava=0 bodies<=48px: bulb@80,80(25px), breakablerock@64,48(47px)
+L73 r5c7-r8c2 HOLD=hasSpear lane=3,7 > 2,7[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 2,8 lava=0 bodies<=48px: bulb@80,80(47px)
+L73 r0c4-r4c4 HOLD=hasDarkSuit,hasSpear lane=4,1 > 4,2[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 4,3[any(hasSword|hasSpear)] > 4,4 lava=0 bodies<=48px: bulb@80,80(11px), breakablerock@64,48(11px), lavarunner@32,24(40px)
+L73 r2c3-r4c4 HOLD=hasDarkSuit,hasSpear lane=3,2 > 4,2[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 4,3[any(hasSword|hasSpear)] > 4,4 lava=0 bodies<=48px: bulb@80,80(11px), breakablerock@64,48(11px), lavarunner@32,24(29px)
+L73 r5c7-r8c2 HOLD=hasDarkSuit,hasSpear lane=3,7 > 2,7[any(hasSword|hasSpear|hasWand|hasDarkShield)] > 2,8 lava=0 bodies<=48px: bulb@80,80(47px)
+ 17 17 17 17 16 17 17 17 17 17
+ 17 17 17 15 16 16 16 17 17 17
+ 17 17 17 16 16 16 15 15 15 17
+ 17 17 15 15 16 15 15 16 15 17
+ 17 17 15 15 16 16 16 16 15 15
+ 17 17 16 16 16 16 15 16 15 15
+ 17 15 15 16 16 16 16 16 16 17
+ 17 15 16 16 16 16 16 16 16 17
+ 17 17 16 17 16 15 15 15 16 17
+ 17 15 16 15 15 15 15 17 17 17
+

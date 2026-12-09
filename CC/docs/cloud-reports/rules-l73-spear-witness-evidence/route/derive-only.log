@@ -1,0 +1,57 @@
+## THE ROUTE — derived from AP's own region rules, the atlas, and the sphere order
+
+LEG 0.1  Level 010 - Sword  (+Progressive Sword)
+  items held entering: {none}
+  levels: L0 → L2 → L3 → L4 → L5 → L6 → L7 → L8 → L9 → L10
+  regions: level_0__r7c6 > level_2 > level_3__r0c4 > level_4 > level_5__r1c5 > level_6 > level_7 > level_8 > level_9 > level_10
+  FORCED rooms (no route avoids them): level_2, level_3__r0c4, level_4, level_5__r1c5, level_6, level_7, level_8, level_9
+  alternatives: NONE — every room on this leg is forced
+LEG 2.2<flag:L16:0  L16 flag 0: rope@32,16 cleared  (+L16 flag 0: rope@32,16 cleared)
+  items held entering: {Progressive Sword}
+  levels: L10 → L11 → L3 → L2 → L0 → L13 → L14 → L15 → L16
+  regions: level_10 > level_11__r4c2 > level_11__r0c2 > level_3__r8c6 > level_3__r0c4 > level_2 > level_0__r7c6 > level_13 > level_14 > level_15__r1c5 > level_15__r1c9 > level_16__r1c1
+  FORCED rooms (no route avoids them): level_3__r0c4, level_2, level_0__r7c6, level_13, level_14, level_15__r1c5, level_15__r1c9
+  alternative (without level_11__r4c2): L10 → L9 → L8 → L7 → L6 → L5 → L4 → L3 → L2 → L0 → L13 → L14 → L15 → L16 — 14 rooms vs 9 chosen
+LEG 2.2  Level 019 - Boss Key 0  (+Red Key)
+  items held entering: {Progressive Sword, L11 flag 0: chest@32,48 cleared, L16 flag 0: rope@32,16 cleared}
+  levels: L16 → L18 → L19
+  regions: level_16__r1c1 > level_16__r1c9 > level_16__r4c21 > level_18__r1c1 > level_18__r7c10 > level_19__r5c5
+  FORCED rooms (no route avoids them): level_16__r1c9, level_16__r4c21, level_18__r1c1, level_18__r7c10
+  alternatives: NONE — every room on this leg is forced
+LEG 3.1  Level 020 - Shield  (+Progressive Shield)
+  items held entering: {Progressive Sword, L11 flag 0: chest@32,48 cleared, L16 flag 0: rope@32,16 cleared, L18 flag 0: lock@144,112 cleared, Red Key}
+  levels: L19 → L20
+  regions: level_19__r5c5 > level_19__r3c3 > level_19__r1c1 > level_20__r1c4
+  FORCED rooms (no route avoids them): level_19__r3c3, level_19__r1c1
+  alternatives: NONE — every room on this leg is forced
+
+## THE D2 ENTRY — L13 has a direct stairs to L20; what is behind it
+  level_13 -> level_20__r3c1: enter {"rule":"True_"}
+    onward to level_20__r1c4: [{"rule":"Has","args":{"item_name":"L20 flag 4: lock@32,80 cleared"}}]
+    reaches the shield without already holding it? NO
+
+## 21 STEPS (one per level visit)
+
+ 1  L0  visit 1  boot=true-start:r8-solve-1  goals: reach-exit(stairsdown@256,272 → L2)
+ 2  L2  visit 1  boot=committed:r8-solve-2  goals: reach-exit(teleporter@48,96 → L3)
+ 3  L3  visit 1  boot=committed:r8-solve-3  goals: reach-exit(teleporter@128,48 → L4)
+ 4  L4  visit 1  boot=committed:r8-solve-4  goals: reach-exit(stairsdown@64,16 → L5)
+ 5  L5  visit 1  boot=committed:r8-solve-5  goals: reach-exit(teleporter@48,112 → L6)
+ 6  L6  visit 1  boot=committed:r8-solve-6  goals: reach-exit(stairsup@224,32 → L7)
+ 7  L7  visit 1  boot=committed:r8-solve-7  goals: reach-exit(stairsdown@192,32 → L8)
+ 8  L8  visit 1  boot=committed:r8-solve-8  goals: reach-exit(teleporter@96,192 → L9)
+ 9  L9  visit 1  boot=committed:r8-solve-9  goals: reach-exit(teleporter@16,0 → L10)
+10  L10 visit 1  boot=committed:r8-solve-10  goals: collect-placement(Level 010 - Sword (sphere 0.1) → Progressive Sword) then reach-exit(stairsup@48,16 → L11)
+11  L11 visit 1  boot=committed:r8-solve-11  goals: reach-exit(teleporter@32,0 → L3)
+12  L3  visit 2  boot=staged:r8-solve-11  goals: reach-exit(teleporter@64,0 → L2)
+13  L2  visit 2  boot=staged:r8-solve-11  goals: reach-exit(stairsup@48,16 → L0)
+14  L0  visit 2  boot=staged:r8-solve-11  goals: reach-exit(stairsdown@32,192 → L13)
+15  L13 visit 1  boot=staged:r8-solve-11  goals: reach-exit(stairsdown@32,32 → L14)
+16  L14 visit 1  boot=staged:r8-solve-11  goals: reach-exit(stairsdown@32,64 → L15)
+17  L15 visit 1  boot=staged:r8-solve-11  goals: reach-exit(stairsdown@144,16 → L16)
+18  L16 visit 1  boot=staged:r8-solve-11  goals: clear-tag(L16 flag 0: rope@32,16 cleared (flag:L16:0) — broken before row 2.2 walks its landing) then reach-exit(stairsup@352,80 → L18)
+19  L18 visit 1  boot=staged:r8-solve-11  goals: reach-exit(teleporter@176,112 → L19)
+20  L19 visit 1  boot=committed:r8-d2-19  goals: collect-placement(Level 019 - Boss Key 0 (sphere 2.2) → Red Key) then reach-exit(stairsup@16,96 → L20)
+21  L20 visit 1  boot=committed:r8-d2-20  goals: collect-placement(Level 020 - Shield (sphere 3.1) → Progressive Shield)
+
+wrote /home/user/Archipelago-CC/.cache/seedling-survey/route.json

@@ -1,0 +1,81 @@
+ROW 73 r0c4-r1c6 src [[4,0],[4,1]] dst [[6,1]] crossing [[5,1],[6,1]] entries [{"why":"landing in_L74_288_144","c":"4,1"},{"why":"from r2c3","c":"4,1"},{"why":"from r2c5","c":"4,1"},{"why":"from r4c4","c":"4,0"},{"why":"from r8c2","c":"4,0"},{"why":"from r1c6","c":"4,0"},{"why":"from r2c3","c":"4,0"},{"why":"from r2c5","c":"4,0"},{"why":"from r4c4","c":"4,1"},{"why":"from r8c2","c":"4,1"}]
+ROW 73 r0c4-r2c3 src [[4,0],[4,1]] dst [[3,2]] crossing [[4,2],[3,2]] entries [{"why":"landing in_L74_288_144","c":"4,1"},{"why":"from r1c6","c":"4,1"},{"why":"from r2c5","c":"4,1"},{"why":"from r4c4","c":"4,0"},{"why":"from r8c2","c":"4,0"},{"why":"from r1c6","c":"4,0"},{"why":"from r2c3","c":"4,0"},{"why":"from r2c5","c":"4,0"},{"why":"from r4c4","c":"4,1"},{"why":"from r8c2","c":"4,1"}]
+ROW 73 r0c4-r2c5 src [[4,0],[4,1]] dst [[5,2]] crossing [[5,1],[5,2]] entries [{"why":"landing in_L74_288_144","c":"4,1"},{"why":"from r1c6","c":"4,1"},{"why":"from r2c3","c":"4,1"},{"why":"from r4c4","c":"4,0"},{"why":"from r8c2","c":"4,0"},{"why":"from r1c6","c":"4,0"},{"why":"from r2c3","c":"4,0"},{"why":"from r2c5","c":"4,0"},{"why":"from r4c4","c":"4,1"},{"why":"from r8c2","c":"4,1"}]
+ROW 73 r0c4-r4c4 src [[4,0],[4,1]] dst [[4,4],[5,4],[6,4],[2,5],[3,5],[4,5],[5,5]] crossing [[3,0],[2,0],[2,1],[2,2],[1,2],[1,3],[1,4],[1,5],[2,5]] entries [{"why":"landing in_L74_288_144","c":"4,1"},{"why":"from r1c6","c":"4,1"},{"why":"from r2c3","c":"4,1"},{"why":"from r2c5","c":"4,1"},{"why":"from r8c2","c":"4,0"},{"why":"from r1c6","c":"4,0"},{"why":"from r2c3","c":"4,0"},{"why":"from r2c5","c":"4,0"},{"why":"from r4c4","c":"4,1"},{"why":"from r8c2","c":"4,1"}]
+ROW 73 r1c6-r2c5 src [[6,1]] dst [[5,2]] crossing [[5,1],[5,2]] entries [{"why":"from r0c4","c":"6,1"}]
+ROW 73 r2c3-r2c5 src [[3,2]] dst [[5,2]] crossing [[4,2],[5,2]] entries [{"why":"from r0c4","c":"3,2"},{"why":"from r4c4","c":"3,2"},{"why":"from r8c2","c":"3,2"}]
+ROW 73 r2c3-r4c4 src [[3,2]] dst [[4,4],[5,4],[6,4],[2,5],[3,5],[4,5],[5,5]] crossing [[2,2],[1,2],[1,3],[1,4],[1,5],[2,5]] entries [{"why":"from r0c4","c":"3,2"},{"why":"from r2c5","c":"3,2"},{"why":"from r8c2","c":"3,2"}]
+ROW 73 r2c5-r4c4 src [[5,2]] dst [[4,4],[5,4],[6,4],[2,5],[3,5],[4,5],[5,5]] crossing [[4,2],[4,3],[4,4]] entries [{"why":"from r0c4","c":"5,2"},{"why":"from r1c6","c":"5,2"},{"why":"from r2c3","c":"5,2"}]
+ROW 73 r3c7-r4c4 src [[7,3]] dst [[4,4],[5,4],[6,4],[2,5],[3,5],[4,5],[5,5]] crossing [[7,4],[6,4]] entries [{"why":"from r5c7","c":"7,3"}]
+ROW 73 r3c7-r5c7 src [[7,3]] dst [[7,5],[6,6],[7,6],[8,6],[3,7],[4,7],[5,7],[6,7],[7,7],[8,7],[4,8],[8,8]] crossing [[7,4],[7,5]] entries [{"why":"from r4c4","c":"7,3"}]
+ROW 73 r4c4-r5c7 src [[4,4],[5,4],[6,4],[2,5],[3,5],[4,5],[5,5]] dst [[7,5],[6,6],[7,6],[8,6],[3,7],[4,7],[5,7],[6,7],[7,7],[8,7],[4,8],[8,8]] crossing [[7,4],[7,5]] entries [{"why":"from r0c4","c":"3,5"},{"why":"from r2c3","c":"3,5"},{"why":"from r2c5","c":"5,4"},{"why":"from r2c5","c":"4,5"},{"why":"from r3c7","c":"5,4"},{"why":"from r0c4","c":"2,5"},{"why":"from r2c3","c":"2,5"},{"why":"from r2c5","c":"4,4"},{"why":"from r3c7","c":"6,4"},{"why":"from r8c2","c":"2,5"},{"why":"from r5c7","c":"5,4"},{"why":"from r8c2","c":"3,5"}]
+ROW 73 r5c7-r8c2 src [[7,5],[6,6],[7,6],[8,6],[3,7],[4,7],[5,7],[6,7],[7,7],[8,7],[4,8],[8,8]] dst [[2,8],[2,9]] crossing [[3,8],[2,8]] entries [{"why":"from r3c7","c":"7,6"},{"why":"from r4c4","c":"7,6"},{"why":"from r3c7","c":"7,5"},{"why":"from r4c4","c":"7,5"},{"why":"from r8c2","c":"4,8"},{"why":"from r8c2","c":"4,7"}]
+ENTS lavarunner@32,24
+ 0 gggg.ggggg
+ 1 ggg#.g.ggg
+ 2 ggg.g.###g
+ 3 gg##g##.#g
+ 4 gg##...g##
+ 5 gg....#.##
+ 6 g##ggg...g
+ 7 g#g......g
+ 8 gg.g.###.g
+ 9 g#.####ggg
+   0123456789
+GATED 0,0 [{"flag":"hasDarkSuit"}]
+GATED 1,0 [{"flag":"hasDarkSuit"}]
+GATED 2,0 [{"flag":"hasDarkSuit"}]
+GATED 3,0 [{"flag":"hasDarkSuit"},{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 5,0 [{"flag":"hasDarkSuit"},{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 6,0 [{"flag":"hasDarkSuit"}]
+GATED 7,0 [{"flag":"hasDarkSuit"},{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 8,0 [{"flag":"hasDarkSuit"}]
+GATED 9,0 [{"flag":"hasDarkSuit"}]
+GATED 0,1 [{"flag":"hasDarkSuit"}]
+GATED 1,1 [{"flag":"hasDarkSuit"}]
+GATED 2,1 [{"flag":"hasDarkSuit"}]
+GATED 5,1 [{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 7,1 [{"flag":"hasDarkSuit"},{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 8,1 [{"flag":"hasDarkSuit"}]
+GATED 9,1 [{"flag":"hasDarkSuit"}]
+GATED 0,2 [{"flag":"hasDarkSuit"}]
+GATED 1,2 [{"flag":"hasDarkSuit"}]
+GATED 2,2 [{"flag":"hasDarkSuit"}]
+GATED 4,2 [{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 9,2 [{"flag":"hasDarkSuit"}]
+GATED 0,3 [{"flag":"hasDarkSuit"}]
+GATED 1,3 [{"flag":"hasDarkSuit"}]
+GATED 4,3 [{"any":[{"flag":"hasSword"},{"flag":"hasSpear"}]}]
+GATED 9,3 [{"flag":"hasDarkSuit"}]
+GATED 0,4 [{"flag":"hasDarkSuit"}]
+GATED 1,4 [{"flag":"hasDarkSuit"}]
+GATED 7,4 [{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 0,5 [{"flag":"hasDarkSuit"}]
+GATED 1,5 [{"flag":"hasDarkSuit"}]
+GATED 0,6 [{"flag":"hasDarkSuit"},{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 3,6 [{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 4,6 [{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 5,6 [{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 9,6 [{"flag":"hasDarkSuit"}]
+GATED 0,7 [{"flag":"hasDarkSuit"}]
+GATED 2,7 [{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}]
+GATED 9,7 [{"flag":"hasDarkSuit"}]
+GATED 0,8 [{"flag":"hasDarkSuit"}]
+GATED 1,8 [{"flag":"hasDarkSuit"}]
+GATED 3,8 [{"flag":"hasDarkSuit"}]
+GATED 9,8 [{"flag":"hasDarkSuit"}]
+GATED 0,9 [{"flag":"hasDarkSuit"}]
+GATED 7,9 [{"flag":"hasDarkSuit"}]
+GATED 8,9 [{"flag":"hasDarkSuit"}]
+GATED 9,9 [{"flag":"hasDarkSuit"}]
+HOLD {"hasSpear":true}
+ 0 ~~~~.~~~~~
+ 1 ~~R#...~~~
+ 2 ~~~...###~
+ 3 ~~##.##.#~
+ 4 ~~##....##
+ 5 ~~....#.##
+ 6 ~##......~
+ 7 ~#.......~
+ 8 ~~.~.###.~
+ 9 ~#.####~~~
