@@ -1,2 +1,0 @@
-OFF {"steps":254,"solved":229,"hits":5,"hitSteps":"24,206,224"} 
-ON  {"steps":254,"solved":229,"hits":5,"hitSteps":"24,206,224"}
