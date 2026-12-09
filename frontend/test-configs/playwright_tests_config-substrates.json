@@ -3172,6 +3172,16 @@
             "id": "panel-on-demand-background-raise-keeps-closed",
             "enabled": true,
             "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-closed-console-still-checks",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-closed-regions-still-moves",
+            "enabled": true,
+            "category": "Panel open on demand"
         }
     ]
 }

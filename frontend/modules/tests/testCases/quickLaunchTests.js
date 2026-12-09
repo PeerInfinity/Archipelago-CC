@@ -22,7 +22,7 @@
  *
  * Handles (quick-launch Q1 W0 (e)): a panel is closed the way its × does with
  * `window.panelManager.destroyPanelByComponentType(type)` (it fires Golden
- * Layout's itemDestroyed → `ui:panelManuallyClosed` → the module is disabled);
+ * Layout's itemDestroyed → `ui:panelManuallyClosed`; ⚖ S2: the module stays enabled);
  * a tab is found with `window.goldenLayoutInstance.getAllContentItems()`, the
  * call `panelManager.activatePanel` itself searches.
  */
@@ -39,6 +39,7 @@ import { completeModuleInfo } from '../../../app/initialization/completeModuleIn
 import {
     COLLAPSED_KEY, COLLAPSED_SETTING, CONTROLS, DEVELOPER_DOCS_KEY, DEVELOPER_DOCS_SETTING, FOLD_DISABLED_TITLE, FOLD_TEXT,
     FOLD_TITLE, INLINE, MODULE_ID, ROOT_CHOICE, TREE_KEY, TREE_SETTING, VIEWS, VIEW_KEY, VIEW_SETTING, dialogs, filedText,
+    DOT_STATES, MODULES_TARGET,
 } from '../../quickLaunch/quickLaunchUI.js';
 import { buildViewModel, countText, filterView } from '../../quickLaunch/quickLaunchFilter.js';
 
@@ -137,6 +138,17 @@ async function quickLaunchButtonActivatesOpenPanel(testController) {
     return testController.getOverallResult();
 }
 
+/** Whether `componentType`'s row dot shows `state` (a DOT_STATES entry): its class and its title. */
+function dotShows(root, componentType, state) {
+    const dot = rowButton(root, componentType)?.querySelector('.ql-dot');
+    return !!dot && dot.classList.contains(state.className) && dot.title === state.title;
+}
+
+/**
+ * ⚖ Robert 2026-12-09 (Q1 "Three states", uuid 4fd6bb0a): the dot walks all
+ * three. open → (× close) running (no tab), module still on (S2) → (click) open →
+ * (Modules checkbox off) off → (click) open again.
+ */
 async function quickLaunchButtonReopensClosedPanel(testController) {
     const root = await panelRoot(testController);
     if (!root) return testController.getOverallResult();
@@ -145,45 +157,165 @@ async function quickLaunchButtonReopensClosedPanel(testController) {
     testController.reportCondition(`${CLOSE_TARGET} has a tab and is enabled at the start`,
         tabItem(CLOSE_TARGET) !== null && moduleEnabled(moduleId));
     if (!moduleId) return testController.getOverallResult();
+    const waitDot = async (state, what) => testController.reportCondition(what, await testController.pollForCondition(
+        () => dotShows(root, CLOSE_TARGET, state),
+        `${CLOSE_TARGET}'s dot to show "${state.title}"`,
+        ACTION_TIMEOUT_MS,
+        POLL_MS,
+    ));
+    const waitReopened = async (what) => testController.reportCondition(what, await testController.pollForCondition(
+        () => moduleEnabled(moduleId) && tabItem(CLOSE_TARGET) !== null,
+        `${moduleId} to be enabled with a tab again`,
+        ACTION_TIMEOUT_MS,
+        POLL_MS,
+    ));
 
     try {
+        await waitDot(DOT_STATES.open, 'the row\'s dot shows "open" while the panel has a tab');
+
         await window.panelManager.destroyPanelByComponentType(CLOSE_TARGET);
-        const disabled = await testController.pollForCondition(
-            () => !moduleEnabled(moduleId) && tabItem(CLOSE_TARGET) === null,
-            `${moduleId} to be disabled after its tab is closed`,
+        const gone = await testController.pollForCondition(
+            () => tabItem(CLOSE_TARGET) === null,
+            `${CLOSE_TARGET}'s tab to be gone`,
             ACTION_TIMEOUT_MS,
             POLL_MS,
         );
-        testController.reportCondition('closing the tab disables the module', disabled);
-        const dotOff = await testController.pollForCondition(
-            () => rowButton(root, CLOSE_TARGET)?.querySelector('.ql-dot.ql-off') != null,
-            `${CLOSE_TARGET}'s dot to show closed`,
-            ACTION_TIMEOUT_MS,
-            POLL_MS,
-        );
-        testController.reportCondition('the row\'s dot follows the close', dotOff);
+        // ⚖ S2: closing a tab only hides it. Before S2 the disable came a tick later: watch past it.
+        await new Promise((r) => setTimeout(r, 150));
+        testController.reportCondition('closing the tab hides it and leaves the module enabled (S2)',
+            gone && moduleEnabled(moduleId));
+        await waitDot(DOT_STATES.running, 'the row\'s dot shows "running (no tab)" after the close');
 
         rowButton(root, CLOSE_TARGET)?.click();
-        const reopened = await testController.pollForCondition(
-            () => moduleEnabled(moduleId) && tabItem(CLOSE_TARGET) !== null,
-            `${moduleId} to be enabled with a tab again`,
-            ACTION_TIMEOUT_MS,
-            POLL_MS,
-        );
-        testController.reportCondition('clicking its button reopens the panel', reopened);
-        const dotOn = await testController.pollForCondition(
-            () => rowButton(root, CLOSE_TARGET)?.querySelector('.ql-dot.ql-on') != null,
-            `${CLOSE_TARGET}'s dot to show open`,
-            ACTION_TIMEOUT_MS,
-            POLL_MS,
-        );
-        testController.reportCondition('the row\'s dot follows the reopen', dotOn);
+        await waitReopened('clicking its button reopens the panel');
+        await waitDot(DOT_STATES.open, 'the row\'s dot shows "open" after the reopen');
+
+        // The Modules checkbox is the one switch that turns a module off (S2).
+        await window.moduleManagerApi.disableModule(moduleId);
+        testController.reportCondition('the Modules switch turns the module off', !moduleEnabled(moduleId));
+        await waitDot(DOT_STATES.off, 'the row\'s dot shows "off" once the module is switched off');
+
+        rowButton(root, CLOSE_TARGET)?.click();
+        await waitReopened('clicking its button switches it back on with a tab');
+        await waitDot(DOT_STATES.open, 'the row\'s dot shows "open" again');
     } finally {
-        // A failed reopen must not leave Events closed for the rows after this one.
-        if (tabItem(CLOSE_TARGET) === null) {
+        // A failed step must not leave Events closed or off for the rows after this one.
+        if (tabItem(CLOSE_TARGET) === null || !moduleEnabled(moduleId)) {
             await window.moduleManagerApi?.enableModule?.(moduleId);
             await testController.pollForCondition(() => tabItem(CLOSE_TARGET) !== null,
                 `${CLOSE_TARGET} open again (cleanup)`, ACTION_TIMEOUT_MS, POLL_MS);
+        }
+    }
+    return testController.getOverallResult();
+}
+
+/** The visible close controls of a component's tab and of its stack header. */
+function closeControls(item) {
+    const shown = (el) => !!el && el.isConnected && getComputedStyle(el).display !== 'none';
+    const tabClose = item?.tab?.element?.querySelector('.lm_close_tab') ?? null;
+    const stackClose = item?.parent?.element?.querySelector(':scope > .lm_header .lm_controls .lm_close') ?? null;
+    return { tabClose: shown(tabClose), stackClose: shown(stackClose) };
+}
+
+/**
+ * ⚖ Robert 2026-12-09 (Q3, uuid de1838e2): "prevent the quick launch panel from
+ * closing". Its tab has no ×, a middle-click on it does nothing, and its stack
+ * has no × either (Golden Layout hides a stack's × while any tab in it is unclosable).
+ */
+async function quickLaunchHasNoCloseControl(testController) {
+    const root = await panelRoot(testController);
+    if (!root) return testController.getOverallResult();
+    const type = centralRegistry.getComponentTypeForModule(MODULE_ID);
+    const item = tabItem(type);
+    testController.reportCondition('Quick Launch has a tab', item !== null);
+    if (!item) return testController.getOverallResult();
+    testController.reportCondition('its layout item is not closable (isClosable false)', item.isClosable === false);
+    const controls = closeControls(item);
+    testController.reportCondition('its tab shows no ×', !controls.tabClose);
+    testController.reportCondition('its stack shows no ×', !controls.stackClose);
+    try {
+        item.tab?.element?.querySelector('.lm_close_tab')?.click();
+        item.tab?.element?.dispatchEvent(new MouseEvent('click', { button: 1, bubbles: true }));
+        await new Promise((r) => setTimeout(r, 150));
+        testController.reportCondition('clicking where the × would be, and a middle-click, leave its tab in place',
+            tabItem(type) === item && moduleEnabled(MODULE_ID));
+    } finally {
+        // A broken lock closes Quick Launch: give it back so the rows after this one have their panel.
+        if (tabItem(type) === null) {
+            await window.panelManager.ensurePanel(type, { moduleId: MODULE_ID, allowDisabled: true }).catch(() => {});
+            await testController.pollForCondition(() => tabItem(type) !== null,
+                'Quick Launch open again (cleanup)', ACTION_TIMEOUT_MS, POLL_MS);
+        }
+    }
+    return testController.getOverallResult();
+}
+
+/**
+ * ⚖ Robert 2026-12-09 (Q4 "Lock it", uuid 1d16b061; 512327e7 "when the quick
+ * launch panel is open"): while Quick Launch is on, its Enabled box in the Modules
+ * panel is greyed like Modules' own, so unticking cannot switch it off.
+ */
+async function quickLaunchModulesCheckboxLocked(testController) {
+    const root = await panelRoot(testController);
+    if (!root) return testController.getOverallResult();
+    const boxOf = (id) => document.querySelector(`.module-entry[data-module-id="${id}"] .module-controls input[type="checkbox"]`);
+    const found = await testController.pollForCondition(() => boxOf(MODULE_ID) && boxOf(MODULES_TARGET.moduleId),
+        'the Modules panel to list Quick Launch and itself', ACTION_TIMEOUT_MS, POLL_MS);
+    testController.reportCondition('the Modules panel lists Quick Launch', !!found);
+    const box = boxOf(MODULE_ID);
+    if (!box) return testController.getOverallResult();
+    testController.reportCondition('Quick Launch\'s Enabled box is ticked', box.checked && moduleEnabled(MODULE_ID));
+    testController.reportCondition('Quick Launch\'s Enabled box is greyed while it is on, as Modules\' own is',
+        box.disabled && boxOf(MODULES_TARGET.moduleId).disabled);
+    const type = centralRegistry.getComponentTypeForModule(MODULE_ID);
+    try {
+        box.click();
+        await new Promise((r) => setTimeout(r, 150));
+        testController.reportCondition('clicking it leaves Quick Launch enabled with its tab',
+            moduleEnabled(MODULE_ID) && tabItem(type) !== null);
+    } finally {
+        // A broken lock switches Quick Launch off: give it back so the rows after this one have their panel.
+        if (!moduleEnabled(MODULE_ID) || tabItem(type) === null) {
+            await window.panelManager.ensurePanel(type, { moduleId: MODULE_ID, allowDisabled: true }).catch(() => {});
+            await testController.pollForCondition(() => tabItem(type) !== null,
+                'Quick Launch open again (cleanup)', ACTION_TIMEOUT_MS, POLL_MS);
+        }
+    }
+    return testController.getOverallResult();
+}
+
+/**
+ * ⚖ Robert 2026-12-09 (Q3, uuid de1838e2): the Modules panel "can be active with
+ * the panel closed, and it can be reopened from quick launch". Its tab keeps its
+ * ×; closing it leaves the module on (S2); Quick Launch's Modules button brings it back.
+ */
+async function quickLaunchReopensClosedModulesPanel(testController) {
+    const root = await panelRoot(testController);
+    if (!root) return testController.getOverallResult();
+    const { moduleId, componentType } = MODULES_TARGET;
+    const before = tabItem(componentType);
+    testController.reportCondition('Modules has a tab and is enabled at the start',
+        before !== null && moduleEnabled(moduleId));
+    if (!before) return testController.getOverallResult();
+    // GL's theme draws a tab's × only on the active tab, so read the item, not the paint.
+    testController.reportCondition('its tab is closable (isClosable true, a × element present)',
+        before.isClosable === true && !!before.tab?.element?.querySelector('.lm_close_tab'));
+    try {
+        await window.panelManager.destroyPanelByComponentType(componentType);
+        const gone = await testController.pollForCondition(() => tabItem(componentType) === null,
+            'the Modules tab to be gone', ACTION_TIMEOUT_MS, POLL_MS);
+        await new Promise((r) => setTimeout(r, 150));
+        testController.reportCondition('closing the Modules tab hides it and leaves the module enabled (S2)',
+            gone && moduleEnabled(moduleId));
+        root.querySelector('.ql-modules')?.click();
+        const back = await testController.pollForCondition(() => tabItem(componentType) !== null,
+            'the Modules tab to be back', ACTION_TIMEOUT_MS, POLL_MS);
+        testController.reportCondition('Quick Launch\'s Modules button reopens it', back && moduleEnabled(moduleId));
+    } finally {
+        if (tabItem(componentType) === null) {
+            await window.panelManager.ensurePanel(componentType, { moduleId, allowDisabled: true }).catch(() => {});
+            await testController.pollForCondition(() => tabItem(componentType) !== null,
+                'Modules open again (cleanup)', ACTION_TIMEOUT_MS, POLL_MS);
         }
     }
     return testController.getOverallResult();
@@ -1063,9 +1195,22 @@ const TESTS = [
         + 'active item of its stack; restores the stack\'s previous active tab.',
         quickLaunchButtonActivatesOpenPanel],
     ['quick-launch-button-reopens-closed-panel', 'Quick Launch: a button reopens a closed panel',
-        'Closes Events as its × does (destroyPanelByComponentType), waits for the module to be disabled and the '
-        + 'row\'s dot to go hollow, clicks the row, and polls until the module is enabled with a tab again.',
+        'Walks Events\' row dot through its three states: open; × close (destroyPanelByComponentType) → the module '
+        + 'stays enabled and the dot shows "running (no tab)"; a click reopens it ("open"); the Modules switch '
+        + '(disableModule) → "off"; a click switches it back on with a tab ("open").',
         quickLaunchButtonReopensClosedPanel],
+    ['quick-launch-has-no-close-control', 'Quick Launch: its tab cannot be closed',
+        'Quick Launch\'s layout item has isClosable false; neither its tab nor its stack shows a ×; clicking the hidden '
+        + '× and a middle-click on the tab leave its tab in place.',
+        quickLaunchHasNoCloseControl],
+    ['quick-launch-modules-checkbox-locked', 'Quick Launch: its Modules checkbox is greyed',
+        'In the Modules panel, Quick Launch\'s Enabled box is ticked and disabled like Modules\' own; clicking it leaves '
+        + 'Quick Launch enabled with its tab.',
+        quickLaunchModulesCheckboxLocked],
+    ['quick-launch-reopens-closed-modules-panel', 'Quick Launch: the Modules panel closes and comes back',
+        'The Modules tab shows a ×; closing it leaves the modules module enabled; Quick Launch\'s Modules button '
+        + 'gives it a tab again.',
+        quickLaunchReopensClosedModulesPanel],
     ['quick-launch-doc-links-resolve-to-index', 'Quick Launch: every doc link is an indexed guide in a new tab',
         'Every .ql-doc and .ql-help link\'s href ends with a DOCS_INDEX path and has target="_blank"; Help holds '
         + 'one link per doc its sections draw (HELP_SECTIONS, developer sections off).',

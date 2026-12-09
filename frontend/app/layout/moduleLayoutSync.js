@@ -7,7 +7,8 @@
 // and the rebuilt tabs were left belonging to modules that read enabled:false —
 // the next enableModule() then added a DUPLICATE tab. The panel manager now
 // suppresses that event during a swap (withLayoutSwap), and after the swap the
-// initializer reconciles with the pure function below.
+// initializer reconciles with the pure function below. (Since S2 a tab close no
+// longer disables anything; a SWAP that drops a tab still does, here.)
 
 /**
  * The componentTypes of every component currently in a Golden Layout.
