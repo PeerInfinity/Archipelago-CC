@@ -6,7 +6,7 @@
  * truth-table EQUAL — `Or(rule, And(rule, SENTINEL))` — so guard 2 lets it through) must reach the AP layer and NO world
  * payload, and the payloads must be byte-identical with and without it. The atlas side is the echo method's: a table row is
  * never an echoed element (`exact` requires echo-free), and every atlas row is planted (rule-less ones too,
- * mazeInputOutputSplit.test.js).
+ * mazeInputOutputSplit.slow.test.js).
  */
 import { describe, it, expect } from 'vitest';
 import { buildPlaythroughMaze } from './make-seedling-playthrough-maze.mjs';

@@ -9,13 +9,18 @@
  *   - a sentinel in a HAND term (L82's CHARGED_DOORS row, L19 Shieldspire's LOCATION_GUARDS row) MUST reach one.
  * Expectations are the overlay's own tables (counted from them, never from this code). Default tier, on purpose
  * (rules-4): a later rules slice that composes onto a guarded location is caught here.
+ * ⛓ tile-k-bprime-main (⚖ rules-17, a named companion): moved to the SLOW tier, which also runs on every push
+ * (`JavaScript Unit Tests (slow Vitest)`), so rules-4's reason holds. Its first compile pays the producer's per-process
+ * whole-atlas build (the staleness guard in `wholeEventLayer`), 83% of the row's 60 s on main and over it under K-b′'s
+ * lure walks; run serially, it has the CPU to itself. The 60 s limit is kept (the slow tier's default is 120 s).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { buildPlaythroughMaze, handInputsFor, LEVELS, plainLevelWorldFits } from './make-seedling-playthrough-maze.mjs';
 import { plantEchoSentinels, findEchoes } from './seedlingEchoSentinels.js';
 import * as OV from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 
+vi.setConfig({ testTimeout: 60_000 }); // ⛓ the default tier's limit, kept: the move is not a timeout raise
 const ATLAS = JSON.parse(readFileSync(new URL('../../frontend/modules/flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
 const compile = (levels, opts = {}) => JSON.parse(buildPlaythroughMaze({ levels, embedSphereLog: false, ...opts }).text);
 const echoesOf = (levels) => findEchoes(compile(levels, { plant: plantEchoSentinels }), compile(levels));

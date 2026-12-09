@@ -203,7 +203,24 @@ describe('the arm and the composition', () => {
 describe('the delivered set (through the producer)', () => {
     const level = (n) => PLAYTHROUGH_MAP.levels.find((l) => l.level === n);
 
+    // ⛓ tile-k-bprime-main (⚖ rules-17, a named companion): the whole-game row below took 52 s of a 60 s limit on CI under
+    // K-b′'s lure walks (87%; main 61%). It is split by level range, so no row carries the whole game: each range row builds its
+    // levels' grids (the per-level stamps and lure walks are memoized per process), and the union row then asks every level
+    // again (a cheap second pass) and keeps the old row's assertions word for word. Measured single core at d014303156: L0–39
+    // 9.6 s, L40–53 19.5 s (L40 17 s), L54 18.7 s, L55– 20 s; the second pass 3 s. The ranges partition the level list
+    // (the first assertion of the union row), so no level drops out between them.
+    const RANGES = [[0, 39], [40, 53], [54, 54], [55, Infinity]];
+    const inRange = ([lo, hi]) => PLAYTHROUGH_MAP.levels.filter((l) => l.level >= lo && l.level <= hi);
+    for (const [lo, hi] of RANGES) {
+        it(`the grids of L${lo}–${hi === Infinity ? 'end' : hi} build, their chaser guards stamped`, () => {
+            const levels = inRange([lo, hi]);
+            expect(levels.length).toBeGreaterThan(0);
+            for (const l of levels) playthroughGridFor(l);
+        });
+    }
+
     it('the guarding bodies are lavarunners only; every puncher and drill K would charge is dropped by (b)', () => {
+        expect(RANGES.flatMap((r) => inRange(r)).map((l) => l.level)).toEqual(PLAYTHROUGH_MAP.levels.map((l) => l.level));
         for (const l of PLAYTHROUGH_MAP.levels) playthroughGridFor(l);
         const guards = [...playthroughChaserGuards.values()].flatMap((g) => g.guards.map((r) => r.body.split('@')[0]));
         const dropped = [...playthroughChaserGuards.values()].flatMap((g) => g.dropped.map((r) => r.body.split('@')[0]));
