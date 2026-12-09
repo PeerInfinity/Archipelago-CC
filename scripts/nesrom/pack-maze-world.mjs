@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path';
 import { packWorld } from '../../frontend/modules/nesRom/packWorld.js';
 import { headerCounts, mailboxLayout, PLACEHOLDER_LAYOUT } from '../../frontend/modules/nesRom/apHeader.js';
 import { ID_TABLES } from '../../frontend/modules/nesRom/manifest.js';
+import { nesArtSources } from './nesArt.mjs';
 
 function usage(code) {
     console.error('usage: node scripts/nesrom/pack-maze-world.mjs <preset dir> [--json]');
@@ -39,7 +40,7 @@ const rules = JSON.parse(readFileSync(join(dir, rulesFile), 'utf8'));
 
 let packed;
 try {
-    packed = packWorld(rules);
+    packed = packWorld(rules, { art: await nesArtSources(rules) });
 } catch (e) {
     console.error(e.message);
     process.exit(2);
