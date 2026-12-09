@@ -1,0 +1,293 @@
+{
+ "game": "seedling",
+ "name": "l102-leash-d10",
+ "boot": {
+  "level": 103,
+  "x": 288,
+  "y": 144
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 328485353,
+  "split": true,
+  "cosmetic": 0
+ },
+ "seam": {
+  "items": {
+   "hasSword": false,
+   "hasGhostSword": false,
+   "hasShield": false,
+   "hasFire": false,
+   "hasWand": false,
+   "hasFireWand": false,
+   "canSwim": false,
+   "hasSpear": false,
+   "hasDarkShield": false,
+   "hasDarkSuit": false,
+   "hasDarkSword": false,
+   "hasFeather": false,
+   "hasTorch": false
+  },
+  "beam": false,
+  "rock_set": false,
+  "hits_max": 3,
+  "time": 6980,
+  "primary": 0,
+  "secondary": 0,
+  "cutscene": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "menu_state": 0
+ },
+ "tick_count": 588,
+ "inputs": [
+  {
+   "key": "left",
+   "from": 0,
+   "to": 82
+  },
+  {
+   "key": "right",
+   "from": 83,
+   "to": 85
+  },
+  {
+   "key": "down",
+   "from": 89,
+   "to": 158
+  },
+  {
+   "key": "up",
+   "from": 159,
+   "to": 161
+  },
+  {
+   "key": "down",
+   "from": 165,
+   "to": 176
+  },
+  {
+   "key": "up",
+   "from": 176,
+   "to": 177
+  },
+  {
+   "key": "down",
+   "from": 177,
+   "to": 179
+  },
+  {
+   "key": "up",
+   "from": 180,
+   "to": 182
+  },
+  {
+   "key": "down",
+   "from": 192,
+   "to": 193
+  },
+  {
+   "key": "up",
+   "from": 194,
+   "to": 195
+  },
+  {
+   "key": "down",
+   "from": 195,
+   "to": 197
+  },
+  {
+   "key": "up",
+   "from": 197,
+   "to": 198
+  },
+  {
+   "key": "up",
+   "from": 217,
+   "to": 219
+  },
+  {
+   "key": "down",
+   "from": 219,
+   "to": 220
+  },
+  {
+   "key": "up",
+   "from": 220,
+   "to": 221
+  },
+  {
+   "key": "down",
+   "from": 222,
+   "to": 224
+  },
+  {
+   "key": "up",
+   "from": 227,
+   "to": 228
+  },
+  {
+   "key": "left",
+   "from": 186,
+   "to": 264
+  },
+  {
+   "key": "right",
+   "from": 264,
+   "to": 265
+  },
+  {
+   "key": "left",
+   "from": 265,
+   "to": 266
+  },
+  {
+   "key": "right",
+   "from": 268,
+   "to": 270
+  },
+  {
+   "key": "left",
+   "from": 275,
+   "to": 276
+  },
+  {
+   "key": "right",
+   "from": 283,
+   "to": 284
+  },
+  {
+   "key": "left",
+   "from": 287,
+   "to": 288
+  },
+  {
+   "key": "right",
+   "from": 296,
+   "to": 297
+  },
+  {
+   "key": "left",
+   "from": 300,
+   "to": 301
+  },
+  {
+   "key": "up",
+   "from": 261,
+   "to": 308
+  },
+  {
+   "key": "right",
+   "from": 330,
+   "to": 331
+  },
+  {
+   "key": "left",
+   "from": 334,
+   "to": 335
+  },
+  {
+   "key": "up",
+   "from": 330,
+   "to": 345
+  },
+  {
+   "key": "down",
+   "from": 347,
+   "to": 349
+  },
+  {
+   "key": "right",
+   "from": 353,
+   "to": 367
+  },
+  {
+   "key": "left",
+   "from": 369,
+   "to": 372
+  },
+  {
+   "key": "right",
+   "from": 373,
+   "to": 375
+  },
+  {
+   "key": "right",
+   "from": 379,
+   "to": 390
+  },
+  {
+   "key": "left",
+   "from": 390,
+   "to": 391
+  },
+  {
+   "key": "right",
+   "from": 391,
+   "to": 392
+  },
+  {
+   "key": "left",
+   "from": 392,
+   "to": 393
+  },
+  {
+   "key": "right",
+   "from": 393,
+   "to": 394
+  },
+  {
+   "key": "left",
+   "from": 396,
+   "to": 397
+  },
+  {
+   "key": "up",
+   "from": 379,
+   "to": 458
+  },
+  {
+   "key": "down",
+   "from": 458,
+   "to": 459
+  },
+  {
+   "key": "up",
+   "from": 459,
+   "to": 460
+  },
+  {
+   "key": "down",
+   "from": 460,
+   "to": 461
+  },
+  {
+   "key": "up",
+   "from": 461,
+   "to": 462
+  },
+  {
+   "key": "left",
+   "from": 466,
+   "to": 568
+  }
+ ],
+ "tape_version": 8
+}

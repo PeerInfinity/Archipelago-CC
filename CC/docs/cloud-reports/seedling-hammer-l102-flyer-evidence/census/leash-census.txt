@@ -1,0 +1,23 @@
+legs with a beam tower in their level: 18
+leash-shape: 1
+clear: 9
+no-chaser-at-door: 3
+door-chaser-only: 5
+leash-shape        level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64  door (200,185); chasers at door: flyer@192,144; at arrival: -
+clear              level_103 <- in_L102_0_96 -> exit:out_teleporter_304_144
+clear              level_103 <- in_L104_144_128 -> exit:out_teleporter_0_64
+no-chaser-at-door  level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144  door (104,185); chasers at door: -; at arrival: -
+door-chaser-only   level_104 <- in_L103_0_64 -> exit:out_teleporter_0_16  door (29,136); chasers at door: jellyfish@72,40; at arrival: jellyfish@72,40
+clear              level_104 <- in_L103_0_64 -> exit:out_teleporter_144_128
+door-chaser-only   level_104 <- in_L105_224_64 -> exit:out_teleporter_0_16  door (19,19); chasers at door: jellyfish@72,40; at arrival: jellyfish@72,40
+door-chaser-only   level_104 <- in_L105_224_64 -> exit:out_teleporter_144_128  door (19,19); chasers at door: jellyfish@72,40; at arrival: jellyfish@72,40
+door-chaser-only   level_105 <- in_L104_0_16 -> exit:out_teleporter_80_144  door (72,52); chasers at door: jellyfish@120,72 flyer@104,8; at arrival: flyer@192,16 jellyfish@120,72
+clear              level_105 <- in_L104_0_16 -> exit:out_teleporter_224_64
+clear              level_105 <- in_L106_256_0 -> exit:out_teleporter_80_144
+door-chaser-only   level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64  door (61,88); chasers at door: jellyfish@120,72; at arrival: jellyfish@120,72
+clear              level_107 <- in_L102_224_96 -> exit:out_teleporter_0_48
+no-chaser-at-door  level_107 <- in_L102_224_96 -> exit:out_teleporter_304_176  door (56,105); chasers at door: -; at arrival: -
+no-chaser-at-door  level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48  door (175,148); chasers at door: -; at arrival: -
+clear              level_107 <- in_L108_0_32 -> exit:out_teleporter_304_176
+clear              level_108__r2c0 <- in_L107_304_176 -> exit:out_teleporter_0_32
+clear              level_108__r14c8 <- in_L109_0_112 -> exit:out_teleporter_224_224
