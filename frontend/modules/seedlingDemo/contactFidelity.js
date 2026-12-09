@@ -2879,7 +2879,41 @@ export const CONTACT_FIDELITY = {
     /**
      * ⛓ fidelity WANDCHASERKILL (wave 75) — THE WAND KILL OF A NON-BULB BRIDGED CHASER: wave 74's refusal by name
      * (`levelRun.wandChaserKillStaging`) replaced, class by witnessed class, with the game's kill.
-     * DOC-PENDING (filled with the witnesses).
+     * The game. The killing `Enemy.hit(3, p, 0.5, "Wand")` (`WandShot.as:112-124`) runs the class's `startDeath("Wand")`:
+     * `play("die")` + `dieEffects` for Bob, Jellyfish and Puncher (Flyer and LavaRunner inherit Bob's), `Enemy.startDeath`
+     * (`destroy = true` at the blow) + `dieEffects` for the BobSoldier. `dieEffects("Wand")` adds `Explosion(x, y,
+     * ["Player", "Enemy"], max(width, height), 1)` (`Enemies/Enemy.as:189-209`): its centre the body's `int` point, its
+     * radius `int(max(w, h) * 0.65)` of the hitbox — Bob 5, BobSoldier 5, Flyer 6, Jellyfish 7, LavaRunner 7, Puncher 7.
+     * No class drops anything (`dropCoins()` is commented out in every `removed()`). ⛔ The ctor's `Rng.cos()` is the
+     * sprite's angle only: not modelled.
+     * MEASURED on the game (p4g, a fresh page per shape, the stripped L38 with the chaser ADDED through `botLoadLevels`
+     * under its own `set_id`; `fixtures/wandchaserkill-witness/`, recorded by `probe-seedling-wandchaserkill.mjs`, every
+     * sampled tick compared: the player, its `hits`/`hits_timer`, every shot, every chaser's position, `hits`,
+     * `hitsTimer`, "die", `destroy` and its removal): a Bob dies on t180 ("die" to `destroy` t204, removed t215)
+     * (`bob-kill`); a BobSoldier on t266 (`destroy` at the blow, removed t276) (`bobsoldier-kill`); a Flyer on t302
+     * (`destroy` t314, removed t326; it drifts on its `v` while dying) (`flyer-kill`); a Jellyfish on t266 (`destroy`
+     * t300, removed t311) (`jellyfish-kill`); a LavaRunner, four shots, on t252 (`destroy` t270, removed t281)
+     * (`lavarunner-kill`); a Puncher on t251 (`destroy` t281, removed t292) (`puncher-kill`) — 0 player hits in all six.
+     * THE PLAYER HALF: a Puncher kill the player walks into on the kill tick (the dying body's contact is gated by "die";
+     * the tick before it read the player's previous position): the player at (42, 40), 7.0 px from the centre (49, 40),
+     * r 7, takes `Player.hit(null, 4, p, 1)` — hits 0 → 1, `hits_timer` 20 — and nothing else (`puncher-blast`); a tick
+     * later it is outside the disc and takes nothing (`puncher-blast-late`).
+     * ON (`levelRun.applyWandShotToChaser` → `stageChaserKill(c, 'wand', …)` + `queueWandChaserKillBlast`): the death is
+     * the one every other chaser kill shares (the "die" anim, `endAnim`'s `destroy`, the fade and the removal ledger; the
+     * BobSoldier's corpse still swings); the Explosion joins wave 71's queue and is drained in `updateLists()`
+     * (`drainWandKillBlastsNow`) against the player's end-of-tick origin (`applyPlayerHit`). The killed body is its own
+     * disc's centre and is skipped.
+     * THE ENEMY HALF composes with `wandKillBlastBodies`, unchanged: a static body in the disc takes wave 73's arm
+     * (`hitByWandKillBlast`) under that key, and wave 71's refusal by name without it; a chaser, a spinner or any other
+     * Enemy in the disc stays wave 71's refusal by name. DERIVED, not witnessed for a chaser's blast: `Explosion.added()`
+     * reads nothing of the body that made it, and Bob, Jellyfish, LavaRunner and Puncher push "Enemy" onto their solids,
+     * so no Enemy's origin can come within their radius (the boxes' half-widths sum to 9 px or more). Only a BobSoldier
+     * (no "Enemy" solid) or a Flyer (no solids) can overlap a body; no searched stance put one there.
+     * Refused by name: as wave 71 (a drain in another room or a ceremony; a second chaser in the disc).
+     * OFF: wave 74's refusal (`wandChaserKillStaging`), word for word; nothing read, byte-identical.
+     * REQUIRES `wandShotChaserHit` and `wandShotKill` (without either it reaches nothing: the OFF behaviour); composes with
+     * `wandKillBlastBodies`. `SEEDLING_WAND_SHOT_CHASER_KILL=0|1`.
+     * ⛔ OFF by default (no flip licence).
      */
     wandShotChaserKill: false,
 };

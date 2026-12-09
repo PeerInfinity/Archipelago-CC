@@ -125,7 +125,7 @@ export async function modelWandChaserKillSamples(tape, switches, { levelSource }
         final = run ? {
             chaserHits: run.wandChaserHits, kills: run.wandKills, blasts: run.wandKillBlasts,
             chaserKills: run.chaserKills, blastBodyHits: run.wandKillBlastBodyHits,
-            playerHits: (run.playerHits ?? []).map((h) => ({ t: h.t, source: h.source, applied: h.applied })),
+            playerHits: (run.playerHits ?? []).map((h) => ({ t: h.t, source: h.source })),
         } : null;
     }));
     return { col, error, final };
