@@ -250,6 +250,8 @@ import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxeParti
 import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesPartial, phaseSeriesPartialOf } from './phaseSeriesPartial.js';
 // ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF): the PHASE arm's walk along ONE band rides the floor's far wall while it fires.
 import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
+// ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF): the PHASE arm asks `phase-dodge` once per preview.
+import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
@@ -34067,7 +34069,14 @@ function solveSegmentUnder({
                     return by.length > 0 && phaseSeriesPartialOf({ walk: { samples, truncated: { kind: 'stopped' } },
                         at: from, ticks, stopSources: by, reachOf: phaseReachOf }) !== null;
                 };
+                // ⛓ PHASE_DODGE_ASK_PER_PREVIEW (OFF: the loop asks once per stall length, as before) — ON: once a preview
+                const perPreview = PHASE_DODGE_ASK_PER_PREVIEW.enabled;
+                const askPhase = () => {
+                    if (deadlineReached('phase-dodge')) { tripped = true; return true; }
+                    return false;
+                };
                 const certified = (at, ticks) => {
+                    if (perPreview && askPhase()) return null;
                     previews += 1;
                     const walk = previewWalkOrDeath(run, wps, tolerance, optsFor({ at, ticks }));
                     if (walk.truncated && walk.truncated.kind === 'stopped' && partial === null
@@ -34116,11 +34125,13 @@ function solveSegmentUnder({
                 for (const at of ats) {
                     let screen = null;
                     for (let ticks = 1; ticks < period; ticks += 1) {
-                        if (deadlineReached('phase-dodge')) { tripped = true; return null; }
+                        if (!perPreview && askPhase()) return null;
                         if (ticks <= rest || screen === null) {
                             const got = certified(at, ticks);
                             if (got) return got;
+                            if (tripped) return null;
                             if (ticks === rest && clock.v !== null) {
+                                if (perPreview && askPhase()) return null;
                                 previews += 1;
                                 const full = previewWalkOrDeath(run, wps, tolerance, axisAligned
                                     ? { strike: axisStrikeFor(run, dashMode), axisAligned, stall: { at, ticks: rest } }
@@ -34135,6 +34146,7 @@ function solveSegmentUnder({
                         if (screen === false) {
                             const got = certified(at, ticks);
                             if (got) return got;
+                            if (tripped) return null;
                             continue;
                         }
                         const shift = ticks - rest;
@@ -34149,10 +34161,12 @@ function solveSegmentUnder({
                         if (!clear && seriesKeep && partial === null
                             && seriesScreenStop(at, ticks, firstHit, (i) => (i < at + rest ? screen[i] : (i < at + ticks ? still : screen[i - shift])))) {
                             certified(at, ticks);
+                            if (tripped) return null;
                         }
                         if (!clear) continue;
                         const got = certified(at, ticks);
                         if (got) return got;
+                        if (tripped) return null;
                     }
                 }
                 return partial;
