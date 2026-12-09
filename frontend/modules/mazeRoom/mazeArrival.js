@@ -111,9 +111,12 @@ export const ARRIVAL_TILE_EXCEPTIONS = Object.freeze([
     Object.freeze({
         sourceExit: 'level_73__r8c2 -> level_72__r0c11',
         target: 'level_72__r0c11',
-        reason: 'L72 r0c11 → r6c17 and → r9c14 are priced Has(Dark Suit) from the door (11,0), from which the maze walks '
-            + 'sideways along row 0; from the game\'s landing (11,1) stepping onto the door ends the walk, so play at the '
-            + 'game\'s tile would reach less than the rules grant. Play keeps landing on the door (⚖ Robert 2026-12-09).',
+        reason: 'In the AP rules, L72 r0c11 → r6c17 = Has(Dark Suit) and L72 r0c11 → r9c14 = And(Has(Dark Suit), '
+            + 'Or(Progressive Sword, Ghost Spear, Wand, Progressive Shield×2)), both priced from the door tile (11,0), from '
+            + 'which the maze world walks sideways along row 0. The game\'s landing (11,1) cannot match that in the maze '
+            + 'world: from it, stepping onto the door ends the walk, so play there would reach less than the rules grant. '
+            + 'Play keeps landing on the door (⚖ Robert 2026-12-09). Both rows are UNWITNESSED in the real game as of '
+            + '2026-12-09 (the rules planner\'s witness is pending).',
     }),
 ]);
 
