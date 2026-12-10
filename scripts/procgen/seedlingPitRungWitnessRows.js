@@ -1,0 +1,69 @@
+/**
+ * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-rung`, report
+ * `CC/docs/cloud-reports/seedling-hammer-pit-rung.md`) — the rows' shared solve: a divergence leg solved the way
+ * `seedling-divergence-bare.mjs`'s `oneLeg` solves it (the empty dump: atlas records; the leg's staged events; the
+ * worker's `ANYTIME_PASSES` through the in-place produce service), in process so the rung's note can be read.
+ * Used by `seedlingPitRungWitness.test.js` (default tier) and `frontend/modules/seedlingDemo/pitRungWitness.slow.test.js`.
+ */
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { bareExitGoal, legRulesPath, withStagedFlags } from './seedling-divergence-bare.mjs';
+import { createJsRuntime } from '../../frontend/modules/seedlingDemo/jsRuntimeCore.js';
+import { arrivalSolverGoal, arrivalSolveRequest } from '../../frontend/modules/seedlingDemo/wasmArrival.js';
+import { createInPlaceProduceService } from '../../frontend/modules/seedlingDemo/wasmWalkTape.js';
+import { ANYTIME_PASSES } from '../../frontend/modules/seedlingDemo/jsRuntimeSolver.js';
+import { indexLevels, levelSourceFromAtlas } from '../../frontend/modules/seedlingDemo/atlasSource.js';
+import { PIT_LANDING_PICK_COUNTS, resetPitLandingPickCounts, withPitLandingPick }
+    from '../../frontend/modules/seedlingDemo/pitLandingPick.js';
+import { createRunForStaging } from '../../frontend/modules/seedlingDemo/tapeRunner.js';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** The bare-pit slice's one mover (`seedling-hammer-bare-pit.md` § 7): a USE of a leg, never a constant of the rung. */
+export const PIT_RUNG_WITNESS = 'level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_3';
+
+/** The seedling_playthrough leg list (`seedling-divergence-legs.mjs`, a temp file), its row `key`; and the atlas source. */
+export function loadWitnessLeg(key = PIT_RUNG_WITNESS) {
+    const tmp = mkdtempSync(join(tmpdir(), 'pit-rung-'));
+    try {
+        const legs = join(tmp, 'legs.jsonl');
+        execFileSync(process.execPath, [join(REPO, 'scripts/procgen/seedling-divergence-legs.mjs'),
+            '--presets=seedling_playthrough', `--out=${legs}`], { stdio: 'ignore' });
+        const leg = readFileSync(legs, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((l) => l.key === key);
+        const MAP = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-map.json'), 'utf8'));
+        const RECS = new Map(indexLevels(MAP));
+        return { leg, RECS, SRC: levelSourceFromAtlas(RECS) };
+    } finally {
+        rmSync(tmp, { recursive: true, force: true });
+    }
+}
+
+/** The leg solved as the bare pass solves it (`narrow` replaces the goal's `pitSiblings`, the source guard's field). */
+export function solveWitnessLeg({ leg, RECS, SRC }, on, narrow = null) {
+    return withPitLandingPick(on, () => {
+        resetPitLandingPickCounts();
+        let goal = bareExitGoal(leg, (p) => JSON.parse(readFileSync(legRulesPath(REPO, p), 'utf8')));
+        if (narrow) goal = { ...goal, pitSiblings: narrow };
+        const rt = createJsRuntime();
+        rt.setVanilla(RECS);
+        rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [leg.level, leg.arrive.x, leg.arrive.y] }]);
+        rt.tick();
+        const staging = withStagedFlags(rt.session.staging, leg.stagedEvents ?? []);
+        const mapped = arrivalSolverGoal(goal, { staging, levelSource: SRC, record: RECS.get(leg.level) });
+        const req = { ...arrivalSolveRequest({ staging, solverGoal: mapped.goal, levelSource: SRC, records: RECS,
+            scratchPersistence: true }), passes: ANYTIME_PASSES };
+        const res = createInPlaceProduceService().start(req).result;
+        const notes = PIT_LANDING_PICK_COUNTS.rows.map((r) => structuredClone(r));
+        if (!res.ok) return { res, notes };
+        const sol = res.plan.solution;
+        const run = createRunForStaging(staging, SRC);
+        for (const h of sol) run.advance(new Set(h));
+        return { res, notes, ticks: sol.length, level: run.level, hits: run.playerHits.map((h) => [h.t, h.level, h.id]),
+            hash: createHash('md5').update(JSON.stringify(sol)).digest('hex') };
+    });
+}

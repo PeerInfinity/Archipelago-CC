@@ -570,6 +570,27 @@ function nameModelLimit(e) {
     return nameRefusal(e, { kind: MODEL_LIMIT_KIND, limit: e.limit, level: e.level, bodies: [...e.bodies] });
 }
 
+/**
+ * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-rung`) — the error classes
+ * that make ONE sibling attempt of `execReachPitLandingPick` a failed try (`row.ok = false`) instead of the whole
+ * leg's refusal: the goal's own attempt already SOLVED, so a sibling the solver, the driver or the model cannot do is
+ * a sibling not taken. Returns the class name (`row.error`), or `null` for anything that must propagate.
+ *   - `SolverRefusal` (and its subclasses, `PendingDeclaration`): the solver's named "no path, no strategy";
+ *   - `BotDriverV2Error`: the driver's refusals (a dwell whose condition is already true, a drive that is refuted);
+ *   - `SolverBotError`: the solver's `fail()` — an invariant of THIS attempt's preview/run (or a coded budget);
+ *   - `PhysicsV2Error`, `ModelLimit`: the model's own "cannot step / cannot model this" for the sibling's route.
+ * ⛔ Everything else propagates: a programming error (`TypeError`, `ReferenceError`, `RangeError` …) is a defect,
+ * never a failed try, and a control signal (`AncestorCrossing`) belongs to the frame that threw it.
+ */
+export function pitSiblingTryFailure(e) {
+    if (e instanceof SolverRefusal) return 'SolverRefusal';
+    if (e instanceof BotDriverV2Error) return 'BotDriverV2Error';
+    if (e instanceof SolverBotError) return 'SolverBotError';
+    if (e instanceof PhysicsV2Error) return 'PhysicsV2Error';
+    if (e instanceof ModelLimit) return 'ModelLimit';
+    return null;
+}
+
 /** `run.advance(held)`, a coded throw named on its way out (the solve's own advance: `solveSegment`'s view). */
 function advanceNamingRefusals(run, held) {
     try {
@@ -38827,10 +38848,15 @@ function solveSegmentUnder({
                 const cut = records.splice(rec0);
                 const h0 = hitsNow().length;
                 const row = { tile: [s.tx, s.ty], ok: false };
+                // ⛓ PIT RUNG CATCH: the goal's own plan exemption and rides, as the rung found them, put back by `undo`
+                const planExtra0 = goalPlanExtra;
+                const rides0 = goalRides;
                 const undo = () => {
                     records.splice(rec0);
                     records.push(...cut);
                     back.undo();
+                    goalPlanExtra = planExtra0;
+                    goalRides = rides0;
                 };
                 try {
                     execReachPit(goal, { pit: { tx: s.tx, ty: s.ty, x: s.tx * TILE_SIZE, y: s.ty * TILE_SIZE } });
@@ -38854,12 +38880,17 @@ function solveSegmentUnder({
                         row.settleHits = (f.playerHits ?? []).length - fh0;
                     }
                 } catch (e) {
-                    goalPlanExtra = {};
-                    goalRides = new Set();
-                    if (!(e instanceof SolverRefusal)) {
+                    goalPlanExtra = planExtra0;
+                    goalRides = rides0;
+                    // ⛓ PIT RUNG CATCH: a solver/driver/model error is a failed try; anything else is a defect
+                    const failed = pitSiblingTryFailure(e);
+                    if (failed === null) {
                         undo();
                         throw e;
                     }
+                    // a throw after `row.ok = joined` (the look-ahead's fork) is a failed try too: never picked
+                    row.ok = false;
+                    if (failed !== 'SolverRefusal') row.error = failed;
                     row.refused = String(e.message).split('\n')[0].slice(0, 200);
                 }
                 return { row, undo };
