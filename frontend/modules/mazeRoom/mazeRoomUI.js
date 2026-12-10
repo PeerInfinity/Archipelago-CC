@@ -85,6 +85,8 @@ import {
 } from './mazeSeedlingSkin.js';
 import { createTinter } from '../seedlingDemo/seedlingSkinRenderer.js';
 import { seedlingSprites } from './mazeSeedlingSprites.js';
+import { landingPlayerDraw, offGridDoorBoxes } from './mazeOffGridDisplay.js';
+import { levelRecordFor } from '../seedlingDemo/seedlingLevelBake.js';
 import { getLastRawJsonData } from '../stateManager/index.js';
 import {
     mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload,
@@ -1901,6 +1903,12 @@ export class MazeRoomUI {
         // carrier's) — `mazeSpawn`'s second arm.
         if (spawnAt) this.state.player_pos = { ...spawnAt };
         this.arrivalSpawn = spawnAt ? { ...spawnAt } : null;
+        // ⛓ tile-offgrid-display: a landing by the game's own tile is drawn where the GAME puts the player (Seedling-art
+        //   mode only, `_withSeedlingSprites`) for as long as THIS state object stands there: the first move replaces
+        //   the state (the sprite snaps to the cell), and Reset Player makes a fresh one. Play reads `player_pos` only.
+        this._landingDraw = arrival?.by === 'arrival_tile' && spawnAt
+            ? { state: this.state, cell: { ...spawnAt } }
+            : null;
         this.message = payload.region_id
             ? `Loaded region: ${payload.region_id}`
             : 'Loaded region';
@@ -2844,6 +2852,9 @@ export class MazeRoomUI {
             const oldPos = this.state.player_pos;
             newPos = { ...vState.player_pos };
             stepHappened = !!oldPos && (oldPos.x !== newPos.x || oldPos.y !== newPos.y);
+            // ⛓ tile-offgrid-display: the visualizer moves the player IN this state object, so a step ends the landing
+            //   draw here (the sprite snaps to the cell), not by the state's identity.
+            if (stepHappened) this._landingDraw = null;
             /**
              * ⛓⛓⛓ D5 — **THE TURN IS COPIED BESIDE THE POSITION**, in the one
              * statement, because they are one fact about one tick. Before this
@@ -4362,9 +4373,14 @@ export class MazeRoomUI {
         if (!entry?.census || loaded?.status !== 'ready') return skin;
         const { rules, player } = this._loadedRules();
         const items = rules?.items?.[player] ?? null;
+        // ⛓ tile-offgrid-display: the game's spots for what sits off the grid, from the map already loaded. Display only.
+        const level = this.world?.atlas?.level;
+        if (!entry.exitBoxes) entry.exitBoxes = offGridDoorBoxes(levelRecordFor(loaded.mapDoc, level).record);
+        const { landing, drawAt: playerDrawAt } = landingPlayerDraw(this._landingDraw, this.state, loaded.mapDoc, level);
+        this._landingDraw = landing;
         const sprites = seedlingSprites(entry.census, loaded.art, {
             mazeWorld: this.world,
-            view,
+            view: playerDrawAt ? { ...view, playerDrawAt } : view,
             blocks: this.state?.blocks ?? null,
             blockKinds: this.state?.blockKinds ?? null,
             isEvent: (name) => items?.[name]?.event === true,
@@ -4374,7 +4390,7 @@ export class MazeRoomUI {
         this._seedlingLayerStats.sprites = sprites.ops.length;
         this._seedlingLayerStats.playerSprite = !!sprites.player;
         this._seedlingLayerStats.censusRefusals = entry.census.refusals.length;
-        return { ...skin, sprites: { ...sprites, paint } };
+        return { ...skin, sprites: { ...sprites, paint }, exitBoxes: entry.exitBoxes };
     }
 
     // --- Play ---

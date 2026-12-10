@@ -371,6 +371,8 @@ An undeclared kind draws the placeholder. A world with none draws nothing more (
 
 **Beside the Seedling skin.** On a Seedling-atlas world (`seedlingSkinFor` answers a level) the panel passes no tile art, with the "Seedling art" toggle on or off, and `drawWorld` ignores the field under a `seedlingSkin`.
 
+**Off the 16 px grid (display only).** 8 doors, 10 landings and 10 pickups of the committed map sit half a tile off the grid; the maze lays each on its floor cell, and play and the rules use that cell. In the Seedling-art mode `mazeOffGridDisplay.js` says where the GAME draws them, read off the map the skin already loads (no payload field): `offGridDoorBoxes(record)` (passed as `seedlingSkin.exitBoxes`; `drawWorld` marks such an exit on the door's own box), `landingPlayerDraw` (the player's sprite at the game's landing until the first move: `view.playerDrawAt`), and the census's item rows (the seed included) for the pickups. The marker mode and the Lab view are intentionally unchanged: a cell diagram whose markers point at the trigger cells. None of it is in the derivation engine's closure. Pins: `mazeOffGridDisplay.test.js` (the set recomputed from the map, the cells unchanged, the draw ops at the game's pixels, a mutant with the offsets off).
+
 **A theme that reskins the maze** carries an `art` layer whose `sprites` use these keys, and the world names the pack in its content list:
 
 ```jsonc
