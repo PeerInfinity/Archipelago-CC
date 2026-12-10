@@ -111,6 +111,14 @@
         "by": "seedling-hammer-lavachain-l72, cloud box (4 cores, idle), 2026-12-04",
         "ms": 39584
       },
+      "frontend/modules/seedlingDemo/hammerAxeHubHug.train.test.js": {
+        "by": "seedling-hammer-axe-l75, cloud box (4 cores, dev server idle), 2026-12-06",
+        "ms": 10367
+      },
+      "frontend/modules/seedlingDemo/hammerOpportunisticStrike.train.test.js": {
+        "by": "tile-k-dstar-loosen, WSL box (idle but for one CI waiter), 2026-12-08: the file alone at 52e35ad4d3",
+        "ms": 158317
+      },
       "frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js": {
         "by": "tile-arrival-fix, WSL box (under a concurrent bounded vitest + mutant run), 2026-12-09",
         "ms": 487464
@@ -158,6 +166,8 @@
     "frontend/modules/seedlingDemo/hammerL40ChestCorner.train.test.js": 431,
     "frontend/modules/seedlingDemo/hammerTentacleHitlessGrid.train.test.js": 19.7,
     "frontend/modules/seedlingDemo/hammerEntry37Wall.train.test.js": 66,
+    "frontend/modules/seedlingDemo/hammerAxeHubHug.train.test.js": 10,
+    "frontend/modules/seedlingDemo/hammerOpportunisticStrike.train.test.js": 158,
     "frontend/modules/mazeRoom/tileSpike/compactReach.train.test.js": 61,
     "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.train.test.js": 96,
     "frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js": 487

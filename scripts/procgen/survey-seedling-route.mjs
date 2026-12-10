@@ -372,6 +372,8 @@ function atlasEdges(from) {
 /** ⛓ fidelity LIGHTS D4: the switch set this process runs under, and the L69 controller's death exit. */
 const LIGHTS_FIDELITY = await import(join(MODULE, 'contactFidelity.js'));
 const LIGHTS_WORLD = await import(join(MODULE, 'lightBossWorld.js'));
+// ⛓ PIT PIN SOURCE GUARD (`SEEDLING_PIT_LANDING_PICK`, OFF): the reach-pit goal's `pitSiblings`, from the AP rules.
+const PIT_PIN = await import(join(MODULE, 'pitLandingPick.js'));
 /**
  * ⛓ fidelity L25APITEM D1 (`CONTACT_FIDELITY.apChestItem`, ON since its flip; OFF = the pre-flip bytes): the MODEL's rooms. ON, each
  * playthrough AP chest is the `apitem` the delivery writes in its place (`apChestDelivery.deliveredChestDocument`:
@@ -1144,7 +1146,10 @@ function buildSteps(visits, legs, id) {
                 //   (the solver falls through after the drop); a second
                 //   reach-pit goal would ask for the fall twice.
             } else if (edge?.kind === 'pit') {
-                goals.push({ kind: 'reach-pit', pit: { ...edge.pit }, why: `${edge.via} → L${next.level}` });
+                goals.push({ kind: 'reach-pit', pit: { ...edge.pit }, why: `${edge.via} → L${next.level}`,
+                    // ⛓ PIT PIN SOURCE GUARD (ON only; OFF the goal is byte-identical): the AP exit's same-source,
+                    //   same-target pit tiles. No AP exit (not `--through`) → no field → the rung tries no sibling.
+                    ...(v.exitOut ? PIT_PIN.pitSiblingsFromRules(apRules, v.exitOut.name) : {}) });
             } else if (edge) {
                 // ⛓ fidelity BOSSFORK D3 (ON only: OFF no edge is `tentaclebeast@`): the mouth stands only once the beast
                 //   is dead, so its crossing is the fight first, unless this visit's goals already clear its report —
@@ -1616,7 +1621,8 @@ async function solveOneStep(step) {
     // ⛓ SWIM T3 D3: a `reach-pit` goal is handed to the solver AS IS — it is
     // not a kind the solver owns, and its refusal saying so is the measurement.
     const goals = solvable.map((g) => (g.kind === 'reach-pit'
-        ? { kind: 'reach-pit', pit: { ...g.pit } }
+        // ⛓ PIT PIN SOURCE GUARD: the step's `pitSiblings` (written only ON) rides along; OFF the goal is unchanged.
+        ? { kind: 'reach-pit', pit: { ...g.pit }, ...(Array.isArray(g.pitSiblings) ? { pitSiblings: g.pitSiblings } : {}) }
         : g.kind === 'encounter'
         ? { kind: 'encounter', at: { ...g.at }, drop: { ...g.drop }, then: g.then }
         : g.kind === 'reach-exit'

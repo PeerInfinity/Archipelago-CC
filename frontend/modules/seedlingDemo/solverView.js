@@ -46,8 +46,8 @@ export {
 // arrowTrap.js — dangerMap, solverBot · seedling 6
 export { ARROW, arrowLaneForPlacement, arrowLaneRect, arrowRect, arrowTrapFires, stepArrow } from './arrowTrap.js';
 // bobBossFight.js — solverBot, pressKillGuards · seedling 2 (hammer-phase B2: the fight forbids a shield bump; SPIN: the
-// escape's shield envelope)
-export { bobBossRockArms, playerShieldRect, shieldBumpTouches } from './bobBossFight.js';
+// escape's shield envelope; BULB KNOCKBACK REACH: bulbPlacement steps the shield's shove)
+export { bobBossRockArms, enemyKnockbackV, playerShieldRect, SHIELD_FORCE, shieldBumpTouches } from './bobBossFight.js';
 // breakableRocks.js — botDriverV2, solverBot · seedling 3
 export { assertWaitCovers, rockBreaksUnder, WAIT_AFTER_PRESS_TICKS } from './breakableRocks.js';
 // bridges.js — botDriverV2 · seedling 1
@@ -224,6 +224,9 @@ export { SHIELD_BOSS, shieldBossBandRect, shieldBossBodyRect, shieldBossDeathSch
 // shot's step (the preview) and the MagicalLock's open offset.
 export { WAND_VERB, WAND_WINDOW, wandShotSpawn, wandShotVelocity, withWandVerb } from './wandVerb.js';
 export { createWandShot, stepWandShot, wandShotRect } from './wandShot.js';
+// ⛓ hammer-phase WAND-CHASER (`wandChaserWindow.js`): the shot's four facings, its box and its reach — the rung's candidates.
+export { WAND_DIRECTIONS } from './wandVerb.js';
+export { WAND_SHOT, wandShotLifeMax } from './wandShot.js';
 export { MAGICAL_LOCK_OPEN_TICK_OFFSET } from './magicalLock.js';
 // ⛓ seedling-fidelity-bosskills D3: the tentacle's body and its swipe, for `tentacleBeastPolicy`.
 export { tentacleRect, tentacleSwipeRect } from './tentacleBeast.js';

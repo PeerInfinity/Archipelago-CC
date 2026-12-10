@@ -492,6 +492,46 @@ export function withFewerHitsRank(enabled, fn) {
 }
 
 /**
+ * ⛓⛓ SEEDLING HAMMER-PHASE STEP152 — **THE HIT-AVOID PASS ASKS THE SEARCH THE HIT PLAN CAME FROM**
+ * (`HIT_AVOID_PLAN_PASS`, OFF; `SEEDLING_HIT_AVOID_PLAN_PASS=1`, `withHitAvoidPlanPass`). ⚖ The user, 2026-12-07:
+ * *"Step 152 hitless (Recommended)"* (`CC/docs/cloud-reports/seedling-hammer-step152.md`).
+ *
+ * MEASURED (survey step 152, L40 "Totem Part 64,144", `SEEDLING_WALK_BLADE_ARM=1`): the ladder ships the FULL pass's
+ * 2043-tick plan with one bomb hit; the hit-avoid pass then re-asks `passes[0]` — the DASHLESS search — and that
+ * search refuses from every start 1 … `HIT_AVOID_MAX_DELAY` (16 tries, none hitless). The full pass's own search from
+ * a later start inside the same 16 ticks plays hitless (2041 ticks counted from the original start). The pass the
+ * hit-avoid asked was the wrong one, not the delays too few.
+ *
+ * ON: when the plan in hand takes a model hit and came from a pass other than `passes[0]`, the hit-avoid pass asks
+ * THAT pass's search first (the search known to solve from this start), and `passes[0]`'s only if that found nothing
+ * hitless — the same delays, the same work clock and window per try-set, the same `betterAnswer` rule (a hitless plan
+ * only ever replaces a hit one). Its row and plan carry `of` (the pass asked). A plan whose pass is `passes[0]`, or a
+ * hitless plan: nothing changes. OFF: never read — byte-identical. ⚖ No-hit logic: it only ever ADDS a hitless
+ * candidate. ⛓ THE THREAD: inside `solveAnytime`, i.e. the page's SOLVE WORKER (and node); no main-thread mapper reads
+ * it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_HIT_AVOID_PLAN_PASS=1`) is the whole page wiring.
+ */
+export const HIT_AVOID_PLAN_PASS = { enabled: globalThis.process?.env?.SEEDLING_HIT_AVOID_PLAN_PASS === '1' };
+export const HIT_AVOID_PLAN_PASS_DEFAULT = false;
+
+/** Run `fn` with `HIT_AVOID_PLAN_PASS` set to `enabled`, restoring the previous value. */
+export function withHitAvoidPlanPass(enabled, fn) {
+    const was = HIT_AVOID_PLAN_PASS.enabled;
+    HIT_AVOID_PLAN_PASS.enabled = enabled === true;
+    try { return fn(); } finally { HIT_AVOID_PLAN_PASS.enabled = was; }
+}
+
+/**
+ * ⛓ STEP152 — the passes the hit-avoid pass asks, in order (pure): `[passes[0]]` OFF, or when the plan in hand came
+ * from `passes[0]` (or names no pass of the list); ON otherwise `[the plan's pass, passes[0]]`.
+ */
+export function hitAvoidPassesFor(passes, plan, enabled = HIT_AVOID_PLAN_PASS.enabled) {
+    const first = passes[0];
+    if (!enabled) return [first];
+    const own = passes.find((p) => p.pass === plan?.pass) ?? null;
+    return own === null || own === first ? [first] : [own, first];
+}
+
+/**
  * ⛓ FEWER-HITS RANK — the order of two plans that BOTH take a model hit: true = `next` wins, false = `best` wins,
  * null = not both hit, either unstamped, or equal hits and deaths (the length rule decides).
  */
@@ -848,9 +888,21 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     }
     // ⛓ HIT-AVOID PASS (OFF) — every pass's plan takes a hit: try the first pass's search from a later start.
     if (HIT_AVOID_PASS.enabled && best?.ok === true && best.kind !== 'divergence' && planTakesHit(best.plan) === true) {
-        const avoid = hitAvoidPass({ tape, pass: passes[0], budgetWork, windowWork, work, clock });
-        rows.push(avoid.row);
-        if (avoid.answer && betterAnswer(best, avoid.answer)) best = avoid.answer;
+        if (HIT_AVOID_PLAN_PASS.enabled) {
+            // ⛓ STEP152 (`HIT_AVOID_PLAN_PASS`, OFF): the hit plan's own pass first, then `passes[0]`
+            for (const p of hitAvoidPassesFor(passes, best.plan, true)) {
+                if (planTakesHit(best.plan) !== true) break;
+                const avoid = hitAvoidPass({ tape, pass: p, budgetWork, windowWork, work, clock });
+                rows.push({ ...avoid.row, of: p.pass });
+                if (avoid.answer && betterAnswer(best, avoid.answer)) {
+                    best = { ...avoid.answer, plan: { ...avoid.answer.plan, hitAvoidOf: p.pass } };
+                }
+            }
+        } else {
+            const avoid = hitAvoidPass({ tape, pass: passes[0], budgetWork, windowWork, work, clock });
+            rows.push(avoid.row);
+            if (avoid.answer && betterAnswer(best, avoid.answer)) best = avoid.answer;
+        }
     }
     // ⛓ hammer-phase CHASER-STAND (`HIT_AVOID_STAND_BOMBS`, OFF): the plan still bills a hit — the first pass again,
     // the strike's stand asking the lobber.
@@ -934,7 +986,9 @@ export function solverGoalFor(goal, { run, resolved, placement = null, levelSour
     if (goal?.kind === 'exit' && resolved?.pit) {
         // ⛓ S4 — a pit exit → `reach-pit` at the pit TILE the walker resolved (its rect origin = tile·16).
         const { tx, ty } = resolved.pit;
-        return { goal: { kind: 'reach-pit', pit: { tx, ty, x: tx * TILE_SIZE, y: ty * TILE_SIZE } } };
+        // ⛓ PIT PIN SOURCE GUARD (`PIT_LANDING_PICK` ON only): the mapper's `pitSiblings` rides along; OFF it is absent.
+        return { goal: { kind: 'reach-pit', pit: { tx, ty, x: tx * TILE_SIZE, y: ty * TILE_SIZE },
+            ...(Array.isArray(goal.pitSiblings) ? { pitSiblings: goal.pitSiblings } : {}) } };
     }
     if (goal?.kind === 'exit') {
         // ⛓ S5 → STEP-OFF RETIRE — latched ON the goal's teleporter (an arrival on the door) is the
