@@ -7,8 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import {
     CHECKPOINTS_DEFAULT, CHECKPOINTS_LEGACY_PREFIX, CHECKPOINTS_SETTING_KEY, CHECKPOINT_RUN_POLICY, CHECKPOINT_SET_KIND,
-    CHECKPOINT_SET_VERSION, checkpointsSchemaProps, createCheckpointStore, newRunId, packCheckpointSet,
-    purgeLegacyCheckpointKeys, replaceFrom, unpackCheckpointSet,
+    CHECKPOINT_SET_VERSION, CHECKPOINTS_LIMIT_DEFAULT, CHECKPOINTS_ROOMS_KEPT_KEY, CHECKPOINTS_RUNS_KEPT_KEY,
+    checkpointsSchemaProps, createCheckpointStore, newRunId, packCheckpointSet, purgeLegacyCheckpointKeys, readLimit,
+    replaceFrom, roomsToDrop, runsToDrop, trimNoteText, unpackCheckpointSet,
 } from './seedlingCheckpointStore.js';
 import { createCheckpointRecorder, matchVerdict } from './seedlingCheckpointRecorder.js';
 import { CHECKPOINT_RECORD_VERSION, makeCheckpointRecord } from './seedlingCheckpointResume.js';
@@ -61,6 +62,15 @@ function memoryBackend() {
             for (const k of [...m.keys()]) if (JSON.parse(k)[0] === hash) { m.delete(k); n += 1; }
             return n;
         },
+        async deleteRun(hash, runId) { m.delete(JSON.stringify([hash, runId])); },
+        async roomsNewest() {
+            const newest = new Map();
+            for (const k of m.keys()) {
+                const [h, id] = JSON.parse(k);
+                if (!newest.has(h) || id > newest.get(h)) newest.set(h, id);
+            }
+            return [...newest].map(([mount, newestRunId]) => ({ mount, newestRunId }));
+        },
     };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -86,7 +96,9 @@ describe('the legacy localStorage sets: deleted, not migrated', () => {
 });
 
 describe('the runs: one policy, ids', () => {
-    it('the one policy is keep (⚖ Q1 "Keep both")', () => { expect(CHECKPOINT_RUN_POLICY).toBe('keep'); });
+    it('the one policy is keep-newest (⚖ Robert 2026-12-10: the limits replace "nothing is erased until Clear")', () => {
+        expect(CHECKPOINT_RUN_POLICY).toBe('keep-newest');
+    });
     it('a new run id is the time, bumped past a run already holding it', () => {
         expect(newRunId([], 1000)).toBe(1000);
         expect(newRunId([{ id: 1000 }, { id: 1001 }], 1000)).toBe(1002);
@@ -470,5 +482,217 @@ describe('the recorder', () => {
         expect(matchVerdict(null, 'a')).toBe(null);
         expect(matchVerdict({ a: 1 }, { a: 1 })).toBe(true);
         expect(matchVerdict('a', 'b')).toBe(false);
+    });
+});
+
+// ── ⛓⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10): the newest N runs per room, the newest M rooms ─────────────
+describe('the limits: settings and the pure rules', () => {
+    it('two integer settings ≥ 0, default 3 (the schema is the default\'s one source); Record no longer says "nothing is erased"', () => {
+        expect(CHECKPOINTS_RUNS_KEPT_KEY).toBe('moduleSettings.flashPanel.seedlingCheckpointsRunsKept');
+        expect(CHECKPOINTS_ROOMS_KEPT_KEY).toBe('moduleSettings.flashPanel.seedlingCheckpointsRoomsKept');
+        const p = checkpointsSchemaProps();
+        for (const k of ['seedlingCheckpointsRunsKept', 'seedlingCheckpointsRoomsKept']) {
+            expect(p[k]).toMatchObject({ type: 'integer', default: 3, minimum: 0 });
+            expect(p[k].label).toMatch(/\(0 = no limit\)$/);
+        }
+        expect(CHECKPOINTS_LIMIT_DEFAULT).toBe(3);
+        expect(p.seedlingCheckpointsRecord.description).not.toMatch(/Nothing is erased/);
+        expect(p.seedlingCheckpointsRecord.description).toMatch(/Older runs and rooms are deleted beyond the two limits/);
+    });
+    it('readLimit: an integer ≥ 0 as it is (0 = no limit); negative, fractional, text or absent → the DEFAULT, never 0', () => {
+        expect([3, 0, 7].map((v) => readLimit(v))).toEqual([3, 0, 7]);
+        expect([-1, 2.5, '2', null, undefined, NaN, Infinity].map((v) => readLimit(v))).toEqual([3, 3, 3, 3, 3, 3, 3]);
+    });
+    it('runsToDrop: the oldest beyond N; the live run stays and counts as one of the N, even when it is the oldest; 0 = no limit', () => {
+        const runs = [4, 2, 3, 1].map((id) => ({ id }));
+        expect(runsToDrop(runs, 3)).toEqual([1]);
+        expect(runsToDrop(runs, 2)).toEqual([1, 2]);
+        expect(runsToDrop(runs, 3, 1)).toEqual([2]); // the live run (oldest by id) is kept: 4, 3 and it
+        expect(runsToDrop(runs, 1, 2)).toEqual([1, 3, 4]);
+        expect(runsToDrop(runs, 0)).toEqual([]);
+        expect(runsToDrop(runs, 5)).toEqual([]);
+    });
+    it('roomsToDrop: by NEWEST run, longest-ago first; the loaded room stays and counts as one of the M; 0 = no limit', () => {
+        const rooms = [{ mount: 'a', newestRunId: 10 }, { mount: 'b', newestRunId: 50 }, { mount: 'c', newestRunId: 30 }, { mount: 'd', newestRunId: 20 }];
+        expect(roomsToDrop(rooms, 3)).toEqual(['a']);
+        expect(roomsToDrop(rooms, 2)).toEqual(['a', 'd']);
+        expect(roomsToDrop(rooms, 3, 'a')).toEqual(['d']);
+        expect(roomsToDrop(rooms, 1, 'a')).toEqual(['d', 'c', 'b']);
+        expect(roomsToDrop(rooms, 0)).toEqual([]);
+    });
+    it('the note: counts and the limit, never ids (⚖ "Same note style")', () => {
+        expect(trimNoteText({ runs: 2, runsLimit: 3 })).toBe('2 older runs deleted (limit 3)');
+        expect(trimNoteText({ runs: 1, runsLimit: 3 })).toBe('1 older run deleted (limit 3)');
+        expect(trimNoteText({ rooms: 1, roomsLimit: 3 })).toBe('Checkpoints of 1 older room deleted (limit 3 rooms)');
+        expect(trimNoteText({ rooms: 2, roomsLimit: 1 })).toBe('Checkpoints of 2 older rooms deleted (limit 1 rooms)');
+        expect(trimNoteText({ runs: 1, runsLimit: 3, rooms: 1, roomsLimit: 3 }))
+            .toBe('1 older run deleted (limit 3); Checkpoints of 1 older room deleted (limit 3 rooms)');
+        expect(trimNoteText({})).toBe('');
+    });
+});
+
+describe('the limits: the recorder trims', () => {
+    const O2 = JSON.stringify({ player: '3' });
+    const O3 = JSON.stringify({ player: '4' });
+    const idsOf = (backend, mountKey) => [...backend.m.keys()].map((k) => JSON.parse(k))
+        .filter(([h]) => h === roomKeyHash(mountKey)).map(([, id]) => id).sort((a, b) => a - b);
+    const seed = async (backend, mountKey, ids) => {
+        const st = createCheckpointStore({ mountKey, backend });
+        for (const id of ids) await st.saveRun({ id, entries: [entryAt(1)] }); // eslint-disable-line no-await-in-loop
+    };
+    const limited = (w, backend, lim, extra = {}) => {
+        const notes = [];
+        const r = recorderOn(w, { limits: () => lim, onNote: (n) => notes.push(n), ...extra }, backend);
+        return { ...r, notes };
+    };
+    /** The id the recorder gave its live run (the fake clock's). */
+    const LIVE = (rec) => rec.state().current;
+    const done = async (rec) => { await rec.trimmed; await settle(); };
+
+    it('runs limit: N+1 runs → the oldest goes (memory and IndexedDB), the note names the count and the limit', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, MOUNT, [100, 200, 300]);
+        const { rec, notes } = limited(w, backend, { runs: 3, rooms: 0 });
+        await rec.whenLoaded;
+        await walk(w, [['house', 86]]);
+        await done(rec);
+        expect(rec.runs.map((r) => r.id)).toEqual([LIVE(rec), 300, 200]);
+        expect(idsOf(backend, MOUNT)).toEqual([200, 300, LIVE(rec)]);
+        expect(notes).toEqual(['1 older run deleted (limit 3)']);
+        expect(rec.state().lastNote).toBe('1 older run deleted (limit 3)');
+        // a 2nd arrival of the same run opens nothing: no trim, no note
+        await walk(w, [['owls', 2]]);
+        await done(rec);
+        expect(notes.length).toBe(1);
+    });
+    it('the live run is never deleted, even when it is not the newest by id', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, MOUNT, [5e9, 6e9, 7e9]); // stored runs "from the future": the live run is the oldest id
+        const { rec } = limited(w, backend, { runs: 2, rooms: 0 });
+        await rec.whenLoaded;
+        await walk(w, [['house', 86]]);
+        await done(rec);
+        const live = rec.state().current;
+        expect(live).toBeGreaterThan(1_000_000);
+        expect(rec.runs.map((r) => r.id).sort((a, b) => a - b)).toEqual([LIVE(rec), 7e9]);
+        expect(idsOf(backend, MOUNT)).toEqual([LIVE(rec), 7e9]);
+        // and it keeps recording into the run that stayed
+        await walk(w, [['owls', 2]]);
+        await settle();
+        expect(rec.runs.find((r) => r.id === LIVE(rec)).entries.length).toBe(2);
+    });
+    it('0 = no limit, for both: nothing is deleted, no note', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, MOUNT, [1, 2, 3, 4]);
+        await seed(backend, OTHER, [5]);
+        await seed(backend, O2, [6]);
+        await seed(backend, O3, [7]);
+        const { rec, notes } = limited(w, backend, { runs: 0, rooms: 0 });
+        await rec.whenLoaded;
+        await walk(w, [['house', 86]]);
+        await done(rec);
+        expect(rec.runs.length).toBe(5);
+        expect(backend.m.size).toBe(8);
+        expect(notes).toEqual([]);
+    });
+    it('lowering the runs limit trims the open room at once; raising it deletes nothing', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, MOUNT, [1, 2, 3]);
+        const lim = { runs: 0, rooms: 0 };
+        const { rec, notes } = limited(w, backend, lim);
+        await rec.whenLoaded;
+        await walk(w, [['house', 86]]);
+        await done(rec);
+        expect(rec.runs.length).toBe(4);
+        lim.runs = 2;
+        const r = await rec.applyLimits();
+        await settle();
+        expect(r).toMatchObject({ runs: 2, rooms: 0 });
+        expect(rec.runs.map((x) => x.id)).toEqual([LIVE(rec), 3]);
+        expect(idsOf(backend, MOUNT)).toEqual([3, LIVE(rec)]);
+        expect(notes).toEqual(['2 older runs deleted (limit 2)']);
+        lim.runs = 5;
+        const r2 = await rec.applyLimits();
+        expect(r2).toMatchObject({ runs: 0, rooms: 0, note: '' });
+        expect(idsOf(backend, MOUNT)).toEqual([3, LIVE(rec)]);
+        expect(notes.length).toBe(1);
+    });
+    it('an import is a run like any other: it counts and triggers the trim', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, MOUNT, [10, 20, 30]);
+        const { rec, notes } = limited(w, backend, { runs: 3, rooms: 0 });
+        await rec.whenLoaded;
+        const run = rec.addRun([entryAt(4)]);
+        await done(rec);
+        expect(rec.runs.map((r) => r.id)).toEqual([run.id, 30, 20]);
+        expect(idsOf(backend, MOUNT)).toEqual([20, 30, run.id]);
+        expect(notes).toEqual(['1 older run deleted (limit 3)']);
+    });
+    it('a runs trim never touches another room\'s runs', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, MOUNT, [1, 2, 3]);
+        await seed(backend, OTHER, [1, 2, 3, 4, 5]);
+        const { rec } = limited(w, backend, { runs: 2, rooms: 0 });
+        await rec.whenLoaded;
+        await walk(w, [['house', 86]]);
+        await done(rec);
+        expect(idsOf(backend, MOUNT)).toEqual([3, LIVE(rec)]);
+        expect(idsOf(backend, OTHER)).toEqual([1, 2, 3, 4, 5]);
+    });
+    it('rooms limit: M+1 rooms → the room whose NEWEST run is oldest goes, all its runs (not the room whose first run is oldest)', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, OTHER, [50]); // newest 50: the one to go
+        await seed(backend, O2, [10, 500]); // first run 10 (oldest of all), newest 500: stays
+        await seed(backend, O3, [300]);
+        const { rec, notes } = limited(w, backend, { runs: 0, rooms: 3 });
+        await rec.whenLoaded;
+        await walk(w, [['house', 86]]);
+        await done(rec);
+        expect(idsOf(backend, OTHER)).toEqual([]);
+        expect(idsOf(backend, O2)).toEqual([10, 500]);
+        expect(idsOf(backend, O3)).toEqual([300]);
+        expect(idsOf(backend, MOUNT)).toEqual([LIVE(rec)]);
+        expect(notes).toEqual(['Checkpoints of 1 older room deleted (limit 3 rooms)']);
+    });
+    it('the loaded room is never deleted, even when its newest run is the oldest of all (a lowered rooms limit, at once)', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, MOUNT, [1]);
+        await seed(backend, OTHER, [50]);
+        await seed(backend, O2, [60]);
+        const lim = { runs: 0, rooms: 0 };
+        const { rec, notes } = limited(w, backend, lim);
+        await rec.whenLoaded;
+        lim.rooms = 2;
+        await rec.applyLimits();
+        await settle();
+        expect(idsOf(backend, MOUNT)).toEqual([1]);
+        expect(idsOf(backend, OTHER)).toEqual([]);
+        expect(idsOf(backend, O2)).toEqual([60]);
+        expect(rec.runs.map((r) => r.id)).toEqual([1]);
+        expect(notes).toEqual(['Checkpoints of 1 older room deleted (limit 2 rooms)']);
+    });
+    it('a run opened before the load gate opened is trimmed once the stored runs are read', async () => {
+        const w = fakeWorld();
+        const backend = memoryBackend();
+        await seed(backend, MOUNT, [100, 200, 300]);
+        let release;
+        backend.gate.hold = new Promise((r) => { release = r; });
+        const { rec, notes } = limited(w, backend, { runs: 3, rooms: 0 });
+        await walk(w, [['house', 86]]);
+        expect(rec.loaded).toBe(false);
+        release();
+        await rec.whenLoaded;
+        await done(rec);
+        expect(rec.runs.map((r) => r.id)).toEqual([LIVE(rec), 300, 200]);
+        expect(idsOf(backend, MOUNT)).toEqual([200, 300, LIVE(rec)]);
+        expect(notes).toEqual(['1 older run deleted (limit 3)']);
     });
 });

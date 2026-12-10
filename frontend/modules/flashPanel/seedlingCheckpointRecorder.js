@@ -32,13 +32,19 @@
  *   · a walk resumed from run R's #k is a NEW run whose first entries are R's #1…#k (copies), then its own arrivals;
  *     R is not touched.
  *   · an import is a new run; Clear removes every run of the room.
+ * ⛓⛓ THE LIMITS (seedling-checkpoints-limits; ⚖ Robert 2026-12-10, replacing "nothing is erased until Clear"): when a
+ *   NEW run opens (its first arrival, or an import) the room's runs past the runs limit are deleted, then the rooms past
+ *   the rooms limit (`limits()` → `{runs, rooms}`, 0 = no limit; `runsToDrop` / `roomsToDrop` in the store). The live run
+ *   (`current`) and the loaded room are never deleted. `applyLimits()` does the same at once (a lowered limit). The
+ *   in-memory runs are cut first, so a late fill of a deleted run writes nothing (`fill` checks `runs.includes`); the
+ *   deletes queue behind the writes. A trim that deleted something leaves ONE note (`onNote`, and the log).
  * ⛓ THE LOAD GATE: the stored runs are read asynchronously (`store.load()`, started at create). Until that read
  * resolves NOTHING is written — an arrival meanwhile is recorded in memory, and when the read lands the stored runs are
  * put BELOW the runs this recorder opened, and those are written then. An arrival can never overwrite or hide a stored
  * run.
  */
 import { apStateAtArrival, checkedOf, makeCheckpointRecord, solveRequestIdentity } from './seedlingCheckpointResume.js';
-import { newRunId, replaceFrom } from './seedlingCheckpointStore.js';
+import { newRunId, replaceFrom, runsToDrop, trimNoteText } from './seedlingCheckpointStore.js';
 
 /** How long an arrival boot may take to settle (the binding's arrival landing) before it is given up, named. */
 export const RECORDER_SETTLE_MS = 10000;
@@ -66,9 +72,12 @@ export function matchVerdict(recorded, seen) {
  * @param {() => boolean} [o.enabled]         the Record setting
  * @param {{sphere?: Function, totalChecks?: Function, build?: Function}} [o.facts]  display facts at an arrival
  * @param {(state: object) => void} [o.onChange]
+ * @param {() => {runs?: number, rooms?: number}} [o.limits]  the runs / rooms limits (0 or absent = no limit)
+ * @param {(note: string) => void} [o.onNote]  a trim that deleted something: its one note
  */
 export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSnapshot, readRegion, getBot = () => null,
     digestOf, enabled = () => true, facts = {}, onChange = () => {}, log = () => {}, now = () => Date.now(),
+    limits = () => ({}), onNote = () => {},
     timers = globalThis, settleMs = RECORDER_SETTLE_MS, pollMs = RECORDER_POLL_MS } = {}) {
     /** The room's runs, newest first: `[{id, startedAt, entries}]`. */
     let runs = [];
@@ -79,6 +88,10 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
     /** ⛓ THE LOAD GATE: false until the stored runs were read; the runs written meanwhile wait in `dirty`. */
     let loaded = false;
     const dirty = new Set();
+    /** ⛓ THE LIMITS: a run opened before the load gate opened — the trim waits for the read. */
+    let pendingTrim = false;
+    let trimmed = Promise.resolve(null);
+    let lastNote = '';
     let lastError = null;
     let lastArrivedFrom;
     let bootSeq = 0;
@@ -95,7 +108,7 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
     const stats = { boots: 0, recorded: 0, skipped: 0, requests: 0, targets: 0 };
 
     const newest = () => runs[0]?.entries ?? [];
-    const state = () => ({ runs, entries: newest(), current: current?.id ?? null, loaded, lastError, readout,
+    const state = () => ({ runs, entries: newest(), current: current?.id ?? null, loaded, lastError, readout, lastNote,
         skips: skips.slice(-8), stats: { ...stats }, recording: enabled() });
     const save = (run) => {
         if (!run) return;
@@ -103,6 +116,35 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
         void store.saveRun(run);
     };
     const runById = (id) => runs.find((r) => r.id === id) ?? null;
+
+    const limitOf = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+    /**
+     * ⛓ THE LIMITS — delete the runs of this room past the runs limit (never `current`), then (`rooms`) the rooms past
+     * the rooms limit (never this one). Answers `{runs, rooms, note}` (deleted counts), or null before the load gate.
+     */
+    async function trimNow({ rooms = true } = {}) {
+        if (disposed) return null;
+        if (!loaded) { pendingTrim = true; return null; }
+        const lim = limits() ?? {};
+        const keepRuns = limitOf(lim.runs);
+        const keepRooms = limitOf(lim.rooms);
+        const drop = runsToDrop(runs, keepRuns, current?.id ?? null);
+        if (drop.length) {
+            runs = runs.filter((r) => !drop.includes(r.id));
+            for (const r of [...dirty]) if (drop.includes(r.id)) dirty.delete(r);
+            changed();
+        }
+        const [, nRooms] = await Promise.all([store.deleteRuns(drop), rooms ? store.trimRooms(keepRooms) : 0]);
+        const note = trimNoteText({ runs: drop.length, runsLimit: keepRuns, rooms: nRooms, roomsLimit: keepRooms });
+        if (note) {
+            lastNote = note;
+            log(`[checkpoints] ${note}`);
+            try { onNote(note); } catch (err) { log(`[checkpoints] a note listener threw: ${err.message}`, 'error'); }
+            changed();
+        }
+        return { runs: drop.length, rooms: nRooms, note };
+    }
+    const trim = (o) => { trimmed = trimNow(o); return trimmed; };
 
     const changed = () => { try { onChange(state()); } catch (err) { log(`[checkpoints] a listener threw: ${err.message}`, 'error'); } };
     const skip = (why) => {
@@ -200,10 +242,12 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
         const snapshot = getSnapshot?.() ?? null;
         const ap = apStateAtArrival({ snapshot, glue });
         const record = makeCheckpointRecord({ ap, cp, mountKey, stagingDigest: runtime.arrivalStagingDigest?.() ?? cp.digest ?? null });
+        let opened = false;
         if (!current) {
             current = { id: newRunId(runs, now()), startedAt: new Date(now()).toISOString(), entries: prefix.slice() };
             prefix = [];
             runs = [current, ...runs];
+            opened = true;
         }
         const run = current;
         const index = run.entries.length;
@@ -227,6 +271,7 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
         save(run);
         log(`[checkpoints] #${index + 1} recorded (run ${run.id}): level ${cp.ctor.level} (${ap.regionId}), ${info.checks} check(s)`);
         changed();
+        if (opened) void trim();
         void fill();
     }
 
@@ -305,6 +350,7 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
         for (const r of dirty) if (runs.includes(r)) void store.saveRun(r);
         dirty.clear();
         changed();
+        if (pendingTrim) { pendingTrim = false; void trim(); }
     });
 
     return {
@@ -314,6 +360,11 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
         get loaded() { return loaded; },
         whenLoaded,
         get readout() { return readout; },
+        /** The last trim's promise (`{runs, rooms, note}` or null) — what a test awaits after a new run. */
+        get trimmed() { return trimmed; },
+        get lastNote() { return lastNote; },
+        /** ⛓ THE LIMITS — a limit changed (lowered): trim this room's runs and the rooms across the database at once. */
+        applyLimits() { return trim(); },
         get stats() { return { ...stats }; },
         get skips() { return skips.slice(); },
         state,
@@ -359,6 +410,7 @@ export function createCheckpointRecorder({ runtime, glue, mountKey, store, getSn
             runs = [run, ...runs];
             save(run);
             changed();
+            void trim();
             return run;
         },
         /** Clear checkpoints: every run of the room is deleted; the next arrival opens run #1 of an empty room. */

@@ -3108,6 +3108,12 @@
             "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear (every run, IndexedDB empty) -> Import (a new run) is deep-equal and stored as it was; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoints-limits",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-limits (Robert 2026-12-10: runs kept per room and rooms kept, default 3, 0 = no limit; each run collapsible, collapsed by default). seedling_atlas on js, runs kept 3 / rooms kept 3 (restored after): one recorded arrival is the live run, three imports of its export make 4 runs; the oldest import is deleted in memory and IndexedDB, the live run stays though its id is the oldest, the message line reads '1 older run deleted (limit 3)'; every run header is collapsed, a click shows its row and Resume. Batch seedling-js."
+        },
+        {
             "id": "seedling-js-runtime-checkpoints-storage-panel-clear",
             "enabled": true,
             "category": "Seedling JS runtime",
