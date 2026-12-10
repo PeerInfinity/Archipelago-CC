@@ -35,7 +35,10 @@ describe('the playthrough reads the PATCHED set, the starter atlas reads VANILLA
         };
         const playthrough = entryOf('seedling-playthrough.json', 'level_0');
         const starter = entryOf('seedling.json', 'overworld_start');
-        expect(ROCK_TILES.map((t) => subAt(playthrough, t))).toEqual(ROCK_TILES.map(() => 'r7c6')); // r8c0 until tile-primitives-pixelmask-l86 renamed the hub
+        // ⛓ tile-door-sink: the stairs tile (16,17) under the rock is `out_stairsdown_256_272`'s door tile, a door SINK
+        // (no sub-region; the door stays bound to r7c6), so the footprint is the hub but for its own door.
+        const STAIRS = '16,17';
+        expect(ROCK_TILES.map((t) => subAt(playthrough, t))).toEqual(ROCK_TILES.map((t) => (t.join(',') === STAIRS ? null : 'r7c6'))); // r8c0 until tile-primitives-pixelmask-l86 renamed the hub
         expect(ROCK_TILES.map((t) => subAt(starter, t))).toEqual(ROCK_TILES.map(() => null));
     }, 120_000);
 });
