@@ -52,6 +52,7 @@ import {
     createJsWalker, INPUT_NAMES, jsArrive, jsGrant, jsHeld, jsInput, jsStay,
 } from './jsReference.mjs';
 import { planLeg, sphereOrder } from './sphereWalk.mjs';
+import { nesArtSourcesSync } from './nesArt.mjs';
 
 export const TAPE_GAME = 'apnes-maze';
 export const TAPE_VERSION = 1;
@@ -133,9 +134,10 @@ export function mulberry32(seed) {
     };
 }
 
-/** Build the ROM once per world (and mutant); rigs share it. */
-export function buildWorld({ engine, layout, rules, mutant = null }) {
-    const built = buildRomImage({ engine, layout, rules });
+/** Build the ROM once per world (and mutant); rigs share it. `art` defaults to the world's own
+ *  (nesArtSourcesSync: refuses a world whose content stack has art; pass `art` for one). */
+export function buildWorld({ engine, layout, rules, mutant = null, art = null }) {
+    const built = buildRomImage({ engine, layout, rules, art: art ?? nesArtSourcesSync(rules) });
     let rom = built.bytes;
     let mutation = null;
     if (mutant) {

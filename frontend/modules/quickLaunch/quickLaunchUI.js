@@ -71,6 +71,16 @@ export const FOLD_TITLE = Object.freeze({
  */
 export const FOLD_DISABLED_TITLE = 'Clear the filter to fold';
 export const MODULES_TEXT = 'Modules ⇄';
+/** The button that shows the welcome card again (S3: the welcome module's public `show`). */
+export const WELCOME_TEXT = 'Welcome';
+export const WELCOME_BUTTON_CLASS = 'ql-welcome';
+
+/** Show the welcome card through the welcome module's public `show` (false when it is not loaded). */
+export function showWelcome(registry = centralRegistry) {
+    let show = null;
+    try { show = registry.getPublicFunction('welcome', 'show'); } catch { show = null; }
+    return typeof show === 'function' ? show() === true : false;
+}
 export const EDIT_TEXT = 'Edit';
 export const CARDS_TEXT = 'Cards';
 export const NO_MATCH_TEXT = 'Nothing matches the filter.';
@@ -261,6 +271,12 @@ export class QuickLaunchUI {
         modulesButton.textContent = MODULES_TEXT;
         modulesButton.title = 'Open the Modules panel';
         modulesButton.addEventListener('click', () => activate(MODULES_TARGET.moduleId, MODULES_TARGET.componentType));
+        const welcomeButton = document.createElement('button');
+        welcomeButton.type = 'button';
+        welcomeButton.className = WELCOME_BUTTON_CLASS;
+        welcomeButton.textContent = WELCOME_TEXT;
+        welcomeButton.title = 'Show the welcome card (six ways to start)';
+        welcomeButton.addEventListener('click', () => showWelcome());
         this.editButton = document.createElement('button');
         this.editButton.type = 'button';
         this.editButton.className = CONTROLS.edit;
@@ -308,7 +324,7 @@ export class QuickLaunchUI {
         top.append(this.headerEl, this.filterInput, this.countEl);
         const buttons = document.createElement('div');
         buttons.className = 'ql-bar-row ql-bar-buttons';
-        buttons.append(this.viewButton, this.foldButton, this.editButton, modulesButton);
+        buttons.append(this.viewButton, this.foldButton, this.editButton, modulesButton, welcomeButton);
         bar.append(top, buttons);
         this.groupsEl = document.createElement('div');
         this.groupsEl.className = 'ql-groups';

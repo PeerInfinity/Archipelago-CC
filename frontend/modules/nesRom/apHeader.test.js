@@ -7,10 +7,14 @@ import {
 } from './apHeader.js';
 import { crc16CcittFalse } from './hash.js';
 import { packWorld } from './packWorld.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+/** packWorld with the world's own art sources (S3c: format 2 carries the art). */
+const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
-const { manifest } = packWorld(load('procgen_maze/AP_3'));
+const { manifest } = packArt(load('procgen_maze/AP_3'));
 
 /** A 32 KB PRG image of filler with the header at `at` (MMC3's fixed bank sits at the end). */
 function prgWith(header, ...ats) {

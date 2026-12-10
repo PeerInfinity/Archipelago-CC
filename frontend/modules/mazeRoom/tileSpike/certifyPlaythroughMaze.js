@@ -199,11 +199,16 @@ export function atlasLandings(atlas, rules) {
  *   the rules producer's OWN list of locations it leaves uncharged (`"<atlas region>/<location>"`, its
  *   `permissiveBindings`; pass it from the producer, never a copy): a row on one of those where the maze world is
  *   STRICTER is accepted by that name (⚖ 2026-10-26, session tile-primitives-sphere-order-2 — L89's Feather, entered
- *   only from above, which the rules leave at Swim); a LOOSER row there is still a problem
+ *   only from above, which the rules leave at Swim); a LOOSER row there is still a problem. `landings` = a TEST-ONLY
+ *   override of `atlasLandings` (Map AP exit name → {x, y}); absent, the result is exactly what it was
  */
-export function certifyPlaythroughMaze(rules, helpers, { native, regions, atlas, permissive = [], rows: wantRows = false } = {}) {
+export function certifyPlaythroughMaze(rules, helpers, {
+    native, regions, atlas, permissive = [], rows: wantRows = false, landings: landingsIn = null,
+} = {}) {
     if (!atlas) throw new Error('certifier: the atlas is required — a crossing is judged by the cell the game lands it on');
-    const landings = atlasLandings(atlas, rules);
+    // ⛓ `landings` (tile-arrival-fix): a TEST-ONLY map AP exit name → {x, y} judged in place of `atlasLandings` — the
+    // play-soundness pin certifies with maze PLAY's landings. ⛔ No production caller passes it (pinned by test).
+    const landings = landingsIn ?? atlasLandings(atlas, rules);
     const REGIONS = rules.regions['1'];
     const SIDECARS = rules.preset_sidecars['1'];
     const problems = [];

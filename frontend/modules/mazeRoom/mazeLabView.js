@@ -39,7 +39,7 @@
  * for would make the thing it reports untestable from the other side.
  */
 
-import { createLifetimeHolder } from '../procgenCore/pageLifetime.js';
+import { createLifetime, createLifetimeHolder } from '../procgenCore/pageLifetime.js';
 import { enumerableValues } from '../procgenCore/templateContract.js';
 import { describeKeptKind, generationRows, ladderCost, tileAtPoint } from '../procgenCore/labView.js';
 import { COLORS, TILE_PX, drawWorld, plainView } from './mazeRoomRender.js';
@@ -86,6 +86,9 @@ import { drawElementOverlay, elementLegend } from './mazeElementOverlay.js';
  */
 import { elementSummaryOf } from './procgenMaze.js';
 import {
+    FEATURE_TOOLS, FEATURE_TOOL_LABELS, GATE_DIRS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
+} from './mazeLabFeatureTools.js';
+import {
     DEFAULT_MAZE_BIOME, DIRECTED_ANCHOR_TRIES, MAZE_BIOME_NAMES, MAZE_DEFAULTS,
     MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES,
     SOURCES, agreementWithPayload, applyDirective, applyEdits, certifyInto, describeState,
@@ -112,7 +115,7 @@ import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
-import { drawLabFeatures, featureCellsOf } from './mazeLabFeatureDraw.js';
+import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
     copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
 } from './mazeDerivedCopy.js';
@@ -364,6 +367,8 @@ export function main() {
     let payloadCheck = null;
     let hover = null;
     let editor = null;
+    /** ⛓ F3 — the EDIT arm's exit / entry-gate tool (`mazeLabFeatureTools`); the SET arm's open room has its own. */
+    const editFeature = createLabFeatureTool();
     /**
      * ⛓⛓ CONTENT SETS TILE-3 — **THE LOADED PACKS' DECLARED TILE KINDS** (`?packs=`; `mazeTileArt.tileKindKeys`) and
      * their art. `null` until a stack loads (no `?packs=`: never), and then every TILE KIND press refuses by name.
@@ -519,7 +524,18 @@ export function main() {
     let setRoomIndex = null;
     let setRoomSess = null;
     let setRoomTool = null;
+    /**
+     * ⛓ F3 lab-maze-exits-entry-gates — **THE OPEN ROOM'S OWN LIFETIME**, retired when the room closes or is dropped.
+     * ⛔ The room's editor used to register on `setArmLt`, which outlives every room: `destroy()` does not (and must
+     * not) retire the page's lifetime, so each room ever opened left its canvas `click` and key listeners live. A
+     * second room's click then ran the CLOSED room's tool first, which applied to the dead session and re-rendered the
+     * page above the canvas before the live tool read the cell, so the click landed rows off (measured in
+     * `maze-lab-authored-exit-and-gate`: three `cellAt` reads on one click, the third after a 600 px shift).
+     */
+    let setRoomLt = null;
+    let setRoomLtGen = 0;
     let setRoomEditor = null;
+    let setFeature = createLabFeatureTool();
     let heldLibrary = null;
     let heldOverlay = null;
     let setSource = null;
@@ -616,7 +632,8 @@ export function main() {
      * `selectedObstacleId`) is spent, and it was already the ONE op builder a
      * press used. ⛔ `editorView` never sees a palette; it asks for an op.
      */
-    const brushOp = (tx, ty) => ensureEditor().opFor(tx, ty);
+    const brushOp = (tx, ty) => (editFeature.armed
+        ? editFeature.opAt(canvasWorld(), tx, ty) : ensureEditor().opFor(tx, ty));
 
     /**
      * ⛓ **WHAT A FLOOD PAINTS** — the CURRENT palette tile, and only a tile.
@@ -627,6 +644,7 @@ export function main() {
      * view refuses by name rather than flooding with a guess.
      */
     const floodTarget = () => {
+        if (editFeature.armed) return null;
         const t = ensureEditor().selectedType;
         if (t === PALETTE_TYPES.FLOOR) return { tile: 'floor' };
         if (t === PALETTE_TYPES.WALL) return { tile: 'wall' };
@@ -854,6 +872,7 @@ export function main() {
 
     /** ⛓ F2 — what the lab's feature pass drew on the last draw (`mazeLabFeatureDraw.drawLabFeatures`), for the readout. */
     let lastFeatureDraw = null;
+    let lastToolDraw = null;
     const draw = () => {
         const canvas = $('canvas');
         if (!state) return;
@@ -907,6 +926,21 @@ export function main() {
         //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
         //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
         lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
+        // ⛓ F3 lab-maze-exits-entry-gates — TOOL-TIME overlays, only while an exit / gate tool is armed (so no canvas
+        //   without one moves): the EDIT arm's entry gates (the SET arm's pass above already draws them), and the
+        //   selected interior exit's outline.
+        {
+            const feat = params.source === SOURCES.SET ? (setRoomSess ? setFeature : null)
+                : params.source === SOURCES.EDIT ? editFeature : null;
+            lastToolDraw = null;
+            if (feat?.armed) {
+                const gates = params.source === SOURCES.EDIT && feat.armed === 'gate'
+                    ? drawEntryGates(ctx, w, { tilePx: TILE_PX }) : null;
+                const sel = feat.armed === 'exit' ? feat.selectedIn(w) : null;
+                drawSelectedExit(ctx, sel, { tilePx: TILE_PX });
+                lastToolDraw = { armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates };
+            }
+        }
         // ⛓ CONTENT SETS PASS-1 — a placed kind whose baked pass differs from what `?packs=` declares now is DRIFT,
         //   said by name beside the picker (`mazeTileKinds.placedTileKindDrift`). Never re-lowered: the world is kept.
         const driftNote = $('labTileKindNote');
@@ -1265,6 +1299,77 @@ export function main() {
         $('labTileKindNote').textContent = labPackNote;
     };
 
+    /**
+     * ⛓⛓ F3 lab-maze-exits-entry-gates — **D3 AFTER AN EXIT OR GATE OP** (design-14 #5): the op's own sentence, then
+     * D3's pocket sentence (⚠) when the edited room has one. Read-only: saves and play keep D3's won't-play gate.
+     */
+    const sayPocket = (world, result) => {
+        if (!result?.ok || !world) return;
+        const warn = featurePocketWarning(world, result.op);
+        if (warn) say(`${result.description} ${warn}`);
+    };
+
+    /**
+     * ⛓⛓ F3 — **THE EXIT AND ENTRY-GATE TOOLS** (`mazeLabFeatureTools`), in their OWN box beside the palette: the
+     * browser rows enumerate `#labPalette` / `#labSetPalette`, one button per `PALETTE_ENTRIES` row. A tool press
+     * builds an op the canvas click applies through the arm's session; Delete exit applies one here, through the same
+     * session (`apply`), so its sentence and its undo are the editor's.
+     */
+    const renderFeatureBox = (box, feature, current, apply) => {
+        if (!box) return;
+        const world = current();
+        box.textContent = '';
+        for (const f of FEATURE_TOOLS) {
+            const b = el('button', 'paletteBtn', `${f.glyph} ${f.label}`);
+            b.dataset.feature = f.kind;
+            if (feature.armed === f.kind) b.classList.add('armed');
+            lifetimes.current().on(b, 'click', () => {
+                feature.arm(feature.armed === f.kind ? null : f.kind);
+                say(`palette: ${f.label} — click a tile`);
+                render();
+            });
+            box.appendChild(b);
+        }
+        const del = el('button', 'toolBtn', FEATURE_TOOL_LABELS.deleteExit);
+        del.dataset.feature = 'deleteExit';
+        del.disabled = !(feature.armed === 'exit' && feature.selectedIn(world));
+        lifetimes.current().on(del, 'click', () => {
+            const op = feature.deleteOp(current());
+            if (!op) return;
+            const res = apply(op);
+            say(res.description, !res.ok);
+            sayPocket(current(), res);
+            render();
+        });
+        box.appendChild(del);
+        const dirSel = document.createElement('select');
+        dirSel.dataset.feature = 'gateDir';
+        for (const d of GATE_DIRS) {
+            const o = document.createElement('option');
+            o.value = d;
+            o.textContent = `${FEATURE_TOOL_LABELS.dirHint} ${d}`;
+            dirSel.appendChild(o);
+        }
+        dirSel.value = feature.dir;
+        lifetimes.current().on(dirSel, 'change', () => { feature.dir = dirSel.value; });
+        const gateSel = document.createElement('select');
+        gateSel.dataset.feature = 'gate';
+        const choices = gateChoicesOf(world);
+        choices.forEach((c, i) => {
+            const o = document.createElement('option');
+            o.value = String(i);
+            o.textContent = c.label;
+            gateSel.appendChild(o);
+        });
+        if (!choices.some((c) => c.value === feature.gate)) feature.gate = choices[0]?.value ?? null;
+        gateSel.value = String(choices.findIndex((c) => c.value === feature.gate));
+        lifetimes.current().on(gateSel, 'change', () => { feature.gate = choices[Number(gateSel.value)]?.value ?? null; });
+        dirSel.hidden = feature.armed !== 'gate';
+        gateSel.hidden = feature.armed !== 'gate';
+        box.appendChild(dirSel);
+        box.appendChild(gateSel);
+    };
+
     const renderEditPanel = () => {
         renderTileKindPick();
         const box = $('labPalette');
@@ -1272,14 +1377,21 @@ export function main() {
         for (const e of PALETTE_ENTRIES) {
             const b = el('button', 'paletteBtn', `${e.glyph} ${e.label}`);
             b.dataset.type = e.type;
-            if (editor?.selectedType === e.type) b.classList.add('armed');
+            if (editor?.selectedType === e.type && !editFeature.armed) b.classList.add('armed');
             lifetimes.current().on(b, 'click', () => {
+                editFeature.arm(null);
                 editor.selectType(e.type);
                 say(`palette: ${e.label} — click a tile`);
                 render();
             });
             box.appendChild(b);
         }
+        renderFeatureBox($('labFeatureTools'), editFeature, canvasWorld, (op) => {
+            const res = session.apply(op);
+            sync();
+            if (res.applied) { lastSolve = null; clearPlay(); }
+            return res;
+        });
         /**
          * ⛓⛓ SLICE A2 — **THE TOOL BUTTONS ARE A VIEW OF `editorView`'s COMMAND
          * TABLE**, in its own order, each carrying the key the table declares.
@@ -2405,6 +2517,8 @@ export function main() {
     const discardSetRoom = () => {
         setRoomTool?.destroy();
         setRoomTool = null;
+        if (setRoomLt?.alive()) setRoomLt.retire('the set room closed');
+        setRoomLt = null;
         setRoomSess = null;
         setRoomIndex = null;
         setRoomEditor = null;
@@ -2677,7 +2791,9 @@ export function main() {
             obstacleLib: world.obstacleLib ?? DEFAULT_OBSTACLES,
         });
         setRoomEditor.setTileKinds(labTileKinds);
+        setFeature = createLabFeatureTool();
         if (editor?.selectedTileKind) setRoomEditor.selectTileKind(editor.selectedTileKind);
+        setRoomLt = createLifetime('maze-lab-set-room', ++setRoomLtGen);
         setRoomTool = mountEditorView({
             canvas: $('canvas'),
             session: setRoomSess,
@@ -2685,8 +2801,10 @@ export function main() {
             // ⛔ THE GEOMETRY STAYS THIS PAGE'S, and it is the SAME `cellAt` the
             //   EDIT arm uses — it reads `canvasWorld()`, which is this room.
             cellAt,
-            brushOp: (tx, ty) => setRoomEditor.opFor(tx, ty),
+            brushOp: (tx, ty) => (setFeature.armed
+                ? setFeature.opAt(setRoomSess.record(), tx, ty) : setRoomEditor.opFor(tx, ty)),
             floodTarget: () => {
+                if (setFeature.armed) return null;
                 const t = setRoomEditor.selectedType;
                 if (t === PALETTE_TYPES.FLOOR) return { tile: 'floor' };
                 if (t === PALETTE_TYPES.WALL) return { tile: 'wall' };
@@ -2714,12 +2832,12 @@ export function main() {
                     render();
                 },
             }],
-            lifetime: setArmLt,
+            lifetime: setRoomLt,
             say,
             offRoom: () => 'that point is outside the room — the cell you name is the cell '
                 + 'that gets edited, so a click past the edge REFUSES rather than clamping '
                 + 'to the last one',
-            onChange: () => { setUi?.render(); render(); },
+            onChange: ({ result }) => { sayPocket(setRoomSess.record(), result); setUi?.render(); render(); },
             // ⛓ MAZE LINK WIRES (step 3) — the open room's token wires.
             shapes: linkOverlay,
         });
@@ -3549,14 +3667,16 @@ export function main() {
         for (const e of PALETTE_ENTRIES) {
             const b = el('button', 'paletteBtn', `${e.glyph} ${e.label}`);
             b.dataset.type = e.type;
-            if (setRoomEditor?.selectedType === e.type) b.classList.add('armed');
+            if (setRoomEditor?.selectedType === e.type && !setFeature.armed) b.classList.add('armed');
             lifetimes.current().on(b, 'click', () => {
+                setFeature.arm(null);
                 setRoomEditor.selectType(e.type);
                 say(`palette: ${e.label} — click a tile of room ${setRoomIndex}`);
                 render();
             });
             pal.appendChild(b);
         }
+        renderFeatureBox($('labSetFeatureTools'), setFeature, () => setRoomSess.record(), (op) => setRoomSess.apply(op));
         const tools = $('labSetTools');
         tools.textContent = '';
         for (const row of setRoomTool?.commands ?? []) {
@@ -4087,6 +4207,8 @@ export function main() {
                  * (`featureCellsOf`) and what the lab's own pass drew of it (`drawn`), so a row compares the two
                  * without reading pixels; and why it is view-only (`mazeDerivedCopy.viewOnlyKindOf`), or null.
                  */
+                /** ⛓ F3 — the armed exit / gate tool and what its overlay drew (`{armed, selectedExit, gatesDrawn}`), or null. */
+                featureTool: lastToolDraw,
                 openRoomFeatures: setRoomSess ? {
                     cells: featureCellsOf(setRoomSess.record()),
                     drawn: lastFeatureDraw,
@@ -4896,6 +5018,7 @@ export function main() {
                     + 'to the last one',
                 onChange: ({ result }) => {
                     sync();
+                    sayPocket(session.record(), result);
                     if (result?.applied) { lastSolve = null; clearPlay(); }
                     render();
                 },

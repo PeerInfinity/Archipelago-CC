@@ -89,7 +89,7 @@ import { getLastRawJsonData } from '../stateManager/index.js';
 import {
     mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload,
 } from '../flashPanel/mapDocumentPath.js';
-import { resolveMazeArrival } from './mazeArrival.js';
+import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
 import { placedTileKindDrift, placedTileKindRefusals } from './mazeTileKinds.js';
@@ -215,6 +215,9 @@ export class MazeRoomUI {
          */
         this.arrivedFromExitId = null;
         this.arrivalDoorId = null;
+        /** ⛓ tile-arrival-fix: the cell this visit's arrival put the player on (the game's tile, or the exit back / the
+         *  sub-region's entrance); the hazard teleport's target and, in a shared world, Reset Player's. */
+        this.arrivalSpawn = null;
         this.state = null;
         this.message = '';
 
@@ -720,6 +723,7 @@ export class MazeRoomUI {
         this.state = null;
         this.currentRegionId = null;
         this.arrivalDoorId = null;
+        this.arrivalSpawn = null;
         this.externalInventory = null;
         this.externalCheckedLocations = null;
         this.message = '';
@@ -1887,22 +1891,16 @@ export class MazeRoomUI {
         // ⛓ T2b F1 — `exit_id`, else the exit leading back to
         // `arrivedFrom.source_region` (a world with no reverse links, e.g. a
         // return from a placed Seedling room), else the entrance.
-        const arrival = resolveMazeArrival(this.world, payload.arrivedFrom);
+        // ⛓ tile-arrival-fix: first the game's own landing (`arrival_tile`), and in a
+        // shared world the exit back the ENTERED sub-region owns (hence `region`).
+        const { arrival, spawnAt } = mazeSpawn(this.world, payload.arrivedFrom, payload?.region_id ?? null);
         this.arrivedFromExitId = payload?.arrivedFrom?.exit_id ?? null;
         this.arrivalDoorId = arrival?.exitId ?? null;
-        let spawnAt = null;
         // ⛓ A fresh entry into a shared level world with no arrival exit lands
         // on the ENTERED region's own entrance (the world's `entrance` is its
-        // carrier's).
-        const ownEntrance = arrival ? null
-            : this.world?.sharedWorld?.entrances?.[payload?.region_id] ?? null;
-        if (arrival) {
-            spawnAt = { x: arrival.x, y: arrival.y };
-            this.state.player_pos = spawnAt;
-        } else if (ownEntrance) {
-            spawnAt = { x: ownEntrance.x, y: ownEntrance.y };
-            this.state.player_pos = spawnAt;
-        }
+        // carrier's) — `mazeSpawn`'s second arm.
+        if (spawnAt) this.state.player_pos = { ...spawnAt };
+        this.arrivalSpawn = spawnAt ? { ...spawnAt } : null;
         this.message = payload.region_id
             ? `Loaded region: ${payload.region_id}`
             : 'Loaded region';
@@ -2227,6 +2225,11 @@ export class MazeRoomUI {
     _onResetPlayerClick() {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         this.state = createState(this.world);
+        // ⛓ tile-arrival-fix: in a SHARED level world, back to the part of the level the player is in (this visit's
+        // arrival when the current sub-region owns it, else that sub-region's entrance) — not the carrier's entrance.
+        // A plain world keeps `world.entrance`.
+        const cell = sharedWorldResetCell(this.world, this.currentRegionId, this.arrivalSpawn);
+        if (cell) this.state.player_pos = { x: cell.x, y: cell.y };
         this.message = '';
         this.render();
         this.rootElement.focus();
@@ -5088,7 +5091,10 @@ export class MazeRoomUI {
     }
 
     _resolveHazardEntranceTile() {
-        // Prefer the exit tile the player arrived through (the door
+        // ⛓ tile-arrival-fix: the cell this visit's arrival placed the player on
+        // (`arrivalSpawn`: the game's landing tile, or the exit back).
+        if (this.arrivalSpawn) return { x: this.arrivalSpawn.x, y: this.arrivalSpawn.y };
+        // Else the exit tile the player arrived through (the door
         // they came in by) — the exit _adoptLoadedRegion's
         // resolveMazeArrival placed them on (`arrivalDoorId`, T4). Falls
         // back to world.entrance for the initial spawn.

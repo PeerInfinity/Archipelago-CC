@@ -38,6 +38,14 @@ import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.
 /** The entry-level provenance block of an editable copy. */
 export const COPY_MARKER = 'converted_from';
 
+/**
+ * ⛓ F3 lab-maze-exits-entry-gates (⚖ design-14 / js-37, Phase 0 § 2.2) — the ENTRY-level mark of a maze-native room that
+ * gained interior exits in the lab (`mazeSetAdapter` replace-room writes it, only on an editable room). It gates
+ * EDITABILITY only: a room carrying it is not view-only for its interior exits. A `level`-derived payload stays view-only
+ * whatever it carries. No export, derivation or generator path reads it.
+ */
+export const NATIVE_MARKER = 'maze_native';
+
 /** ⛓ The payload's atlas provenance: drawing only, moved into `converted_from` by the copy. */
 export const ATLAS_PROVENANCE_FIELDS = Object.freeze(['level', 'atlas_region', 'atlas_sub_region', 'tile_size', 'origin']);
 
@@ -64,7 +72,9 @@ export function isEditableCopy(entry) {
 export function viewOnlyKindOf(entry) {
     const n = Number.isInteger(entry?.interior_exits) ? entry.interior_exits : interiorExitCount(entry?.payload?.exits);
     if (isDerivedPayload(entry?.payload)) return { kind: 'derived', level: entry.payload.level, interiorExits: n };
-    if (n > 0 && !isEditableCopy(entry)) return { kind: 'interior', level: null, interiorExits: n };
+    if (n > 0 && !isEditableCopy(entry) && entry?.[NATIVE_MARKER] !== true) {
+        return { kind: 'interior', level: null, interiorExits: n };
+    }
     return null;
 }
 

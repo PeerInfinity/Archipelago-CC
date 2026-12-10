@@ -290,7 +290,15 @@ export const substrateRegistryEntry = Object.freeze({
             const rt = getActionNodesRuntime();
             // AN-UNITS-1: `amount`, the world's own printer of an amount in a sentence (clock time in a clocked world;
             // "2 mana" with no unit — NOT `formatAmount`, whose unit-less form is the bare number).
-            return rt.isLoaded() ? { name: rt.poolName(), unit: rt.poolUnit(), amount: (n) => poolAmountOf(rt.model, n) } : null;
+            // AN-FRACPROGRESS-1: `progressSteps` (a minute) and `progressZero` ("0 min") only in a clocked world; any
+            // other world's pool is the object it was, and its progress line counts tenths.
+            if (!rt.isLoaded()) return null;
+            const pool = { name: rt.poolName(), unit: rt.poolUnit(), amount: (n) => poolAmountOf(rt.model, n) };
+            const steps = rt.progressSteps();
+            if (steps) pool.progressSteps = steps;
+            const zero = rt.progressZero();
+            if (zero) pool.progressZero = zero;
+            return pool;
         },
         clockLine: (mana) => getActionNodesRuntime().clockLine(mana),
         // AN-REGIONS-1: the Resources panel's "where you are" line (null in a world without regions).
