@@ -46,15 +46,94 @@ export const WALL_LANE_LEASH_STALL = {
 };
 export const WALL_LANE_LEASH_STALL_DEFAULT = false;
 
-/** The stall grid at the stance: 0..`periods`·period-1 ticks by `step` (the band's side follows `Game.time`). */
-export const WALL_LANE_LEASH_STALL_RUNG = Object.freeze({ periods: 2, step: 1 });
+/**
+ * The stall grid at the stance: 0..`periods`·period-1 ticks by `step` (the band's side follows `Game.time`).
+ * ⛓ L102 CLOCK: `cuts` — the distinct cuts the anytime layer tries after the ladder without the arm refused; `near` —
+ * two cuts of one kind within this many ticks are ONE cut (the next hazard's clock has barely turned between them:
+ * measured on the l102-flyer gate, d=29's stalls 1 and 3 cut one tick apart and both rests refuse at the axe).
+ */
+export const WALL_LANE_LEASH_STALL_RUNG = Object.freeze({ periods: 2, step: 1, cuts: 4, near: 4 });
 
-/** The instrument (ON only): `asked` (stances asked), `unsafe` (stances refused by a leash), `previews`, `kept`, `driven`. */
-export const WALL_LANE_LEASH_STALL_COUNTS = { asked: 0, unsafe: 0, previews: 0, kept: 0, driven: 0, rows: [] };
+/**
+ * The instrument (ON only): `asked` (stances asked), `unsafe` (stances refused by a leash), `previews`, `kept`, `driven`;
+ * ⛓ L102 CLOCK: `reachable` (disarmed, the arm's gate held at a leash-safe stance), `passed` (cuts passed over by
+ * `skip`), `solves` (attempts `solveAnytime` ran: the ladder without the
+ * arm, then each cut), `cutTried` (cuts the anytime layer tried), `cutSolved` (of those, solved), `work` (their units).
+ */
+export const WALL_LANE_LEASH_STALL_COUNTS = { asked: 0, unsafe: 0, previews: 0, kept: 0, driven: 0, reachable: 0, passed: 0,
+    solves: 0, cutTried: 0, cutSolved: 0, work: 0, rows: [] };
 
 export function resetWallLaneLeashStallCounts() {
-    Object.assign(WALL_LANE_LEASH_STALL_COUNTS, { asked: 0, unsafe: 0, previews: 0, kept: 0, driven: 0 });
+    Object.assign(WALL_LANE_LEASH_STALL_COUNTS, { asked: 0, unsafe: 0, previews: 0, kept: 0, driven: 0, reachable: 0,
+        passed: 0, solves: 0, cutTried: 0, cutSolved: 0, work: 0 });
     WALL_LANE_LEASH_STALL_COUNTS.rows.length = 0;
+}
+
+/**
+ * ⛓⛓ hammer-phase L102 CLOCK — **THE CUT IS CHOSEN BY THE REST'S OWN ANSWER, AFTER THE LADDER WITHOUT THE ARM REFUSED**
+ * (inside `WALL_LANE_LEASH_STALL`, OFF). ⚖ The user approved the slice on 2026-12-10 (*"(a) L102 axe clock
+ * (Recommended)"*); report `seedling-hammer-l102-clock.md`.
+ *
+ * MEASURED (report §3): the arm kept the FIRST stall whose walk is clean past the band, and whether the leg then solves
+ * is decided by the next hazard's clock at the cut. A preview of the rest from the cut (planned to the climb's aim,
+ * stalled 0..the next hazard's period) certified NONE of the cuts the real rest solves (d=29: 0 of 8 — the ladder's AVOID
+ * re-plan around the axe, which a plain preview does not take, is what passes it), so the rest is asked of the SOLVER:
+ *   - `solveAnytime` (jsRuntimeSolver) solves the request first with the arm DISARMED (`armed: false`): the ladder
+ *     without it, i.e. OFF's answer, byte for byte in its keys;
+ *   - only a REFUSAL (not a divergence, not a plan) whose ladder REACHED the arm (its gate held at a leash-safe stance at
+ *     least once while disarmed: `reachable`; elsewhere the armed solve is the same solve) asks the arm: the request
+ *     again with the arm armed, then again with
+ *     its first cut passed over (`skip` 1), … up to `cuts` distinct cuts, all of them on ONE more budget the size of the
+ *     request's (`leashCutBudget`); a try whose arm kept no cut ends the series (there is no next one);
+ *   - the first plan is the answer; every try refused → the ladder's own refusal.
+ * ⚖ No-hit logic: a plan the anytime layer would ship is shipped as before; the series only ever replaces a refusal.
+ * A CUT is the tick the arm's walk is driven to (`leashCutKey`): two stalls that cut on the same tick are one cut.
+ * Nothing here reads a level, a coordinate or a class name.
+ * ⛓ THE THREAD: `solveAnytime`, i.e. the page's SOLVE WORKER (and node). OFF: never read.
+ */
+export const WALL_LANE_LEASH_STALL_SELECT = { armed: true, skip: 0, nested: false };
+
+/** Run `fn` with the selection state set to `{armed, skip, nested}`, restoring the previous state. */
+export function withWallLaneLeashSelect({ armed = true, skip = 0, nested = true } = {}, fn) {
+    const was = { ...WALL_LANE_LEASH_STALL_SELECT };
+    Object.assign(WALL_LANE_LEASH_STALL_SELECT, { armed: armed === true, skip: Math.max(0, skip | 0), nested: nested === true });
+    try { return fn(); } finally { Object.assign(WALL_LANE_LEASH_STALL_SELECT, was); }
+}
+
+/** The cut: the kind of keep and the tick the walk is driven to (`walk.samples[n-1].tick` for `n` ticks). */
+export function leashCutKey(kind, walk, n) {
+    return { kind, tick: walk.samples[Math.max(0, n - 1)]?.tick ?? n };
+}
+
+/**
+ * Is the candidate cut passed over? `seen` (an array, one per ask) holds the distinct cuts met so far; a cut of the same
+ * kind within `near` ticks of one met is THAT cut (the next hazard's clock has barely turned), passed over again when it
+ * was; the first `skip` distinct cuts are passed over. Mutates `seen`.
+ */
+export function leashCutPassed(seen, cut, skip, near = 0) {
+    const i = seen.findIndex((c) => c.kind === cut.kind && Math.abs(c.tick - cut.tick) <= near);
+    if (i >= 0) return i < skip;
+    seen.push(cut);
+    return seen.length <= skip;
+}
+
+/**
+ * Does an answer ask the cut series? Only a refusal (`ok: false`, `kind: 'refusal'`) — never a plan, a divergence or a
+ * skipped pass — whose ladder reached the arm at a leash-safe stance (`reachable` > 0).
+ */
+export function leashSeriesAsks(answer, reachable) {
+    return answer?.ok === false && answer.kind === 'refusal' && reachable > 0;
+}
+
+/**
+ * The budget of the series' try `skip` (0-based) of `cuts`: what is left of ONE budget the request's size (`budgetWork`)
+ * after `spent` units, shared evenly by the tries still to run (a try that spends less leaves the rest to the next);
+ * null = no budget (in place), 0 = none left.
+ */
+export function leashCutBudget(budgetWork, spent, skip = 0, cuts = 1) {
+    if (!(Number.isFinite(budgetWork) && budgetWork > 0)) return null;
+    const left = Math.max(0, budgetWork - spent);
+    return Math.floor(left / Math.max(1, cuts - skip));
 }
 
 /** Record one decision (the last 32). */

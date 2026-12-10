@@ -252,7 +252,7 @@ import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesParti
 import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
 // ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF): the wall lane's wait at a leash-safe stance, steered from the doorstep.
 import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, doorstepOf, gatedSteer, leashSafe,
-    noteWallLaneLeashStall } from './wallLaneLeashStall.js';
+    noteWallLaneLeashStall, WALL_LANE_LEASH_STALL_SELECT, leashCutKey, leashCutPassed } from './wallLaneLeashStall.js';
 // ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF): the PHASE arm asks `phase-dodge` once per preview.
 import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
 import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
@@ -31269,6 +31269,15 @@ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase
     if (steer === null) { out.why = 'a tower\'s live `y` is unknown'; return out; }
     const gated = gatedSteer(steer, wps.slice(0, k + 1), tolerance);
     const maxTicks = WALL_LANE_LEASH_STALL_RUNG.periods * PHASE_DODGE_RUNG.period;
+    // ⛓ L102 CLOCK: the first `skip` distinct cuts are passed over (the anytime layer tried them; `leashCutPassed`)
+    const cuts = [];
+    const passed = (kind, walk, n) => {
+        if (!leashCutPassed(cuts, leashCutKey(kind, walk, n), WALL_LANE_LEASH_STALL_SELECT.skip,
+            WALL_LANE_LEASH_STALL_RUNG.near)) return false;
+        WALL_LANE_LEASH_STALL_COUNTS.passed += 1;
+        out.why = `the ${kind} cut at tick ${walk.samples[Math.max(0, n - 1)]?.tick} was tried and refused`;
+        return true;
+    };
     for (let ticks = 0; ticks < maxTicks; ticks += WALL_LANE_LEASH_STALL_RUNG.step) {
         if (ask()) { out.tripped = true; return out; }
         out.previews += 1;
@@ -31288,6 +31297,7 @@ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase
         if (exit > 0 && exit < walk.samples.length - 1) {
             const head = walk.samples.slice(0, exit + 1);
             if (probeSamples(head, dangerExcept) === null && !head.some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
+                if (passed('past', walk, exit + 1)) continue;
                 WALL_LANE_LEASH_STALL_COUNTS.kept += 1;
                 noteWallLaneLeashStall({ tick: run.ticksCompleted, stall: ticks, kept: true, past: exit + 1 });
                 out.dodge = { at: 0, ticks: exit + 1, walk, door: null, wps, leash: true,
@@ -31301,6 +31311,7 @@ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase
                 out.why = 'the walk is beamed at its update-exact price';
                 continue;
             }
+            if (passed('clean', walk, walk.samples.length)) continue;
             WALL_LANE_LEASH_STALL_COUNTS.kept += 1;
             noteWallLaneLeashStall({ tick: run.ticksCompleted, stall: ticks, kept: true, walked: walk.samples.length });
             out.dodge = { at: 0, ticks: walk.samples.length, walk, door: null, wps, leash: true,
@@ -31315,6 +31326,7 @@ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase
         walk.samples.forEach((sm, i) => { if (inReachOf(roomPhase)(sm)) lastReach = i; });
         if (at > 0 && met.sources.every((x) => !x.phase) && at > lastReach
             && !walk.samples.slice(0, at).some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
+            if (passed('progress', walk, at)) continue;
             WALL_LANE_LEASH_STALL_COUNTS.kept += 1;
             noteWallLaneLeashStall({ tick: run.ticksCompleted, stall: ticks, kept: true, partial: met.sources.map((x) => x.id), upto: at });
             out.dodge = { at: 0, ticks: at, walk, door: null, wps, leash: true, partial: met.sources.map((x) => x.id) };
@@ -34609,7 +34621,12 @@ function solveSegmentUnder({
                     }
                 }
                 // ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF: skipped) — see `wallLaneLeashStall.js`
-                if (WALL_LANE_LEASH_STALL.enabled && !dodge && !tripped && !axisAligned
+                if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.armed && !dodge && !tripped && !axisAligned
+                    && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
+                    // ⛓ L102 CLOCK: disarmed (the ladder without the arm) — counted where the arm's stance is leash-safe
+                    if (leashSafe(run.entities('chasers') ?? [], { x: run.state.x, y: run.state.y },
+                        (tag) => ENEMY_CLASSES[tag]?.aggro?.range ?? null).safe) WALL_LANE_LEASH_STALL_COUNTS.reachable += 1;
+                } else if (WALL_LANE_LEASH_STALL.enabled && !dodge && !tripped && !axisAligned
                     && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
                     const got = wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase, clock, hitsPhase,
                         probeSamples, dangerExcept, reasonsOf, ask: () => deadlineReached('phase-dodge') });

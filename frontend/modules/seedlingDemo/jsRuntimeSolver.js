@@ -83,6 +83,9 @@ import { CONTACT_FIDELITY, contactFidelityStamp, normalizeContactFidelity, withC
 import { axeDodgeAskStamp, withAxeDodgeAsk } from './axeDodgeAskHook.js';
 import { DASH_ONLY_WINDOW, dashOnlyWindowStamp, withDashOnlyWindow } from './dashOnlyWindowHook.js';
 import { dashShapeRead, dashShapeStamp, withDashShape } from './dashShapeHook.js';
+// ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not read): the arm's cut series
+import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, WALL_LANE_LEASH_STALL_SELECT,
+    leashCutBudget, leashSeriesAsks, withWallLaneLeashSelect } from './wallLaneLeashStall.js';
 // ⛓ seedling-js-held-retry — the wasm page's held-retry policy, IMPORTED (never copied): the factor, the "once" bound
 // (`expiryAction` reads `MAX_SOLVE_RETRIES`) and the named failure. ⚠ An import CYCLE (wasmPlayback → wasmArrival →
 // this module): every name below is read inside `createRuntimeSolver`'s closures only, never at module top level.
@@ -851,6 +854,10 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         });
         return stamp(out);
     }
+    // ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not reached): the ladder without the arm, then its cuts
+    if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.nested) {
+        return leashCutSeries(request, { passes, onPass, clock });
+    }
     let best = null;
     let last = null;
     const rows = [];
@@ -943,6 +950,47 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     best ??= last ?? { ok: false, kind: 'refusal', message: 'no solver pass ran' };
     const spent = budgetLimited(budgetWork) ? { work: work.units } : {};
     return { ...best, passes: rows, ...spent, ...(best.ok ? { plan: { ...best.plan, passes: rows, ...spent } } : {}) };
+}
+
+/**
+ * ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, ON only; `wallLaneLeashStall.js` § L102 CLOCK) — the request
+ * solved with the arm disarmed; a refusal whose ladder reached the arm then asks the arm's cuts in order (`skip` 0, 1,
+ * … `cuts`-1), each a whole `solveAnytime` of the request, all on one more budget the request's size
+ * (`leashCutBudget`). The first plan is the answer; a try whose arm kept no cut ends the series. Every row carries `leash` (`off`, or the cut's index); `onPass` hears the first solve
+ * only (the page's provisional plan and its held-retry pass count are that solve's).
+ */
+function leashCutSeries(request, { passes, onPass, clock }) {
+    const counts = WALL_LANE_LEASH_STALL_COUNTS;
+    const reachable0 = counts.reachable;
+    const off = withWallLaneLeashSelect({ armed: false }, () => solveAnytime(request, { passes, onPass, clock }));
+    counts.solves += 1;
+    if (!leashSeriesAsks(off, counts.reachable - reachable0)) return off;
+    const rows = (off.passes ?? []).map((r) => ({ ...r, leash: 'off' }));
+    const budgetWork = request.budgetWork ?? null;
+    let spent = 0;
+    for (let skip = 0; skip < WALL_LANE_LEASH_STALL_RUNG.cuts; skip += 1) {
+        const left = leashCutBudget(budgetWork, spent, skip, WALL_LANE_LEASH_STALL_RUNG.cuts);
+        if (left === 0) break;
+        const kept0 = counts.kept;
+        const on = withWallLaneLeashSelect({ armed: true, skip },
+            () => solveAnytime(left === null ? request : { ...request, budgetWork: left }, { passes, clock }));
+        counts.solves += 1;
+        const work = on.work ?? on.plan?.work ?? 0;
+        spent += work;
+        counts.work += work;
+        // a try's budget cut is the series' own (`leashLimit`), not the ladder's: the held retry reads the ladder's alone
+        rows.push(...(on.passes ?? on.plan?.passes ?? []).map(({ limit, ...r }) => ({ ...r, leash: skip,
+            ...(limit !== undefined ? { leashLimit: limit } : {}) })));
+        if (counts.kept === kept0) break; // the arm kept no cut: there is no next one
+        counts.cutTried += 1;
+        if (on.ok) {
+            counts.cutSolved += 1;
+            const total = (off.work ?? 0) + spent;
+            return { ...on, passes: rows, ...(budgetWork !== null ? { work: total } : {}),
+                plan: { ...on.plan, passes: rows, leashCut: skip, ...(budgetWork !== null ? { work: total } : {}) } };
+        }
+    }
+    return { ...off, passes: rows, ...(budgetWork !== null ? { work: (off.work ?? 0) + spent } : {}) };
 }
 
 /**
