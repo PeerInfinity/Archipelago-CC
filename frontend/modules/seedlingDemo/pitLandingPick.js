@@ -61,6 +61,8 @@ export const PIT_LANDING_PICK = {
     maxSiblings: 8,
     /** the landing's look-ahead: idle ticks after the landing, on a fork, whose hits rank a sibling LAST */
     settleTicks: 60,
+    /** ⛓ PIT RUNG BUDGET: each sibling attempt runs on a share of the units its pass has left (`pitSiblingShare`) */
+    siblingBudget: true,
 };
 export const PIT_LANDING_PICK_DEFAULT = false;
 
@@ -137,6 +139,20 @@ export function pitLandingSiblings(world, goalPit, fallTo, max = PIT_LANDING_PIC
         .sort((a, b) => a.d - b.d || a.ty - b.ty || a.tx - b.tx)
         .slice(0, Math.max(0, max | 0))
         .map(({ tx, ty, cx, cy }) => ({ tx, ty, cx, cy }));
+}
+
+/**
+ * ⛓⛓ PIT RUNG BUDGET (slice `seedling-hammer-pit-budget`, inside this switch) — the units ONE sibling attempt may spend:
+ * an equal share of `left` (what the pass's deadline has left, `shouldStop.unitsLeft()`) among the `remaining` siblings
+ * (this one included) plus ONE share kept back, so the redrive of whichever sibling is picked fits what is left after the
+ * last try (a share never shrinks along the list, and the redrive replays a try that fit its own share). A sibling over
+ * its share is a failed try; the goal's own attempt stands. `left === null` (no deadline, or one that does not say: the
+ * in-place service, node, every committed solve) → `null`, uncapped — the rung exactly as before. So is
+ * `siblingBudget: false` (a row's mutant). A count, never the clock.
+ */
+export function pitSiblingShare(left, remaining) {
+    if (!PIT_LANDING_PICK.siblingBudget || left === null || left === undefined || !Number.isFinite(left)) return null;
+    return Math.floor(Math.max(0, left) / (Math.max(1, remaining | 0) + 1));
 }
 
 /**
