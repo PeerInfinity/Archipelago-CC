@@ -3182,6 +3182,21 @@
             "id": "panel-on-demand-closed-regions-still-moves",
             "enabled": true,
             "category": "Panel open on demand"
+        },
+        {
+            "id": "welcome-shows-on-request",
+            "enabled": true,
+            "category": "Welcome"
+        },
+        {
+            "id": "welcome-buttons-open-their-panels",
+            "enabled": true,
+            "category": "Welcome"
+        },
+        {
+            "id": "welcome-dont-show-again-persists",
+            "enabled": true,
+            "category": "Welcome"
         }
     ]
 }
