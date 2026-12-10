@@ -1,0 +1,1 @@
+{"d":29,"budget":2560,"ok":true,"work":1303,"axeKept":0,"series":{"asked":13,"kept":1,"driven":1},"wall":{"asked":48,"kept":0,"driven":0},"leash":{"asked":2,"unsafe":1,"previews":180,"kept":0,"driven":0},"ticks":722,"hits":0,"deaths":0,"level":104,"answer":"006f6d7f427f"}

@@ -1,0 +1,8 @@
+REST 316 317:104.67909835835002,231.98547201186105 {"ok":false,"why":"no rest stall of 0..89 clears it; the last meets flyer@192,144 on tick 345"}
+REST 316 317:103.31282312227017,232.08917969334058 {"ok":false,"why":"no rest stall of 0..89 clears it; the last meets flyer@192,144 on tick 348"}
+REST 299 300:104.13733840241217,231.73046855588248 {"ok":false,"why":"no rest stall of 0..71 clears it; the last meets flyer@192,144 on tick 351"}
+REST 300 301:104.69301246439174,231.24752128172773 {"ok":false,"why":"no rest stall of 0..71 clears it; the last meets flyer@192,144 on tick 354"}
+REST 299 300:104.45031454908148,231.70080690645955 {"ok":false,"why":"no rest stall of 0..71 clears it; the last meets flyer@192,144 on tick 355"}
+REST 298 299:104.46968768483599,231.52496343480448 {"ok":false,"why":"no rest stall of 0..71 clears it; the last meets flyer@192,144 on tick 358"}
+REST 298 299:103.68152655654079,231.22687873129192 {"ok":false,"why":"no rest stall of 0..71 clears it; the last meets flyer@192,144 on tick 359"}
+REST 299 300:104.78058896045032,231.39235692452849 {"ok":false,"why":"no rest stall of 0..71 clears it; the last meets flyer@192,144 on tick 362"}

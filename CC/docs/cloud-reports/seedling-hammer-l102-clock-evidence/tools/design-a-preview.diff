@@ -1,0 +1,141 @@
+diff --git a/frontend/modules/seedlingDemo/solverBot.js b/frontend/modules/seedlingDemo/solverBot.js
+index 59134bc6..98460dce 100644
+--- a/frontend/modules/seedlingDemo/solverBot.js
++++ b/frontend/modules/seedlingDemo/solverBot.js
+@@ -31233,6 +31233,79 @@ const deadlineClause = (d) => ` ⏱ DEADLINE: the caller's \`shouldStop\` trippe
+  *            deadline?: {tripped: true, first: string, sites: object}}}
+  *   `deadline` is present only when the hook tripped.
+  */
++/**
++ * ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF: never called) — THE SELECTION: is a leash walk's cut worth
++ * keeping? The walk is played on a fork up to the cut, the rest is planned from there (`planWaypoints` to the climb's
++ * `aim`), and the rest is previewed after a stall at the cut of 0, then `step`..period-1 ticks, the period the NEXT
++ * hazard's own clock turns in (an axe's `period` off its source, else the PHASE rung's). The cut is kept when one rest
++ * walk is CLEAN (`probeSamples` and `hitsPhase`), or its first danger is no hazard and lies past every sample a hazard
++ * (phase source or axe) can reach (the arm's own progress rule). `null` when the segment has no fork. Returns
++ * `{ask(walk, cut) → {ok, why, tripped}}`; distinct cuts only (`WALL_LANE_LEASH_STALL_RUNG.restCuts` of them).
++ */
++const require_fs = () => globalThis.__WLLS_FS;
++function wallLaneLeashRest({ run, fork, aim, allowTeleporter, tolerance, dashMode, roomPhase, hitsPhase, probeSamples,
++    dangerExcept, ask }) {
++    if (typeof fork !== 'function') return null;
++    const seen = new Map();
++    const axes = (run.world.combat?.hazards ?? []).filter((x) => x.tag === 'spinningaxe');
++    const inHazardReach = (sm) => {
++        const box = playerBoxAt(sm.x, sm.y);
++        return roomPhase.some((ph) => phaseHazardCanReach(ph, box, run.world.world))
++            || axes.some((a) => axeCanReach({ cx: a.cx, cy: a.cy }, box));
++    };
++    const clears = (w, last) => {
++        if (w.truncated && (w.truncated.kind !== 'crossed' || (w.samples.at(-1)?.wp ?? -1) < last)) {
++            return { ok: false, met: null, why: `stopped (${w.truncated.kind})` };
++        }
++        const met = probeSamples(w.samples, dangerExcept);
++        const at = met ? w.samples.findIndex((sm) => sm.tick === met.tick) : w.samples.length;
++        if (w.samples.slice(0, at).some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
++            return { ok: false, met, why: 'beamed at its update-exact price' };
++        }
++        if (!met) return { ok: true, met: null, why: 'clean' };
++        let lastReach = -1;
++        w.samples.forEach((sm, i) => { if (inHazardReach(sm)) lastReach = i; });
++        if (at > lastReach && met.sources.every((x) => x.kind !== 'hazard')) return { ok: true, met, why: 'progress' };
++        return { ok: false, met, why: `meets ${met.sources.map((x) => x.id).join(', ')} on tick ${met.tick}` };
++    };
++    return {
++        ask(walk, cut) {
++            if (globalThis.process?.env?.WLLS_ALLCUTS) return { ok: false, why: 'dbg' };
++            const end = walk.samples[cut];
++            const key = `${end.tick}:${end.x},${end.y}`;
++            if (seen.has(key)) return seen.get(key);
++            if (seen.size >= WALL_LANE_LEASH_STALL_RUNG.restCuts) {
++                return { ok: false, why: `${seen.size} distinct cut(s) asked already (restCuts)` };
++            }
++            const answer = (a) => { if (globalThis.process?.env?.WLLS_DBG) console.error('REST', cut, key, JSON.stringify(a)); seen.set(key, a); WALL_LANE_LEASH_STALL_COUNTS.rest.push(a.ok ? 1 : 0); return a; };
++            if (ask()) return { ok: false, tripped: true, why: 'the deadline' };
++            const f = fork();
++            if (f === null) return { ok: false, tripped: true, why: 'the deadline (fork)' };
++            for (let i = 0; i < cut; i += 1) {
++                const { transition } = f.advance(new Set(walk.samples[i].held));
++                if (transition) return answer({ ok: false, why: `the fork crossed to level ${transition.to_level}` });
++            }
++            if (f.state.x !== end.x || f.state.y !== end.y) return answer({ ok: false, why: 'the fork left its preview' });
++            const wps = planWaypointsOrNull(f.world, f.state, aim, allowTeleporter, solverPlanOpts(f, senseContacts(f)));
++            if (wps === null) return answer({ ok: false, why: 'no corridor from the cut' });
++            const strike = strikePolicyFor(f, { dashMode });
++            let period = PHASE_DODGE_RUNG.period;
++            let why = null;
++            for (let ticks = 0; ticks < period; ticks += PHASE_DODGE_RUNG.step) {
++                if (ask()) return { ok: false, tripped: true, why: 'the deadline' };
++                WALL_LANE_LEASH_STALL_COUNTS.restPreviews += 1;
++                const w = previewWalk(f, wps, tolerance, { strike, ...(ticks > 0 ? { stall: { at: 0, ticks } } : {}) });
++                const c = clears(w, wps.length - 1);
++                if (globalThis.process?.env?.WLLS_DBG && ticks === 0) console.error('REST0', cut, JSON.stringify({ aim, wps, why: c.why, n: w.samples.length, tr: w.truncated?.kind, last: w.samples.at(-1) && [w.samples.at(-1).x, w.samples.at(-1).y, w.samples.at(-1).tick], tr2: w.samples.filter((sm, i) => i % 10 === 0).map((sm) => `${sm.tick}:${sm.x.toFixed(0)},${sm.y.toFixed(0)}[${[...sm.held].join('')}]`).join(' ') }));
++                if (c.ok) return answer({ ok: true, why: `the rest clears after a ${ticks}-tick stall (${c.why})`, stall: ticks });
++                if (ticks === 0) period = c.met?.sources.find((x) => x.axe)?.axe.period ?? period;
++                why = c.why;
++            }
++            return answer({ ok: false, why: `no rest stall of 0..${period - 1} clears it; the last ${why}` });
++        },
++    };
++}
++
+ /**
+  * ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF: never called) — the PHASE arm's wall-lane walk with its wait
+  * at the stance (only when no live chaser's leash holds it) and its steer OFF until the band's doorstep
+@@ -31240,7 +31313,7 @@ const deadlineClause = (d) => ` ⏱ DEADLINE: the caller's \`shouldStop\` trippe
+  * `{dodge, why, previews, tripped}` — `dodge` in the arm's lane shape (`leash: true`), or its progress partial.
+  */
+ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase, clock, hitsPhase, probeSamples,
+-    dangerExcept, reasonsOf, ask }) {
++    dangerExcept, reasonsOf, ask, rest = null }) {
+     const out = { dodge: null, why: null, previews: 0, tripped: false };
+     WALL_LANE_LEASH_STALL_COUNTS.asked += 1;
+     const stance = { x: run.state.x, y: run.state.y };
+@@ -31288,6 +31361,13 @@ function wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase
+         if (exit > 0 && exit < walk.samples.length - 1) {
+             const head = walk.samples.slice(0, exit + 1);
+             if (probeSamples(head, dangerExcept) === null && !head.some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
++                // ⛓ L102 CLOCK: the cut is kept only when the rest from it clears the next hazard (`rest`, below)
++                if (globalThis.process?.env?.WLLS_CUTS) require_fs().appendFileSync(globalThis.process.env.WLLS_CUTS, JSON.stringify({ t: run.ticksCompleted, stall: ticks, cut: exit + 1, held: walk.samples.slice(0, exit + 1).map((sm) => [...sm.held]) }) + '\n');
++                if (rest !== null) {
++                    const sel = rest.ask(walk, exit + 1);
++                    if (sel.tripped) { out.tripped = true; return out; }
++                    if (!sel.ok) { out.why = `stall ${ticks}'s cut: ${sel.why}`; continue; }
++                }
+                 WALL_LANE_LEASH_STALL_COUNTS.kept += 1;
+                 noteWallLaneLeashStall({ tick: run.ticksCompleted, stall: ticks, kept: true, past: exit + 1 });
+                 out.dodge = { at: 0, ticks: exit + 1, walk, door: null, wps, leash: true,
+@@ -34612,7 +34692,9 @@ function solveSegmentUnder({
+                 if (WALL_LANE_LEASH_STALL.enabled && !dodge && !tripped && !axisAligned
+                     && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
+                     const got = wallLaneLeashDodge({ run, corridor, tolerance, dashMode, hit, roomPhase, clock, hitsPhase,
+-                        probeSamples, dangerExcept, reasonsOf, ask: () => deadlineReached('phase-dodge') });
++                        probeSamples, dangerExcept, reasonsOf, ask: () => deadlineReached('phase-dodge'),
++                        rest: wallLaneLeashRest({ run, fork, aim, allowTeleporter, tolerance, dashMode, roomPhase, hitsPhase,
++                            probeSamples, dangerExcept, ask: () => deadlineReached('phase-dodge') }) });
+                     previews += got.previews;
+                     if (got.tripped) tripped = true;
+                     if (got.dodge) dodge = got.dodge;
+diff --git a/frontend/modules/seedlingDemo/wallLaneLeashStall.js b/frontend/modules/seedlingDemo/wallLaneLeashStall.js
+index 08c50f26..ba61ad8a 100644
+--- a/frontend/modules/seedlingDemo/wallLaneLeashStall.js
++++ b/frontend/modules/seedlingDemo/wallLaneLeashStall.js
+@@ -47,14 +47,15 @@ export const WALL_LANE_LEASH_STALL = {
+ export const WALL_LANE_LEASH_STALL_DEFAULT = false;
+ 
+ /** The stall grid at the stance: 0..`periods`·period-1 ticks by `step` (the band's side follows `Game.time`). */
+-export const WALL_LANE_LEASH_STALL_RUNG = Object.freeze({ periods: 2, step: 1 });
++export const WALL_LANE_LEASH_STALL_RUNG = Object.freeze({ periods: 2, step: 1, restCuts: 8 });
+ 
+ /** The instrument (ON only): `asked` (stances asked), `unsafe` (stances refused by a leash), `previews`, `kept`, `driven`. */
+-export const WALL_LANE_LEASH_STALL_COUNTS = { asked: 0, unsafe: 0, previews: 0, kept: 0, driven: 0, rows: [] };
++export const WALL_LANE_LEASH_STALL_COUNTS = { asked: 0, unsafe: 0, previews: 0, kept: 0, driven: 0, restPreviews: 0, rest: [], rows: [] };
+ 
+ export function resetWallLaneLeashStallCounts() {
+-    Object.assign(WALL_LANE_LEASH_STALL_COUNTS, { asked: 0, unsafe: 0, previews: 0, kept: 0, driven: 0 });
++    Object.assign(WALL_LANE_LEASH_STALL_COUNTS, { asked: 0, unsafe: 0, previews: 0, kept: 0, driven: 0, restPreviews: 0 });
+     WALL_LANE_LEASH_STALL_COUNTS.rows.length = 0;
++    WALL_LANE_LEASH_STALL_COUNTS.rest.length = 0;
+ }
+ 
+ /** Record one decision (the last 32). */
