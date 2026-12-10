@@ -135,6 +135,19 @@ export function paperLoopsOf(states, visitIds, { story = null } = {}) {
 }
 
 /**
+ * AN-FIRSTLOOPS-RACE-1: the expected first loops from what the HOST holds now: its record, the `mystery:state`s it has
+ * sent so far (`states`, in order) and the questions' `solvedLoops`. Never anything read off the page. The typed rows
+ * call it again on every poll: a state (a paper) or a questionSolved that reaches the host after a one-shot reading
+ * moves the page on, and only an expected rebuilt from the same stream moves with it. A paper the host never sent
+ * stays out of it, so a page that shows one still fails.
+ * `caseData`: `{caseFiles, facts, presentFacts, observations}` (see `expectedFirstLoops`).
+ */
+export function firstLoopsFromBus({ caseData = {}, record = [], states = [], story = null, solvedLoops = new Map() }) {
+    const visitIds = new Set((caseData.caseFiles ?? []).filter((f) => f.visit).map((f) => f.id));
+    return expectedFirstLoops({ ...caseData, record, paperLoops: paperLoopsOf(states, visitIds, { story }), solvedLoops });
+}
+
+/**
  * The mismatches of the page's answers against the expected: `[text]`, each naming the id, the loop wanted, the
  * page's and where the wanted one came from (`o.empty: want 4 (f.box_empty in foyer, first made L4), page 1`).
  * A bracket (`min`..`loop`) accepts any loop in it: a visit resting on a paper held without its visit (`byPaper`,

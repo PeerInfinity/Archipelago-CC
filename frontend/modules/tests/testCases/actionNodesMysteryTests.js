@@ -51,7 +51,7 @@ import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../action
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
 import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
-import { expectedFirstLoops, firstLoopMismatches, foreignStates, paperLoopsOf } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
+import { firstLoopMismatches, firstLoopsFromBus, foreignStates } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
 import { travelUnits } from '../../actionNodes/fixtures/travelUnits.js';
 import { skippedVisitsVerdict } from '../../actionNodes/fixtures/skippedVisits.js';
 import { travelCardText, whereYouAreText } from '../../actionNodes/regionWords.js';
@@ -770,23 +770,37 @@ async function caseDataOf(mystery) {
  * AN-REC-6: the page's `__loops.visit(id)` for every visit the case has, and `__loops.observations()` for every
  * observation, are the loops derived from the host's record (`expectedFirstLoops`, the game's rule). Waits for the page
  * to hold the host's record; a mismatch names the id, the loop wanted, the page's and where the wanted one came from.
- * Returns the expected values.
+ * Returns the expected values it judged against.
+ *
+ * AN-FIRSTLOOPS-RACE-1: `seen` (subscribeMystery) and `watch` (watchLoops) are LIVE, and the expected is rebuilt on every
+ * poll from what the host holds then: its record, the states it has sent (`seen.states`), the questions asked and solved
+ * (`watch`). A state or a questionSolved that reaches the host after the poll began moves the page on, and a one-shot
+ * expected never did (count-at-ten, run 48557156191: STUCK on `found` and `q.who`, both on the host 14 ms too late).
+ * Nothing here is read from the page but the answers judged, so a paper or a solve the host never sent still fails.
  */
-async function pinFirstLoops(t, label, { caseData, states, story, solvedLoops }) {
-    const record = runtime().mysteryRecord();
-    const visitIds = new Set(caseData.caseFiles.filter((f) => f.visit).map((f) => f.id));
-    // AN-NOONBELL-1: only this story's states, as the page reads them (the previous row's case can share a visit id).
-    logForeignStates(t, { states }, story, label);
-    const expected = expectedFirstLoops({ ...caseData, record, paperLoops: paperLoopsOf(states, visitIds, { story }), solvedLoops });
+async function pinFirstLoops(t, label, { caseData, seen, watch, story }) {
+    const fromHost = () => {
+        const record = runtime().mysteryRecord();
+        const solvedLoops = solvedBrackets(watch);
+        return { record, solvedLoops, states: seen.states.length,
+            expected: firstLoopsFromBus({ caseData, record, states: seen.states, story, solvedLoops }) };
+    };
+    let judged = fromHost();
     const read = () => {
+        judged = fromHost();
         const w = pageWindow();
-        if (!w?.__loops || JSON.stringify(w.__loops.record?.()) !== JSON.stringify(record)) return null;
-        return firstLoopMismatches(expected, { visit: (id) => w.__loops.visit(id), observations: w.__loops.observations?.() ?? {} });
+        if (!w?.__loops || JSON.stringify(w.__loops.record?.()) !== JSON.stringify(judged.record)) return null;
+        return firstLoopMismatches(judged.expected, { visit: (id) => w.__loops.visit(id), observations: w.__loops.observations?.() ?? {} });
     };
     await t.pollForCondition(() => read()?.length === 0, `${label}: the page's first loops are the record's`, TIMEOUT_MS, POLL_MS);
     const bad = read();
+    // AN-NOONBELL-1: only this story's states, as the page reads them (the previous row's case can share a visit id).
+    logForeignStates(t, seen, story, label);
+    const { expected, record, solvedLoops, states } = judged;
+    const brackets = [...solvedLoops].map(([q, b]) => `${q} L${b.from}..L${b.to}${b.pending ? ' pending' : ''}`).join(', ') || 'none';
     t.reportCondition(`⛔ ${label}: the page's first loop of each of ${expected.visits.size} visits and ${expected.observations.size} observations is the one derived from the record${
-        bad == null ? ': the page never held the host\'s record' : bad.length ? `: ${bad.join('; ')}` : ''}`, bad?.length === 0);
+        bad == null ? ': the page never held the host\'s record' : bad.length ? `: ${bad.join('; ')}` : ''} (judged against the host's ${
+        record?.length ?? 0}-loop record, ${states} state(s) sent, solved ${brackets})`, bad?.length === 0);
     t.log(`${label}: ${[...expected.visits].map(([id, v]) => `${id}@${v.loop}`).join(' ')} | ${[...expected.observations].map(([id, v]) => `${id}@${v.loop}`).join(' ')}`);
     return expected;
 }
@@ -807,7 +821,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
     const afterOneLoop = async ({ tc: t, mystery, seen }) => {
         caseData = await caseDataOf(mystery);
         t.assertEqual('one loop played before the null pin', 1, runtime().loopNumber);
-        const want = await pinFirstLoops(t, 'after loop 1', { caseData, states: seen.states, story: mystery.story, solvedLoops: solvedBrackets(watch) });
+        const want = await pinFirstLoops(t, 'after loop 1', { caseData, seen, watch, story: mystery.story });
         t.log(`after loop 1, solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to}${b.pending ? ' (pending: null allowed)' : ''}`).join('; ') || 'none'}`);
         const nullVisits = [...want.visits].filter(([, v]) => v.loop == null).map(([id]) => id);
         const nullObs = [...want.observations].filter(([, v]) => v.loop == null).map(([id]) => id);
@@ -901,7 +915,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             const unasked = [...watch.solvedIn.keys()].filter((q) => !watch.askedIn.has(q));
             t.reportCondition(`every question the page solved was asked first (${[...watch.solvedIn].map(([q, l]) => `${q}: asked L${watch.askedIn.get(q)}, questionSolved L${l}`).join('; ')})`,
                 watch.solvedIn.size > 0 && unasked.length === 0);
-            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), states: seen.states, story: mystery.story, solvedLoops: solvedBrackets(watch) });
+            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), seen, watch, story: mystery.story });
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
             t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);
