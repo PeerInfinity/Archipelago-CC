@@ -63,6 +63,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
 
 argvHelp(import.meta.url);
@@ -131,7 +132,8 @@ const PER_TILE_CAP = (() => {
 
 /** ⛔ This shadows the global `URL` for the whole module — see the path
  *  resolution above, which must NOT use `new URL()`. */
-const URL = 'http://localhost:8000/frontend/?rules=presets/maze_loop_worldgen/AP_1/AP_1_rules.json';
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
+const URL = `${HOST}/frontend/?rules=presets/maze_loop_worldgen/AP_1/AP_1_rules.json`;
 const TIMEOUT_MS = 180000;
 
 const browser = await chromium.launch();

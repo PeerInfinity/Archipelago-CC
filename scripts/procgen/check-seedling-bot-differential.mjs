@@ -192,6 +192,7 @@ import { assertLogicOnlyChannel } from './seedlingChannel.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -682,8 +683,8 @@ const WIN_DRIVER = join(HERE, 'seedling-bot-replay-win.py');
  * ⚠ Windows Chrome reaches WSL through `localhost`, so the server must be bound
  * where it can see it (`python3 -m http.server <port>` at the repo root).
  */
-const PAGE_PORT = process.env.SEEDLING_PORT || '8000';
-const PAGE_URL = `http://localhost:${PAGE_PORT}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
+const PAGE_HOST = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '');
+const PAGE_URL = `${PAGE_HOST}/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 
 let failures = 0;
 /**
