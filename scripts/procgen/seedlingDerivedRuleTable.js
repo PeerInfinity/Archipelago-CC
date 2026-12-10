@@ -184,6 +184,7 @@ export function applyDerivedRuleTable(rules, table, { partial = false, rekey = n
             const name = rekey.apExitOf(row.atlas.region_id, row.atlas.exit_id);
             if (!name) throw new Error(`derived-rule table (ER): ${row.key}'s endpoint ${at} compiled to no AP exit`);
             const target = region?.exits?.find((e) => e.name === name);
+            if (!target && process.env.SEEDLING_PROTO_TABLE_LENIENT === '1') { (globalThis.__protoOrphans ??= []).push(row.key); continue; }
             if (!target) throw new Error(`derived-rule table (ER): ${row.key}'s endpoint ${at} compiled to ${name}, which ${row.region} does not hold`);
             const composed = target.access_rule ?? { rule: 'True_' };
             const compare = compareRules(row.rule, composed);

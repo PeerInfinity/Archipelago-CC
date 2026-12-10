@@ -820,6 +820,22 @@ export function buildPlaythroughMaze({
     }
     // TEST-ONLY: the red-first pin's hook into the analyzer's pricing output (`projectRegionToMaze`).
     if (analysisHook) mazeProjection.analysisHook = analysisHook;
+    // ⛓ tile-arrival-strict (B1+bind, PROTOTYPE): a non-exact exit binding follows the atlas's own sub_region when that
+    // piece is one of the candidates that reach the tile (the rules producer rebound a sink door to its landing's piece).
+    else if (process.env.SEEDLING_PROTO_DOOR_BIND === 'landing') {
+        mazeProjection.analysisHook = (region, analysis) => {
+            for (const b of analysis.bindings) {
+                if (b.kind !== 'exit' || b.exact || !b.component) continue;
+                const want = (region.exits ?? []).find((e) => e.exit_id === b.id)?.sub_region;
+                if (!want || want === b.component.id) continue;
+                const alt = (b.alternatives ?? []).find((a) => a.component?.id === want);
+                if (!alt) continue;
+                const prev = { component: b.component, free: b.free, manual: b.manual, conditionSets: b.conditionSets };
+                Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
+                    alternatives: [prev, ...b.alternatives.filter((a) => a !== alt)] });
+            }
+        };
+    }
     const restricted = restrictAtlas(atlas, levels, { start: START_LEVEL });
     const { rules, report } = compileRegionAtlas(restricted, {
         mapDoc,

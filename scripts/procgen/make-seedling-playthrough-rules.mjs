@@ -1135,6 +1135,38 @@ export const doorSinkTilesFor = (levelNumber) => {
     return doorSinkTilesByLevel.get(levelNumber) ?? [];
 };
 export const playthroughDoorSinks = new Map();
+/**
+ * ⛓ tile-arrival-strict (B1+bind, PROTOTYPE `SEEDLING_PROTO_DOOR_BIND=landing`): a SINK door is walked into from the side
+ * the player stands on, which is where the game puts them when they come back through it: the piece holding the door's
+ * own LANDING (the return-spawn pairing, `seedlingReturnSpawns`). The analyzer binds a non-exact tile to the NEAREST piece;
+ * when that is not the landing's piece, the binding moves to the landing's piece IF that piece is one of the candidates
+ * that reach the door (its ways then price the step), else it stays and is reported.
+ */
+const PROTO_DOOR_BIND = process.env.SEEDLING_PROTO_DOOR_BIND ?? 'off';
+export const playthroughDoorRebinds = [];
+function bindSinkDoorsToLanding(level, region, analysis) {
+    const sinks = new Set((playthroughDoorSinks.get(level.level) ?? []).map((x) => x.split(':')[0]));
+    if (!sinks.size) return;
+    const exitTile = new Map(region.exits.map((e) => [e.exit_id, e.entrance_tile]));
+    const pieceOf = (id) => analysis.bindings.find((b) => b.kind === 'exit' && b.id === id)?.component?.id ?? null;
+    for (const e of (level.entities ?? []).filter((x) => LINK_TAGS.includes(x.type))) {
+        const id = outExitId(e);
+        const b = analysis.bindings.find((x) => x.kind === 'exit' && x.id === id);
+        const t = exitTile.get(id);
+        if (!b?.component || b.exact || !t || !sinks.has(`${t[0]},${t[1]}`)) continue;
+        const via = RETURN_SPAWNS.get(returnKey(level.level, Math.floor(e.x / TILE), Math.floor(e.y / TILE)))?.via;
+        const landing = via ? inExitId(via.level, { x: via.x, y: via.y }) : null;
+        const target = landing ? pieceOf(landing) : null;
+        if (!target || target === b.component.id) continue;
+        const alt = (b.alternatives ?? []).find((a) => a.component?.id === target);
+        if (!alt) { playthroughDoorRebinds.push({ level: level.level, door: id, from: b.component.id, to: target, moved: false }); continue; }
+        playthroughDoorRebinds.push({ level: level.level, door: id, from: b.component.id, to: target, moved: true });
+        const prev = { component: b.component, free: b.free, manual: b.manual, depth: null, conditionSets: b.conditionSets };
+        Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
+            alternatives: [prev, ...(b.alternatives ?? []).filter((a) => a !== alt)],
+            reason: `${b.reason}; REBOUND to the piece holding its landing ${landing} (tile-arrival-strict B1+bind)` });
+    }
+}
 function stampDoorSinks(level, grid, arrivals) {
     // a kinds-only call (`arrivals: false`, the quiet atlas's own) gets none: the sinks read that atlas (as the arrival tiles do).
     if (!PROTO_DOOR_SINK || !arrivals) return grid;
@@ -1790,6 +1822,7 @@ export function buildPlaythroughAtlas() {
         const analysis = analyzeRegion(region, analysisGridFor(level),
             PROTO_ARRIVAL_WALK ? { ...levelOptions, crossingFilter: arrivalWalkFilter(level) } : levelOptions);
         if (PROTO_ARRIVAL_WALK) dropArrivalWalkRows(level, analysis);
+        if (PROTO_DOOR_BIND === 'landing') bindSinkDoorsToLanding(level, region, analysis);
         const floor = entryGateOf(level, baseGridFor(level));
         if (floor !== null) {
             note(`${regionId}: no binding reaches a dry component — FLOORED by its entry gate ${floor} `
