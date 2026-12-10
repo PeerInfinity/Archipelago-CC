@@ -1,13 +1,13 @@
 diff --git a/frontend/modules/seedlingDemo/solverBot.js b/frontend/modules/seedlingDemo/solverBot.js
-index f1e974de..4fd53f1a 100644
+index f1e974de..e2db07ea 100644
 --- a/frontend/modules/seedlingDemo/solverBot.js
 +++ b/frontend/modules/seedlingDemo/solverBot.js
 @@ -34575,6 +34575,9 @@ function solveSegmentUnder({
                   * name, never returned as the goal.
                   */
                  const driveGuard = CONTACT_FIDELITY.previewBeamTowerDrift;
-+                const __ppa = globalThis.__PPA && dodge.partial && !dodge.series && !dodge.lane
-+                    ? { t: run.ticksCompleted, level: run.level, at: dodge.at, ticks: dodge.ticks, h0: run.ledger('playerHits').length } : null; // AUDIT-TEMP
++                const __ppa = globalThis.__PPA && dodge.partial && (globalThis.__PPA_SERIES || !dodge.series) && !dodge.lane
++                    ? { t: run.ticksCompleted, level: run.level, at: dodge.at, ticks: dodge.ticks, series: dodge.series === true, upto, h0: run.ledger('playerHits').length } : null; // AUDIT-TEMP
 +                if (__ppa) globalThis.__PPA.push(__ppa); // AUDIT-TEMP
                  for (let i = 0; i < upto; i += 1) {
                      const sm = dodge.walk.samples[i];

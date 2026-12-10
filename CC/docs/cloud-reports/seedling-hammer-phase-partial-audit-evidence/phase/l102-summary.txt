@@ -1,0 +1,2 @@
+-
+    {'OFF hit-from-own-stall': 108, 'OFF hitless': 16, 'OFF kept own': 124, 'OFF kept own w/ hit': 108, 'OFF ref:beamtower@208,248': 54, 'OFF ref:gate': 108, 'OFF ref:spinningaxe@112,144': 2, 'ON hitless': 58, 'ON kept own': 64, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 2736, 'ON ppRefused>0': 108, 'ON ppRows': 2736, 'ON ref:beamtower@208,248': 114, 'ON ref:spinningaxe@112,144': 8, 'differ': 42, 'n': 180}
