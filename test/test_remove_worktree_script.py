@@ -476,22 +476,67 @@ def test_open_pr_head_in_the_manifest_refuses(sb):
     assert rc == 0, out
 
 
-def test_box_lock_held_by_someone_else_refuses(sb):
+def write_lock(sb, pid, **extra):
+    lockdir = os.path.join(sb.env['XDG_CACHE_HOME'], 'seedling-box')
+    os.makedirs(lockdir, exist_ok=True)
+    with open(os.path.join(lockdir, 'lock.json'), 'w') as f:
+        json.dump({'token': 'tok', 'pid': pid, 'name': 'npm test x', 'kind': 'browser',
+                   'since': 'now', **extra}, f)
+
+
+def test_box_lock_on_a_manifest_tree_refuses(sb):
     sha, path, items = full_set(sb, 'a')
     m = sb.manifest(items)
     holder = sb.spawn(['sleep', '60'], cwd=sb.tmp)
-    lockdir = os.path.join(sb.env['XDG_CACHE_HOME'], 'seedling-box')
-    os.makedirs(lockdir)
-    with open(os.path.join(lockdir, 'lock.json'), 'w') as f:
-        json.dump({'token': 'tok', 'pid': holder.pid, 'name': 'npm test x', 'kind': 'browser',
-                   'since': 'now'}, f)
+    # the lock names the tree through a symlink: the match is on realpaths
+    link = os.path.join(sb.tmp, 'link-to-a')
+    os.symlink(path, link)
+    write_lock(sb, holder.pid, repo=link)
     before = sb.state()
     rc, out = sb.run(m, go=True)
     assert rc == 2 and "REFUSED: box lock held by 'npm test x'" in out, out
+    assert 'its tree is one this manifest removes' in out, out
     assert sb.state() == before
     # under the holder's own token it passes
     rc, out = sb.run(m, go=True, env={'SEEDLING_BOX_LOCK_TOKEN': 'tok'})
     assert rc == 0, out
+
+
+def test_box_lock_naming_no_tree_refuses(sb):
+    sha, path, items = full_set(sb, 'a')
+    m = sb.manifest(items)
+    holder = sb.spawn(['sleep', '60'], cwd=sb.tmp)
+    write_lock(sb, holder.pid)
+    before = sb.state()
+    rc, out = sb.run(m, go=True)
+    assert rc == 2 and 'the lock names no tree' in out, out
+    assert sb.state() == before
+
+
+def test_box_lock_on_another_tree_is_logged_and_does_not_refuse(sb):
+    sha, path, items = full_set(sb, 'a')
+    keep_sha, keep_path, _ = full_set(sb, 'keep')   # not in the manifest
+    m = sb.manifest(items)
+    holder = sb.spawn(['sleep', '60'], cwd=sb.tmp)
+    write_lock(sb, holder.pid, repo=keep_path)
+    rc, out = sb.run(m, go=True)
+    assert rc == 0, out
+    assert f"box lock: held by 'npm test x' (pid {holder.pid}" in out, out
+    assert f'tree {keep_path}' in out and 'not a manifest tree; going on' in out, out
+    assert 'REFUSED' not in out, out
+    assert gone(sb, 'a', path) and intact(sb, 'keep', keep_path)
+
+
+def test_stale_box_lock_on_a_manifest_tree_goes(sb):
+    sha, path, items = full_set(sb, 'a')
+    m = sb.manifest(items)
+    dead = sb.spawn(['true'], cwd=sb.tmp)
+    dead.wait()
+    write_lock(sb, dead.pid, repo=path)
+    rc, out = sb.run(m, go=True)
+    assert rc == 0, out
+    assert 'box lock' not in out, out
+    assert gone(sb, 'a', path)
 
 
 def test_fetch_failure_refuses(sb):
