@@ -897,7 +897,12 @@ describe('⛓⛓⛓ a maze ROOM session closes into the library as ONE `replace-
                 const payload = sidecars[region].playable_payload;
                 const added = Object.keys(lab).filter((k) => !Object.hasOwn(was, k));
                 expect(added).toEqual(['action_lib', 'shared_world', 'level', 'tile_size', 'origin']);
+                // ⛓ lab-maze-capture-complete (6): each exit also keeps its landing tile (`arrivalTile`), byte-equal.
+                const arrivals = (o) => o.exits.filter((e) => e.arrivalTile !== undefined).map((e) => [e.exit_id, e.arrivalTile]);
+                expect(arrivals(lab).length).toBeGreaterThan(0);
+                expect(JSON.stringify(arrivals(lab))).toBe(JSON.stringify(arrivals(payload)));
                 const rest = Object.fromEntries(Object.entries(lab).filter(([k]) => !added.includes(k)));
+                rest.exits = rest.exits.map(({ arrivalTile: _a, ...e }) => e);
                 expect(JSON.stringify(rest)).toBe(JSON.stringify(was));
                 for (const k of added) expect(JSON.stringify(lab[k]), k).toBe(JSON.stringify(payload[k]));
             } else {
