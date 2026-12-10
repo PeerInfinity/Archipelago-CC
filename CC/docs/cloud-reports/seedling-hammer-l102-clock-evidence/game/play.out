@@ -1,0 +1,8 @@
+# box lock: TAKEN by seedling-hammer-beam-tower witness (browser, pid 8473) — head 5a24672a0, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW {"tape":"l102-clock-d22","rep":1,"page":"seedling_bot_ap_p4h","finished":true,"obs":583,"tick_count":582,"end":{"level":104,"x":136,"y":136},"hits":0,"maxHits":0,"contactTicks":0,"firstContact":null,"deaths":null,"slots":[],"bulbLast":"never seen","verdict":"GAME YES"}
+ROW {"tape":"l102-clock-d22","rep":2,"page":"seedling_bot_ap_p4h","finished":true,"obs":583,"tick_count":582,"end":{"level":104,"x":136,"y":136},"hits":0,"maxHits":0,"contactTicks":0,"firstContact":null,"deaths":null,"slots":[],"bulbLast":"never seen","verdict":"GAME YES"}
+# box lock: TAKEN by seedling-hammer-beam-tower witness (browser, pid 9249) — head 5a24672a0, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW {"tape":"l102-clock-d26","rep":1,"page":"seedling_bot_ap_p4h","finished":true,"obs":588,"tick_count":587,"end":{"level":104,"x":136,"y":136},"hits":0,"maxHits":0,"contactTicks":0,"firstContact":null,"deaths":null,"slots":[],"bulbLast":"never seen","verdict":"GAME YES"}
+ROW {"tape":"l102-clock-d26","rep":2,"page":"seedling_bot_ap_p4h","finished":true,"obs":588,"tick_count":587,"end":{"level":104,"x":136,"y":136},"hits":0,"maxHits":0,"contactTicks":0,"firstContact":null,"deaths":null,"slots":[],"bulbLast":"never seen","verdict":"GAME YES"}

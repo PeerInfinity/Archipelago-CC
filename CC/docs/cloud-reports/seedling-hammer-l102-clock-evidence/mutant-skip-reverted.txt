@@ -1,0 +1,9 @@
+[31m     [31m×[31m the first `skip` DISTINCT cuts are passed over, and the next is kept[39m[32m 18[2mms[22m[39m
+[31m     [31m×[31m a cut of another kind at the same tick is another cut[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m a cut met again keeps the answer it had (a kept cut stays kept)[39m[32m 1[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 3 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m21 passed[39m[22m[90m (24)[39m
+[31m     [31m×[31m d=22 ON: the ladder without the arm refuses, three cuts refuse, the fourth solves hitless into L104[39m[33m 54943[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[33m3 skipped[39m[90m (4)[39m
