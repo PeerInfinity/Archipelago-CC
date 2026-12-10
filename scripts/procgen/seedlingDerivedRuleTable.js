@@ -197,6 +197,8 @@ export function applyDerivedRuleTable(rules, table, { partial = false, rekey = n
         // `partial`: a compile restricted to some levels (a measurement) carries only those levels' elements, and only the
         // exits into levels it holds — the rest are skipped there (the whole compile refuses a missing one).
         if (partial && !target) continue;
+        // tile-arrival-strict PROTOTYPE (scratch measure only): a renamed sub-region orphans its key; skip, and count it.
+        if (!target && process.env.SEEDLING_PROTO_TABLE_LENIENT === '1') { (globalThis.__protoOrphans ??= []).push(row.key); continue; }
         if (!target) throw new Error(`derived-rule table: ${row.key} names no element of the compiled document`);
         const composed = target.access_rule ?? { rule: 'True_' };
         const compare = compareRules(row.rule, composed);

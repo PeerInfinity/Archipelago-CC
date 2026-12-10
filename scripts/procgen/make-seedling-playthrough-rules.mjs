@@ -621,6 +621,11 @@ const gridFor = (level, options = {}) => {
     if (gate === null) return base;
     return { ...base, cells: base.cells.map((c) => (c.kind === 'gated' && gateKeyOf(c) === gate ? { ...c, kind: 'open', conditions: [] } : c)) };
 };
+// ⛓ tile-arrival-strict (B): the door sinks go on LAST and only on the grid the ANALYZER reads (and every reader that must
+// see the analysed grid: `playthroughGridFor`, i.e. the partition and the maze). The producer's own geometric floods (the
+// button-event sides, the entry-gate floor premise, T/K, which already exempt doors) keep reading `gridFor`, unsinked:
+// a door is still part of the side it stands in.
+const analysisGridFor = (level, options = {}) => stampDoorSinks(level, gridFor(level, options), options.arrivals !== false);
 /**
  * ⛓⛓ rules-axe-arc-build — THE SPINNING AXE'S SPIN DIRECTION (⚖ Robert 2026-11-28: the axe "is intended to block travel in
  * that direction"; "Dash counts"; `seedlingAxeArcGates.js` holds the rule, its terms and its citations). Per level, the
@@ -983,6 +988,53 @@ function stampTrapTongues(level, grid) {
     playthroughTrapTongues.set(level.level, { traps: out.traps, sealed: out.sealed });
     return out.grid;
 }
+/**
+ * ⛓⛓ tile-arrival-strict (B, PROTOTYPE; Phase 0, not landed) — **A DOOR NOBODY LANDS ON IS AN EXIT SINK.** A tile under
+ * a transition primitive's box (`out_*` entrance tile) that is not also an arrival tile (`in_*` entrance tile) cannot be
+ * walked through in the game: the first tick the player's box overlaps it after not overlapping it fires the jump
+ * (`Teleporter.as:88-106`; Stairs share the class). An arrival tile is standable (the arrival overlap is latched,
+ * `Teleporter.as:66-72`, `Game.as:870-878`). So such a tile is the analyzer's `sink` (enterable from anywhere, leavable
+ * from nowhere), set before components and crossings are found. Read off the quiet atlas's exits; no level literal.
+ * `SEEDLING_PROTO_DOOR_SINK=off` turns it off (prototype arms only).
+ */
+const PROTO_DOOR_SINK = process.env.SEEDLING_PROTO_DOOR_SINK !== 'off';
+let doorSinkTilesByLevel = null;
+export const doorSinkTilesFor = (levelNumber) => {
+    if (!doorSinkTilesByLevel) {
+        const { atlas } = derivePlaythroughLayer(LEVELS, { quiet: true });
+        doorSinkTilesByLevel = new Map();
+        for (const region of atlas.regions) {
+            const k = (t) => `${t[0]},${t[1]}`;
+            const lands = new Set(region.exits.filter((e) => e.exit_id.startsWith('in_') && e.entrance_tile).map((e) => k(e.entrance_tile)));
+            const doors = region.exits.filter((e) => e.exit_id.startsWith('out_') && e.entrance_tile && !lands.has(k(e.entrance_tile)))
+                .map((e) => e.entrance_tile);
+            if (!doorSinkTilesByLevel.has(region.map_ref)) doorSinkTilesByLevel.set(region.map_ref, []);
+            doorSinkTilesByLevel.get(region.map_ref).push(...doors);
+        }
+    }
+    return doorSinkTilesByLevel.get(levelNumber) ?? [];
+};
+export const playthroughDoorSinks = new Map();
+function stampDoorSinks(level, grid, arrivals) {
+    // a kinds-only call (`arrivals: false`, the quiet atlas's own) gets none: the sinks read that atlas (as the arrival tiles do).
+    if (!PROTO_DOOR_SINK || !arrivals) return grid;
+    const ox = grid.origin?.x ?? 0; const oy = grid.origin?.y ?? 0;
+    let cells = null;
+    const stamped = [];
+    for (const [x, y] of doorSinkTilesFor(level.level)) {
+        const gx = x - ox; const gy = y - oy;
+        if (gx < 0 || gy < 0 || gx >= grid.width || gy >= grid.height) continue;
+        const i = gy * grid.width + gx;
+        const c = grid.cells[i];
+        if (!c || c.kind === 'wall' || c.kind === 'sink') continue;
+        cells ??= [...grid.cells];
+        cells[i] = { ...c, kind: 'sink', labels: [...(c.labels ?? []), 'door'] };
+        stamped.push(`${x},${y}:${c.kind}`);
+    }
+    if (!cells) return grid;
+    playthroughDoorSinks.set(level.level, stamped);
+    return { ...grid, cells };
+}
 const rawBaseGridFor = (level, { directionalLocks, arrivals }) => {
     const build = (extra) => SEM.buildSeedlingRegionGrid(
         { x: 0, y: 0, w: level.width, h: level.height }, level,
@@ -1301,7 +1353,7 @@ function stampOffGridGatedSolids(level, grid) {
     return { ...grid, cells };
 }
 /** ⛓ SWIM T4 — the analyzer grid this generator builds for one level (the census's read). Additive. */
-export const playthroughGridFor = (level, options) => gridFor(level, options);
+export const playthroughGridFor = (level, options) => analysisGridFor(level, options);
 /**
  * ⛓ L40's HAND RULING ON THE GRID (session tile-primitives-sphere-order-6, ⚖ 2026-10-28 "Static now, mechanism later") — the
  * grid a cell-level reader (the maze world) plays, with `OV.L40_EAST_RULE` applied as this generator applies it to the
@@ -1310,7 +1362,7 @@ export const playthroughGridFor = (level, options) => gridFor(level, options);
  * fire-pushed block and the grouped locks are not modelled. Every other level's grid is `playthroughGridFor`'s.
  */
 export const playthroughHandRuledGridFor = (level, options) => {
-    const grid = gridFor(level, options);
+    const grid = analysisGridFor(level, options); // ⛓ tile-arrival-strict (B): the maze plays the analysed grid
     if (level.level !== OV.L40_EAST_RULE.level) return grid;
     const ruled = resolveFull(OV.L40_EAST_RULE.condition);
     if (JSON.stringify(ruled) !== JSON.stringify({ rule: 'And', children: [FIRE_RULE, WEAPON_RULE] })) {
@@ -1605,7 +1657,7 @@ export function buildPlaythroughAtlas() {
         const regionId = region.region_id;
         const level = levelOf(region.map_ref);
         const levelOptions = playthroughAnalyzerOptionsFor(level);
-        const analysis = analyzeRegion(region, gridFor(level), levelOptions);
+        const analysis = analyzeRegion(region, analysisGridFor(level), levelOptions);
         const floor = entryGateOf(level, baseGridFor(level));
         if (floor !== null) {
             note(`${regionId}: no binding reaches a dry component — FLOORED by its entry gate ${floor} `
