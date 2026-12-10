@@ -1,5 +1,6 @@
 // MainContentUI - Central panel containing console and connection status
 
+import { subscribeWithReplay } from '../../../app/core/eventBus.js';
 import ConsoleUI from './consoleUI.js';
 import { stateManagerProxySingleton as stateManager } from '../../stateManager/index.js';
 import messageHandler from '../core/messageHandler.js';
@@ -200,7 +201,8 @@ class MainContentUI {
       this.initializeElements(this.container.element);
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       // ADDED: Ensure cleanup
