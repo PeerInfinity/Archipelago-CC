@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BUTTONS, createNesEmulator, SPACE_CONSOLE_RAM, SPACE_PRG_RAM } from './nesEmulator.js';
 import { buildRomImage } from '../nesRom/romImage.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 
 const ENGINE = fileURLToPath(new URL('../nesRom/engine/', import.meta.url));
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const engine = new Uint8Array(readFileSync(`${ENGINE}engine.nes`));
 const layout = JSON.parse(readFileSync(`${ENGINE}engine.layout.json`, 'utf8'));
 const rules = JSON.parse(readFileSync(`${PRESETS}procgen_maze/AP_1/AP_1_rules.json`, 'utf8'));
-const { bytes: ROM } = buildRomImage({ engine, layout, rules });
+const { bytes: ROM } = buildRomImage({ engine, layout, rules, art: nesArtSourcesSync(rules) });
 const n = (v) => parseInt(v, 16);
 const MB = n(layout.mailbox.offset);
 const F = Object.fromEntries(Object.entries(layout.mailbox.fixed).map(([k, v]) => [k, n(v)]));

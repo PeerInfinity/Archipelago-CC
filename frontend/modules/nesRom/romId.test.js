@@ -15,11 +15,15 @@ import * as manifestModule from './manifest.js';
 import { buildManifest, romIdFor } from './manifest.js';
 import { packWorld } from './packWorld.js';
 import { readMazeRules } from './worldInput.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+/** packWorld with the world's own art sources (S3c: format 2 carries the art). */
+const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
 const WORLDS = ['procgen_maze/AP_1', 'procgen_maze/AP_2', 'procgen_maze/AP_3', 'procgen_topdown/AP_1'];
-const romId = (rules) => packWorld(rules).manifest.rom_id;
+const romId = (rules) => packArt(rules).manifest.rom_id;
 /** The rom_id definition recomputed with node:crypto: shares no helper with the code under test (no hash.js). */
 const recompute = (game, bytes) => createHash('sha1')
     .update(Buffer.from(String(game), 'utf8')).update(Buffer.from([0x00])).update(Buffer.from(bytes))
@@ -35,10 +39,10 @@ describe('rom_id over game name + packed world', () => {
         // hash.js's own sha1 against the same vector, as a separate check of that helper
         expect(toHex(sha1(new Uint8Array([...utf8('G'), 0, 1, 2, 3]))).slice(0, 8)).toBe('8450a38f');
         for (const p of WORLDS) {
-            const { bytes, manifest } = packWorld(load(p));
+            const { bytes, manifest } = packArt(load(p));
             expect(Number(manifest.rom_id), p).toBe(recompute(manifest.game, bytes));
         }
-        const { bytes, manifest } = packWorld(load('procgen_maze/AP_3'));
+        const { bytes, manifest } = packArt(load('procgen_maze/AP_3'));
         expect(Number(manifest.rom_id)).toBe(romIdFor(manifest.game, bytes));
         expect(manifest.rom_id).toMatch(/^0x[0-9a-f]{8}$/);
         expect(manifestModule.romIdOf).toBeUndefined();
@@ -59,7 +63,7 @@ describe('rom_id over game name + packed world', () => {
         const b = structuredClone(a);
         const room = Object.values(b.preset_sidecars['1'])[0].playable_payload;
         room.tiles[0] = room.tiles[0] ? 0 : 1;
-        const pa = packWorld(a), pb = packWorld(b);
+        const pa = packArt(a), pb = packArt(b);
         expect(pb.manifest.game).toBe(pa.manifest.game);
         expect(pb.bytes).not.toEqual(pa.bytes);
         expect(pb.manifest.data_version).toBe(pa.manifest.data_version); // names unchanged: only the data moved
@@ -90,8 +94,8 @@ describe('rom_id over game name + packed world', () => {
         const wall = structuredClone(base);
         const room = Object.values(wall.preset_sidecars['1'])[0].playable_payload;
         room.tiles[0] = room.tiles[0] ? 0 : 1;
-        const wallBytes = packWorld(wall).bytes;
-        const baseBytes = packWorld(base).bytes;
+        const wallBytes = packArt(wall).bytes;
+        const baseBytes = packArt(base).bytes;
         let diffBits = 0;
         for (let i = 0; i < baseBytes.length; i++) {
             let x = baseBytes[i] ^ wallBytes[i];
@@ -105,19 +109,19 @@ describe('rom_id over game name + packed world', () => {
             s.playable_payload.obstacles.some((o) => o.id === 'door_blue')).playable_payload;
         expect(DEFAULT_OBSTACLES.door_blue).toBeTruthy();
         doorRoom.obstacleLib = { ...doorRoom.obstacleLib, door_blue: { ...DEFAULT_OBSTACLES.door_blue, clear_set: [['key_blue', 'key_red']] } };
-        const gated = packWorld(gate);
+        const gated = packArt(gate);
         expect(gated.manifest.rom_id).not.toBe(id);
 
         const renamed = structuredClone(base);
         renamed.game_name = 'Procgen Maze 2';
-        const r = packWorld(renamed);
+        const r = packArt(renamed);
         expect(r.bytes).toEqual(baseBytes);
         expect(r.manifest.rom_id).not.toBe(id);
     });
 
     it('acceptance 4: build the header, scan it, and its rom_id is the manifest\'s', () => {
         for (const p of WORLDS) {
-            const { bytes, manifest } = packWorld(load(p));
+            const { bytes, manifest } = packArt(load(p));
             const prg = new Uint8Array(0x8000);
             prg.set(buildHeader(manifest), 0x7F00);
             const scanned = scanHeader(prg).header.rom_id;

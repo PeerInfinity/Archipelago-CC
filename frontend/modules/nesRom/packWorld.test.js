@@ -1,5 +1,5 @@
 /**
- * Acceptance 2 (S1 brief): `unpackWorld(packWorld(w))`, with the names put
+ * Acceptance 2 (S1 brief): `unpackWorld(packArt(w))`, with the names put
  * back, equals the maze's own `deserializeMazeWorld(sidecar)` on every v1
  * field, for every room of every test world.
  */
@@ -10,6 +10,10 @@ import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 import { canonicalJson } from './hash.js';
 import { clearanceRule } from './ruleBytecode.js';
 import { DATA_FORMAT_VERSION, describeUnpacked, packWorld, unpackWorld } from './packWorld.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+/** packWorld with the world's own art sources (S3c: format 2 carries the art). */
+const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
@@ -36,7 +40,7 @@ describe('packWorld round trip (acceptance 2)', () => {
     for (const p of WORLDS) {
         it(`${p}: every room's v1 fields survive pack → unpack`, () => {
             const rules = load(p);
-            const { bytes, manifest } = packWorld(rules);
+            const { bytes, manifest } = packArt(rules);
             const described = describeUnpacked(unpackWorld(bytes), manifest);
             const sidecars = rules.preset_sidecars['1'];
             expect([...described.keys()].sort()).toEqual(Object.keys(sidecars).sort());
@@ -49,8 +53,8 @@ describe('packWorld round trip (acceptance 2)', () => {
 
     it('packs deterministically (same bytes twice) and refuses a wrong magic or format version', () => {
         const rules = load('procgen_maze/AP_3');
-        const a = packWorld(rules).bytes;
-        expect(packWorld(rules).bytes).toEqual(a);
+        const a = packArt(rules).bytes;
+        expect(packArt(rules).bytes).toEqual(a);
         const badMagic = a.slice(); badMagic[0] = 0x58;
         expect(() => unpackWorld(badMagic)).toThrow(/magic/);
         const badVersion = a.slice(); badVersion[4] = DATA_FORMAT_VERSION + 1;
@@ -58,7 +62,7 @@ describe('packWorld round trip (acceptance 2)', () => {
     });
 
     it('header counts match the manifest; one wall bit per cell; the AP_3 shared door/key cell keeps both entries', () => {
-        const { bytes, manifest, sizes } = packWorld(load('procgen_maze/AP_3'));
+        const { bytes, manifest, sizes } = packArt(load('procgen_maze/AP_3'));
         const t = unpackWorld(bytes);
         expect([t.roomCount, t.itemCount, t.locationCount, t.exitCount, t.entranceCount, t.gateCount]).toEqual(
             ['regions', 'items', 'locations', 'exits', 'entrances', 'gates'].map((k) => manifest[k].length));

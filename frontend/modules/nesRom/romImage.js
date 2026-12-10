@@ -6,12 +6,13 @@
  * the world as a rules.json OBJECT, never a path (⚖ Robert 2026-12-08, "a system that
  * doesn't require the game data to come from a preset").
  *
- *   const { bytes } = buildRomImage({ engine, layout, rules });
+ *   const { bytes } = buildRomImage({ engine, layout, rules, art });
  *
  *   engine  the engine image's bytes (the `frontend/modules/nesRom/engine/` submodule's
  *           engine.nes: the engine repo's `release` branch)
  *   layout  that release's engine.layout.json, parsed
  *   rules   a maze world's rules.json, parsed
+ *   art     the world's art sources, `{ font, frames }` (chr.js; node: scripts/nesrom/nesArt.mjs)
  *
  * Steps: refuse a layout this converter does not know (checkEngineLayout); refuse an
  * engine image whose sha256/size is not the layout's, or whose two holes are not empty;
@@ -20,9 +21,10 @@
  * (buildHeader with the layout's mailbox space/offset, ring slots, tick and
  * capabilities) into the header slot, at engine.layout.json's FILE offsets; then scan
  * the result and require exactly one valid header, at the layout's slot, carrying
- * the manifest's rom_id. Nothing else in the image changes: the look is the engine's
- * built-in placeholder CHR (S2), which a later data format replaces. The world's
- * features are checked against the release's `features` list (features.js).
+ * the manifest's rom_id. Nothing else in the image changes: since data format 2 (S3c) the
+ * look (CHR tiles, palettes, metatiles) is in the data slot, and the engine copies it to
+ * CHR-RAM at boot. The world's features are checked against the release's `features`
+ * list (features.js).
  */
 import { DATA_FORMAT_VERSION } from './dataFormat.js';
 import { packWorld } from './packWorld.js';
@@ -42,7 +44,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.2.0 (S3b): the ring, location checks, exits (EXIT_PENDING, ARRIVE/PARK/STAY), the
     // vanilla fallback and the goal flag; the mirror grew to 0x160 and the S2
     // harness-inventory block is gone, so a 0.1.0 release is refused (its harness differs).
-    engine_version: ['0.2.0'],
+    // 0.3.0 (S3c): the art. Data format 2 (the looks, palettes and CHR in the data slot);
+    // no CHR-ROM (8 KiB CHR-RAM the engine fills at boot), so the image is 32 KiB + 16.
+    // A 0.2.0 release reads data format 1 and is refused.
+    engine_version: ['0.3.0'],
     mapper: [4],
 });
 
@@ -101,18 +106,19 @@ export function prgOf(image, layout) {
 }
 
 /**
- * @param {{ engine: Uint8Array, layout: object, rules: object, player?: string, packOpts?: object }} args
+ * @param {{ engine: Uint8Array, layout: object, rules: object, art: object, player?: string, packOpts?: object }} args
  * @returns {{ bytes: Uint8Array, packed: object, manifest: object, header: Uint8Array,
  *             mailbox: object, scan: object, headerLayout: object }}
  */
-export function buildRomImage({ engine, layout, rules, player = '1', packOpts = {} }) {
+export function buildRomImage({ engine, layout, rules, art, player = '1', packOpts = {} }) {
     const who = 'buildRomImage';
     checkEngineLayout(layout);
     const eng = engine instanceof Uint8Array ? engine : Uint8Array.from(engine);
     checkEngineImage(eng, layout);
     // the world's features are checked against the RELEASE's list (S3b: 0.2.0 implements
     // every v1 feature, so a world is refused by name only for something it truly lacks)
-    const packed = packWorld(rules, { engineFeatures: layout.features, ...packOpts, player });
+    if (!art) throw new Error(`${who}: no art sources ({ font, frames }: scripts/nesrom/nesArt.mjs)`);
+    const packed = packWorld(rules, { engineFeatures: layout.features, ...packOpts, art, player });
     const slotMax = num(layout.data_slot.max_size);
     if (packed.bytes.length > slotMax) throw new Error(`${who}: the world packs to ${packed.bytes.length} bytes; the data slot holds ${slotMax}`);
     const headerLayout = headerLayoutOf(layout);

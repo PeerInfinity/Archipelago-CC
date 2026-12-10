@@ -17,6 +17,10 @@ import {
 import { packWorld } from './packWorld.js';
 import { scanHeader } from './apHeader.js';
 import { romIdFor, hex32 } from './manifest.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+/** packWorld with the world's own art sources (S3c: format 2 carries the art). */
+const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
 const ENGINE = fileURLToPath(new URL('./engine/', import.meta.url));
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
@@ -48,12 +52,12 @@ describe('buildRomImage (acceptance 3)', () => {
     for (const p of WORLDS) {
         it(`${p}: one valid header at the slot, rom_id = packWorld's, deterministic, in-memory = preset`, () => {
             const rules = load(p);
-            const a = buildRomImage({ engine, layout, rules });
+            const a = buildRomImage({ engine, layout, rules, art: nesArtSourcesSync(rules) });
             // exactly one valid header (scanHeader throws on 0 or >1), at the layout's slot
             const scan = scanHeader(prgOf(a.bytes, layout));
             expect(scan.offset).toBe(n(layout.header_slot.prg_offset));
             // its rom_id is packWorld's (packed separately), and SHA-1(game ‖ 0 ‖ data)[0..4]
-            const packed = packWorld(load(p));
+            const packed = packArt(load(p));
             expect(hex32(scan.header.rom_id)).toBe(packed.manifest.rom_id);
             expect(scan.header.rom_id).toBe(romIdFor(packed.manifest.game, packed.bytes));
             // the data slot holds exactly the packed bytes; the rest of the slot stays zero
@@ -61,10 +65,10 @@ describe('buildRomImage (acceptance 3)', () => {
             expect(a.bytes.subarray(ds, ds + packed.bytes.length)).toEqual(packed.bytes);
             expect(a.bytes.subarray(ds + packed.bytes.length, ds + n(layout.data_slot.max_size)).every((b) => b === 0)).toBe(true);
             // byte-identical rebuild
-            expect(sha256(buildRomImage({ engine, layout, rules: load(p) }).bytes)).toBe(sha256(a.bytes));
+            expect(sha256(buildRomImage({ engine, layout, rules: load(p), art: nesArtSourcesSync(load(p)) }).bytes)).toBe(sha256(a.bytes));
             // the same world as an in-memory object: a structured clone, built without a path
             const inMemory = structuredClone(rules);
-            expect(sha256(buildRomImage({ engine: Uint8Array.from(engine), layout: structuredClone(layout), rules: inMemory }).bytes))
+            expect(sha256(buildRomImage({ engine: Uint8Array.from(engine), layout: structuredClone(layout), rules: inMemory, art: nesArtSourcesSync(inMemory) }).bytes))
                 .toBe(sha256(a.bytes));
             // outside the two slots the image is the engine, byte for byte
             const hs = layout.image.header_slot_file_offset;
@@ -82,7 +86,7 @@ describe('buildRomImage (acceptance 3)', () => {
     }
 
     it('different worlds give different images and rom_ids', () => {
-        const ids = WORLDS.map((p) => buildRomImage({ engine, layout, rules: load(p) }).manifest.rom_id);
+        const ids = WORLDS.map((p) => buildRomImage({ engine, layout, rules: load(p), art: nesArtSourcesSync(load(p)) }).manifest.rom_id);
         expect(new Set(ids).size).toBe(WORLDS.length);
     });
 });
@@ -92,24 +96,26 @@ describe('refusals', () => {
     const withLayout = (patch) => { const l = structuredClone(layout); patch(l); return l; };
     it('a layout this converter does not know is refused by name', () => {
         expect(() => checkEngineLayout(withLayout((l) => { l.spec = '2.0'; }))).toThrow(/unknown spec "2.0"/);
-        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 2; }))).toThrow(/unknown data_format_version 2/);
+        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version += 1; }))).toThrow(new RegExp(`unknown data_format_version ${layout.data_format_version + 1}`));
+        expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 1; }))).toThrow(/unknown data_format_version 1/); // S3b's format
+        expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.2.0'; }))).toThrow(/unknown engine_version "0.2.0"/); // S3b's engine
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '9.9.9'; }))).toThrow(/unknown engine_version "9.9.9"/);
         expect(() => checkEngineLayout(withLayout((l) => { l.engine = 'other'; }))).toThrow(/engine "other"/);
         expect(() => checkEngineLayout(withLayout((l) => { l.board.mapper = 0; }))).toThrow(/mapper 0/);
         expect(() => checkEngineLayout(withLayout((l) => { delete l.image; }))).toThrow(/no image/);
-        expect(() => buildRomImage({ engine, layout: withLayout((l) => { l.spec = '1.1'; }), rules })).toThrow(/unknown spec/);
+        expect(() => buildRomImage({ engine, layout: withLayout((l) => { l.spec = '1.1'; }), rules, art: nesArtSourcesSync(rules) })).toThrow(/unknown spec/);
         expect(KNOWN_ENGINE_LAYOUTS.engine_version).toContain(layout.engine_version);
     });
     it('an engine image that is not the layout\'s, or has a filled slot, is refused', () => {
         const other = Uint8Array.from(engine); other[layout.image.file_size - 1] ^= 1;
-        expect(() => buildRomImage({ engine: other, layout, rules })).toThrow(/sha256/);
-        expect(() => buildRomImage({ engine: engine.subarray(0, 100), layout, rules })).toThrow(/100 bytes/);
-        const built = buildRomImage({ engine, layout, rules }).bytes;
+        expect(() => buildRomImage({ engine: other, layout, rules, art: nesArtSourcesSync(rules) })).toThrow(/sha256/);
+        expect(() => buildRomImage({ engine: engine.subarray(0, 100), layout, rules, art: nesArtSourcesSync(rules) })).toThrow(/100 bytes/);
+        const built = buildRomImage({ engine, layout, rules, art: nesArtSourcesSync(rules) }).bytes;
         const filled = withLayout((l) => { l.image.sha256 = sha256(built); });
         expect(() => checkEngineImage(built, filled)).toThrow(/data slot not empty/);
     });
     it('a world larger than the data slot is refused', () => {
-        expect(() => buildRomImage({ engine, layout: withLayout((l) => { l.data_slot.max_size = '0x0010'; }), rules }))
+        expect(() => buildRomImage({ engine, layout: withLayout((l) => { l.data_slot.max_size = '0x0010'; }), rules, art: nesArtSourcesSync(rules) }))
             .toThrow(/data slot holds 16/);
     });
 });
