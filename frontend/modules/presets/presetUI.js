@@ -1,3 +1,4 @@
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { getModuleEventBus } from './index.js';
 import { DEFAULT_PLAYER_ID } from '../shared/playerIdUtils.js';
@@ -1298,7 +1299,8 @@ export class PresetUI {
       this.initialize();
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     // Sphere log enrichment subscription. When the user loads a
     // preset (sphereState auto-loads its sphere log from the file

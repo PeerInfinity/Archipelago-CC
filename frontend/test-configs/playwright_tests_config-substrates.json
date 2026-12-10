@@ -3190,6 +3190,26 @@
             "category": "Panel open on demand"
         },
         {
+            "id": "late-panel-setup-sweep",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "late-panel-setup-locations-items",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "late-panel-setup-regions-navigate",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "late-panel-setup-spoiler-checklist-jump",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
             "id": "welcome-shows-on-request",
             "enabled": true,
             "category": "Welcome"

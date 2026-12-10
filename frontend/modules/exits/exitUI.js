@@ -1,4 +1,5 @@
 // exitUI.js
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import commonUI from '../commonUI/index.js';
@@ -73,7 +74,8 @@ export class ExitUI {
 
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       // ADDED: Ensure cleanup
@@ -178,7 +180,8 @@ export class ExitUI {
       );
       this.updateExitDisplay(); // This is now the primary trigger for the first full render.
     };
-    subscribe('stateManager:ready', handleReady);
+    // ⛓ late-panel-setup: an Exits panel created after boot renders the world already loaded.
+    this.stateUnsubscribeHandles.push(subscribeWithReplay(this.eventBus, 'stateManager:ready', handleReady));
 
     const debouncedUpdate = debounce(() => {
       if (this.isInitialized) {

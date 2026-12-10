@@ -1,5 +1,6 @@
 // spoilerChecklistUI.js - UI component for sphere log checklist
 
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
@@ -44,13 +45,32 @@ export class SpoilerChecklistUI {
       this.container.element.appendChild(this.rootElement);
     }
 
+    // External panels (e.g. Presets sphere-log chart) can ask the
+    // checklist to scroll to a particular sphere. The panel should
+    // already be activated (publisher fires ui:activatePanel before
+    // this event); we requestAnimationFrame so layout settles before
+    // scrollIntoView.
+    // ⛓ late-panel-setup: subscribed here, not in initialize() — initialize
+    //   awaits an import first, so a jump sent right after a late open
+    //   (afterPanelOpen) came before the subscription. A jump that arrives
+    //   before the first render is kept (the latest only) and applied then.
+    this._pendingSphereJump = null;
+    this.eventBus.subscribe('spoilerChecklist:scrollToSphere', (data) => {
+      if (!this.isInitialized) {
+        this._pendingSphereJump = data?.sphereIndex ?? null;
+        return;
+      }
+      this._scrollToSphere(data?.sphereIndex);
+    });
+
     // Defer initialization
     const readyHandler = (eventPayload) => {
       log('info', '[SpoilerChecklistUI] Received app:readyForUiDataLoad. Initializing checklist.');
       this.initialize();
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       this.dispose();
@@ -339,14 +359,6 @@ export class SpoilerChecklistUI {
     }, 50));
     this.eventBus.subscribe('sphereState:dataLoaded', () => this.updateDisplay());
     this.eventBus.subscribe('sphereState:currentSphereChanged', () => this.updateDisplay());
-    // External panels (e.g. Presets sphere-log chart) can ask the
-    // checklist to scroll to a particular sphere. The panel should
-    // already be activated (publisher fires ui:activatePanel before
-    // this event); we requestAnimationFrame so layout settles before
-    // scrollIntoView.
-    this.eventBus.subscribe('spoilerChecklist:scrollToSphere', (data) => {
-      this._scrollToSphere(data?.sphereIndex);
-    });
     this.eventBus.subscribe('stateManager:rulesLoaded', () => {
       this._updateCurrentPlayerId();
       this.updateDisplay();
@@ -365,6 +377,13 @@ export class SpoilerChecklistUI {
 
     // Initial render
     this.updateDisplay();
+
+    // A jump that arrived before this first render (see the constructor).
+    if (this._pendingSphereJump !== null) {
+      const sphereIndex = this._pendingSphereJump;
+      this._pendingSphereJump = null;
+      this._scrollToSphere(sphereIndex);
+    }
   }
 
   /**
