@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-b8b02b00",
+  "atlas_id": "seedling-dc0957d9",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "b8b02b00" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "dc0957d9" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -356,14 +356,14 @@
           "kind": "teleporter",
           "exit_tiles": [[4,1]],
           "entrance_tile": [4,1],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "out_teleporter_0_64",
           "kind": "teleporter",
           "exit_tiles": [[0,4]],
           "entrance_tile": [0,4],
-          "sub_region": "r0c4",
+          "sub_region": "r1c4",
           "access_rule": {
             "rule": "And",
             "children": [
@@ -384,7 +384,7 @@
           "kind": "teleporter",
           "exit_tiles": [[4,0]],
           "entrance_tile": [4,0],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "out_teleporter_96_128",
@@ -398,14 +398,14 @@
           "kind": "teleporter",
           "exit_tiles": [[8,3]],
           "entrance_tile": [8,3],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "in_L4_0_16",
           "kind": "teleporter",
           "exit_tiles": [[7,3]],
           "entrance_tile": [7,3],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "in_L11_32_0",
@@ -419,16 +419,16 @@
           "kind": "teleporter",
           "exit_tiles": [[1,4]],
           "entrance_tile": [1,4],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c4","r8c6"],
+        "sub_regions": ["r1c4","r8c6"],
         "internal_exits": [
           {
-            "from": "r0c4",
+            "from": "r1c4",
             "to": "r8c6",
             "bidirectional": true,
             "source": "analyzer",
@@ -491,7 +491,7 @@
           "kind": "teleporter",
           "exit_tiles": [[5,2]],
           "entrance_tile": [5,2],
-          "sub_region": "r1c5"
+          "sub_region": "r2c5"
         },
         {
           "exit_id": "out_stairsup_16_16",
@@ -505,21 +505,21 @@
           "kind": "teleporter",
           "exit_tiles": [[3,7]],
           "entrance_tile": [3,7],
-          "sub_region": "r1c5"
+          "sub_region": "r2c5"
         },
         {
           "exit_id": "out_stairsup_80_16",
           "kind": "teleporter",
           "exit_tiles": [[5,1]],
           "entrance_tile": [5,1],
-          "sub_region": "r1c5"
+          "sub_region": "r2c5"
         },
         {
           "exit_id": "in_L6_32_0",
           "kind": "teleporter",
           "exit_tiles": [[3,6]],
           "entrance_tile": [3,6],
-          "sub_region": "r1c5"
+          "sub_region": "r2c5"
         },
         {
           "exit_id": "in_L12_96_240",
@@ -532,11 +532,11 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r1c1","r1c5"],
+        "sub_regions": ["r1c1","r2c5"],
         "internal_exits": [
           {
             "from": "r1c1",
-            "to": "r1c5",
+            "to": "r2c5",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
@@ -733,7 +733,7 @@
           "kind": "teleporter",
           "exit_tiles": [[2,1]],
           "entrance_tile": [2,1],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "in_L10_48_16",
@@ -747,7 +747,7 @@
           "kind": "teleporter",
           "exit_tiles": [[2,0]],
           "entrance_tile": [2,0],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "out_stairsdown_32_80",
@@ -762,10 +762,10 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c2","r4c2"],
+        "sub_regions": ["r1c2","r4c2"],
         "internal_exits": [
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r4c2",
             "bidirectional": false,
             "source": "analyzer",
@@ -777,7 +777,7 @@
               ]
             }
           },
-          { "from": "r4c2", "to": "r0c2", "bidirectional": false, "source": "analyzer" }
+          { "from": "r4c2", "to": "r1c2", "bidirectional": false, "source": "analyzer" }
         ]
       }
     },
@@ -793,7 +793,7 @@
           "kind": "teleporter",
           "exit_tiles": [[1,5]],
           "entrance_tile": [1,5],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "in_L5_16_16",
@@ -807,21 +807,21 @@
           "kind": "teleporter",
           "exit_tiles": [[0,5]],
           "entrance_tile": [0,5],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "out_teleporter_0_352",
           "kind": "teleporter",
           "exit_tiles": [[0,22]],
           "entrance_tile": [0,22],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "out_teleporter_0_368",
           "kind": "teleporter",
           "exit_tiles": [[0,23]],
           "entrance_tile": [0,23],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "out_teleporter_32_848",
@@ -869,49 +869,49 @@
           "kind": "teleporter",
           "exit_tiles": [[7,6]],
           "entrance_tile": [7,6],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "out_teleporter_168_368",
           "kind": "teleporter",
           "exit_tiles": [[10,23]],
           "entrance_tile": [10,23],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "out_teleporter_304_0",
           "kind": "teleporter",
           "exit_tiles": [[19,0]],
           "entrance_tile": [19,0],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "out_teleporter_336_688",
           "kind": "teleporter",
           "exit_tiles": [[21,43]],
           "entrance_tile": [21,43],
-          "sub_region": "r43c21"
+          "sub_region": "r44c19"
         },
         {
           "exit_id": "out_teleporter_432_352",
           "kind": "teleporter",
           "exit_tiles": [[27,22]],
           "entrance_tile": [27,22],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "out_teleporter_592_0",
           "kind": "teleporter",
           "exit_tiles": [[37,0]],
           "entrance_tile": [37,0],
-          "sub_region": "r0c37"
+          "sub_region": "r1c36"
         },
         {
           "exit_id": "out_pit_5_5",
           "kind": "teleporter",
           "exit_tiles": [[36,43]],
           "entrance_tile": [36,43],
-          "sub_region": "r0c37"
+          "sub_region": "r1c36"
         },
         {
           "exit_id": "in_L24_32_144",
@@ -932,42 +932,42 @@
           "kind": "teleporter",
           "exit_tiles": [[27,23]],
           "entrance_tile": [27,23],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "in_L34_32_144",
           "kind": "teleporter",
           "exit_tiles": [[21,44]],
           "entrance_tile": [21,44],
-          "sub_region": "r43c21"
+          "sub_region": "r44c19"
         },
         {
           "exit_id": "in_L34_128_0",
           "kind": "teleporter",
           "exit_tiles": [[27,35]],
           "entrance_tile": [27,35],
-          "sub_region": "r0c37"
+          "sub_region": "r1c36"
         },
         {
           "exit_id": "in_L35_32_64",
           "kind": "teleporter",
           "exit_tiles": [[7,7]],
           "entrance_tile": [7,7],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "in_L36_32_128",
           "kind": "teleporter",
           "exit_tiles": [[10,24]],
           "entrance_tile": [10,24],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "in_L37_32_304",
           "kind": "teleporter",
           "exit_tiles": [[37,1]],
           "entrance_tile": [37,1],
-          "sub_region": "r0c37"
+          "sub_region": "r1c36"
         },
         {
           "exit_id": "in_L83_32_64",
@@ -981,21 +981,21 @@
           "kind": "teleporter",
           "exit_tiles": [[19,1]],
           "entrance_tile": [19,1],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "in_L95_624_64",
           "kind": "teleporter",
           "exit_tiles": [[1,22]],
           "entrance_tile": [1,22],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "in_L95_624_80",
           "kind": "teleporter",
           "exit_tiles": [[1,23]],
           "entrance_tile": [1,23],
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         }
       ],
       "locations": [
@@ -1010,22 +1010,22 @@
           "tile": [26,24],
           "vanilla_item": "Progressive Sword",
           "access_rule": { "rule": "Has", "args": { "item_name": "Wand" } },
-          "sub_region": "r0c19"
+          "sub_region": "r1c18"
         }
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c19","r0c37","r13c6","r40c4","r42c28","r43c21"],
+        "sub_regions": ["r1c18","r1c36","r13c6","r40c4","r42c28","r44c19"],
         "internal_exits": [
           {
-            "from": "r0c19",
-            "to": "r0c37",
+            "from": "r13c6",
+            "to": "r1c18",
             "bidirectional": false,
             "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "Red Key" } }
+            "access_rule": { "rule": "Has", "args": { "item_name": "Yellow Key" } }
           },
           {
-            "from": "r0c19",
+            "from": "r1c18",
             "to": "r13c6",
             "bidirectional": false,
             "source": "analyzer",
@@ -1038,7 +1038,14 @@
             }
           },
           {
-            "from": "r0c19",
+            "from": "r1c18",
+            "to": "r1c36",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Red Key" } }
+          },
+          {
+            "from": "r1c18",
             "to": "r40c4",
             "bidirectional": false,
             "source": "analyzer",
@@ -1051,63 +1058,56 @@
             }
           },
           {
-            "from": "r0c19",
+            "from": "r1c18",
             "to": "r42c28",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c19",
-            "to": "r43c21",
+            "from": "r1c18",
+            "to": "r44c19",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Shield" } }
           },
           {
-            "from": "r0c37",
-            "to": "r0c19",
+            "from": "r1c36",
+            "to": "r1c18",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
               "rule": "And",
               "children": [
                 { "rule": "Has", "args": { "item_name": "Red Key" } },
-                { "rule": "CanReachRegion", "args": { "region_name": "level_12__r0c19" } }
+                { "rule": "CanReachRegion", "args": { "region_name": "level_12__r1c18" } }
               ]
             }
           },
           {
-            "from": "r0c37",
+            "from": "r1c36",
             "to": "r42c28",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Fire" } }
           },
           {
-            "from": "r13c6",
-            "to": "r0c19",
-            "bidirectional": false,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "Yellow Key" } }
-          },
-          {
             "from": "r40c4",
-            "to": "r0c19",
+            "to": "r1c18",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Green Key" } }
           },
           {
-            "from": "r43c21",
-            "to": "r0c19",
+            "from": "r44c19",
+            "to": "r1c18",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
               "rule": "And",
               "children": [
                 { "rule": "Has", "args": { "item_name": "Progressive Shield" } },
-                { "rule": "CanReachRegion", "args": { "region_name": "level_12__r0c19" } }
+                { "rule": "CanReachRegion", "args": { "region_name": "level_12__r1c18" } }
               ]
             }
           }
@@ -1222,14 +1222,14 @@
           "kind": "teleporter",
           "exit_tiles": [[9,1]],
           "entrance_tile": [9,1],
-          "sub_region": "r1c9"
+          "sub_region": "r2c9"
         },
         {
           "exit_id": "in_L16_16_64",
           "kind": "teleporter",
           "exit_tiles": [[9,2]],
           "entrance_tile": [9,2],
-          "sub_region": "r1c9"
+          "sub_region": "r2c9"
         }
       ],
       "locations": [
@@ -1237,11 +1237,11 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r1c5","r1c9","r6c8"],
+        "sub_regions": ["r1c5","r2c9","r6c8"],
         "internal_exits": [
           {
             "from": "r1c5",
-            "to": "r1c9",
+            "to": "r2c9",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -1262,7 +1262,7 @@
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r1c9",
+            "from": "r2c9",
             "to": "r1c5",
             "bidirectional": false,
             "source": "analyzer",
@@ -1288,7 +1288,7 @@
             }
           },
           {
-            "from": "r1c9",
+            "from": "r2c9",
             "to": "r6c8",
             "bidirectional": true,
             "source": "analyzer",
@@ -1464,7 +1464,7 @@
           {
             "from": "r3c7",
             "to": "r6c8",
-            "bidirectional": false,
+            "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
               "rule": "And",
@@ -1474,26 +1474,6 @@
                   "children": [
                     { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
                     { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
-                  ]
-                },
-                { "rule": "Has", "args": { "item_name": "L16 flag 0: rope@32,16 cleared" } }
-              ]
-            }
-          },
-          {
-            "from": "r6c8",
-            "to": "r3c7",
-            "bidirectional": false,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Fire" } }
                   ]
                 },
                 { "rule": "Has", "args": { "item_name": "L16 flag 0: rope@32,16 cleared" } }
@@ -1582,14 +1562,14 @@
           "kind": "teleporter",
           "exit_tiles": [[1,2]],
           "entrance_tile": [1,2],
-          "sub_region": "r1c1"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "out_stairsdown_16_16",
           "kind": "teleporter",
           "exit_tiles": [[1,1]],
           "entrance_tile": [1,1],
-          "sub_region": "r1c1"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "out_teleporter_176_112",
@@ -1609,10 +1589,10 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r1c1","r7c10"],
+        "sub_regions": ["r1c2","r7c10"],
         "internal_exits": [
           {
-            "from": "r1c1",
+            "from": "r1c2",
             "to": "r7c10",
             "bidirectional": false,
             "source": "analyzer",
@@ -1628,7 +1608,7 @@
           },
           {
             "from": "r7c10",
-            "to": "r1c1",
+            "to": "r1c2",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -1643,7 +1623,7 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } }
                   ]
                 },
-                { "rule": "CanReachRegion", "args": { "region_name": "level_18__r1c1" } }
+                { "rule": "CanReachRegion", "args": { "region_name": "level_18__r1c2" } }
               ]
             }
           }
@@ -1762,7 +1742,7 @@
           "kind": "teleporter",
           "exit_tiles": [[2,3]],
           "entrance_tile": [2,3],
-          "sub_region": "r3c1"
+          "sub_region": "r3c2"
         },
         {
           "exit_id": "in_L19_16_96",
@@ -1776,7 +1756,7 @@
           "kind": "teleporter",
           "exit_tiles": [[1,3]],
           "entrance_tile": [1,3],
-          "sub_region": "r3c1"
+          "sub_region": "r3c2"
         },
         {
           "exit_id": "out_stairsdown_192_48",
@@ -1796,7 +1776,7 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r1c4","r1c12","r3c1"],
+        "sub_regions": ["r1c4","r1c12","r3c2"],
         "internal_exits": [
           {
             "from": "r1c12",
@@ -1820,7 +1800,7 @@
           },
           {
             "from": "r1c4",
-            "to": "r3c1",
+            "to": "r3c2",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "L20 flag 4: lock@32,80 cleared" } }
@@ -1893,67 +1873,67 @@
           "kind": "teleporter",
           "exit_tiles": [[6,1]],
           "entrance_tile": [6,1],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "out_teleporter_0_128",
           "kind": "teleporter",
           "exit_tiles": [[0,8]],
           "entrance_tile": [0,8],
-          "sub_region": "r8c0"
+          "sub_region": "r8c1"
         },
         {
           "exit_id": "out_teleporter_96_0",
           "kind": "teleporter",
           "exit_tiles": [[6,0]],
           "entrance_tile": [6,0],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "out_teleporter_96_192",
           "kind": "teleporter",
           "exit_tiles": [[6,12]],
           "entrance_tile": [6,12],
-          "sub_region": "r8c0"
+          "sub_region": "r8c1"
         },
         {
           "exit_id": "out_teleporter_192_64",
           "kind": "teleporter",
           "exit_tiles": [[12,4]],
           "entrance_tile": [12,4],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "in_L25_144_32",
           "kind": "teleporter",
           "exit_tiles": [[1,8]],
           "entrance_tile": [1,8],
-          "sub_region": "r8c0"
+          "sub_region": "r8c1"
         },
         {
           "exit_id": "in_L29_0_224",
           "kind": "teleporter",
           "exit_tiles": [[11,4]],
           "entrance_tile": [11,4],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "in_L30_64_0",
           "kind": "teleporter",
           "exit_tiles": [[6,11]],
           "entrance_tile": [6,11],
-          "sub_region": "r8c0"
+          "sub_region": "r8c1"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c6","r8c0"],
+        "sub_regions": ["r1c6","r8c1"],
         "internal_exits": [
-          { "from": "r0c6", "to": "r8c0", "bidirectional": false, "source": "analyzer" },
+          { "from": "r1c6", "to": "r8c1", "bidirectional": false, "source": "analyzer" },
           {
-            "from": "r8c0",
-            "to": "r0c6",
+            "from": "r8c1",
+            "to": "r1c6",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -2272,14 +2252,14 @@
           "kind": "teleporter",
           "exit_tiles": [[6,1]],
           "entrance_tile": [6,1],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "in_L26_144_208",
           "kind": "teleporter",
           "exit_tiles": [[1,6]],
           "entrance_tile": [1,6],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "in_L27_168_16",
@@ -2293,14 +2273,14 @@
           "kind": "teleporter",
           "exit_tiles": [[0,6]],
           "entrance_tile": [0,6],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "out_teleporter_96_0",
           "kind": "teleporter",
           "exit_tiles": [[6,0]],
           "entrance_tile": [6,0],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "out_teleporter_128_304",
@@ -2327,7 +2307,7 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c6","r1c18","r11c4"],
+        "sub_regions": ["r1c6","r1c18","r11c4"],
         "internal_exits": [
           {
             "from": "r11c4",
@@ -2351,7 +2331,7 @@
           "kind": "teleporter",
           "exit_tiles": [[1,5]],
           "entrance_tile": [1,5],
-          "sub_region": "r5c0"
+          "sub_region": "r5c1"
         },
         {
           "exit_id": "in_L22_192_64",
@@ -2365,7 +2345,7 @@
           "kind": "teleporter",
           "exit_tiles": [[0,5]],
           "entrance_tile": [0,5],
-          "sub_region": "r5c0"
+          "sub_region": "r5c1"
         },
         {
           "exit_id": "out_teleporter_0_224",
@@ -2399,11 +2379,11 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r2c2","r5c0","r9c3"],
+        "sub_regions": ["r2c2","r5c1","r9c3"],
         "internal_exits": [
           {
             "from": "r2c2",
-            "to": "r5c0",
+            "to": "r5c1",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
@@ -2416,7 +2396,7 @@
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r5c0",
+            "from": "r5c1",
             "to": "r9c3",
             "bidirectional": true,
             "source": "analyzer",
@@ -2437,7 +2417,7 @@
           "kind": "teleporter",
           "exit_tiles": [[4,1]],
           "entrance_tile": [4,1],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "in_L28_304_16",
@@ -2458,7 +2438,7 @@
           "kind": "teleporter",
           "exit_tiles": [[4,0]],
           "entrance_tile": [4,0],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "out_stairsdown_192_48",
@@ -2528,21 +2508,8 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c4","r2c10","r8c13","r16c17","r17c11"],
+        "sub_regions": ["r1c4","r2c10","r8c13","r16c17","r17c11"],
         "internal_exits": [
-          {
-            "from": "r0c4",
-            "to": "r2c10",
-            "bidirectional": false,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "CanReachRegion", "args": { "region_name": "level_30__r2c10" } },
-                { "rule": "Has", "args": { "item_name": "Green Key" } }
-              ]
-            }
-          },
           {
             "from": "r16c17",
             "to": "r17c11",
@@ -2565,8 +2532,21 @@
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
+            "from": "r1c4",
+            "to": "r2c10",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "CanReachRegion", "args": { "region_name": "level_30__r2c10" } },
+                { "rule": "Has", "args": { "item_name": "Green Key" } }
+              ]
+            }
+          },
+          {
             "from": "r2c10",
-            "to": "r0c4",
+            "to": "r1c4",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Green Key" } }
@@ -2606,58 +2586,58 @@
           "kind": "teleporter",
           "exit_tiles": [[24,7]],
           "entrance_tile": [24,7],
-          "sub_region": "r5c24"
+          "sub_region": "r6c23"
         },
         {
           "exit_id": "in_L30_192_48",
           "kind": "teleporter",
           "exit_tiles": [[10,25]],
           "entrance_tile": [10,25],
-          "sub_region": "r24c10"
+          "sub_region": "r25c10"
         },
         {
           "exit_id": "in_pit_L30_3_34",
           "kind": "teleporter",
           "exit_tiles": [[3,34]],
           "entrance_tile": [3,34],
-          "sub_region": "r5c24"
+          "sub_region": "r6c23"
         },
         {
           "exit_id": "out_stairsup_160_384",
           "kind": "teleporter",
           "exit_tiles": [[10,24]],
           "entrance_tile": [10,24],
-          "sub_region": "r24c10"
+          "sub_region": "r25c10"
         },
         {
           "exit_id": "out_stairsup_384_96",
           "kind": "teleporter",
           "exit_tiles": [[24,6]],
           "entrance_tile": [24,6],
-          "sub_region": "r5c24"
+          "sub_region": "r6c23"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r5c24","r24c10"],
+        "sub_regions": ["r6c23","r25c10"],
         "internal_exits": [
           {
-            "from": "r24c10",
-            "to": "r5c24",
+            "from": "r25c10",
+            "to": "r6c23",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
               "rule": "And",
               "children": [
                 { "rule": "Has", "args": { "item_name": "Green Key" } },
-                { "rule": "CanReachRegion", "args": { "region_name": "level_31__r5c24" } }
+                { "rule": "CanReachRegion", "args": { "region_name": "level_31__r6c23" } }
               ]
             }
           },
           {
-            "from": "r5c24",
-            "to": "r24c10",
+            "from": "r6c23",
+            "to": "r25c10",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Green Key" } }
@@ -2867,7 +2847,7 @@
           "kind": "teleporter",
           "exit_tiles": [[18,0]],
           "entrance_tile": [18,0],
-          "sub_region": "r0c18"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "out_stairsdown_576_144",
@@ -2881,14 +2861,14 @@
           "kind": "teleporter",
           "exit_tiles": [[18,1]],
           "entrance_tile": [18,1],
-          "sub_region": "r0c18"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "in_L43_144_64",
           "kind": "teleporter",
           "exit_tiles": [[18,11]],
           "entrance_tile": [18,11],
-          "sub_region": "r0c18"
+          "sub_region": "r1c18"
         },
         {
           "exit_id": "in_L44_144_128",
@@ -2908,11 +2888,11 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c18","r5c33","r9c36","r12c6"],
+        "sub_regions": ["r1c18","r5c33","r9c36","r12c6"],
         "internal_exits": [
           {
-            "from": "r0c18",
-            "to": "r12c6",
+            "from": "r12c6",
+            "to": "r1c18",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
@@ -2924,7 +2904,7 @@
             }
           },
           {
-            "from": "r0c18",
+            "from": "r1c18",
             "to": "r5c33",
             "bidirectional": true,
             "source": "analyzer",
@@ -2959,7 +2939,7 @@
           "kind": "teleporter",
           "exit_tiles": [[9,0]],
           "entrance_tile": [9,0],
-          "sub_region": "r0c9"
+          "sub_region": "r1c3"
         },
         {
           "exit_id": "out_teleporter_144_304",
@@ -2973,7 +2953,7 @@
           "kind": "teleporter",
           "exit_tiles": [[9,1]],
           "entrance_tile": [9,1],
-          "sub_region": "r0c9"
+          "sub_region": "r1c3"
         }
       ],
       "locations": [
@@ -2981,16 +2961,16 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c9","r8c9"],
+        "sub_regions": ["r1c3","r8c9"],
         "internal_exits": [
           {
-            "from": "r0c9",
+            "from": "r1c3",
             "to": "r8c9",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "CanReachRegion", "args": { "region_name": "level_38__r8c9" } }
           },
-          { "from": "r8c9", "to": "r0c9", "bidirectional": false, "source": "analyzer" }
+          { "from": "r8c9", "to": "r1c3", "bidirectional": false, "source": "analyzer" }
         ]
       }
     },
@@ -3013,7 +2993,7 @@
           "kind": "teleporter",
           "exit_tiles": [[9,0]],
           "entrance_tile": [9,0],
-          "sub_region": "r0c9"
+          "sub_region": "r1c5"
         },
         {
           "exit_id": "out_teleporter_144_624",
@@ -3027,7 +3007,7 @@
           "kind": "teleporter",
           "exit_tiles": [[9,1]],
           "entrance_tile": [9,1],
-          "sub_region": "r0c9"
+          "sub_region": "r1c5"
         }
       ],
       "locations": [
@@ -3035,12 +3015,12 @@
           "name": "Level 039 - Totem Part 72,40",
           "tile": [4,2],
           "vanilla_item": "Totem Shard",
-          "sub_region": "r0c9"
+          "sub_region": "r1c5"
         }
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c9","r2c11","r25c9"],
+        "sub_regions": ["r1c5","r2c11","r25c9"],
         "internal_exits": [
           {
             "from": "r25c9",
@@ -3058,7 +3038,7 @@
           },
           {
             "from": "r2c11",
-            "to": "r0c9",
+            "to": "r1c5",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Fire" } }
@@ -3078,35 +3058,35 @@
           "kind": "teleporter",
           "exit_tiles": [[30,56]],
           "entrance_tile": [30,56],
-          "sub_region": "r35c20"
+          "sub_region": "r36c30"
         },
         {
           "exit_id": "out_stairsdown_320_576",
           "kind": "teleporter",
           "exit_tiles": [[20,36]],
           "entrance_tile": [20,36],
-          "sub_region": "r35c20"
+          "sub_region": "r36c30"
         },
         {
           "exit_id": "out_teleporter_480_912",
           "kind": "teleporter",
           "exit_tiles": [[30,57]],
           "entrance_tile": [30,57],
-          "sub_region": "r35c20"
+          "sub_region": "r36c30"
         },
         {
           "exit_id": "out_teleporter_848_0",
           "kind": "teleporter",
           "exit_tiles": [[53,0]],
           "entrance_tile": [53,0],
-          "sub_region": "r0c53"
+          "sub_region": "r1c53"
         },
         {
           "exit_id": "out_teleporter_944_96",
           "kind": "teleporter",
           "exit_tiles": [[59,6]],
           "entrance_tile": [59,6],
-          "sub_region": "r0c53"
+          "sub_region": "r1c53"
         },
         {
           "exit_id": "out_pit_4_20",
@@ -3197,21 +3177,21 @@
           "kind": "teleporter",
           "exit_tiles": [[58,6]],
           "entrance_tile": [58,6],
-          "sub_region": "r0c53"
+          "sub_region": "r1c53"
         },
         {
           "exit_id": "in_L42_240_336",
           "kind": "teleporter",
           "exit_tiles": [[53,1]],
           "entrance_tile": [53,1],
-          "sub_region": "r0c53"
+          "sub_region": "r1c53"
         },
         {
           "exit_id": "in_L43_176_464",
           "kind": "teleporter",
           "exit_tiles": [[20,37]],
           "entrance_tile": [20,37],
-          "sub_region": "r35c20"
+          "sub_region": "r36c30"
         }
       ],
       "locations": [
@@ -3231,7 +3211,7 @@
           "name": "Level 040 - Totem Part 160,640",
           "tile": [10,40],
           "vanilla_item": "Totem Shard",
-          "sub_region": "r35c20"
+          "sub_region": "r36c30"
         },
         {
           "name": "Level 040 - Chest",
@@ -3243,14 +3223,14 @@
       "annotations": { "rules_source": "mixed" },
       "subgraph": {
         "sub_regions": [
-          "r0c53",
+          "r1c53",
           "r4c4",
           "r23c29",
           "r26c13",
           "r30c10",
           "r31c8",
           "r32c36",
-          "r35c20",
+          "r36c30",
           "r36c35",
           "r48c46",
           "r48c54",
@@ -3258,7 +3238,7 @@
         ],
         "internal_exits": [
           {
-            "from": "r0c53",
+            "from": "r1c53",
             "to": "r23c29",
             "bidirectional": false,
             "source": "analyzer",
@@ -3271,7 +3251,7 @@
             }
           },
           {
-            "from": "r0c53",
+            "from": "r1c53",
             "to": "r4c4",
             "bidirectional": true,
             "source": "analyzer",
@@ -3285,7 +3265,7 @@
           },
           {
             "from": "r23c29",
-            "to": "r0c53",
+            "to": "r1c53",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Purple Key" } }
@@ -3293,7 +3273,7 @@
           { "from": "r23c29", "to": "r26c13", "bidirectional": false, "source": "analyzer" },
           {
             "from": "r23c29",
-            "to": "r35c20",
+            "to": "r36c30",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "L40 flag 12: wandlock@480,560 cleared" } }
@@ -3339,7 +3319,7 @@
           },
           {
             "from": "r31c8",
-            "to": "r35c20",
+            "to": "r36c30",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -3354,7 +3334,7 @@
           },
           {
             "from": "r32c36",
-            "to": "r35c20",
+            "to": "r36c30",
             "bidirectional": true,
             "source": "manual",
             "access_rule": {
@@ -3390,9 +3370,9 @@
               ]
             }
           },
-          { "from": "r35c20", "to": "r31c8", "bidirectional": false, "source": "analyzer" },
+          { "from": "r36c30", "to": "r31c8", "bidirectional": false, "source": "analyzer" },
           {
-            "from": "r35c20",
+            "from": "r36c30",
             "to": "r36c35",
             "bidirectional": true,
             "source": "manual",
@@ -3411,7 +3391,7 @@
             }
           },
           {
-            "from": "r35c20",
+            "from": "r36c30",
             "to": "r48c46",
             "bidirectional": false,
             "source": "analyzer",
@@ -3427,7 +3407,7 @@
           },
           {
             "from": "r48c46",
-            "to": "r35c20",
+            "to": "r36c30",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -3785,7 +3765,7 @@
           "kind": "teleporter",
           "exit_tiles": [[4,0]],
           "entrance_tile": [4,0],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "out_teleporter_144_128",
@@ -3799,7 +3779,7 @@
           "kind": "teleporter",
           "exit_tiles": [[4,1]],
           "entrance_tile": [4,1],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "in_L87_464_272",
@@ -3812,10 +3792,10 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c4","r4c2","r6c4"],
+        "sub_regions": ["r1c4","r4c2","r6c4"],
         "internal_exits": [
           {
-            "from": "r0c4",
+            "from": "r1c4",
             "to": "r4c2",
             "bidirectional": true,
             "source": "analyzer",
@@ -3828,7 +3808,7 @@
             }
           },
           {
-            "from": "r0c4",
+            "from": "r1c4",
             "to": "r6c4",
             "bidirectional": true,
             "source": "analyzer",
@@ -3868,51 +3848,51 @@
           "kind": "teleporter",
           "exit_tiles": [[7,18]],
           "entrance_tile": [7,18],
-          "sub_region": "r0c7"
+          "sub_region": "r1c3"
         },
         {
           "exit_id": "out_teleporter_112_0",
           "kind": "teleporter",
           "exit_tiles": [[7,0]],
           "entrance_tile": [7,0],
-          "sub_region": "r0c7"
+          "sub_region": "r1c3"
         },
         {
           "exit_id": "out_teleporter_112_304",
           "kind": "teleporter",
           "exit_tiles": [[7,19]],
           "entrance_tile": [7,19],
-          "sub_region": "r0c7"
+          "sub_region": "r1c3"
         },
         {
           "exit_id": "in_L46_240_464",
           "kind": "teleporter",
           "exit_tiles": [[7,1]],
           "entrance_tile": [7,1],
-          "sub_region": "r0c7"
+          "sub_region": "r1c3"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c7","r4c18","r6c15","r14c2"],
+        "sub_regions": ["r1c3","r4c18","r6c15","r14c2"],
         "internal_exits": [
           {
-            "from": "r0c7",
-            "to": "r14c2",
+            "from": "r14c2",
+            "to": "r1c3",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c7",
+            "from": "r1c3",
             "to": "r4c18",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c7",
+            "from": "r1c3",
             "to": "r6c15",
             "bidirectional": true,
             "source": "analyzer",
@@ -3940,28 +3920,28 @@
           "kind": "teleporter",
           "exit_tiles": [[15,28]],
           "entrance_tile": [15,28],
-          "sub_region": "r0c11"
+          "sub_region": "r1c11"
         },
         {
           "exit_id": "out_teleporter_176_0",
           "kind": "teleporter",
           "exit_tiles": [[11,0]],
           "entrance_tile": [11,0],
-          "sub_region": "r0c11"
+          "sub_region": "r1c11"
         },
         {
           "exit_id": "out_teleporter_240_464",
           "kind": "teleporter",
           "exit_tiles": [[15,29]],
           "entrance_tile": [15,29],
-          "sub_region": "r0c11"
+          "sub_region": "r1c11"
         },
         {
           "exit_id": "in_L47_240_464",
           "kind": "teleporter",
           "exit_tiles": [[11,1]],
           "entrance_tile": [11,1],
-          "sub_region": "r0c11"
+          "sub_region": "r1c11"
         },
         {
           "exit_id": "in_L58_80_16",
@@ -3981,38 +3961,38 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c11","r1c26","r6c24","r23c5","r24c8","r25c3"],
+        "sub_regions": ["r1c11","r1c26","r6c24","r23c5","r24c8","r25c3"],
         "internal_exits": [
           {
-            "from": "r0c11",
+            "from": "r1c11",
             "to": "r1c26",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c11",
+            "from": "r1c11",
             "to": "r23c5",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c11",
+            "from": "r1c11",
             "to": "r24c8",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c11",
+            "from": "r1c11",
             "to": "r25c3",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c11",
+            "from": "r1c11",
             "to": "r6c24",
             "bidirectional": true,
             "source": "analyzer",
@@ -4646,7 +4626,7 @@
           "kind": "teleporter",
           "exit_tiles": [[7,0]],
           "entrance_tile": [7,0],
-          "sub_region": "r0c7"
+          "sub_region": "r1c5"
         },
         {
           "exit_id": "out_teleporter_224_112",
@@ -4660,7 +4640,7 @@
           "kind": "teleporter",
           "exit_tiles": [[7,1]],
           "entrance_tile": [7,1],
-          "sub_region": "r0c7"
+          "sub_region": "r1c5"
         },
         {
           "exit_id": "in_L55_80_48",
@@ -4680,13 +4660,13 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c7","r2c2","r5c10"],
+        "sub_regions": ["r1c5","r2c2","r5c10"],
         "internal_exits": [
-          { "from": "r0c7", "to": "r2c2", "bidirectional": false, "source": "analyzer" },
-          { "from": "r0c7", "to": "r5c10", "bidirectional": false, "source": "analyzer" },
+          { "from": "r1c5", "to": "r2c2", "bidirectional": false, "source": "analyzer" },
+          { "from": "r1c5", "to": "r5c10", "bidirectional": false, "source": "analyzer" },
           {
             "from": "r2c2",
-            "to": "r0c7",
+            "to": "r1c5",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim", "count": 2 } }
@@ -4694,7 +4674,7 @@
           { "from": "r2c2", "to": "r5c10", "bidirectional": false, "source": "analyzer" },
           {
             "from": "r5c10",
-            "to": "r0c7",
+            "to": "r1c5",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim", "count": 2 } }
@@ -5610,14 +5590,14 @@
           "kind": "teleporter",
           "exit_tiles": [[1,5]],
           "entrance_tile": [1,5],
-          "sub_region": "r5c0"
+          "sub_region": "r5c1"
         },
         {
           "exit_id": "out_teleporter_0_80",
           "kind": "teleporter",
           "exit_tiles": [[0,5]],
           "entrance_tile": [0,5],
-          "sub_region": "r5c0"
+          "sub_region": "r5c1"
         },
         {
           "exit_id": "out_teleporter_160_80",
@@ -5637,10 +5617,10 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r5c0","r5c9"],
+        "sub_regions": ["r5c1","r5c9"],
         "internal_exits": [
           {
-            "from": "r5c0",
+            "from": "r5c1",
             "to": "r5c9",
             "bidirectional": false,
             "source": "analyzer",
@@ -5662,7 +5642,7 @@
           },
           {
             "from": "r5c9",
-            "to": "r5c0",
+            "to": "r5c1",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -5678,7 +5658,7 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } }
                   ]
                 },
-                { "rule": "CanReachRegion", "args": { "region_name": "level_60__r5c0" } }
+                { "rule": "CanReachRegion", "args": { "region_name": "level_60__r5c1" } }
               ]
             }
           }
@@ -5697,35 +5677,35 @@
           "kind": "teleporter",
           "exit_tiles": [[1,10]],
           "entrance_tile": [1,10],
-          "sub_region": "r0c7"
+          "sub_region": "r1c7"
         },
         {
           "exit_id": "out_teleporter_0_160",
           "kind": "teleporter",
           "exit_tiles": [[0,10]],
           "entrance_tile": [0,10],
-          "sub_region": "r0c7"
+          "sub_region": "r1c7"
         },
         {
           "exit_id": "out_teleporter_112_0",
           "kind": "teleporter",
           "exit_tiles": [[7,0]],
           "entrance_tile": [7,0],
-          "sub_region": "r0c7"
+          "sub_region": "r1c7"
         },
         {
           "exit_id": "out_teleporter_160_0",
           "kind": "teleporter",
           "exit_tiles": [[10,0]],
           "entrance_tile": [10,0],
-          "sub_region": "r0c10"
+          "sub_region": "r1c9"
         },
         {
           "exit_id": "out_teleporter_224_48",
           "kind": "teleporter",
           "exit_tiles": [[14,3]],
           "entrance_tile": [14,3],
-          "sub_region": "r0c10"
+          "sub_region": "r1c9"
         },
         {
           "exit_id": "out_teleporter_224_96",
@@ -5746,21 +5726,21 @@
           "kind": "teleporter",
           "exit_tiles": [[7,1]],
           "entrance_tile": [7,1],
-          "sub_region": "r0c7"
+          "sub_region": "r1c7"
         },
         {
           "exit_id": "in_L62_96_304",
           "kind": "teleporter",
           "exit_tiles": [[10,1]],
           "entrance_tile": [10,1],
-          "sub_region": "r0c10"
+          "sub_region": "r1c9"
         },
         {
           "exit_id": "in_L63_0_48",
           "kind": "teleporter",
           "exit_tiles": [[13,3]],
           "entrance_tile": [13,3],
-          "sub_region": "r0c10"
+          "sub_region": "r1c9"
         },
         {
           "exit_id": "in_L63_0_96",
@@ -5780,20 +5760,20 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c7","r0c10","r5c10","r6c12","r13c12"],
+        "sub_regions": ["r1c7","r1c9","r5c10","r6c12","r13c12"],
         "internal_exits": [
           {
-            "from": "r0c7",
-            "to": "r13c12",
+            "from": "r13c12",
+            "to": "r1c7",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           },
-          { "from": "r0c7", "to": "r5c10", "bidirectional": false, "source": "analyzer" },
-          { "from": "r0c7", "to": "r6c12", "bidirectional": false, "source": "analyzer" },
+          { "from": "r1c7", "to": "r5c10", "bidirectional": false, "source": "analyzer" },
+          { "from": "r1c7", "to": "r6c12", "bidirectional": false, "source": "analyzer" },
           {
             "from": "r5c10",
-            "to": "r0c7",
+            "to": "r1c7",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -5814,7 +5794,7 @@
           { "from": "r5c10", "to": "r6c12", "bidirectional": false, "source": "analyzer" },
           {
             "from": "r6c12",
-            "to": "r0c7",
+            "to": "r1c7",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -5938,14 +5918,14 @@
           "kind": "teleporter",
           "exit_tiles": [[1,3]],
           "entrance_tile": [1,3],
-          "sub_region": "r0c1"
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "in_L61_224_96",
           "kind": "teleporter",
           "exit_tiles": [[1,6]],
           "entrance_tile": [1,6],
-          "sub_region": "r0c1"
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "in_L61_224_208",
@@ -5959,28 +5939,28 @@
           "kind": "teleporter",
           "exit_tiles": [[1,1]],
           "entrance_tile": [1,1],
-          "sub_region": "r0c1"
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "in_L62_240_304",
           "kind": "teleporter",
           "exit_tiles": [[4,1]],
           "entrance_tile": [4,1],
-          "sub_region": "r0c1"
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "out_teleporter_0_48",
           "kind": "teleporter",
           "exit_tiles": [[0,3]],
           "entrance_tile": [0,3],
-          "sub_region": "r0c1"
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "out_teleporter_0_96",
           "kind": "teleporter",
           "exit_tiles": [[0,6]],
           "entrance_tile": [0,6],
-          "sub_region": "r0c1"
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "out_teleporter_0_208",
@@ -5994,7 +5974,7 @@
           "kind": "teleporter",
           "exit_tiles": [[1,0]],
           "entrance_tile": [1,0],
-          "sub_region": "r0c1"
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "out_teleporter_32_304",
@@ -6008,7 +5988,7 @@
           "kind": "teleporter",
           "exit_tiles": [[4,0]],
           "entrance_tile": [4,0],
-          "sub_region": "r0c1"
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "out_teleporter_128_304",
@@ -6043,17 +6023,17 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c1","r6c9","r6c15","r10c2"],
+        "sub_regions": ["r1c1","r6c9","r6c15","r10c2"],
         "internal_exits": [
           {
-            "from": "r0c1",
-            "to": "r10c2",
+            "from": "r10c2",
+            "to": "r1c1",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           },
           {
-            "from": "r0c1",
+            "from": "r1c1",
             "to": "r6c9",
             "bidirectional": true,
             "source": "analyzer",
@@ -6106,66 +6086,66 @@
           "kind": "teleporter",
           "exit_tiles": [[2,1]],
           "entrance_tile": [2,1],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "in_L63_128_304",
           "kind": "teleporter",
           "exit_tiles": [[8,1]],
           "entrance_tile": [8,1],
-          "sub_region": "r0c8"
+          "sub_region": "r1c8"
         },
         {
           "exit_id": "out_teleporter_0_128",
           "kind": "teleporter",
           "exit_tiles": [[0,8]],
           "entrance_tile": [0,8],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "out_teleporter_32_0",
           "kind": "teleporter",
           "exit_tiles": [[2,0]],
           "entrance_tile": [2,0],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "out_teleporter_128_0",
           "kind": "teleporter",
           "exit_tiles": [[8,0]],
           "entrance_tile": [8,0],
-          "sub_region": "r0c8"
+          "sub_region": "r1c8"
         },
         {
           "exit_id": "out_teleporter_184_64",
           "kind": "teleporter",
           "exit_tiles": [[11,4]],
           "entrance_tile": [11,4],
-          "sub_region": "r4c11"
+          "sub_region": "r4c12"
         },
         {
           "exit_id": "in_L66_144_144",
           "kind": "teleporter",
           "exit_tiles": [[1,8]],
           "entrance_tile": [1,8],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "in_L68_16_80",
           "kind": "teleporter",
           "exit_tiles": [[11,5]],
           "entrance_tile": [11,5],
-          "sub_region": "r4c11"
+          "sub_region": "r4c12"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c2","r0c8","r4c11"],
+        "sub_regions": ["r1c2","r1c8","r4c12"],
         "internal_exits": [
           {
-            "from": "r0c8",
-            "to": "r4c11",
+            "from": "r1c8",
+            "to": "r4c12",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
@@ -6460,14 +6440,14 @@
           "kind": "teleporter",
           "exit_tiles": [[6,0]],
           "entrance_tile": [6,0],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "out_teleporter_224_304",
           "kind": "teleporter",
           "exit_tiles": [[14,19]],
           "entrance_tile": [14,19],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "out_teleporter_304_96",
@@ -6502,21 +6482,21 @@
           "kind": "teleporter",
           "exit_tiles": [[6,1]],
           "entrance_tile": [6,1],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "in_L76_0_80",
           "kind": "teleporter",
           "exit_tiles": [[18,16]],
           "entrance_tile": [18,16],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "in_L80_32_0",
           "kind": "teleporter",
           "exit_tiles": [[14,18]],
           "entrance_tile": [14,18],
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         },
         {
           "exit_id": "in_L85_80_0",
@@ -6531,29 +6511,13 @@
           "name": "Level 071 - Chest",
           "tile": [10,16],
           "vanilla_item": "Seal",
-          "sub_region": "r0c6"
+          "sub_region": "r1c6"
         }
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c6","r6c16","r11c7","r13c7","r14c12","r16c19"],
+        "sub_regions": ["r1c6","r6c16","r11c7","r13c7","r14c12","r16c19"],
         "internal_exits": [
-          {
-            "from": "r0c6",
-            "to": "r14c12",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
-          },
-          {
-            "from": "r0c6",
-            "to": "r16c19",
-            "bidirectional": false,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-          },
-          { "from": "r0c6", "to": "r6c16", "bidirectional": false, "source": "analyzer" },
-          { "from": "r11c7", "to": "r0c6", "bidirectional": false, "source": "analyzer" },
           {
             "from": "r11c7",
             "to": "r13c7",
@@ -6561,22 +6525,38 @@
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           },
+          { "from": "r11c7", "to": "r1c6", "bidirectional": false, "source": "analyzer" },
+          {
+            "from": "r14c12",
+            "to": "r1c6",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
+          },
           {
             "from": "r16c19",
-            "to": "r0c6",
+            "to": "r1c6",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
               "rule": "And",
               "children": [
                 { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } },
-                { "rule": "CanReachRegion", "args": { "region_name": "level_71__r0c6" } }
+                { "rule": "CanReachRegion", "args": { "region_name": "level_71__r1c6" } }
               ]
             }
           },
           {
+            "from": "r1c6",
+            "to": "r16c19",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+          },
+          { "from": "r1c6", "to": "r6c16", "bidirectional": false, "source": "analyzer" },
+          {
             "from": "r6c16",
-            "to": "r0c6",
+            "to": "r1c6",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
@@ -6610,226 +6590,36 @@
           "kind": "teleporter",
           "exit_tiles": [[1,16]],
           "entrance_tile": [1,16],
-          "sub_region": "r16c0"
+          "sub_region": "r16c1"
         },
         {
           "exit_id": "out_teleporter_0_256",
           "kind": "teleporter",
           "exit_tiles": [[0,16]],
           "entrance_tile": [0,16],
-          "sub_region": "r16c0"
+          "sub_region": "r16c1"
         },
         {
           "exit_id": "out_teleporter_176_0",
           "kind": "teleporter",
           "exit_tiles": [[11,0]],
           "entrance_tile": [11,0],
-          "sub_region": "r0c11"
+          "sub_region": "r1c11"
         },
         {
           "exit_id": "in_L73_32_144",
           "kind": "teleporter",
           "exit_tiles": [[11,1]],
           "entrance_tile": [11,1],
-          "sub_region": "r0c11"
+          "sub_region": "r1c11"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c11","r2c10","r5c4","r6c17","r9c10","r9c12","r9c14","r10c8","r11c6","r11c11","r16c0"],
+        "sub_regions": ["r1c11","r2c10","r5c4","r6c17","r9c10","r9c12","r9c14","r10c8","r11c6","r11c11","r16c1"],
         "internal_exits": [
           {
-            "from": "r0c11",
-            "to": "r10c8",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
-            "to": "r11c11",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
-            "to": "r11c6",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
-            "to": "r16c0",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
-            "to": "r2c10",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Wand" } },
-                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
-            "to": "r5c4",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
-            "to": "r6c17",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
-          },
-          {
-            "from": "r0c11",
-            "to": "r9c10",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
-            "to": "r9c12",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c11",
-            "to": "r9c14",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
             "from": "r10c8",
             "to": "r11c11",
             "bidirectional": true,
@@ -6861,7 +6651,28 @@
           },
           {
             "from": "r10c8",
-            "to": "r16c0",
+            "to": "r16c1",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "from": "r10c8",
+            "to": "r1c11",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
@@ -7017,7 +6828,28 @@
           },
           {
             "from": "r11c11",
-            "to": "r16c0",
+            "to": "r16c1",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "from": "r11c11",
+            "to": "r1c11",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
@@ -7140,7 +6972,7 @@
           },
           {
             "from": "r11c6",
-            "to": "r16c0",
+            "to": "r16c1",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
@@ -7150,6 +6982,27 @@
                 { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
                 { "rule": "Has", "args": { "item_name": "Wand" } },
                 { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+              ]
+            }
+          },
+          {
+            "from": "r11c6",
+            "to": "r1c11",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
               ]
             }
           },
@@ -7273,7 +7126,28 @@
             }
           },
           {
-            "from": "r16c0",
+            "from": "r16c1",
+            "to": "r1c11",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "from": "r16c1",
             "to": "r2c10",
             "bidirectional": true,
             "source": "analyzer",
@@ -7294,7 +7168,7 @@
             }
           },
           {
-            "from": "r16c0",
+            "from": "r16c1",
             "to": "r5c4",
             "bidirectional": true,
             "source": "analyzer",
@@ -7315,7 +7189,7 @@
             }
           },
           {
-            "from": "r16c0",
+            "from": "r16c1",
             "to": "r6c17",
             "bidirectional": true,
             "source": "analyzer",
@@ -7336,7 +7210,7 @@
             }
           },
           {
-            "from": "r16c0",
+            "from": "r16c1",
             "to": "r9c10",
             "bidirectional": true,
             "source": "analyzer",
@@ -7357,7 +7231,7 @@
             }
           },
           {
-            "from": "r16c0",
+            "from": "r16c1",
             "to": "r9c12",
             "bidirectional": true,
             "source": "analyzer",
@@ -7378,7 +7252,127 @@
             }
           },
           {
-            "from": "r16c0",
+            "from": "r16c1",
+            "to": "r9c14",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "from": "r1c11",
+            "to": "r2c10",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+              ]
+            }
+          },
+          {
+            "from": "r1c11",
+            "to": "r5c4",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "from": "r1c11",
+            "to": "r6c17",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "from": "r1c11",
+            "to": "r9c10",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "from": "r1c11",
+            "to": "r9c12",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "from": "r1c11",
             "to": "r9c14",
             "bidirectional": true,
             "source": "analyzer",
@@ -7675,23 +7669,23 @@
           "kind": "teleporter",
           "exit_tiles": [[4,0]],
           "entrance_tile": [4,0],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "in_L74_288_144",
           "kind": "teleporter",
           "exit_tiles": [[4,1]],
           "entrance_tile": [4,1],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c4","r1c6","r2c3","r2c5","r3c7","r4c4","r5c7","r8c2"],
+        "sub_regions": ["r1c4","r1c6","r2c3","r2c5","r3c7","r4c4","r5c7","r8c2"],
         "internal_exits": [
           {
-            "from": "r0c4",
+            "from": "r1c4",
             "to": "r1c6",
             "bidirectional": true,
             "source": "analyzer",
@@ -7706,7 +7700,7 @@
             }
           },
           {
-            "from": "r0c4",
+            "from": "r1c4",
             "to": "r2c3",
             "bidirectional": true,
             "source": "analyzer",
@@ -7721,7 +7715,7 @@
             }
           },
           {
-            "from": "r0c4",
+            "from": "r1c4",
             "to": "r2c5",
             "bidirectional": true,
             "source": "analyzer",
@@ -7736,51 +7730,15 @@
             }
           },
           {
-            "from": "r0c4",
+            "from": "r1c4",
             "to": "r4c4",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
               "rule": "Or",
               "children": [
-                {
-                  "rule": "And",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                    {
-                      "rule": "Or",
-                      "children": [
-                        { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                        { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                        { "rule": "Has", "args": { "item_name": "Wand" } },
-                        { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                      ]
-                    }
-                  ]
-                },
                 { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
                 { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
-              ]
-            }
-          },
-          {
-            "from": "r0c4",
-            "to": "r8c2",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
               ]
             }
           },
@@ -7836,7 +7794,6 @@
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -7845,7 +7802,8 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           },
@@ -7915,7 +7873,6 @@
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -7924,7 +7881,8 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           },
@@ -7936,11 +7894,11 @@
             "access_rule": {
               "rule": "Or",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
                 { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
                 { "rule": "Has", "args": { "item_name": "Wand" } },
-                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           }
@@ -8188,14 +8146,14 @@
           "kind": "teleporter",
           "exit_tiles": [[4,1]],
           "entrance_tile": [4,1],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "out_teleporter_64_0",
           "kind": "teleporter",
           "exit_tiles": [[4,0]],
           "entrance_tile": [4,0],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "out_teleporter_64_224",
@@ -8208,102 +8166,9 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c4","r2c5","r3c3","r11c3","r11c5","r13c3"],
+        "sub_regions": ["r1c4","r2c5","r3c3","r11c3","r11c5","r13c3"],
         "internal_exits": [
           {
-            "from": "r0c4",
-            "to": "r11c3",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c4",
-            "to": "r11c5",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c4",
-            "to": "r13c3",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "from": "r0c4",
-            "to": "r2c5",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Wand" } },
-                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-              ]
-            }
-          },
-          {
-            "from": "r0c4",
-            "to": "r3c3",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Wand" } },
-                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-              ]
-            }
-          },
-          {
             "from": "r11c3",
             "to": "r11c5",
             "bidirectional": true,
@@ -8335,13 +8200,12 @@
           },
           {
             "from": "r11c3",
-            "to": "r2c5",
+            "to": "r1c4",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -8350,7 +8214,29 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
+              ]
+            }
+          },
+          {
+            "from": "r11c3",
+            "to": "r2c5",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           },
@@ -8362,7 +8248,6 @@
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -8371,7 +8256,8 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           },
@@ -8384,13 +8270,12 @@
           },
           {
             "from": "r11c5",
-            "to": "r2c5",
+            "to": "r1c4",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -8399,7 +8284,29 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
+              ]
+            }
+          },
+          {
+            "from": "r11c5",
+            "to": "r2c5",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           },
@@ -8411,7 +8318,6 @@
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -8420,7 +8326,29 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
+              ]
+            }
+          },
+          {
+            "from": "r13c3",
+            "to": "r1c4",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           },
@@ -8432,7 +8360,6 @@
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -8441,7 +8368,8 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           },
@@ -8453,7 +8381,6 @@
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -8462,7 +8389,38 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
+              ]
+            }
+          },
+          {
+            "from": "r1c4",
+            "to": "r2c5",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+              ]
+            }
+          },
+          {
+            "from": "r1c4",
+            "to": "r3c3",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
               ]
             }
           },
@@ -8561,14 +8519,14 @@
           "kind": "teleporter",
           "exit_tiles": [[1,2]],
           "entrance_tile": [1,2],
-          "sub_region": "r2c0"
+          "sub_region": "r2c1"
         },
         {
           "exit_id": "out_teleporter_0_32",
           "kind": "teleporter",
           "exit_tiles": [[0,2]],
           "entrance_tile": [0,2],
-          "sub_region": "r2c0"
+          "sub_region": "r2c1"
         },
         {
           "exit_id": "out_teleporter_96_304",
@@ -8588,7 +8546,7 @@
       "locations": [],
       "annotations": { "rules_source": "mixed" },
       "subgraph": {
-        "sub_regions": ["r2c0","r12c6","r15c6","r18c6"],
+        "sub_regions": ["r2c1","r12c6","r15c6","r18c6"],
         "internal_exits": [
           {
             "from": "r12c6",
@@ -8660,7 +8618,7 @@
           },
           {
             "from": "r12c6",
-            "to": "r2c0",
+            "to": "r2c1",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
@@ -8728,7 +8686,7 @@
           },
           {
             "from": "r15c6",
-            "to": "r2c0",
+            "to": "r2c1",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
@@ -8775,7 +8733,7 @@
           },
           {
             "from": "r18c6",
-            "to": "r2c0",
+            "to": "r2c1",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
@@ -8795,7 +8753,7 @@
             }
           },
           {
-            "from": "r2c0",
+            "from": "r2c1",
             "to": "r12c6",
             "bidirectional": false,
             "source": "manual",
@@ -8816,38 +8774,38 @@
           "kind": "teleporter",
           "exit_tiles": [[16,1]],
           "entrance_tile": [16,1],
-          "sub_region": "r0c16"
+          "sub_region": "r1c16"
         },
         {
           "exit_id": "out_teleporter_32_0",
           "kind": "teleporter",
           "exit_tiles": [[2,0]],
           "entrance_tile": [2,0],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "out_teleporter_256_0",
           "kind": "teleporter",
           "exit_tiles": [[16,0]],
           "entrance_tile": [16,0],
-          "sub_region": "r0c16"
+          "sub_region": "r1c16"
         },
         {
           "exit_id": "in_L79_64_224",
           "kind": "teleporter",
           "exit_tiles": [[2,1]],
           "entrance_tile": [2,1],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "mixed" },
       "subgraph": {
-        "sub_regions": ["r0c2","r0c16","r3c9","r3c12","r4c2","r5c6","r5c12","r6c9","r6c11","r8c8","r8c10"],
+        "sub_regions": ["r1c2","r1c16","r3c9","r3c12","r4c2","r5c6","r5c12","r6c9","r6c11","r8c8","r8c10"],
         "internal_exits": [
           {
-            "from": "r0c16",
-            "to": "r0c2",
+            "from": "r1c16",
+            "to": "r1c2",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
@@ -8867,7 +8825,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r3c12",
             "bidirectional": true,
             "source": "analyzer",
@@ -8882,7 +8840,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r3c9",
             "bidirectional": true,
             "source": "analyzer",
@@ -8909,7 +8867,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r4c2",
             "bidirectional": true,
             "source": "analyzer",
@@ -8956,7 +8914,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r5c12",
             "bidirectional": true,
             "source": "analyzer",
@@ -8971,7 +8929,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r5c6",
             "bidirectional": true,
             "source": "analyzer",
@@ -8998,7 +8956,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r6c11",
             "bidirectional": true,
             "source": "analyzer",
@@ -9045,7 +9003,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r6c9",
             "bidirectional": true,
             "source": "analyzer",
@@ -9072,7 +9030,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r8c10",
             "bidirectional": true,
             "source": "analyzer",
@@ -9093,7 +9051,7 @@
             }
           },
           {
-            "from": "r0c16",
+            "from": "r1c16",
             "to": "r8c8",
             "bidirectional": true,
             "source": "analyzer",
@@ -9140,7 +9098,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r3c12",
             "bidirectional": true,
             "source": "analyzer",
@@ -9161,7 +9119,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r3c9",
             "bidirectional": true,
             "source": "analyzer",
@@ -9182,7 +9140,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r4c2",
             "bidirectional": true,
             "source": "analyzer",
@@ -9210,7 +9168,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r5c12",
             "bidirectional": true,
             "source": "analyzer",
@@ -9231,7 +9189,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r5c6",
             "bidirectional": true,
             "source": "analyzer",
@@ -9252,7 +9210,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r6c11",
             "bidirectional": true,
             "source": "analyzer",
@@ -9273,7 +9231,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r6c9",
             "bidirectional": true,
             "source": "analyzer",
@@ -9293,7 +9251,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r8c10",
             "bidirectional": true,
             "source": "analyzer",
@@ -9313,7 +9271,7 @@
             }
           },
           {
-            "from": "r0c2",
+            "from": "r1c2",
             "to": "r8c8",
             "bidirectional": true,
             "source": "analyzer",
@@ -10510,7 +10468,7 @@
           "kind": "teleporter",
           "exit_tiles": [[4,0]],
           "entrance_tile": [4,0],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "out_teleporter_64_224",
@@ -10524,14 +10482,14 @@
           "kind": "teleporter",
           "exit_tiles": [[4,1]],
           "entrance_tile": [4,1],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         },
         {
           "exit_id": "in_L80_48_304",
           "kind": "teleporter",
           "exit_tiles": [[4,1]],
           "entrance_tile": [4,1],
-          "sub_region": "r0c4"
+          "sub_region": "r1c4"
         }
       ],
       "locations": [
@@ -10544,10 +10502,10 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c4","r8c4"],
+        "sub_regions": ["r1c4","r8c4"],
         "internal_exits": [
           {
-            "from": "r0c4",
+            "from": "r1c4",
             "to": "r8c4",
             "bidirectional": true,
             "source": "analyzer",
@@ -10568,7 +10526,7 @@
           "kind": "teleporter",
           "exit_tiles": [[2,1]],
           "entrance_tile": [2,1],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "in_L79_64_0",
@@ -10582,7 +10540,7 @@
           "kind": "teleporter",
           "exit_tiles": [[2,0]],
           "entrance_tile": [2,0],
-          "sub_region": "r0c2"
+          "sub_region": "r1c2"
         },
         {
           "exit_id": "out_teleporter_32_304",
@@ -10624,29 +10582,8 @@
       ],
       "annotations": { "rules_source": "mixed" },
       "subgraph": {
-        "sub_regions": ["r0c2","r6c5","r9c5","r12c4","r14c2","r17c2"],
+        "sub_regions": ["r1c2","r6c5","r9c5","r12c4","r14c2","r17c2"],
         "internal_exits": [
-          {
-            "from": "r0c2",
-            "to": "r6c5",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Wand" } },
-                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
-                  ]
-                }
-              ]
-            }
-          },
           {
             "from": "r12c4",
             "to": "r14c2",
@@ -10696,7 +10633,6 @@
             "access_rule": {
               "rule": "And",
               "children": [
-                { "rule": "Has", "args": { "item_name": "Dark Suit" } },
                 {
                   "rule": "Or",
                   "children": [
@@ -10705,7 +10641,8 @@
                     { "rule": "Has", "args": { "item_name": "Wand" } },
                     { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
                   ]
-                }
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
               ]
             }
           },
@@ -10715,6 +10652,27 @@
             "bidirectional": false,
             "source": "manual",
             "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
+          },
+          {
+            "from": "r1c2",
+            "to": "r6c5",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Or",
+                  "children": [
+                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                    { "rule": "Has", "args": { "item_name": "Wand" } },
+                    { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+                  ]
+                },
+                { "rule": "Has", "args": { "item_name": "Dark Suit" } }
+              ]
+            }
           },
           {
             "from": "r9c5",
@@ -11048,7 +11006,7 @@
           "kind": "teleporter",
           "exit_tiles": [[23,0]],
           "entrance_tile": [23,0],
-          "sub_region": "r0c23"
+          "sub_region": "r1c23"
         },
         {
           "exit_id": "out_teleporter_432_304",
@@ -11097,30 +11055,30 @@
           "kind": "teleporter",
           "exit_tiles": [[23,1]],
           "entrance_tile": [23,1],
-          "sub_region": "r0c23"
+          "sub_region": "r1c23"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c23","r1c3","r7c10","r7c13"],
+        "sub_regions": ["r1c3","r1c23","r7c10","r7c13"],
         "internal_exits": [
           {
-            "from": "r0c23",
+            "from": "r1c23",
             "to": "r1c3",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c23",
+            "from": "r1c23",
             "to": "r7c10",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
-            "from": "r0c23",
+            "from": "r1c23",
             "to": "r7c13",
             "bidirectional": true,
             "source": "analyzer",
@@ -12496,14 +12454,14 @@
           "kind": "teleporter",
           "exit_tiles": [[1,2]],
           "entrance_tile": [1,2],
-          "sub_region": "r2c0"
+          "sub_region": "r2c1"
         },
         {
           "exit_id": "out_teleporter_0_32",
           "kind": "teleporter",
           "exit_tiles": [[0,2]],
           "entrance_tile": [0,2],
-          "sub_region": "r2c0"
+          "sub_region": "r2c1"
         },
         {
           "exit_id": "out_teleporter_224_224",
@@ -12523,7 +12481,7 @@
       "locations": [],
       "annotations": { "rules_source": "mixed" },
       "subgraph": {
-        "sub_regions": ["r2c0","r5c8","r8c8","r11c8","r14c8"],
+        "sub_regions": ["r2c1","r5c8","r8c8","r11c8","r14c8"],
         "internal_exits": [
           {
             "from": "r11c8",
@@ -12546,7 +12504,7 @@
             "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }
           },
           {
-            "from": "r2c0",
+            "from": "r2c1",
             "to": "r5c8",
             "bidirectional": false,
             "source": "manual",
