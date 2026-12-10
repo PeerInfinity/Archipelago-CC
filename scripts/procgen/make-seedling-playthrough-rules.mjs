@@ -777,12 +777,32 @@ export function chaserMovingLure(levelNo) {
  * Landing-less sub-regions keep today's price (design-15 Q2). `SEEDLING_PROTO_ARRIVAL_WALK=on` turns it on.
  */
 const PROTO_ARRIVAL_WALK = process.env.SEEDLING_PROTO_ARRIVAL_WALK === 'on';
+const arrivalWalkVerdicts = new Map();
+export const playthroughArrivalWalkVerdicts = arrivalWalkVerdicts;
+/** C-K: remove each dropped DIRECTION from the analyzer's rows (a bidirectional row keeps its other direction). Crossings and
+ * bindings are untouched, so no location binding moves. */
+function dropArrivalWalkRows(level, analysis) {
+    const v = arrivalWalkVerdicts.get(level.level);
+    if (!v || !v.dropRows.size) return;
+    const rows = [];
+    for (const r of analysis.internal_exits) {
+        const fwd = v.dropRows.has(`${r.from}>${r.to}`); const back = r.bidirectional && v.dropRows.has(`${r.to}>${r.from}`);
+        if (!fwd && !back) { rows.push(r); continue; }
+        if (r.bidirectional && fwd && !back) { rows.push({ ...r, from: r.to, to: r.from, bidirectional: false }); continue; }
+        if (r.bidirectional && back && !fwd) { rows.push({ ...r, bidirectional: false }); continue; }
+    }
+    analysis.internal_exits = rows;
+}
 export const playthroughArrivalWalks = new Map();
 let chasersMod = null;
 function arrivalWalkFilter(level) {
     return (crossings, { region, components }) => {
         chasersMod ??= CHASERS_FOR_PROTO;
-        const homers = combatCensusOf(level).enemies.filter((b) => chasersMod[b.tag] && chasersMod[b.tag].contactHits !== false);
+        // C-K (design-15): the homers are Rule K's KEPT set (term (b): outruns the player on some tile of its own flood, and
+        // its leash cuts the grid), read off K's own record for this level; `SEEDLING_PROTO_ARRIVAL_HOMERS=all` = the passive C.
+        const kept = new Set((playthroughChaserGuards.get(level.level)?.guards ?? []).map((g) => g.body));
+        const homers = combatCensusOf(level).enemies.filter((b) => chasersMod[b.tag] && chasersMod[b.tag].contactHits !== false
+            && (process.env.SEEDLING_PROTO_ARRIVAL_HOMERS === 'all' || kept.has(`${b.tag}@${b.x},${b.y}`)));
         if (!homers.length) return crossings;
         const vk = new Map();
         for (const tag of new Set(homers.map((b) => b.tag))) {
@@ -810,6 +830,8 @@ function arrivalWalkFilter(level) {
         };
         const log = [];
         const out = [];
+        const dropRows = new Set(); const partialRows = new Set();
+        arrivalWalkVerdicts.set(level.level, { dropRows, partialRows });
         for (const c of crossings) {
             const lands = landingsOf(c.from);
             if (!lands.length || c.manual) { out.push(c); continue; }
@@ -844,13 +866,11 @@ function arrivalWalkFilter(level) {
                     log.push(`${c.from}->${c.to} [${flagsList.join('+') || 'free'}] ${drop ? 'DROP' : 'KEEP'} clean=${clean} chaserHit=${chaserHit} foreign=${foreign}`);
                     if (drop) changed = true; else survivors.push(flagsList);
                 }
-                if (survivors.length === alts.length) { kept.push(way); continue; }
-                for (const fl of survivors) kept.push({ ...way, conditions: fl.map((f) => ({ flag: f })) });
+                if (survivors.length) kept.push(way); // C-K: a way is kept WHOLE if any disjunct survives (the arm group intact)
             }
-            if (!changed) { out.push(c); continue; }
-            if (!kept.length) continue; // the crossing has no way left: no direct row
-            const free = kept.some((w) => w.conditions.length === 0);
-            out.push({ ...c, free, conditionSets: free ? [] : kept });
+            out.push(c);
+            if (changed && !kept.length) dropRows.add(`${c.from}>${c.to}`); // every disjunct of every way failed: no direct row
+            else if (changed) partialRows.add(`${c.from}>${c.to}`);
         }
         if (log.length) playthroughArrivalWalks.set(level.level, log);
         return out;
@@ -1769,6 +1789,7 @@ export function buildPlaythroughAtlas() {
         const levelOptions = playthroughAnalyzerOptionsFor(level);
         const analysis = analyzeRegion(region, analysisGridFor(level),
             PROTO_ARRIVAL_WALK ? { ...levelOptions, crossingFilter: arrivalWalkFilter(level) } : levelOptions);
+        if (PROTO_ARRIVAL_WALK) dropArrivalWalkRows(level, analysis);
         const floor = entryGateOf(level, baseGridFor(level));
         if (floor !== null) {
             note(`${regionId}: no binding reaches a dry component — FLOORED by its entry gate ${floor} `
