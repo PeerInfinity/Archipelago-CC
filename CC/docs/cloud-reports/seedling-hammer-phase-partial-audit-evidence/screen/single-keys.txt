@@ -1,0 +1,10 @@
+: 9
+level_76 <- in_L71_304_256 -> exit:out_teleporter_304_112
+level_76 <- in_L77_0_32 -> exit:out_teleporter_0_80
+level_104 <- in_L103_0_64 -> exit:out_teleporter_0_16
+level_104 <- in_L105_224_64 -> exit:out_teleporter_0_16
+level_104 <- in_L105_224_64 -> exit:out_teleporter_144_128
+level_105 <- in_L104_0_16 -> exit:out_teleporter_80_144
+level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64
+level_107 <- in_L102_224_96 -> exit:out_teleporter_304_176
+level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48

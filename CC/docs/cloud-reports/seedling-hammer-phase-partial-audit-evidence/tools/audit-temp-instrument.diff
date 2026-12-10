@@ -1,0 +1,22 @@
+diff --git a/frontend/modules/seedlingDemo/solverBot.js b/frontend/modules/seedlingDemo/solverBot.js
+index f1e974de..4fd53f1a 100644
+--- a/frontend/modules/seedlingDemo/solverBot.js
++++ b/frontend/modules/seedlingDemo/solverBot.js
+@@ -34575,6 +34575,9 @@ function solveSegmentUnder({
+                  * name, never returned as the goal.
+                  */
+                 const driveGuard = CONTACT_FIDELITY.previewBeamTowerDrift;
++                const __ppa = globalThis.__PPA && dodge.partial && !dodge.series && !dodge.lane
++                    ? { t: run.ticksCompleted, level: run.level, at: dodge.at, ticks: dodge.ticks, h0: run.ledger('playerHits').length } : null; // AUDIT-TEMP
++                if (__ppa) globalThis.__PPA.push(__ppa); // AUDIT-TEMP
+                 for (let i = 0; i < upto; i += 1) {
+                     const sm = dodge.walk.samples[i];
+                     const held = new Set(sm.held);
+@@ -34595,6 +34598,7 @@ function solveSegmentUnder({
+                     }
+                     // ⛓ BEAMLANE: the lane walk crosses only on the corridor's last leg — the walk ARRIVED (FORCEDHIT's
+                     // shape: `walkTo` returns the transition). Measured: leg 776 re-planned L105's exit inside L106.
++                    if (__ppa) __ppa.hits = run.ledger('playerHits').slice(__ppa.h0).map((h) => ({ t: h.t ?? h.tick, id: h.id ?? h.source ?? null, i })); // AUDIT-TEMP
+                     if (transition) return dodge.lane ? { forced: { transition }, escalations } : { escalations };
+                     const next = dodge.walk.samples[i + 1];
+                     if (driveGuard && next && (run.state.x !== next.x || run.state.y !== next.y)) {

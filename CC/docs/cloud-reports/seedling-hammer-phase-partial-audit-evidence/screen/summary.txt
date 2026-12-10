@@ -1,0 +1,18 @@
+level_76 <- in_L71_304_256 -> exit:out_teleporter_304_112
+    {'OFF hit-from-own-stall': 0, 'OFF hitless': 18, 'OFF kept own': 0, 'OFF kept own w/ hit': 0, 'ON hitless': 18, 'ON kept own': 0, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'n': 18}
+level_76 <- in_L77_0_32 -> exit:out_teleporter_0_80
+    {'OFF hit-from-own-stall': 0, 'OFF hitless': 18, 'OFF kept own': 0, 'OFF kept own w/ hit': 0, 'ON hitless': 18, 'ON kept own': 0, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'n': 18}
+level_104 <- in_L103_0_64 -> exit:out_teleporter_0_16
+    {'OFF hit-from-own-stall': 0, 'OFF kept own': 18, 'OFF kept own w/ hit': 0, 'OFF ref:solverBot(wasm-exit-104) reach-exit (0,1': 18, 'ON kept own': 18, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'ON ref:solverBot(wasm-exit-104) reach-exit (0,1': 18, 'n': 18}
+level_104 <- in_L105_224_64 -> exit:out_teleporter_0_16
+    {'OFF hit-from-own-stall': 0, 'OFF hitless': 18, 'OFF kept own': 0, 'OFF kept own w/ hit': 0, 'ON hitless': 18, 'ON kept own': 0, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'n': 18}
+level_104 <- in_L105_224_64 -> exit:out_teleporter_144_128
+    {'OFF hit-from-own-stall': 0, 'OFF kept own': 0, 'OFF kept own w/ hit': 0, 'OFF ref:solverBot(wasm-exit-104) reach-exit (144': 18, 'ON kept own': 0, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'ON ref:solverBot(wasm-exit-104) reach-exit (144': 18, 'n': 18}
+level_105 <- in_L104_0_16 -> exit:out_teleporter_80_144
+    {'OFF hit-from-own-stall': 0, 'OFF hitless': 18, 'OFF kept own': 0, 'OFF kept own w/ hit': 0, 'ON hitless': 18, 'ON kept own': 0, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'n': 18}
+level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64
+    {'OFF hit': 2, 'OFF hit plan w/ own-stall hit': 0, 'OFF hit-from-own-stall': 0, 'OFF hitless': 12, 'OFF kept own': 0, 'OFF kept own w/ hit': 0, 'OFF ref:solverBot(wasm-exit-105): no corridor fo': 4, 'ON hit': 2, 'ON hitless': 12, 'ON kept own': 0, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'ON ref:solverBot(wasm-exit-105): no corridor fo': 4, 'n': 18}
+level_107 <- in_L102_224_96 -> exit:out_teleporter_304_176
+    {'OFF hit-from-own-stall': 0, 'OFF kept own': 0, 'OFF kept own w/ hit': 0, 'OFF ref:solverBot(wasm-exit-107) reach-exit (304': 18, 'ON kept own': 0, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'ON ref:solverBot(wasm-exit-107) reach-exit (304': 18, 'n': 18}
+level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48
+    {'OFF hit-from-own-stall': 0, 'OFF kept own': 0, 'OFF kept own w/ hit': 0, 'OFF ref:solverBot(wasm-exit-107) reach-exit (0,4': 18, 'ON kept own': 0, 'ON kept own w/ hit': 0, 'ON ppRefused inStall rows': 0, 'ON ppRefused>0': 0, 'ON ppRows': 0, 'ON ref:solverBot(wasm-exit-107) reach-exit (0,4': 18, 'n': 18}

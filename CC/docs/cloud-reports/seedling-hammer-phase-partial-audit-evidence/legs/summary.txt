@@ -1,0 +1,7 @@
+level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64 req 1
+   ON    ok hits=0 bf3a036cb5c1 ppAsked 1 ppRefused 0 inStall 0 kept/driven [(94, 16, 0)] sp 1 1 
+   NOPRE ok hits=0 bf3a036cb5c1 kept/driven [(160, 94, 16, [])] sp 1 1 
+level_104 <- in_L103_0_64 -> exit:out_teleporter_0_16 req 1
+   ON    refused None ppAsked 1 ppRefused 0 inStall 0 kept/driven [(103, 1, 0)] sp 0 0 solverBot(wasm-exit-104) reach-exit (0,16)->L105: the combat ladder is EXHAUSTED. The corridor passe
+   NOPRE refused None kept/driven [(0, 103, 1, [])] sp 0 0 solverBot(wasm-exit-104) reach-exit (0,16)->L105: the combat ladder is EXHAUSTED. The corridor passe
+total 36 ON ok 27 NOPRE ok 27 ON hit plans 0 NOPRE hit plans 0
