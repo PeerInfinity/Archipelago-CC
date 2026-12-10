@@ -284,6 +284,13 @@ describe('⛔ F2 — the derivation\'s input for a VIEW-ONLY room is the pre-F2 
  * was before F2. The digest was MEASURED AT BASE 7c5790c0f2 (the same recipe, run on a `git archive` of base: 1,066
  * rooms, 0 refused). MUTANT: `levelWorldFields` writing a field on a non-derived room (`level: null`) → this row reds. (Ungating it alone moves 0 bytes on the corpus: no non-derived room has entities, a shared world or an atlas — measured.)
  */
+/**
+ * Committed presets ADDED since that base: their rooms are new, so they are not in the base digest; each must still
+ * capture (a line is written for it) and they are counted apart. A new committed preset is an ENROLMENT here: add its
+ * game id (nes-maze-rom S4: `concept_maze`, 5 maze rooms; the 1,066 base lines measured unchanged).
+ */
+const ADDED_SINCE_BASE = new Set(['concept_maze']);
+
 describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are unchanged (measured at base)', () => {
     it('digest of every non-derived room\'s stamped library_id = base\'s', () => {
         const P = fileURLToPath(new URL('../../presets/', import.meta.url));
@@ -312,8 +319,12 @@ describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are unchanged (me
                 }
             }
         }
-        expect(lines.length).toBe(1066);
-        expect(createHash('md5').update(lines.join('\n')).digest('hex')).toBe('7cbccceb421e528dbdd14997aaa3ee24');
+        const base = lines.filter((l) => !ADDED_SINCE_BASE.has(l.split('/')[0]));
+        const added = lines.length - base.length;
+        expect(base.length).toBe(1066);
+        expect(createHash('md5').update(base.join('\n')).digest('hex')).toBe('7cbccceb421e528dbdd14997aaa3ee24');
+        for (const g of ADDED_SINCE_BASE) expect(lines.some((l) => l.startsWith(`${g}/`)), `${g} has no captured room`).toBe(true);
+        expect(added).toBeGreaterThan(0);
     });
 });
 
