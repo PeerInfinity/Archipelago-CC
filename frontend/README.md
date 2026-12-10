@@ -33,7 +33,7 @@ The frontend also includes a **procedural-generation pipeline**: the Procgen Pip
 
 ### Try the live demo
 
-Open the [live demo](https://peerinfinity.github.io/Archipelago-CC/) — it loads with a default game preset so you can explore the interface immediately. Use the Presets panel to switch to any of the supported games, or to a generated example world.
+Open the [live demo](https://peerinfinity.github.io/Archipelago-CC/) — it loads with a default game preset so you can explore the interface immediately. A welcome card over the first screen offers six ways to start (explore with Adventure, load a preset, connect to a server, generate a world, take a tutorial, load a rules file); it can be turned off with its *Don't show this again* box and reopened from Quick Launch or Options. Use the Presets panel to switch to any of the supported games, or to a generated example world.
 
 ### Use with your own games
 

@@ -82,6 +82,7 @@ export class OptionsPanelUI {
       autoLoadMode: AUTO_LOAD_MODE_DEFAULT,
       logLevel: 'WARN',
       useSubstitutedNames: true,
+      showWelcome: true,
     };
 
     // Section collapse state for options sub-view
@@ -536,6 +537,7 @@ export class OptionsPanelUI {
       this.settings.autoLoadMode = await settingsManager.getSetting('generalSettings.autoLoadMode', AUTO_LOAD_MODE_DEFAULT);
       this.settings.logLevel = await settingsManager.getSetting('logging.defaultLevel', 'WARN');
       this.settings.useSubstitutedNames = await settingsManager.getSetting('generalSettings.useSubstitutedNames', true);
+      this.settings.showWelcome = await settingsManager.getSetting('generalSettings.showWelcome', CORE_SETTINGS_SCHEMAS.generalSettings.properties.showWelcome.default);
     } catch (error) {
       log('error', '[OptionsPanelUI] Error loading settings:', error);
     }
@@ -688,6 +690,7 @@ export class OptionsPanelUI {
     this.buildColorblindSection();
     this.buildConnectionSection();
     this.buildModePersistenceSection();
+    this.buildWelcomeSection();
     this.buildAdvancedSection();
   }
 
@@ -754,6 +757,27 @@ export class OptionsPanelUI {
     const autoLoadSpec = CORE_SETTINGS_SCHEMAS.generalSettings.properties.autoLoadMode;
     content.appendChild(this.createBooleanSetting('autoLoadMode', autoLoadSpec.label, autoLoadSpec.description));
 
+    section.appendChild(content);
+    this.contentContainer.appendChild(section);
+  }
+
+  /** S3: the welcome card's setting (schema label/description) and a button that shows the card now. */
+  buildWelcomeSection() {
+    const section = this.createSection('Welcome');
+    const content = document.createElement('div');
+    content.className = 'options-section-content';
+    const spec = CORE_SETTINGS_SCHEMAS.generalSettings.properties.showWelcome;
+    content.appendChild(this.createBooleanSetting('showWelcome', spec.label, spec.description));
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'options-show-welcome';
+    button.textContent = 'Show welcome now';
+    button.addEventListener('click', () => {
+      try { window.centralRegistry?.getPublicFunction('welcome', 'show')?.(); } catch (e) {
+        log('warn', '[OptionsPanelUI] The welcome card is not available:', e);
+      }
+    });
+    content.appendChild(button);
     section.appendChild(content);
     this.contentContainer.appendChild(section);
   }
@@ -1478,6 +1502,7 @@ export class OptionsPanelUI {
       autoLoadMode: 'generalSettings.autoLoadMode',
       logLevel: 'logging.defaultLevel',
       useSubstitutedNames: 'generalSettings.useSubstitutedNames',
+      showWelcome: 'generalSettings.showWelcome',
     };
     return pathMap[settingKey];
   }
