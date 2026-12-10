@@ -1241,7 +1241,13 @@ export function analyzeRegion(region, grid, options = {}) {
     }
     const { components } = componentsResult;
     const { sinks, overflow, latches } = crossingsResult;
-    const { crossings, modelVerdicts } = applyManualCrossingVerdicts(grid, componentsResult, crossingsResult.crossings, options);
+    const manualApplied = applyManualCrossingVerdicts(grid, componentsResult, crossingsResult.crossings, options);
+    const { modelVerdicts } = manualApplied;
+    // ⛓ tile-arrival-strict (C, PROTOTYPE): an optional caller hook that may only REMOVE ways (or whole crossings) — a
+    // game's own model of what a way costs that the tile transcription cannot see (Seedling: the arrival walk past chasers).
+    const crossings = typeof options.crossingFilter === 'function'
+        ? options.crossingFilter(manualApplied.crossings, { region, grid, components: componentsResult.components })
+        : manualApplied.crossings;
     const { rows, needsAuthoring, unresolvedConditions } = buildInternalExits(crossings, {
         ...options,
         resolveCondition: latchResolver(region.region_id, latches, options.resolveCondition),

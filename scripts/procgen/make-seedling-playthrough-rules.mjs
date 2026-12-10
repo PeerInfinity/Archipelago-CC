@@ -85,6 +85,7 @@ const HP = await imp('scripts/procgen/seedlingHolderParking.js');
 const FCG = await imp('scripts/procgen/seedlingFireChaserGuard.js');
 const TT = await imp('scripts/procgen/seedlingTrapTongueGuard.js');
 const KG = await imp('scripts/procgen/seedlingChaserPursuitGuard.js');
+const { CHASERS: CHASERS_FOR_PROTO } = await imp('frontend/modules/seedlingDemo/chasers.js');
 const { seedlingModelOracles, modelFloodTiles, modelFloodPoints, refuseUnboundMembers, seedlingArrivalSpawn } = await imp('frontend/modules/seedlingDemo/seedlingModelOracles.js');
 const { returnSpawnTable, returnKey } = await imp('frontend/modules/flashPanel/seedlingReturnSpawns.js');
 const { lethalTerrainUnder, arrivalIsLethal } = await imp('frontend/modules/seedlingDemo/seedlingLethalArrivals.js');
@@ -763,6 +764,98 @@ export function chaserMovingLure(levelNo) {
         `move|${levelNo}|${path.map((c) => c.join(',')).join(';')}|${JSON.stringify(flags)}|${delay}|${hug ? `${hug.x},${hug.y}` : '-'}|${time}`,
         () => chaserLureWalk(levelNo, path, { flags, delay, hug, time }));
 }
+/**
+ * ⛓⛓ tile-arrival-strict (C, PROTOTYPE; Phase 0, not landed) — **PRICE A ROW FROM ITS REAL ARRIVAL WALK PAST CHASERS.**
+ * On a level with a contact homer (`CHASERS[tag]`, `contactHits !== false`, read off `combatCensusOf`), every analyzer
+ * crossing out of a sub-region that holds an `in_*` landing is walked by the production chaser port (`chaserLureWalk`)
+ * from each landing (BFS inside the source component to the way's first tile, then the way, then one destination tile),
+ * under each DNF disjunct of the way's flag conditions, over the production `KG.lureVariants` of the level's homer classes.
+ * A disjunct is DROPPED iff no walk is clean and every walk that was hit was hit by a contact homer (`chaser:` source).
+ * Not judged (kept as today): a disjunct with a non-flag condition (an event the walk cannot stage), a foreign hit (an
+ * arrow, a lavachain: priced elsewhere), and walks that only failed without a hit (stuck / left by a door) — the last are
+ * counted as "strict-only" in the harness. A crossing whose every disjunct drops is removed (AP composes another way).
+ * Landing-less sub-regions keep today's price (design-15 Q2). `SEEDLING_PROTO_ARRIVAL_WALK=on` turns it on.
+ */
+const PROTO_ARRIVAL_WALK = process.env.SEEDLING_PROTO_ARRIVAL_WALK === 'on';
+export const playthroughArrivalWalks = new Map();
+let chasersMod = null;
+function arrivalWalkFilter(level) {
+    return (crossings, { region, components }) => {
+        chasersMod ??= CHASERS_FOR_PROTO;
+        const homers = combatCensusOf(level).enemies.filter((b) => chasersMod[b.tag] && chasersMod[b.tag].contactHits !== false);
+        if (!homers.length) return crossings;
+        const vk = new Map();
+        for (const tag of new Set(homers.map((b) => b.tag))) {
+            let vs; try { vs = KG.lureVariants(tag); } catch { vs = [{ delay: 0, hug: null }]; }
+            for (const v of vs) vk.set(JSON.stringify(v), v);
+        }
+        const variants = [...vk.values()];
+        const k = ([x, y]) => `${x},${y}`;
+        const tilesOf = new Map(components.map((c) => [c.id, new Set(c.tiles.map(k))]));
+        const landingsOf = (id) => (region.exits ?? []).filter((e) => e.exit_id.startsWith('in_') && e.entrance_tile && tilesOf.get(id)?.has(k(e.entrance_tile))).map((e) => e.entrance_tile);
+        const nb = ([x, y]) => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+        const dnf = (conds) => {
+            let acc = [[]];
+            for (const c of conds) {
+                let alts;
+                if (c && typeof c === 'object' && 'flag' in c && Object.keys(c).length === 1) alts = [[c.flag]];
+                else if (c?.any) alts = c.any.flatMap((x) => dnf([x]));
+                else if (c?.all) alts = dnf(c.all);
+                else return null; // a non-flag condition: not judged
+                const next = [];
+                for (const a of acc) for (const b of alts) next.push([...a, ...b]);
+                acc = next;
+            }
+            return acc.map((a) => [...new Set(a)].sort());
+        };
+        const log = [];
+        const out = [];
+        for (const c of crossings) {
+            const lands = landingsOf(c.from);
+            if (!lands.length || c.manual) { out.push(c); continue; }
+            const S = tilesOf.get(c.from); const Tt = tilesOf.get(c.to);
+            const ways = c.free ? [{ conditions: [], tiles: c.tiles ?? [] }] : c.conditionSets;
+            const kept = [];
+            let changed = false;
+            for (const way of ways) {
+                const alts = dnf(way.conditions);
+                if (!alts) { kept.push(way); continue; }
+                const last = way.tiles[way.tiles.length - 1];
+                const endT = (way.tiles.length ? nb(last) : []).find((q) => Tt.has(k(q))) ?? [...Tt][0].split(',').map(Number);
+                const survivors = [];
+                for (const flagsList of alts) {
+                    const flags = Object.fromEntries(flagsList.map((f) => [f, true]));
+                    let clean = 0; let chaserHit = 0; let foreign = 0;
+                    for (const L of lands) {
+                        const goalAdj = new Set(nb(way.tiles.length ? way.tiles[0] : endT).map(k));
+                        const prev = new Map([[k(L), null]]); const q = [L]; let goal = null;
+                        while (q.length) { const t = q.shift(); if (goalAdj.has(k(t))) { goal = t; break; } for (const n of nb(t)) if (S.has(k(n)) && !prev.has(k(n))) { prev.set(k(n), t); q.push(n); } }
+                        if (!goal) continue;
+                        const lead = []; for (let t = goal; t; t = prev.get(k(t))) lead.unshift(t);
+                        const path = [...lead, ...way.tiles, endT];
+                        for (const { delay, hug } of variants) {
+                            const r = chaserLureWalk(level.level, path, { flags, delay, hug });
+                            if (r.clean) { clean += 1; break; }
+                            if (r.hits) { if (String(r.firstHit).startsWith('chaser:')) chaserHit += 1; else foreign += 1; }
+                        }
+                        if (clean) break;
+                    }
+                    const drop = !clean && chaserHit > 0 && foreign === 0;
+                    log.push(`${c.from}->${c.to} [${flagsList.join('+') || 'free'}] ${drop ? 'DROP' : 'KEEP'} clean=${clean} chaserHit=${chaserHit} foreign=${foreign}`);
+                    if (drop) changed = true; else survivors.push(flagsList);
+                }
+                if (survivors.length === alts.length) { kept.push(way); continue; }
+                for (const fl of survivors) kept.push({ ...way, conditions: fl.map((f) => ({ flag: f })) });
+            }
+            if (!changed) { out.push(c); continue; }
+            if (!kept.length) continue; // the crossing has no way left: no direct row
+            const free = kept.some((w) => w.conditions.length === 0);
+            out.push({ ...c, free, conditionSets: free ? [] : kept });
+        }
+        if (log.length) playthroughArrivalWalks.set(level.level, log);
+        return out;
+    };
+}
 export function chaserLureWalk(levelNo, path, { flags = {}, delay = 0, hug = null, time = GENERATED_BOOT_TIME } = {}) {
     chaserStandSource ??= levelSourceFromAtlas(MAP);
     const W = KG.NAKED_WALK;
@@ -795,7 +888,9 @@ export function chaserLureWalk(levelNo, path, { flags = {}, delay = 0, hug = nul
         }
     } catch (err) { return { clean: false, refused: String(err.message).slice(0, 120), t }; }
     const hits = run.playerHits.length;
-    return { clean: hits === 0 && at(), hits, firstHit: hits ? `${run.playerHits[0].source}:${run.playerHits[0].id ?? ''}` : null, t };
+    // ⛓ tile-arrival-strict (C, prototype): additive `left` (the walk changed level: a door) and `end` (where it stopped).
+    return { clean: hits === 0 && at(), hits, firstHit: hits ? `${run.playerHits[0].source}:${run.playerHits[0].id ?? ''}` : null, t,
+        left: run.level !== levelNo, end: [Math.floor(run.state.x / T16), Math.floor(run.state.y / T16)] };
 }
 /**
  * ⛓⛓ tile-k-arm-prime — ARM' (`seedlingChaserPursuitGuard.js` § ARM'; ⚖ Robert 2026-12-06 "Build + witness in parallel"):
@@ -995,9 +1090,14 @@ function stampTrapTongues(level, grid) {
  * (`Teleporter.as:88-106`; Stairs share the class). An arrival tile is standable (the arrival overlap is latched,
  * `Teleporter.as:66-72`, `Game.as:870-878`). So such a tile is the analyzer's `sink` (enterable from anywhere, leavable
  * from nowhere), set before components and crossings are found. Read off the quiet atlas's exits; no level literal.
- * `SEEDLING_PROTO_DOOR_SINK=off` turns it off (prototype arms only).
+ * `SEEDLING_PROTO_DOOR_SINK=off` turns it off (prototype arms only); `=all` sinks every such door (arm B, STOPPED: 3
+ * composite LOOSER rows); the default `b1` (arm B1, design-15) keeps OPEN a door whose own component, on the unsinked
+ * grid, is made only of door tiles (it is its binding's only cell: sinking it deletes the component, and the binding
+ * charge that replaces its crossing price is weaker).
  */
-const PROTO_DOOR_SINK = process.env.SEEDLING_PROTO_DOOR_SINK !== 'off';
+const PROTO_DOOR_SINK_MODE = process.env.SEEDLING_PROTO_DOOR_SINK ?? 'b1';
+const PROTO_DOOR_SINK = PROTO_DOOR_SINK_MODE !== 'off';
+export const playthroughDoorsKeptOpen = new Map();
 let doorSinkTilesByLevel = null;
 export const doorSinkTilesFor = (levelNumber) => {
     if (!doorSinkTilesByLevel) {
@@ -1021,7 +1121,17 @@ function stampDoorSinks(level, grid, arrivals) {
     const ox = grid.origin?.x ?? 0; const oy = grid.origin?.y ?? 0;
     let cells = null;
     const stamped = [];
-    for (const [x, y] of doorSinkTilesFor(level.level)) {
+    const doors = doorSinkTilesFor(level.level);
+    let keepOpen = new Set();
+    if (PROTO_DOOR_SINK_MODE === 'b1') {
+        const doorSet = new Set(doors.map(([x, y]) => `${x - ox},${y - oy}`));
+        for (const c of findComponents(grid).components) {
+            if (c.tiles.every(([x, y]) => doorSet.has(`${x},${y}`))) for (const [x, y] of c.tiles) keepOpen.add(`${x + ox},${y + oy}`);
+        }
+        if (keepOpen.size) playthroughDoorsKeptOpen.set(level.level, [...keepOpen]);
+    }
+    for (const [x, y] of doors) {
+        if (keepOpen.has(`${x},${y}`)) continue;
         const gx = x - ox; const gy = y - oy;
         if (gx < 0 || gy < 0 || gx >= grid.width || gy >= grid.height) continue;
         const i = gy * grid.width + gx;
@@ -1657,7 +1767,8 @@ export function buildPlaythroughAtlas() {
         const regionId = region.region_id;
         const level = levelOf(region.map_ref);
         const levelOptions = playthroughAnalyzerOptionsFor(level);
-        const analysis = analyzeRegion(region, analysisGridFor(level), levelOptions);
+        const analysis = analyzeRegion(region, analysisGridFor(level),
+            PROTO_ARRIVAL_WALK ? { ...levelOptions, crossingFilter: arrivalWalkFilter(level) } : levelOptions);
         const floor = entryGateOf(level, baseGridFor(level));
         if (floor !== null) {
             note(`${regionId}: no binding reaches a dry component — FLOORED by its entry gate ${floor} `
