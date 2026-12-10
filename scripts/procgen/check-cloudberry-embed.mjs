@@ -48,6 +48,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { failOnCrash, totalLine } from './gateTotal.js';
 import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
@@ -63,14 +64,15 @@ async function main() {
     takeBoxLockOrExit({ name: 'check-cloudberry-embed.mjs', kind: 'browser' });
 
     const argv = process.argv.slice(2);
-    const arg = (name) => {
+    const opt = (name) => {
         const eq = argv.find((a) => a.startsWith(`${name}=`));
         if (eq) return eq.slice(name.length + 1);
         const i = argv.indexOf(name);
         return i >= 0 ? argv[i + 1] : undefined;
     };
-    const PORT = Number(arg('--port') ?? process.env.TEST_PORT ?? 8000);
-    const SHOTS = arg('--shots') ? path.resolve(arg('--shots')) : null;
+    const HOST = arg('host', `http://localhost:${Number(opt('--port') ?? process.env.TEST_PORT ?? 8000)}`)
+        .replace(/\/+$/, '');
+    const SHOTS = opt('--shots') ? path.resolve(opt('--shots')) : null;
     const KEEP = argv.includes('--keep');
     // --bundled: the deployed boot (frontend/dist/bundle.js; build it first with `npm run build`). Only step 1
     // runs there (the module is in the bundle and the region configures through the bridge): the play steps'
@@ -291,7 +293,7 @@ async function main() {
             await page.locator('iframe[src*="/external/cloudberry/index.html"]').screenshot({ path: path.join(SHOTS, `${name}.png`) });
         };
 
-        const base = `http://localhost:${PORT}/frontend/`;
+        const base = `${HOST}/frontend/`;
         await page.goto(`${base}?rules=${encodeURIComponent(exportRel)}${BUNDLED ? '&bundled=true' : ''}`);
         // ⚖ 2026-12-01: no automatic local copy — choose the on-disk build through the panel's path option.
         await (await import('./cloudberrySite.mjs')).usePathInFrontend(page);

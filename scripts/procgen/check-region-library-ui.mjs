@@ -27,7 +27,7 @@
  *
  * Prereq: dev server on :8000, or `--host=<origin>` (localhost → unbundled ES modules, so source edits
  * are picked up). Run: node scripts/procgen/check-region-library-ui.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default and it reads `--host=` by hand, not in the roster's one flag spelling, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import fs from 'node:fs';
@@ -48,6 +48,7 @@ import { clickPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { failOnCrash, totalLine } from './gateTotal.js';
 import { preloadScriptContent } from './preloadContent.js';
 
@@ -60,8 +61,7 @@ takeBoxLockOrExit({ name: 'check-region-library-ui.mjs', kind: 'browser' });
  * behaves as before, and a worktree serving its own port can run this gate
  * against ITS OWN tree (:8000 serves the primary, trap 1003).
  */
-const HOST = (process.argv.find((a) => a.startsWith('--host=')) ?? '--host=http://localhost:8000')
-    .slice('--host='.length).replace(/\/+$/, '');
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');

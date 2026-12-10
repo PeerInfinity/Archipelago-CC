@@ -39,7 +39,7 @@
  *
  * Prereq: dev server on :8000 (python -m http.server 8000).
  * Run: node scripts/procgen/check-item-channels.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it takes no `--host=` at all, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -57,16 +57,18 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
 
 argvHelp(import.meta.url);
 failOnCrash();
 takeBoxLockOrExit({ name: 'check-item-channels.mjs', kind: 'browser' });
 
-const JTA_URL = 'http://localhost:8000/frontend/?game=jta_substrate_test&seed=1';
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
+const JTA_URL = `${HOST}/frontend/?game=jta_substrate_test&seed=1`;
 const JTA_REGION = 'The Village';
-const OMSI_URL = 'http://localhost:8000/frontend/?game=omsi_substrate_test&seed=1';
-const SCHED_URL = 'http://localhost:8000/frontend/?game=jta_schedule_test&seed=1';
+const OMSI_URL = `${HOST}/frontend/?game=omsi_substrate_test&seed=1`;
+const SCHED_URL = `${HOST}/frontend/?game=jta_schedule_test&seed=1`;
 const SCHED_RULES = 'frontend/presets/jta_schedule_test/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 const TIMEOUT_MS = 60000;
 
