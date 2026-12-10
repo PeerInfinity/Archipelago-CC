@@ -382,7 +382,7 @@ export const META_TRIAL_STATE = Object.freeze({
  * written: with a maze start (T2c closed the back-exit gap), seeds 1–8 of this state all realise both concept gates;
  * seed 1's is one chain, each room one gate on its exit. Its readers: `procgenPipeline/conceptMazeWorld.test.js`, the
  * committed preset `concept_maze` (`make-seedling-spiral-room-preset.mjs --state=concept-maze`), its box gate
- * `check-concept-maze-play.mjs` and the NES ROM tests (`nesRom/romWalks.test.js`, `nesRom/romConceptPixels.test.js`).
+ * `check-concept-maze-play.mjs` and the NES ROM test `nesRom/romConceptMaze.test.js`.
  */
 export const CONCEPT_MAZE_STATE = Object.freeze({
     mode: 'sphereGrowth',
