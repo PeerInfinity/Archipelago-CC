@@ -19,6 +19,282 @@
             },
             {
               "type": "component",
+              "componentType": "inventoryPanel",
+              "title": "Inventory"
+            },
+            {
+              "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 35,
+          "id": "middle-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "clientPanel",
+              "title": "Console"
+            },
+            {
+              "type": "component",
+              "componentType": "regionGraphPanel",
+              "title": "Region Graph"
+            },
+            {
+              "type": "component",
+              "componentType": "presetsPanel",
+              "title": "Presets"
+            },
+            {
+              "type": "component",
+              "componentType": "optionsPanel",
+              "title": "Options"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 45,
+          "id": "right-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "regionsPanel",
+              "title": "Regions"
+            },
+            {
+              "type": "component",
+              "componentType": "locationsPanel",
+              "title": "Locations"
+            },
+            {
+              "type": "component",
+              "componentType": "exitsPanel",
+              "title": "Exits"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "default+loops": {
+    "settings": {
+      "showPopoutIcon": false,
+      "reorderEnabled": true
+    },
+    "root": {
+      "type": "row",
+      "content": [
+        {
+          "type": "stack",
+          "width": 20,
+          "id": "left-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
+            },
+            {
+              "type": "component",
+              "componentType": "inventoryPanel",
+              "title": "Inventory"
+            },
+            {
+              "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
+            },
+            {
+              "type": "component",
+              "componentType": "loopStatsPanel",
+              "title": "Loop Stats"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 35,
+          "id": "middle-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "clientPanel",
+              "title": "Console"
+            },
+            {
+              "type": "component",
+              "componentType": "regionGraphPanel",
+              "title": "Region Graph"
+            },
+            {
+              "type": "component",
+              "componentType": "presetsPanel",
+              "title": "Presets"
+            },
+            {
+              "type": "component",
+              "componentType": "optionsPanel",
+              "title": "Options"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 45,
+          "id": "right-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "regionsPanel",
+              "title": "Regions"
+            },
+            {
+              "type": "component",
+              "componentType": "locationsPanel",
+              "title": "Locations"
+            },
+            {
+              "type": "component",
+              "componentType": "exitsPanel",
+              "title": "Exits"
+            },
+            {
+              "type": "component",
+              "componentType": "loopsPanel",
+              "title": "Loops"
+            },
+            {
+              "type": "component",
+              "componentType": "menuPanel",
+              "title": "Menu"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "default+flash": {
+    "settings": {
+      "showPopoutIcon": false,
+      "reorderEnabled": true
+    },
+    "root": {
+      "type": "row",
+      "content": [
+        {
+          "type": "stack",
+          "width": 20,
+          "id": "left-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
+            },
+            {
+              "type": "component",
+              "componentType": "inventoryPanel",
+              "title": "Inventory"
+            },
+            {
+              "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 35,
+          "id": "middle-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "clientPanel",
+              "title": "Console"
+            },
+            {
+              "type": "component",
+              "componentType": "regionGraphPanel",
+              "title": "Region Graph"
+            },
+            {
+              "type": "component",
+              "componentType": "presetsPanel",
+              "title": "Presets"
+            },
+            {
+              "type": "component",
+              "componentType": "optionsPanel",
+              "title": "Options"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "width": 45,
+          "id": "right-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "regionsPanel",
+              "title": "Regions"
+            },
+            {
+              "type": "component",
+              "componentType": "locationsPanel",
+              "title": "Locations"
+            },
+            {
+              "type": "component",
+              "componentType": "exitsPanel",
+              "title": "Exits"
+            },
+            {
+              "type": "component",
+              "componentType": "flashPanel",
+              "title": "Flash Panel"
+            },
+            {
+              "type": "component",
+              "componentType": "tileMapAnalyzer",
+              "title": "Tile Map Analyzer"
+            },
+            {
+              "type": "component",
+              "componentType": "regionMarkingTool",
+              "title": "Region Marking Tool"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "full": {
+    "settings": {
+      "showPopoutIcon": false,
+      "reorderEnabled": true
+    },
+    "root": {
+      "type": "row",
+      "content": [
+        {
+          "type": "stack",
+          "width": 20,
+          "id": "left-stack",
+          "content": [
+            {
+              "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
+            },
+            {
+              "type": "component",
               "componentType": "tutorialPanel",
               "title": "Tutorial"
             },

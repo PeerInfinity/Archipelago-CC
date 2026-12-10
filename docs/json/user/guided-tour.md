@@ -2,7 +2,7 @@
 
 Ten minutes, nothing to install, no server to set up — everything below runs in the [live demo](https://peerinfinity.github.io/Archipelago-CC/) in your browser. (New to Archipelago itself? Read the [Introduction to Archipelago](../intro/introduction-to-archipelago.md) first; this tour assumes the basics.)
 
-A plain address first shows a welcome card with six ways to start; *Explore with Adventure* (or Esc) takes you to the panels, and *Take a tutorial* opens the tutorial list at this tour. One warning before you start: the app opens with a *lot* of panels. That's normal — it's a workbench, and this tour only uses a handful of tabs. Ignore the rest; nothing breaks if you never touch them. If you ever rearrange things into a mess, the **JSON** panel's *Reset Default Mode* button restores the default layout.
+A plain address first shows a welcome card with six ways to start; *Explore with Adventure* (or Esc) takes you to the panels, and *Take a tutorial* opens the tutorial list at this tour. The app opens with ten panels in three columns; every other panel is one click away in **Quick Launch** (top left), and a step that needs a panel opens it for you. It's a workbench, and this tour only uses a handful of tabs; nothing breaks if you never touch the rest. If you ever rearrange things into a mess, the **JSON** panel's *Reset Default Mode* button restores the default layout.
 
 This tour is also a tutorial inside the app: the link in Stop 1 opens it in the **Tutorial** panel, which shows each step as you go — or performs it for you (**Do it**, or **▶ Play** for the lot). Already in the app? Open the **Tutorial** tab and press *Start* on *Guided Tour*.
 
