@@ -18,10 +18,12 @@ leg witness's fixture (`frontend/modules/seedlingDemo/fixtures/hammer-l102-clock
 | `sweep/l102-on.jsonl` | the base's ON (`SEEDLING_WALL_LANE_LEASH_STALL=1`), same 180 phases (= the l102-flyer report's `l102-on2`) |
 | `sweep/l102-ondlv.jsonl` | the base's ON + `SEEDLING_DETOUR_LAZY_VIAS=1` |
 | `sweep/l102-ser.jsonl` | the head's ON: the cut series (`leash.solves`/`cutTried`/`cutSolved`/`cwork` = its counts) |
-| `sweep/l102-serdlv.jsonl` | the head's ON + `DETOUR_LAZY_VIAS` |
-| `sweep/l102-preview.jsonl` | design (a) as a preview lookahead (`va`), not shipped |
-| `sweep/l104-off.jsonl`, `sweep/l104-ser.jsonl` | the L104 leg OFF / the head's ON, 180 phases each |
-| `sweep/lostcuts.jsonl` | the 52 phases the base's ON lost: the arm armed with its first k distinct cuts passed over (k = 0..3), one solve each at 2,560 |
+| `design-a/l102-preview.jsonl.gz` | design (a) as a preview lookahead (`va`), not shipped, 180 phases |
+| `design-a/d29-*` | d=29: the preview's rows and rests, and the solver's own rest from the cut (`tools/gate3.mjs`) |
+| `sweep/l104-off-flyer.jsonl` | the L104 leg OFF, 180 phases (the l102-flyer report's) |
+| `sweep/l104-off-partial.jsonl` | the L104 leg OFF re-measured at this base, 41 phases (all identical to the flyer's) |
+| `sweep/l104-ser.jsonl` | the L104 leg, the head's ON, 180 phases |
+| `sweep/l102-lostcuts.jsonl` | the 52 phases the base's ON lost: the arm armed with its first k distinct cuts passed over (k = 0..3), one solve each at 2,560 |
 | `game/` | the two witness tapes (d=22, d=26, the head's ON at 640), the wasm p4h plays ×2 (`*.game{1,2}.json`) and `play.out` |
 | `mutant-skip-reverted.txt` | the mutant (`leashCutPassed` returns false): the rows that go red |
 | `tools/` | `sweepn.sh`/`sweepr.sh` (180-phase sweeps in 4 strided shards), `ps4.mjs` (one phase, the l102-flyer `phasesweep3.mjs` with `ROOT`), `cmp.py` (gain/lost vs OFF), `one.sh` (one phase), `gate3.mjs` (the solver's rest from a captured cut), `lostcuts.mjs`, `mktapeD.mjs`, `play.mjs` |
