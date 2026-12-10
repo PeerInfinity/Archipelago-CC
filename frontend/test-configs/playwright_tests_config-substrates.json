@@ -1186,6 +1186,12 @@
             "_comment": "F3 lab-maze-exits-entry-gates (⚖ Robert dabab599 Q3/Q4, de1838e2 Q6). The hosted maze lab on the row's own library database (asserted absent). The demo pack, ringed: room 0 takes an interior exit (Exit (interior) tool) and a one-way entry gate (Entry gate tool); CLOSE marks it maze_native; the exit is linked to room 2; REPORT refuses the compile by name with Q3's clause and saves a won't-play draft holding the marked room, the side-null exit, the gate and the link. Room 2's east exit gated door_red with the tool: REPORT saves a version, and rules.json's regions equal the same gate pasted in the payload. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-capture-keeps-blocks-buttons",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-capture-complete (⚖ Robert 02b836f8 'Capture fix first'). The hosted maze lab on the row's own library database (asserted absent). The demo pack's room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted as a one-room library: REPORT writes rules.json; room 0 opened and closed unedited (the capture runs), REPORT's rules.json regions equal the file's; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports the same. At base the close dropped all five. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-set-gated-room-derived",
             "enabled": true,
             "category": "Lab sets: maze",
