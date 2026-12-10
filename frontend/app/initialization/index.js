@@ -346,6 +346,7 @@ export async function initializeApplication(dependencies) {
     settingsManager,
     combinedModeData,
     layoutPresets,
+    activeMode: validatedMode,
     runtimeModuleStates,
     moduleInfoMap,
     importedModules,

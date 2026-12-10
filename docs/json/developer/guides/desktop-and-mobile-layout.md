@@ -42,13 +42,21 @@ Panels are organized into **stacks** (tabbed groups) arranged in **rows** and **
 
 The file defines named presets. Each preset specifies a tree of rows, columns, and stacks:
 
-**`default` preset** - 3-column layout (a panel whose module the launch mode disables is dropped when the layout loads, by `app/layout/layoutFilter.js`):
+**`default` preset** - what a plain address opens: 3 columns, 10 panels. Every other panel opens on demand (Quick Launch, or any `ui:activatePanel` / `ensurePanel`). A panel whose module the launch mode disables is dropped when the layout loads, by `app/layout/layoutFilter.js`.
+
+| Column | Width | Panels |
+|--------|-------|--------|
+| Left stack | 20% | Quick Launch, Inventory, Tutorial |
+| Middle stack | 35% | Console, Region Graph, Presets, Options |
+| Right stack | 45% | Regions, Locations, Exits |
+
+**`full` preset** - every panel; the `default` list before the small default. Test modes load it (below).
 
 | Column | Width | Panels |
 |--------|-------|--------|
 | Left stack | 20% | Quick Launch, Tutorial, Inventory, JSON, Storage, Modules, Loop Stats, Spoiler Checklist, Tests, Events |
-| Middle stack | 35% | Console, Region Graph, Timer, Presets, Editor, Editor (CM6), Options, Path Analyzer, Spoiler Test, Game State, Iframe Manager, JtA Game Data, JtA Action Queue, JtA Cost Debugger, Window Manager, Rule Converter |
-| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Procgen Lab — maze, Procgen Lab — Seedling, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor, Playback Bot |
+| Middle stack | 35% | Console, Region Graph, Playback Bot, Presets, Editor, Editor (CM6), Options, Path Analyzer, Spoiler Test, Game State, Iframe Manager, JtA Game Data, JtA Action Queue, JtA Cost Debugger, Window Manager, Rule Converter |
+| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Procgen Lab — maze, Procgen Lab — Seedling, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor |
 
 **`compact` preset** - 2-column layout:
 
@@ -57,7 +65,15 @@ The file defines named presets. Each preset specifies a tree of rows, columns, a
 | Left stack | 50% | Console, Inventory |
 | Right stack | 50% | Locations, Regions |
 
-The active preset is selected via the `activeLayout` application setting (defaults to `"default"`).
+The active preset is selected via the `activeLayout` application setting (defaults to `"default"`), resolved at boot by `app/layout/layoutPresetChoice.js`:
+
+1. `?layoutPreset=<id>` in the address loads that preset (`?layout=` is a different parameter: it forces `mobile` or `desktop`).
+2. When the setting is `default`, a test mode (any `?mode=test…`) loads `full`, so the in-app tests see every panel.
+3. When the setting is `default`, a page driven by automation (`navigator.webdriver`: every Playwright script, the box and CI gates included) loads `full`; such a script passes `?layoutPreset=default` to see the small set.
+4. When the setting is `default`, the mobile layout loads `full` too: mobile creates every panel whatever the preset and takes only their order from it.
+5. Otherwise the setting is used as it is; an explicit preset (`compact`, `metamath`, …) is never replaced.
+
+The boot logs its choice and leaves it on `window.G_layoutPresetChoice` (`{id, reason}`).
 
 ### Key Features
 
