@@ -1,0 +1,19 @@
+gs-G-hold-up-200 GAME NO prefix 640 minY after prefix 170.34 firstContact None exactPos None jump None
+gs-H-upleft-100 GAME NO prefix 640 minY after prefix 170.34 firstContact None exactPos None jump None
+gs-I-right6-up-100 GAME NO prefix 640 minY after prefix 170.18 firstContact {'t': 650, 'hits_timer': 19, 'drown_timer': 10, 'hits': 0} exactPos [72, 257.05, 170.34] jump (680, [72, 184, 24])
+gs-J-upright-slide GAME NO prefix 640 minY after prefix 170.03 firstContact {'t': 649, 'hits_timer': 19, 'drown_timer': 10, 'hits': 0} exactPos [72, 256.88, 170.34] jump (679, [72, 184, 24])
+gs-K-lava-col16-to-pocket GAME NO prefix 640 minY after prefix 170.07 firstContact {'t': 650, 'hits_timer': 18, 'drown_timer': 9, 'hits': 0} exactPos [72, 258.14, 169.96] jump (679, [72, 184, 24])
+sw-G-hold-up-200 GAME NO prefix 930 minY after prefix 170.01 firstContact None exactPos None jump None
+sw-H-upleft-100 GAME NO prefix 930 minY after prefix 170 firstContact None exactPos None jump None
+sw-I-right6-up-100 GAME NO prefix 930 minY after prefix 170.06 firstContact {'t': 938, 'hits_timer': 19, 'drown_timer': 10, 'hits': 0} exactPos [72, 256.91, 170.06] jump (968, [72, 184, 24])
+sw-J-upright-slide GAME NO prefix 930 minY after prefix 170.81 firstContact {'t': 938, 'hits_timer': 19, 'drown_timer': 10, 'hits': 0} exactPos [72, 257.49, 170.81] jump (968, [72, 184, 24])
+sw-K-lava-col16-to-pocket GAME NO prefix 930 minY after prefix 170.06 firstContact {'t': 938, 'hits_timer': 19, 'drown_timer': 10, 'hits': 0} exactPos [72, 256.7, 170.06] jump (968, [72, 184, 24])
+s1-A-phase22 GAME NO prefix 541 minY after prefix 170.33 firstContact {'t': 630, 'hits_timer': 19, 'drown_timer': 0, 'hits': 1} exactPos [72, 242.83, 170.33] jump None
+s1-A-phase45 GAME NO prefix 541 minY after prefix 170.15 firstContact {'t': 609, 'hits_timer': 19, 'drown_timer': 0, 'hits': 1} exactPos [72, 254.06, 192.13] jump (649, [72, 184, 24])
+s1-A-phase68 GAME NO prefix 541 minY after prefix None firstContact {'t': 614, 'hits_timer': 19, 'drown_timer': 0, 'hits': 1} exactPos [72, 277.5, 192.76] jump (654, [72, 184, 24])
+s1-A-up-x248 GAME NO prefix 541 minY after prefix 170.33 firstContact None exactPos None jump None
+s1-B-up-x252 GAME NO prefix 541 minY after prefix 170.29 firstContact None exactPos None jump None
+s1-C-up-x244 GAME NO prefix 541 minY after prefix 178.63 firstContact None exactPos None jump None
+s1-D-upright-slide GAME NO prefix 541 minY after prefix 170.33 firstContact {'t': 604, 'hits_timer': 19, 'drown_timer': 10, 'hits': 0} exactPos [72, 258.01, 169.79] jump None
+s1-E-upleft-slide GAME NO prefix 541 minY after prefix 170.27 firstContact None exactPos None jump None
+s1-F-lava-col16 GAME NO prefix 541 minY after prefix 170.04 firstContact None exactPos None jump None

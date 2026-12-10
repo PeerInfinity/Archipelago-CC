@@ -1,0 +1,65 @@
+level 320x288  seed (248,184)  suit=true  lattice=0.25px  reachable origins=1252143
+solids: lavachain@128,160 dir3 box [128,144)x[160,176); lavachain@160,160 dir3 box [160,176)x[160,176); lavachain@192,160 dir3 box [192,208)x[160,176); lavachain@224,160 dir3 box [224,240)x[160,176); lavachain@240,152 dir0 box [240,256)x[152,168); lavachain@224,144 dir1 box [224,240)x[144,160); lavachain@192,144 dir1 box [192,208)x[144,160); lavachain@160,144 dir1 box [160,176)x[144,160); lavachain@128,144 dir1 box [128,144)x[144,160)
+cells: . dry  L lava  # solid tile  C chain cell (box origin)  | reached by the player origin: o dry  x lava  c chain cell
+ 0 xxxxxxxxxxxoxxxxxxxx
+ 1 xxxxxxxxxxxoxxxxxxxx
+ 2 xxxxxxxxxxooxxxxxxxx
+ 3 xxxxxxxxxoooxxxxxxxx
+ 4 xxxxooooooxxxxxxxxxx
+ 5 xxxxoxxxxxxxxxxxxx##
+ 6 xxxxooxxxxxxooxxxoo#
+ 7 xxxx#ooooooooooooo##
+ 8 xxxxxoooxxxxxxxxxoo#
+ 9 xxxxxxxxCxCxCxCcxoox
+10 xxxx#xxxCxCxCxCoxoox
+11 xxxx##ooooooooooxoxx
+12 xx###oooooooooooooxx
+13 xx#xooo####ooxxxoxxx
+14 xxxxoo##xx#xxxxxxxxx
+15 xooooxx##xxxxxxxxxxx
+16 oooxxxx#xxxxxxxxxxxx
+17 xxxxxxx#xxxxxxxxxxxx
+   01234567890123456789
+CELL (15,9): reached origins 1176 x[242,255.75] y[144,149]; legal origins in the cell (any connectivity) 1176 y[144,149]
+origin map x 236..263, y 140..179 (1 char = 1 px of the player ORIGIN; box = [x-2,x+2)x[y-2,y+3))
+      6789012345678901234567890123
+  140 oooooooooooooooooooooooooooo
+  141 oooooooooooooooooooooooooooo
+  142 CCCCCCoooooooooooooooooooooo
+  143 CCCCCCoooooooooooooooooooooo
+  144 CCCCCCoooooooooooooooooooooo
+  145 CCCCCCoooooooooooooooooooooo
+  146 CCCCCCoooooooooooooooooooooo
+  147 CCCCCCoooooooooooooooooooooo
+  148 CCCCCCoooooooooooooooooooooo
+  149 CCCCCCoooooooooooooooooooooo
+  150 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  151 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  152 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  153 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  154 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  155 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  156 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  157 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  158 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  159 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  160 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  161 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  162 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  163 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  164 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  165 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  166 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  167 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  168 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  169 CCCCCCCCCCCCCCCCCCCCCCoooooo
+  170 CCCCCCoooooooooooooooooooooo
+  171 CCCCCCoooooooooooooooooooooo
+  172 CCCCCCoooooooooooooooooooooo
+  173 CCCCCCoooooooooooooooooooooo
+  174 CCCCCCoooooooooooooooooooooo
+  175 CCCCCCoooooooooooooooooooooo
+  176 CCCCCCoooooooooooooooooooooo
+  177 CCCCCCoooooooooooooooooooooo
+  178 oooooooooooooooooooooooooooo
+  179 oooooooooooooooooooooooooooo

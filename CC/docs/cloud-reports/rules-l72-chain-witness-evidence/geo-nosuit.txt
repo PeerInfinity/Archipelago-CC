@@ -1,0 +1,68 @@
+level 320x288  seed (248,184)  suit=false  lattice=0.25px  reachable origins=319596
+solids: lavachain@128,160 dir3 box [128,144)x[160,176); lavachain@160,160 dir3 box [160,176)x[160,176); lavachain@192,160 dir3 box [192,208)x[160,176); lavachain@224,160 dir3 box [224,240)x[160,176); lavachain@240,152 dir0 box [240,256)x[152,168); lavachain@224,144 dir1 box [224,240)x[144,160); lavachain@192,144 dir1 box [192,208)x[144,160); lavachain@160,144 dir1 box [160,176)x[144,160); lavachain@128,144 dir1 box [128,144)x[144,160)
+cells: . dry  L lava  # solid tile  C chain cell (box origin)  | reached by the player origin: o dry  x lava  c chain cell
+ 0 LLLLLLLLLLLoxLLLLLLL
+ 1 LLLLLLLLLLxoxLLLLLLL
+ 2 LLLLLLLLLxooxLLLLLLL
+ 3 LLLLxxxxxoooxLLLLLLL
+ 4 LLLLooooooxLLLLLLLLL
+ 5 LLLLoxxLLLLLxxxLLx##
+ 6 LLLLooxxxxxxooxxxoo#
+ 7 LLLL#ooooooooooooo##
+ 8 LLLLLoooxLLLLLLLLoo#
+ 9 LLLLLLLLCLCLCLCCLoox
+10 LLLL#LxxCxCxCxCoLoox
+11 LLLL##ooooooooooxoLL
+12 LL###oooooooooooooLL
+13 LL#Looo####ooxLLoxLL
+14 Lxxxoo##LL#LLLLLLLLL
+15 xooooxL##LLLLLLLLLLL
+16 oooxLLL#LLLLLLLLLLLL
+17 LLLLLLL#LLLLLLLLLLLL
+   01234567890123456789
+CELL (14,9): reached origins 0; legal origins in the cell (any connectivity) 0
+CELL (15,9): reached origins 0; legal origins in the cell (any connectivity) 1176 y[144,149]
+CELL (14,10): reached origins 0; legal origins in the cell (any connectivity) 0
+CELL (15,10): reached origins 1344 x[242,255.75] y[170,175.75]; legal origins in the cell (any connectivity) 1344 y[170,175.75]
+origin map x 236..263, y 140..179 (1 char = 1 px of the player ORIGIN; box = [x-2,x+2)x[y-2,y+3))
+      6789012345678901234567890123
+  140 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  141 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  142 CCCCCC~~~~~~~~~~~~~~~~~~~~~~
+  143 CCCCCC---------------~~~~~~~
+  144 CCCCCC---------------~~~~~~~
+  145 CCCCCC---------------~~~~~~~
+  146 CCCCCC---------------~~~~~~~
+  147 CCCCCC---------------~~~~~~~
+  148 CCCCCC---------------~~~~~~~
+  149 CCCCCC---------------~~~~~~~
+  150 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  151 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  152 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  153 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  154 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  155 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  156 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  157 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  158 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  159 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  160 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  161 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  162 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  163 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  164 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  165 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  166 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  167 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  168 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  169 CCCCCCCCCCCCCCCCCCCCCC~~~~~~
+  170 CCCCCCoooooooooooooo~~~~~~~~
+  171 CCCCCCoooooooooooooo~~~~~~~~
+  172 CCCCCCoooooooooooooo~~~~~~~~
+  173 CCCCCCoooooooooooooo~~~~~~~~
+  174 CCCCCCoooooooooooooo~~~~~~~~
+  175 CCCCCCoooooooooooooo~~~~~~~~
+  176 CCCCCCoooooooooooooo~~~~~~~~
+  177 CCCCCCoooooooooooooo~~~~~~~~
+  178 oooooooooooooooooooo~~~~~~~~
+  179 oooooooooooooooooooo~~~~~~~~

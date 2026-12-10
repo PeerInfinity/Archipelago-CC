@@ -1,0 +1,25 @@
+level 320x288  seed (184,24)  suit=false  lattice=0.25px  reachable origins=319596
+solids: lavachain@128,160 dir3 box [128,144)x[160,176); lavachain@160,160 dir3 box [160,176)x[160,176); lavachain@192,160 dir3 box [192,208)x[160,176); lavachain@224,160 dir3 box [224,240)x[160,176); lavachain@240,152 dir0 box [240,256)x[152,168); lavachain@224,144 dir1 box [224,240)x[144,160); lavachain@192,144 dir1 box [192,208)x[144,160); lavachain@160,144 dir1 box [160,176)x[144,160); lavachain@128,144 dir1 box [128,144)x[144,160)
+cells: . dry  L lava  # solid tile  C chain cell (box origin)  | reached by the player origin: o dry  x lava  c chain cell
+ 0 LLLLLLLLLLLoxLLLLLLL
+ 1 LLLLLLLLLLxoxLLLLLLL
+ 2 LLLLLLLLLxooxLLLLLLL
+ 3 LLLLxxxxxoooxLLLLLLL
+ 4 LLLLooooooxLLLLLLLLL
+ 5 LLLLoxxLLLLLxxxLLx##
+ 6 LLLLooxxxxxxooxxxoo#
+ 7 LLLL#ooooooooooooo##
+ 8 LLLLLoooxLLLLLLLLoo#
+ 9 LLLLLLLLCLCLCLCCLoox
+10 LLLL#LxxCxCxCxCoLoox
+11 LLLL##ooooooooooxoLL
+12 LL###oooooooooooooLL
+13 LL#Looo####ooxLLoxLL
+14 Lxxxoo##LL#LLLLLLLLL
+15 xooooxL##LLLLLLLLLLL
+16 oooxLLL#LLLLLLLLLLLL
+17 LLLLLLL#LLLLLLLLLLLL
+   01234567890123456789
+CELL (15,9): reached origins 0; legal origins in the cell (any connectivity) 1176 y[144,149]
+CELL (15,10): reached origins 1344 x[242,255.75] y[170,175.75]; legal origins in the cell (any connectivity) 1344 y[170,175.75]
+CELL (15,11): reached origins 4032 x[240,255.75] y[176,191.75]; legal origins in the cell (any connectivity) 4032 y[176,191.75]

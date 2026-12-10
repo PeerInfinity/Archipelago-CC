@@ -1,0 +1,15 @@
+== seedling_playthrough
+location sphere moves: []
+region sphere moves: ["level_72__r9c14: 11 -> 13"]
+reachable locations: 92 -> 92 ; reachable regions: 318 -> 318
+closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield]: regions 166 -> 166, locations 44 -> 44; lost regions: none; lost locations: none
+== seedling_er
+location sphere moves: []
+region sphere moves: ["level_72__r9c14: 9 -> 11"]
+reachable locations: 92 -> 92 ; reachable regions: 318 -> 318
+closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield]: regions 181 -> 181, locations 46 -> 46; lost regions: none; lost locations: none
+== seedling_playthrough_maze
+location sphere moves: []
+region sphere moves: ["level_72__r9c14: 11 -> 13"]
+reachable locations: 92 -> 92 ; reachable regions: 318 -> 318
+closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield]: regions 166 -> 166, locations 44 -> 44; lost regions: none; lost locations: none

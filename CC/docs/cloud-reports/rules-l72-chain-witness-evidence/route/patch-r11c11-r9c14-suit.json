@@ -1,0 +1,84 @@
+{
+ "level_72__r11c11>level_72__r9c14": {
+  "rule": "And",
+  "children": [
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Dark Suit"
+    }
+   },
+   {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "level_72__r9c14>level_72__r11c11": {
+  "rule": "And",
+  "children": [
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Dark Suit"
+    }
+   },
+   {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

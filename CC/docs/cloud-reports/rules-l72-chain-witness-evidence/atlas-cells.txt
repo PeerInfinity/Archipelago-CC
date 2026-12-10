@@ -1,0 +1,9 @@
+(14,9) {"kind":"open","conditions":[],"faces":{},"dirs":{},"manual":[],"labels":[]}
+(15,9) {"kind":"open","conditions":[],"faces":{},"dirs":{},"manual":[],"labels":[]}
+(14,10) {"kind":"gated","conditions":[{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}],"faces":{},"dirs":{},"manual":[],"labels":[]}
+(15,10) {"kind":"gated","conditions":[{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}],"faces":{},"dirs":{},"manual":[],"labels":[]}
+(16,9) {"kind":"gated","conditions":[{"flag":"hasDarkSuit"}],"faces":{},"dirs":{},"manual":[],"labels":["lava"]}
+(16,10) {"kind":"gated","conditions":[{"flag":"hasDarkSuit"},{"any":[{"flag":"hasSword"},{"flag":"hasSpear"},{"flag":"hasWand"},{"flag":"hasDarkShield"}]}],"faces":{},"dirs":{},"manual":[],"labels":["lava"]}
+(15,8) {"kind":"gated","conditions":[{"flag":"hasDarkSuit"}],"faces":{},"dirs":{},"manual":[],"labels":["lava"]}
+(14,11) {"kind":"open","conditions":[],"faces":{},"dirs":{},"manual":[],"labels":[]}
+(15,11) {"kind":"open","conditions":[],"faces":{},"dirs":{},"manual":[],"labels":[]}

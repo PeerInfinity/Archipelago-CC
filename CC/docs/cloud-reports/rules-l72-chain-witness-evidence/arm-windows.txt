@@ -1,0 +1,11 @@
+period 90 ticks; arm LIVE (reach() runs) at Game.time%90 in [[0,21]] = 22 ticks; CLEAR the other 68
+(reach() runs inside LavaChain.update BEFORE the player moves this tick: a player box touching the rect, edges INCLUSIVE, on a LIVE tick is hit.)
+lavachain@128,160 dir3: base [128,144)x[160,176) Solid always; arm rect [134,138]x[176,224] (inclusive) over cells 8,11 8,12 8,13
+lavachain@160,160 dir3: base [160,176)x[160,176) Solid always; arm rect [166,170]x[176,224] (inclusive) over cells 10,11 10,12 10,13
+lavachain@192,160 dir3: base [192,208)x[160,176) Solid always; arm rect [198,202]x[176,224] (inclusive) over cells 12,11 12,12 12,13
+lavachain@224,160 dir3: base [224,240)x[160,176) Solid always; arm rect [230,234]x[176,224] (inclusive) over cells 14,11 14,12 14,13
+lavachain@240,152 dir0: base [240,256)x[152,168) Solid always; arm rect [256,304]x[158,162] (inclusive) over cells 16,9 16,10 17,9 17,10 18,9 18,10
+lavachain@224,144 dir1: base [224,240)x[144,160) Solid always; arm rect [230,234]x[96,144] (inclusive) over cells 14,6 14,7 14,8
+lavachain@192,144 dir1: base [192,208)x[144,160) Solid always; arm rect [198,202]x[96,144] (inclusive) over cells 12,6 12,7 12,8
+lavachain@160,144 dir1: base [160,176)x[144,160) Solid always; arm rect [166,170]x[96,144] (inclusive) over cells 10,6 10,7 10,8
+lavachain@128,144 dir1: base [128,144)x[144,160) Solid always; arm rect [134,138]x[96,144] (inclusive) over cells 8,6 8,7 8,8
