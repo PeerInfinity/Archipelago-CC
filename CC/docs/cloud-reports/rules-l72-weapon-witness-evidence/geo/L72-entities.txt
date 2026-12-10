@@ -1,0 +1,14 @@
+{"type":"lavarunner","x":80,"y":216}
+{"type":"lavachain","x":128,"y":160,"attrs":{"dir":"3"}}
+{"type":"lavachain","x":160,"y":160,"attrs":{"dir":"3"}}
+{"type":"lavachain","x":192,"y":160,"attrs":{"dir":"3"}}
+{"type":"lavachain","x":224,"y":160,"attrs":{"dir":"3"}}
+{"type":"lavachain","x":240,"y":152,"attrs":{"dir":"0"}}
+{"type":"lavachain","x":224,"y":144,"attrs":{"dir":"1"}}
+{"type":"lavachain","x":192,"y":144,"attrs":{"dir":"1"}}
+{"type":"lavachain","x":160,"y":144,"attrs":{"dir":"1"}}
+{"type":"lavachain","x":128,"y":144,"attrs":{"dir":"1"}}
+{"type":"lavarunner","x":136,"y":88}
+{"type":"teleporter","x":0,"y":256,"attrs":{"to":"71","playerx":"288","playery":"96","show":"0","tag":"-1","invert":"0"}}
+{"type":"teleporter","x":176,"y":0,"attrs":{"to":"73","playerx":"32","playery":"128","show":"0","tag":"-1","invert":"0"}}
+{"type":"lavarunner","x":216,"y":240}
