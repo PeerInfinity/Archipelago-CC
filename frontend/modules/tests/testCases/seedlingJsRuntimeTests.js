@@ -7703,6 +7703,88 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── ⛓⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10): the newest N runs per room; each run collapsed ─────────
+const CKPT_RUNS_KEPT_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRunsKept';
+const CKPT_ROOMS_KEPT_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRoomsKept';
+
+export async function seedlingJsRuntimeCheckpointsLimits(tc) {
+    return withCheckpointSettings(tc, async () => {
+        // the row's own limits (3 runs, 3 rooms), set before the AP load so the recorder reads them; restored after
+        const prev = {};
+        for (const k of [CKPT_RUNS_KEPT_KEY, CKPT_ROOMS_KEPT_KEY]) {
+            try { prev[k] = await settingsManager.getSetting(k, 3); } catch { prev[k] = 3; }
+            await settingsManager.updateSetting(k, 3, { persist: false });
+        }
+        try {
+            const up = await ckptAtlasUp(tc, 'lim');
+            if (!up) return;
+            const { rt, panel, bot } = up;
+            const recorder = await ckptRecorderOf(tc, panel, 'lim');
+            if (!recorder) return;
+            try {
+                if (!await ckptCross(tc, rt, bot, { exitName: CKPT_OWLS_EXIT, toLevel: 2, region: TOOLS_OWLS, label: '[lim] down the stairs' })) return;
+            } finally { bot.stop?.(); }
+            const one = await tc.pollForCondition(async () => recorder.entries.length === 1 && (await ckptRows()).length === 1,
+                '[lim] one arrival recorded and stored (run #1, the live run)', 10000, 100);
+            tc.reportCondition('[lim] run #1 recorded', !!one);
+            if (!one) return;
+            const live = recorder.state().current;
+            const text = panel.exportCheckpoints();
+
+            // ── runs #2…#4: an import is a run like any other; the 4th run trims the oldest NOT-live run ──
+            const imported = [];
+            for (let i = 0; i < 3; i += 1) {
+                const imp = panel.importCheckpoints(text);
+                imported.push(imp.run);
+                await recorder.trimmed; // eslint-disable-line no-await-in-loop
+            }
+            tc.log(`[lim] live ${live}; imported ${JSON.stringify(imported)}; runs ${JSON.stringify(recorder.runs.map((r) => r.id))}; note ${recorder.lastNote}`);
+            const stored = await tc.pollForValue(async () => {
+                const rows = await ckptRows();
+                return rows.length === 3 ? rows.map((r) => r.key[1]).sort((a, b) => a - b) : null;
+            }, '[lim] IndexedDB holds 3 runs', 10000, 100);
+            tc.assertEqual('[lim] 4 runs with limit 3: 3 stay, in memory and in IndexedDB', '3/3', `${recorder.runs.length}/${stored?.length}`);
+            tc.assertEqual('[lim] the oldest import went; the live run (the oldest id) stayed', JSON.stringify([live, imported[1], imported[2]].sort((a, b) => a - b)),
+                JSON.stringify(stored));
+            const note = await tc.pollForValue(() => {
+                const t = panel._ckptSection.el.message.textContent;
+                return t === '1 older run deleted (limit 3)' ? t : null;
+            }, '[lim] the note in the Checkpoints message line', 5000, 50);
+            tc.assertEqual('[lim] the note names the count and the limit', '1 older run deleted (limit 3)', note);
+
+            // ── the section: every run collapsed; a header click shows its rows and their Resume ──
+            panel.setSectionOpen('checkpoints', true);
+            const tbody = panel._ckptSection.el.tbody;
+            const heads = [...tbody.querySelectorAll('.flash-panel-ckpt-run')];
+            const rows = [...tbody.querySelectorAll('.flash-panel-ckpt-row')];
+            tc.assertEqual('[lim] 3 run headers, all collapsed (▸), the live run too; every row hidden', '3/false,false,false/true/true',
+                `${heads.length}/${heads.map((h) => h.dataset.open).join(',')}/${heads.every((h) => h.textContent.startsWith('▸ Run started'))}`
+                + `/${rows.every((r) => r.style.display === 'none')}`);
+            heads.find((h) => Number(h.dataset.run) === live)?.click();
+            const shown = [...tbody.querySelectorAll('.flash-panel-ckpt-row')].filter((r) => r.style.display !== 'none');
+            tc.assertEqual('[lim] a header click shows that run\'s row with its Resume', `1/${live}/true`,
+                `${shown.length}/${shown[0]?.dataset.run}/${!!shown[0]?.querySelector('.flash-panel-ckpt-resume')}`);
+            assertNoDeathNoHalt(tc, 'js', rt);
+        } finally {
+            for (const [k, v] of Object.entries(prev)) {
+                try { await settingsManager.updateSetting(k, v, { persist: false }); } catch { /* best effort */ }
+            }
+        }
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoints-limits',
+    name: 'Seedling checkpoints: 4 runs with "runs kept per room" 3 keep 3 (never the live run), with one note; each run collapsed',
+    description: 'On seedling_atlas (JS, Record on; runs kept 3, rooms kept 3, restored after; the checkpoint database isolated): '
+        + 'one recorded arrival is the live run, then three imports of its export make 4 runs. The oldest import is deleted, '
+        + 'in memory and in IndexedDB; the live run stays though its id is the oldest; the message line reads "1 older run '
+        + 'deleted (limit 3)". Every run header is collapsed (▸); clicking one shows its row and its Resume.',
+    testFunction: seedlingJsRuntimeCheckpointsLimits,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "add indexed db to the storage panel"): THE STORAGE PANEL ──
 export async function seedlingJsRuntimeCheckpointsStoragePanelClear(tc) {
     return withCheckpointSettings(tc, async () => {

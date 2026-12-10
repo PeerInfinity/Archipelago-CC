@@ -44,7 +44,8 @@ import { openRoomEditor } from '../procgenPipeline/regionEditors.js';
 import { createJsSaveController, JS_SAVE_DEFAULT, JS_SAVE_SETTING_KEY } from './seedlingJsSave.js';
 import { createWasmSaveController } from './seedlingWasmSave.js';
 // ⛓ seedling-checkpoints-panel (S3) — the Checkpoints section, its recorder and its store (none loads the JS model).
-import { CHECKPOINTS_DEFAULT, CHECKPOINTS_SETTING_KEY, createCheckpointStore, packCheckpointSet, unpackCheckpointSet } from './seedlingCheckpointStore.js';
+import { CHECKPOINTS_DEFAULT, CHECKPOINTS_LIMIT_DEFAULT, CHECKPOINTS_ROOMS_KEPT_KEY, CHECKPOINTS_RUNS_KEPT_KEY, CHECKPOINTS_SETTING_KEY,
+  createCheckpointStore, packCheckpointSet, readLimit, unpackCheckpointSet } from './seedlingCheckpointStore.js';
 import { createCheckpointRecorder } from './seedlingCheckpointRecorder.js';
 import { buildCheckpointsSection } from './seedlingCheckpointsSection.js';
 import { CHECKPOINTS_DB_NAME } from './seedlingCheckpointIdb.js';
@@ -355,6 +356,11 @@ export class FlashPanelUI {
       if (data?.key === '*' || data?.key === JS_SAVE_SETTING_KEY) this._onJsSaveSettingChanged();
       // ⛓ seedling-checkpoints-panel (S3) — Record checkpoints: read at each arrival, cached here
       if (data?.key === '*' || data?.key === CHECKPOINTS_SETTING_KEY) void this._readCheckpointsSetting().then(() => this._renderCheckpoints());
+      // ⛓ seedling-checkpoints-limits — a limit changed: the loaded room's runs and the rooms are trimmed at once
+      // (a raised limit deletes nothing)
+      if (data?.key === '*' || data?.key === CHECKPOINTS_RUNS_KEPT_KEY || data?.key === CHECKPOINTS_ROOMS_KEPT_KEY) {
+        void this._readCheckpointsSetting().then(() => this._ckptRecorder?.applyLimits());
+      }
       // ⛓ USE THE SAVE (Flash) — acts at the game's next load; a running game is told so
       if (data?.key === RUFFLE_SAVE_SETTING_KEY) this._onRuffleSaveSettingChanged(data.value);
       if (data?.key === SOLVER_WALK_SETTING_KEY || data?.key === '*') {
@@ -2420,6 +2426,11 @@ export class FlashPanelUI {
 
   async _readCheckpointsSetting() {
     try { this._ckptRecordOn = (await settingsManager.getSetting(CHECKPOINTS_SETTING_KEY, CHECKPOINTS_DEFAULT)) === true; } catch { this._ckptRecordOn = CHECKPOINTS_DEFAULT; }
+    // ⛓ seedling-checkpoints-limits — the runs / rooms limits (not an integer ≥ 0 → the default, never 0 = no limit)
+    const limit = async (key) => {
+      try { return readLimit(await settingsManager.getSetting(key, CHECKPOINTS_LIMIT_DEFAULT)); } catch { return CHECKPOINTS_LIMIT_DEFAULT; }
+    };
+    this._ckptLimits = { runs: await limit(CHECKPOINTS_RUNS_KEPT_KEY), rooms: await limit(CHECKPOINTS_ROOMS_KEPT_KEY) };
     return this._ckptRecordOn;
   }
 
@@ -2456,6 +2467,8 @@ export class FlashPanelUI {
         build: () => getBuildInfo().commit ?? 'unbundled',
       },
       onChange: () => this._renderCheckpoints(),
+      limits: () => this._ckptLimits ?? { runs: CHECKPOINTS_LIMIT_DEFAULT, rooms: CHECKPOINTS_LIMIT_DEFAULT },
+      onNote: (note) => this._renderCheckpoints(note),
       log: (m, c) => this._panelLog(m, c),
     });
     this._renderCheckpoints();
