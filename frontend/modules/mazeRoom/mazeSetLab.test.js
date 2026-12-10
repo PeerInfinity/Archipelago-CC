@@ -1210,7 +1210,7 @@ describe('⛔⛔ F1 — a set with a Seedling-derived room is refused BY NAME at
         '../../region-libraries/demo-maze-pack.json'), 'utf8'));
     const SPM = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)),
         '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8')).preset_sidecars['1'];
-    const SAYS = /^the room "room_4" \("level_4"\) cannot be exported: it carries interior exits \(\d+ — teleporters \/ doors \/ seams\)\. It is a Seedling-derived room or an editable copy of one, and the lab cannot yet derive rules for interior exits, so a rules file would be LOOSER than the room\. REFUSED by name \(the whole export, never a partial file\) until interior-exit export \(F7\) lands\.$/s;
+    const SAYS = /^the room "room_4" \("level_4"\) cannot be exported: it carries interior exits \(\d+ — teleporters \/ doors \/ seams\)\. It is a Seedling-derived room, an editable copy of one, or a room with authored interior exits, and the lab cannot yet derive rules for interior exits, so a rules file would be LOOSER than the room\. REFUSED by name \(the whole export, never a partial file\) until interior-exit export \(F7\) lands\.$/s;
     const RING = [
         { from: [0, 'exit_1'], to: [1, 'exit_3'] }, { from: [1, 'exit_1'], to: [2, 'exit_3'] },
         { from: [2, 'exit_1'], to: [3, 'exit_3'] }, { from: [3, 'exit_0'], to: [0, 'exit_2'] },

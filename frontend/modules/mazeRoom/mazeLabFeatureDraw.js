@@ -46,7 +46,24 @@ export const FEATURE_COLORS = Object.freeze({
     gateShut: '#e05050', // no entry that way at all (`gate: null`)
     sink: '#3a6fd0',
     owner: 'rgba(255,255,255,0.55)',
+    selectedExit: '#f0d040', // F3: the Exit (interior) tool's selected exit
 });
+
+/**
+ * ⛓ F3 lab-maze-exits-entry-gates — the Exit (interior) tool's SELECTED exit: a thick outline inside its cell. A tool-time
+ * overlay (drawn only while the tool is armed and has a selection); not a feature of the room.
+ * @returns {boolean} whether an outline was drawn
+ */
+export function drawSelectedExit(ctx, exit, { tilePx }) {
+    if (!exit) return false;
+    ctx.save();
+    ctx.strokeStyle = FEATURE_COLORS.selectedExit;
+    ctx.lineWidth = Math.max(2, Math.round(tilePx / 6));
+    const inset = ctx.lineWidth / 2;
+    ctx.strokeRect(exit.x * tilePx + inset, exit.y * tilePx + inset, tilePx - 2 * inset, tilePx - 2 * inset);
+    ctx.restore();
+    return true;
+}
 
 /** The edge a move in `dir` ENTERS a cell through: moving N enters through the cell's S edge. */
 const ENTRY_EDGE = Object.freeze({ N: 'S', S: 'N', E: 'W', W: 'E' });

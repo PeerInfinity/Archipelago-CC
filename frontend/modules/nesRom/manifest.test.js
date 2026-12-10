@@ -6,6 +6,10 @@ import { canonicalJson, crc32 } from './hash.js';
 import { assignIds, buildManifest, dataVersionOf, ID_TABLES, manifestJson } from './manifest.js';
 import { readMazeRules } from './worldInput.js';
 import { packWorld, unpackWorld } from './packWorld.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+/** packWorld with the world's own art sources (S3c: format 2 carries the art). */
+const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
@@ -59,9 +63,9 @@ describe('nesRom manifest', () => {
         const victory = m.items.find((i) => i.name === 'Victory');
         expect(victory?.id).toBeGreaterThan(0);
         expect(Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []).some((l) => l.item?.name === 'Victory')).toBe(true);
-        const packed = packWorld(rules);
+        const packed = packArt(rules);
         expect(unpackWorld(packed.bytes).goalItem).toBe(0);
-        expect(unpackWorld(packWorld(load('procgen_topdown/AP_1')).bytes).goalItem).toBe(victory.id);
+        expect(unpackWorld(packArt(load('procgen_topdown/AP_1')).bytes).goalItem).toBe(victory.id);
     });
 
     it('assignIds keeps every previous id, tombstones what left, appends what is new', () => {

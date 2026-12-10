@@ -66,6 +66,9 @@ class ModuleB_UI {
 no tab, the panel is **opened** in its module's column (`panelManager.ensurePanel`). That covers a tab the user
 closed and an enabled panel the layout never had.
 
+- **Closing a tab only hides it.** Its module stays enabled, so its dispatcher handlers keep running (the client
+  still sends location checks with the Console closed). Only the Modules panel's checkbox switches a module off.
+
 - **A module switched off in the Modules panel stays off.** It is not opened. The same goes for a module its
   mode config disables. Explicit openers that always switched modules on (Quick Launch, tutorials, direct
   `enableModule` callers) still do.

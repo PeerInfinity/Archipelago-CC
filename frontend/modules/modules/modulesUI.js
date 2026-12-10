@@ -96,6 +96,23 @@ const CSS = `
 }
 `;
 
+/** Modules whose Enabled box is always greyed: they cannot be switched off here. */
+export const CORE_MODULES = Object.freeze(new Set(['stateManager', 'modules']));
+
+/**
+ * Modules whose Enabled box is greyed WHILE THEY ARE ON.
+ * ⚖ Robert 2026-12-09 (Q4 "Lock it", uuid 1d16b061, refined 512327e7: "When the
+ * quick launch panel is open, I don't want it to be closeable, but I still want
+ * modes to be able to not include quick launch"): Quick Launch, once on, cannot
+ * be unticked (its tab has no × either); a mode that leaves it off boots without it.
+ */
+export const LOCKED_WHILE_ENABLED = Object.freeze(new Set(['quickLaunch']));
+
+/** Whether a module's Enabled box is greyed. */
+export function enableBoxLocked(moduleId, enabled) {
+  return CORE_MODULES.has(moduleId) || (LOCKED_WHILE_ENABLED.has(moduleId) && enabled);
+}
+
 export class ModulesPanel {
   constructor(container, componentState) {
     this.container = container;
@@ -295,8 +312,7 @@ export class ModulesPanel {
 
       const module = state.definition;
       const isEnabled = state.enabled;
-      const isCoreModule =
-        moduleId === 'stateManager' || moduleId === 'modules'; // Core modules cannot be disabled/moved initially
+      const isCoreModule = CORE_MODULES.has(moduleId);
       const isExternal = state.isExternal || false; // Check if it's an external module
       const entryDiv = document.createElement('div');
       entryDiv.className = 'module-entry';
@@ -349,7 +365,7 @@ export class ModulesPanel {
       const enableCheckbox = document.createElement('input');
       enableCheckbox.type = 'checkbox';
       enableCheckbox.checked = isEnabled;
-      enableCheckbox.disabled = isCoreModule;
+      enableCheckbox.disabled = enableBoxLocked(moduleId, isEnabled);
       enableCheckbox.addEventListener('change', (event) => {
         this._handleEnableToggle(moduleId, event.target.checked);
       });
@@ -461,7 +477,8 @@ export class ModulesPanel {
     );
     if (checkbox) {
       checkbox.checked = isChecked;
-      // Potentially update associated UI elements if needed
+      // A LOCKED_WHILE_ENABLED module greys and ungreys with its state.
+      checkbox.disabled = enableBoxLocked(moduleId, isChecked);
     }
   }
 

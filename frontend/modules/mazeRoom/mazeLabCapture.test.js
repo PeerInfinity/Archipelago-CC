@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-    LAB_CAPTURE_DEPS, captureExtract, captureSerialize, countedRequirements, countedRequirementsNote, namesOnlyExtraction,
+    LAB_CAPTURE_DEPS, authoredEntryGates, captureExtract, captureSerialize, captureSerializeCore, countedRequirements, countedRequirementsNote, namesOnlyExtraction,
 } from './mazeLabCapture.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import {
@@ -22,6 +22,10 @@ import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { rulesJsonOf } from './mazeAtlasDerivation.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { readdirSync, statSync } from 'node:fs';
+import { census, room } from './mazeDerivationStatus.fixture.js';
+import { captureTileGridLibraryEntry } from './mazeLibraryEntry.js';
+import { deserializeMazeWorld } from './mazeRoomEngine.js';
+import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import { join, relative } from 'node:path';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
@@ -260,5 +264,61 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
         expect(code('frontend/modules/mazeRoom/mazeDerivedCopy.js').filter((l) => /instantiate|derive|compile|extractPaths/i
             .test(l.replace(/'derived'|derived from (Seedling|the Seedling)|Seedling-derived|derivedBannerOf/g, ''))
             && !/derivedRoomCopyOf|isDerivedPayload/.test(l))).toEqual([]);
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ F3 lab-maze-exits-entry-gates — (4) AN AUTHORED ENTRY GATE IS KEPT (⚖ js-37 / lab-16, Phase 0 § 2.1)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+const ruleGate = (id, rule) => ({ [id]: { id, clear_set_type: 'rule', clear_rule: rule } });
+const hasItem = (item_name) => ({ rule: 'Has', args: { item_name } });
+/** Edge-exit-only hand rooms (the exits carry their geometric side): the rooms a maze-native author can draw. */
+const edged = (sc) => {
+    for (const e of sc.exits) e.side = e.x === sc.width - 1 ? 'E' : e.x === 0 ? 'W' : e.y === 0 ? 'N' : 'S';
+    return sc;
+};
+const GATE_ROOMS = Object.freeze({
+    'gated (Has Feather)': () => edged(room(['#######', 'P.c.L.X', '#######'], {},
+        { obstacleLib: ruleGate('climb', hasItem('Feather')), entry_gates: [{ x: 2, y: 1, dir: 'E', gate: 'climb' }] })),
+    'one-way (null) + door loop': () => edged(room(['######', 'P.a.LX', '.###.#', '..R..#', '######'], { R: { obstacle: 'door_red' } },
+        { entry_gates: [{ x: 2, y: 1, dir: 'E', gate: null }] })),
+});
+const gateLibrary = (entries) => ({ library_id: 'f3-gates', name: 'f3 gates', entries });
+const markAllLocations = (payload) => ({
+    ...emptyMazeOverlay(),
+    rooms: { 0: { locations: (payload.items ?? []).map((_, item) => ({ item, name: `r0_loc_${item}`, vanilla_item: null })) } },
+});
+const exportedTargets = (entry) => {
+    const out = rulesJsonOf({ record: () => ({ library: gateLibrary([entry]), overlay: markAllLocations(entry.payload) }), ops: () => [] },
+        {}, { compileRegionAtlas });
+    const r = out.atlas.regions[0];
+    return JSON.stringify({ exits: r.exits.map((e) => [e.exit_id, e.access_rule ?? null]), locations: r.locations.map((l) => [l.tile, l.access_rule ?? null]), stricter: out.derivation.rooms.map((x) => x.stricter) });
+};
+const captured = (sc) => captureTileGridLibraryEntry({ playable_payload: deserializeMazeWorld(JSON.parse(JSON.stringify(sc))), region_id: 'r0' },
+    { entry_id: 'r0' }, LAB_CAPTURE_DEPS);
+
+describe('⛓⛓ F3 (4) — an authored entry gate on a room WITHOUT interior exits survives the capture', () => {
+    /** ⛔ MUTANT: (4) removed — the gate is dropped and the room exports `True_` (LOOSER): both rows red. */
+    it.each(Object.keys(GATE_ROOMS))('%s: the gate is kept byte-equal, and the export equals the same payload from a file', (name) => {
+        const sc = GATE_ROOMS[name]();
+        const entry = captured(sc);
+        expect(entry.interior_exits).toBeUndefined();
+        expect(entry.payload.entry_gates).toEqual(sc.entry_gates);
+        const fromFile = { entry_id: 'r0', substrate: 'maze', payload: JSON.parse(JSON.stringify(sc)) };
+        expect(exportedTargets(entry)).toBe(exportedTargets(fromFile));
+        expect(exportedTargets(entry)).not.toMatch(/"exit_0",null/); // a real gate, not the dropped-gate `True_`
+        // ⛓ never looser than native `step()` (design-11 condition 4, step 2's census)
+        expect(census(deserializeMazeWorld(JSON.parse(JSON.stringify(sc)))).verdict).toBe('DERIVES');
+    });
+
+    it('⛔ the branch writes nothing for a room with no gate, nor where the field is already written (tile kinds, interior rooms)', () => {
+        const plain = edged(room(['#####', 'P...X', '#####']));
+        const world = deserializeMazeWorld(plain);
+        expect(authoredEntryGates(world, captureSerializeCore(world, extractPathsAndObstacles(world)))).toBeNull();
+        expect(authoredEntryGates({ entryGates: new Map([['1,1,E', null]]) }, { entry_gates: [] })).toBeNull();
+        const sc = GATE_ROOMS['gated (Has Feather)']();
+        const w = deserializeMazeWorld(sc);
+        expect(Object.hasOwn(captureSerializeCore(w, extractPathsAndObstacles(w)), 'entry_gates')).toBe(false);
     });
 });

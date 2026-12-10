@@ -2,6 +2,7 @@
 // Extracted from init.js lines 1423-1902
 
 import { wirePanelLifecycle, announcePanelReady } from '../core/panelManager.js';
+import { installClosabilityGuard, unclosableComponentTypes } from './closability.js';
 
 /**
  * Sets up Golden Layout for desktop mode
@@ -55,6 +56,10 @@ export async function setupDesktopLayout(options) {
   // Create Golden Layout instance
   const goldenLayoutInstance = new GoldenLayout(layoutContainer);
   goldenLayoutInstance.resizeWithContainerAutomatically = true;
+  // ⚖ Robert Q3 (S2): a module with `closable: false` (Quick Launch) gets no
+  // close control in any layout this instance loads or any panel it adds.
+  installClosabilityGuard(goldenLayoutInstance, () =>
+    unclosableComponentTypes(centralRegistry.getAllPanelComponents()));
 
   // Add class to body to indicate desktop layout is active
   document.body.classList.add('desktop-layout-active');

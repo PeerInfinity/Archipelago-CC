@@ -71,17 +71,19 @@ describe('AN-PROGRESS-1: the Loops panel\'s two "Progress:" texts, rendered', ()
         ]);
     });
 
+    // AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"): the amount done floors to
+    // the minute in a clocked world (1.5 of 3 h was "1 h of 3 h") and to the tenth in a mana world (2.99 was "2").
     it('an hour case: "Progress: 1 h of 2 h", on both lines', () => {
         expect(bothOf(presetOf('noon-bell.json'), [[1, 2], [1.5, 3]])).toEqual([
             ['Progress: 1 h of 2 h', 'Progress: 1 h of 2 h'],
-            ['Progress: 1 h of 3 h', 'Progress: 1 h of 3 h'],
+            ['Progress: 1 h 30 min of 3 h', 'Progress: 1 h 30 min of 3 h'],
         ]);
     });
 
-    it('a mana world: both lines byte-unchanged ("Progress: 1 of 2 mana")', () => {
+    it('a mana world: "Progress: 1 of 2 mana" and "2.9 of 3.3 mana", on both lines', () => {
         expect(bothOf(presetOf('example-village.json'), [[1, 2], [2.99, 3.25]])).toEqual([
             ['Progress: 1 of 2 mana', 'Progress: 1 of 2 mana'],
-            ['Progress: 2 of 3.3 mana', 'Progress: 2 of 3.3 mana'],
+            ['Progress: 2.9 of 3.3 mana', 'Progress: 2.9 of 3.3 mana'],
         ]);
     });
 });
@@ -124,16 +126,18 @@ describe('AN-PROGRESS-2: a whole step done is not floored one step short (⚖ Ro
         ]);
     });
 
-    it('a step genuinely part-done still floors down, exactly as before', () => {
+    // AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"): the step is now the
+    // minute / the tenth (these rows read "0 h", "30 min", "0", "2" before), and it still floors down.
+    it('a step genuinely part-done still floors down, to the minute / the tenth', () => {
         expect(bothOf(join(HERE, 'fixtures/regions-toy.rules.json'), [[0.5, 3], [0.999, 3], [1.5, 3]])).toEqual([
-            ['Progress: 0 h of 1 h 30 min', 'Progress: 0 h of 1 h 30 min'],
-            ['Progress: 0 h of 1 h 30 min', 'Progress: 0 h of 1 h 30 min'],
-            ['Progress: 30 min of 1 h 30 min', 'Progress: 30 min of 1 h 30 min'],
+            ['Progress: 15 min of 1 h 30 min', 'Progress: 15 min of 1 h 30 min'],
+            ['Progress: 29 min of 1 h 30 min', 'Progress: 29 min of 1 h 30 min'],
+            ['Progress: 45 min of 1 h 30 min', 'Progress: 45 min of 1 h 30 min'],
         ]);
         expect(bothOf(presetOf('example-village.json'), [[0.5, 3], [0.999, 3], [2.99, 3.25]])).toEqual([
-            ['Progress: 0 of 3 mana', 'Progress: 0 of 3 mana'],
-            ['Progress: 0 of 3 mana', 'Progress: 0 of 3 mana'],
-            ['Progress: 2 of 3.3 mana', 'Progress: 2 of 3.3 mana'],
+            ['Progress: 0.5 of 3 mana', 'Progress: 0.5 of 3 mana'],
+            ['Progress: 0.9 of 3 mana', 'Progress: 0.9 of 3 mana'],
+            ['Progress: 2.9 of 3.3 mana', 'Progress: 2.9 of 3.3 mana'],
         ]);
     });
 });

@@ -163,11 +163,28 @@ export function captureSerializeCore(world, extracted, ...rest) {
     return payload;
 }
 
-/** ⛓ The capture's serializer: (2), plus (3) a room with interior exits' level-world fields. */
+/**
+ * ⛓⛓ (4) F3 lab-maze-exits-entry-gates — **AN AUTHORED ENTRY GATE IS KEPT** (⚖ js-37 / lab-16, Phase 0 § 2.1). A room
+ * without interior exits wrote no `entry_gates` unless its placed tile kinds own them (`serializeMazeWorld`, PASS-3), so a
+ * gate the lab's Entry gate tool placed was DROPPED at close, and the room exported LOOSER (`True_` where the same payload
+ * from a file exports the gate's rule). Written in the engine's own spelling (`serializeMazeEntities`), only when the
+ * world holds a gate and nothing above wrote the field: no committed room without interior exits holds one except the
+ * five tile-kind rooms the serializer already writes, so every committed capture is byte-identical
+ * (`mazeLoadedRoomDoor.slow`'s `captureMoves`).
+ */
+export function authoredEntryGates(world, payload) {
+    if (payload.entry_gates !== undefined || !(world.entryGates?.size > 0)) return null;
+    return serializeMazeEntities(world).entry_gates ?? null;
+}
+
+/** ⛓ The capture's serializer: (2), plus (3) a room with interior exits' level-world fields, else (4) its authored gates. */
 export function captureSerialize(world, extracted, ...rest) {
     const payload = captureSerializeCore(world, extracted, ...rest);
     const levelWorld = levelWorldFields(world);
-    return levelWorld ? Object.assign(payload, levelWorld) : payload;
+    if (levelWorld) return Object.assign(payload, levelWorld);
+    const gates = authoredEntryGates(world, payload);
+    if (gates) payload.entry_gates = gates;
+    return payload;
 }
 
 /** ⛓ The maze lab's capture triple. */

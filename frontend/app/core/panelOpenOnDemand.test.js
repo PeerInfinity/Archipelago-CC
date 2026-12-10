@@ -25,8 +25,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import eventBus from './eventBus.js';
 import { centralRegistry } from './centralRegistry.js';
+import EventDispatcher from './eventDispatcher.js';
 import {
     PanelManager,
+    PANEL_MANUALLY_CLOSED_EVENT,
     PANEL_OPEN_REFUSALS,
     PANEL_READY_EVENT,
     afterPanelOpen,
@@ -55,13 +57,22 @@ function fakeGoldenLayout(stackCount = 2) {
         isInitialised: true,
         root: {},
         stacks,
-        on() {},
+        listeners: {},
+        /** PanelManager.initialize attaches its `itemDestroyed` listener here. */
+        on(name, fn) { (this.listeners[name] ??= []).push(fn); },
         registerComponentFactoryFunction() {},
         loadLayout() {},
         getAllContentItems() {
             return stacks.flatMap((s) => [s, ...s.contentItems]);
         },
         /** GL's Stack.addChild: append, make ACTIVE, build the component synchronously. */
+        /** The tab's ×: GL removes the item and fires `itemDestroyed` (a BubblingEvent, `target` = the item). */
+        close(componentType) {
+            const gone = this.remove(componentType);
+            if (!gone) return;
+            const target = { isComponent: true, componentType, id: `${componentType}-id` };
+            for (const fn of this.listeners.itemDestroyed ?? []) fn({ target });
+        },
         add(stackIndex, componentType) {
             const stack = stacks[stackIndex];
             const item = { isComponent: true, parent: stack, container: { componentType } };
@@ -76,6 +87,7 @@ function fakeGoldenLayout(stackCount = 2) {
                 if (i >= 0) {
                     const [gone] = s.contentItems.splice(i, 1);
                     if (s._active === gone) s._active = s.contentItems[0] ?? null;
+                    return gone;
                 }
             }
         },
@@ -107,15 +119,18 @@ function fakeModuleManager(gl, definitions) {
             states.set(moduleId, state);
             if (!inLayout) gl.add(definitions[moduleId]?.stack ?? 0, type);
         },
-        /** What the app's tab close does (`disableModule(id, {reason:'panelClose'})`). */
+        /**
+         * The tab's × (⚖ S2): the tab goes, through the REAL PanelManager's
+         * itemDestroyed handler. The module's state is NOT touched — closing a
+         * tab only hides it.
+         */
         closeTab(moduleId) {
-            gl.remove(centralRegistry.getComponentTypeForModule(moduleId));
-            states.set(moduleId, { enabled: false, disabledBy: 'panelClose' });
+            gl.close(centralRegistry.getComponentTypeForModule(moduleId));
         },
-        /** What the Modules checkbox does (`disableModule(id)`, reason defaults to 'user'). */
+        /** What the Modules checkbox does (`disableModule(id)`): the only disable. */
         switchOff(moduleId) {
             gl.remove(centralRegistry.getComponentTypeForModule(moduleId));
-            states.set(moduleId, { enabled: false, disabledBy: 'user' });
+            states.set(moduleId, { enabled: false });
         },
     };
 }
@@ -131,6 +146,7 @@ let pm;
 beforeAll(() => {
     eventBus.registerPublisher(PANEL_READY_EVENT, 'panelManager');
     eventBus.registerPublisher('ui:activatePanel', 's1Test');
+    eventBus.registerPublisher(PANEL_MANUALLY_CLOSED_EVENT, 'panelManager');
     for (const m of MODULES) centralRegistry.registerPanelComponent(m, typeOf(m), Stub);
     // One manager for the file: initialize() subscribes on the shared bus.
     pm = new PanelManager();
@@ -284,9 +300,8 @@ describe('panelOpenRefusalFor (⚖ Robert e82a9cbf: Modules off stays off)', () 
     const def = { enabled: true };
     it.each([
         { label: 'enabled', definition: def, state: { enabled: true }, expected: null },
-        { label: 'closed by its TAB', definition: def, state: { enabled: false, disabledBy: 'panelClose' }, expected: null },
         { label: 'never loaded, definition enabled', definition: def, state: undefined, expected: null },
-        { label: 'switched off in Modules', definition: def, state: { enabled: false, disabledBy: 'user' }, expected: PANEL_OPEN_REFUSALS.MODULE_DISABLED },
+        { label: 'switched off in Modules', definition: def, state: { enabled: false }, expected: PANEL_OPEN_REFUSALS.MODULE_DISABLED },
         { label: 'disabled with no tag (mode config at boot)', definition: { enabled: false }, state: { enabled: false }, expected: PANEL_OPEN_REFUSALS.MODULE_DISABLED },
         { label: 'never loaded, definition disabled', definition: { enabled: false }, state: undefined, expected: PANEL_OPEN_REFUSALS.MODULE_DISABLED },
         { label: 'no definition', definition: undefined, state: undefined, expected: PANEL_OPEN_REFUSALS.NOT_REGISTERED },
@@ -308,11 +323,30 @@ describe('wiring in the app (source rows on the real files)', () => {
         expect(source('app/core/mobileLayoutManager.js')).toMatch(/uiProvider\.onMount\(mockContainer, componentState\);\s*\}\s*\/\/[^\n]*\n\s*announcePanelReady\(componentType\);/);
     });
 
-    it('a TAB close tags the disable `panelClose`; disableModule defaults to `user`', () => {
-        const init = source('app/initialization/index.js');
-        expect(init).toContain("moduleManagerApi.disableModule(moduleId, { skipPanelDestroy: true, reason: 'panelClose' });");
-        expect(init).toContain("api.disableModule = async (moduleId, { skipPanelDestroy = false, reason = 'user' } = {}) => {");
-        expect(init).toContain('moduleState.disabledBy = reason;');
+    it('⚖ S2: nothing that hears a TAB close disables a module (the Modules checkbox is the only disable)', () => {
+        const root = fileURLToPath(FRONTEND);
+        const files = execFileSync('git', ['ls-files', '--', '*.js', '*.mjs'], { cwd: root, encoding: 'utf8' })
+            .split('\n')
+            .filter((f) => f && !/node_modules|^dist\/|^libs\/|testCases\/|\/tests\/|\.test\.|Tests\.js$/.test(f));
+        const hears = /subscribe\??\.?\(\s*(?:PANEL_MANUALLY_CLOSED_EVENT|'ui:panelManuallyClosed'|"ui:panelManuallyClosed")/;
+        const offenders = files.filter((f) => {
+            const text = readFileSync(`${root}/${f}`, 'latin1');
+            return hears.test(text) && /\bdisableModule\s*\(/.test(text);
+        });
+        expect(offenders).toEqual([]);
+        // The Modules checkbox's call still disables and destroys the panel.
+        expect(source('modules/modules/modulesUI.js')).toMatch(/\.disableModule\(\s*moduleId\s*\)/);
+        expect(source('app/initialization/index.js')).toContain(
+            'api.disableModule = async (moduleId, { skipPanelDestroy = false } = {}) => {');
+    });
+
+    it('⚖ S2: S1\'s `disabledBy` / `panelClose` tag is gone from the production sources', () => {
+        const root = fileURLToPath(FRONTEND);
+        const files = execFileSync('git', ['ls-files', '--', '*.js', '*.mjs'], { cwd: root, encoding: 'utf8' })
+            .split('\n')
+            .filter((f) => f && !/node_modules|^dist\/|^libs\/|testCases\/|\/tests\/|\.test\./.test(f));
+        const hits = files.filter((f) => /disabledBy|'panelClose'/.test(readFileSync(`${root}/${f}`, 'latin1')));
+        expect(hits).toEqual([]);
     });
 
     it('⛔ the callers the procgen CLIs also import reach the panel manager through panelOpener.js, which imports nothing', () => {
@@ -332,6 +366,57 @@ describe('wiring in the app (source rows on the real files)', () => {
 
     it('the module manager\'s refusal is the shared rule', () => {
         expect(source('app/initialization/index.js')).toMatch(/api\.panelOpenRefusal = \(moduleId\) => panelOpenRefusalFor\(/);
+    });
+});
+
+/**
+ * ⚖ Robert 2026-12-08 (S2, liaison-12 uuid d25ebfe1): closing a tab only hides
+ * it; ONLY the Modules checkbox disables a module. The real PanelManager hears
+ * the fake GL's itemDestroyed and publishes ui:panelManuallyClosed on the real
+ * bus; the real EventDispatcher reads the same module states the app's does.
+ */
+describe('⚖ S2: closing a tab only hides it', () => {
+    const handled = [];
+    const handlers = new Map([['s2Probe:check', [{ moduleId: 's1Alpha', handlerFunction: (d) => handled.push(d) }]]]);
+    const dispatcher = () => new EventDispatcher(() => handlers, () => MODULES,
+        (moduleId) => mm.states.get(moduleId)?.enabled === true);
+
+    it('the × publishes ui:panelManuallyClosed, the module stays ENABLED, and the dispatcher still delivers to it', async () => {
+        gl.add(0, typeOf('s1Alpha'));
+        mm.states.set('s1Alpha', { enabled: true });
+        const closes = [];
+        const off = eventBus.subscribe(PANEL_MANUALLY_CLOSED_EVENT, (p) => closes.push(p.moduleId), 's1Test');
+        mm.closeTab('s1Alpha');
+        await settle();
+        off();
+        expect(closes).toEqual(['s1Alpha']);
+        expect(gl.count(typeOf('s1Alpha'))).toBe(0);
+        expect(mm.states.get('s1Alpha').enabled).toBe(true);
+        handled.length = 0;
+        dispatcher().publish('s2Test', 's2Probe:check', { n: 1 });
+        expect(handled).toEqual([{ n: 1 }]);
+    });
+
+    it('the Modules checkbox still disables: the dispatcher skips the module, and ensurePanel refuses it', async () => {
+        gl.add(0, typeOf('s1Alpha'));
+        mm.states.set('s1Alpha', { enabled: true });
+        mm.switchOff('s1Alpha');
+        handled.length = 0;
+        dispatcher().publish('s2Test', 's2Probe:check', { n: 2 });
+        expect(handled).toEqual([]);
+        await expect(pm.ensurePanel(typeOf('s1Alpha'))).rejects.toMatchObject({ code: PANEL_OPEN_REFUSALS.MODULE_DISABLED });
+        expect(gl.count(typeOf('s1Alpha'))).toBe(0);
+        expect(mm.calls).toEqual([]);
+    });
+
+    it('a closed (still enabled) tab reopens on ui:activatePanel', async () => {
+        gl.add(0, typeOf('s1Alpha'));
+        mm.states.set('s1Alpha', { enabled: true });
+        mm.closeTab('s1Alpha');
+        activate(typeOf('s1Alpha'));
+        await settle();
+        expect(gl.count(typeOf('s1Alpha'))).toBe(1);
+        expect(mm.states.get('s1Alpha').enabled).toBe(true);
     });
 });
 
