@@ -359,8 +359,10 @@ function refuseLattice(what, items, axis, maxPoints) {
  */
 export function deriveLevelWorldLogic(world, helpers, {
     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, cache = null, latchSandwich: sandwiching = true, walk: forcedWalk = null,
-    upSetGuard = true, gateQuotient = true,
+    upSetGuard = true, gateQuotient = true, fromOnly = null,
 } = {}) {
+    // ⛓ `fromOnly` (tile-arrival-fix): price only the pairs FROM that member (a test prices one sub-region from another
+    // landing). Absent, every member, exactly as before.
     const sw = world.sharedWorld;
     if (!sw) throw new Error('level-world logic: the world is not a shared level world');
     const items = regionItems(world);
@@ -402,6 +404,7 @@ export function deriveLevelWorldLogic(world, helpers, {
     const latched = sandwiching && latchEvents(world).length > 0;
     const keyOf = gateQuotient ? gateQuotientKey(world, helpers, tileLib, gateQuotient === true ? {} : gateQuotient) : null;
     for (const from of sw.regions) {
+        if (fromOnly !== null && from !== fromOnly) continue;
         const entered = enteredAt(world, from);
         const reachOf = cachedReach(cache, entered, (set) => (native ? nativeReachUnder(entered, set)
             : reachUnder(entered, set, helpers, { pickups: 'ap', tileLib })), { memo: latched || learning || Boolean(guard), count, keyOf });

@@ -110,6 +110,10 @@
       "frontend/modules/seedlingDemo/phasePartialPrefix.train.test.js": {
         "by": "seedling-hammer-lavachain-l72, cloud box (4 cores, idle), 2026-12-04",
         "ms": 39584
+      },
+      "frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js": {
+        "by": "tile-arrival-fix, WSL box (under a concurrent bounded vitest + mutant run), 2026-12-09",
+        "ms": 487464
       }
     }
   },
@@ -155,6 +159,7 @@
     "frontend/modules/seedlingDemo/hammerTentacleHitlessGrid.train.test.js": 19.7,
     "frontend/modules/seedlingDemo/hammerEntry37Wall.train.test.js": 66,
     "frontend/modules/mazeRoom/tileSpike/compactReach.train.test.js": 61,
-    "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.train.test.js": 96
+    "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.train.test.js": 96,
+    "frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js": 487
   }
 }
