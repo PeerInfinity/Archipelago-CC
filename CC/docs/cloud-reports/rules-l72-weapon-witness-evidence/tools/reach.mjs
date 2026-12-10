@@ -27,7 +27,7 @@ const moves = (ka, kb, f) => [...new Set([...ka.keys(), ...kb.keys()])].filter((
 console.log('patched exits:', Object.keys(patches).join(', '));
 console.log('location sphere moves:', JSON.stringify(moves(SA.sphereOf, SB.sphereOf)));
 console.log('region sphere moves:', JSON.stringify(moves(SA.regionSphere, SB.regionSphere)));
-console.log('reachable locations:', SA.sphereOf.size, '->', SB.sphereOf.size);
+console.log('reachable locations:', SA.sphereOf.size, '->', SB.sphereOf.size, '; reachable regions:', SA.regionSphere.size, '->', SB.regionSphere.size);
 function closure(m, inv0) {
   const inv = new Map(inv0); const reach = new Set([start]); const got = new Set(); let grew = true;
   while (grew) { grew = false; const q = [...reach];

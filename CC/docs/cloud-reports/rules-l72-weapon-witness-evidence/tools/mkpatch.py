@@ -3,7 +3,7 @@
   mkpatch.py <rules.json> door                  -> L72 r0c11->r6c17 and r0c11->r9c14 = And(Dark Suit, ARM) (the door-fix rule)
   mkpatch.py <rules.json> nowand <levels> [nosuit-from=level_72__r0c11]
         every internal exit on <levels> (comma list): the Wand is removed from each ARM disjunction (an Or/HasAny/HasAnyCount
-        that also names the Progressive Sword); with nosuit-from=<region>, that region's direct internal rows lose their
+        that also names the Progressive Sword); with nosuit-from=<region>, that region's direct internal rows (only those named by nosuit-to=a+b, if given; and any nosuit-pairs=x>y+…) lose their
         Has(Dark Suit) conjunct (the game witness: weapon, no suit)
 Prints the patch JSON."""
 import json, sys, copy
@@ -43,6 +43,7 @@ else:
             if not e['connected_region'].startswith(f'level_{lv}__'): continue
             rule = e.get('access_rule') or {'rule': 'True_'}
             new = nowand(rule)
-            if opt.get('nosuit-from') == k: new = nowand(nosuit(new))
+            if opt.get('nosuit-from') == k and ('nosuit-to' not in opt or e['connected_region'].split('__')[1] in opt['nosuit-to'].split('+')): new = nowand(nosuit(new))
+            if f"{k.split('__')[1]}>{e['connected_region'].split('__')[1]}" in opt.get('nosuit-pairs', '').split('+'): new = nowand(nosuit(new))
             if new != rule: out[f"{k}>{e['connected_region']}"] = new
 print(json.dumps(out, indent=1))

@@ -2,32 +2,50 @@
 patched exits: (see patch)
 location sphere moves: []
 region sphere moves: []
-reachable locations: 92 -> 92
+reachable locations: 92 -> 92 ; reachable regions: 318 -> 318
 closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield]: regions 166 -> 166, locations 44 -> 44; lost regions: none; lost locations: none
+   level_72__* in closure: 0 -> 0
 closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield,Dark Suit]: regions 163 -> 163, locations 44 -> 44; lost regions: none; lost locations: none
-closure without [Progressive Sword,Wand,Progressive Shield]: regions 225 -> 225, locations 71 -> 71; lost regions: none; lost locations: none
-closure without [Ghost Spear,Wand,Progressive Shield]: regions 196 -> 196, locations 63 -> 63; lost regions: none; lost locations: none
-closure without [Progressive Sword,Ghost Spear,Progressive Shield]: regions 191 -> 191, locations 56 -> 56; lost regions: none; lost locations: none
-closure without [Progressive Sword,Ghost Spear,Progressive Shield,Dark Suit]: regions 188 -> 188, locations 56 -> 56; lost regions: none; lost locations: none
+   level_72__* in closure: 0 -> 0
+local from level_72__r0c11 holding [nothing]: 1 -> 1; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit]: 3 -> 1; lost: level_72__r6c17 level_72__r9c14; gained: none
+local from level_72__r0c11 holding [Progressive Sword]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Ghost Spear]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Progressive Shield*2]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Wand]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit,Wand]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit,Progressive Sword]: 11 -> 11; lost: none; gained: none
 == seedling_playthrough
 patched exits: (see patch)
 location sphere moves: []
 region sphere moves: []
-reachable locations: 92 -> 92
+reachable locations: 92 -> 92 ; reachable regions: 318 -> 318
 closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield]: regions 166 -> 166, locations 44 -> 44; lost regions: none; lost locations: none
+   level_72__* in closure: 0 -> 0
 closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield,Dark Suit]: regions 163 -> 163, locations 44 -> 44; lost regions: none; lost locations: none
-closure without [Progressive Sword,Wand,Progressive Shield]: regions 225 -> 225, locations 71 -> 71; lost regions: none; lost locations: none
-closure without [Ghost Spear,Wand,Progressive Shield]: regions 196 -> 196, locations 63 -> 63; lost regions: none; lost locations: none
-closure without [Progressive Sword,Ghost Spear,Progressive Shield]: regions 191 -> 191, locations 56 -> 56; lost regions: none; lost locations: none
-closure without [Progressive Sword,Ghost Spear,Progressive Shield,Dark Suit]: regions 188 -> 188, locations 56 -> 56; lost regions: none; lost locations: none
+   level_72__* in closure: 0 -> 0
+local from level_72__r0c11 holding [nothing]: 1 -> 1; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit]: 3 -> 1; lost: level_72__r6c17 level_72__r9c14; gained: none
+local from level_72__r0c11 holding [Progressive Sword]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Ghost Spear]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Progressive Shield*2]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Wand]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit,Wand]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit,Progressive Sword]: 11 -> 11; lost: none; gained: none
 == seedling_er
 patched exits: (see patch)
 location sphere moves: []
 region sphere moves: []
-reachable locations: 92 -> 92
+reachable locations: 92 -> 92 ; reachable regions: 318 -> 318
 closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield]: regions 181 -> 181, locations 46 -> 46; lost regions: none; lost locations: none
+   level_72__* in closure: 0 -> 0
 closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield,Dark Suit]: regions 172 -> 172, locations 44 -> 44; lost regions: none; lost locations: none
-closure without [Progressive Sword,Wand,Progressive Shield]: regions 234 -> 234, locations 72 -> 72; lost regions: none; lost locations: none
-closure without [Ghost Spear,Wand,Progressive Shield]: regions 222 -> 222, locations 67 -> 67; lost regions: none; lost locations: none
-closure without [Progressive Sword,Ghost Spear,Progressive Shield]: regions 213 -> 213, locations 59 -> 59; lost regions: none; lost locations: none
-closure without [Progressive Sword,Ghost Spear,Progressive Shield,Dark Suit]: regions 204 -> 204, locations 57 -> 57; lost regions: none; lost locations: none
+   level_72__* in closure: 0 -> 0
+local from level_72__r0c11 holding [nothing]: 1 -> 1; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit]: 3 -> 1; lost: level_72__r6c17 level_72__r9c14; gained: none
+local from level_72__r0c11 holding [Progressive Sword]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Ghost Spear]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Progressive Shield*2]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Wand]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit,Wand]: 11 -> 11; lost: none; gained: none
+local from level_72__r0c11 holding [Dark Suit,Progressive Sword]: 11 -> 11; lost: none; gained: none

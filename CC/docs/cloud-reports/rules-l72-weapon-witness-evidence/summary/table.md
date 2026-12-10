@@ -16,6 +16,10 @@
 | r0c11-r16c0 | shield2 | **UNWITNESSED** | 8 / 0 / 2 / 0 | [695, 710] | — | UNWITNESSED | UNWITNESSED |
 | r0c11-r16c0 | sword1 | **UNWITNESSED** | 8 / 0 / 2 / 0 | [939, 1024] | — | UNWITNESSED | UNWITNESSED |
 | r0c11-r16c0 | wandonly | **UNWITNESSED** | 2 / 0 / 0 / 0 | [] | — | UNWITNESSED | UNWITNESSED |
+| r0c11-r2c10 | ghostspear | **GAME YES** | 2 / 2 / 0 / 0 | [54, 54] | — | EQUAL | EQUAL |
+| r0c11-r2c10 | naked | **GAME YES** | 2 / 2 / 0 / 0 | [25, 25] | — | RULE STRICTER | RULE STRICTER |
+| r0c11-r2c10 | shield2 | **GAME YES** | 2 / 2 / 0 / 0 | [66, 66] | — | EQUAL | EQUAL |
+| r0c11-r2c10 | sword1 | **GAME YES** | 2 / 2 / 0 / 0 | [110, 110] | lavarunner@136,88 hits t34:1,t86:2 dead t86 | EQUAL | EQUAL |
 | r0c11-r2c10 | wandonly-v2 | **GAME YES** | 3 / 3 / 0 / 0 | [65, 65] | — | EQUAL | EQUAL |
 | r0c11-r5c4 | ghostspear | **GAME YES** | 2 / 2 / 0 / 0 | [207, 207] | lavarunner@136,88 hits t33:1,t72:3 dead t72 | RULE STRICTER | RULE STRICTER |
 | r0c11-r5c4 | shield2 | **GAME YES** | 2 / 2 / 0 / 0 | [254, 254] | lavarunner@136,88 hits t62:0.5,t92:1,t126:1.5,t157:2 dead t157 | RULE STRICTER | RULE STRICTER |
@@ -25,6 +29,7 @@
 | r0c11-r6c17 | naked | **GAME NO** | 8 / 0 / 8 / 8 | [84] | — | EQUAL | EQUAL |
 | r0c11-r6c17 | shield2 | **GAME YES** | 3 / 2 / 1 / 0 | [474, 474] | lavarunner@136,88 hits t34:1,t79:1.5,t113:2 dead t113 | RULE STRICTER | RULE STRICTER |
 | r0c11-r6c17 | sword1 | **GAME YES** | 3 / 3 / 0 / 0 | [408, 408] | lavarunner@136,88 hits t33:1,t87:2 dead t87 | RULE STRICTER | RULE STRICTER |
+| r0c11-r6c17 | wandonly-v2 | **GAME NO** | 8 / 0 / 6 / 6 | [100, 103, 206] | — | EQUAL | EQUAL |
 | r0c11-r6c17 | wandonly | **UNWITNESSED** | 8 / 0 / 0 / 0 | [215, 242] | — | UNWITNESSED | UNWITNESSED |
 | r0c11-r9c10 | ghostspear | **UNWITNESSED** | 8 / 0 / 8 / 2 | [635, 636, 676, 754] | — | UNWITNESSED | UNWITNESSED |
 | r0c11-r9c10 | shield2 | **UNWITNESSED** | 8 / 0 / 6 / 0 | [695, 710, 844] | — | UNWITNESSED | UNWITNESSED |
@@ -38,6 +43,7 @@
 | r0c11-r9c14 | naked | **GAME NO** | 8 / 0 / 8 / 8 | [84] | — | EQUAL | EQUAL |
 | r0c11-r9c14 | shield2 | **GAME NO (blocked)** | 8 / 0 / 2 / 0 (blocked at (248, 171) x4) | [695, 710] | — | EQUAL | EQUAL |
 | r0c11-r9c14 | sword1 | **GAME NO (blocked)** | 8 / 0 / 0 / 0 (blocked at (249, 171) x8) | [] | — | EQUAL | EQUAL |
+| r0c11-r9c14 | wandonly-v2 | **GAME NO** | 8 / 0 / 6 / 6 | [100, 103, 104, 206] | — | EQUAL | EQUAL |
 | r0c11-r9c14 | wandonly | **GAME NO** | 8 / 0 / 6 / 6 | [100, 103, 104, 206] | — | EQUAL | EQUAL |
 | r6c17-r0c11 | ghostspear | **GAME YES** | 2 / 2 / 0 / 0 | [541, 541] | lavarunner@136,88 hits t33:1,t231:3 dead t231 | RULE STRICTER | RULE STRICTER |
 | r6c17-r0c11 | shield2 | **UNWITNESSED** | 8 / 0 / 2 / 2 | [259] | — | UNWITNESSED | UNWITNESSED |
