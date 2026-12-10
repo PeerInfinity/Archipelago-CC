@@ -145,7 +145,8 @@ export function pitLandingSiblings(world, goalPit, fallTo, max = PIT_LANDING_PIC
  * ⛓⛓ PIT RUNG BUDGET (slice `seedling-hammer-pit-budget`, inside this switch) — the units ONE sibling attempt may spend:
  * an equal share of `left` (what the pass's deadline has left, `shouldStop.unitsLeft()`) among the `remaining` siblings
  * (this one included) plus ONE share kept back, so the redrive of whichever sibling is picked fits what is left after the
- * last try (a share never shrinks along the list, and the redrive replays a try that fit its own share). A sibling over
+ * last try (a try that fits its share never shrinks the next one, and the redrive replays a try that fit its own share;
+ * a try cut at its share overruns it only by the one ask each deadline site makes before it latches). A sibling over
  * its share is a failed try; the goal's own attempt stands. `left === null` (no deadline, or one that does not say: the
  * in-place service, node, every committed solve) → `null`, uncapped — the rung exactly as before. So is
  * `siblingBudget: false` (a row's mutant). A count, never the clock.
