@@ -49,7 +49,7 @@ import { sharedWorldOwnerAt } from './mazeRoomEngine.js';
  * `arrivedFrom.source_regions`); then the arms above, unchanged. A caller naming no `region` (the certifier's
  * in-world call) gets exactly the arms above.
  *
- * ⛔ ONE EXCEPTION, NAMED (`ARRIVAL_TILE_EXCEPTIONS`): a crossing whose game landing would let play reach LESS than
+ * ⛔ EXCEPTIONS, NAMED (`ARRIVAL_TILE_EXCEPTIONS`, EMPTY since tile-arrival-strict): a crossing whose game landing would let play reach LESS than
  * the rules price keeps today's landing. The set is not a choice: `tileArrival.test.js` recomputes it (for every
  * crossing landing on its tile, inbound rule ∧ in-world pair rule from the measuring point ⇒ pair rule from the tile)
  * and holds it equal to this list.
@@ -107,18 +107,11 @@ export function resolveMazeArrival(world, arrivedFrom, opts = {}) {
  * ⛔ The crossings that keep today's landing (the exit back's tile) instead of the game's, keyed on (source exit,
  * target region), each with its reason. `tileArrival.test.js` holds this list equal to the measured set.
  */
-export const ARRIVAL_TILE_EXCEPTIONS = Object.freeze([
-    Object.freeze({
-        sourceExit: 'level_73__r8c2 -> level_72__r0c11',
-        target: 'level_72__r0c11',
-        reason: 'In the AP rules, L72 r0c11 → r6c17 = Has(Dark Suit) and L72 r0c11 → r9c14 = And(Has(Dark Suit), '
-            + 'Or(Progressive Sword, Ghost Spear, Wand, Progressive Shield×2)), both priced from the door tile (11,0), from '
-            + 'which the maze world walks sideways along row 0. The game\'s landing (11,1) cannot match that in the maze '
-            + 'world: from it, stepping onto the door ends the walk, so play there would reach less than the rules grant. '
-            + 'Play keeps landing on the door (⚖ Robert 2026-12-09). Both rows are UNWITNESSED in the real game as of '
-            + '2026-12-09 (the rules planner\'s witness is pending).',
-    }),
-]);
+// ⛓ tile-arrival-strict: EMPTY. The one entry (L73 → L72 r0c11, which landed on its door (11,0)) is gone: the door
+// tile is an exit sink in the producer grid and the rows out of r0c11 are priced from the real landing (11,1), so the
+// recomputed uncovered set is empty (⚖ Robert 2026-12-10 via rules-17: "I don't like the arrival fix exception").
+// The list stays so the recompute test pins it EMPTY: a change that grows the uncovered set turns red.
+export const ARRIVAL_TILE_EXCEPTIONS = Object.freeze([]);
 
 /** Is (source exit, target region) a named `ARRIVAL_TILE_EXCEPTIONS` entry? */
 export function arrivalTileException(sourceExit, target) {

@@ -75,20 +75,15 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         expect(onG).toBe(G.size - ARRIVAL_TILE_EXCEPTIONS.length);
     });
 
-    it('(g) the exception is keyed on (source exit, target region) and lands on the door (11,0) exactly', () => {
-        expect(ARRIVAL_TILE_EXCEPTIONS.map((x) => [x.sourceExit, x.target])).toEqual([
-            ['level_73__r8c2 -> level_72__r0c11', 'level_72__r0c11'],
-        ]);
-        for (const x of ARRIVAL_TILE_EXCEPTIONS) expect(x.reason.length).toBeGreaterThan(40);
+    it('(g) L73 → L72 r0c11 lands on G (11,1), like every other crossing (the exception list is EMPTY)', () => {
+        expect(ARRIVAL_TILE_EXCEPTIONS).toEqual([]);
         const c = CROSSINGS.find((k) => k.exitName === 'level_73__r8c2 -> level_72__r0c11');
         expect(c).toBeTruthy();
-        expect(landOf(c)).toEqual({ x: 11, y: 0 });
         expect(G.get(c.exitName)).toEqual({ x: 11, y: 1 });
+        expect(landOf(c)).toEqual({ x: 11, y: 1 });
         const w = WAREHOUSE.get(c.target).world;
         expect(getExitAt(w, 11, 0)?.targetRegion).toBe('level_73__r8c2');
-        // keyed on BOTH: the same source exit with another target, or another exit into the target, is not excepted
-        expect(arrivalTileException('level_73__r8c2 -> level_72__r0c11', 'level_72__r6c17')).toBe(false);
-        expect(arrivalTileException('somewhere -> level_72__r0c11', 'level_72__r0c11')).toBe(false);
+        expect(arrivalTileException('level_73__r8c2 -> level_72__r0c11', 'level_72__r0c11')).toBe(false);
     });
 
     it('(d) region pin: every transition\'s play landing is owned by the arrival region, on the maze\'s floor', () => {
@@ -144,8 +139,6 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
             onDoor.push({ name: c.exitName, target: c.target, off: walksOff(w, at),
                 todayStuck: Boolean(getExitAt(w, today.x, today.y)) && !walksOff(w, today) });
         }
-        expect(onDoor.filter((d) => arrivalTileException(d.name, d.target)).map((d) => d.off))
-            .toEqual(ARRIVAL_TILE_EXCEPTIONS.map(() => true));
         expect(onDoor.filter((d) => !d.off).map((d) => d.name).sort()).toEqual(PAD_LANDINGS);
         // ⛓ not made worse: today's landing for each is an exit tile with no walk off too
         expect(onDoor.filter((d) => !d.off).map((d) => [d.name, d.todayStuck])).toEqual(PAD_LANDINGS.map((n) => [n, true]));

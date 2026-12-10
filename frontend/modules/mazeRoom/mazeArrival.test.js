@@ -162,10 +162,9 @@ describe('resolveMazeArrival — the game\'s tile (tile-arrival-fix)', () => {
         expect(resolveMazeArrival({ ...SHARED, arrival: 'zone' }, { source_region: 'S', arrival_tile: { x: 4, y: 1 } }, { region: 'Q' })).toBeNull();
     });
 
-    it('a named exception (source exit, target) keeps the exit back; the same exit into another target does not', () => {
-        const x = ARRIVAL_TILE_EXCEPTIONS[0];
-        const from = { source_region: 'S', source_exit: x.sourceExit, arrival_tile: { x: 4, y: 1 } };
-        expect(resolveMazeArrival(SHARED, from, { region: x.target }).by).not.toBe('arrival_tile');
+    it('no named exception (the list is EMPTY): every tile-carrying arrival lands on its tile', () => {
+        expect(ARRIVAL_TILE_EXCEPTIONS).toEqual([]);
+        const from = { source_region: 'S', source_exit: 'level_73__r8c2 -> level_72__r0c11', arrival_tile: { x: 4, y: 1 } };
         expect(resolveMazeArrival(SHARED, from, { region: 'Q' }).by).toBe('arrival_tile');
     });
 

@@ -34,7 +34,9 @@ describe('tile-arrival-fix — the certifier at PLAY\'s landings', () => {
     });
 
     it('those regions, certified at play\'s landings, raise nothing beyond the explained problems', () => {
-        const regions = [...new Set(differ.map((k) => targetOf.get(k)))];
+        // ⛓ tile-arrival-strict: with no exception, play = G everywhere; L72 r0c11 (the old exception's region) is
+        // certified anyway so the row keeps measuring something.
+        const regions = [...new Set([...differ.map((k) => targetOf.get(k)), 'level_72__r0c11'])];
         const atPlay = certify(regions, play);
         const atGame = certify(regions, null);
         expect(atPlay.problems).toEqual(atGame.problems);
