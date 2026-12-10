@@ -134,8 +134,9 @@ describe('projectLevelWorld — L15', () => {
             }
         }
         expect(bound).toEqual(['9,6']);
+        // ⛓ tile-door-sink: r1c9's entrance moved off its sunk door (9,1) onto the game landing below it (9,2)
         expect(payload.shared_world.entrances).toEqual({
-            level_15__r1c5: { x: 3, y: 4 }, level_15__r1c9: { x: 9, y: 1 }, level_15__r6c8: { x: 8, y: 6 },
+            level_15__r1c5: { x: 3, y: 4 }, level_15__r1c9: { x: 9, y: 2 }, level_15__r6c8: { x: 8, y: 6 },
         });
     });
 

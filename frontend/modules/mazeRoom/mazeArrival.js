@@ -38,7 +38,8 @@ import { sharedWorldOwnerAt } from './mazeRoomEngine.js';
  * player behind a door its logic put in front of them (procgen-mixed-world:
  * key_blue past door_blue). `arrival: 'region'` (or absent) keeps the arms.
  *
- * ⛓⛓⛓ THE GAME'S TILE (tile-arrival-fix, ⚖ Robert 2026-12-09 "Game's tile, 1 exception"). An atlas world's exit
+ * ⛓⛓⛓ THE GAME'S TILE (tile-arrival-fix, ⚖ Robert 2026-12-09 "Game's tile, 1 exception"; the
+ * exception dropped in tile-door-sink, ⚖ Robert 2026-12-10). An atlas world's exit
  * carries `arrivalTile`: where the GAME lands that crossing in its target (the atlas's `target_spawn`; MEASURED equal
  * to the certifier's `atlasLandings` on 320/320). procgenPlayer hands it on as `arrivedFrom.arrival_tile`
  * (`procgenPlayerEngine.arrivedFromFor`), and it goes FIRST: the player lands where Seedling lands them, which is the cell the rules are
@@ -49,8 +50,8 @@ import { sharedWorldOwnerAt } from './mazeRoomEngine.js';
  * `arrivedFrom.source_regions`); then the arms above, unchanged. A caller naming no `region` (the certifier's
  * in-world call) gets exactly the arms above.
  *
- * ⛔ ONE EXCEPTION, NAMED (`ARRIVAL_TILE_EXCEPTIONS`): a crossing whose game landing would let play reach LESS than
- * the rules price keeps today's landing. The set is not a choice: `tileArrival.test.js` recomputes it (for every
+ * ⛔ EXCEPTIONS, NAMED (`ARRIVAL_TILE_EXCEPTIONS`, EMPTY since tile-door-sink): a crossing whose game landing would
+ * let play reach LESS than the rules price would keep today's landing. The set is not a choice: `tileArrival.train.test.js` recomputes it (for every
  * crossing landing on its tile, inbound rule ∧ in-world pair rule from the measuring point ⇒ pair rule from the tile)
  * and holds it equal to this list.
  *
@@ -104,21 +105,16 @@ export function resolveMazeArrival(world, arrivedFrom, opts = {}) {
 }
 
 /**
- * ⛔ The crossings that keep today's landing (the exit back's tile) instead of the game's, keyed on (source exit,
- * target region), each with its reason. `tileArrival.test.js` holds this list equal to the measured set.
+ * ⛔ The crossings that would keep today's landing (the exit back's tile) instead of the game's, keyed on (source exit,
+ * target region), each with its reason. `tileArrival.train.test.js` (c) holds this list equal to the measured set.
+ *
+ * ⛓ EMPTY since tile-door-sink (⚖ Robert 2026-12-10, "I don't like the arrival fix exception" → the door fix, which
+ * folds in "Build the drop now"). Its one entry, L73 → L72 r0c11, kept play on the door (11,0) because two rules out of
+ * r0c11 were priced from it. The game cannot stand there ("up" from (11,1) returns to L73: the L73 spear witness), and
+ * the rules producer now makes such a door an exit sink, so those rows are priced from the real landing (11,1) and the
+ * recomputed uncovered set is empty. The list stays, so the recompute pins it EMPTY: a change that grows it turns red.
  */
-export const ARRIVAL_TILE_EXCEPTIONS = Object.freeze([
-    Object.freeze({
-        sourceExit: 'level_73__r8c2 -> level_72__r0c11',
-        target: 'level_72__r0c11',
-        reason: 'In the AP rules, L72 r0c11 → r6c17 = Has(Dark Suit) and L72 r0c11 → r9c14 = And(Has(Dark Suit), '
-            + 'Or(Progressive Sword, Ghost Spear, Wand, Progressive Shield×2)), both priced from the door tile (11,0), from '
-            + 'which the maze world walks sideways along row 0. The game\'s landing (11,1) cannot match that in the maze '
-            + 'world: from it, stepping onto the door ends the walk, so play there would reach less than the rules grant. '
-            + 'Play keeps landing on the door (⚖ Robert 2026-12-09). Both rows are UNWITNESSED in the real game as of '
-            + '2026-12-09 (the rules planner\'s witness is pending).',
-    }),
-]);
+export const ARRIVAL_TILE_EXCEPTIONS = Object.freeze([]);
 
 /** Is (source exit, target region) a named `ARRIVAL_TILE_EXCEPTIONS` entry? */
 export function arrivalTileException(sourceExit, target) {
