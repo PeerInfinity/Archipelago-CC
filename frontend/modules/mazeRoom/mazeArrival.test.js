@@ -1,7 +1,7 @@
 /** mazeArrival (seedling-pipeline T2b, F1) — the three arms, in order. */
 import { describe, expect, it } from 'vitest';
 
-import { resolveMazeArrival } from './mazeArrival.js';
+import { ARRIVAL_TILE_EXCEPTIONS, mazeSpawn, resolveMazeArrival, sharedWorldResetCell } from './mazeArrival.js';
 
 const world = (exits) => ({ exits: new Map(exits.map((e) => [e.exit_id, e])) });
 const W = world([
@@ -118,5 +118,68 @@ describe('resolveMazeArrival — zone or region', () => {
         expect(serializeMazeWorld(zone, null).arrival).toBe('zone');
         expect(deserializeMazeWorld(payload).arrival).toBeUndefined();
         expect('arrival' in serializeMazeWorld(deserializeMazeWorld(payload), null)).toBe(false);
+    });
+});
+
+/**
+ * ⛓ tile-arrival-fix (⚖ Robert 2026-12-09 "Game's tile, 1 exception"): the game's tile first; in a shared world the exit
+ * back the ENTERED sub-region owns; the named exception keeps the exit back. The committed preset's pins are in
+ * `tileArrival.test.js`; these are the arms on a toy world.
+ */
+describe('resolveMazeArrival — the game\'s tile (tile-arrival-fix)', () => {
+    // A shared world of two sub-regions: P owns columns 0–2, Q owns 3–5; each has an exit back to S.
+    const SHARED = {
+        width: 6, height: 2,
+        exits: new Map([
+            ['p_back', { exit_id: 'p_back', x: 0, y: 0, targetRegion: 'S' }],
+            ['q_back', { exit_id: 'q_back', x: 5, y: 0, targetRegion: 'S' }],
+        ]),
+        sharedWorld: { regions: ['P', 'Q'], rows: ['AAABBB', 'AAABBB'], entrances: { P: { x: 1, y: 1 }, Q: { x: 4, y: 1 } } },
+    };
+
+    it('arrival_tile goes first: the cell, with the exit back as exitId', () => {
+        expect(resolveMazeArrival(SHARED, { exit_id: 'x', source_region: 'S', arrival_tile: { x: 4, y: 1 } }, { region: 'Q' }))
+            .toEqual({ exitId: 'q_back', x: 4, y: 1, by: 'arrival_tile' });
+    });
+
+    it('an arrival_tile outside the world is ignored', () => {
+        expect(resolveMazeArrival(SHARED, { source_region: 'S', arrival_tile: { x: 9, y: 0 } }, { region: 'Q' }).by).toBe('own_sub_region');
+    });
+
+    it('no tile, shared world, region named: the exit back the ENTERED sub-region owns (not the first one)', () => {
+        expect(resolveMazeArrival(SHARED, { source_region: 'S' }, { region: 'Q' }))
+            .toEqual({ exitId: 'q_back', x: 5, y: 0, by: 'own_sub_region' });
+        // then any region of the source's world
+        expect(resolveMazeArrival(SHARED, { source_region: 'S2', source_regions: ['S2', 'S'] }, { region: 'Q' }).exitId).toBe('q_back');
+    });
+
+    it('no region named (the certifier\'s in-world call): exactly the arms before — the FIRST exit back', () => {
+        expect(resolveMazeArrival(SHARED, { source_region: 'S' }))
+            .toEqual({ exitId: 'p_back', x: 0, y: 0, by: 'source_region' });
+    });
+
+    it('a zone room still keeps its entrance, tile or no tile', () => {
+        expect(resolveMazeArrival({ ...SHARED, arrival: 'zone' }, { source_region: 'S', arrival_tile: { x: 4, y: 1 } }, { region: 'Q' })).toBeNull();
+    });
+
+    it('a named exception (source exit, target) keeps the exit back; the same exit into another target does not', () => {
+        const x = ARRIVAL_TILE_EXCEPTIONS[0];
+        const from = { source_region: 'S', source_exit: x.sourceExit, arrival_tile: { x: 4, y: 1 } };
+        expect(resolveMazeArrival(SHARED, from, { region: x.target }).by).not.toBe('arrival_tile');
+        expect(resolveMazeArrival(SHARED, from, { region: 'Q' }).by).toBe('arrival_tile');
+    });
+
+    it('mazeSpawn: the arrival, else the entered sub-region\'s entrance, else null (the world\'s entrance)', () => {
+        expect(mazeSpawn(SHARED, { source_region: 'S', arrival_tile: { x: 4, y: 1 } }, 'Q').spawnAt).toEqual({ x: 4, y: 1 });
+        expect(mazeSpawn(SHARED, null, 'Q')).toEqual({ arrival: null, spawnAt: { x: 4, y: 1 } });
+        expect(mazeSpawn(W, null, 'region_0_0')).toEqual({ arrival: null, spawnAt: null });
+    });
+
+    it('sharedWorldResetCell: the visit\'s arrival when the current sub-region owns it, else its entrance; null for a plain world', () => {
+        expect(sharedWorldResetCell(SHARED, 'Q', { x: 5, y: 0 })).toEqual({ x: 5, y: 0 });
+        expect(sharedWorldResetCell(SHARED, 'P', { x: 5, y: 0 })).toEqual({ x: 1, y: 1 }); // walked into P since
+        expect(sharedWorldResetCell(SHARED, 'P', null)).toEqual({ x: 1, y: 1 });
+        expect(sharedWorldResetCell(SHARED, 'nowhere', null)).toBeNull();
+        expect(sharedWorldResetCell(W, 'region_0_0', { x: 0, y: 4 })).toBeNull();
     });
 });

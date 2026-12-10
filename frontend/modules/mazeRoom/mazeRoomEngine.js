@@ -175,6 +175,9 @@ export function createWorld(width, height, opts = {}) {
             targetExitId: entry.targetExitId ?? null,
             isBackExit: entry.isBackExit ?? false,
             isTeleporter: entry.isTeleporter ?? false,
+            // ⛓ tile-arrival-fix: where this exit lands the player in its TARGET (the atlas projection's `arrivalTile`,
+            // the game's own landing). Read by procgenPlayer into `arrivedFrom.arrival_tile` (mazeArrival.js).
+            ...(validTile(entry.arrivalTile) ? { arrivalTile: { x: entry.arrivalTile.x, y: entry.arrivalTile.y } } : {}),
         });
     };
     const exitsProvided = Array.isArray(opts.exits) || !!opts.exit;
@@ -360,6 +363,7 @@ export function deserializeMazeWorld(sidecar, opts = {}) {
             targetExitId: e.targetExitId ?? null,
             isBackExit: e.isBackExit ?? false,
             isTeleporter: e.isTeleporter ?? false,
+            ...(validTile(e.arrivalTile) ? { arrivalTile: { x: e.arrivalTile.x, y: e.arrivalTile.y } } : {}),
         }));
     } else if (sidecar.exit) {
         exitsInput = [{
@@ -1549,6 +1553,11 @@ export function setManaTile(world, x, y, amount) {
 
 export function clearManaTile(world, x, y) {
     world.manaTiles?.delete(posKey(x, y));
+}
+
+/** An `{x, y}` of integers (an exit's `arrivalTile`); anything else is absent. */
+function validTile(t) {
+    return !!t && Number.isInteger(t.x) && Number.isInteger(t.y);
 }
 
 function assertInBounds(width, height, pt, label) {

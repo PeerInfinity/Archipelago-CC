@@ -94,8 +94,10 @@ const crossingExitId = (targetSubRegion) => `cross_${targetSubRegion}`;
  * ⛓ `arrivalTile` (maze-arrival-spawns): where a boundary exit lands the player — `{x, y}` in the TARGET level's
  * region-local tiles, the compiler's `wiredExit(...).arrivalTile` (the partner exit's `entrance_tile`; the flash
  * payload's `target_spawn` in tiles). PRESENT-OR-ABSENT: a `wiredExit` that does not say (a caller's own) adds nothing.
- * ⛔ Display only: `mazeRoomEngine.createMazeWorld` copies a fixed list of exit fields and drops this one, so play
- * (`resolveMazeArrival`) is untouched; the Region Map / Region Graph hooks (`mazeRegionMapHooks.js`) read it.
+ * PLAY reads it (session tile-arrival-fix): `mazeRoomEngine` carries it on the exit, procgenPlayer hands it on as
+ * `arrivedFrom.arrival_tile` (`arrivedFromFor`), and `resolveMazeArrival` lands the player there first (the game's tile;
+ * one named exception, `ARRIVAL_TILE_EXCEPTIONS`). The Region Map / Region Graph hooks (`mazeRegionMapHooks.js`) read it
+ * too. The certifier prices crossings from the same cells (`atlasLandings`, equal on every exit that carries one).
  */
 const arrivalOf = (wired) => (wired?.arrivalTile ? { arrivalTile: { x: wired.arrivalTile.x, y: wired.arrivalTile.y } } : {});
 const directedKey = (from, to) => `${from}>${to}`;
