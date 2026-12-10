@@ -1,0 +1,1 @@
+{"level":72,"pair":"r0c11-r9c14","hold":"sword1","suit":true,"dst":[[14,9],[15,9]],"exitOk":false,"model":{"line":"L72.r0c11-r9c14.sword1.s.B11-1.k2.a0.13.S60h","ticks":139,"verdict":"MODEL-NO (contact)","end":{"level":72,"x":233.8,"y":27.1},"contacts":1,"firstContact":{"t":138,"src":"chaser:lavarunner@136,88","at":[233.8,27.1]},"shots":0,"wandHits":"","pressHits":""}}

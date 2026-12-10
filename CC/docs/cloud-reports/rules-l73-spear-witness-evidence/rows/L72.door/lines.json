@@ -1,0 +1,8 @@
+{
+  "_doc": "rules-l73-spear-witness B: the real arrival from L73 r8c2 (L73 teleporter@32,144 to=72 playerx=176 playery=16 -> Player centre (184,24), tile (11,1)). Dark Suit only. Does a step onto the door tile (11,0) leave the level?",
+  "door.up30": { "hold": "naked-suit", "boot": { "level": 72, "x": 176, "y": 16 }, "segs": [[["up"], 30], [[], 30]] },
+  "door.up8.right40": { "hold": "naked-suit", "boot": { "level": 72, "x": 176, "y": 16 }, "segs": [[["up"], 8], [["right"], 40], [[], 20]] },
+  "door.upright40": { "hold": "naked-suit", "boot": { "level": 72, "x": 176, "y": 16 }, "segs": [[["up", "right"], 40], [[], 20]] },
+  "door.right14.up20.right20": { "hold": "naked-suit", "boot": { "level": 72, "x": 176, "y": 16 }, "segs": [[["right"], 14], [["up"], 20], [["right"], 20], [[], 20]] },
+  "door.stand60": { "hold": "naked-suit", "boot": { "level": 72, "x": 176, "y": 16 }, "segs": [[[], 60]] }
+}

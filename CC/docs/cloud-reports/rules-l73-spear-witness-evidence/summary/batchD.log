@@ -1,0 +1,3 @@
+r0c4-r4c4 wandonly+suit SUMMARY {"level": "73", "pair": "r0c4-r4c4", "hold": "wandonly+suit", "model": {"level": 73, "pair": "r0c4-r4c4", "hold": "wandonly", "tried": 738, "clean": 0, "byOutcome": {"MODEL-NO (stuck)": 738}}, "verdict": "UNWITNESSED", "yes": [], "played": 8, "contactLines": 0, "errors": 0}
+r0c4-r4c4 shield2+suit SUMMARY {"level": "73", "pair": "r0c4-r4c4", "hold": "shield2+suit", "model": {"level": 73, "pair": "r0c4-r4c4", "hold": "shield2", "tried": 198, "clean": 0, "byOutcome": {"MODEL-NO (stuck)": 198}}, "verdict": "UNWITNESSED", "yes": [], "played": 8, "contactLines": 0, "errors": 0}
+BATCH-D-DONE

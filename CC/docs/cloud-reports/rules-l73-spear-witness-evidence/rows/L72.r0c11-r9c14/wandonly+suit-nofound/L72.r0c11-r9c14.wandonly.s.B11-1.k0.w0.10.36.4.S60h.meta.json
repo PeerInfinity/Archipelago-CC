@@ -1,0 +1,1 @@
+{"level":72,"pair":"r0c11-r9c14","hold":"wandonly","suit":true,"dst":[[14,9],[15,9]],"exitOk":false,"model":{"line":"L72.r0c11-r9c14.wandonly.s.B11-1.k0.w0.10.36.4.S60h","ticks":155,"verdict":"MODEL-NO (contact)","end":{"level":72,"x":234.2,"y":32.5},"contacts":1,"firstContact":{"t":154,"src":"chaser:lavarunner@136,88","at":[234.2,32.5]},"shots":0,"wandHits":"","pressHits":""}}

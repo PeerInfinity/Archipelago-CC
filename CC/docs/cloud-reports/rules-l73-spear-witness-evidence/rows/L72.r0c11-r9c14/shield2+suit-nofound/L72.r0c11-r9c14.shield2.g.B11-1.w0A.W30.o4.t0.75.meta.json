@@ -1,0 +1,1 @@
+{"level":72,"pair":"r0c11-r9c14","hold":"shield2","suit":true,"dst":[[14,9],[15,9]],"exitOk":false,"model":{"line":"L72.r0c11-r9c14.shield2.g.B11-1.w0A.W30.o4.t0.75","ticks":153,"verdict":"MODEL-NO (contact)","end":{"level":72,"x":238,"y":55},"contacts":1,"firstContact":{"t":152,"src":"chaser:lavarunner@136,88","at":[238,55]},"shots":0,"wandHits":"","pressHits":""}}

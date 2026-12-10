@@ -1,0 +1,1 @@
+{"level":73,"pair":"r2c5-r4c4","hold":"ghostspear","suit":true,"dst":[[4,4],[5,4],[6,4],[2,5],[3,5],[4,5],[5,5]],"exitOk":false,"model":{"line":"L73.r2c5-r4c4.ghostspear.g.B5-2.a0.38A.W0.o0.t3","ticks":125,"verdict":"MODEL-CLEAN","end":{"level":73,"x":69.1,"y":67.4},"contacts":0,"firstContact":null,"shots":2,"wandHits":"","pressHits":"t9:lavarunner:KILL@2 t100:bulb:KILL@2"}}

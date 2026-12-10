@@ -1,0 +1,495 @@
+{
+"_doc": "rules-l73-spear-witness: HAND-AUTHORED Sword-only lines through the breakable rock at (4,3) (BreakableRock@64,48 tag 0; slash -> genericHit -> BreakableRock.hit(0), Player.as:1091-1093). Walk down to the rock, slash facing down (P = tick of the press), then walk on.",
+"r0c4-r4c4.sword1.rock.P30.W20": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 64,
+"y": 16
+},
+"segs": [
+[
+[
+"down"
+],
+30
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+20
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r0c4-r4c4.sword1.rock.P30.W40": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 64,
+"y": 16
+},
+"segs": [
+[
+[
+"down"
+],
+30
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+40
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r0c4-r4c4.sword1.rock.P40.W20": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 64,
+"y": 16
+},
+"segs": [
+[
+[
+"down"
+],
+40
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+20
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r0c4-r4c4.sword1.rock.P40.W40": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 64,
+"y": 16
+},
+"segs": [
+[
+[
+"down"
+],
+40
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+40
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r0c4-r4c4.sword1.rock.P60.W20": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 64,
+"y": 16
+},
+"segs": [
+[
+[
+"down"
+],
+60
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+20
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r0c4-r4c4.sword1.rock.P60.W40": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 64,
+"y": 16
+},
+"segs": [
+[
+[
+"down"
+],
+60
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+40
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r2c5-r4c4.sword1.rock.P30.W20": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 80,
+"y": 32
+},
+"segs": [
+[
+[
+"left"
+],
+12
+],
+[
+[
+"down"
+],
+30
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+20
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r2c5-r4c4.sword1.rock.P30.W40": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 80,
+"y": 32
+},
+"segs": [
+[
+[
+"left"
+],
+12
+],
+[
+[
+"down"
+],
+30
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+40
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r2c5-r4c4.sword1.rock.P40.W20": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 80,
+"y": 32
+},
+"segs": [
+[
+[
+"left"
+],
+12
+],
+[
+[
+"down"
+],
+40
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+20
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r2c5-r4c4.sword1.rock.P40.W40": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 80,
+"y": 32
+},
+"segs": [
+[
+[
+"left"
+],
+12
+],
+[
+[
+"down"
+],
+40
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+40
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r2c5-r4c4.sword1.rock.P60.W20": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 80,
+"y": 32
+},
+"segs": [
+[
+[
+"left"
+],
+12
+],
+[
+[
+"down"
+],
+60
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+20
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+},
+"r2c5-r4c4.sword1.rock.P60.W40": {
+"hold": "sword1",
+"equip": "sword",
+"boot": {
+"level": 73,
+"x": 80,
+"y": 32
+},
+"segs": [
+[
+[
+"left"
+],
+12
+],
+[
+[
+"down"
+],
+60
+],
+[
+[
+"down",
+"primary"
+],
+1
+],
+[
+[],
+40
+],
+[
+[
+"down"
+],
+60
+],
+[
+[],
+10
+]
+]
+}
+}

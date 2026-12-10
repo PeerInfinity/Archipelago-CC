@@ -254,6 +254,13 @@ if (process.argv[1]?.endsWith('armline.mjs')) {
     const fam = (arg('fam') ?? 'g,s').split(',');
     for (const b of boots) {
         let path = bfs(ok, b, dst);
+        // rules-l73-spear-witness, LANE=crossing: walk the producer's OWN crossing (the atlas row's tiles, in order) instead
+        // of the shortest lane: BFS from the boot to the crossing's first tile not in the source, then the tiles, then BFS on
+        if (process.env.LANE === 'crossing' && geo.crossing.length) {
+            const srcK = new Set(geo.src.map(key)); const ct = geo.crossing.map(key).filter((c) => !srcK.has(c));
+            const p1 = bfs(ok, b, [ct[0]]); const p2 = p1 && bfs(ok, ct.at(-1), dst);
+            path = p1 && p2 ? [...p1, ...ct.slice(1), ...p2.slice(1)] : null;
+        }
         if (via) { const p1 = bfs(ok, b, geo.src.map(key)); const p2 = p1 && bfs(ok, p1.at(-1), dst); path = p1 && p2 ? [...p1, ...p2.slice(1)] : null; }
         if (!path) { console.log('NOPATH', b); continue; }
         const [bx, by] = b.split(',').map(Number);

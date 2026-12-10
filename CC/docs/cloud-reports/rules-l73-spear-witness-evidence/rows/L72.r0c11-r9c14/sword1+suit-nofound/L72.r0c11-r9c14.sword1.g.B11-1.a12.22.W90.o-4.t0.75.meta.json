@@ -1,0 +1,1 @@
+{"level":72,"pair":"r0c11-r9c14","hold":"sword1","suit":true,"dst":[[14,9],[15,9]],"exitOk":false,"model":{"line":"L72.r0c11-r9c14.sword1.g.B11-1.a12.22.W90.o-4.t0.75","ticks":665,"verdict":"MODEL-NO (stuck)","end":{"level":72,"x":227.6,"y":140.9},"contacts":0,"firstContact":null,"shots":1,"wandHits":"","pressHits":"t88:lavarunner:KILL@2"}}

@@ -1,0 +1,1 @@
+{"level":73,"pair":"r4c4-r2c5","hold":"sword1","suit":false,"dst":[[5,2]],"exitOk":false,"model":{"line":"L73.r4c4-r2c5.sword1.g.B3-5.a12.13.W0.o-4.t0.75","ticks":66,"verdict":"MODEL-CLEAN","end":{"level":73,"x":83.3,"y":36.8},"contacts":0,"firstContact":null,"shots":3,"wandHits":"","pressHits":"t14:bulb:KILL@1 t40:lavarunner:hit@1"}}

@@ -1,0 +1,374 @@
+{
+ "level": 72,
+ "pair": "r0c11-r9c14",
+ "hold": "sword1",
+ "suit": true,
+ "geo": [
+  "ENTRIES [\"landing in_L73_32_144@11,1->11,1\",\"from r10c8@11,1->11,1\",\"from r11c11@11,1->11,1\",\"from r11c6@11,1->11,1\",\"from r16c0@11,1->11,1\",\"from r2c10@11,1->11,1\",\"from r5c4@11,1->11,1\",\"from r6c17@11,0->11,1\",\"from r9c10@11,1->11,1\",\"from r9c12@11,1->11,1\"]",
+  "GEO {\"level\":72,\"pair\":\"r0c11-r9c14\",\"pullstop\":0,\"rule\":318,\"src\":2,\"dst\":[\"14,9\",\"15,9\"],\"exitOk\":false,\"crossing\":[\"10,1\",\"9,1\",\"9,2\",\"8,2\",\"8,3\",\"7,3\",\"6,3\",\"5,3\",\"4,3\",\"4,4\",\"3,4\",\"3,5\",\"3,6\",\"3,7\",\"3,8\",\"4,8\",\"5,8\",\"5,9\",\"6,9\",\"7,9\",\"8,9\",\"8,8\",\"9,8\",\"10,8\",\"11,8\",\"12,8\",\"13,8\",\"14,8\",\"14,9\"],\"boots\":[\"11,1\"],\"lines\":294}"
+ ],
+ "model": {
+  "level": 72,
+  "pair": "r0c11-r9c14",
+  "hold": "sword1",
+  "tried": 294,
+  "clean": 0,
+  "byOutcome": {
+   "chaser": 196,
+   "MODEL-NO (stuck)": 34,
+   "lavachain": 64
+  }
+ },
+ "game": [
+  {
+   "tape": "L72.r0c11-r9c14.sword1.s.B11-1.k0.a0.13.S150h",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 395,
+   "tick_count": 394,
+   "end": {
+    "level": 72,
+    "x": 231.34870059194742,
+    "y": 103.44368869670828
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 394,
+    "level": 72,
+    "x": 231,
+    "y": 103,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": [
+    0
+   ],
+   "samples": 350,
+   "verdict": "GAME NO",
+   "lrFinal": []
+  },
+  {
+   "tape": "L72.r0c11-r9c14.sword1.g.B11-1.a0.22.W90.o-4.t0.75",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 666,
+   "tick_count": 665,
+   "end": {
+    "level": 72,
+    "x": 227.64640778565456,
+    "y": 140.91432883612626
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": [
+    0
+   ],
+   "samples": 626,
+   "verdict": "GAME NO",
+   "lrFinal": []
+  },
+  {
+   "tape": "L72.r0c11-r9c14.sword1.g.B11-1.a12.22.W90.o-4.t0.75",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 666,
+   "tick_count": 665,
+   "end": {
+    "level": 72,
+    "x": 227.64640778565456,
+    "y": 140.91432883612626
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": [
+    0
+   ],
+   "samples": 627,
+   "verdict": "GAME NO",
+   "lrFinal": []
+  },
+  {
+   "tape": "L72.r0c11-r9c14.sword1.s.B11-1.k3.a0.22.S150h",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 395,
+   "tick_count": 394,
+   "end": {
+    "level": 72,
+    "x": 232.38786201603565,
+    "y": 116.55016533950823
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 394,
+    "level": 72,
+    "x": 232,
+    "y": 117,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": [
+    0
+   ],
+   "samples": 379,
+   "verdict": "GAME NO",
+   "lrFinal": []
+  },
+  {
+   "tape": "L72.r0c11-r9c14.sword1.g.B11-1.w0A.W30.o4.t0.75",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 154,
+   "tick_count": 153,
+   "end": {
+    "level": 72,
+    "x": 237.99247999781016,
+    "y": 54.96413577773925
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 153,
+    "level": 72,
+    "x": 238,
+    "y": 55,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": [
+    0
+   ],
+   "samples": 135,
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 228.4,
+     "y": 47.1,
+     "hits": 2,
+     "destroy": false,
+     "anim": "swim"
+    }
+   ]
+  },
+  {
+   "tape": "L72.r0c11-r9c14.sword1.s.B11-1.k1.a0.13.S60h",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 145,
+   "tick_count": 144,
+   "end": {
+    "level": 72,
+    "x": 234.42964715013107,
+    "y": 32.50326188584927
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 144,
+    "level": 72,
+    "x": 234,
+    "y": 33,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": [
+    0
+   ],
+   "samples": 124,
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 224.4,
+     "y": 31.1,
+     "hits": 2,
+     "destroy": false,
+     "anim": "swim"
+    }
+   ]
+  },
+  {
+   "tape": "L72.r0c11-r9c14.sword1.s.B11-1.k4.a0.13.S150h",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 395,
+   "tick_count": 394,
+   "end": {
+    "level": 72,
+    "x": 232.6014347651837,
+    "y": 115.90580592383975
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 394,
+    "level": 72,
+    "x": 233,
+    "y": 116,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": [
+    0
+   ],
+   "samples": 375,
+   "verdict": "GAME NO",
+   "lrFinal": []
+  },
+  {
+   "tape": "L72.r0c11-r9c14.sword1.s.B11-1.k2.a0.13.S60h",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 140,
+   "tick_count": 139,
+   "end": {
+    "level": 72,
+    "x": 233.79254774669002,
+    "y": 27.075513347464035
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 139,
+    "level": 72,
+    "x": 234,
+    "y": 27,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": [
+    0
+   ],
+   "samples": 130,
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 223.8,
+     "y": 27.4,
+     "hits": 2,
+     "destroy": false,
+     "anim": "swim"
+    }
+   ]
+  }
+ ],
+ "mode": "no-model-clean",
+ "yesLines": [],
+ "byLine": {
+  "L72.r0c11-r9c14.sword1.s.B11-1.k0.a0.13.S150h": [
+   [
+    "GAME NO",
+    1,
+    1,
+    394,
+    null
+   ]
+  ],
+  "L72.r0c11-r9c14.sword1.g.B11-1.a0.22.W90.o-4.t0.75": [
+   [
+    "GAME NO",
+    0,
+    0,
+    null,
+    null
+   ]
+  ],
+  "L72.r0c11-r9c14.sword1.g.B11-1.a12.22.W90.o-4.t0.75": [
+   [
+    "GAME NO",
+    0,
+    0,
+    null,
+    null
+   ]
+  ],
+  "L72.r0c11-r9c14.sword1.s.B11-1.k3.a0.22.S150h": [
+   [
+    "GAME NO",
+    1,
+    1,
+    394,
+    null
+   ]
+  ],
+  "L72.r0c11-r9c14.sword1.g.B11-1.w0A.W30.o4.t0.75": [
+   [
+    "GAME NO",
+    1,
+    1,
+    153,
+    null
+   ]
+  ],
+  "L72.r0c11-r9c14.sword1.s.B11-1.k1.a0.13.S60h": [
+   [
+    "GAME NO",
+    1,
+    1,
+    144,
+    null
+   ]
+  ],
+  "L72.r0c11-r9c14.sword1.s.B11-1.k4.a0.13.S150h": [
+   [
+    "GAME NO",
+    1,
+    1,
+    394,
+    null
+   ]
+  ],
+  "L72.r0c11-r9c14.sword1.s.B11-1.k2.a0.13.S60h": [
+   [
+    "GAME NO",
+    1,
+    1,
+    139,
+    null
+   ]
+  ]
+ },
+ "verdict": "GAME NO",
+ "distinctContactLines": 6
+}
