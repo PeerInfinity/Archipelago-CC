@@ -13,9 +13,10 @@ import {
     shouldShowWelcome, welcomeDecision,
 } from './showCondition.js';
 import {
-    CHOICES, CONNECT_INPUT_SELECTOR, DEFAULT_CHOICE, FIRST_TUTORIAL_ID, PANELS, RULES_FILE_INPUT_SELECTOR,
-    createWelcomeActions,
+    CHOICES, CONNECT_INPUT_SELECTOR, DEFAULT_CHOICE, FIRST_TUTORIAL_CARD_SELECTOR, FIRST_TUTORIAL_ID, PANELS,
+    RULES_FILE_INPUT_SELECTOR, createWelcomeActions,
 } from './welcomeActions.js';
+import { BACKDROP_CLICK_CLOSES } from './welcomeOverlay.js';
 import { CORE_SETTINGS_SCHEMAS } from '../../app/core/coreSettingsSchemas.js';
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -84,6 +85,11 @@ describe('welcomeDecision: the show condition', () => {
         expect(welcomeDecision(everythingOff)).toEqual({ shown: true, reason: REASONS.FORCED });
     });
 
+    it('under automation (navigator.webdriver) a plain address shows no card, and ?welcome=1 still forces it', () => {
+        expect(welcomeDecision({ ...PLAIN, webdriver: true })).toEqual({ shown: false, reason: REASONS.AUTOMATION });
+        expect(welcomeDecision({ ...PLAIN, webdriver: true, search: '?welcome=1' })).toEqual({ shown: true, reason: REASONS.FORCED });
+    });
+
     it('?welcome=0 suppresses even a plain first visit', () => {
         expect(welcomeDecision({ ...PLAIN, search: '?welcome=0' }).shown).toBe(false);
     });
@@ -129,7 +135,7 @@ describe('the module is registered', () => {
 });
 
 describe('the six buttons', () => {
-    function fakes({ refuse = new Set(), elements = {}, startTutorial } = {}) {
+    function fakes({ refuse = new Set(), elements = {} } = {}) {
         const opened = [];
         const opener = {
             ensurePanel: vi.fn(async (type) => {
@@ -138,13 +144,8 @@ describe('the six buttons', () => {
                 return { type };
             }),
         };
-        const publicFns = { 'tutorials.startTutorial': startTutorial };
         const doc = { querySelector: vi.fn((sel) => elements[sel] ?? null) };
-        const actions = createWelcomeActions({
-            getOpener: () => opener,
-            getPublicFunction: (m, n) => publicFns[`${m}.${n}`] ?? null,
-            doc,
-        });
+        const actions = createWelcomeActions({ getOpener: () => opener, doc, sleep: async () => {} });
         return { actions, opened, opener, doc };
     }
 
@@ -183,25 +184,43 @@ describe('the six buttons', () => {
         expect(input.click).toHaveBeenCalledTimes(1);
     });
 
-    it('tutorial starts the guided tour through tutorials.startTutorial', async () => {
-        const startTutorial = vi.fn(async () => true);
-        const { actions, opened } = fakes({ startTutorial });
-        expect(await actions.tutorial()).toBe(true);
-        expect(startTutorial).toHaveBeenCalledWith(FIRST_TUTORIAL_ID);
-        expect(FIRST_TUTORIAL_ID).toBe('guided-tour');
-        expect(opened).toEqual([]); // startTutorial opens the panel itself
-    });
+    /** A guided-tour card nested in two closed `<details>` sections (the Tutorial list's shape). */
+    function tourCard() {
+        const outer = { open: false, parentElement: null };
+        const inner = { open: false, parentElement: { closest: () => outer } };
+        const card = { closest: (sel) => (sel === 'details' ? inner : null), scrollIntoView: vi.fn() };
+        return { card, inner, outer };
+    }
 
-    it('tutorial without startTutorial still opens the Tutorial panel', async () => {
-        const { actions, opened } = fakes();
+    it('tutorial opens the Tutorial panel on its list and opens every section holding the guided tour', async () => {
+        const { card, inner, outer } = tourCard();
+        const { actions, opened } = fakes({ elements: { [FIRST_TUTORIAL_CARD_SELECTOR]: card } });
         expect(await actions.tutorial()).toBe(true);
         expect(opened).toEqual(['tutorialPanel']);
+        expect(FIRST_TUTORIAL_ID).toBe('guided-tour');
+        expect(FIRST_TUTORIAL_CARD_SELECTOR).toContain('[data-tutorial-id="guided-tour"]');
+        expect([inner.open, outer.open]).toEqual([true, true]);
+        expect(card.scrollIntoView).toHaveBeenCalled();
+    });
+
+    it('tutorial starts nothing: the module asks for no start function', () => {
+        const src = readFileSync(join(FRONTEND, 'modules/welcome/welcomeActions.js'), 'utf8');
+        expect(src).not.toMatch(/startTutorial|startRequest|\.start\(/);
+    });
+
+    it('tutorial with no guided-tour card in view (a tour already running) answers false after the wait', async () => {
+        const { actions, opened } = fakes();
+        expect(await actions.tutorial()).toBe(false);
+        expect(opened).toEqual(['tutorialPanel']);
+    });
+
+    it('a click on the dimmed backdrop closes the card (Robert bac6b7b0)', () => {
+        expect(BACKDROP_CLICK_CLOSES).toBe(true);
     });
 
     it('a refused open, or a missing element, answers false and never throws', async () => {
         const { actions } = fakes({ refuse: new Set(Object.values(PANELS)) });
         for (const c of CHOICES) {
-            if (c.id === 'tutorial') continue;
             await expect(actions[c.id](), c.id).resolves.toBe(false);
         }
         const none = fakes(); // panels open, but neither element exists
@@ -210,7 +229,7 @@ describe('the six buttons', () => {
     });
 
     it('with no panel manager (a CLI, a unit test) every open answers false', async () => {
-        const actions = createWelcomeActions({ getOpener: () => null, getPublicFunction: () => null, doc: { querySelector: () => null } });
+        const actions = createWelcomeActions({ getOpener: () => null, doc: { querySelector: () => null } });
         await expect(actions.explore()).resolves.toBe(false);
     });
 });

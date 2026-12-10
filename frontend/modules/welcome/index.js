@@ -10,7 +10,6 @@
  * Quick Launch "Welcome" button and Options' "Show welcome now" call it.
  */
 import settingsManager from '../../app/core/settingsManager.js';
-import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { SHOW_WELCOME_DEFAULT, SHOW_WELCOME_SETTING, welcomeDecision } from './showCondition.js';
 import { CHOICES, DEFAULT_CHOICE, createWelcomeActions } from './welcomeActions.js';
@@ -38,9 +37,6 @@ let lastResult = null;
 
 const actions = createWelcomeActions({
     getOpener: getPanelOpener,
-    getPublicFunction: (moduleId, name) => {
-        try { return centralRegistry.getPublicFunction(moduleId, name) ?? null; } catch { return null; }
-    },
     doc: typeof document !== 'undefined' ? document : undefined,
     log,
 });

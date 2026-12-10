@@ -32,7 +32,7 @@ export const GUIDED_TOUR = Object.freeze({
             prose: `Ten minutes, nothing to install, no server to set up — everything below runs in the [live demo](${LIVE}) in your browser. (New to Archipelago itself? Read the [Introduction to Archipelago](../intro/introduction-to-archipelago.md) first; this tour assumes the basics.)`,
         },
         {
-            prose: 'A plain address first shows a welcome card with six ways to start; *Explore with Adventure* (or Esc) takes you to the panels, and *Take a tutorial* starts this tour. One warning before you start: the app opens with a *lot* of panels. That\'s normal — it\'s a workbench, and this tour only uses a handful of tabs. Ignore the rest; nothing breaks if you never touch them. If you ever rearrange things into a mess, the **JSON** panel\'s *Reset Default Mode* button restores the default layout.',
+            prose: 'A plain address first shows a welcome card with six ways to start; *Explore with Adventure* (or Esc) takes you to the panels, and *Take a tutorial* opens the tutorial list at this tour. One warning before you start: the app opens with a *lot* of panels. That\'s normal — it\'s a workbench, and this tour only uses a handful of tabs. Ignore the rest; nothing breaks if you never touch them. If you ever rearrange things into a mess, the **JSON** panel\'s *Reset Default Mode* button restores the default layout.',
         },
         {
             docOnly: true,

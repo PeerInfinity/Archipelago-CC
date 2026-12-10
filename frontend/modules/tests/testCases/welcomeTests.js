@@ -111,6 +111,16 @@ async function showsOnRequest(tc) {
         tc.reportCondition('Esc means Explore with Adventure, and Regions opened',
             result?.choice === DEFAULT_CHOICE && result?.done === true && result?.dontShowAgain === false);
         tc.reportCondition('Regions is in front of its stack', isFront(tabItem('regionsPanel')));
+
+        // ⚖ Robert bac6b7b0: a click on the dimmed backdrop closes the card as Explore does.
+        if (!(await showCard(tc))) return tc.getOverallResult();
+        backdrop().querySelector('[role="dialog"]').click();
+        tc.reportCondition('a click inside the card leaves it up', backdrop() !== null);
+        backdrop().click();
+        tc.reportCondition('a click on the backdrop closes the card', backdrop() === null);
+        const viaBackdrop = await lastResult();
+        tc.reportCondition('the backdrop close means Explore with Adventure',
+            viaBackdrop?.choice === DEFAULT_CHOICE && viaBackdrop?.done === true);
     } finally {
         closeAnyCard();
         refront(fronts);
@@ -121,6 +131,7 @@ async function showsOnRequest(tc) {
 /** Each of the five other buttons does its thing. */
 async function buttonsOpenTheirPanels(tc) {
     const fronts = frontItems();
+    const sectionsBefore = TutorialUI.instance ? new Set(TutorialUI.instance.openSections) : null;
     const hadTab = Object.fromEntries(['presetsPanel', 'clientPanel', 'procgenPipelinePanel', 'tutorialPanel']
         .map((t) => [t, tabItem(t) !== null]));
     // The rules-file button clicks the Presets panel's file input: record the click, open no picker.
@@ -146,8 +157,17 @@ async function buttonsOpenTheirPanels(tc) {
         tc.reportCondition('Generate a world: the Procgen Pipeline is open and in front', r?.done === true && isFront(tabItem('procgenPipelinePanel')));
 
         r = await press('tutorial');
-        tc.reportCondition('Take a tutorial: the guided tour started in the Tutorial panel',
-            r?.done === true && tabItem('tutorialPanel') !== null && TutorialUI.instance?.tutorial?.id === 'guided-tour');
+        const card = document.querySelector('.tutorial-panel [data-tutorial-id="guided-tour"]');
+        const sections = [];
+        for (let d = card?.closest('details'); d; d = d.parentElement?.closest('details')) sections.push(d);
+        tc.reportCondition('Take a tutorial: the Tutorial panel shows its list, no tour running',
+            r?.done === true && tabItem('tutorialPanel') !== null && TutorialUI.instance?.tutorial === null && card !== null);
+        // The <details> `toggle` event (the panel's listener that remembers an open section) is async.
+        const remembered = await tc.pollForCondition(
+            () => sections.length > 0 && sections.every((d) => TutorialUI.instance?.openSections?.has(d.dataset.section)),
+            'the Tutorial panel to remember the guided tour\'s section open', ACTION_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`Take a tutorial: the guided tour's section is open (${sections.map((d) => d.dataset.section).join(' > ')})`,
+            sections.length > 0 && sections.every((d) => d.open) && remembered);
 
         r = await press('rulesFile');
         tc.reportCondition('Load a rules file: the Presets panel\'s own file input was clicked',
@@ -156,7 +176,11 @@ async function buttonsOpenTheirPanels(tc) {
         document.removeEventListener('click', onClick, true);
         closeAnyCard();
         // Leave the guided tour (it split the layout) and close any tab a button opened.
-        try { if (TutorialUI.instance?.tutorial) TutorialUI.instance.exit(); } catch { /* no panel */ }
+        // Put the Tutorial list's open sections back as they were (a panel the row opened is closed below).
+        if (sectionsBefore && TutorialUI.instance) {
+            TutorialUI.instance.openSections = sectionsBefore;
+            if (!TutorialUI.instance.tutorial) TutorialUI.instance.render();
+        }
         for (const [type, had] of Object.entries(hadTab)) {
             if (!had && tabItem(type)) await window.panelManager.destroyPanelByComponentType(type);
         }
@@ -175,9 +199,9 @@ async function dontShowAgainPersists(tc) {
         if (before !== true) await settingsManager.updateSetting(SHOW_WELCOME_SETTING, true); // SET the start state
         if (!(await showCard(tc))) return tc.getOverallResult();
         backdrop().querySelector(`.${DONT_SHOW_CLASS} input`).click();
-        keydown(backdrop(), 'Escape');
+        backdrop().click(); // ⚖ bac6b7b0: the box is read at a backdrop close too
         const r = await lastResult();
-        tc.reportCondition('closing with the box ticked reports dontShowAgain', r?.dontShowAgain === true);
+        tc.reportCondition('closing by the backdrop with the box ticked reports dontShowAgain', r?.dontShowAgain === true);
         tc.reportCondition('the setting reads false', (await settingsManager.getSetting(SHOW_WELCOME_SETTING, true)) === false);
 
         settingsManager.flushPendingSave();
@@ -208,15 +232,16 @@ async function dontShowAgainPersists(tc) {
 const TESTS = [
     ['welcome-shows-on-request', 'Welcome card: shows on request, not at a test boot',
         'The boot decided no card (a test mode); ?welcome=1 would force it; welcome.show() puts up a modal card with the six '
-        + 'buttons in order, focus on Explore, Tab/Shift-Tab trapped; Esc closes it as Explore with Adventure (Regions in front).',
+        + 'buttons in order, focus on Explore, Tab/Shift-Tab trapped; Esc closes it as Explore with Adventure (Regions in front); '
+        + 'a click on the backdrop (not inside the card) closes it the same way.',
         showsOnRequest],
     ['welcome-buttons-open-their-panels', 'Welcome card: each button opens its panel',
         'Load a preset → Presets in front; Connect → Console open with #server-address focused; Generate a world → Procgen '
-        + 'Pipeline in front; Take a tutorial → the guided tour started; Load a rules file → the Presets panel\'s own file '
-        + 'input clicked (no picker). Tabs the row opened are closed after, the tour exited.',
+        + 'Pipeline in front; Take a tutorial → the Tutorial list with the guided tour\'s section open, no tour running; Load a rules file → the Presets panel\'s own file '
+        + 'input clicked (no picker). Tabs the row opened are closed after, the list sections put back.',
         buttonsOpenTheirPanels],
     ['welcome-dont-show-again-persists', 'Welcome card: "Don\'t show this again" persists; Quick Launch brings it back',
-        'Ticking the box and closing writes generalSettings.showWelcome = false into this mode\'s localStorage blob (what a '
+        'Ticking the box and closing by the backdrop writes generalSettings.showWelcome = false into this mode\'s localStorage blob (what a '
         + 'reload reads); the show condition with that value shows no card; Quick Launch\'s Welcome button still shows it. '
         + 'The setting is restored after.',
         dontShowAgainPersists],

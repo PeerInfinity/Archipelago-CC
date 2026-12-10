@@ -7,26 +7,8 @@
  */
 import { COMPONENT_TYPE, DEFAULTS, MODULE_ID, TutorialUI } from './tutorialUI.js';
 import { hasTutorialRequest } from './tutorialUrl.js';
-import { getPanelOpener } from '../../app/core/panelOpener.js';
 
 const REOPEN_AFTER_MS = 5000;
-
-/**
- * Open the Tutorial panel (S1 `ensurePanel`) and start tutorial `id` at step `index` (0-based), as a
- * `?tutorial=` link does. The welcome card's "Take a tutorial" calls it (S3). Resolves true when the
- * tutorial started; false for an unknown id or a panel that could not open.
- */
-export async function startTutorial(id, index = 0) {
-    try {
-        await getPanelOpener()?.ensurePanel?.(COMPONENT_TYPE);
-    } catch {
-        return false;
-    }
-    const ui = TutorialUI.instance;
-    if (!ui) return false;
-    await ui.ready;
-    return ui.startRequest({ id, index });
-}
 
 export const moduleInfo = {
     name: MODULE_ID,
@@ -49,7 +31,6 @@ export function register(registrationApi) {
     }
 
     registrationApi.registerPanelComponent(moduleInfo.componentType, TutorialUI);
-    registrationApi.registerPublicFunction(MODULE_ID, 'startTutorial', startTutorial);
 
     registrationApi.registerSettingsSchema({
         autoAdvance: {

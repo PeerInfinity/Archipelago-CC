@@ -12,10 +12,10 @@
  *   - the setting `generalSettings.showWelcome` is on.
  * `?welcome=1` forces it and `?welcome=0` suppresses it, ahead of everything else.
  *
- * Each clause is its own branch and its own reason, so one can be flipped
- * without touching the others. ⚑ Held for Robert at the time of writing
- * (js-38's batch): the automation clause, the framed clause, and the
- * params beyond rules/game/mode/tutorial/autoConnect.
+ * Each clause is its own branch and its own reason. ⚖ Robert 2026-12-10 (uuid
+ * bac6b7b0): "Off under automation" (navigator.webdriver → no card; ?welcome=1
+ * still forces it) and "Broad list" (SUPPRESSING_PARAMS below, plus a framed
+ * page; a plain ?reset=true still shows the card).
  */
 
 /** The setting that "Don't show this again" writes (declared in coreSettingsSchemas.js). */
