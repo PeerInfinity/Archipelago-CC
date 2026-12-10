@@ -822,7 +822,7 @@ export function buildPlaythroughMaze({
     if (analysisHook) mazeProjection.analysisHook = analysisHook;
     // ⛓ tile-arrival-strict (B1+bind, PROTOTYPE): a non-exact exit binding follows the atlas's own sub_region when that
     // piece is one of the candidates that reach the tile (the rules producer rebound a sink door to its landing's piece).
-    else if (process.env.SEEDLING_PROTO_DOOR_BIND === 'landing') {
+    else if ((process.env.SEEDLING_PROTO_DOOR_BIND ?? 'landing') === 'landing') {
         mazeProjection.analysisHook = (region, analysis) => {
             for (const b of analysis.bindings) {
                 if (b.kind !== 'exit' || b.exact || !b.component) continue;

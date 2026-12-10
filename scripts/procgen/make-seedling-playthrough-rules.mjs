@@ -1142,7 +1142,7 @@ export const playthroughDoorSinks = new Map();
  * when that is not the landing's piece, the binding moves to the landing's piece IF that piece is one of the candidates
  * that reach the door (its ways then price the step), else it stays and is reported.
  */
-const PROTO_DOOR_BIND = process.env.SEEDLING_PROTO_DOOR_BIND ?? 'off';
+const PROTO_DOOR_BIND = process.env.SEEDLING_PROTO_DOOR_BIND ?? 'landing'; // the branch's arm: A+B1+landing
 export const playthroughDoorRebinds = [];
 function bindSinkDoorsToLanding(level, region, analysis) {
     const sinks = new Set((playthroughDoorSinks.get(level.level) ?? []).map((x) => x.split(':')[0]));
