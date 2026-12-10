@@ -562,51 +562,30 @@ function restoreStorage(storage, snap) {
     return fixed;
 }
 
-async function smallDefaultLayoutBoot(tc) {
-    const hostChoice = window.G_layoutPresetChoice ?? null;
-    tc.reportCondition(`the host (a test mode) booted the full layout (${JSON.stringify(hostChoice)})`,
-        hostChoice?.id === 'full' && hostChoice?.reason === 'test-mode');
+/**
+ * Boot a second copy of the app in an off-screen iframe at `query` (plus the host's `bundled` flag), wait for its
+ * layout, run `check(childWindow)`, then remove the iframe, put both storages back and assert the host layout is
+ * unchanged. Returns false when the child never booted.
+ */
+async function withChildApp(tc, query, isBooted, check) {
     const hostBefore = JSON.stringify(layoutShape(window.goldenLayoutInstance));
-    const hostTabs = layoutShape(window.goldenLayoutInstance).stacks.flat().length;
-    tc.log(`host: ${hostTabs} tabs`);
-    tc.reportCondition(`the host has more tabs than the small default (${hostTabs} > 10)`, hostTabs > 10);
-
     const local = snapshotStorage(localStorage);
     const session = snapshotStorage(sessionStorage);
     const frame = document.createElement('iframe');
-    frame.title = 'S4 small default layout probe';
+    frame.title = 'S4 layout probe';
     frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:1400px;height:900px;border:0;';
     // The same boot flavour as the host (`npm test -- --bundled` drives ?bundled=true).
     const bundled = new URLSearchParams(window.location.search).get('bundled');
-    frame.src = `./index.html?mode=default&reset=true&layoutPreset=default${bundled ? `&bundled=${encodeURIComponent(bundled)}` : ''}`;
+    frame.src = `./index.html?${query}${bundled ? `&bundled=${encodeURIComponent(bundled)}` : ''}`;
     try {
         document.body.appendChild(frame);
-        const child = () => frame.contentWindow;
         const booted = await tc.pollForCondition(() => {
-            const w = child();
-            return Boolean(w?.G_layoutPresetChoice && w.goldenLayoutInstance
-                && layoutShape(w.goldenLayoutInstance).stacks.flat().length >= 10
-                && w.document.querySelector(`.quick-launch-panel .ql-panel[data-component-type="${ON_DEMAND_TYPE}"]`));
-        }, 'the iframe app to boot its layout and draw Quick Launch', CHILD_BOOT_TIMEOUT_MS, POLL_MS);
+            const w = frame.contentWindow;
+            return Boolean(w?.G_layoutPresetChoice && w.goldenLayoutInstance && isBooted(w));
+        }, `the iframe app (${query}) to boot its layout`, CHILD_BOOT_TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the iframe app booted', booted);
-        if (!booted) return tc.getOverallResult();
-
-        const w = child();
-        tc.reportCondition(`the iframe resolved ?layoutPreset=default (${JSON.stringify(w.G_layoutPresetChoice)})`,
-            w.G_layoutPresetChoice.id === 'default' && w.G_layoutPresetChoice.reason === 'param');
-        const shape = layoutShape(w.goldenLayoutInstance);
-        tc.log(`iframe: ${JSON.stringify(shape)}`);
-        tc.reportCondition(`exactly the default panels, per column and in order (${shape.stacks.flat().length} tabs)`,
-            JSON.stringify(shape.stacks) === JSON.stringify(SMALL_DEFAULT_TYPES));
-        tc.reportCondition(`the visible tabs are Quick Launch / Console / Regions (${shape.front.join(' / ')})`,
-            JSON.stringify(shape.front) === JSON.stringify(SMALL_DEFAULT_FRONT));
-        tc.reportCondition(`${ON_DEMAND_TYPE} has no tab at boot`, !shape.stacks.flat().includes(ON_DEMAND_TYPE));
-
-        w.document.querySelector(`.quick-launch-panel .ql-panel[data-component-type="${ON_DEMAND_TYPE}"]`).click();
-        const opened = await tc.pollForCondition(
-            () => layoutShape(child().goldenLayoutInstance).stacks.flat().filter((x) => x === ON_DEMAND_TYPE).length === 1,
-            `Quick Launch to open ${ON_DEMAND_TYPE} in the iframe`, ACTION_TIMEOUT_MS, POLL_MS);
-        tc.reportCondition(`Quick Launch opened ${ON_DEMAND_TYPE} on demand (one tab)`, opened);
+        if (booted) await check(frame.contentWindow);
+        return booted;
     } finally {
         frame.remove();
         const fixedLocal = restoreStorage(localStorage, local);
@@ -618,6 +597,69 @@ async function smallDefaultLayoutBoot(tc) {
         tc.reportCondition('the host layout is unchanged (same tabs, same front tabs)',
             JSON.stringify(layoutShape(window.goldenLayoutInstance)) === hostBefore);
     }
+}
+
+function hostIsFull(tc) {
+    const hostChoice = window.G_layoutPresetChoice ?? null;
+    tc.reportCondition(`the host (a test mode) booted the full layout (${JSON.stringify(hostChoice)})`,
+        hostChoice?.id === 'full' && hostChoice?.reason === 'test-mode');
+    const hostTabs = layoutShape(window.goldenLayoutInstance).stacks.flat().length;
+    tc.log(`host: ${hostTabs} tabs`);
+    tc.reportCondition(`the host has more tabs than the small default (${hostTabs} > 10)`, hostTabs > 10);
+}
+
+async function smallDefaultLayoutBoot(tc) {
+    hostIsFull(tc);
+    const qlButton = (w) => w.document.querySelector(`.quick-launch-panel .ql-panel[data-component-type="${ON_DEMAND_TYPE}"]`);
+    await withChildApp(tc, 'mode=default&reset=true&layoutPreset=default',
+        (w) => layoutShape(w.goldenLayoutInstance).stacks.flat().length >= 10 && qlButton(w),
+        async (w) => {
+            tc.reportCondition(`the iframe resolved ?layoutPreset=default (${JSON.stringify(w.G_layoutPresetChoice)})`,
+                w.G_layoutPresetChoice.id === 'default' && w.G_layoutPresetChoice.reason === 'param');
+            const shape = layoutShape(w.goldenLayoutInstance);
+            tc.log(`iframe: ${JSON.stringify(shape)}`);
+            tc.reportCondition(`exactly the default panels, per column and in order (${shape.stacks.flat().length} tabs)`,
+                JSON.stringify(shape.stacks) === JSON.stringify(SMALL_DEFAULT_TYPES));
+            tc.reportCondition(`the visible tabs are Quick Launch / Console / Regions (${shape.front.join(' / ')})`,
+                JSON.stringify(shape.front) === JSON.stringify(SMALL_DEFAULT_FRONT));
+            tc.reportCondition(`${ON_DEMAND_TYPE} has no tab at boot`, !shape.stacks.flat().includes(ON_DEMAND_TYPE));
+            qlButton(w).click();
+            const opened = await tc.pollForCondition(
+                () => layoutShape(w.goldenLayoutInstance).stacks.flat().filter((x) => x === ON_DEMAND_TYPE).length === 1,
+                `Quick Launch to open ${ON_DEMAND_TYPE} in the iframe`, ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition(`Quick Launch opened ${ON_DEMAND_TYPE} on demand (one tab)`, opened);
+        });
+    return tc.getOverallResult();
+}
+
+// ⚖ Robert (relayed by js-38): each named mode gets the small set plus what it needs. Loop mode is entered only
+// from the Loops panel's UI, so `?mode=loops` on the PLAIN set never entered it (measured); on `default+loops` it must.
+const LOOPS_MODE_TYPES = [
+    [...SMALL_DEFAULT_TYPES[0], 'loopStatsPanel'],
+    SMALL_DEFAULT_TYPES[1],
+    [...SMALL_DEFAULT_TYPES[2], 'loopsPanel', 'menuPanel'],
+];
+
+async function loopsModeSmallLayoutBoot(tc) {
+    hostIsFull(tc);
+    const loopOn = (w) => w.centralRegistry?.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true;
+    await withChildApp(tc, `mode=loops&reset=true&layoutPreset=${encodeURIComponent('default+loops')}`,
+        (w) => layoutShape(w.goldenLayoutInstance).stacks.flat().includes('loopsPanel'),
+        async (w) => {
+            tc.reportCondition(`the iframe resolved default+loops (${JSON.stringify(w.G_layoutPresetChoice)})`,
+                w.G_layoutPresetChoice.id === 'default+loops');
+            const shape = layoutShape(w.goldenLayoutInstance);
+            tc.log(`iframe: ${JSON.stringify(shape)}`);
+            tc.reportCondition('the small set plus Loop Stats, Loops and Menu, per column and in order',
+                JSON.stringify(shape.stacks) === JSON.stringify(LOOPS_MODE_TYPES));
+            const on = await tc.pollForCondition(() => loopOn(w), 'loop mode to be active in the iframe',
+                ACTION_TIMEOUT_MS * 2, POLL_MS);
+            tc.reportCondition('?mode=loops entered loop mode (isLoopModeActive === true)', on);
+            // Entering loop mode fronts the Loops tab, as a full-layout ?mode=loops boot does (measured: QL / Console / Loops).
+            const front = layoutShape(w.goldenLayoutInstance).front;
+            tc.reportCondition(`the visible tabs are Quick Launch / Console / Loops, as on full (${front.join(' / ')})`,
+                JSON.stringify(front) === JSON.stringify(['quickLaunchPanel', 'clientPanel', 'loopsPanel']));
+        });
     return tc.getOverallResult();
 }
 
@@ -675,6 +717,10 @@ const TESTS = [
         + 'tabs Quick Launch / Console / Regions; Quick Launch opens Events on demand. The host (a test mode) is on full, '
         + 'and its layout and both storages are unchanged at the end.',
         smallDefaultLayoutBoot],
+    ['small-default-loops-mode-boot', 'Small default layout: ?mode=loops opens the set plus Loops, Menu and Loop Stats, and enters loop mode',
+        'Boots ?mode=loops&layoutPreset=default+loops in an off-screen iframe: the small set plus Loop Stats (left), Loops '
+        + 'and Menu (right), front tabs unchanged, and isLoopModeActive becomes true. Host layout and storages unchanged.',
+        loopsModeSmallLayoutBoot],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

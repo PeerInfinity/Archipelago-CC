@@ -3215,6 +3215,11 @@
             "category": "Panel open on demand"
         },
         {
+            "id": "small-default-loops-mode-boot",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
             "id": "welcome-shows-on-request",
             "enabled": true,
             "category": "Welcome"

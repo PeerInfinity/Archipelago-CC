@@ -16,6 +16,19 @@ export const DEFAULT_LAYOUT_PRESET = 'default';
 /** Today's full panel list. Test modes get it in place of `default`. */
 export const FULL_LAYOUT_PRESET = 'full';
 
+/**
+ * A mode with panels of its own adds them to the small set in a preset named `default+<mode>` (⚖ Robert
+ * 2026-12-10, relayed by js-38: "Check each individually. Give them the 11 plus whatever else they need";
+ * `default+loops`, `default+flash`). Chosen by the MODE's name, so a stored setting (`activeLayout: "default"`
+ * in a mode blob written before S4) still gets it.
+ */
+export const MODE_PRESET_PREFIX = `${DEFAULT_LAYOUT_PRESET}+`;
+
+/** The small set or a mode's small set (`default`, `default+loops`, …): what test modes and automation replace. */
+export function isSmallPreset(id) {
+    return id === DEFAULT_LAYOUT_PRESET || (typeof id === 'string' && id.startsWith(MODE_PRESET_PREFIX));
+}
+
 /** `?layoutPreset=<id>` loads that preset whatever else holds. (`?layout=` already means mobile/desktop.) */
 export const LAYOUT_PRESET_PARAM = 'layoutPreset';
 
@@ -25,6 +38,7 @@ export const LAYOUT_PRESET_REASONS = Object.freeze({
     TEST_MODE: 'test-mode',
     AUTOMATION: 'automation',
     MOBILE: 'mobile',
+    MODE: 'mode',
     SETTING: 'setting',
 });
 
@@ -38,11 +52,13 @@ export function isTestMode(activeMode) {
  *
  * In order:
  * 1. `?layoutPreset=<id>` naming a preset that exists → that preset.
- * 2. the setting is `default` and the mode is a test mode → `full` (when the presets have one).
- * 3. the setting is `default` and the page is driven by automation (navigator.webdriver) → `full`.
- * 4. the setting is `default` on the MOBILE layout → `full`: mobile creates every panel whatever the preset and
- *    takes only their order from it, so `full` keeps the mobile tab order as it was.
- * 5. otherwise the setting, unchanged. An explicit non-default setting (metamath, compact, custom, …) is
+ * 2. the setting is a small set (`default`, `default+<mode>`) and the mode is a test mode → `full` (when the
+ *    presets have one).
+ * 3. the same, and the page is driven by automation (navigator.webdriver) → `full`.
+ * 4. the same, on the MOBILE layout → `full`: mobile creates every panel whatever the preset and takes only their
+ *    order from it, so `full` keeps the mobile tab order as it was.
+ * 5. the setting is `default` and a preset `default+<mode>` exists → that preset (the mode's extra panels).
+ * 6. otherwise the setting, unchanged. An explicit non-default setting (metamath, compact, custom, …) is
  *    never replaced.
  *
  * @param {object} input
@@ -61,17 +77,22 @@ export function resolveLayoutPresetId({
     const has = (id) => presets == null || Object.prototype.hasOwnProperty.call(presets, id);
     let forced = null;
     try {
-        forced = new URLSearchParams(search || '').get(LAYOUT_PRESET_PARAM);
+        // A typed `?layoutPreset=default+loops` arrives with its `+` decoded as a space: put it back.
+        forced = new URLSearchParams(search || '').get(LAYOUT_PRESET_PARAM)?.replace(/ /g, '+') ?? null;
     } catch {
         forced = null;
     }
     if (forced && has(forced)) return { id: forced, reason: LAYOUT_PRESET_REASONS.PARAM };
 
     const setting = settingId || DEFAULT_LAYOUT_PRESET;
-    if (setting === DEFAULT_LAYOUT_PRESET && has(FULL_LAYOUT_PRESET)) {
+    if (isSmallPreset(setting) && has(FULL_LAYOUT_PRESET)) {
         if (isTestMode(activeMode)) return { id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.TEST_MODE };
         if (webdriver) return { id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.AUTOMATION };
         if (mobile) return { id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.MOBILE };
+    }
+    const modePreset = `${MODE_PRESET_PREFIX}${activeMode}`;
+    if (setting === DEFAULT_LAYOUT_PRESET && presets != null && Object.prototype.hasOwnProperty.call(presets, modePreset)) {
+        return { id: modePreset, reason: LAYOUT_PRESET_REASONS.MODE };
     }
     return { id: setting, reason: LAYOUT_PRESET_REASONS.SETTING };
 }

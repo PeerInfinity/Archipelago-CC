@@ -13,7 +13,7 @@ import { deepMerge } from '../../utils/settingsMerger.js';
 import { filterLayoutContent } from './layoutFilter.js';
 import {
     DEFAULT_LAYOUT_PRESET, FULL_LAYOUT_PRESET, LAYOUT_PRESET_PARAM, LAYOUT_PRESET_REASONS,
-    isTestMode, resolveLayoutPresetId,
+    MODE_PRESET_PREFIX, isSmallPreset, isTestMode, resolveLayoutPresetId,
 } from './layoutPresetChoice.js';
 
 const FRONTEND = fileURLToPath(new URL('../..', import.meta.url));
@@ -21,6 +21,7 @@ const json = (rel) => JSON.parse(readFileSync(join(FRONTEND, rel), 'utf8'));
 const presets = json('layout-configs/layout_presets.json');
 const modes = json('modes.json');
 const modules = json('module-configs/modules.json');
+const modulesFlash = json('module-configs/modules-flash.json');
 
 /** [stack width, stack id, [componentType, title]…] per stack of a preset. */
 const stacks = (preset) => preset.root.content.map((s) => [s.width, s.id, s.content.map((c) => [c.componentType, c.title])]);
@@ -116,7 +117,8 @@ describe('S4 layout presets', () => {
 
     it('every panel type in either preset is one a module in the frontend registers', () => {
         const all = jsSources(join(FRONTEND, 'modules'));
-        const missing = [...new Set([...types(presets.default), ...types(presets.full)])].filter((t) => !mentions(all, t));
+        const small = Object.keys(presets).filter(isSmallPreset);
+        const missing = [...new Set([...small.flatMap((id) => types(presets[id])), ...types(presets.full)])].filter((t) => !mentions(all, t));
         expect(missing).toEqual([]);
     });
 
@@ -216,5 +218,78 @@ describe('S4 the preset each boot resolves', () => {
         expect(src).not.toMatch(/getSetting\('activeLayout'[^)]*\);\s*\n\s*logger\.info\('init', `Mobile/);
         expect(readFileSync(join(FRONTEND, 'app/initialization/index.js'), 'utf8')).toContain('activeMode: validatedMode,');
         expect(readFileSync(join(FRONTEND, 'app/layout/desktopLayout.js'), 'utf8')).toContain('activeLayoutId ?? await settingsManager.getSetting(');
+    });
+});
+
+// ⚖ Robert 2026-12-10 (relayed by js-38): "Check each individually. Give them the 11 plus whatever else they need".
+// Measured per mode (the land ask carries the table): loops needs Loops (loop mode is entered only from the Loops
+// panel's UI, loopUI.js; ?mode=loops on the plain set never entered it), Menu (the start region's substrate) and Loop
+// Stats; flash needs Flash Panel, Tile Map Analyzer and Region Marking Tool (the last two are enabled only there);
+// discovery-entrance, discovery-fog and check-all-from-graph need nothing beyond the set.
+const MODE_EXTRAS = {
+    loops: [[['loopStatsPanel', 'Loop Stats']], [], [['loopsPanel', 'Loops'], ['menuPanel', 'Menu']]],
+    flash: [[], [], [['flashPanel', 'Flash Panel'], ['tileMapAnalyzer', 'Tile Map Analyzer'],
+        ['regionMarkingTool', 'Region Marking Tool']]],
+};
+const PLAIN_SET_MODES = ['discovery-entrance', 'discovery-fog', 'check-all-from-graph'];
+const OWNER_OF_EXTRA = { loopStatsPanel: 'loopStats', loopsPanel: 'loops', menuPanel: 'menuPanel', flashPanel: 'flashPanel',
+    tileMapAnalyzer: 'tileMapAnalyzer', regionMarkingTool: 'regionMarkingTool' };
+
+describe('S4 the named modes: the small set plus what each mode needs', () => {
+    it('the only `default+<mode>` presets are loops and flash, and each names a mode in modes.json', () => {
+        const ids = Object.keys(presets).filter((id) => id.startsWith(MODE_PRESET_PREFIX));
+        expect(ids.sort()).toEqual(['default+flash', 'default+loops']);
+        for (const id of ids) expect(modes).toHaveProperty(id.slice(MODE_PRESET_PREFIX.length));
+    });
+
+    it.each(Object.keys(MODE_EXTRAS))('default+%s = the small set with the mode\'s extras at each column\'s end', (mode) => {
+        const expected = DEFAULT_PANELS.map(([w, id, items], i) => [w, id, [...items, ...MODE_EXTRAS[mode][i]]]);
+        expect(stacks(presets[`${MODE_PRESET_PREFIX}${mode}`])).toEqual(expected);
+        expect(presets[`${MODE_PRESET_PREFIX}${mode}`].settings).toEqual(presets.default.settings);
+        for (const s of presets[`${MODE_PRESET_PREFIX}${mode}`].root.content) expect(s.activeItemIndex ?? 0).toBe(0);
+    });
+
+    it('the boot filter keeps each mode\'s extras under that mode\'s module config', () => {
+        const quiet = { info() {}, debug() {}, warn() {}, error() {} };
+        const keptUnder = (id, defs) => filterLayoutContent(structuredClone(presets[id]).root.content,
+            (m) => defs[m]?.enabled === true, (type) => OWNER_OF_DEFAULT[type] ?? OWNER_OF_EXTRA[type] ?? null, quiet)
+            .flatMap((s) => s.content.map((c) => c.componentType));
+        expect(keptUnder('default+loops', modules.moduleDefinitions)).toEqual(expect.arrayContaining(['loopsPanel', 'menuPanel', 'loopStatsPanel']));
+        expect(keptUnder('default+flash', modulesFlash.moduleDefinitions))
+            .toEqual(expect.arrayContaining(['flashPanel', 'tileMapAnalyzer', 'regionMarkingTool']));
+    });
+
+    it.each(Object.keys(MODE_EXTRAS))('?mode=%s on the plain address resolves to its own preset (a stored "default" too)', (mode) => {
+        expect(fileSettingFor(mode)).toBe(DEFAULT_LAYOUT_PRESET);
+        expect(resolveLayoutPresetId({ settingId: fileSettingFor(mode), activeMode: mode, search: `?mode=${mode}`, presets }))
+            .toEqual({ id: `${MODE_PRESET_PREFIX}${mode}`, reason: LAYOUT_PRESET_REASONS.MODE });
+    });
+
+    it.each(PLAIN_SET_MODES)('?mode=%s resolves to the plain small set', (mode) => {
+        expect(resolveLayoutPresetId({ settingId: fileSettingFor(mode), activeMode: mode, search: `?mode=${mode}`, presets }))
+            .toEqual({ id: DEFAULT_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.SETTING });
+    });
+
+    it('a mode preset is a small set: automation, a test mode and mobile replace it with `full`', () => {
+        for (const mode of Object.keys(MODE_EXTRAS)) {
+            expect(resolveLayoutPresetId({ settingId: 'default', activeMode: mode, webdriver: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
+            expect(resolveLayoutPresetId({ settingId: 'default', activeMode: mode, mobile: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
+            const id = `${MODE_PRESET_PREFIX}${mode}`;
+            expect(isSmallPreset(id)).toBe(true);
+            expect(resolveLayoutPresetId({ settingId: id, activeMode: mode, webdriver: true, presets }))
+                .toEqual({ id: FULL_LAYOUT_PRESET, reason: LAYOUT_PRESET_REASONS.AUTOMATION });
+            expect(resolveLayoutPresetId({ settingId: id, activeMode: 'test', presets }).id).toBe(FULL_LAYOUT_PRESET);
+            expect(resolveLayoutPresetId({ settingId: id, activeMode: mode, mobile: true, presets }).id).toBe(FULL_LAYOUT_PRESET);
+        }
+        expect(isSmallPreset('full')).toBe(false);
+        expect(isSmallPreset('metamath')).toBe(false);
+    });
+
+    it('?layoutPreset=default+loops forces it under automation (what the in-app/box checks use)', () => {
+        expect(resolveLayoutPresetId({ settingId: 'default', activeMode: 'loops', webdriver: true,
+            search: `?mode=loops&${LAYOUT_PRESET_PARAM}=${encodeURIComponent('default+loops')}`, presets }))
+            .toEqual({ id: 'default+loops', reason: LAYOUT_PRESET_REASONS.PARAM });
+        expect(resolveLayoutPresetId({ settingId: 'default', activeMode: 'loops', webdriver: true,
+            search: `?mode=loops&${LAYOUT_PRESET_PARAM}=default+loops`, presets }).id).toBe('default+loops');
     });
 });
