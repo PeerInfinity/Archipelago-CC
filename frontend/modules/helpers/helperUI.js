@@ -1,3 +1,4 @@
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import commonUI, { renderLogicTree } from '../commonUI/index.js';
 import { getModuleEventBus } from './index.js';
@@ -74,7 +75,8 @@ export class HelperUI {
     };
 
     this.eventBus.subscribe('settings:changed', settingsHandler);
-    this.eventBus.subscribe('stateManager:ready', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'stateManager:ready', readyHandler);
     this.eventBus.subscribe('stateManager:snapshotUpdated', debouncedUpdate);
     this.eventBus.subscribe('stateManager:rulesLoaded', () => this.update());
     // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).

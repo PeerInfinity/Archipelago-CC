@@ -63,7 +63,11 @@ export class LocationUI {
     // Attach control listeners immediately
     this.attachEventListeners();
     // Subscribe to settings (async)
-    this.subscribeToSettings().catch(error => {
+    this.subscribeToSettings().then(() => {
+      // ⛓ late-panel-setup: a panel created after boot rendered below before these
+      //   settings were read (no "Item:" lines); render once more with them.
+      if (this._renderedBeforeSettings) this.updateLocationDisplay();
+    }).catch(error => {
       log('error', 'Error subscribing to settings:', error);
     });
 
@@ -110,6 +114,7 @@ export class LocationUI {
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
       this.originalLocationOrder = stateManager.getOriginalLocationOrder() || [];
       this.updateLocationDisplay();
+      this._renderedBeforeSettings = true;
     }
   }
 

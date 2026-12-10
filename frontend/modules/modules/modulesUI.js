@@ -1,3 +1,4 @@
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getInitializationApi, getModuleEventBus } from './index.js';
 import { debounce } from '../commonUI/index.js';
@@ -202,7 +203,9 @@ export class ModulesPanel {
 
     // Listen for app ready event before fetching data
     // Use the bound named handler
-    this.appReadyListener = this.eventBus.subscribe(
+    // ⛓ late-panel-setup: replayed to a panel created after boot.
+    this.appReadyListener = subscribeWithReplay(
+      this.eventBus,
       'app:readyForUiDataLoad', // MODIFIED: Listen to app:ready
       this.appReadyHandler
     );

@@ -509,6 +509,22 @@ export function checkSpriteBudget(cells) {
     if (bad.length) throw new NesArtError(`nesRom chr: the NES cannot show every location sprite: ${bad.join('; ')}`, { bad });
 }
 
+// ── the hud strip (S3d) ─────────────────────────────────────────────────
+
+/**
+ * Engine 0.4.0 draws the held items (the hud) as sprites in a strip below the room, from tile row 24
+ * (engine.layout.json `hud.tile_y`); the room's top-left cell is at tile (2, 2) and a cell is 2 tiles,
+ * so a room may be at most (24 − 2) / 2 = 11 cells tall, and then no room sprite shares a scanline
+ * with the strip. romDoorsHud.test.js holds this equal to the release's layout.
+ */
+export const HUD_ROOM_MAX_HEIGHT = 11;
+
+/** Refuses, by name, a room taller than HUD_ROOM_MAX_HEIGHT (it would reach the hud strip). @param rooms `Map<room, {height}>` */
+export function checkHudStrip(rooms) {
+    const bad = [...rooms].filter(([, w]) => w.height > HUD_ROOM_MAX_HEIGHT).map(([name, w]) => `${name}: ${w.height} cells tall`);
+    if (bad.length) throw new NesArtError(`nesRom chr: a room reaches the hud strip (at most ${HUD_ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+}
+
 // ── all together ─────────────────────────────────────────────────────────
 
 /**
@@ -525,6 +541,7 @@ export function buildArt(input, built, sources) {
         located.get(cell.room).push({ x: cell.x, y: cell.y });
     }
     checkSpriteBudget(located);
+    checkHudStrip(input.rooms);
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
     const flat = flatColourMap([...r.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour)]);
     for (const look of r.looks) look.pixels = renderLook(look, sources.font, flat);

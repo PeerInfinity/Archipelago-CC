@@ -1,4 +1,5 @@
 // loopUI.js - UI for the Loop mode
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js'; // <<< Re-added import
 import loopState from './loopStateSingleton.js';
 import commonUI from '../commonUI/index.js';
@@ -130,7 +131,8 @@ export class LoopUI {
       this.initialize(); // This will call buildInitialStructure and attachInternalListeners
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       // ADDED: Ensure cleanup

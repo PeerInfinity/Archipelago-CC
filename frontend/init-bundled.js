@@ -68,6 +68,7 @@ import * as quickLaunchModule from './modules/quickLaunch/index.js';
 import * as miniPanelsModule from './modules/miniPanels/index.js';
 import * as checksPanelModule from './modules/checksPanel/index.js';
 import * as tutorialsModule from './modules/tutorials/index.js';
+import * as welcomeModule from './modules/welcome/index.js';
 import * as jsonModule from './modules/json/index.js';
 import * as storagePanelModule from './modules/storagePanel/index.js';
 import * as eventsModule from './modules/events/index.js';
@@ -203,6 +204,7 @@ import './modules/tests/testCases/substrateRegistryPanelTests.js';
 import './modules/tests/testCases/procgenPipelineTests.js';
 import './modules/tests/testCases/quickLaunchTests.js';
 import './modules/tests/testCases/panelOpenOnDemandTests.js';
+import './modules/tests/testCases/welcomeTests.js';
 import './modules/tests/testCases/miniPanelsTests.js';
 import './modules/tests/testCases/tutorialTests.js';
 import './modules/tests/testCases/storagePanelTests.js';
@@ -230,6 +232,7 @@ const BUNDLED_MODULES = {
   miniPanels: miniPanelsModule,
   checksPanel: checksPanelModule,
   tutorials: tutorialsModule,
+  welcome: welcomeModule,
   json: jsonModule,
   storagePanel: storagePanelModule,
   events: eventsModule,
