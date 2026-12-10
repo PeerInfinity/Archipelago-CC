@@ -47,7 +47,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.3.0 (S3c): the art. Data format 2 (the looks, palettes and CHR in the data slot);
     // no CHR-ROM (8 KiB CHR-RAM the engine fills at boot), so the image is 32 KiB + 16.
     // A 0.2.0 release reads data format 1 and is refused.
-    engine_version: ['0.3.0'],
+    // 0.4.0 (S3d): the HUD (the held items' looks, from the data's off_item_looks, layout "hud")
+    // and an open door drawn as the cell beneath it, redrawn when its gate opens or closes. Same
+    // data format 2; the mirror gains hud_slots. A 0.3.0 release draws no HUD and is refused.
+    engine_version: ['0.4.0'],
     mapper: [4],
 });
 
