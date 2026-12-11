@@ -117,6 +117,7 @@ import { DROPPED_CEILING, DROPPED_GRID, dryGridMessage, findDroppedSubject }
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 /** ⛓ …and the return value is READ, not discarded — see `UNDER_A_BATTERY`. */
@@ -216,9 +217,6 @@ const sameSubject = (a, b) => a.seed === b.seed && a.biome === b.biome
 const DEMOS_PAGE = '/frontend/modules/procgenDocs/demos.html';
 /** ⛓ And the GLOSSARY page (P2), the same shape one module over. */
 const GLOSSARY_PAGE = '/frontend/modules/procgenDocs/glossary.html';
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /**

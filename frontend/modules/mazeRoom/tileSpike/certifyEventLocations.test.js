@@ -184,9 +184,10 @@ describe('L38\'s press opens L39: carried (⚖ "Carry + name"), produced on its 
         // ⛓ rules-ap-chest-solid: r0c9 is entered from r8c9 (the walk up through the opened chest, free) and from L39's landing
         //   (9,1), from which its press is priced
         expect(out.lines).toContain('level_38__r8c9>level_38__r0c9=[[]]');
-        expect(out.lines).toContain(`level_38__r0c9@${E}<@9,1=[[]]`);
+        // ⛓ tile-door-sink: that landing (9,1) is r0c9's entrance now (its door (9,0) is sunk): no `<@9,1` tag
+        expect(out.lines).toContain(`level_38__r0c9@${E}=[[]]`);
         expect(out.problems).toEqual([]);
-        expect(out.lines).toContain(`level_38__r0c9->level_39__r25c9<@9,1=${JSON.stringify([[E]])}`);
+        expect(out.lines).toContain(`level_38__r0c9->level_39__r25c9=${JSON.stringify([[E]])}`);
         expect(out.lines).toContain(`level_39__r25c9->level_38__r0c9=${JSON.stringify([[E]])}`);
     });
 
@@ -201,9 +202,11 @@ describe('L38\'s press opens L39: carried (⚖ "Carry + name"), produced on its 
         }
         const rows = certify(copy, ['level_38__r8c9', 'level_38__r0c9', 'level_39__r25c9']).problems;
         expect(rows.filter((p) => p.endsWith(
-            `needs "${E}", a press the maze world produces, but no world opens its target (wandlock@144,592 in L39) by it`)).length, JSON.stringify(rows)).toBe(1);
+            `needs "${E}", a press the maze world produces, but no world opens its target (wandlock@144,592 in L39) by it`)).length, JSON.stringify(rows)).toBe(2);
         // ⛓ rules-ap-chest-solid: 2 -> 1 — the way INTO the pocket is priced from L39's landing now (r0c9 has no fresh arrival of
         //   its own), a row the certifier does not judge; the way back (L39's pocket -> r0c9) is still named.
+        // ⛓ tile-door-sink: 1 -> 2 — that landing (9,1) IS r0c9's entrance now, priced from its fresh arrival, where a LOOSER
+        //   mismatch is never excused (N4): the way into the pocket is named again, as before rules-ap-chest-solid.
     });
 });
 

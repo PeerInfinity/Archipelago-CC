@@ -104,6 +104,7 @@
  *   node scripts/procgen/check-sidecar-fields.mjs --tree=<path>
  *
  * Pure node: no dev server, no browser, no `--host`. Exit 1 on any FAIL.
+ * @own-argv `--tree=` is optional and its ABSENCE is the signal (`arg('tree') ?? <this tree>`), so its reader answers null; `./reference/lib.mjs`'s `arg` turns a missing fallback into the string "undefined"
  */
 
 import { execFileSync } from 'node:child_process';

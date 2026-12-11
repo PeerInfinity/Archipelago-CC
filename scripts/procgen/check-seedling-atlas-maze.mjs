@@ -48,10 +48,9 @@ import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { LOCAL_HOST } from './gateRoster.js';
 import { slotBlockOf } from './seedlingRoomPlay.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const HOST = arg('host', LOCAL_HOST).replace(/\/+$/, '');
 const noBrowser = process.argv.includes('--no-browser');
 /** ⛓ Launched, not imported — an import door must not drive a page or take the box. */

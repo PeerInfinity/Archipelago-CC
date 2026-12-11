@@ -95,6 +95,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
 
 import { argvHelp } from './argvHelp.js';
 import { routeDifference } from './recordingRoute.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-editor-sequence.mjs', kind: 'browser' });
@@ -102,8 +103,6 @@ takeBoxLockOrExit({ name: 'check-seedling-editor-sequence.mjs', kind: 'browser' 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const { runTapeToStream } = await import(join(MODULE, 'tapeRunner.js'));
 const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));

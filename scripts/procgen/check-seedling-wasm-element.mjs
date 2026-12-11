@@ -100,12 +100,10 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-wasm-element.mjs', kind: 'browser' });
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const HOST = arg('host', 'http://localhost:8000');
 const ELEMENTS = arg('elements', 'chamber;w=2;h=3');

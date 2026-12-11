@@ -51,6 +51,7 @@
  *   node scripts/procgen/check-procgen-presets.mjs [--host=<origin>]
  * @ci-box it generates EVERY shipped preset in a browser, including the generationCost-heavy presets the CI preset row skips by ruling (⚖ user 2026-09-16, "Skip runner presets in CI, by a declared field"; since runner's deletion that is the Cloudberry sphere preset, whose levels the game page generates), so only the box runs the whole list.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
+ * @own-argv `--host=` falls through to `PROCGEN_UI_HOST` and the test base URL only when ABSENT (`arg('host', null) ?? …`); `./reference/lib.mjs`'s `arg` would turn that null into the string "null"
  */
 
 import { readFileSync, existsSync } from 'node:fs';

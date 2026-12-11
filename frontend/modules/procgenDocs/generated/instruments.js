@@ -58,8 +58,8 @@ export const INSTRUMENTS = frz({
             "id": "census"
         },
         {
-            "browser": 66,
-            "count": 106,
+            "browser": 67,
+            "count": 107,
             "id": "check"
         },
         {
@@ -259,13 +259,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 547,
-        "browser": 236,
-        "cited": 298,
-        "files": 569,
+        "blockStyle": 548,
+        "browser": 237,
+        "cited": 299,
+        "files": 570,
         "lineStyle": 22,
-        "withDocblock": 569,
-        "withFlags": 494
+        "withDocblock": 570,
+        "withFlags": 495
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -2362,6 +2362,49 @@ export const INSTRUMENTS = frz({
                 "game",
                 "host"
             ],
+            "file": "check-concept-maze-play.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "game"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "nes-maze-rom S4: THE MAZE-ONLY CONCEPT WORLD, PLAYED — the committed `concept_maze` preset (`make-seedling-spiral-room-preset.mjs --state=concept-maze`, from `CONCEPT_MAZE_STATE`; ⚖ Robert 2026-12-10, Q8: committed as a new preset, playable from the preset list) played end to end in a headless page with real keys.",
+            "path": "scripts/procgen/check-concept-maze-play.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/concepts.md",
+                "docs/json/developer/procgen/pipeline-presets.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "game",
+                "host"
+            ],
             "file": "check-concept-trial-play.mjs",
             "flags": [
                 {
@@ -3166,9 +3209,9 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "arg",
                 "flag",
-                "flagValue"
+                "flagValue",
+                "spaced"
             ],
             "browser": false,
             "category": "check",
@@ -3188,8 +3231,8 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
-                        "arg",
-                        "flag"
+                        "flag",
+                        "spaced"
                     ],
                     "name": "seeds"
                 }

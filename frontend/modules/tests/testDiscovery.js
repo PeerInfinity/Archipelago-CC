@@ -107,6 +107,8 @@ export const TEST_CASE_FILES = [
   './testCases/labEditPlayItTests.js',
   // ⛓ F3 lab-edit-version-lineage: Edit ▸ of a Lab sets version continues its lineage (after B7's row, before the routes row).
   './testCases/labEditVersionLineageTests.js',
+  // ⛓ lab-edit-level-picker: the EDIT arm's level box (no game started), after F3's row, before the routes row.
+  './testCases/labEditLevelPickerTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',

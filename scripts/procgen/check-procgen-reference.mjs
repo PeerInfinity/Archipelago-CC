@@ -67,7 +67,7 @@ import { REFUSALS } from '../../frontend/modules/procgenDocs/generated/refusals.
 import { REGISTRY } from '../../frontend/modules/procgenDocs/generated/registry.js';
 import { INSTRUMENTS } from '../../frontend/modules/procgenDocs/generated/instruments.js';
 import { DOCS_INDEX } from '../../frontend/modules/procgenDocs/generated/docsIndex.js';
-import { markdownMarkers } from './reference/lib.mjs';
+import { arg, markdownMarkers } from './reference/lib.mjs';
 import { REGISTRY_DOC } from './reference/registry.mjs';
 import { INSTRUMENTS_DOC } from './reference/instruments.mjs';
 import { INDEX_DOC } from './reference/docsIndex.mjs';
@@ -96,9 +96,6 @@ const LAB_PAGES = [
     '/frontend/modules/seedlingDemo/watch.html',
     '/frontend/modules/mazeRoom/lab.html',
 ];
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 let failed = 0;
 const check = (ok, what, detail) => {

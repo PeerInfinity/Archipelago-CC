@@ -69,6 +69,7 @@ describe('⛓⛓ every derived committed room is never looser than native step()
         // ⛓ tile-k-bprime-lure (K-b′; ⚖ Robert 2026-12-08 "Accept, L98 refused (Recommended)"): 656 -> 655 — ALL OF L98
         //   REFUSED (split level world, as L40): at 4ff463e955 `level_98` was a plain DERIVES room; K-b′ splits it into
         //   r2c4 + r3c3, and the export refuses that level world by name (the slow file), so it leaves this corpus.
-        expect(truth).toEqual({ rooms: 655, verdicts: { DERIVES: 655 }, nonExhaustive: 3, capped: 0 });
+        // ⛓ nes-maze-rom S4 (2026-12-10): 655 -> 659, concept_maze's four gated rooms, each DERIVES
+        expect(truth).toEqual({ rooms: 659, verdicts: { DERIVES: 659 }, nonExhaustive: 3, capped: 0 });
     });
 });

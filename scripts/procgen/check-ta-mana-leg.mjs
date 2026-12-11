@@ -59,12 +59,11 @@ import { DEFAULT_REGION_COST } from '../../frontend/modules/shared/procgen/loopC
 
 import { argvHelp } from './argvHelp.js';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-ta-mana-leg.mjs', kind: 'browser' });
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const URL = `${arg('host', LOCAL_HOST)}/frontend/?game=jta_mixed_test&seed=1`;
 const TIMEOUT_MS = 120000;
 

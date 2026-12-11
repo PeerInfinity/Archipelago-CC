@@ -63,7 +63,7 @@ function committedMarked() {
     return { scanned, marked };
 }
 /** ⛓ F3 — the committed maze rooms whose payload names no Seedling level (measured by the sweep, not prose). */
-const NON_DERIVED_ROOMS = 1066;
+const NON_DERIVED_ROOMS = 1071; // nes-maze-rom S4: 1,066 + concept_maze's 5
 let interiorRoomCount = 0;
 const interiorRoomsChecked = () => interiorRoomCount;
 
@@ -263,11 +263,12 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
             }
         }
         // ⛔ non-vacuity: the sweep really read the corpus
-        expect(presets.size).toBe(38);
-        expect(opened.length + Object.keys(refused).length).toBe(1192);
+        // ⛓ nes-maze-rom S4 concept_maze (2026-12-10): 38 -> 39 presets, 1,192 -> 1,197 rooms, all opened; non-derived 1,066 -> 1,071
+        expect(presets.size).toBe(39);
+        expect(opened.length + Object.keys(refused).length).toBe(1197);
         // ⛔ F1: a refusal now is a regression, and it is printed whole
         expect(refused).toEqual(REFUSED_PRESETS);
-        expect(opened.length).toBe(1192);
+        expect(opened.length).toBe(1197);
         // ⛓ F1 — the interior-exit rooms, through the REAL loader, one-entry and whole-preset
         expect(interiorBy).toEqual(INTERIOR_PRESETS);
         expect(interiorExits).toBe(INTERIOR_EXITS);

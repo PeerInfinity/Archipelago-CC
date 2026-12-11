@@ -66,6 +66,7 @@ import { join } from 'node:path';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { FLOOR_COLOUR, SOLID_COLOUR, TILE_COLOURS } from '../../frontend/modules/seedlingDemo/rectPalette.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -75,9 +76,6 @@ argvHelp(import.meta.url);
  */
 async function main() {
     takeBoxLockOrExit({ name: 'check-seedling-lab-art.mjs', kind: 'browser' });
-
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
     const HOST = arg('host', 'http://localhost:8000');
     const SHOTS = arg('shots', '');

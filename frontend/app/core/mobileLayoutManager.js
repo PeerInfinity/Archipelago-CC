@@ -4,6 +4,15 @@
 import eventBus from './eventBus.js';
 import { centralRegistry } from './centralRegistry.js';
 import panelManager, { announcePanelReady } from './panelManager.js';
+import { isSmallPreset } from '../layout/layoutPresetChoice.js';
+
+/**
+ * ⛓ frontend-mobile-basics (⚖ Robert 2026-12-10, liaison-12 uuids cbab8746, fb863981, 457ffd2f): the close control on
+ * every mobile tab. Shown always in this slice; a later option in the Mobile Layout panel may hide it.
+ */
+export const MOBILE_TAB_CLOSE_CLASS = 'mobile-tab-close';
+/** The close control's tooltip and accessible name (`title` / `aria-label`), with the panel's title. */
+export const mobileTabCloseTitle = (title) => `Close ${title}`;
 
 // Helper function for logging
 function log(level, message, ...data) {
@@ -17,7 +26,10 @@ function log(level, message, ...data) {
 
 class MobileLayoutManager {
   constructor() {
-    this.panels = new Map(); // Map<componentType, { factory, instance, title, element }>
+    this.panels = new Map(); // Map<componentType, { factory, instance, title, element, open }>
+    // ⛓ frontend-mobile-basics: `open` on an entry = it has a tab. `columnPanels` holds every registered panel's PLACE
+    // (the preset's columns, unlisted ones placed as determinePanelOrder places them); only the open ones get a tab.
+    this.startsSmall = false; // the boot's preset is a small set: only its panels open at boot
     this.activePanel = null;
     this.container = null;
     this.tabBar = null;
@@ -72,6 +84,10 @@ class MobileLayoutManager {
     this.container = container;
     this.layoutPresets = layoutPresets;
     this.activeLayoutId = activeLayoutId;
+    // ⛓ frontend-mobile-basics (⚖ Robert fb863981 Q1): a small preset (`default`, `default+<mode>`) opens only its own
+    // panels; every other panel opens on demand (addPanel). Any other preset (`full` — tests, automation — or a
+    // named one) opens every registered panel, as before.
+    this.startsSmall = isSmallPreset(activeLayoutId);
     this.setupMobileLayout();
     this.attachEventListeners();
     this.isInitialized = true;
@@ -140,30 +156,63 @@ class MobileLayoutManager {
     // ⛓ region-map-link-ends: an unlisted panel whose moduleInfo names `mobileAfter` (a componentType) goes right
     // after that panel, in that panel's column, when the preset lists it; otherwise the middle column's tail as
     // before. Mobile only: the presets (and so every desktop layout) are untouched.
-    const middleColumn = Math.floor(this.columnCount / 2);
+    this.panelOrder = orderedPanels;
     // The anchored ones are placed last, so an unlisted anchor is already in its column whatever the registration order.
     const unlisted = [...this.panels.keys()].filter((componentType) => !orderedPanels.includes(componentType));
     const anchored = (t) => !!this.panels.get(t)?.mobileAfter;
     for (const componentType of [...unlisted.filter((t) => !anchored(t)), ...unlisted.filter(anchored)]) {
-      const after = this.panels.get(componentType)?.mobileAfter;
-      const column = after ? this.columnPanels.findIndex((c) => c.includes(after)) : -1;
-      if (column !== -1) {
-        const list = this.columnPanels[column];
-        // After the anchor and any panel already placed after it the same way, so several keep their order.
-        let at = list.indexOf(after) + 1;
-        while (at < list.length && this.panels.get(list[at])?.mobileAfter === after) at += 1;
-        list.splice(at, 0, componentType);
-        orderedPanels.splice(orderedPanels.indexOf(after) + 1, 0, componentType);
-      } else {
-        orderedPanels.push(componentType);
-        this.columnPanels[middleColumn].push(componentType);
-      }
+      this.placeUnlistedPanel(componentType);
     }
 
-    this.panelOrder = orderedPanels;
     log('info', `Detected ${this.columnCount} columns from layout`);
     log('info', 'Panel order determined:', this.panelOrder);
     log('info', 'Column panels:', this.columnPanels);
+  }
+
+  /**
+   * Give a panel the preset does not list its place: right after its `mobileAfter` anchor (and any panel already
+   * placed after it the same way), in the anchor's column, when that column has the anchor; otherwise the middle
+   * column's tail. Used at boot (determinePanelOrder) and for a panel registered after boot (a module imported late).
+   * @param {string} componentType
+   */
+  placeUnlistedPanel(componentType) {
+    if (this.panelOrder.includes(componentType)) return;
+    const middleColumn = Math.floor(this.columnCount / 2);
+    const after = this.panels.get(componentType)?.mobileAfter;
+    const column = after ? this.columnPanels.findIndex((c) => c.includes(after)) : -1;
+    if (column !== -1) {
+      const list = this.columnPanels[column];
+      // After the anchor and any panel already placed after it the same way, so several keep their order.
+      let at = list.indexOf(after) + 1;
+      while (at < list.length && this.panels.get(list[at])?.mobileAfter === after) at += 1;
+      list.splice(at, 0, componentType);
+      this.panelOrder.splice(this.panelOrder.indexOf(after) + 1, 0, componentType);
+    } else {
+      this.panelOrder.push(componentType);
+      this.columnPanels[middleColumn].push(componentType);
+    }
+  }
+
+  /** The panels the preset's columns list (the boot's start set when the preset is small). */
+  presetPanelTypes() {
+    const layout = this.layoutPresets && (this.layoutPresets[this.activeLayoutId || 'default'] || this.layoutPresets.default);
+    const types = new Set();
+    for (const column of layout?.root?.content ?? []) {
+      for (const panel of column?.content ?? []) {
+        if (panel?.componentType) types.add(panel.componentType);
+      }
+    }
+    return types;
+  }
+
+  /** True when `componentType` has a tab (it is open). */
+  isPanelOpen(componentType) {
+    return this.panels.get(componentType)?.open === true;
+  }
+
+  /** The open panels of column `index`, in tab order. */
+  openPanelsOf(index) {
+    return (this.columnPanels[index] ?? []).filter((t) => this.isPanelOpen(t));
   }
 
   /**
@@ -183,12 +232,10 @@ class MobileLayoutManager {
       return;
     }
 
-    // Create tabs only for panels in the current column
-    const currentColumnPanels = this.columnPanels[this.currentColumn];
+    // Create tabs only for the open panels in the current column
+    const currentColumnPanels = this.openPanelsOf(this.currentColumn);
     for (const componentType of currentColumnPanels) {
-      if (this.panels.has(componentType)) {
-        this.createTab(componentType);
-      }
+      this.createTab(componentType);
     }
 
     log('info', `Created ${currentColumnPanels.length} tabs for column ${this.currentColumn}`);
@@ -283,18 +330,22 @@ class MobileLayoutManager {
   createAllPanelsSync() {
     log('info', 'Creating all panels synchronously to match desktop loading sequence...');
 
-    // Create all panels immediately, matching Golden Layout's behavior
+    // ⛓ frontend-mobile-basics: a small preset opens only the panels it lists; any other opens them all.
+    const startSet = this.startsSmall ? this.presetPanelTypes() : null;
     for (const [componentType, panel] of this.panels) {
-      if (!panel.instance) {
+      panel.open = !startSet || startSet.has(componentType);
+    }
+
+    // Create the open panels immediately, matching Golden Layout's behavior
+    for (const [componentType, panel] of this.panels) {
+      if (panel.open && !panel.instance) {
         this.createPanelInstance(componentType);
       }
     }
 
-    // Set initial active panels for each column (first panel in each column)
+    // Set initial active panels for each column (first open panel in each column)
     for (let i = 0; i < this.columnCount; i++) {
-      if (this.columnPanels[i].length > 0) {
-        this.columnActivePanels[i] = this.columnPanels[i][0];
-      }
+      this.columnActivePanels[i] = this.openPanelsOf(i)[0] ?? null;
     }
 
     // Show the first panel from the middle column by default
@@ -302,14 +353,15 @@ class MobileLayoutManager {
     if (firstMiddlePanel) {
       this.showPanel(firstMiddlePanel);
     } else {
-      // Fallback to first panel if no middle column panels found
-      const firstPanel = this.panelOrder.length > 0 ? this.panelOrder[0] : Array.from(this.panels.keys())[0];
+      // Fallback to the first open panel if no middle column panels found
+      const firstPanel = this.panelOrder.find((t) => this.isPanelOpen(t))
+        ?? [...this.panels.keys()].find((t) => this.isPanelOpen(t));
       if (firstPanel) {
         this.showPanel(firstPanel);
       }
     }
 
-    log('info', `All ${this.panels.size} panels created successfully`);
+    log('info', `${[...this.panels.values()].filter((p) => p.open).length} of ${this.panels.size} panels created (preset "${this.activeLayoutId}")`);
   }
 
   /**
@@ -317,17 +369,15 @@ class MobileLayoutManager {
    * @returns {string|null} The componentType of the first middle column panel
    */
   getFirstMiddleColumnPanel() {
-    if (this.layoutPresets && this.layoutPresets.default) {
-      const defaultLayout = this.layoutPresets.default;
-      if (defaultLayout.root && defaultLayout.root.content && defaultLayout.root.content.length > 0) {
-        // Find the middle column dynamically
-        const middleIndex = Math.floor(defaultLayout.root.content.length / 2);
-        const middleColumn = defaultLayout.root.content[middleIndex];
-        if (middleColumn && middleColumn.content && middleColumn.content.length > 0) {
-          const firstPanel = middleColumn.content[0];
-          if (firstPanel.componentType && this.panels.has(firstPanel.componentType)) {
-            return firstPanel.componentType;
-          }
+    // ⛓ frontend-mobile-basics: the ACTIVE preset (it read `layoutPresets.default` whatever the boot loaded), and its
+    // first OPEN panel there.
+    const layout = this.layoutPresets && (this.layoutPresets[this.activeLayoutId || 'default'] || this.layoutPresets.default);
+    const columns = layout?.root?.content;
+    if (Array.isArray(columns) && columns.length > 0) {
+      const middleColumn = columns[Math.floor(columns.length / 2)];
+      for (const panel of middleColumn?.content ?? []) {
+        if (panel?.componentType && this.isPanelOpen(panel.componentType)) {
+          return panel.componentType;
         }
       }
     }
@@ -355,17 +405,147 @@ class MobileLayoutManager {
   registerPanel(componentType, componentFactory, title, moduleInfo = {}) {
     log('info', `Registering panel: ${componentType} (${title})`);
 
+    const existing = this.panels.get(componentType);
     this.panels.set(componentType, {
       factory: componentFactory,
-      instance: null,
+      instance: existing?.instance ?? null,
+      element: existing?.element ?? null,
       title: title || componentType,
       icon: moduleInfo.icon,
       column: moduleInfo.column || 0,
       mobileAfter: typeof moduleInfo.mobileAfter === 'string' ? moduleInfo.mobileAfter : null,
-      tabElement: null
+      tabElement: existing?.tabElement ?? null,
+      open: existing?.open ?? false,
     });
 
-    // Tabs will be created later when initialize() is called
+    // Before initialize(): tabs and places come later. After it (a module imported late): its place now; it opens
+    // on demand (addPanel).
+    if (this.isInitialized) this.placeUnlistedPanel(componentType);
+  }
+
+  /**
+   * ⛓ frontend-mobile-basics: open a panel that has no tab — its place in its column (placeUnlistedPanel already
+   * gave an unlisted one the end of the middle column, or the spot after its `mobileAfter` anchor), its instance
+   * (created now if it has none: a late panel catches up on the boot events through subscribeWithReplay), its tab,
+   * and, with `focus`, shown at once. An open panel is just shown (with `focus`).
+   * @param {string} componentType
+   * @param {{focus?: boolean}} [opts]
+   * @returns {boolean} whether the panel is open and has an instance
+   */
+  addPanel(componentType, { focus = true } = {}) {
+    const panel = this.panels.get(componentType);
+    if (!panel) {
+      log('warn', `addPanel: ${componentType} is not registered`);
+      return false;
+    }
+    if (!this.panelOrder.includes(componentType)) this.placeUnlistedPanel(componentType);
+    const wasOpen = panel.open === true;
+    panel.open = true;
+    if (!panel.instance) this.createPanelInstance(componentType);
+    if (!panel.instance) {
+      panel.open = wasOpen;
+      return false;
+    }
+    if (!wasOpen) {
+      const column = this.columnOf(componentType);
+      if (column !== -1 && !this.columnActivePanels[column]) this.columnActivePanels[column] = componentType;
+      if (column === this.currentColumn || !this.tabBar?.children.length) this.createAllTabs();
+      this.updateNavigationButtons();
+      if (!focus) this.updateTabBarState();
+    }
+    if (focus) this.showPanel(componentType);
+    return true;
+  }
+
+  /**
+   * ⛓ frontend-mobile-basics: the tab's ×. Hides the panel and takes its tab away; the instance and the module keep
+   * running (⚖ S2: closing a tab is not switching the module off). Quick Launch (ensurePanel) opens it again: the same
+   * instance, so nothing subscribes twice. Publishes `ui:panelManuallyClosed`, as a desktop tab close does.
+   * @param {string} componentType
+   * @returns {boolean} whether a tab was closed
+   */
+  closePanel(componentType) {
+    const panel = this.panels.get(componentType);
+    if (!panel || panel.open !== true) return false;
+    this.takePanelOff(componentType);
+    panelManager.publishPanelClosed(componentType);
+    return true;
+  }
+
+  /**
+   * ⛓ frontend-mobile-basics: the Modules checkbox switched the module off. As the desktop does, the panel is
+   * DESTROYED, not hidden: its container's 'destroy' fires (the panels' own `container.on('destroy', …)` teardown),
+   * its element leaves the page and the entry forgets the instance. Switched on again, addPanel builds a new one,
+   * which catches up through the late-panel replay.
+   * @param {string} componentType
+   * @returns {boolean} whether there was an instance to destroy
+   */
+  destroyPanelInstance(componentType) {
+    const panel = this.panels.get(componentType);
+    if (!panel) return false;
+    const hadTab = panel.open === true;
+    if (hadTab) this.takePanelOff(componentType);
+    const element = panel.element;
+    const hadInstance = !!panel.instance;
+    if (element) {
+      try {
+        element.dispatchEvent(new CustomEvent('destroy'));
+      } catch (error) {
+        log('error', `Error destroying panel ${componentType}:`, error);
+      }
+      element.remove?.();
+    }
+    panel.instance = null;
+    panel.element = null;
+    if (hadTab) panelManager.publishPanelClosed(componentType);
+    return hadInstance;
+  }
+
+  /** The column `componentType` has its place in, or -1. */
+  columnOf(componentType) {
+    return this.columnPanels.findIndex((c) => c.includes(componentType));
+  }
+
+  /** Take a panel's tab away and hide it; show a neighbour in its place if it was the one showing. @private */
+  takePanelOff(componentType) {
+    const panel = this.panels.get(componentType);
+    panel.open = false;
+    if (panel.element) panel.element.style.display = 'none';
+    if (panel.tabElement) {
+      panel.tabElement.remove?.();
+      panel.tabElement = null;
+    }
+    const column = this.columnOf(componentType);
+    const remaining = column === -1 ? [] : this.openPanelsOf(column);
+    if (column !== -1 && this.columnActivePanels[column] === componentType) {
+      const list = this.columnPanels[column];
+      const at = list.indexOf(componentType);
+      // The tab before it, else the one after it.
+      const before = list.slice(0, at).reverse().find((t) => this.isPanelOpen(t));
+      this.columnActivePanels[column] = before ?? remaining[0] ?? null;
+    }
+    if (this.activePanel === componentType) {
+      this.activePanel = null;
+      const next = column !== -1 ? this.columnActivePanels[column] : null;
+      if (next) {
+        this.showPanel(next);
+      } else {
+        // Its column has no tab left: the nearest column that has one.
+        const columns = [...Array(this.columnCount).keys()]
+          .sort((a, b) => Math.abs(a - column) - Math.abs(b - column) || a - b);
+        const other = columns.find((i) => this.openPanelsOf(i).length > 0);
+        if (other !== undefined) {
+          this.showPanel(this.columnActivePanels[other] ?? this.openPanelsOf(other)[0]);
+        } else {
+          this.createAllTabs();
+        }
+      }
+    } else if (column === this.currentColumn) {
+      this.createAllTabs();
+      this.updateTabBarState();
+    } else {
+      this.updateNavigationButtons();
+    }
   }
 
   /**
@@ -389,6 +569,19 @@ class MobileLayoutManager {
     tab.addEventListener('click', () => {
       this.showPanel(componentType);
     });
+
+    // ⛓ frontend-mobile-basics (⚖ Robert 457ffd2f "Shown by default"): the close control.
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = MOBILE_TAB_CLOSE_CLASS;
+    close.textContent = '×';
+    close.title = mobileTabCloseTitle(panel.title);
+    close.setAttribute('aria-label', mobileTabCloseTitle(panel.title));
+    close.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.closePanel(componentType);
+    });
+    tab.appendChild(close);
 
     panel.tabElement = tab;
     this.tabBar.appendChild(tab);
@@ -429,8 +622,8 @@ class MobileLayoutManager {
       return;
     }
 
-    // Check if new column has panels
-    if (this.columnPanels[newColumn].length === 0) {
+    // Check if new column has open panels
+    if (this.openPanelsOf(newColumn).length === 0) {
       return;
     }
 
@@ -445,8 +638,8 @@ class MobileLayoutManager {
     if (activePanelForColumn) {
       this.showPanel(activePanelForColumn);
     } else {
-      // If no active panel remembered, show the first panel in the column
-      const firstPanelInColumn = this.columnPanels[this.currentColumn][0];
+      // If no active panel remembered, show the first open panel in the column
+      const firstPanelInColumn = this.openPanelsOf(this.currentColumn)[0];
       if (firstPanelInColumn) {
         this.showPanel(firstPanelInColumn);
       }
@@ -463,13 +656,13 @@ class MobileLayoutManager {
 
     // Disable left button if at leftmost column or no panels in left column
     const canGoLeft = this.currentColumn > 0 &&
-                       this.columnPanels[this.currentColumn - 1].length > 0;
+                       this.openPanelsOf(this.currentColumn - 1).length > 0;
     this.navigationButtons.left.disabled = !canGoLeft;
     this.navigationButtons.left.style.opacity = canGoLeft ? '1' : '0.3';
 
     // Disable right button if at rightmost column or no panels in right column
     const canGoRight = this.currentColumn < this.columnCount - 1 &&
-                        this.columnPanels[this.currentColumn + 1].length > 0;
+                        this.openPanelsOf(this.currentColumn + 1).length > 0;
     this.navigationButtons.right.disabled = !canGoRight;
     this.navigationButtons.right.style.opacity = canGoRight ? '1' : '0.3';
   }
@@ -482,6 +675,11 @@ class MobileLayoutManager {
     const panel = this.panels.get(componentType);
     if (!panel) {
       log('warn', `Panel not found: ${componentType}`);
+      return;
+    }
+    // ⛓ frontend-mobile-basics: a panel with no tab is opened by addPanel (ensurePanel), never just shown.
+    if (panel.open !== true) {
+      log('warn', `Panel ${componentType} has no tab; not showing it (open it with ensurePanel)`);
       return;
     }
 
@@ -676,7 +874,8 @@ class MobileLayoutManager {
     eventBus.subscribe('ui:activatePanel', (payload) => {
       if (payload && payload.panelId) {
         if (payload.ensure === false) {
-          this.showPanel(payload.panelId);
+          // Focus only, as on the desktop: a panel with no tab is not opened behind the user's back.
+          if (this.isPanelOpen(payload.panelId)) this.showPanel(payload.panelId);
           return;
         }
         panelManager.ensurePanel(payload.panelId).catch((err) => {
@@ -724,31 +923,9 @@ class MobileLayoutManager {
       componentType: type,
       title: panel.title,
       hasInstance: !!panel.instance,
+      isOpen: panel.open === true,
       isActive: type === this.activePanel
     }));
-  }
-
-  /**
-   * Destroy a panel instance
-   * @param {string} componentType - The component type to destroy
-   */
-  destroyPanel(componentType) {
-    const panel = this.panels.get(componentType);
-    if (panel && panel.instance) {
-      // Emit destroy event
-      this.contentArea.dispatchEvent(new CustomEvent('destroy'));
-
-      // Clear instance
-      panel.instance = null;
-
-      // If this was the active panel, show another one
-      if (this.activePanel === componentType) {
-        const otherPanels = Array.from(this.panels.keys()).filter(t => t !== componentType);
-        if (otherPanels.length > 0) {
-          this.showPanel(otherPanels[0]);
-        }
-      }
-    }
   }
 
   /**
