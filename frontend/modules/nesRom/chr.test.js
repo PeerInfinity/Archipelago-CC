@@ -154,6 +154,37 @@ describe('the looks (⚖ Q6: art key, else colour + letter)', () => {
         expect(doorColours.size).toBe(doorRows.size);
     });
 
+    it('a plain logic gate on an exit has the exit-blocked look (COLORS.exitBlocked, flat, no letter); off an exit it has none (S4b)', () => {
+        const flatHex = (c) => `#${parseCssColour(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+        const seen = { onExit: 0, offExit: 0, worldsWithOne: 0 };
+        for (const p of [...WORLDS, 'concept_maze/AP_1']) {
+            const { input, built, art } = artOf(load(p));
+            const byId = new Map(art.looks.map((l) => [l.id, l]));
+            const exits = new Set(built.exitTable.exits.map((e) => `${e.region}|${e.x},${e.y}`));
+            const flat = flatColourMap(art.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour));
+            let here = 0;
+            for (const [room, list] of built.gatesByRoom) {
+                for (const g of list) {
+                    const row = input.rooms.get(room).obstacleLib?.[g.obstacleId];
+                    if (row?.clear_set_type !== 'rule' || row.concept) continue;
+                    const id = art.gateLook.get(`${room}|${g.x},${g.y}|${g.obstacleId}`);
+                    const where = `${p} ${room} (${g.x},${g.y}) ${g.obstacleId}`;
+                    if (!exits.has(`${room}|${g.x},${g.y}`)) { expect(id, where).toBe(0); seen.offExit += 1; continue; }
+                    const look = byId.get(id);
+                    expect([look?.layer, look?.source, look?.colour, look?.letter], where).toEqual(['bg', 'colour', COLORS.exitBlocked, null]);
+                    expect(id, `${where}: not the exit's own look`).not.toBe(art.fixed.exit);
+                    // a flat fill of the quantised colour: every pixel, no cut-out
+                    expect(new Set(look.pixels), where).toEqual(new Set([flat.get(flatHex(COLORS.exitBlocked))]));
+                    seen.onExit += 1; here += 1;
+                }
+            }
+            if (here) seen.worldsWithOne += 1;
+        }
+        // the converter's case is exercised (topdown and concept_maze carry such gates); the counts are in the as-built
+        expect(seen.onExit).toBeGreaterThan(0);
+        expect(seen.worldsWithOne).toBeGreaterThan(1);
+    });
+
     it('an art frame is used for a look whose art key it is: 16×16, nearest-scaled, quantised; alpha < 128 is see-through', () => {
         const rules = load('procgen_maze/AP_1');
         const input = readMazeRules(rules, '1');

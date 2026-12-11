@@ -14,7 +14,8 @@
  * ── The steps ──────────────────────────────────────────────────────────────
  *   1. `lookRecipes(input, built, frames)`: which looks the packed world needs and where each comes from.
  *      Fixed looks: floor, wall, exit, entrance (background) and player (sprite). Then one per gate overlay
- *      (the obstacle's row: a concept gate, a coloured door; a plain logic gate has none), one per AP item
+ *      (the obstacle's row: a concept gate, a coloured door; a plain logic gate has none, except on an exit:
+ *      the exit-blocked fill, S4b), one per AP item
  *      and one per location (the item its cell shows). Items, locations and the player are SPRITES; the rest
  *      are background. Equal recipes share one look.
  *   2. `renderLook`: 16×16 pixels as NES colour indices (`TRANSPARENT` where a frame is see-through).
@@ -207,14 +208,30 @@ function itemRecipe(itemId, itemLib, frames, what) {
     return colourRecipe('sprite', hints.color, firstLetter(hints.label), what, !hasRow);
 }
 
-/** A gate's look, or null for a plain logic gate (the maze paints no tile for one; mazeRoomRender §5). */
-function gateRecipe(def, frames, what) {
+/**
+ * The look of a plain logic gate that sits on an exit cell (slice S4b, ⚖ Robert ad072db1 Q-A): mazeRoomRender's
+ * drawWorld fills such an exit with `COLORS.exitBlocked` while the gate is closed and draws the exit once it is
+ * cleared (the `isExit && exitVisible && isLogicGate && gateClosed` branch). A flat fill (⚖ Q6), no letter, no
+ * art key: the maze draws it from no art either ("a closed one is a state signal and stays red", R2b). Being a
+ * gate look, the engine draws it only while the gate is closed and the cell beneath (the exit) once it opens,
+ * redrawn in the next vblank (engine 0.4.0 `cell_look` / `redraw_gates`).
+ */
+export const EXIT_BLOCKED_THING = 'exitBlocked';
+export function exitBlockedRecipe(what) {
+    return colourRecipe('bg', COLORS[EXIT_BLOCKED_THING], null, what);
+}
+
+/**
+ * A gate's look. A plain logic gate has none (the maze paints no tile for one; mazeRoomRender §5), unless it is
+ * on an exit (`onExit`): then the exit-blocked fill above.
+ */
+function gateRecipe(def, frames, what, onExit = false) {
     if (isConceptGate(def)) {
         const art = frames?.gate?.get(def.concept);
         if (art) return artRecipe('bg', art.key, art.frame, what);
         return colourRecipe('bg', def.color ?? DEFAULT_CONCEPT_GATE_COLOUR, firstLetter(def.symbol), what);
     }
-    if (def?.clear_set_type === 'rule') return null;
+    if (def?.clear_set_type === 'rule') return onExit ? exitBlockedRecipe(what) : null;
     return colourRecipe('bg', def?.color ?? DEFAULT_DOOR_COLOUR, firstLetter(def?.symbol), what);
 }
 
@@ -250,11 +267,14 @@ export function lookRecipes(input, built, frames = null) {
             : colourRecipe(f.layer, colour, null, f.name), f.name);
     }
 
+    // the exit cells, from the exit table packWorld writes the EXIT overlays from (so the engine sees the same cells)
+    const exitCells = new Set((built.exitTable?.exits ?? []).map((e) => `${e.region}|${e.x},${e.y}`));
     const gateLook = new Map();
     for (const [room, list] of built.gatesByRoom) {
         const world = input.rooms.get(room);
         for (const g of list) {
-            const r = gateRecipe(world.obstacleLib?.[g.obstacleId], frames, `gate ${g.obstacleId}`);
+            const r = gateRecipe(world.obstacleLib?.[g.obstacleId], frames, `gate ${g.obstacleId}`,
+                exitCells.has(`${room}|${g.x},${g.y}`));
             gateLook.set(`${room}|${g.x},${g.y}|${g.obstacleId}`, r ? add(r, `${room} (${g.x},${g.y}) ${g.obstacleId}`) : 0);
         }
     }
