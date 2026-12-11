@@ -2,9 +2,12 @@
  * probe-rule-k-dstar-on.mjs's pure parts: the ON-vs-OFF row diff and the by-name, both-ways comparison (the build itself runs
  * nightly, never here). Mutants: an extra row, a missing row and a move outside the rules each fail by name.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compareToExpected, diffRuleRows, EXPECTED_FILE, reachesLocation } from './probe-rule-k-dstar-on.mjs';
+import { isGateFile } from './gateRoster.js';
 
 const doc = (id, rules, extra = {}) => ({ atlas_id: id, regions: [{ region_id: 'level_73', subgraph: { internal_exits: Object.entries(rules).map(([k, r]) => {
     const [from, to] = k.split('->'); return { from, to, access_rule: r, ...extra };
@@ -40,5 +43,32 @@ describe('probe-rule-k-dstar-on — the diff and the comparison', () => {
         expect(reachesLocation(lv({ rule: 'True_' }), q)).toBe(true);
         expect(reachesLocation(lv({ rule: 'True_' }), { ...q, items: [] })).toBe(false);
         expect(reachesLocation(lv({ rule: 'Mystery' }), q)).toBe(false);
+    });
+});
+
+// ⛔ The probe must run NIGHTLY and never on push. Every `check-*.mjs` under scripts/procgen is a push gate by its NAME
+// (gateRoster.isGateFile), and this file once ran on every push as `check-rule-k-dstar-on.mjs` (tile-k-dstar-flag). These rows
+// go red on a rename back into the gate namespace, and on a nightly step that no longer runs the probe.
+describe('probe-rule-k-dstar-on — nightly only, never a push gate', () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const WORKFLOW = path.resolve(here, '../../.github/workflows/test-substrates-nightly.yml');
+    const job = () => {
+        const lines = readFileSync(WORKFLOW, 'utf8').split('\n');
+        const at = lines.findIndex((l) => /^ {2}rule-k-dstar-on:\s*$/.test(l));
+        expect(at, 'the nightly workflow has a `rule-k-dstar-on` job').toBeGreaterThan(-1);
+        const end = lines.findIndex((l, i) => i > at && /^ {2}[A-Za-z0-9_-]+:\s*$/.test(l));
+        return lines.slice(at, end === -1 ? undefined : end).join('\n');
+    };
+    const ran = () => [...job().matchAll(/run:\s*node\s+scripts\/procgen\/(\S+\.mjs)/g)].map((m) => m[1]);
+
+    it('the nightly rule-k-dstar-on job runs this probe, and the file it names exists', () => {
+        const probe = path.basename(fileURLToPath(new URL('./probe-rule-k-dstar-on.mjs', import.meta.url)));
+        expect(ran()).toContain(probe);
+        expect(existsSync(path.join(here, probe))).toBe(true);
+    });
+    it('the probe is NOT a push gate by name, and no check-* twin of it exists', () => {
+        expect(isGateFile('probe-rule-k-dstar-on.mjs')).toBe(false);
+        for (const f of ran().filter((x) => /rule-k-dstar/.test(x))) expect(isGateFile(f), `${f} would run on every push`).toBe(false);
+        expect(readdirSync(here).filter((f) => /^check-.*rule-k-dstar.*\.mjs$/.test(f))).toEqual([]);
     });
 });
