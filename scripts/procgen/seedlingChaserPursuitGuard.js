@@ -111,8 +111,8 @@ import { effectiveArmOf } from './seedlingWeaponEffect.js';
  * (b′) the leash followed off an exempt cell (`SEEDLING_PROTO_LEASH_FOLLOW=lava|all`). OFF = base, byte for byte.
  */
 export const PROTO = Object.freeze({
-    weaponEffect: globalThis.process?.env?.SEEDLING_PROTO_WEAPON_EFFECT === '1',
-    leashFollow: globalThis.process?.env?.SEEDLING_PROTO_LEASH_FOLLOW ?? '',
+    weaponEffect: (globalThis.process?.env?.SEEDLING_PROTO_WEAPON_EFFECT ?? '0') === '1',
+    leashFollow: globalThis.process?.env?.SEEDLING_PROTO_LEASH_FOLLOW ?? 'lava',
 });
 /** Every (a) decision the prototype made, for the report: `{site, body, dropped, empty}`. */
 export const PROTO_WEAPON_LOG = [];
