@@ -33,10 +33,11 @@
  */
 import { spearPressGates } from './spearPressGateWait.js';
 
+/** ⚖ ON by default since the WBA split flip (user, 2026-12-07: *"Split: flip 3 + LIGHTS (Recommended)"*); `SEEDLING_PRESS_GLIDE_FOLLOW=0` opts a node process out (the page's worker has no `process`, so it is ON there). */
 export const PRESS_GLIDE_FOLLOW = {
-    enabled: globalThis.process?.env?.SEEDLING_PRESS_GLIDE_FOLLOW === '1',
+    enabled: globalThis.process?.env?.SEEDLING_PRESS_GLIDE_FOLLOW !== '0',
 };
-export const PRESS_GLIDE_FOLLOW_DEFAULT = false;
+export const PRESS_GLIDE_FOLLOW_DEFAULT = true;
 
 /**
  * The instrument (ON only): `asked` the press steps the rule was asked about, `eligible` those with a next stance to

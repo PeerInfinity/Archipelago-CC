@@ -6780,7 +6780,7 @@
       "surface": "import",
       "name": "AXIS_STRIKE",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 515,
+      "line": 519,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -6798,7 +6798,7 @@
       "surface": "import",
       "name": "AXIS_STRIKE_COUNTS",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 541,
+      "line": 545,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -6852,7 +6852,7 @@
       "surface": "import",
       "name": "OPPORTUNISTIC_STRIKE",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 449,
+      "line": 453,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -6870,7 +6870,7 @@
       "surface": "import",
       "name": "OPPORTUNISTIC_STRIKE_COUNTS",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 477,
+      "line": 481,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -6888,7 +6888,7 @@
       "surface": "import",
       "name": "OPPORTUNISTIC_STRIKE_TRACE",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 485,
+      "line": 489,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -6906,7 +6906,7 @@
       "surface": "import",
       "name": "PRESS_KILL_BOMBS",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 320,
+      "line": 324,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -6924,7 +6924,7 @@
       "surface": "import",
       "name": "PRESS_KILL_BOMBS_COUNTS",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 345,
+      "line": 349,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -6942,7 +6942,7 @@
       "surface": "import",
       "name": "PRESS_KILL_CHASERS",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 386,
+      "line": 390,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -6960,7 +6960,7 @@
       "surface": "import",
       "name": "PRESS_KILL_CHASERS_COUNTS",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 412,
+      "line": 416,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -7014,7 +7014,7 @@
       "surface": "import",
       "name": "REFUGE_ETA_CUT",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 581,
+      "line": 585,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -7032,7 +7032,7 @@
       "surface": "import",
       "name": "REFUGE_ETA_CUT_COUNTS",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 616,
+      "line": 620,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -7050,7 +7050,7 @@
       "surface": "import",
       "name": "refugeEtaCut",
       "module": "frontend/modules/seedlingDemo/pressKillCost.js",
-      "line": 607,
+      "line": 611,
       "class": "seedling",
       "form": "function",
       "files": {
