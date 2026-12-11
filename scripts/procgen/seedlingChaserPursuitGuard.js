@@ -113,8 +113,8 @@ import { effectiveArmOf } from './seedlingWeaponEffect.js';
 export const PROTO = Object.freeze({
     // '1' = every site (K and K-b′, "a-full"); 'K' = K's guard site only ("a-LR": K's guards are the bodies that OUTRUN the
     // player, term (b): the LavaRunners on the delivered map, with no class named here)
-    weaponEffect: globalThis.process?.env?.SEEDLING_PROTO_WEAPON_EFFECT ?? '',
-    leashFollow: globalThis.process?.env?.SEEDLING_PROTO_LEASH_FOLLOW ?? '',
+    weaponEffect: globalThis.process?.env?.SEEDLING_PROTO_WEAPON_EFFECT ?? 'K',
+    leashFollow: globalThis.process?.env?.SEEDLING_PROTO_LEASH_FOLLOW ?? 'lava',
 });
 /** Every (a) decision the prototype made, for the report: `{site, body, dropped, empty}`. */
 export const PROTO_WEAPON_LOG = [];
