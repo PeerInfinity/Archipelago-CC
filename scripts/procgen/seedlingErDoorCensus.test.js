@@ -117,9 +117,12 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
         // ⛓ rules-lavatrap-neck: `playthroughTrapKillArms` (rule T's kill-arm walk) builds the trap level's world; its domain
         // is the room's own links (DEPARTURE side), its stairs rows the scanner's static all-landings scope, so a coupled
         // shuffle (which retargets where a door leads, never where it stands) recomputes nothing for it.
+        // ⛓ tile-door-sink: `doorSinkTilesFor` pairs each `out_*` door with the landing its reverse link spawns the player on
+        // (RETURN_SPAWNS, every door), within one level, as `doorwaysBesideLanding` does; named here for the ER arc (whether a
+        // stairs shuffle moves that pairing is the arc's question: the sinks are recomputed from the map, never hand-listed).
         expect(exposed).toEqual([
             'rockFireRaw:buildRockFireSides', 'rockFireRaw:doorLandingTiles', 'rockFireSides:buildRockFireSides', 'rockFireSides:buildRockFireSides',
-            'doorTilesOf:gameLandings', 'doorwaysBesideLanding:returnSpawnTable', 'playthroughTrapKillArms:buildLevelWorld',
+            'doorTilesOf:gameLandings', 'doorwaysBesideLanding:returnSpawnTable', 'doorSinkTilesFor:returnSpawnTable', 'playthroughTrapKillArms:buildLevelWorld',
             'derivePlaythroughLayer:deriveAtlas', 'pitChainsFor:censusFallsOntoDoors',
             'playthroughBlockStoppers:poleKillsOf', 'barrierAnalysis:poleKillsOf', 'barrierAnalysis:buildLevelWorld', 'barrierAnalysis:gameLandings',
             'playthroughRopeEvents:gameLandings', 'RETURN_SPAWNS:returnSpawnTable', 'arrivalSpawnFor:returnSpawnTable',
@@ -157,7 +160,8 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
         // rules-certifier-tail's chargeNecessaryApproaches charges 16 of the 18 bindings, so 2 remain and none is at risk
         // (level_51/out_teleporter_144_0, the one at risk before, is now charged). ⛓ RULES l89-feather: 2 → 1, L89's Feather is
         // rebound to its cheapest way and charged it.
-        expect(c.permissive.map((p) => p.binding)).toEqual(['level_66/out_teleporter_72_64']);
+        // ⛓ tile-door-sink: 1 → 0, L66's out_teleporter_72_64 is whole once its door tile is a sink (its own cell's Yellow Key).
+        expect(c.permissive.map((p) => p.binding)).toEqual([]);
         expect(c.permissive.filter((p) => p.atRisk)).toEqual([]);
         expect(c.start).toEqual({ level: 0, subRegion: 'r7c6',
             stairsInStartSubRegion: ['L0:out_stairsdown_256_272', 'L0:out_stairsdown_32_192'],

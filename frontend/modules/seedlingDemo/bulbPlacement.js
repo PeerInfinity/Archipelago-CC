@@ -36,7 +36,9 @@
 import { DEFAULT_LATTICE, plansReach } from './botDriverV2.js';
 import {
     CHASERS, ENEMY_CLASSES, SLASH_HIT_TICKS, TILE_SIZE, hasDropDeath, tileUnder, withTileWrites,
+    DEFAULT_FRICTION, SHIELD_FORCE, applyFriction, chaserBoxAt, enemyKnockbackV,
 } from './solverView.js';
+import { SHIELD_ENVELOPE } from './pressKillGuards.js';
 
 /** run → `{ needs: [{what, aims: [{x, y}], allowTeleporter}], planOpts: () => opts }` for the goals the segment still owes. */
 const NEEDS = new WeakMap();
@@ -139,6 +141,116 @@ export function dropTileCandidates(tag, x, y) {
 }
 
 /**
+ * ⛓ hammer-phase BULB KNOCKBACK REACH — `BULB_KNOCKBACK_REACH` (`SEEDLING_BULB_KNOCKBACK_REACH`, OFF).
+ *
+ * `dropTileCandidates` grows the box by the body's WALK speed. MEASURED on survey step 195 (L74, the carry ON): the
+ * press decided at t393 read `bulb@48,112` walking at 0.65 px/tick (tile (4,7) only), and in the press's own window
+ * the player's moving shield bumped it twice (`Player.shieldBump`, t394 and t395: `knockback(shieldForce, p)`, the
+ * plain arm because its i-frame was live). It reached (58.8,121.4) when "drop" began, on (3,7), which nobody asked.
+ *
+ * ON, the candidates are the tiles the body's centre can be on at "drop", stepped by the model's own arithmetic over
+ * the same `SLASH_HIT_TICKS + 2` ticks, starting from the body's CURRENT velocity (`run.entities('chasers')`' `v`):
+ *   each tick `applyFriction(v, DEFAULT_FRICTION)` (`Mobile.friction`); then, when the run holds a shield and the body's box meets the
+ *   shield's envelope at the deciding player (`pressKillGuards.SHIELD_ENVELOPE`: every box `playerShieldRect` places), a shove
+ *   `enemyKnockbackV(body, v, SHIELD_FORCE, player)` (`Enemy.knockback`, away from the player); then the move. The
+ *   chase is the slack: each stepped centre is grown by `k * speed` after `k` ticks, as the walk-speed box is.
+ * The union with today's box is returned, so ON never asks fewer tiles than OFF.
+ * ⚠ The player is held where it decides (its own travel in the window is not stepped); a bump is assumed every
+ * tick the boxes meet (the gate `v.length > 0` and the facing are not read): the conservative reading, as the veto is.
+ *
+ * ⛓ THE THREAD: read inside the strike policy's veto (solverBot's walks), i.e. the page's SOLVE WORKER and node.
+ */
+export const BULB_KNOCKBACK_REACH = {
+    enabled: globalThis.process?.env?.SEEDLING_BULB_KNOCKBACK_REACH === '1',
+};
+export const BULB_KNOCKBACK_REACH_DEFAULT = false;
+
+/** Run `fn` with `BULB_KNOCKBACK_REACH` set to `enabled`, restoring the previous value. */
+export function withBulbKnockbackReach(enabled, fn) {
+    const was = BULB_KNOCKBACK_REACH.enabled;
+    BULB_KNOCKBACK_REACH.enabled = enabled === true;
+    const restore = () => { BULB_KNOCKBACK_REACH.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/**
+ * The instrument (ON only; nothing a solve reads): `asks` (veto asks on a drop-death body), `widened` (the stepped set
+ * added a tile), `flipped` (the veto came from an ADDED tile — a press today's set lets through), and the last 64
+ * flipped rows `{t, level, id, tile, need, body, player}`.
+ */
+export const BULB_KNOCKBACK_REACH_COUNTS = { asks: 0, widened: 0, flipped: 0, rows: [] };
+
+export function resetBulbKnockbackReachCounts() {
+    BULB_KNOCKBACK_REACH_COUNTS.asks = 0;
+    BULB_KNOCKBACK_REACH_COUNTS.widened = 0;
+    BULB_KNOCKBACK_REACH_COUNTS.flipped = 0;
+    BULB_KNOCKBACK_REACH_COUNTS.rows.length = 0;
+}
+
+/** The shield's envelope (`pressKillGuards.SHIELD_ENVELOPE`: every box `playerShieldRect` places) at `player`. */
+function shieldReachBox(player) {
+    return { x: player.x + SHIELD_ENVELOPE.x, y: player.y + SHIELD_ENVELOPE.y,
+        right: player.x + SHIELD_ENVELOPE.right, bottom: player.y + SHIELD_ENVELOPE.bottom };
+}
+
+/**
+ * The stepped candidate set (see `BULB_KNOCKBACK_REACH`): `{tiles, path}` — the tiles (sorted, unique, a superset of
+ * `dropTileCandidates`) and the stepped centres `[{k, x, y, shoved}]`.
+ */
+export function steppedDropTileCandidates(tag, x, y, { v = { x: 0, y: 0 }, player = null, shielded = false } = {}) {
+    const speed = ENEMY_CLASSES[tag]?.speed ?? 0;
+    const n = SLASH_HIT_TICKS + 2;
+    const reach = player && shielded ? shieldReachBox(player) : null;
+    const keys = new Set(dropTileCandidates(tag, x, y).map((t) => `${t.tx},${t.ty}`));
+    const path = [];
+    let c = { x, y };
+    let vel = { x: v.x ?? 0, y: v.y ?? 0 };
+    for (let k = 1; k <= n; k += 1) {
+        vel = applyFriction(vel, DEFAULT_FRICTION);
+        let shoved = false;
+        if (reach) {
+            const b = chaserBoxAt(tag, c.x, c.y);
+            if (b.x < reach.right && b.x + b.w > reach.x && b.y < reach.bottom && b.y + b.h > reach.y) {
+                vel = enemyKnockbackV(c, vel, SHIELD_FORCE, player);
+                shoved = true;
+            }
+        }
+        c = { x: c.x + vel.x, y: c.y + vel.y };
+        path.push({ k, x: c.x, y: c.y, shoved });
+        const r = k * speed;
+        const lo = tileUnder(c.x - r, c.y - r);
+        const hi = tileUnder(c.x + r, c.y + r);
+        for (let ty = lo.ty; ty <= hi.ty; ty += 1) {
+            for (let tx = lo.tx; tx <= hi.tx; tx += 1) keys.add(`${tx},${ty}`);
+        }
+    }
+    const tiles = [...keys].map((q) => { const [tx, ty] = q.split(',').map(Number); return { tx, ty }; })
+        .sort((a, b) => (a.ty - b.ty) || (a.tx - b.tx));
+    return { tiles, path };
+}
+
+/**
+ * The velocity of `body`: its row's own `vx`/`vy` when it carries them; else the run's live chaser of that id
+ * (`run.entities('chasers')`) when the row IS that body now (same centre) — a forecast row of a later tick is not — else zero.
+ */
+function bodyVelocity(run, body, cx, cy) {
+    if (Number.isFinite(body.vx) && Number.isFinite(body.vy)) return { x: body.vx, y: body.vy };
+    const live = run.entities?.('chasers')?.find?.((ch) => ch.id === body.id);
+    const bx = Number.isFinite(body.x) ? body.x : cx;
+    const by = Number.isFinite(body.y) ? body.y : cy;
+    if (live && live.x === bx && live.y === by) return { x: live.vx ?? 0, y: live.vy ?? 0 };
+    return { x: 0, y: 0 };
+}
+
+/**
  * The veto for this run's strike policy, or null when it has none (no drop-death class bridged, or no needs).
  * `(body, player) => null | {why, tile, need}` — `body` a strike-body row (`{id, tag, rect, hits}`), `player` the
  * position the policy decides from.
@@ -157,7 +269,23 @@ export function dropKillVetoFor(run) {
         const writes = run.tileWrites instanceof Map ? run.tileWrites : new Map();
         const becomes = CHASERS[body.tag].dropDeath.becomes;
         const pnode = `${Math.floor(player.x / DEFAULT_LATTICE)},${Math.floor(player.y / DEFAULT_LATTICE)}`;
-        for (const tile of dropTileCandidates(body.tag, cx, cy)) {
+        const walkTiles = dropTileCandidates(body.tag, cx, cy);
+        let candidates = walkTiles;
+        let extra = null;
+        if (BULB_KNOCKBACK_REACH.enabled) {
+            // ON: today's tiles first (so a veto today's set already gives is the same verdict), then the stepped extras.
+            const stepped = steppedDropTileCandidates(body.tag, cx, cy, { v: bodyVelocity(run, body, cx, cy), player,
+                shielded: run.progress?.('inventory')?.hasShield === true });
+            const walkKeys = new Set(walkTiles.map((q) => `${q.tx},${q.ty}`));
+            extra = new Set();
+            for (const q of stepped.tiles) if (!walkKeys.has(`${q.tx},${q.ty}`)) extra.add(`${q.tx},${q.ty}`);
+            BULB_KNOCKBACK_REACH_COUNTS.asks += 1;
+            if (extra.size > 0) {
+                BULB_KNOCKBACK_REACH_COUNTS.widened += 1;
+                candidates = [...walkTiles, ...stepped.tiles.filter((q) => extra.has(`${q.tx},${q.ty}`))];
+            }
+        }
+        for (const tile of candidates) {
             const k = `${tile.tx},${tile.ty}`;
             if (writes.get(k) === becomes) continue;
             const base = world.tiles?.find((t) => t.tx === tile.tx && t.ty === tile.ty);
@@ -170,6 +298,13 @@ export function dropKillVetoFor(run) {
                 entry.cache.set(ck, verdict);
             }
             if (verdict) {
+                if (extra?.has(k)) {
+                    BULB_KNOCKBACK_REACH_COUNTS.flipped += 1;
+                    BULB_KNOCKBACK_REACH_COUNTS.rows.push({ t: run.ticksCompleted ?? null, level: world.level, id: body.id,
+                        tile: k, need: verdict.need, body: [+cx.toFixed(1), +cy.toFixed(1)],
+                        player: [+player.x.toFixed(1), +player.y.toFixed(1)] });
+                    if (BULB_KNOCKBACK_REACH_COUNTS.rows.length > 64) BULB_KNOCKBACK_REACH_COUNTS.rows.shift();
+                }
                 return {
                     tile,
                     need: verdict.need,

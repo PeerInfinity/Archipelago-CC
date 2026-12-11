@@ -1,0 +1,129 @@
+/**
+ * ⛓⛓ F3 lab-maze-exits-entry-gates — **THE LAB'S EXIT AND ENTRY-GATE TOOLS** (⚖ Robert dabab599 Q4: the labels #8).
+ *
+ * Two tools beside the room palette, in the lab only (`mazeLabView` mounts them in their OWN box: the browser rows
+ * enumerate `#labPalette` one button per `PALETTE_ENTRIES` row, and the Maze Room panel's editor is not this page's):
+ *
+ *  · **Exit (interior)** — click an empty floor cell to place a new interior exit; click an interior exit to select it;
+ *    with one selected, click an empty floor cell to MOVE it (its `exit_id` kept, so the set's links follow it).
+ *    **Delete exit** deletes the selected one.
+ *  · **Entry gate** — a direction (entering this cell moving N/E/S/W) and a gate (one of the room's `obstacleLib` ids,
+ *    or "one-way (no entry)" = `gate: null`); a click sets that cell's gate for that direction, and a click on a cell
+ *    already holding exactly that gate removes it.
+ *
+ * ⛔ THIS FILE BUILDS OPS AND NOTHING ELSE. Every edit is `mazeRoomEditor.applyEditOp`'s (`setExit`, `clearExit`,
+ *   `setEntryGate`, `clearEntryGate`), reached through the page's edit session like any palette press — so a replay,
+ *   an undo and a refusal are the editor's, verbatim. The tool's only state is what is armed and selected.
+ * ⛔ THE OP IS CLOSED HERE: a new exit's id is resolved off the world (`nextFreeExitId`) before the op is built, so the
+ *   tool can select what it placed and a replay places the same exit.
+ */
+import { EDIT_OPS, nextFreeExitId } from './mazeRoomEditor.js';
+import { getExitAt } from './mazeRoomEngine.js';
+import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
+
+/** ⛓ The labels (⚖ Robert dabab599 Q4, § 6 #8), pinned by exact text. */
+export const FEATURE_TOOL_LABELS = Object.freeze({
+    exit: 'Exit (interior)',
+    gate: 'Entry gate',
+    deleteExit: 'Delete exit',
+    oneWay: 'one-way (no entry)',
+    dirHint: 'entering this cell moving',
+});
+
+/** ⛓ The two tools, in their box's order. */
+export const FEATURE_TOOLS = Object.freeze([
+    Object.freeze({ kind: 'exit', label: FEATURE_TOOL_LABELS.exit, glyph: '⊚' }),
+    Object.freeze({ kind: 'gate', label: FEATURE_TOOL_LABELS.gate, glyph: '⇥' }),
+]);
+
+export const GATE_DIRS = Object.freeze(['N', 'E', 'S', 'W']);
+
+/** The ops this file builds — each one is in the editor's `EDIT_OPS` (pinned by the test). */
+export const FEATURE_OPS = Object.freeze(['setExit', 'clearExit', 'setEntryGate', 'clearEntryGate']);
+
+/** The gate choices a room offers: its `obstacleLib` ids, then one-way (`null`). */
+export function gateChoicesOf(world) {
+    return [...Object.keys(world?.obstacleLib ?? {}).sort().map((id) => ({ value: id, label: id })),
+        { value: null, label: FEATURE_TOOL_LABELS.oneWay }];
+}
+
+/** The interior exit `id` of `world`, or null (an edge exit, or none). */
+const interiorExit = (world, id) => {
+    const e = id === null ? undefined : world?.exits?.get(id);
+    return e && e.side === null ? e : null;
+};
+
+/**
+ * One tool state for one room editor (the EDIT arm's, and the SET arm's open room). Not a session: it holds no edit.
+ */
+export function createLabFeatureTool() {
+    const t = {
+        /** `'exit' | 'gate' | null` */
+        armed: null,
+        /** the selected interior exit's id */
+        selectedExit: null,
+        dir: 'N',
+        /** an `obstacleLib` id, or null = one-way */
+        gate: null,
+
+        arm(kind) {
+            t.armed = kind === 'exit' || kind === 'gate' ? kind : null;
+            if (t.armed !== 'exit') t.selectedExit = null;
+        },
+
+        /** The selected exit, if it still is an interior exit of `world` (an undo may have removed it). */
+        selectedIn(world) {
+            return interiorExit(world, t.selectedExit);
+        },
+
+        /**
+         * ⛓ The op a click at (x, y) builds, or null when no tool is armed. The exit tool SELECTS as it builds: a click
+         * on an interior exit selects it (its op names its own cell: the editor reports it already there), and a
+         * placed exit is selected.
+         */
+        opAt(world, x, y) {
+            if (t.armed === 'exit') {
+                const at = getExitAt(world, x, y);
+                if (at) {
+                    if (at.side === null) t.selectedExit = at.exit_id;
+                    return { op: 'setExit', x, y, exit_id: at.exit_id };
+                }
+                const id = t.selectedIn(world)?.exit_id ?? nextFreeExitId(world);
+                t.selectedExit = id;
+                return { op: 'setExit', x, y, exit_id: id };
+            }
+            if (t.armed === 'gate') {
+                const key = `${x},${y},${t.dir}`;
+                if (world?.entryGates?.has(key) && world.entryGates.get(key) === t.gate) {
+                    return { op: 'clearEntryGate', x, y, dir: t.dir };
+                }
+                return { op: 'setEntryGate', x, y, dir: t.dir, gate: t.gate };
+            }
+            return null;
+        },
+
+        /** ⛓ Delete exit: the op that deletes the selected interior exit, or null when none is selected. */
+        deleteOp(world) {
+            const e = t.selectedIn(world);
+            if (!e) return null;
+            t.selectedExit = null;
+            return { op: 'clearExit', x: e.x, y: e.y };
+        },
+    };
+    return t;
+}
+
+/**
+ * ⛓ D3 after an exit or gate op (design-14 #5): the room's first exit pocket, in `exitPocketSentence`'s words with
+ * the ⚠ prefix, or null. Read-only; saves and play keep D3's own won't-play gate.
+ */
+export function featurePocketWarning(world, op) {
+    if (!op || !FEATURE_OPS.includes(op.op)) return null;
+    const p = exitPocketsOf(world)[0];
+    return p ? `⚠ ${exitPocketSentence(p)}` : null;
+}
+
+/** ⛓ Every op this file builds is the editor's (asserted at load, so a renamed op fails here, not at a click). */
+for (const op of FEATURE_OPS) {
+    if (!EDIT_OPS.includes(op)) throw new Error(`mazeLabFeatureTools: "${op}" is not one of the editor's EDIT_OPS`);
+}

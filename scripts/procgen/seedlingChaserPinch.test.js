@@ -69,8 +69,10 @@ describe('ARM\' on the delivered set (the producer)', async () => {
     const { P, doc } = await built;
     const rows = P.playthroughChaserPinch;
     const pinch = rows.filter((r) => r.pinch).map((r) => `${r.region.split('__')[0]} ${r.pair}`).sort();
-    it('prices the 165 rows that carry K\'s arm and narrows exactly the 16 C2 rows the witnesses priced', () => {
-        expect(rows.length).toBe(165);
+    // ⛓ tile-door-sink 165 -> 164: door sinks drop L73 r0c4 -> r8c2 (the GONE pair) and r0c4 -> r4c4 (now Sword|Spear, no arm
+    // term), and L72 r0c11 -> r6c17 now carries the arm (Dark Suit AND a weapon, STRICTER than Dark Suit alone). No pinch moves.
+    it('prices the 164 rows that carry K\'s arm and narrows exactly the 16 C2 rows the witnesses priced', () => {
+        expect(rows.length).toBe(164);
         expect(pinch).toEqual([
             'level_72 r11c6->r5c4', 'level_74 r2c11->r2c2', 'level_77 r15c6->r18c6',
             'level_78 r0c2->r6c9', 'level_78 r0c2->r8c10', 'level_78 r3c9->r8c10', 'level_78 r3c9->r8c8', 'level_78 r4c2->r8c10',

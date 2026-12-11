@@ -73,6 +73,10 @@
               "edits": { "type": "integer", "minimum": 0 }
             }
           },
+          "maze_native": {
+            "const": true,
+            "description": "EDITABILITY ONLY, never read by a rules, export, derivation or generation path: the entry is a maze-native room that gained interior exits in the maze lab (its Exit tool), so it stays editable rather than opening view-only like a Seedling-derived room. Written by the lab's close; absent on every other entry (never on a Seedling-derived room or an editable copy)."
+          },
           "payload": {
             "type": "object",
             "description": "adapter.serializeWorld output (sidecar form). For procedural substrates this is the sole stored artifact — rules re-derive on instantiate."

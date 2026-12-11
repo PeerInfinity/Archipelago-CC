@@ -52,6 +52,7 @@ import {
     createJsWalker, INPUT_NAMES, jsArrive, jsGrant, jsHeld, jsInput, jsStay,
 } from './jsReference.mjs';
 import { planLeg, sphereOrder } from './sphereWalk.mjs';
+import { nesArtSourcesSync } from './nesArt.mjs';
 
 export const TAPE_GAME = 'apnes-maze';
 export const TAPE_VERSION = 1;
@@ -133,9 +134,10 @@ export function mulberry32(seed) {
     };
 }
 
-/** Build the ROM once per world (and mutant); rigs share it. */
-export function buildWorld({ engine, layout, rules, mutant = null }) {
-    const built = buildRomImage({ engine, layout, rules });
+/** Build the ROM once per world (and mutant); rigs share it. `art` defaults to the world's own
+ *  (nesArtSourcesSync: refuses a world whose content stack has art; pass `art` for one). */
+export function buildWorld({ engine, layout, rules, mutant = null, art = null }) {
+    const built = buildRomImage({ engine, layout, rules, art: art ?? nesArtSourcesSync(rules) });
     let rom = built.bytes;
     let mutation = null;
     if (mutant) {
@@ -149,6 +151,7 @@ export function buildWorld({ engine, layout, rules, mutant = null }) {
  * One boot of the ROM with its references. `exits`: 'vanilla-arrive' (answer every exit
  * with ARRIVE at resolveMazeArrival's cell), 'cycle' (ARRIVE, STAY, PARK+ARRIVE in turn)
  * or 'manual' (the caller answers). `vanilla`: no host attaches (spec §8).
+ * `onFrame(frameBuffer)`: passed to the emulator (romDoorsHud.test.js reads the screen).
  */
 export function createRig(world, o = {}) {
     const { built, rom, layout: L } = world;
@@ -167,7 +170,7 @@ export function createRig(world, o = {}) {
     const MBO = num(L.mailbox.offset), DBG = num(L.debug_mirror.offset);
     const H = built.scan.header;
 
-    const emu = createNesEmulator(rom);
+    const emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined); // onFrame: the pixel tests read the screen
     const mb = (off) => emu.readMem(SPACE_PRG_RAM, MBO + off);
     const mb16 = (off) => mb(off) | (mb(off + 1) << 8);
     const mb32 = (off) => (mb16(off) | (mb16(off + 2) << 16)) >>> 0;
@@ -389,7 +392,7 @@ export function createRig(world, o = {}) {
         const want = host.received.length;
         rig.until(() => mb16(MBF.items_processed) === want && stableMirror(), 10, `ring item ${want}`);
         engineApplyItem(t, model, id);
-        if (id >= 1 && id <= t.itemCount) jsGrant(rig.js, itemName.get(id));
+        if (rig.js && id >= 1 && id <= t.itemCount) jsGrant(rig.js, itemName.get(id)); // rig.js null: no step reference (a test that warps)
         rig.compare(`grant ${id}`);
     };
 

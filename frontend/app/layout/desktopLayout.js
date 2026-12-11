@@ -2,6 +2,7 @@
 // Extracted from init.js lines 1423-1902
 
 import { wirePanelLifecycle, announcePanelReady } from '../core/panelManager.js';
+import { installClosabilityGuard, unclosableComponentTypes } from './closability.js';
 
 /**
  * Sets up Golden Layout for desktop mode
@@ -41,6 +42,7 @@ export async function setupDesktopLayout(options) {
     panelManagerInstance,
     settingsManager,
     combinedModeData,
+    activeLayoutId,
     runtimeModuleStates,
     getModuleIdFromComponentType,
     filterLayoutContent,
@@ -55,6 +57,10 @@ export async function setupDesktopLayout(options) {
   // Create Golden Layout instance
   const goldenLayoutInstance = new GoldenLayout(layoutContainer);
   goldenLayoutInstance.resizeWithContainerAutomatically = true;
+  // ⚖ Robert Q3 (S2): a module with `closable: false` (Quick Launch) gets no
+  // close control in any layout this instance loads or any panel it adds.
+  installClosabilityGuard(goldenLayoutInstance, () =>
+    unclosableComponentTypes(centralRegistry.getAllPanelComponents()));
 
   // Add class to body to indicate desktop layout is active
   document.body.classList.add('desktop-layout-active');
@@ -74,6 +80,7 @@ export async function setupDesktopLayout(options) {
     panelManagerInstance,
     settingsManager,
     combinedModeData,
+    activeLayoutId,
     runtimeModuleStates,
     getModuleIdFromComponentType,
     filterLayoutContent,
@@ -247,6 +254,7 @@ async function loadDesktopLayoutConfig(options) {
     panelManagerInstance,
     settingsManager,
     combinedModeData,
+    activeLayoutId,
     runtimeModuleStates,
     getModuleIdFromComponentType,
     filterLayoutContent,
@@ -281,7 +289,8 @@ async function loadDesktopLayoutConfig(options) {
   try {
     // Select the active layout
     let layoutToLoad = combinedModeData.layoutConfig;
-    const activeLayoutIdFromSettings = await settingsManager.getSetting(
+    // The preset initializeLayoutManager resolved (layoutPresetChoice.js); the bare setting otherwise.
+    const activeLayoutIdFromSettings = activeLayoutId ?? await settingsManager.getSetting(
       'activeLayout',
       'default'
     );

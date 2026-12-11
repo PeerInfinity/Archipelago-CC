@@ -25,10 +25,11 @@
  * ⚖ No single-game constant: the shares read the verb's own search bounds and the fight clone only.
  */
 
+/** ⚖ ON by default since the WBA split flip (user, 2026-12-07: *"Split: flip 3 + LIGHTS (Recommended)"*); `SEEDLING_LIGHTS_ROLLOUT_SHARE=0` opts a node process out (the page's worker has no `process`, so it is ON there). */
 export const LIGHTS_ROLLOUT_SHARE = {
-    enabled: globalThis.process?.env?.SEEDLING_LIGHTS_ROLLOUT_SHARE === '1',
+    enabled: globalThis.process?.env?.SEEDLING_LIGHTS_ROLLOUT_SHARE !== '0',
 };
-export const LIGHTS_ROLLOUT_SHARE_DEFAULT = false;
+export const LIGHTS_ROLLOUT_SHARE_DEFAULT = true;
 
 /**
  * The instrument (ON only): `portfolios` the shared portfolios run, `decisions` the sortie/dodge decisions taken on a

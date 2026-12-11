@@ -14,7 +14,7 @@
  *     rules.json ALSO === the monolith (the Run-all path).
  *
  * Prereq: dev server on :8000, or `--host=<origin>`. Run: node scripts/procgen/check-spiral-steps-ui.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default and it reads `--host=` by hand, not in the roster's one flag spelling, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -41,6 +41,7 @@ import { clickPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
 import { preloadScriptContent } from './preloadContent.js';
 
@@ -54,8 +55,7 @@ takeBoxLockOrExit({ name: 'check-spiral-steps-ui.mjs', kind: 'browser' });
  * behaves as before, and a worktree serving its own port can run this gate
  * against ITS OWN tree (:8000 serves the primary, trap 1003).
  */
-const HOST = (process.argv.find((a) => a.startsWith('--host=')) ?? '--host=http://localhost:8000')
-    .slice('--host='.length).replace(/\/+$/, '');
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 
 // The panel seeds these params into localStorage; the headless monolith below
 // mirrors EXACTLY what _buildSpiralEnvelope builds from them, so the only

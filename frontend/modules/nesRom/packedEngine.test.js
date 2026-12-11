@@ -23,6 +23,10 @@ import {
     createJsWalker, jsArrive, jsGrant, jsHeld, jsInput, jsStay,
 } from '../../../scripts/nesrom/jsReference.mjs';
 import { planLeg, sphereOrder } from '../../../scripts/nesrom/sphereWalk.mjs';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+
+/** packWorld with the world's own art sources (S3c: format 2 carries the art). */
+const packArt = (rules, opts = {}) => packWorld(rules, { art: nesArtSourcesSync(rules), ...opts });
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
@@ -42,7 +46,7 @@ function mulberry32(seed) {
 /** A world, its tables, an engine at the start and a JS walker beside it. */
 function setup(p, vanilla) {
     const rules = load(p);
-    const pk = packWorld(rules);
+    const pk = packArt(rules);
     const t = unpackWorld(pk.bytes);
     const name = (table) => new Map(table.map((e) => [e.id, e.name]));
     const names = { region: name(pk.manifest.regions), item: name(pk.manifest.items), loc: name(pk.manifest.locations) };

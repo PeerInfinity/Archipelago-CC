@@ -33,7 +33,7 @@ import { describe, expect, it } from 'vitest';
 import './mazeRoomLibrary.js'; // the registry's maze entry: the lab loader's capability check runs as in the app
 import { labRoundTrip, roomBaseline } from './mazeLoadedRoomDoor.js';
 import {
-    LAB_CAPTURE_DEPS, captureSerialize, captureSerializeCore, countedRequirements, levelWorldFields, namesOnlyExtraction,
+    LAB_CAPTURE_DEPS, authoredEntryGates, captureSerialize, captureSerializeCore, countedRequirements, levelWorldFields, namesOnlyExtraction,
 } from './mazeLabCapture.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
@@ -41,8 +41,31 @@ import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+import { createMazeSetAdapter, createSetSession, setRecord } from './mazeSetAdapter.js';
+import { NATIVE_MARKER, isDerivedPayload, viewOnlyKindOf } from './mazeDerivedCopy.js';
+import { loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
+/** ⛓ F3 — every committed region library and atlas pool: the entries that carry `maze_native` (expected none). */
+function committedMarked() {
+    const marked = [];
+    let scanned = 0;
+    for (const dir of ['../../region-libraries/', '../../atlas-pools/']) {
+        const d = fileURLToPath(new URL(dir, import.meta.url));
+        for (const f of readdirSync(d).filter((n) => n.endsWith('.json')).sort()) {
+            const doc = JSON.parse(readFileSync(join(d, f), 'utf8'));
+            for (const e of doc.entries ?? []) {
+                scanned += 1;
+                if (Object.hasOwn(e, 'maze_native')) marked.push(`${f} ${e.entry_id}`);
+            }
+        }
+    }
+    return { scanned, marked };
+}
+/** ⛓ F3 — the committed maze rooms whose payload names no Seedling level (measured by the sweep, not prose). */
+const NON_DERIVED_ROOMS = 1066;
+let interiorRoomCount = 0;
+const interiorRoomsChecked = () => interiorRoomCount;
 
 /** ⛓ Every main rules file (`<game>/<seed>/<seed>_rules.json`) — the roster is read off the directory. */
 function rulesFiles() {
@@ -110,7 +133,10 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         const gainsActionLib = [];
         const captureMoves = [];
         const levelWorldOnPlain = [];
+        const authoredGatesOnPlain = [];
         const levelWorldMoves = [];
+        const arrivalsMove = [];
+        let arrivalsKept = 0;
         const passesReordered = [];
         const roundTripMoves = [];
         const interiorBy = {};
@@ -118,6 +144,10 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         const oneEntryRefused = [];
         const sidesMove = [];
         const viewOnlyMoves = [];
+        const nativeMarked = [];
+        let nonDerived = 0;
+        const nonDerivedInterior = [];
+        const setAdapter = createMazeSetAdapter({ rulesSchema: loadRulesSchema() });
         const wholePreset = {};
         for (const [name, file] of rulesFiles()) {
             const rules = JSON.parse(readFileSync(file, 'utf8'));
@@ -126,6 +156,12 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                     if (entry?.substrate !== 'maze' || entry.playable_payload === undefined) continue;
                     presets.add(name);
                     const key = player === '1' ? `${name} ${region}` : `${name} p${player} ${region}`;
+                    // ⛓ F3 (⚖ design-15) — the premise the mark rests on: a committed room that is not Seedling-derived has
+                    //   NO interior exit, so no close of it can be marked (the writer needs interior_exits > 0)
+                    if (!isDerivedPayload(entry.playable_payload)) {
+                        nonDerived += 1;
+                        if ((entry.playable_payload.exits ?? []).some((x) => x.side === null)) nonDerivedInterior.push(key);
+                    }
                     const world = deserializeMazeWorldWithKinds(entry.playable_payload);
                     if (countedRequirements(world).length > 0) counted.push(key);
                     let extracted = null;
@@ -151,10 +187,24 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                         const lw = levelWorldFields(world);
                         const interior = (entry.playable_payload.exits ?? []).some((x) => x.side === null);
                         if (!interior && lw !== null) levelWorldOnPlain.push(key);
+                        // ⛓ F3 — (4) the authored-gate branch writes on NO committed room: a room without interior exits
+                        //   either holds no gate or its tile kinds already wrote them (the five `tile_kinds_demo` rooms)
+                        if (!interior) {
+                            const plain = captureSerialize(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
+                            const core = captureSerializeCore(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
+                            if (authoredEntryGates(world, core) !== null || JSON.stringify(plain) !== JSON.stringify(core)) {
+                                authoredGatesOnPlain.push(key);
+                            }
+                        }
                         if (interior) {
                             const core = captureSerializeCore(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
                             const full = captureSerialize(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
-                            if (JSON.stringify(full) !== JSON.stringify({ ...core, ...lw })) levelWorldMoves.push(`${key} (composition)`);
+                            // ⛓ lab-maze-capture-complete (6): every exit keeps its landing tile, byte-equal; set aside for the composition
+                            const arrivals = (p) => JSON.stringify((p.exits ?? []).filter((x) => x.arrivalTile !== undefined).map((x) => [x.exit_id, x.arrivalTile]));
+                            if (arrivals(full) !== arrivals(entry.playable_payload)) arrivalsMove.push(key);
+                            else arrivalsKept += (entry.playable_payload.exits ?? []).filter((x) => x.arrivalTile !== undefined).length;
+                            const bare = { ...full, exits: full.exits.map(({ arrivalTile: _t, ...x }) => x) };
+                            if (JSON.stringify(bare) !== JSON.stringify({ ...core, ...lw })) levelWorldMoves.push(`${key} (composition)`);
                             for (const [k, v] of Object.entries(lw ?? {})) {
                                 const want = entry.playable_payload[k];
                                 if (JSON.stringify(v) === JSON.stringify(want)) continue;
@@ -176,6 +226,18 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                         const loaded = parseRegionLibrary(JSON.stringify(doc));
                         if (!loaded.ok) oneEntryRefused.push(`${key}: ${loaded.errors.join(' · ')}`);
                         (wholePreset[name] ??= []).push(doc.entries[0]);
+                        // ⛓ F3 (⚖ design-15 condition 1) — no derived room carries `maze_native`: not the lab's capture,
+                        //   and not after an unedited close through the set session (the only writer), which stays view-only
+                        {
+                            interiorRoomCount += 1;
+                            if (Object.hasOwn(doc.entries[0], NATIVE_MARKER)) nativeMarked.push(`${key} (capture)`);
+                            const ses = createSetSession(setAdapter, setRecord(JSON.parse(JSON.stringify(doc))));
+                            const r = ses.apply({ op: 'replace-room', room: 0, payload: doc.entries[0].payload });
+                            const after = ses.record().library.entries[0];
+                            if (!r.ok || Object.hasOwn(after, NATIVE_MARKER) || viewOnlyKindOf(after) === null) {
+                                nativeMarked.push(`${key} (close${r.ok ? '' : `: ${r.description}`})`);
+                            }
+                        }
                         // capture → entry → load → save: the side-null exits come back byte-equal
                         const back = mazeRegionRoundTrip.savePayload({ library: loaded.library ?? doc, overlay: {} },
                             { ...ctx, captureDeps: LAB_CAPTURE_DEPS }).payload;
@@ -234,6 +296,18 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         //   (1)/(2)'s, byte for byte (with `captureMoves` above: the 1,066 non-derived captures do not move); a room WITH
         //   them keeps each field byte-equal to its payload, the pull `passes` of the rooms named set-equal (⚖ design-13 Q2)
         expect(levelWorldOnPlain).toEqual([]);
+        expect(arrivalsMove).toEqual([]);
+        expect(arrivalsKept).toBeGreaterThan(0);
+        expect(authoredGatesOnPlain).toEqual([]);
+        // ⛓ F3 (⚖ design-15 condition 1) — 0 of the 126 derived rooms carry the mark, captured or closed, and 0 committed
+        //   region libraries or atlas pools do (the F1-era and every other committed capture)
+        expect(nativeMarked).toEqual([]);
+        expect(interiorRoomsChecked()).toBe(126);
+        expect(nonDerivedInterior).toEqual([]);
+        expect(nonDerived).toBe(NON_DERIVED_ROOMS);
+        const committed = committedMarked();
+        expect(committed.scanned).toBeGreaterThan(0);
+        expect(committed.marked).toEqual([]);
         expect(levelWorldMoves).toEqual([]);
         expect([...new Set(passesReordered)].sort()).toEqual(PASSES_REORDERED);
     });

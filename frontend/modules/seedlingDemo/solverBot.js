@@ -214,6 +214,7 @@ import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPre
 import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.js';
 // ⛓ hammer-phase ENTRY-38 STEP 2: a push chain's glide wait leans toward the next stance (`PRESS_GLIDE_FOLLOW`, a family file, OFF).
 import { PRESS_GLIDE_FOLLOW, blockSettledOn, pressGlideFollowHook } from './pressGlideFollow.js';
+import { PRESS_WAIT_HIT_REFUSED, pressWaitHitRefusal } from './pressWaitHitRefused.js';
 // ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, OFF).
 import { HAMMER_RUNG_STALL_SHARE, stallShareSearch } from './hammerRungStallShare.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
@@ -240,6 +241,22 @@ import {
 import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
 // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
 import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
+import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
+// ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
+import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
+// ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, OFF): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
+import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
+// ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, OFF): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
+import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesPartial, phaseSeriesPartialOf } from './phaseSeriesPartial.js';
+// ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF): the PHASE arm's walk along ONE band rides the floor's far wall while it fires.
+import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
+// ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF): the PHASE arm asks `phase-dodge` once per preview.
+import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
+// ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
+import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
+// ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow } from './pitLandingPick.js';
+import { planTilePath } from './botDriverV2.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
 // ⛓ hammer-phase D1 — the progress emitter: every count point below is `activeProgress !== null` first.
@@ -7872,11 +7889,11 @@ export function previewWalk(run, wps, tolerance = 0,
             truncated = lethalFloorOf(st);
             if (truncated) return;
             if (st.transition) {
-                truncated = {
+                truncated = withCrossedDoor({
                     kind: 'crossed',
                     at: { x: st.x, y: st.y },
                     why: `the stall crossed to level ${st.transition.to_level}`,
-                };
+                }, st.transition);
                 return;
             }
         }
@@ -8016,12 +8033,12 @@ export function previewWalk(run, wps, tolerance = 0,
                   * it may do across crossings and must never do across a
                   * stall.
                   */
-                truncated = {
+                truncated = withCrossedDoor({
                     kind: 'crossed',
                     at: { x: st.x, y: st.y },
                     why: `the preview crossed to level ${st.transition.to_level}; the `
                         + 'danger map is scoped to one room',
-                };
+                }, st.transition);
                 break;
             }
         }
@@ -8100,12 +8117,12 @@ export function previewWalk(run, wps, tolerance = 0,
             truncated = lethalFloorOf(st);
             if (truncated) break;
             if (st.transition) {
-                truncated = {
+                truncated = withCrossedDoor({
                     kind: 'crossed',
                     at: { x: st.x, y: st.y },
                     why: `the dwell crossed to level ${st.transition.to_level}; a dwell `
                         + 'that leaves the room undoes itself (trap 150)',
-                };
+                }, st.transition);
                 break;
             }
         }
@@ -8443,6 +8460,47 @@ export function withDashWindowRefill(enabled, fn) {
 /** How many dash windows `planSwordDash` has accepted in this module instance (monotone; `DASH_WINDOW_REFILL` reads it). */
 let dashWindowAccepts = 0;
 export const dashWindowAcceptCount = () => dashWindowAccepts;
+
+/**
+ * ⛓ SEEDLING HAMMER-PHASE L12-DOOR (`seedling-hammer-l12-door`; ⚖ the user 2026-12-06: *"L12 wrong-door dash
+ * crossing"*) — **A DASHED CORRIDOR MUST LEAVE THROUGH THE DOOR THE UNDASHED ONE LEAVES THROUGH.** OFF by default.
+ *  - OFF (today): `planSwordDash`'s crossing check compares crossed with not-crossed (`truncated.kind`) only. A dash
+ *    that carries the player through ANOTHER door certifies on its shorter length, and the drive arrives in the
+ *    wrong level (MEASURED: `level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80`, the unwindowed scan's
+ *    window at walk-offset 251 crosses to level 35, the undashed walk to level 0; the re-planned corridor stalls).
+ *  - ON: a candidate whose walk crosses a different door from the undashed walk's is a `wrong-door` row; that window
+ *    is rejected and the scan continues.
+ * The door is `{kind, to, index}` off the step's `transition` (`index` is the teleporter's; a fall has none), kept
+ * beside `truncated` in a WeakMap so `truncated`'s shape is unchanged for its other readers. Worker thread (the
+ * solver; node).
+ */
+export const DASH_DOOR_CHECK = { enabled: globalThis.process?.env?.SEEDLING_DASH_DOOR_CHECK === '1' };
+export const DASH_DOOR_CHECK_DEFAULT = false;
+
+/** Run `fn` with `DASH_DOOR_CHECK` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashDoorCheck(enabled, fn) {
+    return withSwitch(DASH_DOOR_CHECK, enabled, fn);
+}
+
+/** ⛓ L12-DOOR: the door a preview's `kind: 'crossed'` truncation went through, keyed by that truncation object. */
+const CROSSED_DOOR = new WeakMap();
+/** ⛓ L12-DOOR: record the door of a crossing truncation; returns the truncation. */
+function withCrossedDoor(truncated, transition) {
+    CROSSED_DOOR.set(truncated, { kind: transition.kind ?? null, to: transition.to_level ?? null,
+        index: transition.index ?? null });
+    return truncated;
+}
+/** ⛓ L12-DOOR: the door a walk crossed (`{kind, to, index}`), or null when it did not cross or none was recorded. */
+export const crossedDoorOf = (walk) => (walk?.truncated?.kind === 'crossed' ? CROSSED_DOOR.get(walk.truncated) ?? null : null);
+/** ⛓ L12-DOOR: two crossed walks left through different doors (both recorded; false when either is unknown). */
+const crossedDifferentDoor = (a, b) => {
+    const da = crossedDoorOf(a);
+    const db = crossedDoorOf(b);
+    return da !== null && db !== null && (da.kind !== db.kind || da.to !== db.to || da.index !== db.index);
+};
+/** ⛓ L12-DOOR counts (module-wide, monotone; read by rows and the census): wrong-door rows seen, rejected (ON), and
+ * certified-and-accepted windows whose walk left through another door (OFF's defect, ON 0). */
+export const DASH_DOOR_CHECK_COUNTS = { seen: 0, rejected: 0, acceptedWrong: 0 };
 
 /**
  * ⛓ SEEDLING HAMMER-PHASE DASH (`seedling-hammer-dash-window`; ⚖ the user queued it 2026-10-30, planner
@@ -8997,6 +9055,9 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
         row.yieldedFirst = strike.plannedSkipped[0]?.plannedSkipped?.why ?? null;
         const legs = legsOf(walk);
         const longest = Math.max(0, ...legs);
+        // ⛓ L12-DOOR: both walks crossed, through different doors (counted in both arms; rejected below only ON)
+        const wrongDoor = crossed && crossedDifferentDoor(base, walk);
+        if (wrongDoor) DASH_DOOR_CHECK_COUNTS.seen += 1;
         if (walk.truncated && walk.truncated.kind !== 'crossed') {
             row.kind = 'stalled';
             row.why = `the dashed corridor STALLS — ${walk.truncated.why}`;
@@ -9006,6 +9067,13 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
                 ? 'the undashed corridor CROSSED and this one does not — the dash carries '
                     + 'the player past the trigger, so its length is about a different journey'
                 : 'the dashed corridor crosses where the undashed one did not';
+        } else if (wrongDoor && DASH_DOOR_CHECK.enabled) {
+            // ⛓ L12-DOOR (`DASH_DOOR_CHECK`, OFF ⇒ not taken)
+            DASH_DOOR_CHECK_COUNTS.rejected += 1;
+            const d = crossedDoorOf(walk);
+            row.kind = 'wrong-door';
+            row.why = `the dashed corridor leaves through another door (${d.kind} to level ${d.to}) than the undashed `
+                + `one (${crossedDoorOf(base).kind} to level ${crossedDoorOf(base).to}) — its length is about a different journey`;
         } else if (longest > PREVIEW_AGREEMENT_BOUND) {
             row.kind = 'leg-bound';
             row.why = `its longest leg is ${longest} tick(s), past the preview/drive `
@@ -9098,6 +9166,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
         }
         if (best) {
             dashWindowAccepts += 1; // ⛓ L12-DASH: read only by `DASH_WINDOW_REFILL`'s window
+            if (crossedDifferentDoor(base, best.walk)) DASH_DOOR_CHECK_COUNTS.acceptedWrong += 1; // ⛓ L12-DOOR: count only
             windows.push({ at, pattern: best.row.prefix });
             current = best.row.ticks;
             bestWalk = best.walk;
@@ -12904,6 +12973,9 @@ function execSpearPress(run, perTick, p, ctx, what) {
         const { transition } = run.advance(keys);
         if (transition) refuse(`${why} crossed to level ${transition.to_level} — a block is PER VISIT.`);
     };
+    // ⛓ hammer-phase L63 WAND-HIT (`PRESS_WAIT_HIT_REFUSED` ON only): the hits billed before the verb's first tick.
+    const hitRows = () => run.ledger('playerHits') ?? [];
+    const hits0 = PRESS_WAIT_HIT_REFUSED.enabled ? hitRows().length : null;
     const settle = (why) => {
         for (let i = 0; run.state.vx !== 0 || run.state.vy !== 0; i += 1) {
             if (i > 60) refuse(`${why} never came to rest.`);
@@ -12962,6 +13034,11 @@ function execSpearPress(run, perTick, p, ctx, what) {
         refuse(`${SPEAR_PRESS_BOUND} ticks after the thrust (tick ${pressTick}) ${p.blockId} is `
             + `${!l || l.removed ? 'GONE' : `at (${l.rect.x},${l.rect.y})`}, not `
             + `${p.destroys ? 'removed' : `settled on (${p.to.tx},${p.to.ty})`}.`);
+    }
+    // ⛓ hammer-phase L63 WAND-HIT (`PRESS_WAIT_HIT_REFUSED` ON only): a hit billed on the verb's own ticks refuses.
+    if (hits0 !== null) {
+        const why = pressWaitHitRefusal(hitRows().slice(hits0), { from, pressTick });
+        if (why) refuse(why);
     }
     if (prior !== p.slot) ctx.equip(prior);
     return {
@@ -29049,11 +29126,11 @@ export const PRESS_KILL_DONE_ON_WALK_DEFAULT = true;
  * with the same selection made first (`equip`, so the tape carries it) and the prior slot selected again after the
  * crossing's last tick; the drive's own `playerHits` check is unchanged (a hit refuses by name). No certificate → the
  * rung's refusal is the same "fires `wand`" one plus the fork's count. No sword slot, no fork, an equip already on
- * this tick → not asked. OFF (the default): never asked, byte-identical. `SEEDLING_AXE_TIMING_SWORD_SWAP=1` for a node
- * measurement or the page (`?seedlingSolverEnv=`, the worker thread); `withAxeTimingSwordSwap` for a test.
+ * this tick → not asked. OFF: never asked, byte-identical. ⚖ ON by default since the WBA split flip (user, 2026-12-07/08);
+ * `SEEDLING_AXE_TIMING_SWORD_SWAP=0` opts a node process out; `withAxeTimingSwordSwap` for a test.
  */
 export const AXE_TIMING_SWORD_SWAP = {
-    enabled: globalThis.process?.env?.SEEDLING_AXE_TIMING_SWORD_SWAP === '1',
+    enabled: globalThis.process?.env?.SEEDLING_AXE_TIMING_SWORD_SWAP !== '0',
 };
 /** The rung's swap asks, for a measurement: `{asked, certified, refused, landings}` (nothing reads them). `landings`:
  * the last 64 crossings a fork drove, `{t, n, whole, at, hit, gate}` (the landing; the gate's first source, or null). */
@@ -33271,10 +33348,24 @@ function solveSegmentUnder({
                     if (deadlineReached('axe-dodge')) { tripped = true; return true; }
                     return false;
                 };
+                // ⛓ AXE_PARTIAL_STALL (OFF: null, never set) — the first axe-clean stall stopped by a non-axe danger
+                const keepPartial = AXE_PARTIAL_STALL.enabled && CONTACT_FIDELITY.partialDodgeReprobe;
+                if (keepPartial) AXE_PARTIAL_STALL_COUNTS.asked += 1;
+                let partial = null;
                 const certified = (at, ticks) => {
                     if (AXE_DODGE_ASK_PER_PREVIEW.enabled && askAxe()) return null;
                     previews += 1;
                     const walk = previewWalkOrDeath(run, wps, tolerance, optsFor({ at, ticks }));
+                    if (keepPartial && partial === null && walk.truncated?.kind === 'stopped') {
+                        const ids = axePartialOf({ walk, at, ticks,
+                            stopSources: probeSamples(walk.samples.slice(-1), dangerExcept)?.sources ?? null,
+                            inReach: (sm) => h.sources.some((s) => axeCanReach(s.axe, playerBoxAt(sm.x, sm.y))) });
+                        if (ids) {
+                            partial = { at, ticks, walk, door, wps, partial: ids };
+                            AXE_PARTIAL_STALL_COUNTS.kept += 1;
+                            noteAxePartialStall({ t: run.ticksCompleted, level: run.level, at, ticks, partial: ids });
+                        }
+                    }
                     if (walk.truncated && walk.truncated.kind !== 'crossed') return null;
                     if (walk.samples.length < at + ticks) return null;
                     if (probeSamples(walk.samples, dangerExcept)) return null;
@@ -33344,7 +33435,7 @@ function solveSegmentUnder({
                         if (tripped) return null;
                     }
                 }
-                return null;
+                return partial;
             };
             /**
              * ⛓⛓⛓ fidelity AXETIMING D2 — **THE AXE TIMING RUNG: THE BLADE'S GAP, CROSSED ON ITS OWN CLOCK.**
@@ -33654,7 +33745,120 @@ function solveSegmentUnder({
                     timing = axeTimingCrossing();
                     if (timing.tripped) tripped = true;
                 }
-                if (!timing?.crossing && !tripped) dodge = axeStall(corridor, hit, AXE_DODGE_RUNG.offsets);
+                /**
+                 * ⛓ AXE_TURN_SIDE (OFF: not asked) — THE OTHER SIDE OF THE HUB, THE SIDE THE BLADE TURNS TOWARD
+                 * (`axeTurnSide.js`). Asked first when the planner's corridor turns round a hit axe's hub AGAINST its
+                 * blade: the corridors through a via inside the reach that turn WITH every hit blade, shortest first,
+                 * each certified by the bent-via search's own certificate (the walk as it stands, then the stall
+                 * search); the first is the dodge, driven below as a bent corridor is. MEASURED on L101 (report §3):
+                 * against the turn no stall is clean, and the bent-via search spends its leg bound before such a via.
+                 */
+                let turnWhy = null;
+                if (!timing?.crossing && !tripped && AXE_TURN_SIDE.enabled
+                    && turnsAgainst(run.state, corridor, hit.sources.map((s) => s.axe))) {
+                    AXE_TURN_SIDE_COUNTS.asked += 1;
+                    const tsAxes = hit.sources.map((s) => s.axe);
+                    const tsOpts = solverPlanOpts(run, contacts, goalPlanExtra);
+                    const pitch = tsOpts.lattice ?? DEFAULT_LATTICE;
+                    const cands = turnSideCandidates({ from: { x: run.state.x, y: run.state.y }, aim, corridor, axes: tsAxes,
+                        vias: viasNear(tsAxes, pitch, Math.ceil(((run.world.width ?? 0) * TILE_SIZE) / pitch),
+                            Math.ceil(((run.world.height ?? 0) * TILE_SIZE) / pitch)),
+                        plan: (a, b, last) => planWaypointsOrNull(run.world, a, b, last ? allowTeleporter : null, tsOpts) });
+                    AXE_TURN_SIDE_COUNTS.candidates += cands.length;
+                    const before = previews;
+                    const dangerous = (sm) => probeSamples([sm], dangerExcept) !== null;
+                    for (const c of cands) {
+                        if (deadlineReached('axe-dodge')) { tripped = true; break; }
+                        previews += 1;
+                        const walk = previewWalkOrDeath(run, c.wps, tolerance, axisAligned
+                            ? { strike: axisStrikeFor(run, dashMode), axisAligned, stopWhen: dangerous }
+                            : { strike: strikePolicyFor(run, { dashMode }), stopWhen: dangerous });
+                        if (walk.truncated?.kind === 'death') continue;
+                        const h = probeSamples(walk.samples, dangerExcept);
+                        if (!h && (!walk.truncated || walk.truncated.kind === 'crossed')) {
+                            dodge = { at: null, ticks: 0, walk: null, door: null, wps: c.wps, vias: [c.via] };
+                            break;
+                        }
+                        if (h && h.sources.every((s) => s.kind === 'hazard' && s.axe)) {
+                            const st = axeStall(c.wps, h, AXE_DODGE_RUNG.detourOffsets);
+                            if (st) { dodge = { ...st, vias: [c.via] }; break; }
+                            if (tripped) break;
+                        }
+                    }
+                    if (dodge) AXE_TURN_SIDE_COUNTS.crossed += 1;
+                    else turnWhy = `${cands.length} corridor(s) round the other side of the hub, turning with the blade, `
+                        + `certified none (${previews - before} preview(s) and their stall searches)`;
+                    noteAxeTurnSide({ t: run.ticksCompleted, candidates: cands.length, previews: previews - before,
+                        via: dodge?.vias?.[0] ?? null, stall: dodge && dodge.at !== null ? { at: dodge.at, ticks: dodge.ticks } : null,
+                        why: turnWhy });
+                }
+                /**
+                 * ⛓ AXE_HUB_HUG (OFF: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
+                 * Asked before the stall search when the corridor has an interior bend inside a named axe's reach: the
+                 * corridor pulled toward the hub, walked through its intermediate waypoints without the full stop, from a
+                 * doorstep stall, certified by the probe over every danger; the crossing is DRIVEN and the walk re-plans
+                 * from the far side (`{}`, AXETIMING's contract). MEASURED on L75's U (report §4): the stop at each
+                 * waypoint and the tile-centre line keep the walk in reach past the blade's phase window.
+                 */
+                if (!dodge && !timing?.crossing && !tripped && AXE_HUB_HUG.enabled) {
+                    AXE_HUB_HUG_COUNTS.asked += 1;
+                    const hubAxes = hit.sources.map((s) => s.axe);
+                    const hug = hubHugCorridor(corridor, run.state, hubAxes,
+                        planLegClear(run.world, allowTeleporter, solverPlanOpts(run, contacts, goalPlanExtra)));
+                    if (hug) {
+                        AXE_HUB_HUG_COUNTS.pulled += 1;
+                        const strikeOpts = axisAligned ? { strike: axisStrikeFor(run, dashMode), axisAligned }
+                            : { strike: strikePolicyFor(run, { dashMode }) };
+                        let asked = 0;
+                        const hubClock = axeVisitClock(run);
+                        const t0Hub = run.ticksCompleted;
+                        const legClear = planLegClear(run.world, allowTeleporter, solverPlanOpts(run, contacts, goalPlanExtra));
+                        const got = hubHugCrossing({ candidates: entryShifts(hug.wps, run.state, hubAxes, legClear),
+                            preview: (w, o) => previewWalkOrDeath(run, w, tolerance, { ...strikeOpts, ...o }),
+                            inReach: (sm) => hubAxes.some((a) => axeCanReach(a, playerBoxAt(sm.x, sm.y))),
+                            clean: (samples) => probeSamples(samples, dangerExcept) === null,
+                            ask: () => {
+                                if (asked >= AXE_HUB_HUG.maxPreviews) return false;
+                                if (deadlineReached('axe-dodge')) { tripped = true; return false; }
+                                asked += 1;
+                                return true;
+                            },
+                            steer: passThroughSteer(tolerance, (st, wp) => waypointReached(st, wp, tolerance, false)),
+                            period: Math.max(...hubAxes.map((a) => a.period)),
+                            offsets: AXE_DODGE_RUNG.offsets, step: AXE_DODGE_RUNG.step, rest: AXE_DODGE_RUNG.rest,
+                            axeHitAt: hubClock.v === null ? null : (sm, i) => {
+                                const u = t0Hub + i + 1 - hubClock.v + AXE_UPDATE_OFFSET;
+                                return u >= 1 && hubAxes.some((a) => axeHitsPlayer(a, u, playerBoxAt(sm.x, sm.y)) !== null);
+                            } });
+                        previews += got.previews;
+                        noteAxeHubHug({ t: run.ticksCompleted, moved: hug.moved, previews: got.previews,
+                            stall: got.crossing ? got.crossing.stall : null, entry: got.crossing?.entry ?? null, why: got.why });
+                        if (got.crossing) {
+                            const c = got.crossing;
+                            AXE_HUB_HUG_COUNTS.crossed += 1;
+                            dodgesSpent += 1;
+                            rowFor('dodge', refused, { hubHug: { stall: c.stall, ticks: c.upto, moved: hug.moved, entry: c.entry },
+                                axe: hit.sources[0].id, previews });
+                            const hitsBefore = run.ledger('playerHits').length;
+                            const from = run.ticksCompleted;
+                            for (const sm of c.walk.samples.slice(0, c.upto)) {
+                                const held = new Set(sm.held);
+                                perTick.push(held);
+                                const { transition } = run.advance(held);
+                                if (transition) break;
+                            }
+                            const took = run.ledger('playerHits').slice(hitsBefore);
+                            if (took.length > 0) {
+                                refuse(`${what}: AXE_HUB_HUG — the pulled crossing of ${hit.sources.map((s) => s.id).join(', ')} `
+                                    + `certified clean (stall ${c.stall.ticks} at sample ${c.stall.at}) was HIT on the run at `
+                                    + `t${took[0].t ?? '?'} by ${took[0].id ?? took[0].source ?? '?'} (driven t${from}..t${run.ticksCompleted}).`,
+                                { goal, obstacle: { kind: 'danger', id: hit.sources[0]?.id ?? null } });
+                            }
+                            return { escalations };
+                        }
+                    }
+                }
+                if (!dodge && !timing?.crossing && !tripped) dodge = axeStall(corridor, hit, AXE_DODGE_RUNG.offsets);
                 /**
                  * ⛓ AND WHEN THE PLANNER'S CORRIDOR HAS NO STALL, A BENT ONE MAY.
                  * Measured on L61: the shortest corridor from the L60 door climbs
@@ -33714,7 +33918,8 @@ function solveSegmentUnder({
                             + `${reasonsOf(hit)} (${previews} preview(s))`
                             + `${viaWhy ? `; and bent through via cells: ${viaWhy}` : ''}`
                             + `${timing && !timing.crossing ? `; and on the axe's clock at dash speed (AXETIMING, `
-                                + `${timing.previews} preview(s)): ${timing.why}` : ''}`;
+                                + `${timing.previews} preview(s)): ${timing.why}` : ''}`
+                            + `${turnWhy ? `; and round the other side of the hub (AXE_TURN_SIDE): ${turnWhy}` : ''}`;
                 }
             }
             /**
@@ -33774,7 +33979,10 @@ function solveSegmentUnder({
                     if (transition) return { escalations };
                 }
                 const wpAt = dodge.walk.samples[upto - 1]?.wp ?? 0;
-                return { wps: dodge.wps.slice(Math.max(0, wpAt)), escalations };
+                // ⛓ AXE_PARTIAL_STALL: a PARTIAL stall says so, so the walk re-probes the rest (OFF: never set)
+                if (dodge.partial) AXE_PARTIAL_STALL_COUNTS.driven += 1;
+                return { wps: dodge.wps.slice(Math.max(0, wpAt)), escalations,
+                    ...(dodge.partial ? { partial: dodge.partial } : {}) };
             }
             rowFor('dodge', refused);
             refused = { rung: 'dodge', why: dodgeWhy };
@@ -33844,7 +34052,31 @@ function solveSegmentUnder({
                     });
                     return last;
                 })();
+                const seriesKeep = PHASE_SERIES_PARTIAL.enabled && CONTACT_FIDELITY.partialDodgeReprobe;
+                if (seriesKeep) PHASE_SERIES_PARTIAL_COUNTS.asked += 1;
+                const idOf = (ph) => `${ph.tag}@${ph.x},${ph.y}`;
+                const phaseReachOf = (sm) => roomPhase.filter((ph) => phaseHazardCanReach(ph, playerBoxAt(sm.x, sm.y),
+                    run.world.world)).map(idOf);
+                // The rest screen's first hit (shifted sample `hitAt` of `smAt`) has a series partial's shape: preview it.
+                const seriesScreenStop = (from, ticks, hitAt, smAt) => {
+                    if (hitAt < 0) return false;
+                    const sm = smAt(hitAt);
+                    const by = roomPhase.filter((ph) => {
+                        const r = phaseHazardHit(run, ph, clock, t0 + hitAt + 1, playerBoxAt(sm.x, sm.y));
+                        return r !== null && r.hit !== null;
+                    }).map((ph) => ({ id: idOf(ph), phase: true }));
+                    const samples = Array.from({ length: hitAt + 1 }, (_, i) => smAt(i));
+                    return by.length > 0 && phaseSeriesPartialOf({ walk: { samples, truncated: { kind: 'stopped' } },
+                        at: from, ticks, stopSources: by, reachOf: phaseReachOf }) !== null;
+                };
+                // ⛓ PHASE_DODGE_ASK_PER_PREVIEW (OFF: the loop asks once per stall length, as before) — ON: once a preview
+                const perPreview = PHASE_DODGE_ASK_PER_PREVIEW.enabled;
+                const askPhase = () => {
+                    if (deadlineReached('phase-dodge')) { tripped = true; return true; }
+                    return false;
+                };
                 const certified = (at, ticks) => {
+                    if (perPreview && askPhase()) return null;
                     previews += 1;
                     const walk = previewWalkOrDeath(run, wps, tolerance, optsFor({ at, ticks }));
                     if (walk.truncated && walk.truncated.kind === 'stopped' && partial === null
@@ -33855,6 +34087,18 @@ function solveSegmentUnder({
                             && (!PHASE_PARTIAL_PREFIX.enabled || phasePartialPrefixClean(walk.samples,
                                 (sms) => probeSamples(sms, dangerExcept), { t: run.ticksCompleted, level: run.level, at, ticks }))) {
                             partial = { at, ticks, walk, door, wps, partial: next.sources.map((x) => x.id) };
+                        }
+                    }
+                    // ⛓ PHASE_SERIES_PARTIAL (OFF: not asked) — the first stall that crosses ANOTHER phase hazard's reach first
+                    if (seriesKeep && partial === null && walk.truncated?.kind === 'stopped') {
+                        const next = probeSamples(walk.samples.slice(-1), dangerExcept);
+                        const keep = next && phaseSeriesPartialOf({ walk, at, ticks, stopSources: next.sources,
+                            reachOf: phaseReachOf });
+                        if (keep && probeSamples(walk.samples.slice(0, keep.upto), dangerExcept) === null) {
+                            partial = { at, ticks, walk, door, wps, partial: keep.partial, series: true, upto: keep.upto };
+                            PHASE_SERIES_PARTIAL_COUNTS.kept += 1;
+                            notePhaseSeriesPartial({ t: run.ticksCompleted, level: run.level, at, ticks, upto: keep.upto,
+                                cleared: keep.cleared, partial: keep.partial });
                         }
                     }
                     if (walk.truncated && walk.truncated.kind !== 'crossed') return null;
@@ -33881,11 +34125,13 @@ function solveSegmentUnder({
                 for (const at of ats) {
                     let screen = null;
                     for (let ticks = 1; ticks < period; ticks += 1) {
-                        if (deadlineReached('phase-dodge')) { tripped = true; return null; }
+                        if (!perPreview && askPhase()) return null;
                         if (ticks <= rest || screen === null) {
                             const got = certified(at, ticks);
                             if (got) return got;
+                            if (tripped) return null;
                             if (ticks === rest && clock.v !== null) {
+                                if (perPreview && askPhase()) return null;
                                 previews += 1;
                                 const full = previewWalkOrDeath(run, wps, tolerance, axisAligned
                                     ? { strike: axisStrikeFor(run, dashMode), axisAligned, stall: { at, ticks: rest } }
@@ -33900,18 +34146,27 @@ function solveSegmentUnder({
                         if (screen === false) {
                             const got = certified(at, ticks);
                             if (got) return got;
+                            if (tripped) return null;
                             continue;
                         }
                         const shift = ticks - rest;
                         const still = screen[at + rest - 1];
                         let clear = true;
+                        let firstHit = -1;
                         for (let i = at; i < screen.length + shift && clear; i += 1) {
                             const sm = i < at + rest ? screen[i] : (i < at + ticks ? still : screen[i - shift]);
-                            if (hitsPhase(sm.x, sm.y, t0 + i + 1)) clear = false;
+                            if (hitsPhase(sm.x, sm.y, t0 + i + 1)) { clear = false; firstHit = i; }
+                        }
+                        // ⛓ PHASE_SERIES_PARTIAL (OFF: not asked) — a screen hit of a series partial's shape is previewed
+                        if (!clear && seriesKeep && partial === null
+                            && seriesScreenStop(at, ticks, firstHit, (i) => (i < at + rest ? screen[i] : (i < at + ticks ? still : screen[i - shift])))) {
+                            certified(at, ticks);
+                            if (tripped) return null;
                         }
                         if (!clear) continue;
                         const got = certified(at, ticks);
                         if (got) return got;
+                        if (tripped) return null;
                     }
                 }
                 return partial;
@@ -33919,6 +34174,7 @@ function solveSegmentUnder({
             const phased = hit.sources.map((s) => s.id).join(', ');
             let viaWhy = null;
             let laneWhy = null;
+            let wallWhy = null; // ⛓ BEAM_WALL_LANE (OFF: never set)
             if (dodgesSpent >= PHASE_DODGE_RUNG.maxPerSegment) {
                 dodgeWhy = `this segment has already stalled ${dodgesSpent} time(s) for a `
                     + `clocked danger (PHASE_DODGE_RUNG.maxPerSegment ${PHASE_DODGE_RUNG.maxPerSegment}) — `
@@ -33974,6 +34230,60 @@ function solveSegmentUnder({
                         }
                     }
                 }
+                /**
+                 * ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF: skipped) — THE WALL LANE before the stall grid:
+                 * when every reason is a beam tower's beam and no lane walk was kept above, the corridor is previewed
+                 * with its aim on the floor's edge the firing band never reaches (`beamWallLaneSteer`), after a stall
+                 * where the walk stands of 0, then 1..period-1 by the rung's step (one deadline ask each), and the
+                 * first walk that is CLEAN is kept (see the loop). Driven as a lane (its crossing is the walk's
+                 * arrival); none kept falls through to the stall grid, its reason named.
+                 */
+                if (BEAM_WALL_LANE.enabled && !dodge && !tripped && !axisAligned
+                    && hit.sources.every((s) => s.phase?.tag === 'beamtower')) {
+                    wallDodge: {
+                        const towers = roomPhase.filter((x) => x.tag === 'beamtower');
+                        const planOpts = solverPlanOpts(run, new Set(), {});
+                        const steer = beamWallLaneSteer(run, towers, clock, tolerance, corridor,
+                            (x, y) => plannerObstacleAt(run.world, x, y, null, planOpts) === null);
+                        if (steer === null) { wallWhy = 'a tower\'s live `y` is unknown'; break wallDodge; }
+                        // a stall where the walk stands (0, then the PHASE rung's own grid), each walk kept only CLEAN:
+                        // no danger on the probe and no beam at its update-exact price (BEAMLANE's crossing rule; no
+                        // progress partial — an axe or a body ahead stays the stall grid's question)
+                        for (let ticks = 0; ticks < PHASE_DODGE_RUNG.period; ticks += ticks === 0 ? 1 : PHASE_DODGE_RUNG.step) {
+                            if (deadlineReached('phase-dodge')) { tripped = true; break wallDodge; }
+                            previews += 1;
+                            BEAM_WALL_LANE_COUNTS.asked += 1;
+                            const walk = previewWalk(run, corridor, tolerance, { strike: strikePolicyFor(run, { dashMode }),
+                                steer, ...(ticks > 0 ? { stall: { at: 0, ticks } } : {}) });
+                            const crossedEarly = walk.truncated?.kind === 'crossed'
+                                && (walk.samples.at(-1)?.wp ?? -1) < corridor.length - 1;
+                            if (walk.truncated && (walk.truncated.kind !== 'crossed' || crossedEarly)) {
+                                wallWhy = `the wall-lane walk stopped (${walk.truncated.kind}`
+                                    + `${crossedEarly ? ' before the corridor\'s last leg' : ''}: ${walk.truncated.why})`;
+                                noteBeamWallLane({ tick: run.ticksCompleted, stall: ticks, kept: false, why: walk.truncated.kind });
+                                continue;
+                            }
+                            const met = probeSamples(walk.samples, dangerExcept);
+                            if (met || walk.samples.some((sm) => hitsPhase(sm.x, sm.y, sm.tick))) {
+                                wallWhy = met ? `the wall-lane walk meets ${reasonsOf(met)} at `
+                                    + `(${met.x.toFixed(1)},${met.y.toFixed(1)}) on tick ${met.tick}`
+                                    : 'the wall-lane walk is beamed at its update-exact price';
+                                noteBeamWallLane({ tick: run.ticksCompleted, stall: ticks, kept: false,
+                                    met: met ? met.sources.map((x) => x.id) : ['beam'],
+                                    ...(met ? { at: { x: met.x, y: met.y, tick: met.tick } } : {}) });
+                                continue;
+                            }
+                            BEAM_WALL_LANE_COUNTS.kept += 1;
+                            noteBeamWallLane({ tick: run.ticksCompleted, stall: ticks, kept: true, walked: walk.samples.length });
+                            dodge = { at: 0, ticks: walk.samples.length, walk, door: null, wps: corridor, wall: true,
+                                lane: { ticks: walk.samples.length, walked: walk.samples.length, wall: true, stall: ticks,
+                                    towers: towers.map((x) => `${x.tag}@${x.x},${x.y}`) } };
+                            break wallDodge;
+                        }
+                        wallWhy = `no stall of 0..${PHASE_DODGE_RUNG.period - 1} (step ${PHASE_DODGE_RUNG.step}) clears it; `
+                            + `the last: ${wallWhy}`;
+                    }
+                }
                 if (!dodge && !tripped) dodge = phaseStall(corridor, hit, PHASE_DODGE_RUNG.offsets);
                 if (!dodge && !tripped) {
                     const stalls = new Map();
@@ -34014,6 +34324,7 @@ function solveSegmentUnder({
                             + `(${previews} preview(s))${viaWhy ? `; and bent through via cells: ${viaWhy}` : ''}`;
                     // ⛓ BEAMLANE D1: the lane's own reason, named (absent OFF).
                     if (laneWhy) dodgeWhy += `; and the band-to-band lane: ${laneWhy}`;
+                    if (wallWhy) dodgeWhy += `; and the wall lane: ${wallWhy}`; // ⛓ BEAM_WALL_LANE (OFF: never set)
                 }
             }
             if (dodge) {
@@ -34023,7 +34334,8 @@ function solveSegmentUnder({
                     ...(dodge.lane ? { lane: dodge.lane } : {}),
                     ...(dodge.partial ? { partial: dodge.partial } : {}) });
                 if (dodge.at === null) return { wps: dodge.wps, escalations };
-                const upto = dodge.at + dodge.ticks;
+                const upto = dodge.upto ?? dodge.at + dodge.ticks; // ⛓ PHASE_SERIES_PARTIAL: through the gap (OFF: never set)
+                if (dodge.wall) BEAM_WALL_LANE_COUNTS.driven += 1; // ⛓ BEAM_WALL_LANE (OFF: never set)
                 /**
                  * ⛓ fidelity L105 D1b (`previewBeamTowerDrift`, OFF: not asked) — THE PREVIEW IS DRIVEN ONLY WHILE THE
                  * RUN IS ON IT. The arm plays the preview's keys open-loop, so a run the game moved off the previewed
@@ -34065,6 +34377,7 @@ function solveSegmentUnder({
                     }
                 }
                 const wpAt = dodge.walk.samples[upto - 1]?.wp ?? 0;
+                if (dodge.series) PHASE_SERIES_PARTIAL_COUNTS.driven += 1;
                 // ⛓ fidelity SPINNINGAXE D2: a PARTIAL stall says so, so the walk re-probes (`partialDodgeReprobe`).
                 return { wps: dodge.wps.slice(Math.max(0, wpAt)), escalations,
                     ...(dodge.partial ? { partial: dodge.partial } : {}) };
@@ -34456,6 +34769,51 @@ function solveSegmentUnder({
                 return { escalations };
             }
             refused = { rung: 'shove-hazard', why: shove.why };
+        }
+        // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF: not asked) — shoot a chaser into its harmless window, walk past
+        if (WAND_CHASER_WINDOW.enabled && hit.sources.some((sx) => sx.kind === 'chaser')) {
+            const finish = (f, keys) => {
+                try {
+                    const wps = planWaypoints(f.world, f.state, aim, allowTeleporter,
+                        axisAligned ? { ...solverPlanOpts(f, senseContacts(f)), manhattan: true } : solverPlanOpts(f, senseContacts(f)));
+                    for (let wi = 0; wi < wps.length; wi += 1) {
+                        const last = wi === wps.length - 1;
+                        const t = drive(f, wps[wi], keys, {
+                            until: (last && crossTo) ? 'transition' : 'arrival', tolerance, maxTicks: maxTicksPerTarget,
+                            avoidVolumes: true, contacts: senseContacts(f), crossTo, grazes: [], strike: null, axisAligned,
+                            intermediate: !last, what: `${what} (wand window) waypoint ${wi} (${wps[wi].x},${wps[wi].y})`,
+                        });
+                        if (t && crossTo) return { ok: true, transition: t };
+                    }
+                } catch (e) {
+                    if (!(e instanceof BotDriverV2Error)) throw e;
+                    return { ok: false, why: String(e.message).split('\n')[0].slice(0, 160) };
+                }
+                return crossTo ? { ok: false, why: 'reached the exit aim without a transition' } : { ok: true, transition: null };
+            };
+            let wandCorridor = Array.isArray(corridor) && corridor.length > 0 ? corridor : null;
+            if (wandCorridor === null) {
+                try {
+                    wandCorridor = planWaypoints(run.world, run.state, aim, allowTeleporter, solverPlanOpts(run, contacts));
+                } catch (e) {
+                    if (!(e instanceof BotDriverV2Error)) throw e;
+                }
+            }
+            const pass = deriveWandWindowPass(run, {
+                targets: hit.sources.filter((sx) => sx.kind === 'chaser').map((sx) => sx.id),
+                fork, corridor: wandCorridor, tolerance, finish, modelStagesHit: CONTACT_FIDELITY.wandShotChaserHit === true,
+                weapon: run.progress('primaryWeapon'), classes: ENEMY_CLASSES,
+                inventorySlots: run.progress('inventorySlots'), primary: run.progress('primary'),
+            });
+            if (pass.keys) {
+                rowFor('wand-window', refused, { target: pass.target, direction: pass.direction, branch: pass.branch,
+                    pressAt: pass.pressAt, landedAt: pass.landedAt, ticks: pass.ticks });
+                const rec = driveWandWindowPass(run, perTick, pass, (m) => refuse(`${what}: ${m}`, { goal }), equip);
+                records.push({ goal: goal.kind, strategy: 'wand-window', ...rec });
+                if (rec.transition) return { forced: { transition: rec.transition }, escalations };
+                return { escalations };
+            }
+            refused = { rung: 'wand-window', why: pass.why };
         }
         let baitWhy = null;
         if (body && body.stepped === false) {
@@ -38227,6 +38585,105 @@ function solveSegmentUnder({
                 } : {}),
             });
         };
+        /**
+         * ⛓⛓⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF; `pitLandingPick.js`) — the goal's own pit first; when that
+         * landing billed a hit in the destination level, each sibling pit tile of the level (same destination) is
+         * tried from the same tick on the rewind, and the fewest-ticks sibling that bills no hit and lands where the
+         * goal's landing is reachable by a static tile path is driven instead. None: the goal's own attempt stands.
+         */
+        const execReachPitLandingPick = (goal) => {
+            const t0 = perTick.length;
+            const rec0 = records.length;
+            const hitsNow = () => run.ledger('playerHits') ?? [];
+            const hits0 = hitsNow().length;
+            const own = (run.world.pitTiles ?? []).find((p) => p.tx === goal.pit.tx && p.ty === goal.pit.ty);
+            let dest = null;
+            let ownLanding = null;
+            if (own) {
+                try {
+                    const f = fallDestination(run.world, { x: own.rect.x + own.rect.w / 2, y: own.rect.y + own.rect.h / 2 });
+                    dest = f.to_level;
+                    ownLanding = { x: f.ctor.x + TILE_SIZE / 2, y: f.ctor.y + TILE_SIZE / 2 };
+                } catch (e) {
+                    if (!(e instanceof PhysicsV2Error)) throw e;
+                }
+            }
+            const world0 = run.world;
+            const siblings = dest === null ? []
+                : pitLandingSiblings(world0, goal.pit, (c) => fallDestination(world0, c).to_level, PIT_LANDING_PICK.maxSiblings,
+                    pitSiblingAllow(goal)); // ⛓ PIT PIN SOURCE GUARD: the producer's same-source, same-target tiles only
+            execReachPit(goal, goal);
+            const hit = dest === null ? [] : landingHits(hitsNow(), hits0, dest);
+            if (hit.length === 0 || siblings.length === 0) return;
+            PIT_LANDING_PICK_COUNTS.asked += 1;
+            const attempt = (s) => {
+                const back = rewind.to(t0);
+                const cut = records.splice(rec0);
+                const h0 = hitsNow().length;
+                const row = { tile: [s.tx, s.ty], ok: false };
+                const undo = () => {
+                    records.splice(rec0);
+                    records.push(...cut);
+                    back.undo();
+                };
+                try {
+                    execReachPit(goal, { pit: { tx: s.tx, ty: s.ty, x: s.tx * TILE_SIZE, y: s.ty * TILE_SIZE } });
+                    row.ticks = perTick.length - t0;
+                    row.hits = hitsNow().length - h0;
+                    row.level = run.level;
+                    let joined = false;
+                    if (row.hits === 0 && run.level === dest) {
+                        try {
+                            planTilePath(run.world, { x: run.state.x, y: run.state.y }, ownLanding);
+                            joined = true;
+                        } catch { /* no static tile path: not the goal's landing place */ }
+                    }
+                    row.joined = joined;
+                    row.ok = joined;
+                    if (joined) {
+                        // the landing's look-ahead: the rewind's fork at this tick, idle for `settleTicks`
+                        const f = rewind.replay(perTick.length);
+                        const fh0 = (f.playerHits ?? []).length;
+                        for (let k = 0; k < PIT_LANDING_PICK.settleTicks; k += 1) f.advance(NO_HELD_PREVIEW);
+                        row.settleHits = (f.playerHits ?? []).length - fh0;
+                    }
+                } catch (e) {
+                    goalPlanExtra = {};
+                    goalRides = new Set();
+                    if (!(e instanceof SolverRefusal)) {
+                        undo();
+                        throw e;
+                    }
+                    row.refused = String(e.message).split('\n')[0].slice(0, 200);
+                }
+                return { row, undo };
+            };
+            const tries = [];
+            for (const s of siblings) {
+                PIT_LANDING_PICK_COUNTS.tried += 1;
+                const a = attempt(s);
+                tries.push({ ...a.row, s });
+                a.undo();
+            }
+            const best = pickPitLanding(tries);
+            const note = { goal: [goal.pit.tx, goal.pit.ty], hits: hit, ownTicks: perTick.length - t0,
+                tried: tries.map(({ s, ...r }) => r) };
+            if (!best) {
+                notePitLandingPick({ ...note, picked: null });
+                return;
+            }
+            const a = attempt(best.s);
+            if (!a.row.ok || a.row.ticks !== best.ticks) {
+                a.undo();
+                notePitLandingPick({ ...note, picked: null, redrive: a.row });
+                return;
+            }
+            PIT_LANDING_PICK_COUNTS.picked += 1;
+            const landingPick = { ...note, tile: [best.s.tx, best.s.ty], ticks: best.ticks };
+            notePitLandingPick(landingPick);
+            const last = records.findLast((r) => r.goal === 'reach-pit');
+            if (last) last.landingPick = landingPick;
+        };
         if (goal.kind === 'reach-pit') {
             const prefix = arenaPrefixFor(run, goal);
             if (prefix) {
@@ -38236,7 +38693,9 @@ function solveSegmentUnder({
                 });
                 records.push(...enc.records);
             }
-            execReachPit(goal, goal);
+            // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a landing that is hit tries a sibling pit tile's landing.
+            if (PIT_LANDING_PICK.enabled && rewind) execReachPitLandingPick(goal);
+            else execReachPit(goal, goal);
             continue;
         }
         if (goal.kind === 'clear-tag') {

@@ -1180,6 +1180,18 @@
             "_comment": "F2 lab-maze-derived-view-copy (⚖ Robert Q1 'Refuse, point to preset', Q2 'New Lab set, say where', Q4 'Proposed wording', 2026-12-07; ⚖ js-35 (a)-(f)). seedling_playthrough_maze AP_1 in the APWorld editor; Edit ▸ on level_4 opens it VIEW-ONLY in the hosted maze lab (reloaded on the row's own library database, asserted absent), the room's original sent beside the document. The banner (exact text), the Seedling link (level 4) and 'Make an editable copy' are shown; two presses file two new Lab sets (own lineages, won't-play drafts, 'level_4 (editable copy)') and say where by exact text; the held room is untouched, the unedited close is No change, the committed payload byte-equal; the filed sets hold the copy alone (no original, no instance identity). Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-authored-exit-and-gate",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "F3 lab-maze-exits-entry-gates (⚖ Robert dabab599 Q3/Q4, de1838e2 Q6). The hosted maze lab on the row's own library database (asserted absent). The demo pack, ringed: room 0 takes an interior exit (Exit (interior) tool) and a one-way entry gate (Entry gate tool); CLOSE marks it maze_native; the exit is linked to room 2; REPORT refuses the compile by name with Q3's clause and saves a won't-play draft holding the marked room, the side-null exit, the gate and the link. Room 2's east exit gated door_red with the tool: REPORT saves a version, and rules.json's regions equal the same gate pasted in the payload. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-capture-keeps-blocks-buttons",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-capture-complete (⚖ Robert 02b836f8 'Capture fix first'). The hosted maze lab on the row's own library database (asserted absent). The demo pack's room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted as a one-room library: REPORT writes rules.json; room 0 opened and closed unedited (the capture runs), REPORT's rules.json regions equal the file's; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports the same. At base the close dropped all five. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-set-gated-room-derived",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -3102,6 +3114,12 @@
             "_comment": "seedling-checkpoints-panel (S3). seedling_atlas on js: one recorded arrival, then Export -> Clear (every run, IndexedDB empty) -> Import (a new run) is deep-equal and stored as it was; importing a record/set from another mount or a record with a bad version is refused by name and the store is unchanged. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-checkpoints-limits",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-checkpoints-limits (Robert 2026-12-10: runs kept per room and rooms kept, default 3, 0 = no limit; each run collapsible, collapsed by default). seedling_atlas on js, runs kept 3 / rooms kept 3 (restored after): one recorded arrival is the live run, three imports of its export make 4 runs; the oldest import is deleted in memory and IndexedDB, the live run stays though its id is the oldest, the message line reads '1 older run deleted (limit 3)'; every run header is collapsed, a click shows its row and Resume. Batch seedling-js."
+        },
+        {
             "id": "seedling-js-runtime-checkpoints-storage-panel-clear",
             "enabled": true,
             "category": "Seedling JS runtime",
@@ -3172,6 +3190,61 @@
             "id": "panel-on-demand-background-raise-keeps-closed",
             "enabled": true,
             "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-closed-console-still-checks",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "panel-on-demand-closed-regions-still-moves",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "late-panel-setup-sweep",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "late-panel-setup-locations-items",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "late-panel-setup-regions-navigate",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "late-panel-setup-spoiler-checklist-jump",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "small-default-layout-boot",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "small-default-loops-mode-boot",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "welcome-shows-on-request",
+            "enabled": true,
+            "category": "Welcome"
+        },
+        {
+            "id": "welcome-buttons-open-their-panels",
+            "enabled": true,
+            "category": "Welcome"
+        },
+        {
+            "id": "welcome-dont-show-again-persists",
+            "enabled": true,
+            "category": "Welcome"
         }
     ]
 }

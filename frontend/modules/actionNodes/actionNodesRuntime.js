@@ -58,7 +58,7 @@
 
 import {
     whyNot, isCleared, isReached, waitOf, formatClock, unitAmountOf, questionsPartOf, shutByOf, solvedFlagOf, travelPartOf,
-    travelModelOf, travelOf, regionNameOf,
+    travelModelOf, travelOf, regionNameOf, progressStepsOf, progressZeroOf,
 } from './actionModel.js';
 import { travelChangedText, whereYouAreText } from './regionWords.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
@@ -334,6 +334,12 @@ export class ActionNodesRuntime {
 
     /** The pool's unit ("h"), or '' when the world names none. */
     poolUnit() { return this.model?.pool?.unit || ''; }
+
+    /** AN-FRACPROGRESS-1: the progress line's steps per unit (`progressStepsOf`: a minute when clocked), or null. */
+    progressSteps() { return progressStepsOf(this.model); }
+
+    /** AN-FRACPROGRESS-1: the progress line's text for nothing done (`progressZeroOf`: "0 min" when clocked), or null. */
+    progressZero() { return progressZeroOf(this.model); }
 
     /** An amount of the pool with its unit: "2 h" (clock time in a clocked world: "30 min"), or "2" with no unit. */
     formatAmount(n) {

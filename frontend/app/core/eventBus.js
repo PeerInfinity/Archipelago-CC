@@ -13,8 +13,24 @@ function log(level, message, ...data) {
   }
 }
 
+/**
+ * STICKY events: boot-time signals a panel created LATER (a reopened tab, a
+ * panel Quick Launch opens) would otherwise never hear. The bus keeps the LAST
+ * payload of these, and only these, so `subscribeWithReplay` can hand it to a
+ * late subscriber once. Every other event is delivered exactly as before and
+ * nothing of its payload is kept.
+ */
+export const STICKY_EVENTS = Object.freeze(['app:readyForUiDataLoad', 'stateManager:ready', 'stateManager:rulesLoaded']);
+
 export class EventBus {
   constructor() {
+    this.stickyEvents = new Set(STICKY_EVENTS);
+    this.stickyRecords = new Map(); // sticky eventName -> { data, seq }
+    // Replays delivered, `{ event, moduleName }` in order: none at boot (a boot-open panel subscribes
+    // before the event fires), one per late subscription. Read by the in-app rows and the boot probe.
+    this.stickyReplays = [];
+    this.replayQueue = []; // replays asked for while one runs (see replaySticky)
+    this.replaying = false;
     this.events = {}; // eventName -> Array<{moduleName, callback, enabled}>
     this.publishers = {}; // eventName -> Map<moduleName, {enabled}>
     this.publishCounts = {}; // eventName -> Map<publisherModuleName, count>
@@ -123,7 +139,8 @@ export class EventBus {
       throw new Error('Module name is required for eventBus.publish()');
     }
 
-    if (!this.events[event]) {
+    const sticky = this.stickyEvents.has(event);
+    if (!this.events[event] && !sticky) {
       return; // No subscribers, but that's okay
     }
 
@@ -137,6 +154,13 @@ export class EventBus {
     if (!publisherInfo.enabled) {
       log('debug', `Publisher ${publisherModuleName} is disabled for event ${event}. Ignoring publish.`);
       return;
+    }
+
+    if (sticky) {
+      // Recorded even with no subscribers: a late one replays it.
+      const seq = (this.stickyRecords.get(event)?.seq ?? 0) + 1;
+      this.stickyRecords.set(event, { data, seq });
+      if (!this.events[event]) return;
     }
 
     // Increment publish count for this event/publisher combination
@@ -174,6 +198,49 @@ export class EventBus {
     if (this.events[event].length === 0) {
       delete this.events[event];
     }
+  }
+
+  /** The last published payload of a sticky event, `{ data, seq }`, or null. */
+  getStickyRecord(event) {
+    return this.stickyRecords.get(event) ?? null;
+  }
+
+  /**
+   * Hand a sticky event's LAST payload to `callback` once, SYNCHRONOUSLY — inside
+   * the late panel's constructor, as the panels' own "already loaded → set up now"
+   * checks do. It must be synchronous: a reopened tab is created inside
+   * `ui:activatePanel` (S2 keeps its module enabled), so `afterPanelOpen` sends its
+   * navigate at once, and the navigate's subscription comes from this setup.
+   * A replay asked for while another runs (a setup that subscribes to the next
+   * boot signal: Regions, Exits) is QUEUED and runs when the outer one returns, in
+   * order, as at boot; a queued replay is skipped if a publish delivered the event
+   * meanwhile (seq) or `callback` is no longer subscribed and enabled. Returns
+   * true when a replay was delivered or queued.
+   */
+  replaySticky(event, callback) {
+    const record = this.stickyRecords.get(event);
+    if (!record) return false;
+    const deliver = () => {
+      if (this.stickyRecords.get(event)?.seq !== record.seq) return; // a real publish delivered it
+      const subscriber = (this.events[event] ?? []).find((s) => s.callback === callback);
+      if (!subscriber || !subscriber.enabled) return;
+      this.stickyReplays.push({ event, moduleName: subscriber.moduleName });
+      try {
+        callback(record.data);
+      } catch (error) {
+        this.handlerErrorCount += 1;
+        log('error', handlerErrorMessage(event, subscriber.moduleName), error);
+      }
+    };
+    this.replayQueue.push(deliver);
+    if (this.replaying) return true;
+    this.replaying = true;
+    try {
+      while (this.replayQueue.length) this.replayQueue.shift()();
+    } finally {
+      this.replaying = false;
+    }
+    return true;
   }
 
   // Methods to enable/disable publishers and subscribers
@@ -226,6 +293,21 @@ export class EventBus {
 
 // Create and export a singleton instance
 export const eventBus = new EventBus();
+
+/**
+ * Subscribe `handler` to `event` through a module's own bus (so the Events
+ * panel lists it under that module, as before) and, if `event` is sticky and
+ * has already fired, replay its last payload to it once, synchronously
+ * (`replaySticky`). A
+ * panel open at boot subscribes before the event fires and sees no replay; a
+ * panel created after boot gets the setup it missed. Returns what
+ * `moduleBus.subscribe` returns.
+ */
+export function subscribeWithReplay(moduleBus, event, handler, bus = eventBus) {
+  const unsubscribe = moduleBus.subscribe(event, handler);
+  bus.replaySticky(event, handler);
+  return unsubscribe;
+}
 
 // Also export as default for convenience
 export default eventBus;

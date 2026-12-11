@@ -1131,3 +1131,488 @@ registerTest({
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+/* ══════════════════════════════════════════════════════════════════════
+ * F3 lab-maze-exits-entry-gates — AN AUTHORED INTERIOR EXIT AND ENTRY GATE, THROUGH THE LAB'S OWN TOOLS
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * ⚖ Robert dabab599 (Q3 the export clause, Q4 the sentences and labels), de1838e2 (Q6 the success lines), 4fd6bb0a (Q5).
+ * The hosted maze lab, on the row's OWN library database (asserted absent).
+ *  1. The demo pack, ringed. Room 0 opened; the Exit (interior) tool places an exit on a free floor cell (the status
+ *     line says "Placed interior exit exit_4 at (x,y)."; the outline is drawn), and the Entry gate tool sets a one-way
+ *     gate. CLOSE folds it as one replace-room: the entry is `maze_native`, `interior_exits` 1, the exit side-null. The
+ *     new exit is linked to room 2's exit_0 (the set's CONNECT gesture): five links. REPORT
+ *     refuses the compile by name with Q3's clause, and the save is a won't-play DRAFT; the saved library, read back,
+ *     holds the marked room, the side-null exit and the gate.
+ *  2. The demo pack again, ringed: room 3's north exit is gated `door_red` on every floor approach with the Entry gate
+ *     tool, CLOSE, REPORT: no refused row, a VERSION, and rules.json's regions equal those of the same gate written in
+ *     the payload and pasted (the authored gate exports as the file's).
+ * The frame is put back, the world reloaded, the page's and the row's databases deleted.
+ */
+const AUTHORED_ROW_ID = 'maze-lab-authored-exit-and-gate';
+const SIZE11 = Object.freeze({ width: 11, height: 11 });
+
+async function testMazeLabAuthoredExitAndGate(tc) {
+  const dbName = dbNameOf(AUTHORED_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const L = () => win()?.__labLibrary ?? null;
+  const S = () => win()?.__mazeLab?.set ?? null;
+  const status = () => doc()?.getElementById('status')?.textContent ?? '';
+  let pageDb = null;
+  try {
+    const { emptyMazeOverlay, memberReadsOf } = await rowModules();
+    const { stampLibraryIdentity } = await import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js'));
+    const pack = await (await fetch(appUrl('./region-libraries/demo-maze-pack.json'))).json();
+
+    clearCaches();
+    await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
+    lab.iframe.src = `${bootSrc}&source=set&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labSetText') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database, its SET arm ready', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
+    const paste = async (value, until, label) => {
+      // ⛓ the LOAD note is cleared first and must refill: a re-paste of the SAME pack says the same sentence, and a
+      //   condition that held before the press would pass while the new session is still being built
+      const note = () => doc()?.getElementById('labSetLoadNote')?.textContent ?? '';
+      doc().getElementById('labSetLoadNote').textContent = '';
+      doc().getElementById('labSetText').value = json(value);
+      doc().getElementById('labSetLoad').click();
+      const ok = await tc.pollForCondition(() => note() !== '' && until(), label, 30000, 100);
+      if (!ok) {
+        tc.log(`${label}: load note "${doc()?.getElementById('labSetLoadNote')?.textContent ?? ''}" · set note `
+          + `"${doc()?.getElementById('editSetNote')?.textContent ?? ''}" · status "${status()}" · links ${S()?.links}`, 'warn');
+      }
+      tc.reportCondition(label, !!ok);
+      return !!ok;
+    };
+    const ringOf = (extra = []) => ({
+      ...emptyMazeOverlay(),
+      links: [...RING.map(([a, ea, b, eb]) => ({ from: [a, ea], to: [b, eb], one_way: false })), ...extra],
+    });
+    /**
+     * Click a cell; returns how many times the page read the canvas's rect during the click: ONE per live click
+     * listener that turns a press into a cell (`cellAt`): the page's `selectTile` publisher and the open room's tool.
+     */
+    const clickCell = (x, y) => {
+      const canvas = doc().getElementById('canvas');
+      const r = canvas.getBoundingClientRect();
+      let reads = 0;
+      const own = canvas.getBoundingClientRect;
+      canvas.getBoundingClientRect = function () { reads += 1; return own.call(this); };
+      try {
+        canvas.dispatchEvent(new (win().MouseEvent)('click', {
+          bubbles: true, clientX: r.left + ((x + 0.5) * r.width) / SIZE11.width, clientY: r.top + ((y + 0.5) * r.height) / SIZE11.height,
+        }));
+      } finally {
+        delete canvas.getBoundingClientRect;
+      }
+      return reads;
+    };
+    const openRoom = async (i) => {
+      doc().getElementById(`editSetRowOpen_${i}`).click();
+      const ok = await tc.pollForCondition(() => S()?.openRoom === i, `room ${i} opens`, WAIT, 100);
+      tc.reportCondition(`room ${i} opens in the SET arm`, !!ok);
+      return !!ok;
+    };
+    const arm = (kind) => doc().querySelector(`#labSetFeatureTools button[data-feature="${kind}"]`)?.click();
+    const pickSelect = (feature, text) => {
+      const sel = doc().querySelector(`#labSetFeatureTools select[data-feature="${feature}"]`);
+      const opt = [...(sel?.options ?? [])].find((o) => o.textContent === text);
+      if (!sel || !opt) return false;
+      sel.value = opt.value;
+      sel.dispatchEvent(new (win().Event)('change', { bubbles: true }));
+      return true;
+    };
+    const savedAfter = async (n0, label) => tc.pollForValue(() => {
+      const r = L();
+      const list = (r?.saves ?? []).filter((x) => x.status === 'saved');
+      return r?.inFlight === 0 && list.length > n0 ? list[list.length - 1] : null;
+    }, label, WAIT, 100);
+    const savedCount = () => (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
+    const freeFloor = (p, avoid = []) => {
+      const taken = new Set([[p.entrance.x, p.entrance.y], ...p.exits.map((e) => [e.x, e.y]), ...(p.items ?? []).map((i) => [i.x, i.y]),
+        ...(p.obstacles ?? []).map((o) => [o.x, o.y]), ...avoid].map(([x, y]) => `${x},${y}`));
+      const at = p.tiles.findIndex((t, i) => t === 0 && !taken.has(`${i % p.width},${Math.floor(i / p.width)}`));
+      return at < 0 ? null : { x: at % p.width, y: Math.floor(at / p.width) };
+    };
+
+    // ── 1. room 0: an interior exit and a one-way gate, authored with the tools ──
+    if (!await paste(pack, () => S()?.library_id === pack.library_id && S()?.mounted === true, 'the SET arm holds the demo pack')) return tc.getOverallResult();
+    if (!await paste(ringOf(), () => S()?.links === RING.length && S()?.mounted === true, 'the ring is drawn (four links)')) return tc.getOverallResult();
+
+    // ── 2. room 3's north exit (the ring's way back to room 0) gated door_red with the tool: it EXPORTS, as the same gate
+    //    pasted in the payload. ⛓ Room 3 opens FIRST and room 0 second: before F3 gave each open room its own lifetime, a
+    //    closed room's tool kept its canvas listener and re-rendered the page under the second room's click (it landed
+    //    rows off), so the second room's clicks landing on the named cell are this row's pin on that fix ──
+    const GATE_ROOM = 3;
+    const p2 = pack.entries[GATE_ROOM].payload;
+    const ex = p2.exits.find((e) => e.exit_id === 'exit_0');
+    const STEP = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+    const approaches = Object.entries(STEP).filter(([, [dx, dy]]) => {
+      const x = ex.x - dx;
+      const y = ex.y - dy;
+      return x >= 0 && y >= 0 && x < p2.width && y < p2.height && p2.tiles[y * p2.width + x] === 0;
+    }).map(([dir]) => dir);
+    tc.reportCondition(`precondition: room ${GATE_ROOM}'s exit_0 (${ex.x},${ex.y}) has floor approaches ${json(approaches)}`, approaches.length > 0);
+    const reportRules = async (label) => {
+      const n = savedCount();
+      doc().getElementById('editSetReport').click();
+      const saved = await savedAfter(n, `the ${label} REPORT's save landed`);
+      const rowsNow = [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent);
+      tc.reportCondition(`the ${label} REPORT has no refused compile row`, !rowsNow.some((t) => t.includes('compileRegionAtlas REFUSED')));
+      tc.assertEqual(`the ${label} REPORT saved a VERSION`, false, saved?.draft ?? null);
+      const savedDocs = saved ? await withLibrary(dbName, async (lib) => {
+        const got = await lib.getEntry(saved.entry_id);
+        const out = [];
+        for (const { ref } of memberReadsOf(got?.entry ?? got)) {
+          const d = await lib.get(ref);
+          if (d.status === 'held') out.push(d.doc);
+        }
+        return out;
+      }) : [];
+      const gated = savedDocs.find((d) => Array.isArray(d?.entries))?.entries?.[GATE_ROOM] ?? null;
+      tc.log(`${label}: the saved room ${GATE_ROOM} carries entry_gates ${json(gated?.payload?.entry_gates ?? null)}`);
+      const presses = win().__editorSetRulesPresses ?? 0;
+      doc().getElementById('editDownloadRules').click();
+      return tc.pollForValue(() => (win().__editorSetRulesPresses > presses ? win().__editorSetRulesOut ?? null : null),
+        `the ${label} rules.json was written`, WAIT, 100);
+    };
+    if (!await openRoom(GATE_ROOM)) return tc.getOverallResult();
+    arm('gate');
+    tc.reportCondition('the gate select offers door_red', pickSelect('gate', 'door_red'));
+    for (const dir of approaches) {
+      const ops = S()?.openRoomOps ?? 0;
+      pickSelect('gateDir', `entering this cell moving ${dir}`);
+      clickCell(ex.x, ex.y);
+      await tc.pollForCondition(() => S()?.openRoomOps === ops + 1, `the ${dir} gate was set`, WAIT, 50);
+      tc.reportCondition(`the gate landed on (${ex.x},${ex.y}) moving ${dir} (⚖ Robert Q6): ${status().slice(0, 80)}`,
+        status().startsWith(`Set entry gate at (${ex.x},${ex.y}) entering moving ${dir}: door_red.`));
+    }
+    tc.assertEqual('one gate op per approach', approaches.length, S()?.openRoomOps ?? null);
+    const n3 = savedCount();
+    doc().getElementById('editRoomClose').click();
+    await tc.pollForCondition(() => S()?.openRoom === null, `room ${GATE_ROOM} closed`, WAIT, 100);
+    await savedAfter(n3, 'the close was filed');
+    const authoredRules = await reportRules('tool-gated');
+
+    // ── then room 0, in the same library (room 3's gate stays: it changes nothing below) ──
+    if (!await openRoom(0)) return tc.getOverallResult();
+    const p0 = pack.entries[0].payload;
+    const at = freeFloor(p0);
+    const gateAt = freeFloor(p0, [[at.x, at.y]]);
+    tc.reportCondition(`precondition: room 0 has two free floor cells (${json(at)}, ${json(gateAt)})`, !!at && !!gateAt);
+    const labels = [...doc().querySelectorAll('#labSetFeatureTools button')].map((b) => b.textContent);
+    tc.assertEqual('the tool box: Exit (interior), Entry gate, Delete exit (⚖ Robert Q4 #8)',
+      json(['⊚ Exit (interior)', '⇥ Entry gate', 'Delete exit']), json(labels));
+    tc.assertEqual('the palette box is still one button per PALETTE_ENTRIES row (10)', 10,
+      doc().querySelectorAll('#labSetPalette button').length);
+    arm('exit');
+    // ⛓ js-37: a CLOSED room leaves no live click listener — room 3 was opened and closed before this one, so a third
+    //   read here is its tool still answering clicks (the defect F3's per-room lifetime fixed)
+    tc.assertEqual('the click reaches ONE room tool (selectTile + the open room: 2 rect reads), not a closed room\'s too',
+      2, clickCell(at.x, at.y));
+    const placed = await tc.pollForCondition(() => S()?.openRoomOps === 1, 'the exit was placed (one room op)', WAIT, 50);
+    tc.assertEqual('the status line says the exit was placed (⚖ Robert Q6)', `Placed interior exit exit_4 at (${at.x},${at.y}).`,
+      placed ? status().slice(0, `Placed interior exit exit_4 at (${at.x},${at.y}).`.length) : status());
+    tc.assertEqual('the placed exit is selected and outlined', 'exit/exit_4', `${S()?.featureTool?.armed}/${S()?.featureTool?.selectedExit}`);
+    arm('gate');
+    tc.reportCondition('the gate select offers "one-way (no entry)"', pickSelect('gate', 'one-way (no entry)'));
+    tc.reportCondition('the direction select offers "entering this cell moving E"', pickSelect('gateDir', 'entering this cell moving E'));
+    clickCell(gateAt.x, gateAt.y);
+    const gated = await tc.pollForCondition(() => S()?.openRoomOps === 2, 'the gate was set (two room ops)', WAIT, 50);
+    tc.reportCondition(`the status line says the gate was set: ${status().slice(0, 90)}`,
+      !!gated && status().startsWith(`Set entry gate at (${gateAt.x},${gateAt.y}) entering moving E: one-way (no entry).`));
+    const n1 = savedCount();
+    doc().getElementById('editRoomClose').click();
+    const closed = await tc.pollForCondition(() => S()?.openRoom === null, 'the room closed', WAIT, 100);
+    tc.reportCondition('CLOSE folded the room', !!closed);
+    await savedAfter(n1, 'the close was filed');
+
+    // ── the new exit, linked to room 2's exit_0 with the set's own CONNECT gesture (a pasted overlay is checked
+    //    against the library as pasted, which has no exit_4): pick the door and its target, click room 0, then room 2 ──
+    const pickById = (id, value) => {
+      const sel = doc().getElementById(id);
+      if (![...(sel?.options ?? [])].some((o) => o.value === value)) return false;
+      sel.value = value;
+      sel.dispatchEvent(new (win().Event)('change', { bubbles: true }));
+      return true;
+    };
+    const clickStripRoom = (i) => {
+      const c = doc().getElementById('editSetOverview');
+      const r = c.getBoundingClientRect();
+      const at = { bubbles: true, clientX: r.left + (r.width / (S()?.rooms ?? 1)) * (i + 0.5), clientY: r.top + r.height * 0.75 };
+      for (const t of ['mousedown', 'mouseup', 'click']) c.dispatchEvent(new (win().MouseEvent)(t, at));
+    };
+    const opsBefore = S()?.ops ?? 0;
+    doc().getElementById('editSetGesture').click();
+    tc.reportCondition('the exit list offers exit_4', pickById('editSetExitList', 'exit_4'));
+    tc.reportCondition('the target list offers exit_0', pickById('editSetTargetExit', 'exit_0'));
+    clickStripRoom(0);
+    clickStripRoom(2);
+    const linked = await tc.pollForCondition(() => S()?.links === RING.length + 1 && S()?.ops === opsBefore + 1,
+      'the new exit is linked (five links, one connect)', WAIT, 100);
+    if (!linked) {
+      tc.log(`connect: set note "${doc()?.getElementById('editSetNote')?.textContent ?? ''}" · status "${status()}" · `
+        + `links ${S()?.links} · ops ${S()?.ops}`, 'warn');
+    }
+    tc.reportCondition('the new exit is linked to room 2\'s exit_0 (five links)', !!linked);
+    if (!linked) return tc.getOverallResult();
+    const n2 = savedCount();
+    doc().getElementById('editSetReport').click();
+    const draft = await savedAfter(n2, 'the REPORT\'s save landed');
+    const rows = [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent);
+    const refused = rows.find((t) => t.includes('compileRegionAtlas REFUSED')) ?? '';
+    tc.log(`authored-exit compile row: ${refused}`);
+    tc.reportCondition('the REPORT refuses the compile by name, with Q3\'s clause (⚖ Robert dabab599)',
+      refused.includes('the room "mz_cross" ("Crossroads") cannot be exported: it carries interior exits (1 — teleporters / doors / seams). '
+        + 'It is a Seedling-derived room, an editable copy of one, or a room with authored interior exits, and the lab cannot yet derive'));
+    tc.assertEqual('the REPORT saved a won\'t-play DRAFT', true, draft?.draft ?? null);
+    const held = draft ? await withLibrary(dbName, async (lib) => {
+      const got = await lib.getEntry(draft.entry_id);
+      const out = {};
+      for (const { role, ref } of memberReadsOf(got?.entry ?? got)) {
+        const d = await lib.get(ref);
+        out[role] = d.status === 'held' ? d.doc : null;
+      }
+      return out;
+    }) : null;
+    const libDoc = Object.values(held ?? {}).find((d) => Array.isArray(d?.entries)) ?? null;
+    const overlayDoc = Object.values(held ?? {}).find((d) => Array.isArray(d?.links)) ?? null;
+    const room0 = libDoc?.entries?.[0] ?? null;
+    tc.log(`saved roles: ${json(Object.keys(held ?? {}))}`);
+    tc.assertEqual('the saved room 0 is maze_native with one interior exit', 'true/1',
+      `${room0?.maze_native}/${room0?.interior_exits}`);
+    tc.assertEqual('…its exit_4 is side-null at the placed cell', json({ x: at.x, y: at.y, side: null }),
+      json((({ x, y, side }) => ({ x, y, side }))(room0?.payload?.exits?.find((e) => e.exit_id === 'exit_4') ?? {})));
+    tc.assertEqual('…its one-way gate is kept', json([[gateAt.x, gateAt.y, 'E', null]]),
+      json((room0?.payload?.entry_gates ?? []).map((g) => [g.x, g.y, g.dir, g.gate])));
+    tc.reportCondition('…and the saved overlay holds the new exit\'s link',
+      (overlayDoc?.links ?? []).some((l) => json(l.from) === json([0, 'exit_4']) && json(l.to) === json([2, 'exit_0'])));
+
+    const filed = stampLibraryIdentity({
+      ...pack, library_id: 'f3-file-gate', name: 'Demo pack, gate in the payload',
+      entries: pack.entries.map((e, i) => (i === GATE_ROOM ? {
+        ...e, payload: { ...e.payload, entry_gates: approaches.map((dir) => ({ x: ex.x, y: ex.y, dir, gate: 'door_red' })) },
+      } : e)),
+    });
+    if (!await paste(filed, () => S()?.library_id === filed.library_id && S()?.mounted === true, 'the SET arm holds the file-gated pack')) return tc.getOverallResult();
+    if (!await paste(ringOf(), () => S()?.links === RING.length && S()?.mounted === true, 'the file-gated pack is ringed')) return tc.getOverallResult();
+    const fileRules = await reportRules('file-gated');
+    const regionsOf = (r) => json(r?.regions ?? null);
+    tc.reportCondition('rules.json carries the gate (`key_red` in an access rule)', json(authoredRules ?? '').includes('"key_red"'));
+    tc.assertEqual('the tool-authored gate exports exactly as the same gate written in the payload (regions)',
+      regionsOf(fileRules), regionsOf(authoredRules));
+  } catch (e) {
+    tc.reportCondition(`the authored exit-and-gate row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { pageDb = win()?.__labLibrary?.dbName ?? null; } catch { /* the frame may be gone */ }
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await deletePageDb(tc, pageDb, dbName);
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: AUTHORED_ROW_ID,
+  name: 'Maze lab: an interior exit and an entry gate authored with the lab\'s tools; refused at export by name, a gate alone exports as the file\'s',
+  description: 'F3 lab-maze-exits-entry-gates (⚖ Robert dabab599 Q3/Q4, de1838e2 Q6): the hosted maze lab on the row\'s own database '
+    + '(asserted absent). The demo pack, ringed: room 0 takes an interior exit (Exit (interior) tool; "Placed interior exit…"; outlined) '
+    + 'and a one-way gate (Entry gate tool); CLOSE marks it maze_native; the exit is linked to room 2; REPORT refuses the compile by '
+    + 'name with Q3\'s clause and saves a won\'t-play draft holding the marked room, the side-null exit, the gate and the link. Then room '
+    + '3\'s north exit is gated door_red with the tool: REPORT saves a version, and rules.json\'s regions equal the same gate pasted in '
+    + 'the payload. The frame is put back, the world reloaded, the databases deleted.',
+  testFunction: testMazeLabAuthoredExitAndGate,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * lab-maze-capture-complete — A ROOM'S BLOCKS, BUTTONS AND BUTTON ACTIONS SURVIVE THE LAB (⚖ Robert 02b836f8)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * The hosted maze lab, on the row's OWN library database (asserted absent). A one-room library: the demo pack's room 0
+ * (edge exits only) with all five licensed fields written in its payload (`blocks`, `block_lib`, `buttons`, `buttonLib`,
+ * `action_lib`), pasted. REPORT → rules.json (the file's export). Room 0 opened and CLOSED unedited (the capture runs) →
+ * REPORT → rules.json, equal to the file's. The saved library, read back from the database, holds the five byte-equal;
+ * pasted back (a reload), REPORT → rules.json, equal again. The frame is put back, the world reloaded, the page's and
+ * the row's databases deleted. ⛔ At base the close dropped all five.
+ */
+const CAPTURE_ROW_ID = 'maze-lab-capture-keeps-blocks-buttons';
+
+async function testMazeLabCaptureKeepsBlocksButtons(tc) {
+  const dbName = dbNameOf(CAPTURE_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const L = () => win()?.__labLibrary ?? null;
+  const S = () => win()?.__mazeLab?.set ?? null;
+  let pageDb = null;
+  try {
+    const { memberReadsOf } = await rowModules();
+    const { stampLibraryIdentity } = await import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js'));
+    const pack = await (await fetch(appUrl('./region-libraries/demo-maze-pack.json'))).json();
+
+    clearCaches();
+    await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
+    lab.iframe.src = `${bootSrc}&source=set&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labSetText') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database, its SET arm ready', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
+    const paste = async (value, until, label) => {
+      const note = () => doc()?.getElementById('labSetLoadNote')?.textContent ?? '';
+      doc().getElementById('labSetLoadNote').textContent = '';
+      doc().getElementById('labSetText').value = json(value);
+      doc().getElementById('labSetLoad').click();
+      const ok = await tc.pollForCondition(() => note() !== '' && until(), label, 30000, 100);
+      if (!ok) tc.log(`${label}: load note "${note()}" · set note "${doc()?.getElementById('editSetNote')?.textContent ?? ''}"`, 'warn');
+      tc.reportCondition(label, !!ok);
+      return !!ok;
+    };
+    const savedAfter = async (n0, label) => tc.pollForValue(() => {
+      const r = L();
+      const list = (r?.saves ?? []).filter((x) => x.status === 'saved');
+      return r?.inFlight === 0 && list.length > n0 ? list[list.length - 1] : null;
+    }, label, WAIT, 100);
+    const savedCount = () => (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
+    const reportRules = async (label) => {
+      const n = savedCount();
+      doc().getElementById('editSetReport').click();
+      const saved = await savedAfter(n, `the ${label} REPORT's save landed`);
+      const rows = [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent);
+      tc.reportCondition(`the ${label} REPORT has no refused compile row`, !rows.some((t) => t.includes('compileRegionAtlas REFUSED')));
+      const presses = win().__editorSetRulesPresses ?? 0;
+      doc().getElementById('editDownloadRules').click();
+      const rules = await tc.pollForValue(() => (win().__editorSetRulesPresses > presses ? win().__editorSetRulesOut ?? null : null),
+        `the ${label} rules.json was written`, WAIT, 100);
+      return { saved, rules };
+    };
+
+    // ── the room: room 0 (edge exits only) with the five fields, on free floor cells ──
+    const room = pack.entries[0];
+    const p = room.payload;
+    const taken = new Set([[p.entrance.x, p.entrance.y], ...p.exits.map((e) => [e.x, e.y]), ...(p.items ?? []).map((i) => [i.x, i.y]),
+      ...(p.obstacles ?? []).map((o) => [o.x, o.y])].map(([x, y]) => `${x},${y}`));
+    const free = p.tiles.map((t, i) => ({ t, x: i % p.width, y: Math.floor(i / p.width) })).filter((c) => c.t === 0 && !taken.has(`${c.x},${c.y}`));
+    tc.reportCondition(`precondition: room 0 has only edge exits and two free floor cells (${free.length})`,
+      p.exits.every((e) => e.side !== null && e.side !== undefined) && free.length >= 2);
+    const [blockAt, buttonAt] = [free[0], free[free.length - 1]];
+    const FIVE = {
+      blocks: [{ x: blockAt.x, y: blockAt.y, kind: 'crate' }],
+      block_lib: { crate: { walk: true } },
+      buttons: [{ x: buttonAt.x, y: buttonAt.y, id: 'button_A0' }],
+      buttonLib: { button_A0: { kind: 'button', holds: 'sw_A0' } },
+      action_lib: { sword: { item: 'Progressive Sword', primitive: 'strike', condition: 'strikes' } },
+    };
+    // ⛓ the library database stores a document with its keys SORTED (content addressing), so the five are compared in
+    //   key-sorted form: every value equal, the order the database's own (the byte-level pin is the vitest's, in memory)
+    const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object'
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+    const fiveOf = (payload) => json(sorted(Object.fromEntries(Object.keys(FIVE).map((k) => [k, payload?.[k] ?? null]))));
+    const filed = stampLibraryIdentity({
+      ...pack, library_id: 'capture-complete-five', name: 'Room 0 with blocks, buttons and button actions',
+      entries: [{ ...room, payload: { ...p, ...FIVE } }],
+    });
+    if (!await paste(filed, () => S()?.library_id === filed.library_id && S()?.mounted === true, 'the SET arm holds the five-field room')) return tc.getOverallResult();
+    const fileOut = await reportRules('file');
+
+    // ── open, close unedited: the capture runs ──
+    doc().getElementById('editSetRowOpen_0').click();
+    const opened = await tc.pollForCondition(() => S()?.openRoom === 0, 'room 0 opens', WAIT, 100);
+    tc.reportCondition('room 0 opens in the SET arm', !!opened);
+    if (!opened) return tc.getOverallResult();
+    const n1 = savedCount();
+    doc().getElementById('editRoomClose').click();
+    tc.reportCondition('room 0 closed', !!await tc.pollForCondition(() => S()?.openRoom === null, 'room 0 closed', WAIT, 100));
+    await savedAfter(n1, 'the close was filed');
+    const closedOut = await reportRules('closed');
+    const regionsOf = (r) => json(r?.regions ?? null);
+    tc.reportCondition('the file\'s rules.json was written', !!fileOut.rules);
+    tc.assertEqual('the closed room exports exactly as the file (regions)', regionsOf(fileOut.rules), regionsOf(closedOut.rules));
+
+    // ── the saved library, read back from the database (Lab sets save/load): the five, byte-equal ──
+    const savedLib = closedOut.saved ? await withLibrary(dbName, async (lib) => {
+      const got = await lib.getEntry(closedOut.saved.entry_id);
+      for (const { ref } of memberReadsOf(got?.entry ?? got)) {
+        const d = await lib.get(ref);
+        if (d.status === 'held' && Array.isArray(d.doc?.entries)) return d.doc;
+      }
+      return null;
+    }) : null;
+    tc.reportCondition('the saved library was read back from the row\'s database', !!savedLib);
+    tc.assertEqual('the saved room 0 keeps blocks, block_lib, buttons, buttonLib and action_lib, every value equal', fiveOf(FIVE),
+      fiveOf(savedLib?.entries?.[0]?.payload));
+
+    // ── reloaded: the read-back library pasted again exports the same ──
+    if (savedLib) {
+      if (!await paste(savedLib, () => S()?.library_id === savedLib.library_id && S()?.mounted === true, 'the SET arm holds the saved library')) return tc.getOverallResult();
+      const reloadedOut = await reportRules('reloaded');
+      tc.assertEqual('the reloaded library exports exactly as the file (regions)', regionsOf(fileOut.rules), regionsOf(reloadedOut.rules));
+      tc.assertEqual('…and the reloaded room still holds the five', fiveOf(FIVE), fiveOf(reloadedOut.saved ? await withLibrary(dbName, async (lib) => {
+        const got = await lib.getEntry(reloadedOut.saved.entry_id);
+        for (const { ref } of memberReadsOf(got?.entry ?? got)) {
+          const d = await lib.get(ref);
+          if (d.status === 'held' && Array.isArray(d.doc?.entries)) return d.doc.entries[0].payload;
+        }
+        return null;
+      }) : null));
+    }
+  } catch (e) {
+    tc.reportCondition(`the capture-keeps-blocks-buttons row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { pageDb = win()?.__labLibrary?.dbName ?? null; } catch { /* the frame may be gone */ }
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await deletePageDb(tc, pageDb, dbName);
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: CAPTURE_ROW_ID,
+  name: 'Maze lab: a room\'s blocks, buttons and button actions survive close, Lab sets save and reload; the export is unchanged',
+  description: 'lab-maze-capture-complete (⚖ Robert 02b836f8): the hosted maze lab on the row\'s own database (asserted absent). '
+    + 'The demo pack\'s room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted '
+    + 'as a one-room library; REPORT writes rules.json. Room 0 is opened and closed unedited (the capture runs); REPORT\'s rules.json '
+    + 'equals the file\'s; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports '
+    + 'the same again. The frame is put back, the world reloaded, the databases deleted.',
+  testFunction: testMazeLabCaptureKeepsBlocksButtons,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

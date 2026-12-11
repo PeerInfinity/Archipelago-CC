@@ -608,7 +608,6 @@
   "level_85 <- in_pit_L84_3_5 -> exit:out_teleporter_80_0",
   "level_86 <- in_L0_160_272 -> exit:out_teleporter_48_64",
   "level_86 <- in_L0_160_272 -> location:Level 086 - Chest",
-  "level_87__r0c23 <- in_L93_112_272 -> exit:out_teleporter_368_0",
   "level_87__r1c3 <- in_L44_0_80 -> exit:out_teleporter_0_144",
   "level_87__r1c3 <- in_L44_0_80 -> exit:out_teleporter_16_32",
   "level_87__r1c3 <- in_L44_0_80 -> exit:out_teleporter_272_304",
@@ -634,6 +633,7 @@
   "level_87__r1c3 <- in_L92_272_144 -> exit:out_teleporter_272_304",
   "level_87__r1c3 <- in_L92_272_144 -> exit:out_teleporter_432_304",
   "level_87__r1c3 <- in_L92_272_144 -> exit:out_teleporter_464_272",
+  "level_87__r0c23 <- in_L93_112_272 -> exit:out_teleporter_368_0",
   "level_88 <- in_L12_304_0 -> exit:out_teleporter_32_0",
   "level_88 <- in_L12_304_0 -> exit:out_teleporter_96_304",
   "level_88 <- in_L12_304_0 -> exit:out_teleporter_192_0",
@@ -785,5 +785,8 @@
   "level_115__r9c4 <- in_L113_112_0 -> exit:out_teleporter_80_144",
   "level_115__r9c4 <- in_L113_128_0 -> exit:out_teleporter_64_144",
   "level_115__r9c4 <- in_L113_128_0 -> exit:out_teleporter_80_144"
+ ],
+ "rerecorded": [
+  "tile-door-sink: ORDER only, the same 782 keys: 'level_87__r0c23 <- in_L93_112_272 -> exit:out_teleporter_368_0' moves from #605 to after level_87__r1c3's legs (#630); the regenerated L87 sidecars list r1c3 before r0c23"
  ]
 }

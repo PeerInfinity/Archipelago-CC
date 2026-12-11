@@ -8,6 +8,11 @@
  * way on to r24c10 derived False while AP says the Green Key (whole game: 2 rows, tile-primitives-whole-game-classify).
  * The game lands L29's stairs down at (24,7), below the stairs (atlas `in_L29_112_32`), and from there the key opens it
  * (fidelity sweep legs 318/319).
+ *
+ * ⛓ tile-door-sink: the stairs (24,6) are a door sink now (an `out_*` door tile is not walked through), so (24,5), reached
+ * only through them, is a one-tile pocket the producer prunes: r5c24's world walls it, and its entrance is (23,6). The trap
+ * this file was written for no longer exists in the data. The rows still price from the landing (24,7), and a crossing
+ * moved onto the old cell is refused by name (the walled-landing rule).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -35,8 +40,9 @@ describe('landing-rooted arrivals (L29 → L31 r5c24, the stairs down)', () => {
     const payload = RULES.preset_sidecars['1'][REGION].playable_payload;
     const run = (atlas) => certifyPlaythroughMaze(RULES, HELPERS, { native: true, regions: [REGION], atlas });
 
-    it('the entrance cell is above the stairs exit; the game lands below it', () => {
-        expect(payload.entrance).toEqual({ x: 24, y: 5 });
+    it('the stairs are a door sink: (24,5) behind them is walled, the entrance is (23,6); the game lands below the stairs', () => {
+        expect(payload.entrance).toEqual({ x: 23, y: 6 });
+        expect(payload.tiles[5 * payload.width + 24]).toBe(TILE_WALL); // the old trap cell: walled (a pruned pocket)
         expect(payload.exits.find((e) => e.targetRegion === 'level_29__r2c2')).toMatchObject({ x: 24, y: 6 });
         expect(atlasLandings(ATLAS, RULES).get(CROSSING)).toEqual({ x: 24, y: 7 });
     });
@@ -58,9 +64,15 @@ describe('landing-rooted arrivals (L29 → L31 r5c24, the stairs down)', () => {
         expect(problems).toEqual([]);
     });
 
-    it('MUTANT: land the stairs on the entrance cell and both rows come back, derived False', () => {
-        const { problems } = run(withLanding([24, 5]));
-        expect(problems.filter((p) => p.startsWith(`${REGION} `) && /derived false, atlas true/.test(p))).toHaveLength(2);
+    it('MUTANT: land the stairs on the old trap cell (24,5) and the crossing is refused by name: the maze world walls it', () => {
+        const { problems } = certifyPlaythroughMaze(RULES, HELPERS, {
+            native: true, regions: [REGION, 'level_29__r2c2'], atlas: withLanding([24, 5]),
+        });
+        expect(problems).toEqual([`${CROSSING}: the game lands on (24,5) in ${REGION}, which the maze world walls`]);
+        // and the real landing certifies clean with the same sample
+        expect(certifyPlaythroughMaze(RULES, HELPERS, {
+            native: true, regions: [REGION, 'level_29__r2c2'], atlas: ATLAS,
+        }).problems).toEqual([]);
     });
 });
 

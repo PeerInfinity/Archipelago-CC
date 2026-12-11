@@ -642,6 +642,121 @@ const gridFor = (level, options = {}) => {
     return { ...base, cells: base.cells.map((c) => (c.kind === 'gated' && gateKeyOf(c) === gate ? { ...c, kind: 'open', conditions: [] } : c)) };
 };
 /**
+ * ⛓⛓ tile-door-sink (B1L; ⚖ Robert 2026-12-10 via rules-17, the door fix) — **A DOOR NOBODY LANDS ON IS AN EXIT SINK.**
+ * A tile under a transition primitive's box (an `out_*` entrance tile) that is not also an arrival tile (an `in_*`
+ * entrance tile) cannot be walked through in the game: the first tick the player's box overlaps it after not overlapping
+ * it fires the jump (`Teleporter.as:88-106`; Stairs share the class). An arrival tile is standable (the arrival overlap is
+ * latched, `Teleporter.as:66-72`, `Game.as:870-878`). So such a tile is the analyzer's `sink` (enterable from anywhere,
+ * leavable from nowhere), labelled `door` (`regionAtlasAnalyzer.isDoorSink`: counted OPEN for naming, so no sub-region is
+ * renamed by it, and the maze projection keeps its entrance on it). All of it is read off the quiet atlas; no level literal.
+ *
+ * ⛔ B1 — A DOOR THAT IS ITS BINDING'S ONLY CELL STAYS OPEN: a door whose own component, on the unsinked grid, is made only
+ * of door tiles. Sinking it would delete that component, and the binding charge that would replace its crossing price is
+ * weaker (measured in tile-arrival-strict: 3 composite LOOSER rows). Decided from `findComponents`, per level.
+ *
+ * ⛔ ONLY the ANALYZER's grid (`analysisGridFor`) carries the sinks, and every reader that must see the analysed grid: the
+ * partition and the maze (`playthroughGridFor`, `playthroughHandRuledGridFor`). The producer's own geometric floods (the
+ * button-event sides, the entry-gate floor premise, T/K, which already exempt doors) keep reading `gridFor`, unsinked: a
+ * door is still part of the side it stands in (stamping earlier broke the L55-waterfall entry-gate floor and 7 button-lock
+ * rows, tile-arrival-strict bugs 1 and 2).
+ *
+ * `grid.doorLandings`: each sunk door's own LANDING tile (the return-spawn pairing, `seedlingReturnSpawns`), which breaks a
+ * size tie in `stableComponentIds` and which `bindSinkDoorsToLanding` binds the door to.
+ */
+const analysisGridFor = (level, options = {}) => stampDoorSinks(level, gridFor(level, options), options.arrivals !== false);
+export const playthroughDoorsKeptOpen = new Map();
+export const playthroughDoorSinks = new Map();
+let doorSinkTilesByLevel = null;
+/** Per level: `[{exitId, tile, landing}]` for every `out_*` door that is not an arrival tile (`landing` may be null). */
+export function doorSinkTilesFor(levelNumber) {
+    if (!doorSinkTilesByLevel) {
+        const { atlas } = derivePlaythroughLayer(LEVELS, { quiet: true });
+        doorSinkTilesByLevel = new Map();
+        const k = (t) => `${t[0]},${t[1]}`;
+        for (const region of atlas.regions) {
+            const byId = new Map(region.exits.map((e) => [e.exit_id, e]));
+            const lands = new Set(region.exits.filter((e) => e.exit_id.startsWith('in_') && e.entrance_tile).map((e) => k(e.entrance_tile)));
+            const landingOf = new Map();
+            for (const e of (levelOf(region.map_ref)?.entities ?? []).filter((x) => LINK_TAGS.includes(x.type))) {
+                const via = RETURN_SPAWNS.get(returnKey(region.map_ref, Math.floor(e.x / TILE), Math.floor(e.y / TILE)))?.via;
+                const landing = via ? byId.get(inExitId(via.level, { x: via.x, y: via.y })) : null;
+                if (landing?.entrance_tile) landingOf.set(outExitId(e), { exitId: landing.exit_id, tile: landing.entrance_tile });
+            }
+            const doors = region.exits.filter((e) => e.exit_id.startsWith('out_') && e.entrance_tile && !lands.has(k(e.entrance_tile)))
+                .map((e) => ({ exitId: e.exit_id, tile: e.entrance_tile, landing: landingOf.get(e.exit_id) ?? null }));
+            if (!doorSinkTilesByLevel.has(region.map_ref)) doorSinkTilesByLevel.set(region.map_ref, []);
+            doorSinkTilesByLevel.get(region.map_ref).push(...doors);
+        }
+    }
+    return doorSinkTilesByLevel.get(levelNumber) ?? [];
+}
+function stampDoorSinks(level, grid, arrivals) {
+    // a kinds-only call (`arrivals: false`, the quiet atlas's own) gets none: the sinks read that atlas (as the arrival tiles do).
+    if (!arrivals) return grid;
+    const ox = grid.origin?.x ?? 0;
+    const oy = grid.origin?.y ?? 0;
+    const doors = doorSinkTilesFor(level.level);
+    const doorSet = new Set(doors.map(({ tile: [x, y] }) => `${x - ox},${y - oy}`));
+    const keepOpen = new Set();
+    for (const c of findComponents(grid).components) {
+        if (c.tiles.every(([x, y]) => doorSet.has(`${x},${y}`))) for (const [x, y] of c.tiles) keepOpen.add(`${x + ox},${y + oy}`);
+    }
+    if (keepOpen.size) playthroughDoorsKeptOpen.set(level.level, [...keepOpen].sort());
+    let cells = null;
+    const stamped = [];
+    const doorLandings = [];
+    for (const { exitId, tile: [x, y], landing } of doors) {
+        if (keepOpen.has(`${x},${y}`)) continue;
+        const gx = x - ox;
+        const gy = y - oy;
+        if (gx < 0 || gy < 0 || gx >= grid.width || gy >= grid.height) continue;
+        const i = gy * grid.width + gx;
+        const c = (cells ?? grid.cells)[i];
+        if (!c || c.kind === 'wall' || c.kind === 'sink') continue;
+        cells ??= [...grid.cells];
+        cells[i] = { ...c, kind: 'sink', sunkFrom: c.kind, labels: [...(c.labels ?? []), 'door'] };
+        stamped.push({ exitId, tile: [x, y], was: c.kind });
+        if (landing) doorLandings.push(landing.tile);
+    }
+    if (!cells) return grid;
+    playthroughDoorSinks.set(level.level, stamped);
+    return { ...grid, cells, doorLandings };
+}
+/**
+ * ⛓ tile-door-sink (landing-bind) — **A SINK DOOR IS WALKED INTO FROM ITS LANDING'S SIDE.** The game puts a player who
+ * comes back through a door on its LANDING (the return-spawn pairing), so that is the side the door is taken from. The
+ * analyzer binds a non-exact tile to the NEAREST piece; when a sink split a component that is the piece BEYOND the door
+ * (reachable only through it: L31's stairs up and L40's stairs down in tile-arrival-strict's census), which would strand
+ * a game-used exit. So the binding moves to the piece holding the door's own landing when that piece is one of the
+ * candidates that reach the door (its ways then price the step). A sink door whose landing piece is not a candidate is a
+ * REFUSAL, by name: nothing is left stranded silently. The maze compile follows the atlas's `sub_region` the same way
+ * (`make-seedling-playthrough-maze.mjs`, `rebindSinkDoorsToAtlas`).
+ */
+export const playthroughDoorRebinds = [];
+function bindSinkDoorsToLanding(level, region, analysis) {
+    const sunk = playthroughDoorSinks.get(level.level) ?? [];
+    if (!sunk.length) return;
+    const pieceOf = (exitId) => analysis.bindings.find((b) => b.kind === 'exit' && b.id === exitId)?.component?.id ?? null;
+    const landingOf = new Map(doorSinkTilesFor(level.level).map((d) => [d.exitId, d.landing]));
+    for (const { exitId } of sunk) {
+        const b = analysis.bindings.find((x) => x.kind === 'exit' && x.id === exitId);
+        const landing = landingOf.get(exitId);
+        if (!b?.component || b.exact || !landing) continue;
+        const target = pieceOf(landing.exitId);
+        if (!target || target === b.component.id) continue;
+        const alt = (b.alternatives ?? []).find((a) => a.component?.id === target);
+        if (!alt) {
+            throw new Error(`${region.region_id}: sink door ${exitId} binds to ${b.component.id}, but its landing ${landing.exitId} `
+                + `stands in ${target}, which does not reach the door — the door would be stranded (tile-door-sink landing-bind)`);
+        }
+        playthroughDoorRebinds.push({ level: level.level, door: exitId, from: b.component.id, to: target });
+        const prev = { component: b.component, free: b.free, manual: b.manual, depth: null, conditionSets: b.conditionSets };
+        Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
+            alternatives: [prev, ...(b.alternatives ?? []).filter((a) => a !== alt)],
+            reason: `${b.reason}; bound to the piece holding its landing ${landing.exitId} (tile-door-sink landing-bind)` });
+    }
+}
+/**
  * ⛓⛓ rules-axe-arc-build — THE SPINNING AXE'S SPIN DIRECTION (⚖ Robert 2026-11-28: the axe "is intended to block travel in
  * that direction"; "Dash counts"; `seedlingAxeArcGates.js` holds the rule, its terms and its citations). Per level, the
  * census runs IN-PROCESS on the grid K and T finished (`baseGridForUnaxed`'s default call): the sweep zone, the transits,
@@ -1468,7 +1583,9 @@ function stampOffGridGatedSolids(level, grid) {
     return { ...grid, cells };
 }
 /** ⛓ SWIM T4 — the analyzer grid this generator builds for one level (the census's read). Additive. */
-export const playthroughGridFor = (level, options) => gridFor(level, options);
+export const playthroughGridFor = (level, options) => analysisGridFor(level, options); // ⛓ tile-door-sink: the analysed grid
+/** ⛓ tile-door-sink — the same grid WITHOUT the door sinks (the producer's own floods read it): the naming pins' baseline. */
+export const playthroughUnsunkGridFor = (level, options) => gridFor(level, options);
 /**
  * ⛓ L40's HAND RULING ON THE GRID (session tile-primitives-sphere-order-6, ⚖ 2026-10-28 "Static now, mechanism later") — the
  * grid a cell-level reader (the maze world) plays, with `OV.L40_EAST_RULE` applied as this generator applies it to the
@@ -1477,7 +1594,7 @@ export const playthroughGridFor = (level, options) => gridFor(level, options);
  * fire-pushed block and the grouped locks are not modelled. Every other level's grid is `playthroughGridFor`'s.
  */
 export const playthroughHandRuledGridFor = (level, options) => {
-    const grid = gridFor(level, options);
+    const grid = analysisGridFor(level, options); // ⛓ tile-door-sink: the maze plays the analysed grid (door sinks)
     if (level.level !== OV.L40_EAST_RULE.level) return grid;
     const ruled = resolveFull(OV.L40_EAST_RULE.condition);
     if (JSON.stringify(ruled) !== JSON.stringify({ rule: 'And', children: [FIRE_RULE, WEAPON_RULE] })) {
@@ -1773,7 +1890,8 @@ export function buildPlaythroughAtlas() {
         const regionId = region.region_id;
         const level = levelOf(region.map_ref);
         const levelOptions = playthroughAnalyzerOptionsFor(level);
-        const analysis = analyzeRegion(region, gridFor(level), levelOptions);
+        const analysis = analyzeRegion(region, analysisGridFor(level), levelOptions);
+        bindSinkDoorsToLanding(level, region, analysis);
         const floor = entryGateOf(level, baseGridFor(level));
         if (floor !== null) {
             note(`${regionId}: no binding reaches a dry component — FLOORED by its entry gate ${floor} `

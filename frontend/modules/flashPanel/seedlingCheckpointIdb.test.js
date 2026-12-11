@@ -125,3 +125,47 @@ describe('the checkpoint database (fake IndexedDB)', () => {
         }
     });
 });
+
+// ── ⛓ seedling-checkpoints-limits: what the runs / rooms limits delete and order by ──────────────────────────────────
+describe('the checkpoint database: the limits\' operations (fake IndexedDB)', () => {
+    const O2 = JSON.stringify({ player: '3' });
+    const O3 = JSON.stringify({ player: '4' });
+    it('deleteRun removes ONE run of one room (the same run id in another room stays); a connection is never left open', async () => {
+        const idb = createFakeIndexedDb();
+        const backend = createCheckpointIdbBackend({ indexedDB: idb });
+        const mine = createCheckpointStore({ mountKey: MOUNT, backend });
+        const other = createCheckpointStore({ mountKey: OTHER, backend });
+        for (const id of [1, 2, 3]) await mine.saveRun({ id, entries: [entryAt(id)] }); // eslint-disable-line no-await-in-loop
+        await other.saveRun({ id: 1, entries: [] });
+        expect(await mine.deleteRuns([1, 3])).toBe(2);
+        expect((await mine.load()).map((r) => r.id)).toEqual([2]);
+        expect((await other.load()).map((r) => r.id)).toEqual([1]);
+        expect(await mine.deleteRuns([])).toBe(0);
+        expect(idb.dbs.get(CHECKPOINTS_DB_NAME).conns.size).toBe(0);
+    });
+    it('roomsNewest: each room with its NEWEST run id, off the keys', async () => {
+        const backend = createCheckpointIdbBackend({ indexedDB: createFakeIndexedDb() });
+        await backend.putRun('aaaa', 10, { mount: 'aaaa', entries: [] });
+        await backend.putRun('aaaa', 500, { mount: 'aaaa', entries: [] });
+        await backend.putRun('bbbb', 50, { mount: 'bbbb', entries: [] });
+        const rooms = (await backend.roomsNewest()).sort((a, b) => compareKeys(a.mount, b.mount));
+        expect(rooms).toEqual([{ mount: 'aaaa', newestRunId: 500 }, { mount: 'bbbb', newestRunId: 50 }]);
+    });
+    it('trimRooms(M): the rooms whose newest run is oldest lose every run; never the store\'s own (loaded) room; 0 = no limit', async () => {
+        const backend = createCheckpointIdbBackend({ indexedDB: createFakeIndexedDb() });
+        const st = (m) => createCheckpointStore({ mountKey: m, backend });
+        await st(MOUNT).saveRun({ id: 1, entries: [] }); // the loaded room: the oldest newest-run of all
+        await st(OTHER).saveRun({ id: 50, entries: [] });
+        await st(O2).saveRun({ id: 10, entries: [] });
+        await st(O2).saveRun({ id: 500, entries: [] }); // first run oldest, newest the newest: stays
+        await st(O3).saveRun({ id: 300, entries: [] });
+        expect(await st(MOUNT).trimRooms(0)).toBe(0);
+        expect((await backend.roomsNewest()).length).toBe(4);
+        expect(await st(MOUNT).trimRooms(3)).toBe(1);
+        expect((await st(OTHER).load()).length).toBe(0);
+        expect((await st(O2).load()).map((r) => r.id)).toEqual([500, 10]);
+        expect((await st(MOUNT).load()).map((r) => r.id)).toEqual([1]);
+        expect(await st(MOUNT).trimRooms(1)).toBe(2);
+        expect((await backend.roomsNewest()).map((r) => r.mount)).toEqual([roomKeyHash(MOUNT)]);
+    });
+});
