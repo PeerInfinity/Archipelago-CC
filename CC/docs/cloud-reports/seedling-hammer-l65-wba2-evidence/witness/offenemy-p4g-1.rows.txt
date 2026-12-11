@@ -1,0 +1,17 @@
+file:///home/user/Archipelago-CC/frontend/modules/seedlingDemo/levelRun.js:2975
+            throw new ModelLimit(`levelRun: a WandShot in level ${n} would collide with `
+                  ^
+
+ModelLimit: levelRun: a WandShot in level 65 would collide with 1 Enemy-typed bod(ies) this run cannot place: turret@64,112. `WandShot`'s ctor pushes "Enemy" onto its own solids, so a live enemy STOPS a shot — and a live enemy is invisible to `collidesSolid`, which only sees the ones something has flipped to "Solid". Reporting rather than flying through: a shot that passed through a body would report a clean corridor that does not exist.
+    at assertWandShotSolidsBound (file:///home/user/Archipelago-CC/frontend/modules/seedlingDemo/levelRun.js:2975:19)
+    at file:///home/user/Archipelago-CC/frontend/modules/seedlingDemo/levelRun.js:26128:21
+    at Object.advance (file:///home/user/Archipelago-CC/frontend/modules/seedlingDemo/levelRun.js:26507:15)
+    at file:///tmp/claude-0/s/206467900156/scratchpad/tools/wcmp.mjs:15:98
+    at Array.forEach (<anonymous>)
+    at file:///tmp/claude-0/s/206467900156/scratchpad/tools/wcmp.mjs:15:15 {
+  limit: 'wandshot-unboxed-bodies',
+  level: 65,
+  bodies: [ 'turret@64,112' ]
+}
+
+Node.js v22.23.5

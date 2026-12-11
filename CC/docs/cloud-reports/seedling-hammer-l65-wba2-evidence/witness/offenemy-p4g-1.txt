@@ -1,0 +1,5 @@
+# box lock: TAKEN by l65-wba2 witness (scratch) (browser, pid 3206) — head af48b2d0e, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+BUILD seedling_bot_ap_p4g cut 1496 model session vs fresh-slot: first diff -1 hits 1 1 slots [0,1,3,2] -> [0,1,2,3]
+game rows 1497 model rows 1497 levels [63,65,68] first differing row 1490 {"game":{"level":68,"y":27.250000000000014,"x":24,"t":1490},"model":[68,24,25.850000000000016]}
+status {"level":68,"x":24,"y":27.250000000000014,"finished":true,"error":"","hits":0,"hits_timer":0,"tick":1496}
+hits rises [{"tick":1282,"hits":1,"level":65,"x":183.88010836958426,"y":88.37025218280442}] model hits 1 deaths 0 page errors 2

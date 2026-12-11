@@ -29,7 +29,7 @@ const equips = chain.equips.filter(([t]) => t < cut).map(([t, s]) => ({ t, slot:
 const { inventory_slots: _drop, ...rest } = tape0.staging;
 const staging = { ...rest, seam, equips };
 const tape = TF.parseTape(JSON.parse(JSON.stringify(buildStagedTape({ staging, perTick, name: 'l65-wba2-witness' }))));
-const rowsOf = (st, eq) => { const run = J.replayTape({ staging: st, perTick: [], levelSource, scratchPersistence: true }); const rows = [];
+const rowsOf = (st, eq) => { const run = J.replayTape({ staging: st, perTick: [], levelSource, scratchPersistence: true }); const rows = [[run.level, run.state.x, run.state.y]]; // row 0 = the boot, as the drain's
   perTick.forEach((h, i) => { const s = eq.get(i); if (s !== undefined) run.equipNow(s); run.advance(h); rows.push([run.level, run.state.x, run.state.y]); });
   return { rows, hits: run.ledger('playerHits'), deaths: run.ledger('playerDeaths').length }; };
 const mSess = rowsOf(tape0.staging, new Map(chain.equips.filter(([t]) => t < cut)));
@@ -55,7 +55,7 @@ try {
   const status = await page.evaluate(() => { window.__stop = true; clearInterval(window.__iv); return window.__look(); });
   const rises = await page.evaluate(() => window.__rises);
   const obs = (await page.evaluate(() => JSON.parse(window.__swfBridge.game.botDrain()))).ticks;
-  if (process.env.DRAIN_OUT) writeFileSync(process.env.DRAIN_OUT, JSON.stringify({ status, rises, obs }));
+  writeFileSync(process.env.DRAIN_OUT ?? (process.argv[2] + `.${BUILD}.${Date.now()}.drain.json`), JSON.stringify({ status, rises, obs }));
   let first = -1; const levels = new Set();
   for (let i = 0; i < Math.min(obs.length, mFresh.rows.length); i++) {
     const o = obs[i]; const m = mFresh.rows[i]; levels.add(o.level);
