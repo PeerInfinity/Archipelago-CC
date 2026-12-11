@@ -1400,7 +1400,10 @@ export async function testRegionMapMobileTab(testController) {
     const scratch = Object.create(Object.getPrototypeOf(mobileLayoutManager));
     const results = [];
     for (const id of Object.keys(presets)) {
-      Object.assign(scratch, { panels: new Map(), layoutPresets: presets, activeLayoutId: id, columnCount: 0 });
+      // ⛓ frontend-mobile-layout-panel: no saved arrangement in the scratch (the presets' own placement is what this
+      // row pins); the live host below is a test mode (`full`), which ignores a saved arrangement anyway.
+      Object.assign(scratch, { panels: new Map(), layoutPresets: presets, activeLayoutId: id, columnCount: 0,
+        startsSmall: false, arrangement: { groups: null, showClose: false } });
       for (const [type, entry] of registry) {
         scratch.registerPanel(type, entry.componentClass, type, completeModuleInfo(type, lookupModuleInfo(type, entry) ?? {}));
       }

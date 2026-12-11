@@ -522,8 +522,9 @@ const lateSpoilerChecklistJump = (tc) => pairLandsOnLatePanel(tc, 'spoilerCheckl
 // first and put back after (the child shares this origin's localStorage / sessionStorage). The host's own layout
 // must be the same at the end as at the start.
 
+// ⛓ frontend-mobile-layout-panel (⚖ Robert 3822ab60): Mobile Layout is the last panel of the first column.
 const SMALL_DEFAULT_TYPES = [
-    ['quickLaunchPanel', 'inventoryPanel', 'tutorialPanel'],
+    ['quickLaunchPanel', 'inventoryPanel', 'tutorialPanel', 'mobileLayoutPanel'],
     ['clientPanel', 'regionGraphPanel', 'presetsPanel', 'optionsPanel'],
     ['regionsPanel', 'locationsPanel', 'exitsPanel'],
 ];
@@ -567,10 +568,13 @@ function restoreStorage(storage, snap) {
  * layout, run `check(childWindow)`, then remove the iframe, put both storages back and assert the host layout is
  * unchanged. Returns false when the child never booted.
  */
-async function withChildApp(tc, query, isBooted, check, { width = 1400, height = 900, mobile = false } = {}) {
+async function withChildApp(tc, query, isBooted, check, { width = 1400, height = 900, mobile = false, prepare = null } = {}) {
     const hostBefore = JSON.stringify(layoutShape(window.goldenLayoutInstance));
     const local = snapshotStorage(localStorage);
     const session = snapshotStorage(sessionStorage);
+    // ⛓ frontend-mobile-layout-panel: the row's own storage precondition (after the snapshot, so it is put back too).
+    // Without `prepare` nothing changes (slice 1's and S4's rows).
+    prepare?.(localStorage);
     const frame = document.createElement('iframe');
     frame.title = 'S4 layout probe';
     frame.style.cssText = `position:fixed;left:-20000px;top:0;width:${width}px;height:${height}px;border:0;`;
@@ -607,14 +611,15 @@ function hostIsFull(tc) {
         hostChoice?.id === 'full' && hostChoice?.reason === 'test-mode');
     const hostTabs = layoutShape(window.goldenLayoutInstance).stacks.flat().length;
     tc.log(`host: ${hostTabs} tabs`);
-    tc.reportCondition(`the host has more tabs than the small default (${hostTabs} > 10)`, hostTabs > 10);
+    const small = SMALL_DEFAULT_TYPES.flat().length;
+    tc.reportCondition(`the host has more tabs than the small default (${hostTabs} > ${small})`, hostTabs > small);
 }
 
 async function smallDefaultLayoutBoot(tc) {
     hostIsFull(tc);
     const qlButton = (w) => w.document.querySelector(`.quick-launch-panel .ql-panel[data-component-type="${ON_DEMAND_TYPE}"]`);
     await withChildApp(tc, 'mode=default&reset=true&layoutPreset=default',
-        (w) => layoutShape(w.goldenLayoutInstance).stacks.flat().length >= 10 && qlButton(w),
+        (w) => layoutShape(w.goldenLayoutInstance).stacks.flat().length >= SMALL_DEFAULT_TYPES.flat().length && qlButton(w),
         async (w) => {
             tc.reportCondition(`the iframe resolved ?layoutPreset=default (${JSON.stringify(w.G_layoutPresetChoice)})`,
                 w.G_layoutPresetChoice.id === 'default' && w.G_layoutPresetChoice.reason === 'param');
@@ -690,6 +695,16 @@ const moduleSubscribers = (w, moduleId) => Object.values(w.eventBus?.events ?? {
 // many panels' counts grow on off → on on BOTH layouts, a pre-existing teardown gap this row does not test).
 const CLOSE_ROW_TYPE = 'pathAnalyzerPanel';
 
+// ⛓ frontend-mobile-layout-panel: the saved arrangement (app/layout/mobileArrangement.js). A row that boots a
+// small-preset child sets it itself (`prepare`), inside withChildApp's storage snapshot, so it is put back after.
+const ARRANGEMENT_KEY = 'mobileLayout_arrangement';
+const storeArrangement = (storage, { groups = null, showClose = false } = {}) =>
+    storage.setItem(ARRANGEMENT_KEY, JSON.stringify({ version: 1, groups, showClose }));
+const clearArrangement = (storage) => storage.removeItem(ARRANGEMENT_KEY);
+const storedArrangement = (w) => {
+    try { return JSON.parse(w.localStorage.getItem(ARRANGEMENT_KEY)); } catch { return null; }
+};
+
 /** hostIsFull for either host layout (a `--layout=mobile` run boots the host on the mobile layout: its panels count). */
 function hostIsFullAnyLayout(tc) {
     const mobileHost = window.panelManager?.mobileLayout;
@@ -699,7 +714,8 @@ function hostIsFullAnyLayout(tc) {
         hostChoice?.id === 'full' && hostChoice?.reason === 'test-mode');
     const open = [...mobileHost.panels.values()].filter((p) => p.open).length;
     tc.log(`host (mobile): ${open} open panels`);
-    tc.reportCondition(`the mobile host opened more panels than the small default (${open} > 10)`, open > 10);
+    const small = SMALL_DEFAULT_TYPES.flat().length;
+    tc.reportCondition(`the mobile host opened more panels than the small default (${open} > ${small})`, open > small);
 }
 
 async function mobileSmallDefaultBoot(tc) {
@@ -723,10 +739,9 @@ async function mobileSmallDefaultBoot(tc) {
             tc.log(`tab bar: ${bar.join(', ')}`);
             tc.reportCondition('the tab bar shows the middle column\'s three tabs',
                 JSON.stringify(bar) === JSON.stringify(SMALL_DEFAULT_TYPES[1]));
-            tc.reportCondition('every tab has its × ("Close <title>")', bar.every((t) => {
-                const x = mobileTab(w, t)?.querySelector('.mobile-tab-close');
-                return x?.textContent === '×' && x.title === `Close ${m.panels.get(t).title}` && x.getAttribute('aria-label') === x.title;
-            }));
+            // ⛓ frontend-mobile-layout-panel (⚖ Robert ebb14898 + 5c0d5f63): no × until the option is on.
+            tc.reportCondition('no tab has a × (hidden by default)', bar.length > 0
+                && bar.every((t) => !mobileTab(w, t)?.querySelector('.mobile-tab-close')));
             tc.reportCondition(`${ON_DEMAND_TYPE} has no tab at boot`, !m.isPanelOpen(ON_DEMAND_TYPE));
             tc.reportCondition(`${ON_DEMAND_TYPE} has no instance at boot`, !m.panels.get(ON_DEMAND_TYPE)?.instance);
             const dotBoot = await tc.pollForCondition(() => qlDot(w, ON_DEMAND_TYPE).includes('ql-running'),
@@ -754,7 +769,7 @@ async function mobileSmallDefaultBoot(tc) {
             const dotOpen = await tc.pollForCondition(() => qlDot(w, ON_DEMAND_TYPE).includes('ql-open'),
                 'Quick Launch\'s dot to read "open"', ACTION_TIMEOUT_MS, POLL_MS);
             tc.reportCondition('Quick Launch\'s dot reads "open"', dotOpen);
-        }, PHONE);
+        }, { ...PHONE, prepare: clearArrangement });
     return tc.getOverallResult();
 }
 
@@ -766,6 +781,8 @@ async function mobileCloseReopenModulesOff(tc) {
         async (w) => {
             const m = mobileOf(w);
             const moduleId = childModuleOf(w, type);
+            tc.reportCondition('the × option is on for this row (it clicks the ×)',
+                Boolean(mobileTab(w, m.activePanel)?.querySelector('.mobile-tab-close')));
             await w.panelManager.ensurePanel(type);
             const first = m.panels.get(type)?.instance;
             const subs = moduleSubscribers(w, moduleId);
@@ -821,7 +838,187 @@ async function mobileCloseReopenModulesOff(tc) {
             tc.reportCondition('Modules on added a NEW instance with its tab', again && second && second !== first && Boolean(mobileTab(w, type)));
             tc.reportCondition(`as many bus subscriptions after off → on as before, not more (${moduleSubscribers(w, moduleId)} vs ${subs})`,
                 moduleSubscribers(w, moduleId) === subs);
-        }, PHONE);
+        }, { ...PHONE, prepare: (storage) => storeArrangement(storage, { groups: null, showClose: true }) });
+    return tc.getOverallResult();
+}
+
+// ---- frontend-mobile-layout-panel: the Mobile Layout panel ---------------------------------------------------------
+// ⚖ Robert 2026-12-10/11 (liaison uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2, ebb14898 + 5c0d5f63, 5ec189a4,
+// 79813004): groups and order by ↑ ↓ ← →, the × option (off by default), Reset after a confirm, edited from the
+// desktop too. Each row boots its own child app and sets the saved arrangement itself (`prepare`); withChildApp puts
+// both storages back.
+const ML_TYPE = 'mobileLayoutPanel';
+const mlRoot = (w) => w.document.querySelector(`.mobile-layout-panel`);
+const mlItem = (w, type) => mlRoot(w)?.querySelector(`.mlp-item[data-component-type="${type}"]`) ?? null;
+const mlButton = (w, cls) => mlRoot(w)?.querySelector(`.${cls}`) ?? null;
+const mlGroups = (w) => [...(mlRoot(w)?.querySelectorAll('.mlp-group') ?? [])]
+    .map((g) => [...g.querySelectorAll('.mlp-item')].map((i) => i.dataset.componentType));
+const anyClose = (w) => Boolean(w.document.querySelector('.mobile-tab-bar .mobile-tab-close'));
+const openColumns = (m) => [...Array(m.columnCount).keys()].map((i) => m.openPanelsOf(i));
+
+/** Open the Mobile Layout panel through Quick Launch and wait for its groups to be drawn. */
+async function openMobileLayoutPanel(tc, w, m) {
+    qlPanelButton(w, ML_TYPE).click();
+    const shown = await tc.pollForCondition(() => m.activePanel === ML_TYPE && mlItem(w, 'quickLaunchPanel'),
+        'Quick Launch to show the Mobile Layout panel with its groups', ACTION_TIMEOUT_MS, POLL_MS);
+    tc.reportCondition('Quick Launch showed the Mobile Layout panel, its groups drawn', Boolean(shown));
+    return Boolean(shown);
+}
+
+async function mobileLayoutPanelOpens(tc) {
+    hostIsFullAnyLayout(tc);
+    await withChildApp(tc, MOBILE_QUERY, (w) => Boolean(mobileOf(w)?.activePanel && qlPanelButton(w, ML_TYPE)),
+        async (w) => {
+            const m = mobileOf(w);
+            tc.reportCondition('Mobile Layout has a tab at boot: the last of the first group',
+                m.isPanelOpen(ML_TYPE) && m.columnOf(ML_TYPE) === 0 && m.openPanelsOf(0).at(-1) === ML_TYPE);
+            if (!await openMobileLayoutPanel(tc, w, m)) return;
+            tc.log(`panel groups: ${JSON.stringify(mlGroups(w))}`);
+            tc.reportCondition('it shows the small default\'s three groups, in order',
+                JSON.stringify(mlGroups(w)) === JSON.stringify(SMALL_DEFAULT_TYPES));
+            tc.reportCondition('its help line and no desktop note (a phone)',
+                mlButton(w, 'mlp-help')?.textContent === 'Select a panel, then move it with the arrows.'
+                && mlButton(w, 'mlp-desktop')?.hidden === true);
+            tc.reportCondition('Groups: 3; the × option off; the arrows off with nothing selected',
+                mlButton(w, 'mlp-count-select')?.value === '3' && mlButton(w, 'mlp-show-close-input')?.checked === false
+                && [...mlRoot(w).querySelectorAll('.mlp-move')].every((b) => b.disabled));
+            tc.reportCondition('nothing was saved by opening it', w.localStorage.getItem(ARRANGEMENT_KEY) === null);
+        }, { ...PHONE, prepare: clearArrangement });
+    return tc.getOverallResult();
+}
+
+async function mobileLayoutMoveReflected(tc) {
+    hostIsFullAnyLayout(tc);
+    await withChildApp(tc, MOBILE_QUERY, (w) => Boolean(mobileOf(w)?.activePanel && qlPanelButton(w, ML_TYPE)),
+        async (w) => {
+            const m = mobileOf(w);
+            if (!await openMobileLayoutPanel(tc, w, m)) return;
+            const instances = new Map([...m.panels].map(([t, p]) => [t, p.instance]));
+            // Inventory → the next group (its end), at once.
+            mlItem(w, 'inventoryPanel').click();
+            mlButton(w, 'mlp-move-right').click();
+            const moved = await tc.pollForCondition(() => m.columnOf('inventoryPanel') === 1,
+                'the live layout to put Inventory in group 2', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.log(`open per group: ${JSON.stringify(openColumns(m))}`);
+            tc.reportCondition('→ moved Inventory to the end of group 2 on the live tabs, no reload',
+                moved && m.openPanelsOf(1).at(-1) === 'inventoryPanel' && !m.openPanelsOf(0).includes('inventoryPanel'));
+            tc.reportCondition('the saved arrangement has it there',
+                JSON.stringify(storedArrangement(w)?.groups?.[1]?.slice(-1)) === '["inventoryPanel"]');
+            tc.reportCondition('the Mobile Layout panel is still the one showing, its group\'s tabs in the bar',
+                m.activePanel === ML_TYPE && JSON.stringify(mobileTabs(w)) === JSON.stringify(m.openPanelsOf(0)));
+            // The panel itself → the next group: the bar follows it.
+            mlItem(w, ML_TYPE).click();
+            mlButton(w, 'mlp-move-right').click();
+            const followed = await tc.pollForCondition(() => m.columnOf(ML_TYPE) === 1 && m.currentColumn === 1,
+                'the tab bar to follow the panel to group 2', ACTION_TIMEOUT_MS, POLL_MS);
+            const bar = mobileTabs(w);
+            tc.log(`tab bar: ${bar.join(', ')}`);
+            tc.reportCondition('the tab bar shows group 2, ending Inventory, Mobile Layout; the panel still showing',
+                followed && m.activePanel === ML_TYPE && JSON.stringify(bar.slice(-2)) === JSON.stringify(['inventoryPanel', ML_TYPE])
+                && mobileTab(w, ML_TYPE)?.classList.contains('active'));
+            tc.reportCondition('no panel was created or destroyed by the moves',
+                [...m.panels].every(([t, p]) => p.instance === instances.get(t)));
+        }, { ...PHONE, prepare: clearArrangement });
+    return tc.getOverallResult();
+}
+
+async function mobileLayoutCloseOption(tc) {
+    hostIsFullAnyLayout(tc);
+    await withChildApp(tc, MOBILE_QUERY, (w) => Boolean(mobileOf(w)?.activePanel && qlPanelButton(w, ML_TYPE)),
+        async (w) => {
+            const m = mobileOf(w);
+            tc.reportCondition('the × is hidden by default (no tab renders one)', mobileTabs(w).length > 0 && !anyClose(w));
+            if (!await openMobileLayoutPanel(tc, w, m)) return;
+            const box = mlButton(w, 'mlp-show-close-input');
+            tc.reportCondition('the option reads "Show close (×) on tabs", off',
+                box?.parentNode?.textContent?.trim() === 'Show close (×) on tabs' && box.checked === false);
+            box.click();
+            const on = await tc.pollForCondition(() => mobileTabs(w).every((t) => mobileTab(w, t)?.querySelector('.mobile-tab-close')),
+                'every tab to show its ×', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('on: every tab has its × ("Close <title>") at once', on && mobileTabs(w).every((t) => {
+                const x = mobileTab(w, t).querySelector('.mobile-tab-close');
+                return x.textContent === '×' && x.title === `Close ${m.panels.get(t).title}`;
+            }));
+            tc.reportCondition('saved: the × on, no groups saved (the default keeps deciding)',
+                storedArrangement(w)?.showClose === true && storedArrangement(w)?.groups === null);
+            box.click();
+            const off = await tc.pollForCondition(() => !anyClose(w), 'the × to go again', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('off again: no ×', off && storedArrangement(w)?.showClose === false);
+        }, { ...PHONE, prepare: clearArrangement });
+    return tc.getOverallResult();
+}
+
+const RESET_ROW_GROUPS = [['clientPanel', 'quickLaunchPanel', ML_TYPE], ['regionsPanel', 'inventoryPanel']];
+
+async function mobileLayoutReset(tc) {
+    hostIsFullAnyLayout(tc);
+    await withChildApp(tc, MOBILE_QUERY, (w) => Boolean(mobileOf(w)?.activePanel && qlPanelButton(w, ML_TYPE)),
+        async (w) => {
+            const m = mobileOf(w);
+            tc.log(`boot groups: ${JSON.stringify(openColumns(m))}`);
+            tc.reportCondition('the boot took the saved two groups',
+                m.columnCount === 2 && JSON.stringify(m.openPanelsOf(0)) === JSON.stringify(RESET_ROW_GROUPS[0]));
+            if (!await openMobileLayoutPanel(tc, w, m)) return;
+            const before = w.localStorage.getItem(ARRANGEMENT_KEY);
+            mlButton(w, 'mlp-reset').click();
+            const confirm = mlButton(w, 'mlp-reset-confirm');
+            tc.reportCondition('Reset asks first, with the approved text; nothing changed yet',
+                confirm && !confirm.hidden && confirm.querySelector('.mlp-reset-confirm-text')?.textContent
+                === 'Reset the mobile arrangement to the default groups and order? Your changes will be lost. The close (×) setting is kept.'
+                && w.localStorage.getItem(ARRANGEMENT_KEY) === before && m.columnCount === 2);
+            mlButton(w, 'mlp-reset-no').click();
+            tc.reportCondition('Cancel changes nothing', confirm.hidden && w.localStorage.getItem(ARRANGEMENT_KEY) === before
+                && m.columnCount === 2);
+            mlButton(w, 'mlp-reset').click();
+            mlButton(w, 'mlp-reset-yes').click();
+            const reset = await tc.pollForCondition(() => m.columnCount === 3, 'the live layout to take the default groups',
+                ACTION_TIMEOUT_MS, POLL_MS);
+            tc.log(`after reset: ${JSON.stringify(openColumns(m))}`);
+            tc.reportCondition('Reset: the small default\'s groups and order on the live tabs',
+                reset && JSON.stringify(openColumns(m)) === JSON.stringify(SMALL_DEFAULT_TYPES));
+            tc.reportCondition('saved: no groups, the × setting kept (on)',
+                storedArrangement(w)?.groups === null && storedArrangement(w)?.showClose === true);
+            tc.reportCondition('the panel shows the default groups, the confirm gone',
+                JSON.stringify(mlGroups(w)) === JSON.stringify(SMALL_DEFAULT_TYPES) && confirm.hidden);
+        }, { ...PHONE, prepare: (storage) => storeArrangement(storage, { groups: RESET_ROW_GROUPS, showClose: true }) });
+    return tc.getOverallResult();
+}
+
+async function mobileLayoutDesktopEdit(tc) {
+    hostIsFullAnyLayout(tc);
+    const desktopQuery = 'mode=default&reset=true&layoutPreset=default';
+    await withChildApp(tc, desktopQuery,
+        (w) => Boolean(w.goldenLayoutInstance && mlItem(w, 'inventoryPanel')),
+        async (w) => {
+            const shapeBefore = JSON.stringify(layoutShape(w.goldenLayoutInstance));
+            tc.reportCondition('the desktop small default has Mobile Layout last in its first column',
+                layoutShape(w.goldenLayoutInstance).stacks[0]?.at(-1) === ML_TYPE);
+            const note = mlButton(w, 'mlp-desktop');
+            tc.reportCondition('the desktop note shows (this browser only)', note && !note.hidden
+                && note.textContent.startsWith('You are using the desktop layout. Changes are saved in this browser only'));
+            mlItem(w, 'inventoryPanel').click();
+            mlButton(w, 'mlp-move-right').click();
+            const saved = storedArrangement(w);
+            tc.log(`saved: ${JSON.stringify(saved)}`);
+            tc.reportCondition('a move edits the saved arrangement',
+                saved?.groups?.[1]?.at(-1) === 'inventoryPanel' && !saved.groups[0].includes('inventoryPanel'));
+            tc.reportCondition('nothing on the desktop layout moved', JSON.stringify(layoutShape(w.goldenLayoutInstance)) === shapeBefore);
+            const link = mlButton(w, 'mlp-open-mobile');
+            const url = link ? new URL(link.href) : null;
+            tc.reportCondition('"Open mobile view": a new tab, layout=mobile, the other parameters kept',
+                link?.textContent === 'Open mobile view' && link.target === '_blank' && url?.searchParams.get('layout') === 'mobile'
+                && url.searchParams.get('mode') === 'default' && url.searchParams.get('layoutPreset') === 'default');
+            // The link's address, booted: the mobile layout with the arrangement just saved.
+            const linkQuery = url ? url.search.replace(/^\?/, '').replace(/&?bundled=[^&]*/, '') : '';
+            await withChildApp(tc, linkQuery, (w2) => Boolean(mobileOf(w2)?.activePanel),
+                async (w2) => {
+                    const m2 = mobileOf(w2);
+                    tc.log(`mobile view groups: ${JSON.stringify(openColumns(m2))}`);
+                    tc.reportCondition('the link opens the mobile view, with Inventory where the desktop put it',
+                        w2.document.body.classList.contains('mobile-layout-active') && m2.columnOf('inventoryPanel') === 1
+                        && m2.openPanelsOf(1).at(-1) === 'inventoryPanel');
+                }, PHONE);
+        }, { prepare: clearArrangement });
     return tc.getOverallResult();
 }
 
@@ -896,6 +1093,30 @@ const TESTS = [
         + 'subscriptions as before. '
         + 'Host layout and storages unchanged.',
         mobileCloseReopenModulesOff],
+    ['mobile-layout-panel-opens', 'Mobile Layout: Quick Launch shows the panel with the default groups',
+        'On a phone-sized mobile iframe with no saved arrangement: Mobile Layout is the last tab of the first group; '
+        + 'Quick Launch shows it with the small default\'s three groups, Groups 3, the × option off, the arrows off. '
+        + 'Host layout and storages unchanged.',
+        mobileLayoutPanelOpens],
+    ['mobile-layout-move-reflected', 'Mobile Layout: a move re-groups the live tabs at once',
+        'On a phone-sized mobile iframe: → moves Inventory to the end of group 2 on the live tabs and in the saved '
+        + 'arrangement; moving the panel itself, the tab bar follows it and it stays shown; no panel created or destroyed. '
+        + 'Host layout and storages unchanged.',
+        mobileLayoutMoveReflected],
+    ['mobile-layout-close-option', 'Mobile Layout: the × on tabs is hidden by default and shown when the option is on',
+        'On a phone-sized mobile iframe: no tab has a × at boot; "Show close (×) on tabs" on puts one on every tab at once '
+        + '(saved, no groups saved); off removes them. Host layout and storages unchanged.',
+        mobileLayoutCloseOption],
+    ['mobile-layout-reset', 'Mobile Layout: Reset asks first, then restores the default groups',
+        'On a phone-sized mobile iframe booted with a saved two-group arrangement: Reset shows the confirm and changes '
+        + 'nothing; Cancel changes nothing; the confirm\'s Reset puts the small default\'s groups on the live tabs and '
+        + 'keeps the × setting. Host layout and storages unchanged.',
+        mobileLayoutReset],
+    ['mobile-layout-desktop-edit', 'Mobile Layout: on the desktop it edits the saved arrangement; the link opens the mobile view',
+        'On a desktop iframe (small default): the panel is last in the first column; a move saves the arrangement and '
+        + 'moves nothing on the desktop layout; "Open mobile view" is a new-tab link with layout=mobile and the other '
+        + 'parameters; booted, that address shows the mobile layout with the move. Host layout and storages unchanged.',
+        mobileLayoutDesktopEdit],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {
