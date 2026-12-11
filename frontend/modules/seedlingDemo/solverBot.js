@@ -29126,11 +29126,11 @@ export const PRESS_KILL_DONE_ON_WALK_DEFAULT = true;
  * with the same selection made first (`equip`, so the tape carries it) and the prior slot selected again after the
  * crossing's last tick; the drive's own `playerHits` check is unchanged (a hit refuses by name). No certificate → the
  * rung's refusal is the same "fires `wand`" one plus the fork's count. No sword slot, no fork, an equip already on
- * this tick → not asked. OFF (the default): never asked, byte-identical. `SEEDLING_AXE_TIMING_SWORD_SWAP=1` for a node
- * measurement or the page (`?seedlingSolverEnv=`, the worker thread); `withAxeTimingSwordSwap` for a test.
+ * this tick → not asked. OFF: never asked, byte-identical. ⚖ ON by default since the WBA split flip (user, 2026-12-07/08);
+ * `SEEDLING_AXE_TIMING_SWORD_SWAP=0` opts a node process out; `withAxeTimingSwordSwap` for a test.
  */
 export const AXE_TIMING_SWORD_SWAP = {
-    enabled: globalThis.process?.env?.SEEDLING_AXE_TIMING_SWORD_SWAP === '1',
+    enabled: globalThis.process?.env?.SEEDLING_AXE_TIMING_SWORD_SWAP !== '0',
 };
 /** The rung's swap asks, for a measurement: `{asked, certified, refused, landings}` (nothing reads them). `landings`:
  * the last 64 crossings a fork drove, `{t, n, whole, at, hit, gate}` (the landing; the gate's first source, or null). */
