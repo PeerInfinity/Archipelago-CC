@@ -1,4 +1,4 @@
-name: Substrate tests — nightly manual batches (+ Seedling train checks)
+name: Substrate tests — nightly manual batches (+ Seedling train checks, maze hand-rule check)
 
 # ⛓ ONE NIGHTLY RUN OF EVERY MANUAL test-substrates BATCH, AT main.
 #
@@ -24,6 +24,13 @@ name: Substrate tests — nightly manual batches (+ Seedling train checks)
 # homes. A sibling of the batch call, not a step of it: its red never blocks or
 # changes the batches, and the summary folds its job conclusion in.
 #
+# ⛓ PLUS the maze HAND-RULE check (lab slice F7 `lab-maze-hand-rules`; ⚖ Robert
+# 9696ab76 Q5 (a): costly rules accuracy behind a flag, plus a check that runs it
+# on): the `hand-rules` job runs `verify-hand-rules.mjs --fixtures`, every
+# committed hand-rule room through the export's own path with no time budget.
+# A sibling like the train checks: its red never blocks the batches or the
+# train checks, and the summary folds its conclusion in.
+#
 # Not here, on purpose: no sweep, no survey, and no OTHER train-tier file.
 
 on:
@@ -42,10 +49,11 @@ on:
       # `seedling-checks` skips the batch call and runs only the train checks
       # (minutes, not hours): `gh workflow run test-substrates-nightly.yml
       # -R PeerInfinity/Archipelago-CC --ref <branch> -f only=seedling-checks`.
+      # `hand-rules` runs only the maze hand-rule check (seconds): `-f only=hand-rules`.
       only:
-        description: 'all = the nightly (batches + checks); seedling-checks = the two train checks alone'
+        description: 'all = the nightly (batches + checks); seedling-checks = the two train checks alone; hand-rules = the maze hand-rule check alone'
         type: choice
-        options: [all, seedling-checks]
+        options: [all, seedling-checks, hand-rules]
         default: all
 
 # Its own group: a second nightly waits behind the first, never stacks on it.
@@ -61,8 +69,8 @@ permissions:
 jobs:
   manual:
     name: manual
-    # A schedule has no inputs (empty ≠ 'seedling-checks'), so the nightly always runs it.
-    if: ${{ inputs.only != 'seedling-checks' }}
+    # A schedule has no inputs (empty ≠ 'seedling-checks' / 'hand-rules'), so the nightly always runs it.
+    if: ${{ inputs.only != 'seedling-checks' && inputs.only != 'hand-rules' }}
     uses: ./.github/workflows/test-substrates-manual.yml
     with:
       batch: all
@@ -74,6 +82,7 @@ jobs:
   # matches (CHECKS_JOB_NAME); rename both together.
   seedling-checks:
     name: Seedling train checks
+    if: ${{ inputs.only != 'hand-rules' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -97,9 +106,41 @@ jobs:
           scripts/procgen/derive-seedling-wallflyer-nohit.train.test.js
           scripts/procgen/extract-seedling-map.train.test.js
 
+  # ⛓ The maze hand-rule check (F7). Headless and dependency-free: its import
+  # closure is frontend/ plus the `shared` submodule (the rule engine), no npm
+  # package, so no `npm ci`. ⛔ This job's name is what nightly-manual-summary.js
+  # matches (HAND_RULES_JOB_NAME); rename both together.
+  hand-rules:
+    name: Maze hand-rule check
+    if: ${{ inputs.only != 'seedling-checks' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+
+      - name: Initialise the shared submodule
+        run: git submodule update --init frontend/modules/shared
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6.4.0
+        with:
+          node-version: '22'
+
+      - name: verify-hand-rules --fixtures (every committed hand-rule room, no time budget)
+        run: |
+          set +e
+          node scripts/procgen/verify-hand-rules.mjs --fixtures | tee hand-rules.txt
+          rc=${PIPESTATUS[0]}
+          {
+            echo "**Maze hand-rule check** (\`verify-hand-rules.mjs --fixtures\`): $([ "$rc" = 0 ] && echo '🟢' || echo "🔴 exit $rc") — $(grep -a '^hand rules:' hand-rules.txt) · $(grep -a '^fixtures:' hand-rules.txt)"
+            grep -a '^MISMATCH ' hand-rules.txt | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
   summary:
     name: Nightly summary
-    needs: [manual, seedling-checks]
+    needs: [manual, seedling-checks, hand-rules]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -134,10 +175,10 @@ jobs:
           # user's own build, ⚖ Robert 2026-12-01 Q3 "C"), so they are neither run nor graded here.
           batches=$(node scripts/test/list-test-batches.js --ci-manual)
           # Checks alone: the batch call was skipped, so there are no batches to grade.
-          if [ "$ONLY" = "seedling-checks" ]; then batches='[]'; fi
+          if [ "$ONLY" = "seedling-checks" ] || [ "$ONLY" = "hand-rules" ]; then batches='[]'; fi
           set +e
           node scripts/test/nightly-manual-summary.js --artifacts=nightly-artifacts --batches="$batches" \
-            --jobs=jobs.json --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" \
+            --jobs=jobs.json --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" --only="${ONLY:-all}" \
             --out=nightly-manual-summary.json --md="$GITHUB_STEP_SUMMARY"
           echo "rc=$?" >> "$GITHUB_OUTPUT"
 
@@ -150,8 +191,8 @@ jobs:
           retention-days: 30
 
       # Last, so the artifact is up before the run reads red.
-      - name: Red if any batch or the train checks are red
+      - name: Red if any batch, the train checks or the hand-rule check are red
         if: ${{ steps.summary.outputs.rc != '0' }}
         run: |
-          echo "::error::nightly RED (a manual batch or the Seedling train checks) — see the job summary / nightly-manual-summary.json"
+          echo "::error::nightly RED (a manual batch, the Seedling train checks or the maze hand-rule check) — see the job summary / nightly-manual-summary.json"
           exit 1

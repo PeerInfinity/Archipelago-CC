@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildSummary, CHECKS_JOB_NAME, formatMarkdown, jobConclusions } from './nightly-manual-summary.js';
+import { buildSummary, CHECKS_JOB_NAME, formatMarkdown, HAND_RULES_JOB_NAME, jobConclusions } from './nightly-manual-summary.js';
 
 const BUDGET = 600_000;
 const t0 = Date.parse('2026-11-12T10:40:00Z');
@@ -38,10 +38,12 @@ function put(batch, name, data) {
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'nightly-summary-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
-// The nightly always runs the train-checks job too; `checks` sets its conclusion (null = leave it out).
-const jobs = (pairs, checks = 'success') => ({ jobs: [
+// The nightly always runs the train-checks job and the hand-rule job too; `checks` / `handRules` set their
+// conclusions (null = leave the job out).
+const jobs = (pairs, checks = 'success', handRules = 'success') => ({ jobs: [
     ...pairs.map(([b, c]) => ({ name: `manual / Substrate tests — ${b} batch`, conclusion: c })),
     ...(checks === null ? [] : [{ name: CHECKS_JOB_NAME, conclusion: checks }]),
+    ...(handRules === null ? [] : [{ name: HAND_RULES_JOB_NAME, conclusion: handRules }]),
 ] });
 
 describe('jobConclusions', () => {
@@ -109,11 +111,37 @@ describe('the Seedling train checks job (⚖ Robert 2026-11-17, "Train tier + ni
         expect(s).toMatchObject({ red: false, checks: { conclusion: 'success', red: false } });
     });
 
+    it('under `only=seedling-checks` the skipped hand-rule job is `not run`, never red', () => {
+        const s = buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], 'success', 'skipped'), budgetFallbackMs: BUDGET, only: 'seedling-checks' });
+        expect(s).toMatchObject({ red: false, handRules: { conclusion: null, red: false, reason: 'not run: only=seedling-checks' } });
+    });
+
     it('missing from a job list that was read is red; no job list at all is ungraded, not red', () => {
         expect(buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], null), budgetFallbackMs: BUDGET }).checks)
             .toMatchObject({ conclusion: 'missing', red: true });
         expect(buildSummary({ batches: [], artifactsDir: dir, jobs: null, budgetFallbackMs: BUDGET }).checks)
             .toMatchObject({ conclusion: null, red: false });
+    });
+});
+
+describe('the maze hand-rule check job (lab slice F7, verify-hand-rules.mjs --fixtures)', () => {
+    it('a red hand-rule job makes the nightly red with every batch and the train checks green, and the markdown names it', () => {
+        put('noiz2sa', 'test-results-2026-11-12T10-50-00.json', results('noiz2sa', [row('a', 'passed', 0, 10)]));
+        const s = buildSummary({ batches: ['noiz2sa'], artifactsDir: dir, jobs: jobs([['noiz2sa', 'success']], 'success', 'failure'), budgetFallbackMs: BUDGET });
+        expect(s).toMatchObject({ red: true, redBatches: [], checks: { red: false }, handRules: { conclusion: 'failure', red: true } });
+        const md = formatMarkdown(s);
+        expect(md).toContain('RED (hand-rule check)');
+        expect(md).toContain(`**${HAND_RULES_JOB_NAME}**`);
+    });
+
+    it('alone (`only=hand-rules`): green on a green job, the skipped train checks `not run`', () => {
+        const s = buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], 'skipped', 'success'), budgetFallbackMs: BUDGET, only: 'hand-rules' });
+        expect(s).toMatchObject({ red: false, handRules: { conclusion: 'success', red: false }, checks: { conclusion: null, red: false } });
+    });
+
+    it('missing from a job list that was read is red (the nightly always runs it)', () => {
+        expect(buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], 'success', null), budgetFallbackMs: BUDGET }).handRules)
+            .toMatchObject({ conclusion: 'missing', red: true });
     });
 });
 

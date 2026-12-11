@@ -250,6 +250,11 @@ export const INSTRUMENTS = frz({
         {
             "browser": 0,
             "count": 1,
+            "id": "verify"
+        },
+        {
+            "browser": 0,
+            "count": 1,
             "id": "walk"
         },
         {
@@ -259,13 +264,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 546,
+        "blockStyle": 547,
         "browser": 235,
-        "cited": 298,
-        "files": 568,
+        "cited": 299,
+        "files": 569,
         "lineStyle": 22,
-        "withDocblock": 568,
-        "withFlags": 493
+        "withDocblock": 569,
+        "withFlags": 494
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -24957,6 +24962,35 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "sweep-yield-table — **THE YIELD TABLE**: what pass 2 actually yields over a carved room, per skeleton kind, per room size, per seed, on BOTH substrates.",
             "path": "scripts/procgen/sweep-yield-table.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "verify",
+            "citedBy": [
+                "docs/json/developer/procgen/maze-lab.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "fixtures"
+            ],
+            "file": "verify-hand-rules.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "fixtures"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TIME BUDGET** (lab slice F7 `lab-maze-hand-rules`; ⚖ Robert 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check that runs it on).",
+            "path": "scripts/procgen/verify-hand-rules.mjs"
         },
         {
             "argvHelpers": [],
