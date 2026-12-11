@@ -1,0 +1,106 @@
+{
+ "level_40__r31c8>level_40__r35c20": {
+  "rule": "Or",
+  "children": [
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Sword"
+    }
+   },
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Shield",
+     "count": 2
+    }
+   }
+  ]
+ },
+ "level_54__r20c6>level_54__r18c15": {
+  "rule": "Or",
+  "children": [
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Swim"
+    }
+   },
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Sword"
+    }
+   },
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Ghost Spear"
+    }
+   },
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Shield"
+    }
+   }
+  ]
+ },
+ "level_54__r20c6>level_54__r27c8": {
+  "rule": "And",
+  "children": [
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Swim"
+    }
+   },
+   {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "level_98__r2c4>level_98__r3c3": {
+  "rule": "Or",
+  "children": [
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Sword"
+    }
+   },
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Ghost Spear"
+    }
+   },
+   {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Shield"
+    }
+   }
+  ]
+ }
+}

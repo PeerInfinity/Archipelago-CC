@@ -1,0 +1,26 @@
+{
+ "level": 40,
+ "pair": "r31c8-r35c20",
+ "hold": "wandonly",
+ "suit": false,
+ "geo": [
+  "GEO {\"level\":40,\"pair\":\"r31c8-r35c20\",\"dst\":[\"16,42\"],\"exitOk\":false,\"crossing\":[\"8,39\",\"9,39\"],\"boots\":[\"8,31\"],\"lines\":48}"
+ ],
+ "model": {
+  "level": 40,
+  "pair": "r31c8-r35c20",
+  "hold": "wandonly",
+  "suit": false,
+  "tried": 48,
+  "clean": 0,
+  "byOutcome": {
+   "error": 48
+  }
+ },
+ "game": [],
+ "mode": "no-model-clean",
+ "yesLines": [],
+ "byLine": {},
+ "verdict": "UNWITNESSED",
+ "distinctContactLines": 0
+}

@@ -1,0 +1,357 @@
+{
+ "level": 54,
+ "pair": "r20c6-r27c8",
+ "hold": "naked",
+ "suit": false,
+ "geo": [
+  "GEO {\"level\":54,\"pair\":\"r20c6-r27c8\",\"dst\":[\"8,29\"],\"exitOk\":true,\"crossing\":[\"6,22\",\"7,22\",\"7,23\",\"7,24\",\"8,24\",\"8,25\",\"8,26\",\"8,27\"],\"boots\":[\"6,20\"],\"lines\":24}"
+ ],
+ "model": {
+  "level": 54,
+  "pair": "r20c6-r27c8",
+  "hold": "naked",
+  "suit": false,
+  "tried": 36,
+  "clean": 24,
+  "byOutcome": {
+   "spinningaxe": 12,
+   "MODEL-CLEAN": 24
+  }
+ },
+ "game": [
+  {
+   "tape": "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P0.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 284,
+   "tick_count": 283,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": null,
+   "samples": 260,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 143.9,
+     "y": 429.9,
+     "hits": 0,
+     "destroy": false,
+     "anim": "walk"
+    },
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P1.W0.o0.p8-48",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 285,
+   "tick_count": 284,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": null,
+   "samples": 264,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 145.3,
+     "y": 451.1,
+     "hits": 0,
+     "destroy": false,
+     "anim": "walk"
+    },
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P0.W0.o0.p8-48",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 285,
+   "tick_count": 284,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": null,
+   "samples": 264,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 145.3,
+     "y": 451.1,
+     "hits": 0,
+     "destroy": false,
+     "anim": "walk"
+    },
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P1.W0.o0.p8-48",
+   "rep": 2,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 285,
+   "tick_count": 284,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": null,
+   "samples": 277,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 145.3,
+     "y": 451.1,
+     "hits": 0,
+     "destroy": false,
+     "anim": "walk"
+    },
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P0.W0.o0.p8-48",
+   "rep": 2,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 285,
+   "tick_count": 284,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": null,
+   "samples": 260,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 145.3,
+     "y": 451.1,
+     "hits": 0,
+     "destroy": false,
+     "anim": "walk"
+    },
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P0.W40.o0",
+   "rep": 2,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 284,
+   "tick_count": 283,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": null,
+   "samples": 268,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 143.9,
+     "y": 429.9,
+     "hits": 0,
+     "destroy": false,
+     "anim": "walk"
+    },
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  }
+ ],
+ "mode": "model-clean",
+ "yesLines": [
+  "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P0.W40.o0",
+  "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P1.W0.o0.p8-48",
+  "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P0.W0.o0.p8-48"
+ ],
+ "byLine": {
+  "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P0.W40.o0": [
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ],
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ]
+  ],
+  "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P1.W0.o0.p8-48": [
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ],
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ]
+  ],
+  "L54.r20c6-r27c8.naked.f.B6-20.E0.R0.P0.W0.o0.p8-48": [
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ],
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ]
+  ]
+ },
+ "verdict": "GAME YES",
+ "distinctContactLines": 0
+}

@@ -1,0 +1,11 @@
+local from level_40__r31c8 holding [Ghost Spear]: 6 -> 3; lost: level_40__r35c20 level_40__r48c46 level_40__r51c46; gained: none
+local from level_40__r31c8 holding [Wand]: 6 -> 3; lost: level_40__r35c20 level_40__r48c46 level_40__r51c46; gained: none
+local from level_40__r31c8 holding [Progressive Sword]: 6 -> 6; lost: none; gained: none
+local from level_40__r31c8 holding [nothing]: 1 -> 1; lost: none; gained: none
+local from level_54__r20c6 holding [Wand]: 2 -> 1; lost: level_54__r18c15; gained: none
+local from level_54__r20c6 holding [Wand,Progressive Swim]: 10 -> 10; lost: none; gained: none
+local from level_54__r20c6 holding [Ghost Spear]: 2 -> 2; lost: none; gained: none
+local from level_54__r20c6 holding [nothing]: 1 -> 1; lost: none; gained: none
+local from level_98__r2c4 holding [Wand]: 2 -> 1; lost: level_98__r3c3; gained: none
+local from level_98__r2c4 holding [Ghost Spear]: 2 -> 2; lost: none; gained: none
+local from level_98__r2c4 holding [nothing]: 1 -> 1; lost: none; gained: none

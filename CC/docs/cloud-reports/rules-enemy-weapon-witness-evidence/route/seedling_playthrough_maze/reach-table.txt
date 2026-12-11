@@ -1,0 +1,10 @@
+patched exits: level_40__r31c8>level_40__r35c20, level_54__r20c6>level_54__r18c15, level_54__r20c6>level_54__r27c8, level_98__r2c4>level_98__r3c3
+location sphere moves: []
+region sphere moves: []
+reachable locations: 92 -> 92 ; reachable regions: 318 -> 318
+closure without [Progressive Sword,Progressive Shield]: regions 270 -> 270, locations 79 -> 79; lost regions: none; lost locations: none
+closure without [Progressive Sword,Progressive Shield,Wand]: regions 225 -> 225, locations 71 -> 71; lost regions: none; lost locations: none
+closure without [Progressive Sword,Progressive Shield,Ghost Spear]: regions 191 -> 191, locations 56 -> 56; lost regions: none; lost locations: none
+closure without [Progressive Sword,Progressive Shield,Ghost Spear,Progressive Swim]: regions 108 -> 108, locations 43 -> 43; lost regions: none; lost locations: none
+closure without [Progressive Sword,Progressive Shield,Wand,Progressive Swim]: regions 112 -> 112, locations 48 -> 48; lost regions: none; lost locations: none
+closure without [Progressive Sword,Ghost Spear,Wand,Progressive Shield]: regions 166 -> 166, locations 44 -> 44; lost regions: none; lost locations: none

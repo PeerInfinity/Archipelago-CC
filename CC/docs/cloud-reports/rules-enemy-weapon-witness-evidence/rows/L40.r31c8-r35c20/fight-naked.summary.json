@@ -1,0 +1,476 @@
+{
+ "level": 40,
+ "pair": "r31c8-r35c20",
+ "hold": "naked",
+ "suit": false,
+ "geo": [
+  "GEO {\"level\":40,\"pair\":\"r31c8-r35c20\",\"dst\":[\"16,42\"],\"exitOk\":false,\"crossing\":[\"8,39\",\"9,39\"],\"boots\":[\"8,31\"],\"lines\":24}"
+ ],
+ "model": {
+  "level": 40,
+  "pair": "r31c8-r35c20",
+  "hold": "naked",
+  "suit": false,
+  "tried": 96,
+  "clean": 0,
+  "byOutcome": {
+   "chaser": 96
+  }
+ },
+ "game": [
+  {
+   "tape": "L40.r31c8-r35c20.naked.f.B8-31.E0.R0.P1.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 125,
+   "tick_count": 124,
+   "end": {
+    "level": 40,
+    "x": 136,
+    "y": 599.601759405981
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 124,
+    "level": 40,
+    "x": 136,
+    "y": 600,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": null,
+   "samples": 116,
+   "watch": "Puncher",
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 824,
+     "y": 136,
+     "hits": 0,
+     "destroy": false,
+     "anim": "stand-down"
+    },
+    {
+     "x": 135.8,
+     "y": 607.8,
+     "hits": 0,
+     "destroy": false,
+     "anim": "attack-up"
+    }
+   ]
+  },
+  {
+   "tape": "L40.r31c8-r35c20.naked.f.B8-31.E0.R0.P0.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 125,
+   "tick_count": 124,
+   "end": {
+    "level": 40,
+    "x": 136,
+    "y": 599.601759405981
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 124,
+    "level": 40,
+    "x": 136,
+    "y": 600,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": null,
+   "samples": 121,
+   "watch": "Puncher",
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 824,
+     "y": 136,
+     "hits": 0,
+     "destroy": false,
+     "anim": "stand-down"
+    },
+    {
+     "x": 135.8,
+     "y": 607.8,
+     "hits": 0,
+     "destroy": false,
+     "anim": "attack-up"
+    }
+   ]
+  },
+  {
+   "tape": "L40.r31c8-r35c20.naked.f.B8-31.E0.R1.24.P0.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 125,
+   "tick_count": 124,
+   "end": {
+    "level": 40,
+    "x": 136,
+    "y": 599.601759405981
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 124,
+    "level": 40,
+    "x": 136,
+    "y": 600,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": null,
+   "samples": 117,
+   "watch": "Puncher",
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 824,
+     "y": 136,
+     "hits": 0,
+     "destroy": false,
+     "anim": "stand-down"
+    },
+    {
+     "x": 135.8,
+     "y": 607.8,
+     "hits": 0,
+     "destroy": false,
+     "anim": "attack-up"
+    }
+   ]
+  },
+  {
+   "tape": "L40.r31c8-r35c20.naked.f.B8-31.E0.R1.40.P0.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 125,
+   "tick_count": 124,
+   "end": {
+    "level": 40,
+    "x": 136,
+    "y": 599.601759405981
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 124,
+    "level": 40,
+    "x": 136,
+    "y": 600,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": null,
+   "samples": 115,
+   "watch": "Puncher",
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 824,
+     "y": 136,
+     "hits": 0,
+     "destroy": false,
+     "anim": "stand-down"
+    },
+    {
+     "x": 135.8,
+     "y": 607.8,
+     "hits": 0,
+     "destroy": false,
+     "anim": "attack-up"
+    }
+   ]
+  },
+  {
+   "tape": "L40.r31c8-r35c20.naked.f.B8-31.E0.R1.40.P1.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 125,
+   "tick_count": 124,
+   "end": {
+    "level": 40,
+    "x": 136,
+    "y": 599.601759405981
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 124,
+    "level": 40,
+    "x": 136,
+    "y": 600,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": null,
+   "samples": 118,
+   "watch": "Puncher",
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 824,
+     "y": 136,
+     "hits": 0,
+     "destroy": false,
+     "anim": "stand-down"
+    },
+    {
+     "x": 135.8,
+     "y": 607.8,
+     "hits": 0,
+     "destroy": false,
+     "anim": "attack-up"
+    }
+   ]
+  },
+  {
+   "tape": "L40.r31c8-r35c20.naked.f.B8-31.E0.R1.24.P1.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 125,
+   "tick_count": 124,
+   "end": {
+    "level": 40,
+    "x": 136,
+    "y": 599.601759405981
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 124,
+    "level": 40,
+    "x": 136,
+    "y": 600,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": null,
+   "samples": 120,
+   "watch": "Puncher",
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 824,
+     "y": 136,
+     "hits": 0,
+     "destroy": false,
+     "anim": "stand-down"
+    },
+    {
+     "x": 135.8,
+     "y": 607.8,
+     "hits": 0,
+     "destroy": false,
+     "anim": "attack-up"
+    }
+   ]
+  },
+  {
+   "tape": "L40.r31c8-r35c20.naked.f.B8-31.E24.R0.P0.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 125,
+   "tick_count": 124,
+   "end": {
+    "level": 40,
+    "x": 136,
+    "y": 599.601759405981
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 124,
+    "level": 40,
+    "x": 136,
+    "y": 600,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": null,
+   "samples": 117,
+   "watch": "Puncher",
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 824,
+     "y": 136,
+     "hits": 0,
+     "destroy": false,
+     "anim": "stand-down"
+    },
+    {
+     "x": 135.8,
+     "y": 607.8,
+     "hits": 0,
+     "destroy": false,
+     "anim": "attack-up"
+    }
+   ]
+  },
+  {
+   "tape": "L40.r31c8-r35c20.naked.f.B8-31.E24.R0.P1.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": false,
+   "finished": true,
+   "obs": 125,
+   "tick_count": 124,
+   "end": {
+    "level": 40,
+    "x": 136,
+    "y": 599.601759405981
+   },
+   "hits": 1,
+   "maxHits": 1,
+   "contactTicks": 1,
+   "firstContact": {
+    "t": 124,
+    "level": 40,
+    "x": 136,
+    "y": 600,
+    "hits_timer": 19,
+    "drown_timer": 0,
+    "hits": 1
+   },
+   "deaths": null,
+   "slots": null,
+   "samples": 116,
+   "watch": "Puncher",
+   "verdict": "GAME NO",
+   "lrFinal": [
+    {
+     "x": 824,
+     "y": 136,
+     "hits": 0,
+     "destroy": false,
+     "anim": "stand-down"
+    },
+    {
+     "x": 135.8,
+     "y": 607.8,
+     "hits": 0,
+     "destroy": false,
+     "anim": "attack-up"
+    }
+   ]
+  }
+ ],
+ "mode": "no-model-clean",
+ "yesLines": [],
+ "byLine": {
+  "L40.r31c8-r35c20.naked.f.B8-31.E0.R0.P1.W40.o0": [
+   [
+    "GAME NO",
+    1,
+    1,
+    124,
+    null
+   ]
+  ],
+  "L40.r31c8-r35c20.naked.f.B8-31.E0.R0.P0.W40.o0": [
+   [
+    "GAME NO",
+    1,
+    1,
+    124,
+    null
+   ]
+  ],
+  "L40.r31c8-r35c20.naked.f.B8-31.E0.R1.24.P0.W40.o0": [
+   [
+    "GAME NO",
+    1,
+    1,
+    124,
+    null
+   ]
+  ],
+  "L40.r31c8-r35c20.naked.f.B8-31.E0.R1.40.P0.W40.o0": [
+   [
+    "GAME NO",
+    1,
+    1,
+    124,
+    null
+   ]
+  ],
+  "L40.r31c8-r35c20.naked.f.B8-31.E0.R1.40.P1.W40.o0": [
+   [
+    "GAME NO",
+    1,
+    1,
+    124,
+    null
+   ]
+  ],
+  "L40.r31c8-r35c20.naked.f.B8-31.E0.R1.24.P1.W40.o0": [
+   [
+    "GAME NO",
+    1,
+    1,
+    124,
+    null
+   ]
+  ],
+  "L40.r31c8-r35c20.naked.f.B8-31.E24.R0.P0.W40.o0": [
+   [
+    "GAME NO",
+    1,
+    1,
+    124,
+    null
+   ]
+  ],
+  "L40.r31c8-r35c20.naked.f.B8-31.E24.R0.P1.W40.o0": [
+   [
+    "GAME NO",
+    1,
+    1,
+    124,
+    null
+   ]
+  ]
+ },
+ "verdict": "GAME NO",
+ "distinctContactLines": 8
+}

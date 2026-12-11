@@ -1,0 +1,327 @@
+{
+ "level": 54,
+ "pair": "r20c6-r27c8",
+ "hold": "ghostspear",
+ "suit": false,
+ "geo": [
+  "GEO {\"level\":54,\"pair\":\"r20c6-r27c8\",\"dst\":[\"8,29\"],\"exitOk\":true,\"crossing\":[\"6,22\",\"7,22\",\"7,23\",\"7,24\",\"8,24\",\"8,25\",\"8,26\",\"8,27\"],\"boots\":[\"6,20\"],\"lines\":48}"
+ ],
+ "model": {
+  "level": 54,
+  "pair": "r20c6-r27c8",
+  "hold": "ghostspear",
+  "suit": false,
+  "tried": 48,
+  "clean": 24,
+  "byOutcome": {
+   "MODEL-CLEAN": 24,
+   "MODEL-NO (stuck)": 24
+  }
+ },
+ "game": [
+  {
+   "tape": "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W0.o0.d46",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 318,
+   "tick_count": 317,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": [
+    3
+   ],
+   "samples": 259,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W40.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 312,
+   "tick_count": 311,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": [
+    3
+   ],
+   "samples": 248,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W0.o0",
+   "rep": 1,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 312,
+   "tick_count": 311,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": [
+    3
+   ],
+   "samples": 245,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W40.o0",
+   "rep": 2,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 312,
+   "tick_count": 311,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": [
+    3
+   ],
+   "samples": 251,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W0.o0",
+   "rep": 2,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 312,
+   "tick_count": 311,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": [
+    3
+   ],
+   "samples": 242,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  },
+  {
+   "tape": "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W0.o0.d46",
+   "rep": 2,
+   "page": "seedling_bot_ap_p4h",
+   "atGoal": true,
+   "finished": true,
+   "obs": 318,
+   "tick_count": 317,
+   "end": {
+    "level": 52,
+    "x": 120,
+    "y": 24
+   },
+   "hits": 0,
+   "maxHits": 0,
+   "contactTicks": 0,
+   "firstContact": null,
+   "deaths": null,
+   "slots": [
+    3
+   ],
+   "samples": 250,
+   "watch": "Jellyfish",
+   "verdict": "GAME YES",
+   "lrFinal": [
+    {
+     "x": 104,
+     "y": 176,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    },
+    {
+     "x": 192,
+     "y": 144,
+     "hits": 0,
+     "destroy": false,
+     "anim": ""
+    }
+   ]
+  }
+ ],
+ "mode": "model-clean",
+ "yesLines": [
+  "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W0.o0.d46",
+  "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W40.o0",
+  "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W0.o0"
+ ],
+ "byLine": {
+  "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W0.o0.d46": [
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ],
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ]
+  ],
+  "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W40.o0": [
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ],
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ]
+  ],
+  "L54.r20c6-r27c8.ghostspear.f.B6-20.E0.R0.P0.W0.o0": [
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ],
+   [
+    "GAME YES",
+    0,
+    0,
+    null,
+    null
+   ]
+  ]
+ },
+ "verdict": "GAME YES",
+ "distinctContactLines": 0
+}
