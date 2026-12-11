@@ -1,17 +1,6 @@
-file:///home/user/Archipelago-CC/frontend/modules/seedlingDemo/levelRun.js:2975
-            throw new ModelLimit(`levelRun: a WandShot in level ${n} would collide with `
-                  ^
-
-ModelLimit: levelRun: a WandShot in level 65 would collide with 1 Enemy-typed bod(ies) this run cannot place: turret@64,112. `WandShot`'s ctor pushes "Enemy" onto its own solids, so a live enemy STOPS a shot — and a live enemy is invisible to `collidesSolid`, which only sees the ones something has flipped to "Solid". Reporting rather than flying through: a shot that passed through a body would report a clean corridor that does not exist.
-    at assertWandShotSolidsBound (file:///home/user/Archipelago-CC/frontend/modules/seedlingDemo/levelRun.js:2975:19)
-    at file:///home/user/Archipelago-CC/frontend/modules/seedlingDemo/levelRun.js:26128:21
-    at Object.advance (file:///home/user/Archipelago-CC/frontend/modules/seedlingDemo/levelRun.js:26507:15)
-    at file:///tmp/claude-0/s/206467900156/scratchpad/tools/wcmp.mjs:15:98
-    at Array.forEach (<anonymous>)
-    at file:///tmp/claude-0/s/206467900156/scratchpad/tools/wcmp.mjs:15:15 {
-  limit: 'wandshot-unboxed-bodies',
-  level: 65,
-  bodies: [ 'turret@64,112' ]
-}
-
-Node.js v22.23.5
+rows game 1497 model 1497 levels [63,65,68] first differing row 1490
+  1489 {"level":68,"y":27.250000000000014,"x":24,"t":1489} [68,24,27.250000000000014]
+  1490 {"level":68,"y":27.250000000000014,"x":24,"t":1490} [68,24,25.850000000000016]
+  1491 {"level":68,"y":27.250000000000014,"x":24,"t":1491} [68,24,25.500000000000014]
+  1492 {"level":68,"y":27.250000000000014,"x":24,"t":1492} [68,24,24.600000000000016]
+game end {"level":68,"y":27.250000000000014,"x":24,"t":1496} model end [68,24,23.400000000000013] game hits 0 rises [{"tick":1282,"hits":1,"level":65,"x":183.88010836958426,"y":88.37025218280442}] model hits [ 'chaser:bob@208,80@t1282' ]
