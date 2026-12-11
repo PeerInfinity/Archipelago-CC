@@ -200,14 +200,13 @@ import { fileURLToPath } from 'node:url';
 import { argvHelp, helpText, isEntryPoint } from './argvHelp.js';
 import { baselineDocument } from './procgenHelpBaseline.js';
 import { borrowArgs, submoduleStores } from './submoduleStores.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const argv = process.argv.slice(2);
-const arg = (name, fallback) => (argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(name.length + 3);
 const JSON_OUT = argv.includes('--json');
 const WRITE_BASELINE = argv.includes('--write-baseline');
 /**

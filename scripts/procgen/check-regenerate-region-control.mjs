@@ -91,6 +91,7 @@
  *
  * Pure node: no dev server, no browser. `--targets=all` = every registered entry
  * with a realiser (derived from the registry, never listed here).
+ * @own-argv every reader answers null when its flag is absent and the callers branch on that (`arg('limit') === null` under `--library`/`--zone`, `?? DEFAULT` for the rest); `./reference/lib.mjs`'s `arg` stringifies its fallback
  */
 
 import { execFileSync } from 'node:child_process';

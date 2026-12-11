@@ -96,6 +96,7 @@ import {
     FLASH_PANEL, MAZE_ROOM_PANEL, activePanelTypes, clickPanelTab, createRoomPlay, STEP_OFF_PX, HOLD_CEILING_MS,
     slotBlockOf,
 } from './seedlingRoomPlay.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -110,8 +111,6 @@ async function main() {
 
     const HERE = dirname(fileURLToPath(import.meta.url));
     const REPO = join(HERE, '..', '..');
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const GAME = arg('game', 'seedling_spiral_room');
 

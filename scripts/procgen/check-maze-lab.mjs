@@ -107,14 +107,13 @@ import { takeBoxLockOrExit } from './boxLock.js';
 
 import { argvHelp } from './argvHelp.js';
 import { PALETTE_ENTRIES } from '../../frontend/modules/mazeRoom/mazeRoomEditor.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-maze-lab.mjs', kind: 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const MAZE = (p) => import(join(REPO, 'frontend/modules/mazeRoom', p));
 const {

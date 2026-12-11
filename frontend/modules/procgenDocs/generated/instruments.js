@@ -3166,9 +3166,9 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "arg",
                 "flag",
-                "flagValue"
+                "flagValue",
+                "spaced"
             ],
             "browser": false,
             "category": "check",
@@ -3188,8 +3188,8 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
-                        "arg",
-                        "flag"
+                        "flag",
+                        "spaced"
                     ],
                     "name": "seeds"
                 }

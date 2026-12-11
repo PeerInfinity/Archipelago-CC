@@ -120,6 +120,7 @@
  * that file's docblock exists to refuse.
  *
  * @key-inputs data: scripts/procgen/standing-values.json
+ * @own-argv an absent `--kickoff=` must read as null (no kickoff named) and `--memory=` falls back to a computed path; `./reference/lib.mjs`'s `arg` stringifies its fallback, so the first would read "undefined"
  */
 
 import { execFileSync } from 'node:child_process';
