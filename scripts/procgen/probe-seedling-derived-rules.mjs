@@ -32,6 +32,12 @@ argvHelp(import.meta.url);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const T = (p) => resolve(REPO, p);
 export const EXPECTED_FILE = T('scripts/procgen/seedling-derived-rules-expected.json');
+/**
+ * tile-k-dstar-flag: with Rule K's D* term ON (`SEEDLING_RULE_K_DSTAR=on`, the nightly `rule-k-dstar-on` job, after an ON
+ * regen) the run is held against the sibling `*.rule-k-dstar-on.json` pin instead, the counts the term moves; OFF (the
+ * default, every other run) against this one.
+ */
+export const pinFileFor = (file, env = process.env) => (env.SEEDLING_RULE_K_DSTAR === 'on' ? file.replace(/\.json$/, '.rule-k-dstar-on.json') : file);
 
 /**
  * The certifier problems whose cause a census has named (`labelDerivedRows`'s `explained`): labelled by that cause, the
@@ -228,11 +234,12 @@ async function main() {
     if (only) {
         console.log('PASS: emitted (a --levels run is not held against the whole-game pin)');
     } else {
-        const expected = JSON.parse(readFileSync(EXPECTED_FILE, 'utf8'));
+        const pin = pinFileFor(EXPECTED_FILE);
+        const expected = JSON.parse(readFileSync(pin, 'utf8'));
         const drift = expectedMismatches(summary, expected.summary);
         for (const d of drift) console.log(`  DRIFT ${d}`);
-        if (drift.length) { failed += 1; console.log(`FAIL: ${drift.length} count(s) drifted from ${EXPECTED_FILE.slice(REPO.length + 1)}`); }
-        else console.log(`PASS: every pinned count matches ${EXPECTED_FILE.slice(REPO.length + 1)}`);
+        if (drift.length) { failed += 1; console.log(`FAIL: ${drift.length} count(s) drifted from ${pin.slice(REPO.length + 1)}`); }
+        else console.log(`PASS: every pinned count matches ${pin.slice(REPO.length + 1)}`);
     }
     console.log(failed ? `${failed} CHECK(S) FAILED` : 'ALL CHECKS PASSED');
     process.exitCode = failed ? 1 : 0;
