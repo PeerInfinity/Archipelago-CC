@@ -404,6 +404,16 @@ export function handRuleStartsOf(world, arrivals = []) {
 }
 
 /** The exits of `held` from which `graph` strands a state: `{state, exit}` or null. */
+/** ⛓ Every held exit some state LOSES: Map exit cell → the first state that cannot reach it again (same edges as `strandingIn`). */
+function strandedExits(graph, heldExits) {
+    const lost = new Map();
+    for (const exit of heldExits) {
+        const s = strandingIn(graph, [exit]);
+        if (s) lost.set(exit, s.state);
+    }
+    return lost;
+}
+
 function strandingIn(graph, heldExits) {
     const n = graph.next.length;
     const prev = Array.from({ length: n }, () => []);
@@ -440,6 +450,10 @@ function strandingIn(graph, heldExits) {
  * state that takes ANY exit continues at its START, in a FRESH room: play rebuilds the room on every region load
  * (`mazeRoomUI` `this.state = createState(this.world)`, the v1 region-reset model; blocks back on `world.blocks`,
  * nothing broken, no latch held), so nothing pushed or pressed survives a leave and a re-entry (C1).
+ * ⛓ (b) ⚖ Robert c0e00b94 + design-16's set tightening: the rules are charged with a stranding only for an exit the
+ * real room loses that the room WITHOUT them (the projection, every token false) holds and does not lose — same
+ * inventory, same start, its own reach. ⚠ Declared limit: an exit the room ALREADY loses on its own at that inventory
+ * masks the covered feature losing that very same exit (a same-exit overlap only).
  * ⚠ MODEL LIMIT (C2): "continues at the start" is AP's model — a region once reached stays reachable — and not a fact
  * of the room: a ONE-WAY exit out of the room (no way back in the world) still counts as a way back here. A dead end
  * BEYOND an exit is the neighbouring room's own check; a neighbour whose rules are unverified is tracked by its own
@@ -458,16 +472,21 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
     const exitTiles = [...world.exits.values()].map((e) => cellKey(e.x, e.y));
     let slowest = 0;
     let states = 0;
+    // ⛓ the budget is checked BEFORE every oracle call: the slowest call so far, or the cap-derived bound for the first
+    const overBudget = () => {
+        if (!budget) return null;
+        const elapsed = budget.now() - budget.startedAt;
+        if (elapsed + Math.max(slowest, HAND_RULE_CAP_CALL_MS) > budget.budgetMs) {
+            return unverified('time', `${Math.round(elapsed)} ms spent, budget ${budget.budgetMs} ms`);
+        }
+        return null;
+    };
     for (const inventory of inventories) {
         const reachedFromAll = new Set([...exported.map(([t]) => t), ...exitTiles]);
         const graphs = [];
         for (const from of starts) {
-            if (budget) {
-                const elapsed = budget.now() - budget.startedAt;
-                if (elapsed + Math.max(slowest, HAND_RULE_CAP_CALL_MS) > budget.budgetMs) {
-                    return unverified('time', `${Math.round(elapsed)} ms spent, budget ${budget.budgetMs} ms`);
-                }
-            }
+            const late = overBudget();
+            if (late) return late;
             const t0 = budget ? budget.now() : 0;
             const r = hazardReachCells(world, from, inventory, read.hazards, { graph: true });
             if (budget) slowest = Math.max(slowest, budget.now() - t0);
@@ -482,9 +501,24 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
             }
         }
         const heldExits = exitTiles.filter((t) => reachedFromAll.has(t));
-        for (const g of graphs) {
+        for (const [gi, g] of graphs.entries()) {
             const s = strandingIn(g, heldExits);
             if (s) {
+                // ⛓ (b) ⚖ Robert c0e00b94 "Only if the rule causes it" + design-16's SET tightening: the baseline is the
+                //   room WITHOUT the rules — the projection with every token FALSE (each covered feature never
+                //   passable) — at the same inventory, from the same start, on its OWN reach. The rules are charged with
+                //   an exit the real room LOSES that the baseline HOLDS and does NOT lose; an exit the room loses on its
+                //   own (a block pushed shut), or one the baseline never reaches, is not the rule's.
+                const late = overBudget();
+                if (late) return late;
+                const t0 = budget ? budget.now() : 0;
+                const base = hazardReachCells(projectedWorld, starts[gi], inventory, read.hazards, { graph: true });
+                if (budget) slowest = Math.max(slowest, budget.now() - t0);
+                if (base.capped) return unverified('states', `states ${base.states} > ${HAZARD_RULE_MAX_STATES} from [${starts[gi].x},${starts[gi].y}] without the hand rules`);
+                const baseHeld = exitTiles.filter((t) => base.cells.has(t));
+                const baseLost = strandedExits(base.graph, baseHeld);
+                const charged = [...strandedExits(g, heldExits)].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));
+                if (!charged) continue; [s.exit, s.state] = charged;
                 const exit = [...world.exits.values()].find((e) => cellKey(e.x, e.y) === s.exit)?.exit_id;
                 const target = `[${g.at[s.state]}]`;
                 return {

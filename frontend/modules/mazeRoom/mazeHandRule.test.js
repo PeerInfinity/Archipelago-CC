@@ -140,10 +140,10 @@ describe('⛓⛓⛓ each committed hand-rule room exports through the REAL loade
             'hand rule "trap_rule" is LOOSER than the room (exported, tracked): exit "exit_0" holds under {Progressive Shield} and the room does not reach it');
     });
 
-    it('S10: a stranding witness (no Reset Player) is LOOSER, with its own sentence', () => {
-        const out = exportOf('stranding_looser', fixture('stranding_looser'));
+    it('S10: a stranding the rule CAUSES (no Reset Player) is LOOSER, with its own sentence (⚖ Robert c0e00b94 (b))', () => {
+        const out = exportOf('pull_pocket_looser', fixture('pull_pocket_looser'));
         expect(out.derivation.notes.find((n) => n.kind === 'hand_rule_looser').message).toBe(
-            'hand rule "trap_rule": after reaching [4,2] under {} the room\'s exit "exit_0" can no longer be reached');
+            'hand rule "pull_rule": after reaching [3,3] under {} the room\'s exit "exit_0" can no longer be reached');
     });
 
     it('the non-monotone pull: looser only at a SUPERSET inventory ({Dark Suit} removes the island)', () => {
@@ -291,16 +291,19 @@ describe('⛓ stranding follows PLAY (⚖ design-16: fix (i) pinned from play\'s
         expect(pushed?.blocks, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toEqual(['3,1']);
         expect(createState(w).blocks, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toEqual(['2,1']);
     });
-    it('(ii) C1 pin: a block pushed shut behind the player strands only if there is no exit left to take; with the way back it is a FRESH room', () => {
+    it('(ii) C1 pin: a block pushed shut behind the player strands only if there is no exit left to take; with the way back it is a FRESH room', async () => {
+        // the ROOM's own stranding, read with (b) off (under (b) a room with no hand rule has none counted against it)
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
         // P(1,1) in an open room, B(2,2), the exit X(3,3) below (3,2) — its only neighbour. Push B east onto (3,2)
         // and the exit is shut for THIS visit: (4,2) is wall, so B never moves off it again. Leaving by a way back ON
         // the start tile and coming in again finds B at (2,2) again (play's reset, C1): verified.
         const rows = ['######', '#P...#', '#.B.##', '###X##'];
         const p = { width: 6, height: 4, tiles: rows.flatMap((r) => [...r].map((c) => (c === '#' ? 1 : 0))), entrance: { x: 1, y: 1 },
             exits: [{ exit_id: 'exit_0', x: 3, y: 3, side: 'S' }], obstacles: [], items: [], blocks: [{ x: 2, y: 2 }] };
-        expect(verdictVia(REAL, { ...p, exits: [...p.exits, { exit_id: 'back', x: 1, y: 1, side: null }] }).verdict).toBe('verified');
+        expect(verdictVia(mod, { ...p, exits: [...p.exits, { exit_id: 'back', x: 1, y: 1, side: null }] }).verdict).toBe('verified');
         // no way back: the pushed block is a real stranding (Reset Player is no move)
-        expect(verdictVia(REAL, p)).toMatchObject({ verdict: 'looser', reason: 'stranding' });
+        expect(verdictVia(mod, p)).toMatchObject({ verdict: 'looser', reason: 'stranding' });
+        expect(verdictVia(REAL, p).verdict).toBe('verified'); // (b): the room's own, not a rule's
     });
 });
 
@@ -376,7 +379,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
 });
 
 /** ⛓ Re-recorded with a bump of HAND_RULE_VERIFIER_VERSION whenever the check's sources change. */
-const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: 'fe46406e47b02e3d510f8294a8fbcb42' });
+const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '6e6890ca9fe2f3f1068c9adc792be207' });
 
 describe('⛓ S15: the download note (⚖ 3ee37669: looser first, then unverified; each singular/plural; none at 0)', () => {
     const h = (...vs) => vs.map((verdict) => ({ verdict }));
@@ -421,18 +424,29 @@ describe('⛔ MUTANTS: each turns its row red', () => {
     });
     it('a check that counts Reset Player as a move misses the stranding', async () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['graph.next.forEach((succ, i) => { for (const j of succ) prev[j].push(i); });', 'graph.next.forEach((succ, i) => { for (const j of succ) prev[j].push(i); prev[0].push(i); });']]);
-        expect(verdictVia(mod, fixture('stranding_looser')).verdict).toBe('verified');
+        expect(verdictVia(mod, fixture('pull_pocket_looser')).verdict).toBe('verified');
     });
     it('a check without the stranding step misses it', async () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['const s = strandingIn(g, heldExits);', 'const s = null;']]);
-        expect(verdictVia(mod, fixture('stranding_looser')).verdict).toBe('verified');
+        expect(verdictVia(mod, fixture('pull_pocket_looser')).verdict).toBe('verified');
+    });
+    it('(b) OFF — a stranding counted whether or not the rule causes it — calls the room\'s own strandings looser', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
+        expect(verdictVia(mod, fixture('block_room_own_verified'))).toMatchObject({ verdict: 'looser', reason: 'stranding' });
+        expect(verdictVia(mod, fixture('stranding_room_own_verified'))).toMatchObject({ verdict: 'looser', reason: 'stranding' });
+        expect(verdictVia(REAL, fixture('block_room_own_verified')).verdict).toBe('verified');
+        expect(verdictVia(REAL, fixture('stranding_room_own_verified')).verdict).toBe('verified');
     });
     it('a check that counts a start ON an exit tile as taking it (strands the procgen way-back rooms)', async () => {
-        const { mod } = await mutantOf('mazeHandRule.js', [['if (graph.at[i] !== exit && cells.includes(exit))', 'if (cells.includes(exit))']]);
+        // with (b) off too: under (b) the false stranding shows in the baseline as well and cancels — the fix is the
+        // stranding computation's own, and (b) must not be what hides its defect
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (graph.at[i] !== exit && cells.includes(exit))', 'if (cells.includes(exit))'], ['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
+        const off = await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
+        expect(verdictVia(off.mod, fixture('start_exit_gated_verified')).verdict).toBe('verified');
         expect(verdictVia(mod, fixture('start_exit_gated_verified'))).toMatchObject({ verdict: 'looser', reason: 'stranding' });
     });
     it('a check where LEAVING by an exit is losing (no edge back to the start) strands a way back on the start tile', async () => {
-        const { mod } = await mutantOf('mazeHandRule.js', [['if (cells.some((c) => c !== graph.at[i] && exitCells.has(c))) prev[0].push(i);', '']]);
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (cells.some((c) => c !== graph.at[i] && exitCells.has(c))) prev[0].push(i);', ''], ['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
         const p = fixture('trap_false_verified');
         delete p.traps; delete p.trapLib; delete p.hand_rules; // an open corridor: exit_0 IS reached
         // the way back ON the start tile (1,1), OPEN — stepping onto it leaves — with a pocket (0,1) west of it: from
@@ -440,7 +454,7 @@ describe('⛔ MUTANTS: each turns its row red', () => {
         p.tiles[1 * p.width + 0] = 0;
         p.entrance = { x: 1, y: 1 };
         p.exits.push({ exit_id: 'exit_back', x: 1, y: 1, side: null });
-        expect(verdictVia(REAL, p).verdict).toBe('verified');
+        expect(verdictVia((await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']])).mod, p).verdict).toBe('verified');
         expect(verdictVia(mod, p)).toMatchObject({ verdict: 'looser', reason: 'stranding' });
     });
     it('a check that accepts a Not', async () => {

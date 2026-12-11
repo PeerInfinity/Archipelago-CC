@@ -70,6 +70,35 @@ const strandingRoom = () => {
 };
 
 /**
+ * A block room (priced) whose block can be pushed onto the exit's only neighbour — shut for that visit, no way back:
+ * the ROOM strands — plus a counted rule gate (refused in a priced room) on a side cell, covered by an honest hand rule.
+ */
+const blockRoom = () => {
+    const p = room(['######', '#P..K#', '#.B.##', '###X##'], { K: { obstacle: 'gate_k' } }, {
+        obstacleLib: { gate_k: { id: 'gate_k', name: 'gate_k', color: '#888888', clear_set_type: 'rule', clear_rule: has('Key', 2) } },
+    });
+    p.blocks = [{ x: 2, y: 2 }];
+    p.exits = p.exits.map((e) => ({ ...e, side: 'S' }));
+    p.hand_rules = [{ id: 'gate_rule', at: { x: 4, y: 1 }, opens_from: null, covers: [{ lib: 'obstacleLib', id: 'gate_k' }], rule: has('Key', 2) }];
+    return p;
+};
+
+/**
+ * A two-wide corridor to the exit, and a lava pull at (3,3) that catches (3,2) and reels the player into a pocket
+ * (3,3)–(3,4) with no move back north (a null entry gate on (3,2) from the south): the pull's crossing strands. The
+ * hand rule covers the pull; without it (the token false) (3,2) is never entered.
+ */
+const pullPocketRoom = () => {
+    const p = room(['########', '#P....X#', '#......#', '###.####', '###.####', '########'], {}, {
+        obstacleLib: { pull_3_3: { id: 'pull_3_3', kind: 'pull', clear_set_type: 'rule', clear_rule: has('Dark Suit') } },
+        pulls: [{ x: 3, y: 3, from: [{ x: 3, y: 2 }], gate: 'pull_3_3' }],
+    });
+    p.entry_gates = [{ x: 3, y: 2, dir: 'N', gate: null }];
+    p.hand_rules = [{ id: 'pull_rule', at: { x: 3, y: 2 }, opens_from: null, covers: [{ field: 'pulls', x: 3, y: 3 }, { lib: 'obstacleLib', id: 'pull_3_3' }], rule: { rule: 'True_' } }];
+    return p;
+};
+
+/**
  * The covered trap room with a SECOND exit on the entrance tile, behind a `False_` rule gate — the shape of a procgen
  * topdown room's way back (11 corpus rooms). The start stands on that exit's cell; no move ever takes it.
  */
@@ -112,7 +141,12 @@ const FIXTURES = {
     pull_true_verified: { payload: pullRoom({ rule: 'True_' }), expect: { verdict: 'verified' } },
     counted_priced_verified: { payload: countedPricedRoom(has('Progressive Shield', 2)), expect: { verdict: 'verified' } },
     counted_priced_looser: { payload: countedPricedRoom(has('Progressive Shield', 1)), expect: { verdict: 'looser', reason: 'reach' } },
-    stranding_looser: { payload: strandingRoom(), expect: { verdict: 'looser', reason: 'stranding' } },
+    /* ⛓ (b) ⚖ Robert c0e00b94: the room's OWN one-way pocket (not the covered trap's) strands with or without the rule */
+    stranding_room_own_verified: { payload: strandingRoom(), expect: { verdict: 'verified' } },
+    /* ⛓ (b): a block pushed shut strands the ROOM; the honest hand rule on a counted gate elsewhere is verified */
+    block_room_own_verified: { payload: blockRoom(), expect: { verdict: 'verified' } },
+    /* ⛓ (b): the covered pull reels into a one-way pocket — the crossing the rule claims strands: looser */
+    pull_pocket_looser: { payload: pullPocketRoom(), expect: { verdict: 'looser', reason: 'stranding' } },
     /* ⛓ a way back ON the start tile behind a `False_` gate (procgen_topdown's shape): never taken, so never "lost" */
     start_exit_gated_verified: { payload: startExitRoom(), expect: { verdict: 'verified' } },
 };
