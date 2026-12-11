@@ -1,0 +1,38 @@
+== MUTANT 1: axeDoorstepCut returns its at unchanged
+     ✓ is OFF by default and the wrapper restores it (also on a throw) 2ms
+     ✓ keeps the leading legs that stay outside the reach and stops at the first leg that enters it 1ms
+     ✓ a leg that only CROSSES the reach (both ends outside) is not kept 0ms
+     ✓ never keeps the aim; a stance already inside the reach keeps nothing 0ms
+     ✓ asks from the prefix's last waypoint with the rest, and puts the prefix in front of every candidate 1ms
+     ✓ no prefix: the ask as it stands (the stance, the whole corridor), nothing counted 0ms
+     × a cut inside the reach moves back to the doorstep, then `back` samples more 8ms
+     × a cut already outside the reach still steps `back`; never below 0 (counted as emptied) 1ms
+     ✓ a danger that names no axe, or a cut of 0, is left as it is 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 7 passed (9)
+     ✓ the fixture is the captured request (boot L103, the L102 arrival leg) 3ms
+     ✓ d=68 OFF: refused at the axe; nothing of the switch asked  6840ms
+     × d=68 ON: the lane cut stops short of the axe's doorstep, and the leg solves hitless into L104 5564ms
+     ✓ d=74 OFF: refused at the axe  20642ms
+     ✓ d=74 ON: the far-side corridors keep the corridor's prefix, and the leg solves hitless into L104  17146ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 4 passed (5)
+== MUTANT 2: withCorridorPrefix asks from the stance with the whole corridor
+     ✓ is OFF by default and the wrapper restores it (also on a throw) 2ms
+     ✓ keeps the leading legs that stay outside the reach and stops at the first leg that enters it 1ms
+     ✓ a leg that only CROSSES the reach (both ends outside) is not kept 0ms
+     ✓ never keeps the aim; a stance already inside the reach keeps nothing 4ms
+     × asks from the prefix's last waypoint with the rest, and puts the prefix in front of every candidate 12ms
+     ✓ no prefix: the ask as it stands (the stance, the whole corridor), nothing counted 0ms
+     ✓ a cut inside the reach moves back to the doorstep, then `back` samples more 0ms
+     ✓ a cut already outside the reach still steps `back`; never below 0 (counted as emptied) 0ms
+     ✓ a danger that names no axe, or a cut of 0, is left as it is 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 8 passed (9)
+     ✓ the fixture is the captured request (boot L103, the L102 arrival leg) 2ms
+     ✓ d=68 OFF: refused at the axe; nothing of the switch asked  6430ms
+     ✓ d=68 ON: the lane cut stops short of the axe's doorstep, and the leg solves hitless into L104  4146ms
+     ✓ d=74 OFF: refused at the axe  20875ms
+     × d=74 ON: the far-side corridors keep the corridor's prefix, and the leg solves hitless into L104 20643ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 4 passed (5)

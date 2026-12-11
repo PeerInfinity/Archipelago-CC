@@ -3,6 +3,7 @@
   "family": [
     "arrivalSolid.js",
     "arrowLaneCrossing.js",
+    "axeDoorstepKeep.js",
     "axeHubHug.js",
     "axePartialStall.js",
     "axePricedCrossing.js",
@@ -1503,9 +1504,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 814
+        "solverBot.js": 816
       },
-      "sites": 957,
+      "sites": 959,
       "seen": "both",
       "via": [
         "direct",
@@ -3021,9 +3022,9 @@
         "crusherBait.js": 2,
         "dangerMap.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 309
+        "solverBot.js": 310
       },
-      "sites": 380,
+      "sites": 381,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3057,9 +3058,9 @@
         "crusherBait.js": 2,
         "dangerMap.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 313
+        "solverBot.js": 314
       },
-      "sites": 387,
+      "sites": 388,
       "seen": "both",
       "via": [
         "const-alias",
@@ -6291,10 +6292,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 91,
+        "solverBot.js": 92,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 112,
+      "sites": 113,
       "seen": "static",
       "via": [
         "import"
@@ -7545,11 +7546,12 @@
       "class": "seedling",
       "form": "constant",
       "files": {
+        "axeDoorstepKeep.js": 1,
         "axeHubHug.js": 3,
         "axeTurnSide.js": 3,
         "hazards.js": 0
       },
-      "sites": 6,
+      "sites": 7,
       "seen": "static",
       "via": [
         "import"
