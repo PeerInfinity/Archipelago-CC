@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
 import { runTape } from './tapeRunner.js';
+import { withWbaFlip } from './wbaFlipSet.js'; // ⛓ WBA SPLIT FLIP: BEFORE pins recorded without the flip set
 import { replayOnce } from '../../../scripts/procgen/replay-seedling-solve-request.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -59,11 +60,13 @@ describe('WANDTRAPBODIES — the captured entry-37 request S1 37:8 (re-measure-1
 
     it('OFF refuses with the shipped text; ON gets past it to the solver\'s axe-dodge refusal', async () => {
         const req = load('S1.stop-requests-32-33-37.jsonl.gz', 37, 8);
-        const off = await withContactFidelity({ [KEY]: false }, () => replayOnce(req));
+        // ⛓ BEFORE pin: at the shipped defaults (WBA ON) S1 37:8 no longer refuses in L63, so this replay's wand-body path is
+        // not reached at the defaults — COVERAGE LOST at defaults; an AFTER row is fidelity's follow-up.
+        const off = await withWbaFlip(false, () => withContactFidelity({ [KEY]: false }, () => replayOnce(req)));
         expect(off.answer).toBe('9c5ba5c37277');
         expect(off.message).toContain('levelRun: a WandShot in level 63 would collide with 5 Enemy-typed bod(ies) this run cannot '
             + 'place: grenade@128,128, darktrap@64,96, darktrap@80,64, darktrap@32,272, darktrap@128,272.');
-        const on = await withContactFidelity({ [KEY]: true }, () => replayOnce(req));
+        const on = await withWbaFlip(false, () => withContactFidelity({ [KEY]: true }, () => replayOnce(req)));
         expect(on.kind).toBe('refusal');
         expect(on.message).not.toContain('WandShot');
         expect(on.message).toMatch(/^solverBot\(wasm-exit-63\) reach-exit \(128,304\)->L65: the combat ladder is EXHAUSTED/);

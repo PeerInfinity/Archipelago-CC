@@ -29,10 +29,11 @@
  * (a WandShot's, the longest of the four), plus slack, as data.
  */
 
+/** ⚖ ON by default since the WBA split flip (user, 2026-12-07: *"Split: flip 3 + LIGHTS (Recommended)"*); `SEEDLING_SPEAR_PRESS_GATE_WAIT=0` opts a node process out (the page's worker has no `process`, so it is ON there). */
 export const SPEAR_PRESS_GATE_WAIT = {
-    enabled: globalThis.process?.env?.SEEDLING_SPEAR_PRESS_GATE_WAIT === '1',
+    enabled: globalThis.process?.env?.SEEDLING_SPEAR_PRESS_GATE_WAIT !== '0',
 };
-export const SPEAR_PRESS_GATE_WAIT_DEFAULT = false;
+export const SPEAR_PRESS_GATE_WAIT_DEFAULT = true;
 
 /** The most idle ticks the verb waits for the gate to drop before it refuses by name. */
 export const SPEAR_PRESS_GATE_BOUND = 60;
