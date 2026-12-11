@@ -3238,6 +3238,16 @@
             "category": "Panel open on demand"
         },
         {
+            "id": "mobile-small-default-boot",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-close-reopen-modules-off",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
             "id": "welcome-shows-on-request",
             "enabled": true,
             "category": "Welcome"

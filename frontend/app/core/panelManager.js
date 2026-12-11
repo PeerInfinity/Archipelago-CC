@@ -640,6 +640,12 @@ class PanelManager {
    * @param {string} componentType - The component type name (e.g., 'filesPanel').
    */
   async destroyPanelByComponentType(componentType) {
+    // ⛓ frontend-mobile-basics: the mobile layout (no Golden Layout) destroys its panel too — the Modules checkbox
+    // switching a module off took nothing away on mobile before (this bailed with an error).
+    if (!this.goldenLayout && this.mobileLayout?.destroyPanelInstance) {
+      this.mobileLayout.destroyPanelInstance(componentType);
+      return;
+    }
     // log('info',
     //   '[PanelManager DEBUG] destroyPanelByComponentType ENTERED. ComponentType:',
     //   componentType
@@ -780,6 +786,11 @@ class PanelManager {
    * @param {string} componentType - The component type name.
    */
   async destroyAllPanelsByComponentType(componentType) {
+    // Mobile: one instance per type (frontend-mobile-basics).
+    if (!this.goldenLayout && this.mobileLayout?.destroyPanelInstance) {
+      this.mobileLayout.destroyPanelInstance(componentType);
+      return;
+    }
     if (!this.isInitialized || !this.goldenLayout || !this.goldenLayout.root) {
       log('error', '[PanelManager destroyAll] Not initialized. Cannot destroy panels.');
       return;
@@ -1031,7 +1042,7 @@ class PanelManager {
   ensurePanel(typeOrId, { focus = true, allowDisabled = false, moduleId: moduleIdHint = null, timeoutMs = PANEL_READY_TIMEOUT_MS } = {}) {
     const { componentType, moduleId } = this._resolvePanelIds(typeOrId, moduleIdHint);
     if (!this.goldenLayout) {
-      return this._ensureMobilePanel(componentType, moduleId, focus);
+      return this._ensureMobilePanel(componentType, moduleId, { focus, allowDisabled });
     }
     if (componentType) {
       const existing = this._findComponentItem(componentType);
@@ -1064,8 +1075,20 @@ class PanelManager {
    */
   hasPanel(panelId) {
     if (this.goldenLayout) return !!this._findComponentItem(panelId);
-    if (this.mobileLayout) return !!this.mobileLayout.panels?.get?.(panelId)?.instance;
+    // ⛓ frontend-mobile-basics: on mobile too, "has a tab" — a closed tab keeps its instance (keep and hide).
+    if (this.mobileLayout) return this.mobileLayout.isPanelOpen?.(panelId) === true;
     return true;
+  }
+
+  /**
+   * Publish PANEL_MANUALLY_CLOSED_EVENT for `componentType`'s module, as a desktop tab close does (the itemDestroyed
+   * handler). The mobile layout's × and Modules-off call it; published as `panelManager`, its registered publisher.
+   */
+  publishPanelClosed(componentType) {
+    const componentEntry = centralRegistry.panelComponents?.get?.(componentType);
+    if (componentEntry && componentEntry.moduleId) {
+      eventBus.publish(PANEL_MANUALLY_CLOSED_EVENT, { moduleId: componentEntry.moduleId }, 'panelManager');
+    }
   }
 
   /** Mobile layout handle (set by mobileLayoutManager when it attaches). */
@@ -1203,22 +1226,59 @@ class PanelManager {
     return item.container;
   }
 
-  _ensureMobilePanel(componentType, moduleId, focus) {
+  /**
+   * ⛓ frontend-mobile-basics: the mobile half of ensurePanel, in the desktop's order (⚖ js-39, parity).
+   * 1. The refusal (a module switched off in Modules, `MODULE_DISABLED`; no definition, `PANEL_NOT_REGISTERED`)
+   *    unless `allowDisabled` (Quick Launch).
+   * 2. A module that is off or was never imported: `moduleManager.enableModule` imports, registers (its panels with the
+   *    mobile layout), initializes and adds the panel (createPanelForComponent → the mobile layout's addPanel).
+   * 3. An enabled module whose panel has no tab: the mobile layout's addPanel (its place, instance, tab; shown with
+   *    `focus`). An open one is shown (with `focus`).
+   * Steps 1 and 3 are synchronous, so an open or enabled panel is up before the promise is even returned, as before.
+   */
+  _ensureMobilePanel(componentType, moduleId, { focus = true, allowDisabled = false } = {}) {
     const mobile = this.mobileLayout;
-    const panel = componentType ? mobile?.panels?.get?.(componentType) : null;
-    if (!mobile || !panel) {
-      return Promise.reject(new PanelOpenRefused(
-        mobile ? PANEL_OPEN_REFUSALS.NOT_REGISTERED : PANEL_OPEN_REFUSALS.NO_LAYOUT,
-        componentType, moduleId));
+    if (!mobile) {
+      return Promise.reject(new PanelOpenRefused(PANEL_OPEN_REFUSALS.NO_LAYOUT, componentType, moduleId));
     }
-    if (!panel.instance && typeof mobile.createPanelInstance === 'function') {
-      mobile.createPanelInstance(componentType);
+    const manager = this._moduleManager();
+    const refusal = moduleId && typeof manager?.panelOpenRefusal === 'function' ? manager.panelOpenRefusal(moduleId) : null;
+    if (refusal && !allowDisabled) {
+      log('info', `[PanelManager] ensurePanel (mobile): not opening ${componentType ?? moduleId}: ${refusal}.`);
+      return Promise.reject(new PanelOpenRefused(refusal, componentType, moduleId));
     }
-    if (focus) mobile.showPanel(componentType);
-    if (!panel.instance) {
-      return Promise.reject(new PanelOpenRefused(PANEL_OPEN_REFUSALS.NOT_MOUNTED, componentType, moduleId));
-    }
-    return Promise.resolve(panel.element ?? null);
+    const finish = (type) => {
+      const panel = type ? mobile.panels?.get?.(type) : null;
+      if (!panel) {
+        return Promise.reject(new PanelOpenRefused(PANEL_OPEN_REFUSALS.NOT_REGISTERED, type, moduleId));
+      }
+      if (mobile.isPanelOpen?.(type) && panel.instance) {
+        if (focus) mobile.showPanel(type);
+      } else if (typeof mobile.addPanel === 'function') {
+        mobile.addPanel(type, { focus });
+      }
+      if (!panel.instance) {
+        return Promise.reject(new PanelOpenRefused(PANEL_OPEN_REFUSALS.NOT_MOUNTED, type, moduleId));
+      }
+      return Promise.resolve(panel.element ?? null);
+    };
+    const enabled = moduleId && typeof manager?.getModuleState === 'function'
+      ? manager.getModuleState(moduleId)?.enabled === true
+      : true;
+    const needsEnable = moduleId && typeof manager?.enableModule === 'function'
+      && (!enabled || !componentType || !mobile.panels?.has?.(componentType));
+    if (!needsEnable) return finish(componentType);
+    const activeBefore = mobile.activePanel;
+    return Promise.resolve(manager.enableModule(moduleId)).then(() => {
+      const type = componentType ?? centralRegistry.getComponentTypeForModule?.(moduleId) ?? null;
+      // enableModule adds the panel and shows it; without `focus`, put the one showing before back in front.
+      if (!focus && activeBefore && activeBefore !== type && mobile.isPanelOpen?.(activeBefore)) {
+        const result = finish(type);
+        mobile.showPanel(activeBefore);
+        return result;
+      }
+      return finish(type);
+    });
   }
 
   /**
@@ -1363,6 +1423,10 @@ class PanelManager {
       `[PanelManager createPanelForComponent V9] Called for type: ${componentType}, title: ${title}, targetColumn: ${targetColumn}`
     );
 
+    // ⛓ frontend-mobile-basics: on mobile (no Golden Layout) a module enabled after boot gets its panel too.
+    if (!this.goldenLayout && this.mobileLayout?.addPanel) {
+      return this.mobileLayout.addPanel(componentType, { focus: true }) ? this.mobileLayout.panels.get(componentType)?.element ?? null : null;
+    }
     if (!this.isInitialized || !this.goldenLayout) {
       log(
         'error',

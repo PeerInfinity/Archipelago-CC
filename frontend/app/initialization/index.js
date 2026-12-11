@@ -50,6 +50,7 @@ import { openComponentTypes, reconcileModuleStates } from '../layout/moduleLayou
 
 // Import layout management
 import { initializeLayoutManager } from './layoutManager.js';
+import { completeModuleInfo } from './completeModuleInfo.js';
 
 // Import API factories
 import {
@@ -804,7 +805,11 @@ function createModuleManagerApi(options) {
         // in the module's declared column, as enabling a module does.
         const inLayout = (window.goldenLayoutInstance?.getAllContentItems?.() ?? [])
           .some((item) => item.isComponent && item.container?.componentType === componentType);
-        if (window.goldenLayoutInstance && !inLayout) {
+        if (!window.goldenLayoutInstance && panelManagerInstance.mobileLayout?.addPanel) {
+          // ⛓ frontend-mobile-basics: the mobile layout's tab, added if it has none (a panel outside the small
+          // start set, or one whose tab was closed), and shown.
+          panelManagerInstance.mobileLayout.addPanel(componentType, { focus: true });
+        } else if (window.goldenLayoutInstance && !inLayout) {
           const info = importedModules.get(moduleId)?.moduleInfo;
           await panelManagerInstance.createPanelForComponent(
             componentType,
@@ -942,6 +947,23 @@ function createModuleManagerApi(options) {
                     );
                   }
                 }
+              });
+          } else if (panelManagerInstance?.mobileLayout?.registerPanel) {
+            // ⛓ frontend-mobile-basics: the mobile layout learns the new module's panels (as setupMobileLayout does
+            // at boot), so the createPanelForComponent below can add its tab.
+            centralRegistry
+              .getAllPanelComponents()
+              .forEach((factoryDetails, componentType) => {
+                if (factoryDetails.moduleId !== moduleId || typeof factoryDetails.componentClass !== 'function') return;
+                const moduleInfo = completeModuleInfo(componentType,
+                  factoryDetails.moduleInfo || factoryDetails.componentClass?.moduleInfo || actualModuleObject?.moduleInfo || {});
+                panelManagerInstance.mobileLayout.registerPanel(
+                  componentType,
+                  factoryDetails.componentClass,
+                  moduleInfo.title || moduleInfo.name || componentType,
+                  moduleInfo
+                );
+                logger.info('init', `[Dynamic Enable] Registered mobile panel ${componentType} from module ${moduleId}`);
               });
           } else {
             logger.debug(
