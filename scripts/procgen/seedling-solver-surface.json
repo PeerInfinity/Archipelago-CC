@@ -207,10 +207,10 @@
         "botDriverV2.js": 27,
         "bulbShove.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 88,
+        "solverBot.js": 89,
         "wandChaserWindow.js": 1
       },
-      "sites": 118,
+      "sites": 119,
       "seen": "both",
       "via": [
         "direct",
@@ -1071,10 +1071,10 @@
         "dangerMap.js": 14,
         "director.js": 1,
         "solveProgress.js": 2,
-        "solverBot.js": 143,
+        "solverBot.js": 144,
         "wandChaserWindow.js": 2
       },
-      "sites": 201,
+      "sites": 202,
       "seen": "both",
       "via": [
         "direct",
