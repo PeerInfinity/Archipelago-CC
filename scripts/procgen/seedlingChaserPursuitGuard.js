@@ -107,18 +107,20 @@ import { anyOf } from '../../frontend/modules/flashPanel/seedlingSemantics.js';
 import { effectiveArmOf } from './seedlingWeaponEffect.js';
 
 /**
- * ⚠ PROTOTYPE (tile-weapon-effect Phase 0): (a) the per-class weapon-effect arm (`SEEDLING_PROTO_WEAPON_EFFECT=1`) and
+ * ⚠ PROTOTYPE (tile-weapon-effect Phase 0): (a) the per-class weapon-effect arm (`SEEDLING_PROTO_WEAPON_EFFECT=1|K`) and
  * (b′) the leash followed off an exempt cell (`SEEDLING_PROTO_LEASH_FOLLOW=lava|all`). OFF = base, byte for byte.
  */
 export const PROTO = Object.freeze({
-    weaponEffect: globalThis.process?.env?.SEEDLING_PROTO_WEAPON_EFFECT === '1',
+    // '1' = every site (K and K-b′, "a-full"); 'K' = K's guard site only ("a-LR": K's guards are the bodies that OUTRUN the
+    // player, term (b): the LavaRunners on the delivered map, with no class named here)
+    weaponEffect: globalThis.process?.env?.SEEDLING_PROTO_WEAPON_EFFECT ?? '',
     leashFollow: globalThis.process?.env?.SEEDLING_PROTO_LEASH_FOLLOW ?? '',
 });
 /** Every (a) decision the prototype made, for the report: `{site, body, dropped, empty}`. */
 export const PROTO_WEAPON_LOG = [];
 /** (a): the class's arm narrowed by the weapon-effect table; an empty arm keeps the old arm and is logged as a STOP. */
 export function weaponArmOf(armOf, { site = 'K' } = {}) {
-    if (!PROTO.weaponEffect) return armOf;
+    if (!PROTO.weaponEffect || (PROTO.weaponEffect === 'K' && site !== 'K')) return armOf;
     return (tag, body = '') => {
         const a = armOf(tag);
         if (!a.arm) return a;
