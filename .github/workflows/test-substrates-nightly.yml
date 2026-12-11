@@ -27,7 +27,7 @@ name: Substrate tests — nightly manual batches (+ Seedling train checks)
 # ⛓ PLUS the RULE K D* ON check (⚖ Robert 2026-12-08, "Flag, off; nightly check on":
 # costly accuracy goes behind a flag, default OFF, and a check runs it ON). The
 # `rule-k-dstar-on` job builds the playthrough atlas OFF and ON
-# (scripts/procgen/check-rule-k-dstar-on.mjs: the ON-vs-OFF diff is EXACTLY the committed row
+# (scripts/procgen/probe-rule-k-dstar-on.mjs: the ON-vs-OFF diff is EXACTLY the committed row
 # list, by name, both ways), runs the D* unit rows ON, then regenerates the
 # producers ON in its own checkout and runs the derived-rules and ER certify
 # probes against their *.rule-k-dstar-on.json pins. Never on push: every push
@@ -134,7 +134,7 @@ jobs:
         run: npm ci
 
       - name: (a)-(d) build OFF and ON; the diff is exactly the committed rows, by name
-        run: node scripts/procgen/check-rule-k-dstar-on.mjs --out=rule-k-dstar-on/check.json
+        run: node scripts/procgen/probe-rule-k-dstar-on.mjs --out=rule-k-dstar-on/check.json
 
       - name: The D* unit rows, flag ON
         if: ${{ !cancelled() }}

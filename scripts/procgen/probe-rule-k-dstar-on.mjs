@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08,
+ * probe-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08,
  * "Flag, off; nightly check on": costly accuracy goes behind a flag, and a check runs it on).
  *
  * Builds the playthrough atlas twice in one process, OFF then ON (`SEEDLING_RULE_K_DSTAR`), and asserts:
@@ -14,10 +14,14 @@
  * The walk's own unit rows (`seedlingChaserDStar.test.js`, `seedlingChaserPinch.test.js` with the flag on) and the ON
  * probes are separate steps of the same nightly job (test-substrates-nightly.yml `rule-k-dstar-on`).
  *
+ * ⛔ NOT a `check-*.mjs`: every `check-*.mjs` is a push gate by its name (`gateRoster.isGateFile`), and this one must
+ * never run on push (it would red any rules slice that moves a listed row, which is the drift the flag exists to keep
+ * off the push path). It ran as `gate: rule-k-dstar-on` on push under its old name until tile-k-dstar-flag renamed it.
+ *
  * A SIGNAL, never landing evidence: the committed artifacts are built OFF and every push gate holds those. A red goes to the
  * tile arc's owner.
  *
- * Run: node scripts/procgen/check-rule-k-dstar-on.mjs [--out=<file.json>]
+ * Run: node scripts/procgen/probe-rule-k-dstar-on.mjs [--out=<file.json>]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

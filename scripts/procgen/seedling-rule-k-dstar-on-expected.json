@@ -1,5 +1,5 @@
 {
-  "note": "check-rule-k-dstar-on.mjs: the rows whose rule changes when Rule K's no-weapon D* term is ON (SEEDLING_RULE_K_DSTAR=on), each the K arm dropped on a NotC2 row with D* >= theta (25 px). The term is OFF by default (Robert 2026-12-08: costly accuracy goes behind a flag); the nightly check builds OFF and ON and fails by name on a row ON changes that is not here, or a row here ON no longer changes. Hand-kept: a change is a ruling, not a regenerate.",
+  "note": "probe-rule-k-dstar-on.mjs: the rows whose rule changes when Rule K's no-weapon D* term is ON (SEEDLING_RULE_K_DSTAR=on), each the K arm dropped on a NotC2 row with D* >= theta (25 px). The term is OFF by default (Robert 2026-12-08: costly accuracy goes behind a flag); the nightly check builds OFF and ON and fails by name on a row ON changes that is not here, or a row here ON no longer changes. Hand-kept: a change is a ruling, not a regenerate.",
   "theta": 25,
   "rows": [
     "level_72 r0c11->r2c10",

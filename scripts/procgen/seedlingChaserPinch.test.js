@@ -97,7 +97,7 @@ describe('ARM\' on the delivered set (the producer)', async () => {
  * 18 rows"): exactly these 18 rows drop K's arm, every one bidirectional; L74 r2c11 → r8c18 (GAME NO) stays strict; the
  * three rows that need timing around a LavaChain fail at some clock phase. The pure rows are in `seedlingChaserDStar.test.js`.
  * ⛓ tile-k-dstar-flag: OFF by default (⚖ Robert 2026-12-08 "Flag, off; nightly check on"), so these rows run only with
- * `SEEDLING_RULE_K_DSTAR=on` (the nightly `check-rule-k-dstar-on.mjs`); OFF, the build records no D* row at all.
+ * `SEEDLING_RULE_K_DSTAR=on` (the nightly `probe-rule-k-dstar-on.mjs`); OFF, the build records no D* row at all.
  */
 describe('D* is OFF by default: the build walks nothing and records no row', async () => {
     const { P } = await built;

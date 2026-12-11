@@ -148,7 +148,7 @@ export const PLAYTHROUGH_MAP = MAP;
  * anything it builds), the term drops K's arm on the rows where a weaponless walk keeps clear of every chaser
  * (`chaserDStarOfRow`), at ~3,300 simulated walks per build. The committed artifacts are built OFF, so a build ON differs
  * from them by design: turning it on for real is a regenerate (`regen-seedling.mjs --write --rule-k-dstar`) plus the pins it
- * moves. The nightly `check-rule-k-dstar-on.mjs` builds ON and holds the result against its committed expectation.
+ * moves. The nightly `probe-rule-k-dstar-on.mjs` builds ON and holds the result against its committed expectation.
  */
 export const RULE_K_DSTAR_ENV = 'SEEDLING_RULE_K_DSTAR';
 if (!!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--rule-k-dstar')) {

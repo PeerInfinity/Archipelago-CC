@@ -7,7 +7,7 @@
  * is clock-invariant; a chain level is not, which is why it is swept). The delivered 18-row set is pinned in
  * `seedlingChaserPinch.test.js`, beside ARM', on the same producer build.
  * ⛓ tile-k-dstar-flag: the term is OFF by default (⚖ Robert 2026-12-08 "Flag, off; nightly check on"), so the rows that walk
- * (the production walk below) run only with `SEEDLING_RULE_K_DSTAR=on`, as the nightly `check-rule-k-dstar-on.mjs` runs
+ * (the production walk below) run only with `SEEDLING_RULE_K_DSTAR=on`, as the nightly `probe-rule-k-dstar-on.mjs` runs
  * them; a push runs the pure rows, which import no producer.
  */
 import { beforeAll, describe, expect, it } from 'vitest';

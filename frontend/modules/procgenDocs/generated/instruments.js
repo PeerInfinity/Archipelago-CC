@@ -59,7 +59,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 66,
-            "count": 107,
+            "count": 106,
             "id": "check"
         },
         {
@@ -144,7 +144,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 164,
-            "count": 216,
+            "count": 217,
             "id": "probe"
         },
         {
@@ -3554,35 +3554,6 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "In-app smoke test for RULE-GATED PORTALS (sphere-driven growth priority #2): a bounce world where a non-ability item (key_red) gates a portal as an AUTHORED LOCK — no geometry; the host bridge evaluates the payload's gate_rules against live inventory and pushes booleans into the game (__swfBridge.setGateStates).",
             "path": "scripts/procgen/check-rule-gated-portals.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "check",
-            "citedBy": [
-                "docs/json/developer/procgen/maze.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [
-                "out"
-            ],
-            "file": "check-rule-k-dstar-on.mjs",
-            "flags": [
-                {
-                    "how": [
-                        "startsWith"
-                    ],
-                    "name": "out"
-                }
-            ],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "check-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08, \"Flag, off; nightly check on\": costly accuracy goes behind a flag, and a check runs it on).",
-            "path": "scripts/procgen/check-rule-k-dstar-on.mjs"
         },
         {
             "argvHelpers": [],
@@ -11886,6 +11857,35 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-cloudberry-touch-up — **THE ON-SCREEN ↑ AT A CLOUDBERRY DOOR, TAPPED MANY TIMES, MISSES COUNTED** (cloudberry P3a; P1b's one unexplained live miss: a touch ↑ at the end door that did not open the exit menu).",
             "path": "scripts/procgen/probe-cloudberry-touch-up.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/maze.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out"
+            ],
+            "file": "probe-rule-k-dstar-on.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "startsWith"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08, \"Flag, off; nightly check on\": costly accuracy goes behind a flag, and a check runs it on).",
+            "path": "scripts/procgen/probe-rule-k-dstar-on.mjs"
         },
         {
             "argvHelpers": [
