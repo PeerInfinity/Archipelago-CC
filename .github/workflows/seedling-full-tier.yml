@@ -227,7 +227,7 @@ jobs:
           echo "MEASURED-CACHE: cache-hit=${{ steps.pwcache.outputs.cache-hit }}"
 
       # ⛓ The page comes from the repo root on :8000 — the differential's
-      # default SEEDLING_PORT. It reads no --host= flag.
+      # default (`--host=`, else SEEDLING_PORT, else :8000); this step passes neither.
       - name: 'Run shard ${{ matrix.shard }}/${{ inputs.shards }} (--tier=${{ inputs.tier }})'
         id: tier
         env:

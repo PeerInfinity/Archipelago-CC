@@ -265,7 +265,7 @@ export const INSTRUMENTS = frz({
         "files": 569,
         "lineStyle": 22,
         "withDocblock": 569,
-        "withFlags": 487
+        "withFlags": 494
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -2079,7 +2079,9 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-atlas-sphere-roundtrip.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": true,
             "category": "check",
             "citedBy": [
@@ -2090,7 +2092,14 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-bounce-embed.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -2101,11 +2110,13 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it takes no `--host=` at all, so the roster cannot point it elsewhere. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere. ⇒ deleting this one line is how a later slice adopts it into CI.",
             "path": "scripts/procgen/check-bounce-embed.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": true,
             "category": "check",
             "citedBy": [
@@ -2114,7 +2125,14 @@ export const INSTRUMENTS = frz({
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-bounce-touch.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -2125,7 +2143,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it takes no `--host=` at all, so the roster cannot point it elsewhere. ⇒ deleting this one line is how a later slice adopts it into CI.",
+            "oneLiner": "@ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere. ⇒ deleting this one line is how a later slice adopts it into CI.",
             "path": "scripts/procgen/check-bounce-touch.mjs"
         },
         {
@@ -2184,7 +2202,8 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "arg"
+                "arg",
+                "opt"
             ],
             "browser": true,
             "category": "check",
@@ -2204,6 +2223,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
                         "includes"
                     ],
                     "name": "keep"
@@ -2216,13 +2241,13 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
-                        "arg"
+                        "opt"
                     ],
                     "name": "port"
                 },
                 {
                     "how": [
-                        "arg"
+                        "opt"
                     ],
                     "name": "shots"
                 }
@@ -2242,7 +2267,8 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "arg"
+                "arg",
+                "opt"
             ],
             "browser": true,
             "category": "check",
@@ -2267,6 +2293,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
                         "includes"
                     ],
                     "name": "keep"
@@ -2285,13 +2317,13 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
-                        "arg"
+                        "opt"
                     ],
                     "name": "port"
                 },
                 {
                     "how": [
-                        "arg"
+                        "opt"
                     ],
                     "name": "shots"
                 },
@@ -2421,7 +2453,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -2434,7 +2466,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -2453,7 +2485,9 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-grid-growth-ui.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": true,
             "category": "check",
             "citedBy": [],
@@ -2462,7 +2496,14 @@ export const INSTRUMENTS = frz({
                 "host"
             ],
             "file": "check-item-channels.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -2678,14 +2719,23 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-loop-costs-one-model.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": true,
             "category": "check",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-maze-consumable-tiles.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -2741,14 +2791,23 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-maze-lab.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": true,
             "category": "check",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-maze-loop-mana.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -2908,7 +2967,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -2919,7 +2978,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -3414,7 +3473,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -3425,7 +3484,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -3445,7 +3504,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -3458,7 +3517,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -3496,7 +3555,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -3509,7 +3568,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -3697,7 +3756,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -3712,7 +3771,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -3731,14 +3790,25 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-seedling-atlas-play.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg",
+                "check",
+                "scopeOf"
+            ],
             "browser": true,
             "category": "check",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-seedling-atlas-preset.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
@@ -3753,7 +3823,9 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-seedling-atlas-preset.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": true,
             "category": "check",
             "citedBy": [
@@ -3764,6 +3836,12 @@ export const INSTRUMENTS = frz({
             "documentedFlags": [],
             "file": "check-seedling-bot-differential.mjs",
             "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
                 {
                     "how": [
                         "includes"
@@ -4723,6 +4801,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "seeds"
                 },
                 {
@@ -5117,7 +5201,9 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-seedling-rewind-exactness.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": false,
             "category": "check",
             "citedBy": [],
@@ -5125,6 +5211,12 @@ export const INSTRUMENTS = frz({
             "documentedFlags": [],
             "file": "check-seedling-save-stamp.mjs",
             "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
                 {
                     "how": [
                         "includes"
@@ -5298,7 +5390,9 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-seedling-string-pull-fast.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": false,
             "category": "check",
             "citedBy": [],
@@ -5306,6 +5400,12 @@ export const INSTRUMENTS = frz({
             "documentedFlags": [],
             "file": "check-seedling-vanilla-manifest.mjs",
             "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
                 {
                     "how": [
                         "includes"
@@ -5328,7 +5428,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -5341,7 +5441,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -5709,7 +5809,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -5720,7 +5820,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -5740,7 +5840,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -5751,7 +5851,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -5771,7 +5871,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -5784,7 +5884,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -5804,7 +5904,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -5817,7 +5917,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -5858,7 +5958,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -5869,7 +5969,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -5922,7 +6022,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
-                "HOST"
+                "arg"
             ],
             "browser": true,
             "category": "check",
@@ -5937,7 +6037,7 @@ export const INSTRUMENTS = frz({
             "flags": [
                 {
                     "how": [
-                        "startsWith"
+                        "arg"
                     ],
                     "name": "host"
                 }
@@ -5976,14 +6076,23 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/check-topdown-steps.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": true,
             "category": "check",
             "citedBy": [],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "check-world-persistence-reload.mjs",
-            "flags": [],
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
             "inheritedFlags": [
                 {
                     "from": "argvHelp.js",
