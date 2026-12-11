@@ -82,14 +82,13 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-editor-solve.mjs', kind: 'browser' });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const HOST = arg('host', 'http://localhost:8000');
 /** The acceptance row's segment: `r8-solve-4`, boot block and goals. */

@@ -45,6 +45,7 @@ import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { setMapCameraClaims, setMapSmallSetClaims } from './setMapCameraClaims.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -53,8 +54,6 @@ const REPO = join(HERE, '..', '..');
 
 async function main() {
     takeBoxLockOrExit({ name: 'check-seedling-editor-e3.mjs', kind: 'browser' });
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
     const SHOTS = arg('shots', '');
     if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 

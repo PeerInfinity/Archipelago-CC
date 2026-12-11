@@ -75,6 +75,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-editor-export.mjs', kind: 'browser' });
@@ -86,8 +87,6 @@ const run = promisify(execFile);
 const CLI = fileURLToPath(new URL('./export-seedling-view.mjs', import.meta.url));
 const TAPES = 'frontend/modules/seedlingDemo/fixtures/tapes';
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const OUT = arg('keep', '') || mkdtempSync(join(tmpdir(), 'seedling-export-'));
 mkdirSync(OUT, { recursive: true });
 

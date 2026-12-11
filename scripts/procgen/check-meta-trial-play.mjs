@@ -23,6 +23,7 @@
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { main } from './check-concept-trial-play.mjs';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -33,7 +34,5 @@ argvHelp(import.meta.url);
  */
 if (isEntryPoint(import.meta.url)) {
     takeBoxLockOrExit({ name: 'check-meta-trial-play.mjs', kind: 'browser' });
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?.slice(name.length + 3) ?? fallback);
     await main({ game: 'meta_trial', host: arg('host', 'http://localhost:8000') });
 }

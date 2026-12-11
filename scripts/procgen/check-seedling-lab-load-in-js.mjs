@@ -82,6 +82,7 @@ import { fileURLToPath } from 'node:url';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { HEADLESS_WEBGPU_ARGS } from './headlessChromium.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -98,8 +99,6 @@ const HALF_TILE = 8;
 async function main() {
     takeBoxLockOrExit({ name: 'check-seedling-lab-load-in-js.mjs', kind: 'browser' });
 
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
     const HOST = arg('host', 'http://localhost:8000');
     const SHOTS = arg('shots', '');
     const PAGE = `${HOST}/frontend/modules/seedlingDemo/watch.html`;

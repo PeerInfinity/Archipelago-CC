@@ -118,6 +118,7 @@ import { closeChannelOnExit, driverChannel } from './seedlingDriver.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 /**
@@ -159,8 +160,6 @@ takeBoxLockOrExit({ name: 'check-seedling-wasm-ship.mjs', kind: WIN ? 'windows' 
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const HOST = arg('host', 'http://localhost:8000');
 const WIN_PY = '/mnt/c/Windows/py.exe';
