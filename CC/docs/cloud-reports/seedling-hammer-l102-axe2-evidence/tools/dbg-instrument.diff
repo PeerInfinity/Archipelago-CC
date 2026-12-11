@@ -1,7 +1,16 @@
 diff --git a/frontend/modules/seedlingDemo/solverBot.js b/frontend/modules/seedlingDemo/solverBot.js
-index 0e71500b..624bfae9 100644
+index 0e71500b..8bdb49ff 100644
 --- a/frontend/modules/seedlingDemo/solverBot.js
 +++ b/frontend/modules/seedlingDemo/solverBot.js
+@@ -31793,7 +31793,7 @@ function solveSegmentUnder({
+     run = viewOf(run, prefix.length);
+     /** Trace rows, buffered; keys are filled from `perTick` at finish. */
+     const rows = [];
+-    const seeRow = (row) => { rows.push(row); return row; };
++    const seeRow = (row) => { rows.push(row); if (globalThis.__ROWSDBG) globalThis.__ROWSDBG.push(row); return row; };
+     /**
+      * ⛓⛓⛓ EDITOR ARC SLICE 9 — THE DANGER QUERIES THIS WALK ACTUALLY MADE.
+      *
 @@ -33753,6 +33753,7 @@ function solveSegmentUnder({
                              noteAxePartialStall({ t: run.ticksCompleted, level: run.level, at, ticks, partial: ids });
                          }
