@@ -265,6 +265,6 @@ registerTest({
     + 'lineage; Play it plays v2 with the edited tile, and the Presets module then names v2. Control: v1\'s members as '
     + 'a bundle (the zip door): its Edit ▸ names no lineage and its close is version 1 of a new lineage.',
   testFunction: editOfLabSetsVersionContinuesLineage,
-  category: 'Seedling JS runtime',
+  category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

@@ -34,3 +34,7 @@
 	path = frontend/modules/mystery-clue-game
 	url = https://github.com/PeerInfinity/mystery-clue-game.git
 	branch = main
+[submodule "frontend/modules/nesRom/engine"]
+	path = frontend/modules/nesRom/engine
+	url = https://github.com/PeerInfinity/ap-nes-maze-engine.git
+	branch = release

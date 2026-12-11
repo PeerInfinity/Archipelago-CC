@@ -1,0 +1,123 @@
+/**
+ * nesRom/romScreen.testkit — what a ROM's screen must show, decoded INDEPENDENTLY from the ROM file's own
+ * bytes (S3c's method, shared by romPixels.test.js and, since S3d, romDoorsHud.test.js).
+ *
+ * The data slot's v2 header offsets, the 32 palette bytes, the metatile table, the item and location look
+ * tables and the 2bpp CHR are read here with a DataView from the image bytes, not through chr.js or
+ * unpackWorld's art. Which look a cell shows is decided the way the engine does (src/engine.c cell_look):
+ * a wall; else a CLOSED gate with a look; else an exit; else the room's entrance cell; else floor. Whether a
+ * gate is open comes from the engine MODEL (packedStepper.gateOpen over the unpacked bytecode), never from
+ * the ROM. Colours are compared as jsnes renders them (its NTSC table). ⛔ No preset-derived value is pinned.
+ */
+import { expect } from 'vitest';
+import { NES_MASTER_RGB } from './chr.js';
+import { KIND_EXIT, KIND_GATE, KIND_LOCATION } from './dataFormat.js';
+import { gateOpen } from './packedStepper.js';
+
+/** the engine's room origin (src/engine.c ROOM_OX/ROOM_OY, in tiles): every cell is one 16×16 attribute quadrant */
+export const ROOM_OX = 2;
+export const ROOM_OY = 2;
+export const rgb = (nesIndex) => NES_MASTER_RGB[nesIndex & 0x3F];
+/** jsnes's framebuffer is 0xBBGGRR */
+export const fbRgb = (v) => ((v & 0xFF) << 16) | (v & 0xFF00) | ((v >> 16) & 0xFF);
+
+export const dominant = (values) => {
+    const n = new Map();
+    for (const v of values) n.set(v, (n.get(v) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+};
+
+/** The art read straight from the ROM file (`layout` = the release's engine.layout.json). */
+export function decodeRomArt(rom, layout) {
+    const slot = layout.image.data_slot_file_offset;
+    const d = new DataView(rom.buffer, rom.byteOffset + slot);
+    const u16 = (o) => d.getUint16(o, true);
+    expect(String.fromCharCode(rom[slot], rom[slot + 1], rom[slot + 2], rom[slot + 3])).toBe('APMZ');
+    expect(rom[slot + 4]).toBe(layout.data_format_version);
+    const itemCount = u16(0x08);
+    const offPal = u16(0x20), offMeta = u16(0x22), offChr = u16(0x24), chrTiles = u16(0x26);
+    const offItemLooks = u16(0x28), offLocLooks = u16(0x2A), lookCount = rom[slot + 0x2C];
+    const palettes = Array.from(rom.subarray(slot + offPal, slot + offPal + 32));
+    const fixed = { floor: rom[slot + 0x2D], wall: rom[slot + 0x2E], exit: rom[slot + 0x2F], entrance: rom[slot + 0x30], player: rom[slot + 0x31] };
+    /** a look's 16×16 2bpp values (0..3) and its sub-palette */
+    const cache = new Map();
+    const look = (id) => cache.get(id) ?? cache.set(id, readLook(id)).get(id);
+    const readLook = (id) => {
+        expect(id).toBeGreaterThan(0);
+        expect(id).toBeLessThanOrEqual(lookCount);
+        const m = slot + offMeta + (id - 1) * 5;
+        const v = new Uint8Array(256);
+        for (let y = 0; y < 16; y++) {
+            for (let x = 0; x < 16; x++) {
+                const t = rom[m + (y >> 3) * 2 + (x >> 3)];
+                expect(t).toBeLessThan(chrTiles);
+                const b = slot + offChr + t * 16 + (y & 7);
+                v[y * 16 + x] = ((rom[b] >> (7 - (x & 7))) & 1) | (((rom[b + 8] >> (7 - (x & 7))) & 1) << 1);
+            }
+        }
+        return { v, sub: rom[m + 4] };
+    };
+    const locationLook = (locId) => rom[slot + offLocLooks + locId - 1];
+    const itemLook = (itemId) => rom[slot + offItemLooks + itemId - 1];
+    return { palettes, fixed, look, locationLook, itemLook, itemCount, lookCount };
+}
+
+/**
+ * The screen of a ROM in a running emulator. `fb()` = the last framebuffer, `mb(off)` = a mailbox byte,
+ * `t` = unpackWorld of the data slot (room geometry and the gates' bytecode only), `art` = decodeRomArt,
+ * `gates()` = { counts, gateMode, gateBits } for packedStepper.gateOpen: the model's inventory, not the ROM's.
+ */
+export function romScreen({ fb, mb, t, art, H, gates }) {
+    const MB_REGION = 0x22, MB_X = 0x25, MB_Y = 0x26;
+    const locDone = (id) => ((mb(H.off_loc_checked + ((id - 1) >> 3)) | mb(H.off_loc_known + ((id - 1) >> 3))) >> ((id - 1) & 7)) & 1;
+    const roomId = () => mb(MB_REGION) | (mb(MB_REGION + 1) << 8);
+
+    /** The room on screen now, cell by cell: each cell's background look and its sprites, from the bytes alone. */
+    function roomCells() {
+        const id = roomId();
+        const room = t.rooms[id - 1];
+        const px = { x: mb(MB_X), y: mb(MB_Y) };
+        const ov = room.overlay;
+        const g = gates();
+        const all = (cell, kind) => { const r = []; for (let i = 0; i < ov.n; i++) if (ov.cell[i] === cell && ov.kind[i] === kind) r.push(i); return r; };
+        const cells = [];
+        for (let cy = 0; cy < room.height; cy++) {
+            for (let cx = 0; cx < room.width; cx++) {
+                const c = cy * room.width + cx;
+                const doors = all(c, KIND_GATE).filter((i) => ov.arg2[i]);
+                const closed = doors.find((i) => !gateOpen(t, ov.arg[i], g.counts, g.gateMode ?? 0, g.gateBits ?? null));
+                let bg = art.fixed.floor, why = 'floor';
+                if (room.walls[c]) { bg = art.fixed.wall; why = 'wall'; } else if (closed !== undefined) { bg = ov.arg2[closed]; why = 'gate'; } else if (all(c, KIND_EXIT).length) { bg = art.fixed.exit; why = 'exit'; } else if (cx === room.entranceX && cy === room.entranceY) { bg = art.fixed.entrance; why = 'entrance'; }
+                const sprites = [];
+                if (cx === px.x && cy === px.y) sprites.push(art.fixed.player);
+                for (const l of all(c, KIND_LOCATION)) if (art.locationLook(ov.arg[l]) && !locDone(ov.arg[l])) sprites.push(art.locationLook(ov.arg[l]));
+                cells.push({ cx, cy, c, bg, why, sprites, doors: doors.map((i) => ({ gate: ov.arg[i], look: ov.arg2[i] })), gate: why === 'gate' ? bg : 0 });
+            }
+        }
+        return { roomId: id, room, cells };
+    }
+    /** the colour (an NES index) of pixel i of a 16×16 cell: the first sprite with ink there, else the background look */
+    const expectPixel = (bg, sprites, i) => {
+        for (const sp of sprites) {
+            const L = art.look(sp);
+            if (L.v[i]) return art.palettes[16 + L.sub * 4 + L.v[i]];
+        }
+        if (!bg) return art.palettes[0];
+        const B = art.look(bg);
+        return B.v[i] ? art.palettes[B.sub * 4 + B.v[i]] : art.palettes[0];
+    };
+    /** pixel i of the 16×16 block whose top-left tile is (tx, ty) */
+    const at = (tx, ty, i) => fbRgb(fb()[(ty * 8 + (i >> 4)) * 256 + tx * 8 + (i & 15)]);
+    const cellTile = (cell) => [ROOM_OX + cell.cx * 2, ROOM_OY + cell.cy * 2];
+    const shown = (tx, ty) => Array.from({ length: 256 }, (_, i) => at(tx, ty, i));
+    /** how many of the block's 256 pixels differ from (bg look, sprite looks); and the first few */
+    const mismatches = (tx, ty, bg, sprites) => {
+        let bad = 0;
+        const first = [];
+        for (let i = 0; i < 256; i++) {
+            if (at(tx, ty, i) !== rgb(expectPixel(bg, sprites, i))) { bad += 1; if (first.length < 3) first.push(i); }
+        }
+        return { bad, first };
+    };
+    return { roomId, roomCells, expectPixel, at, cellTile, shown, mismatches };
+}

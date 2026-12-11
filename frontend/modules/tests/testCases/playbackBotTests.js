@@ -909,7 +909,6 @@ async function playbackBotLoopModeWorld(testController, {
     seed,
     regionParams: {},
     growthParams: { substrateQuotas: quotas, maxItemsPerRegion: 2, startSubstrate: start },
-    hazardOpts: {},
   });
   const rulesJson = buildRulesJson(grid, {
     startCell, seed, enableLoopMode: true, regionXpEffect: 'cost', completionConditionItem: 'victory',

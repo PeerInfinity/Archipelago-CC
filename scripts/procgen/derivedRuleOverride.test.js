@@ -6,7 +6,7 @@
  * truth-table EQUAL — `Or(rule, And(rule, SENTINEL))` — so guard 2 lets it through) must reach the AP layer and NO world
  * payload, and the payloads must be byte-identical with and without it. The atlas side is the echo method's: a table row is
  * never an echoed element (`exact` requires echo-free), and every atlas row is planted (rule-less ones too,
- * mazeInputOutputSplit.test.js).
+ * mazeInputOutputSplit.slow.test.js).
  */
 import { describe, it, expect } from 'vitest';
 import { buildPlaythroughMaze } from './make-seedling-playthrough-maze.mjs';
@@ -23,15 +23,17 @@ const plantIn = (rule) => ({ rule: 'Or', children: [rule, { rule: 'And', childre
 
 // L98's two exits: one whose atlas row carries its rule (the Shield×2/weapon stairs), one whose rule is a landing gate (Swim).
 const LEVELS = ['level_98', 'level_99', 'level_93'];
-const row = (name, exitId, rule) => ({ key: `level_98|${name}`, kind: 'exit', region: 'level_98', name, arrival: 'entrance', atlas: { region_id: 'level_98', exit_id: exitId }, rule });
+// ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): L98 splits; every L98 door and exit stands in level_98__r3c3 (r2c4 is a door-less pocket).
+const L98 = 'level_98__r3c3';
+const row = (name, exitId, rule) => ({ key: `${L98}|${name}`, kind: 'exit', region: L98, name, arrival: 'entrance', atlas: { region_id: 'level_98', exit_id: exitId }, rule });
 const compile = (derivedTable) => JSON.parse(buildPlaythroughMaze({ levels: LEVELS, embedSphereLog: false, derivedTable }).text);
-const ruleOf = (doc, name) => doc.regions['1'].level_98.exits.find((e) => e.name === name).access_rule;
+const ruleOf = (doc, name) => doc.regions['1'][L98].exits.find((e) => e.name === name).access_rule;
 const payloads = (doc) => JSON.stringify(Object.values(doc.preset_sidecars['1']).map((sc) => sc.playable_payload ?? null));
 
 describe('⛔ the maze cannot read an override back (sentinel pin)', () => {
     const plain = compile({ rows: [] });
-    const STAIRS = 'level_98 -> level_99__r7c5';   // ⛓ rules-k-pursuit-resume: L99's stairs member re-keyed r2c7 -> r7c5 by rule K's cut
-    const SWIM = 'level_98 -> level_93__r5c7';
+    const STAIRS = `${L98} -> level_99__r7c5`;   // ⛓ rules-k-pursuit-resume: L99's stairs member re-keyed r2c7 -> r7c5 by rule K's cut
+    const SWIM = `${L98} -> level_93__r5c7`;
     const planted = compile({ rows: [row(STAIRS, 'out_stairsup_112_112', plantIn(ruleOf(plain, STAIRS))), row(SWIM, 'out_teleporter_112_192', plantIn(ruleOf(plain, SWIM)))] });
     it('the AP layer CARRIES the planted row (positive control: the plant reached the override)', () => {
         expect(JSON.stringify(ruleOf(planted, STAIRS))).toContain(SENTINEL);
@@ -53,8 +55,8 @@ describe('⛔ the maze cannot read an override back (sentinel pin)', () => {
 
 describe('guard 2: composed ≠ table is refused by name, with what to do', () => {
     it('the maze compile throws, naming the element and the input-side fix', () => {
-        expect(() => compile({ rows: [row('level_98 -> level_93__r5c7', 'out_teleporter_112_192', TRUE)] }))
-            .toThrow(/COMPOSED ≠ TABLE at level_98\|level_98 -> level_93__r5c7: the table's derived rule is looser.*derivation's INPUT/s);
+        expect(() => compile({ rows: [row(`${L98} -> level_93__r5c7`, 'out_teleporter_112_192', TRUE)] }))
+            .toThrow(/COMPOSED ≠ TABLE at level_98__r3c3\|level_98__r3c3 -> level_93__r5c7: the table's derived rule is looser.*derivation's INPUT/s);
     });
     it('applyDerivedRuleTable reports it and still overrides; an unknown element is refused', () => {
         const rules = { regions: { 1: { r: { exits: [{ name: 'x', access_rule: has('A') }], locations: [{ name: 'l' }] } } } };

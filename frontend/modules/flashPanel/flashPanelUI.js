@@ -44,9 +44,12 @@ import { openRoomEditor } from '../procgenPipeline/regionEditors.js';
 import { createJsSaveController, JS_SAVE_DEFAULT, JS_SAVE_SETTING_KEY } from './seedlingJsSave.js';
 import { createWasmSaveController } from './seedlingWasmSave.js';
 // ⛓ seedling-checkpoints-panel (S3) — the Checkpoints section, its recorder and its store (none loads the JS model).
-import { CHECKPOINTS_DEFAULT, CHECKPOINTS_SETTING_KEY, createCheckpointStore, packCheckpointSet, unpackCheckpointSet } from './seedlingCheckpointStore.js';
+import { CHECKPOINTS_DEFAULT, CHECKPOINTS_LIMIT_DEFAULT, CHECKPOINTS_ROOMS_KEPT_KEY, CHECKPOINTS_RUNS_KEPT_KEY, CHECKPOINTS_SETTING_KEY,
+  createCheckpointStore, packCheckpointSet, readLimit, unpackCheckpointSet } from './seedlingCheckpointStore.js';
 import { createCheckpointRecorder } from './seedlingCheckpointRecorder.js';
 import { buildCheckpointsSection } from './seedlingCheckpointsSection.js';
+import { CHECKPOINTS_DB_NAME } from './seedlingCheckpointIdb.js';
+import { DATABASE_CLEARED_EVENT } from '../storagePanel/idbDatabases.js';
 import { jsRuntimeOf, resumeSeedlingCheckpoint } from './seedlingCheckpointResume.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { peekSphereStateSingleton } from '../sphereState/singleton.js';
@@ -353,6 +356,11 @@ export class FlashPanelUI {
       if (data?.key === '*' || data?.key === JS_SAVE_SETTING_KEY) this._onJsSaveSettingChanged();
       // ⛓ seedling-checkpoints-panel (S3) — Record checkpoints: read at each arrival, cached here
       if (data?.key === '*' || data?.key === CHECKPOINTS_SETTING_KEY) void this._readCheckpointsSetting().then(() => this._renderCheckpoints());
+      // ⛓ seedling-checkpoints-limits — a limit changed: the loaded room's runs and the rooms are trimmed at once
+      // (a raised limit deletes nothing)
+      if (data?.key === '*' || data?.key === CHECKPOINTS_RUNS_KEPT_KEY || data?.key === CHECKPOINTS_ROOMS_KEPT_KEY) {
+        void this._readCheckpointsSetting().then(() => this._ckptRecorder?.applyLimits());
+      }
       // ⛓ USE THE SAVE (Flash) — acts at the game's next load; a running game is told so
       if (data?.key === RUFFLE_SAVE_SETTING_KEY) this._onRuffleSaveSettingChanged(data.value);
       if (data?.key === SOLVER_WALK_SETTING_KEY || data?.key === '*') {
@@ -503,6 +511,14 @@ export class FlashPanelUI {
     // ⛓ AUTO-SHOW — stage a solve the progress view can be watched on (`seedlingSolveDemo.js`).
     this._solveDemoHandler = (payload) => { this.stageSolveDemo(payload?.demo); };
     this.eventBus.subscribe(SOLVE_DEMO_EVENT, this._solveDemoHandler);
+
+    // ⛓ seedling-checkpoints-idb — the Storage panel deleted the checkpoint database: the table forgets its runs.
+    this._dbClearedHandler = (payload) => {
+      if (payload?.dbName !== CHECKPOINTS_DB_NAME || !this._ckptRecorder) return;
+      this._ckptRecorder.forget();
+      this._renderCheckpoints('The Storage panel cleared the checkpoint database');
+    };
+    this.eventBus.subscribe(DATABASE_CLEARED_EVENT, this._dbClearedHandler);
 
     // ⛓ sdc-waiting-screen-3 — while this slot's rules are pending the game is covered (`_applyRulesPending`).
     this._subscribeToRulesPending();
@@ -1278,10 +1294,10 @@ export class FlashPanelUI {
     this._buildSettingsControls();
     // ⛓ seedling-checkpoints-panel (S3) — the Checkpoints section (Seedling only; `_renderGameScope` shows it)
     this._ckptSection = buildCheckpointsSection(document, {
-      onResume: (k, play) => { void this.resumeCheckpoint(k, { play }); },
-      onExport: () => this._downloadCheckpoints(),
+      onResume: (runId, k, play) => { void this.resumeCheckpoint(k, { play, run: runId }); },
+      onExport: (runId) => this._downloadCheckpoints(runId),
       onImport: (text) => { this.importCheckpoints(text); },
-      onClear: () => { this.clearCheckpoints(); },
+      onClear: () => { void this.clearCheckpoints(); },
     });
     this.sections.checkpoints.append(this._ckptSection.element);
     this._renderCheckpoints();
@@ -2402,12 +2418,19 @@ export class FlashPanelUI {
 
   // ── ⛓⛓ seedling-checkpoints-panel (S3 of the Seedling checkpoints plan) — THE CHECKPOINTS ─────────────────────────
   // The recorder (`seedlingCheckpointRecorder.js`) is bound at each AP load of the JS runtime, for the room `_apLoadKey`;
-  // the store keeps the room's set (`seedlingCheckpoints_<hash>`); the section shows it. Nothing here applies a
-  // checkpoint by itself: only `resumeCheckpoint` (the Resume button) resumes one, through S2's
+  // ⛓ seedling-checkpoints-idb: the store keeps the room's RUNS in IndexedDB (`seedlingCheckpointIdb.js`), and the
+  // recorder READS them as it is bound (the read-on-load: every AP load, so a reloaded page lists them as soon as the
+  // world is loaded again), writing nothing until that read has landed. The section shows them. Nothing here applies
+  // a checkpoint by itself: only `resumeCheckpoint` (a row's Resume button) resumes one, through S2's
   // `resumeSeedlingCheckpoint`.
 
   async _readCheckpointsSetting() {
     try { this._ckptRecordOn = (await settingsManager.getSetting(CHECKPOINTS_SETTING_KEY, CHECKPOINTS_DEFAULT)) === true; } catch { this._ckptRecordOn = CHECKPOINTS_DEFAULT; }
+    // ⛓ seedling-checkpoints-limits — the runs / rooms limits (not an integer ≥ 0 → the default, never 0 = no limit)
+    const limit = async (key) => {
+      try { return readLimit(await settingsManager.getSetting(key, CHECKPOINTS_LIMIT_DEFAULT)); } catch { return CHECKPOINTS_LIMIT_DEFAULT; }
+    };
+    this._ckptLimits = { runs: await limit(CHECKPOINTS_RUNS_KEPT_KEY), rooms: await limit(CHECKPOINTS_ROOMS_KEPT_KEY) };
     return this._ckptRecordOn;
   }
 
@@ -2444,6 +2467,8 @@ export class FlashPanelUI {
         build: () => getBuildInfo().commit ?? 'unbundled',
       },
       onChange: () => this._renderCheckpoints(),
+      limits: () => this._ckptLimits ?? { runs: CHECKPOINTS_LIMIT_DEFAULT, rooms: CHECKPOINTS_LIMIT_DEFAULT },
+      onNote: (note) => this._renderCheckpoints(note),
       log: (m, c) => this._panelLog(m, c),
     });
     this._renderCheckpoints();
@@ -2474,8 +2499,10 @@ export class FlashPanelUI {
    * ⛓ RESUME #k — stop AND reset the walk first (the bot's `stop` only pauses: the page stays `walking`, which S2
    * refuses as in flight), then S2's `resumeSeedlingCheckpoint`, then (ticked) the Playback Bot's Play, only after
    * `ok: true`. A refusal is shown by its reason and changes nothing more. Returns S2's result (or a refusal).
+   * `run` = the run's id (default: the newest run). The resumed walk records into a NEW run that starts with that run's
+   * #1…#k; the run resumed from is not touched (⚖ Q1 "Keep both").
    */
-  async resumeCheckpoint(k, { play = true } = {}) {
+  async resumeCheckpoint(k, { play = true, run } = {}) {
     const refuse = (reason, step = 'panel') => {
       this._renderCheckpoints(`Resume refused: ${reason}`);
       if (this.rootElement) this.rootElement.dataset.checkpointResume = 'refused';
@@ -2485,7 +2512,9 @@ export class FlashPanelUI {
     if (!s.supported) return refuse(s.why);
     if (this._ckptBusy) return refuse('a resume is already running');
     const rec = this._ckptRecorder;
-    const entry = rec.entries[k - 1];
+    const fromRun = run === undefined ? (rec.runs[0] ?? null) : (rec.runs.find((r) => r.id === run) ?? null);
+    if (!fromRun) return refuse(run === undefined ? 'there are no checkpoints' : `there is no run ${run}`);
+    const entry = fromRun.entries[k - 1];
     if (!entry) return refuse(`there is no checkpoint #${k}`);
     this._ckptBusy = true;
     this.rootElement.dataset.checkpointResume = 'running';
@@ -2511,7 +2540,7 @@ export class FlashPanelUI {
         this._ckptBusy = false;
         return refuse(result.reason, result.step);
       }
-      rec.markResumed(k, result);
+      rec.markResumed(k, result, fromRun.id);
       this.rootElement.dataset.checkpointResume = 'resumed';
       this._ckptBusy = false;
       this._renderCheckpoints(`Resumed #${k}${play ? ' — Play pressed in the Playback Bot' : ''}`);
@@ -2523,26 +2552,29 @@ export class FlashPanelUI {
     }
   }
 
-  /** The room's set as the export file's JSON text, or null (nothing loaded). */
-  exportCheckpoints() {
+  /** One run (`runId`, default the newest) as the export file's JSON text (the S3 file format), or null. */
+  exportCheckpoints(runId) {
     const rec = this._ckptRecorder;
     if (!rec || typeof this._apLoadKey !== 'string') return null;
-    return JSON.stringify(packCheckpointSet(rec.entries, this._apLoadKey), null, 1);
+    const run = runId === undefined || Number.isNaN(runId) ? rec.runs[0] : rec.runs.find((r) => r.id === runId);
+    if (!run) return null;
+    return JSON.stringify(packCheckpointSet(run.entries, this._apLoadKey), null, 1);
   }
 
-  _downloadCheckpoints() {
-    const text = this.exportCheckpoints();
+  _downloadCheckpoints(runId) {
+    const text = this.exportCheckpoints(runId);
     if (!text) { this._renderCheckpoints('Export: nothing to export'); return; }
+    const n = JSON.parse(text).entries.length;
     const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `seedling-checkpoints-${this._ckptRecorder.entries.length}.json`;
+    a.download = `seedling-checkpoints-${n}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    this._renderCheckpoints(`Exported ${this._ckptRecorder.entries.length} checkpoint(s)`);
+    this._renderCheckpoints(`Exported ${n} checkpoint(s)`);
   }
 
-  /** Replace the room's set with the file's, every record validated first; a refusal names why and changes nothing. */
+  /** Add the file's set as a NEW run (nothing is replaced), every record validated first; a refusal changes nothing. */
   importCheckpoints(text) {
     const rec = this._ckptRecorder;
     if (!rec) {
@@ -2552,17 +2584,17 @@ export class FlashPanelUI {
     }
     const r = unpackCheckpointSet(text, this._apLoadKey);
     if (!r.ok) { this._renderCheckpoints(`Import refused: ${r.reason}`); return r; }
-    rec.replaceAll(r.entries);
-    this._renderCheckpoints(`Imported ${r.entries.length} checkpoint(s)`);
-    return { ok: true, count: r.entries.length };
+    const run = rec.addRun(r.entries);
+    this._renderCheckpoints(`Imported ${r.entries.length} checkpoint(s) as a new run`);
+    return { ok: true, count: r.entries.length, run: run.id };
   }
 
-  /** Clear this room's checkpoints (the key and nothing else; the RE2 save is not touched). */
-  clearCheckpoints() {
+  /** Clear this room's checkpoints: EVERY run of the room, nothing else (another room's runs, the RE2 save). */
+  async clearCheckpoints() {
     const rec = this._ckptRecorder;
     if (!rec) return { removed: false, reason: this._checkpointsSupport().why };
-    const r = rec.clear();
-    this._renderCheckpoints(r.removed ? 'Cleared this room\'s checkpoints' : 'This room had no checkpoints to clear');
+    const r = await rec.clear();
+    this._renderCheckpoints(r.removed ? `Cleared this room's checkpoints (${r.runs} run(s))` : 'This room had no checkpoints to clear');
     return r;
   }
 
@@ -3701,6 +3733,10 @@ export class FlashPanelUI {
     if (this._solveDemoHandler) {
       this.eventBus.unsubscribe(SOLVE_DEMO_EVENT, this._solveDemoHandler);
       this._solveDemoHandler = null;
+    }
+    if (this._dbClearedHandler) {
+      this.eventBus.unsubscribe(DATABASE_CLEARED_EVENT, this._dbClearedHandler);
+      this._dbClearedHandler = null;
     }
     if (this._rulesPendingHandler) {
       for (const ev of RULES_PENDING_EVENTS) this.eventBus.unsubscribe(ev, this._rulesPendingHandler);

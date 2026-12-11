@@ -1,6 +1,6 @@
 # Menu Panel Module
 
-**Module ID:** `menuPanel` · **Panel:** `menuPanel` (title "Menu", default layout, beside Loops)
+**Module ID:** `menuPanel` · **Panel:** `menuPanel` (title "Menu", `full` layout, beside Loops; on demand from a plain address)
 
 **Purpose:** the **start region's substrate**. Every `rules.json` declares a start
 region — `start_regions[<player>].default` — and **the declared start IS the menu,
@@ -179,7 +179,7 @@ The two a panel module needs, plus two more this one needs (its title, icon and 
 | Where | What |
 |-------|------|
 | `frontend/module-configs/modules.json` | `moduleDefinitions.menuPanel` + `loadPriority` (after `procgenPlayer`) |
-| `frontend/layout-configs/layout_presets.json` | the `default` preset, beside `loopsPanel` |
+| `frontend/layout-configs/layout_presets.json` | the `full` preset, beside `loopsPanel` |
 | `frontend/init-bundled.js` | the bundled-mode import + map entry |
 | `register()` | `registerDispatcherSender('user:regionMove', 'bottom', 'first')`, `registerEventBusPublisher('ui:activatePanel')` and `registerEventBusPublisher('menuPanel:restarted')` — the eventBus **drops** a publish from an unregistered publisher (a warn, no delivery), so the skip-OFF self-activation and the restart announcement each need theirs |
 

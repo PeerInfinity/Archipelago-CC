@@ -8,6 +8,7 @@ import { DEFAULT_REGION_COST, DEFAULT_LOCATION_COST } from '../shared/procgen/lo
 import { getCostDataManager } from './index.js';
 import { resolveQueueBlocks } from './blockIdentity.js';
 import loopStateSingleton from './loopStateSingleton.js';
+import { queueProgressText } from '../resourceChannels/poolName.js';
 
 const logger = createUniversalLogger('loopUI:Renderer');
 
@@ -290,7 +291,7 @@ export class LoopRenderer {
     actionContainer.innerHTML = `
       <div class="current-action-label">
         <span>Action ${displayIndex} of ${queueLength}: ${actionName}</span>
-        <span class="mana-cost">Progress: ${Math.floor(manaCostSoFar)} of ${parseFloat(actionCost.toFixed(1))} mana</span>
+        <span class="mana-cost">${queueProgressText(manaCostSoFar, actionCost)}</span>
       </div>
       <div class="current-action-progress">
         <div class="current-action-progress-bar" style="width: ${action.progress}%"></div>

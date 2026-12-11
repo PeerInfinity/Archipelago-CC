@@ -240,6 +240,10 @@ describe('FORCEDHITXC D3 — a crossing is the walk\'s only by the walk\'s OWN e
         expect(q).not.toHaveProperty('crossing');
         expect(q.continuation.why).toMatch(/ran out of budget after 36 fork\(s\) \(\d+ left by another exit\)/);
     });
+    // Both leg-403 rows run two full solveAnytime calls (OFF + ON). On CI they took 27.1 s → 37.8 s → 50.9 s of the
+    // old 60 s cap as the runners slowed (no fidelity change between those readings), so the cap is 180 s: a timeout here
+    // stops a landing train, and the row's verdict does not depend on its wall time.
+    const LEG_403_TIMEOUT_MS = 180000;
     it('L40 leg 403 (`… <- in_L43_176_464 -> exit:out_pit_13_20`, LAPSECOST\'s request at budget 160): ON refuses as OFF '
         + 'does — the continuation\'s hitless `up` leaves by the ARRIVAL door (L43 too), not the pit', () => withL40Flip(false, () => {
         const line = JSON.parse(gunzipSync(readFileSync(join(HERE, '..', '..', '..', 'frontend', 'modules', 'seedlingDemo', 'fixtures',
@@ -268,7 +272,7 @@ describe('FORCEDHITXC D3 — a crossing is the walk\'s only by the walk\'s OWN e
         expect(on.res.message).toBe(off.res.message);
         expect(off.rows.map((r) => [r.outcome, r.proof.nodes])).toEqual([['not-proven', 1]]);
         expect(on.rows.map((r) => [r.outcome, r.proof.nodes])).toEqual([['not-proven', 37]]);
-    }), 60000);
+    }), LEG_403_TIMEOUT_MS);
     // ⛓⛓ seedling-fidelity-afterrows (wave 41): the row above is a BEFORE pin (`withL40Flip(false)`). At the SHIPPED
     // defaults ON still refuses exactly as OFF does — but the forced-hit rung is asked once, at 1 node, in BOTH arms, so
     // the continuation (the hitless `up` that leaves by the arrival door) is never reached: the dashless pass refuses
@@ -302,5 +306,5 @@ describe('FORCEDHITXC D3 — a crossing is the walk\'s only by the walk\'s OWN e
         expect(on.res.message).toBe(off.res.message);
         expect(off.rows.map((r) => [r.outcome, r.proof.nodes])).toEqual([['not-proven', 1]]);
         expect(on.rows.map((r) => [r.outcome, r.proof.nodes])).toEqual([['not-proven', 1]]);
-    }, 60000);
+    }, LEG_403_TIMEOUT_MS);
 });

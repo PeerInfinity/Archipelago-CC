@@ -349,16 +349,21 @@ describe('refusals, by name', () => {
 });
 
 describe('deriveRegionRules — the derivation alone, NOT the door', () => {
+    /** ⛓ F1 lab-maze-interior-exits: a derived room's exits are INTERIOR, and the door opens it view-only now; check (1)
+     *  refuses the same room with its exits given an edge side (the capture rewrites it), so that is the room here. */
     it('⛓ derives a room check (1) refuses — and the door still refuses it', async () => {
-        const slot = Object.keys(ATLAS_MAZE.preset_sidecars)[0];
-        const region = Object.keys(ATLAS_MAZE.preset_sidecars[slot])
-            .find((r) => sidecarOf(ATLAS_MAZE, slot, r).substrate === 'maze');
-        const door = await inspectRegionRoom(ATLAS_MAZE, slot, region);
+        const atlas = clone(ATLAS_MAZE);
+        const slot = Object.keys(atlas.preset_sidecars)[0];
+        const region = Object.keys(atlas.preset_sidecars[slot])
+            .find((r) => sidecarOf(atlas, slot, r).substrate === 'maze' && sidecarOf(atlas, slot, r).playable_payload);
+        const payload = sidecarOf(atlas, slot, region).playable_payload;
+        payload.exits = payload.exits.map((x) => ({ ...x, side: 'N' }));
+        const door = await inspectRegionRoom(atlas, slot, region);
         expect(door.ok).toBe(false);
         expect(door.why).toContain('UNCHANGED would already rewrite');
-        const d = await deriveRegionRules(ATLAS_MAZE, slot, region);
+        const d = await deriveRegionRules(atlas, slot, region);
         expect(d.ok, d.why).toBe(true);
-        expect(bytes(d.payload)).not.toBe(bytes(sidecarOf(ATLAS_MAZE, slot, region).playable_payload));
+        expect(bytes(d.payload)).not.toBe(bytes(sidecarOf(atlas, slot, region).playable_payload));
     });
 
     it('⛓ on an unedited region every endpoint is named, and its payload is the document\'s', async () => {

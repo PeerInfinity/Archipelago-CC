@@ -41,7 +41,6 @@ function mazeWorld({ enableLoopMode, discoveryMode }) {
     seed: 5,
     regionParams: {},
     growthParams: { substrateQuotas: { maze: 3 }, maxItemsPerRegion: 2, startSubstrate: 'maze' },
-    hazardOpts: {},
   });
   return buildRulesJson(grid, {
     startCell, seed: 5, enableLoopMode, regionXpEffect: 'cost', completionConditionItem: 'victory',

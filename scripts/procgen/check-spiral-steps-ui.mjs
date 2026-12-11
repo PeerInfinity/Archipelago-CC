@@ -14,7 +14,7 @@
  *     rules.json ALSO === the monolith (the Run-all path).
  *
  * Prereq: dev server on :8000, or `--host=<origin>`. Run: node scripts/procgen/check-spiral-steps-ui.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default and it reads `--host=` by hand, not in the roster's one flag spelling, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -27,6 +27,7 @@ import {
     arrangeShuffledSpiral, buildRulesJson,
 } from '../../frontend/modules/procgenPipeline/procgenPipelineEngine.js';
 import { substrateRegistry } from '../../frontend/modules/shared/procgen/substrateRegistry.js';
+import { panelDefaultParams } from '../../frontend/modules/procgenPipeline/presetRun.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { clickPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
 
@@ -40,9 +41,12 @@ import { clickPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
+import { preloadScriptContent } from './preloadContent.js';
 
 argvHelp(import.meta.url);
+await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
 takeBoxLockOrExit({ name: 'check-spiral-steps-ui.mjs', kind: 'browser' });
 
 /**
@@ -51,8 +55,7 @@ takeBoxLockOrExit({ name: 'check-spiral-steps-ui.mjs', kind: 'browser' });
  * behaves as before, and a worktree serving its own port can run this gate
  * against ITS OWN tree (:8000 serves the primary, trap 1003).
  */
-const HOST = (process.argv.find((a) => a.startsWith('--host=')) ?? '--host=http://localhost:8000')
-    .slice('--host='.length).replace(/\/+$/, '');
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 
 // The panel seeds these params into localStorage; the headless monolith below
 // mirrors EXACTLY what _buildSpiralEnvelope builds from them, so the only
@@ -80,7 +83,6 @@ function monolithRulesJson() {
         seed: SEED,
         regionParams: {},
         growthParams: { substrateQuotas: QUOTAS, maxItemsPerRegion: MAX_ITEMS },
-        hazardOpts: null,
     };
     const { grid, stats, startCell } = arrangeShuffledSpiral(config);
     return buildRulesJson(grid, {
@@ -90,6 +92,9 @@ function monolithRulesJson() {
         regionXpEffect: 'cost',
         completionConditionItem: resolveVictory(QUOTAS),
         procgenMetadata: { driver: 'shuffled-spiral', stop_reason: stats.stopReason },
+        // ⛓ tutorial-bugs (14a7f86429): the panel's compile input stamps maze rooms' `arrival` from the
+        //   panel default `mazeArrival` (presetRun.js compileIn); the monolith mirrors it, read, not typed.
+        ...(panelDefaultParams().mazeArrival === 'zone' ? { arrival: 'zone' } : {}),
     });
 }
 

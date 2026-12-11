@@ -12,14 +12,22 @@
  */
 import { JS_SAVE_KEY_PREFIX } from '../flashPanel/seedlingJsSave.js';
 import { WASM_SAVE_KEY_PREFIX } from '../flashPanel/seedlingWasmSave.js';
-import { CHECKPOINTS_KEY_PREFIX } from '../flashPanel/seedlingCheckpointStore.js';
+import { createCheckpointIdbBackend } from '../flashPanel/seedlingCheckpointIdb.js';
 
 /**
- * ⛓ RE3 (i) — the wasm runtime's per-room saves (`seedlingWasmSave_*`) are isolated the same way. ⛓ seedling-checkpoints-
- * panel (S3) — and the per-room checkpoint sets (`seedlingCheckpoints_*`): recording is ON by default, so every JS row
- * records, and a row must neither read the set a row before it left nor leave its own (nor touch the person's).
+ * ⛓ RE3 (i) — the wasm runtime's per-room saves (`seedlingWasmSave_*`) are isolated the same way.
  */
-export const ISOLATED_SAVE_PREFIXES = Object.freeze([JS_SAVE_KEY_PREFIX, WASM_SAVE_KEY_PREFIX, CHECKPOINTS_KEY_PREFIX]);
+export const ISOLATED_SAVE_PREFIXES = Object.freeze([JS_SAVE_KEY_PREFIX, WASM_SAVE_KEY_PREFIX]);
+
+/**
+ * ⛓ seedling-checkpoints-idb — and the checkpoint DATABASE (`seedlingCheckpointIdb.js`, IndexedDB since 2026-12-08;
+ * S3's localStorage sets are gone): recording is ON by default, so every JS row records, and a row must neither read
+ * the runs a row before it left nor leave its own (nor touch the person's). Its rows are snapshot, the database
+ * emptied, and the snapshot put back afterwards. `null` where the page has no IndexedDB (nothing to isolate).
+ */
+export const checkpointDbIsolation = {
+    backend: () => createCheckpointIdbBackend(),
+};
 
 function jsSaveKeys(storage) {
     const keys = [];
@@ -37,6 +45,13 @@ export function isolatesJsSaves(testFunction, storage = globalThis.localStorage)
             found = new Map(jsSaveKeys(storage).map((k) => [k, storage.getItem(k)]));
             for (const k of found.keys()) storage.removeItem(k);
         } catch { found = null; /* no storage: nothing to isolate */ }
+        let db = null;
+        let dbRows = null;
+        try {
+            db = checkpointDbIsolation.backend();
+            dbRows = await db.allRows();
+            await db.replaceAllRows([]);
+        } catch { dbRows = null; /* no IndexedDB: nothing to isolate */ }
         try {
             return await testFunction(testController);
         } finally {
@@ -45,6 +60,9 @@ export function isolatesJsSaves(testFunction, storage = globalThis.localStorage)
                     for (const k of jsSaveKeys(storage)) storage.removeItem(k);
                     for (const [k, v] of found) storage.setItem(k, v);
                 } catch { /* best effort, as savedQueueIsolation */ }
+            }
+            if (dbRows) {
+                try { await db.replaceAllRows(dbRows); } catch { /* best effort */ }
             }
         }
     };

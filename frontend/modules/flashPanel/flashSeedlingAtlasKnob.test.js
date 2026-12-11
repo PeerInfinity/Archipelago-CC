@@ -44,10 +44,13 @@ const STATES = Object.freeze({
     sphereGrowth: { seed: 1, startSubstrate: 'maze', sphereCount: 2, fillerCount: 0, maxItemsPerRegion: 1 },
     shuffledSpiral: { seed: 1, regionWidth: 8, regionHeight: 6 },
 });
-async function worldOf(mode, params) {
+async function worldOf(mode, params, { swim = mode === 'shuffledSpiral' } = {}) {
     const state = {
         mode, params: { ...STATES[mode], ...params },
-        scenario: { items: { key_blue: 1, victory: 1 }, obstacles: {} },
+        // ⛓ BOUNCE-1: the spiral KEEPS a room's own gates, and the playthrough atlas's rooms gate on the conch — with no
+        //   Progressive Swim in the pool its spiral world could not be finished (14/20 seeds), which its compile now refuses
+        //   (pinned below).
+        scenario: { items: { key_blue: 1, victory: 1, ...(swim ? { 'Progressive Swim': 1 } : {}) }, obstacles: {} },
         substrateQuotas: { maze: 2, [FLASH_SEEDLING_SUBSTRATE_ID]: 1 }, substrateMix: {}, substrateMode: 'quotas',
     };
     const { rulesJson } = await runPresetHeadless(buildRunFromState(structuredClone(state)));
@@ -120,6 +123,19 @@ describe('flash_seedling — the atlas install knob (S2 D1)', () => {
         expect(new Set(picked.refs)).toEqual(new Set([SEEDLING_PLAYTHROUGH_ATLAS.atlas_id]));
     });
 
+    it('⛔ BOUNCE-1 (⚖ Robert 2026-12-07, "Keep refusing"): the playthrough atlas in a shuffled spiral WITHOUT Progressive '
+        + 'Swim in the pool cannot be finished, and its compile refuses it by name (seed 1, measured refused)', async () => {
+        await expect(worldOf('shuffledSpiral', { [SEEDLING_ATLAS_ID_KEY]: SEEDLING_PLAYTHROUGH_ATLAS.atlas_id }, { swim: false }))
+            .rejects.toThrow(/^shuffled spiral: \d+ location\(s\) can never be reached.*Victory_pickup.*no region of the world carries: Progressive Swim\b/);
+    });
+
+    it('BOUNCE-1, the other side: the STARTER atlas in a shuffled spiral without Progressive Swim compiles — not refused '
+        + '(seed 1; measured 0/20 refused)', async () => {
+        const { atlasId, refs } = await worldOf('shuffledSpiral', {}, { swim: false });
+        expect(atlasId).toBe(SEEDLING_STARTER_ATLAS.atlas_id);
+        expect(refs.length).toBeGreaterThan(0);
+    });
+
     it('sphere growth installs the named atlas in prepareSphereGrowth — BEFORE any room is realised, where the '
         + 'tree\'s gate veto (`canHostExitGates`) reads it', () => {
         entry.prepareSphereGrowth({ params: { [SEEDLING_ATLAS_ID_KEY]: SEEDLING_PLAYTHROUGH_ATLAS.atlas_id } });
@@ -152,7 +168,10 @@ describe('flash_seedling — the atlas install knob (S2 D1)', () => {
         //   (r0c9 the L39 door, r8c9 the L37 door), and L25's chest pocket r7c6 takes the L28 door from r2c7.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 194 -> 196 — L61's L63 door (r6c12) and L71's
         //   L72 door (r6c16) fall in one-way pockets, so each level's doors fall in one more zone.
-        expect(entry.zoneCount).toBe(196);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 196 -> 197 (measured per room) — L40's L39/L43 doors and stair stand in r35c20, a
+        //   zone of its own (r26c13 keeps the pits); L98's one zone re-keys level_98 -> level_98__r3c3. Six new door-less
+        //   sub-regions (L40 r30c10/r31c8/r48c46/r51c46, L54 r20c6, L98 r2c4) are no zones.
+        expect(entry.zoneCount).toBe(197);
         entry.prepareSphereGrowth({ params: {} });
         expect(entry.rulesJsonBlocks().region_atlas.atlas_id).toBe(SEEDLING_STARTER_ATLAS.atlas_id);
     });

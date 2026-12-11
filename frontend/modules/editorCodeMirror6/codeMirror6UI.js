@@ -5,6 +5,7 @@
  * Data management is handled by EditorDataService from editorCore module.
  */
 
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { getModuleEventBus } from './index.js';
 import { editorDataService, EDITOR_EVENTS } from '../editorCore/index.js';
 import { applyLoadedData } from '../../utils/dataApplicator.js';
@@ -107,7 +108,8 @@ class CodeMirror6UI {
       this.initialize();
       this.eventBus.unsubscribe(EDITOR_EVENTS.APP_READY, readyHandler);
     };
-    this.eventBus.subscribe(EDITOR_EVENTS.APP_READY, readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, EDITOR_EVENTS.APP_READY, readyHandler);
 
     this.container.on('destroy', () => {
       this.onPanelDestroy();

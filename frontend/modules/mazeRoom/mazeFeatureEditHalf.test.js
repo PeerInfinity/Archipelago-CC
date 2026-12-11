@@ -30,6 +30,11 @@ import { linkGroups } from './mazeLinks.js';
 import { seedlingDerivedRooms } from './mazeFeatureCensus.testkit.js';
 import { ENGINE_ROOT, importClosure } from '../../../scripts/procgen/seedlingDerivedRuleTable.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
+import * as MAZE_LIBRARY_ENTRY from './mazeLibraryEntry.js';
+import * as REGION_LIBRARY_VALIDATOR from '../procgenPipeline/regionLibraryValidator.js';
+import { serializeMazeWorld } from './mazeSerializer.js';
+import * as MAZE_ROOM_RENDER from './mazeRoomRender.js';
+import * as MAZE_LAB_FEATURE_DRAW from './mazeLabFeatureDraw.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '../../..');
@@ -38,6 +43,11 @@ export const MAZE_EDIT_CTX = Object.freeze({
     concepts: allConcepts(),
     engine: { tileLib: MAZE_TILE_LIB, exports: ENGINE, runtimes: { hazardRuntime: HAZARD_RUNTIME } },
     derivationKeys: DERIVATION_FEATURES,
+    /* ⛓ C0-FMT: the code a filled editor slot names (F1's interior-exit format; DRAW-FILL-1's draws, from F2). */
+    slotModules: {
+        mazeLibraryEntry: MAZE_LIBRARY_ENTRY, regionLibraryValidator: REGION_LIBRARY_VALIDATOR,
+        mazeRoomRender: MAZE_ROOM_RENDER, mazeLabFeatureDraw: MAZE_LAB_FEATURE_DRAW,
+    },
 });
 
 const ROOMS = seedlingDerivedRooms();
@@ -104,10 +114,26 @@ describe('the contract', () => {
         expect(Object.keys(MAZE_FEATURE_REALISATIONS).sort()).toEqual(featureIds.sort());
     });
 
-    it('C0 declares and migrates nothing: every editor slot is empty and owned by a later slice', () => {
+    it('the filled slots: interior_exit.format (F1) and every draw (DRAW-FILL-1, from F2); every other slot is empty and owned by a later slice', () => {
+        const filled = [];
         for (const [id, h] of Object.entries(MAZE_FEATURE_REALISATIONS)) {
-            expect([h.tool, h.ops, h.draw, h.format], id).toEqual([null, [], null, null]);
-            expect(Object.keys(h.pending).sort(), id).toEqual(['draw', 'format', 'ops', 'tool']);
+            for (const slot of ['tool', 'ops', 'draw', 'format']) {
+                const empty = slot === 'ops' ? h[slot].length === 0 : h[slot] === null;
+                if (!empty) { filled.push(`${id}.${slot}`); continue; }
+                expect(h.pending[slot], `${id}.pending.${slot}`).toMatch(/^F\d+$/);
+            }
+            expect(h.pending, id).not.toHaveProperty('draw');
+            expect(h.pending.tool, id).toBe(h.pending.ops);
+        }
+        expect(filled.sort()).toEqual(['interior_exit.format', ...Object.keys(MAZE_LAB_FEATURE_DRAW.FEATURE_DRAW).map((id) => `${id}.draw`)].sort());
+        expect(MAZE_FEATURE_REALISATIONS.interior_exit.pending).not.toHaveProperty('format');
+    });
+
+    it('⛓ F1 delivered interior_exit only: every other feature\'s format is pending on its own tool slice', () => {
+        for (const [id, h] of Object.entries(MAZE_FEATURE_REALISATIONS)) {
+            if (id === 'interior_exit') continue;
+            expect(h.pending.format, id).toBe(h.pending.tool);
+            expect(h.pending.format, id).not.toBe('F1');
         }
     });
 
@@ -169,6 +195,139 @@ describe('cells: the free-cell list (structural) agrees with `claimsCells`', () 
     });
 });
 
+/**
+ * ⛓⛓ C0-FMT — `interior_exit.format` names what lab slice F1 built, and the names are the real thing: the contract
+ * resolves the modules/exports (above); here the `schemaField` is a region-library entry property of the schema, and
+ * it is the key the CAPTURE writes for a room with one interior exit (the writer round trip), which the entry's
+ * content check then accepts.
+ */
+describe('⛓⛓ the interior-exit format (F1) is what F1 writes', () => {
+    const FORMAT = MAZE_FEATURE_REALISATIONS.interior_exit.format;
+    const SCHEMA = JSON.parse(readFileSync(join(REPO, 'frontend/schema/region-library.schema.json'), 'utf8'));
+    const ENTRY_PROPS = SCHEMA.properties.entries.items.properties;
+    const captureOneInterior = () => {
+        const payload = {
+            ...MAZE_LIBRARY_ENTRY.blankTileGridLibraryEntry({ width: 6, height: 6 }, { createWorld: ENGINE.createWorld, serialize: serializeMazeWorld, extract: ENGINE.extractPathsAndObstacles }),
+            exits: [{ exit_id: 'tp', x: 2, y: 2, side: null, exitName: 'tp', targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: true }],
+        };
+        const region = { region_id: 'c0fmt', playable_payload: ENGINE.deserializeMazeWorld(payload) };
+        return MAZE_LIBRARY_ENTRY.captureTileGridLibraryEntry(region, {}, {
+            serialize: serializeMazeWorld, extract: ENGINE.extractPathsAndObstacles, substrate: 'maze',
+        });
+    };
+    const formatRed = (format, entry, props) => {
+        const why = [];
+        if (!Object.prototype.hasOwnProperty.call(props, format.schemaField)) why.push(`schema lacks ${format.schemaField}`);
+        if (entry[format.schemaField] !== 1) why.push(`capture does not write ${format.schemaField}`);
+        return why;
+    };
+
+    it('declares the schema field, and the capture of a one-interior-exit room writes it (=1), accepted by the content check', () => {
+        expect(FORMAT.schemaField).toBe('interior_exits');
+        const entry = captureOneInterior();
+        expect(entry.exit_sides).toEqual([]);
+        expect(formatRed(FORMAT, entry, ENTRY_PROPS)).toEqual([]);
+        expect(MAZE_LIBRARY_ENTRY.validateTileGridLibraryEntry(entry, { deserialize: ENGINE.deserializeMazeWorld }).errors).toEqual([]);
+    });
+
+    it('a format naming a field F1 does not write, or the schema lacks, is red (mutation)', () => {
+        const entry = captureOneInterior();
+        expect(formatRed({ ...FORMAT, schemaField: 'interior_exitz' }, entry, ENTRY_PROPS))
+            .toEqual(['schema lacks interior_exitz', 'capture does not write interior_exitz']);
+        expect(formatRed({ ...FORMAT, schemaField: 'exit_sides' }, entry, ENTRY_PROPS)).toEqual(['capture does not write exit_sides']);
+    });
+
+    it('a format export or module that does not resolve, or a filled format left pending, is refused by name (mutation)', () => {
+        const ie = MAZE_FEATURE_REALISATIONS.interior_exit;
+        const withFormat = (format, pending = ie.pending) => ({ ...MAZE_FEATURE_REALISATIONS, interior_exit: { ...ie, format, pending } });
+        expect(() => assertEditHalf(withFormat({ ...FORMAT, modules: { ...FORMAT.modules, mazeLibraryEntry: ['captureTileGridLibraryEntryz'] } }), MAZE_EDIT_CTX))
+            .toThrow(/names "captureTileGridLibraryEntryz" of the module "mazeLibraryEntry", which it does not export/);
+        expect(() => assertEditHalf(withFormat({ ...FORMAT, modules: { regionLibraryWriter: ['write'] } }), MAZE_EDIT_CTX))
+            .toThrow(/names the module "regionLibraryWriter", which was not supplied/);
+        expect(() => assertEditHalf(withFormat(FORMAT, { ...ie.pending, format: 'F1' }), MAZE_EDIT_CTX))
+            .toThrow(/`format` is declared AND pending/);
+        expect(() => assertEditHalf(withFormat({ schemaField: 'interior_exits' }), MAZE_EDIT_CTX))
+            .toThrow(/`format` is declared but names no `modules`/);
+    });
+});
+
+/**
+ * ⛓⛓ DRAW-FILL-1 — **EVERY `draw` SLOT IS F2's `FEATURE_DRAW` ROW, BOTH WAYS** (same ids, same function), so the two
+ * tables cannot drift. A row `{by: 'drawWorld'}` is `mazeRoomRender.drawWorld`; `{by: '<export>'}` is that export of
+ * `mazeLabFeatureDraw`, drawn by the lab-only pass `drawLabFeatures` (whose readout names the feature); `{reason}` is a
+ * feature drawn on no cell: its slot says `onCell: false` and names the export the reason says shows it instead.
+ * Reads FEATURE_DRAW's ids and functions only (never the module's colours or export list).
+ */
+const LAB_PASS = 'drawLabFeatures';
+const DRAW_NS = { mazeRoomRender: MAZE_ROOM_RENDER, mazeLabFeatureDraw: MAZE_LAB_FEATURE_DRAW };
+
+/** The reds between the halves' `draw` slots and a FEATURE_DRAW table; `[]` when they agree. */
+function drawSlotReds(halves, featureDraw, ns = DRAW_NS) {
+    const reds = [];
+    const filled = Object.keys(halves).filter((id) => halves[id].draw !== null);
+    for (const id of filled) if (!Object.prototype.hasOwnProperty.call(featureDraw, id)) reds.push(`${id}: a draw slot with no FEATURE_DRAW row`);
+    for (const id of Object.keys(featureDraw)) if (!filled.includes(id)) reds.push(`${id}: a FEATURE_DRAW row with no draw slot`);
+    const labReadout = Object.keys(ns.mazeLabFeatureDraw[LAB_PASS]({ save() {}, restore() {}, beginPath() {}, stroke() {} },
+        { width: 0, height: 0 }, { tilePx: 8 }));
+    for (const id of filled.filter((i) => Object.prototype.hasOwnProperty.call(featureDraw, i))) {
+        const row = featureDraw[id];
+        const slot = halves[id].draw;
+        const [[mod, names], ...more] = Object.entries(slot.modules);
+        if (more.length) reds.push(`${id}: the draw slot names more than one module`);
+        const fn = ns[mod]?.[names[0]];
+        if (row.reason !== undefined) {
+            if (slot.onCell !== false) reds.push(`${id}: FEATURE_DRAW draws it on no cell, the slot does not say onCell: false`);
+            if (!row.reason.includes(names[0]) || names.length !== 1) reds.push(`${id}: the slot's ${names.join(', ')} is not the export the reason names`);
+            continue;
+        }
+        if (slot.onCell !== undefined) reds.push(`${id}: FEATURE_DRAW draws it, the slot says onCell: ${slot.onCell}`);
+        const want = row.by === 'drawWorld' ? ns.mazeRoomRender.drawWorld : ns.mazeLabFeatureDraw[row.by];
+        if (typeof want !== 'function' || fn !== want) reds.push(`${id}: the slot draws with ${mod}.${names[0]}, FEATURE_DRAW with ${row.by}`);
+        const lab = mod === 'mazeLabFeatureDraw';
+        if (lab && (names.length !== 2 || names[1] !== LAB_PASS || !labReadout.includes(id))) {
+            reds.push(`${id}: a lab draw must name [${row.by}, ${LAB_PASS}] and ${LAB_PASS}'s readout must carry it`);
+        }
+        if (!lab && names.length !== 1) reds.push(`${id}: a drawWorld slot names more than drawWorld`);
+    }
+    return reds;
+}
+
+describe('⛓⛓ the draw slots are F2\'s FEATURE_DRAW, both ways (DRAW-FILL-1)', () => {
+    const { FEATURE_DRAW } = MAZE_LAB_FEATURE_DRAW;
+
+    it('every half\'s draw slot is its FEATURE_DRAW row: same ids, same function', () => {
+        expect(drawSlotReds(MAZE_FEATURE_REALISATIONS, FEATURE_DRAW)).toEqual([]);
+        const counts = {};
+        for (const row of Object.values(FEATURE_DRAW)) {
+            const k = row.reason !== undefined ? 'reason' : row.by === 'drawWorld' ? 'drawWorld' : 'lab';
+            counts[k] = (counts[k] ?? 0) + 1;
+        }
+        expect(counts.drawWorld + counts.lab + counts.reason).toBe(Object.keys(MAZE_FEATURE_REALISATIONS).length);
+    });
+
+    it('a slot pointing at the wrong export is red (mutation)', () => {
+        const [id] = Object.entries(FEATURE_DRAW).find(([, r]) => r.by && r.by !== 'drawWorld');
+        const h = MAZE_FEATURE_REALISATIONS[id];
+        const wrong = { ...MAZE_FEATURE_REALISATIONS, [id]: { ...h, draw: { modules: { mazeLabFeatureDraw: ['drawSharedWorld', LAB_PASS] } } } };
+        expect(drawSlotReds(wrong, FEATURE_DRAW)).toEqual([`${id}: the slot draws with mazeLabFeatureDraw.drawSharedWorld, FEATURE_DRAW with ${FEATURE_DRAW[id].by}`]);
+    });
+
+    it('a FEATURE_DRAW row with no slot, and a slot with no row, are red (mutation)', () => {
+        expect(drawSlotReds(MAZE_FEATURE_REALISATIONS, { ...FEATURE_DRAW, ghost_feature: { by: 'drawWorld' } }))
+            .toEqual(['ghost_feature: a FEATURE_DRAW row with no draw slot']);
+        const [id] = Object.keys(FEATURE_DRAW);
+        const { [id]: _dropped, ...rest } = FEATURE_DRAW;
+        expect(drawSlotReds(MAZE_FEATURE_REALISATIONS, rest)).toEqual([`${id}: a draw slot with no FEATURE_DRAW row`]);
+    });
+
+    it('pending.draw left on a filled half is refused by the contract (mutation)', () => {
+        const [id] = Object.keys(FEATURE_DRAW);
+        const h = MAZE_FEATURE_REALISATIONS[id];
+        expect(() => assertEditHalf({ ...MAZE_FEATURE_REALISATIONS, [id]: { ...h, pending: { ...h.pending, draw: 'F2' } } }, MAZE_EDIT_CTX))
+            .toThrow(/`draw` is declared AND pending/);
+    });
+});
+
 describe('link wires: every presser and responder belongs to a feature declaring that role', () => {
     it('declared roles: who presses, who responds, and the two that do both', () => {
         const byRole = {};
@@ -216,7 +375,9 @@ describe('the closure (design-11: no reverse import, no side effects into closur
     ];
     it('no C0 module is in the engine closure', () => {
         const closure = importClosure(ENGINE_ROOT);
-        expect(closure.length).toBe(42);
+        // ⛓ tile-k-bprime-lure: 42 -> 43 — mazeRoom/tileSpike/gateQuotient.js (M2, the gate-quotient memo key) joins the
+        //   engine closure through deriveLevelWorldLogic.js; it is not a C0 module (the filter below still reads []).
+        expect(closure.length).toBe(43);
         expect(closure.filter((f) => C0_MODULES.includes(f))).toEqual([]);
     });
 

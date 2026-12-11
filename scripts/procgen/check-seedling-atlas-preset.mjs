@@ -24,7 +24,7 @@
  *
  * Prereq: dev server on :8000. Run:
  *   node scripts/procgen/check-seedling-atlas-preset.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it takes no `--host=` at all, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import path from 'node:path';
@@ -43,6 +43,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { slotBlockOf } from './seedlingRoomPlay.js';
 
 argvHelp(import.meta.url);
@@ -81,6 +82,7 @@ const check = (label, ok, detail = '') => {
     if (!ok) failures += 1;
 };
 
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 const logs = [];
@@ -89,7 +91,7 @@ page.on('pageerror', (e) => { console.log(`  page error: ${e.message}`); failure
 
 try {
     // ── Phase A — boot on the preset ──────────────────────────────────────
-    await page.goto('http://localhost:8000/frontend/?game=seedling_atlas&seed=1',
+    await page.goto(`${HOST}/frontend/?game=seedling_atlas&seed=1`,
         { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
         () => window.stateManagerProxy?.getStaticData?.()?.regions?.size > 0,

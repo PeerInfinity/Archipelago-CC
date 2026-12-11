@@ -8,7 +8,7 @@ import { graphicsSchemaProps } from './seedlingGraphicsSettings.js';
 import { gameSpeedSchemaProps } from './seedlingGameSpeedSettings.js';
 import { soundSchemaProps } from './seedlingSoundSettings.js';
 import { jsSaveSchemaProps } from './seedlingJsSave.js';
-import { checkpointsSchemaProps } from './seedlingCheckpointStore.js';
+import { checkpointsSchemaProps, purgeLegacyCheckpointKeys } from './seedlingCheckpointStore.js';
 import { ruffleSaveSchemaProps } from './seedlingRuffleSave.js';
 import { touchControlsSchemaProps } from './touchControls.js';
 import { SOLVE_PROGRESS_INTERVAL_MS, SOLVE_PROGRESS_INTERVALS_MS } from '../seedlingDemo/solveProgressTap.js';
@@ -93,7 +93,7 @@ export const moduleInfo = {
     { prefix: 'seedlingRuffleSaveAside_', kind: STORAGE_KINDS.user, label: 'Seedling Flash save set aside while "Use the save" is off (comes back when it is on)' },
     { prefix: 'seedlingJsSave_', kind: STORAGE_KINDS.user, label: 'Seedling JS runtime save, one per room (the broken rocks, keys, seals, slot order, time of day)' },
     { prefix: 'seedlingWasmSave_', kind: STORAGE_KINDS.user, label: 'Seedling wasm runtime save, one per room (the game\'s own SharedObject, on a build that keeps it)' },
-    { prefix: 'seedlingCheckpoints_', kind: STORAGE_KINDS.user, label: 'Seedling JS checkpoints, one set per room (each level arrival of a walk: the game and AP state to resume from)' },
+    { idb: 'archipelago-cc-seedling-checkpoints', kind: STORAGE_KINDS.user, label: 'Seedling JS checkpoints: every walk\'s runs, per room (each level arrival: the game and AP state to resume from)' },
     { key: 'flashPanel_sections', kind: STORAGE_KINDS.state, label: 'Flash panel: which sections are open (Solver, Checkpoints, Settings, Tools)' },
   ],
 };
@@ -351,6 +351,8 @@ export function register(registrationApi) {
   for (const event of PLAY_CLOCK_SAMPLE_EVENTS) registrationApi.registerEventBusSubscriberIntent(event);
   // ⛓ AUTO-SHOW — stage a solve the Solve Progress view can be watched on (`seedlingSolveDemo.js`).
   registrationApi.registerEventBusSubscriberIntent(SOLVE_DEMO_EVENT);
+  // ⛓ seedling-checkpoints-idb — the Storage panel deleted the checkpoint database: the Checkpoints table forgets it.
+  registrationApi.registerEventBusSubscriberIntent('storagePanel:databaseCleared');
 
   /**
    * ⛔⛔ **THE READOUT EVENT NEEDS A REGISTERED PUBLISHER, AND WITHOUT ONE THE
@@ -510,7 +512,7 @@ export function getActivePanelInstance() {
  */
 export function activateOnLoadRegion(bus, isFocusLocked, focusGame) {
   if (isFocusLocked?.()) return false;
-  bus?.publish?.('ui:activatePanel', { panelId: moduleInfo.componentType });
+  bus?.publish?.('ui:activatePanel', { panelId: moduleInfo.componentType, ensure: false });
   // ⛓ T2b U2a — and the KEYBOARD with it. A tab that was already in front
   // gets no 'show', so the focus is asked for here too.
   focusGame?.('a region load activated the panel');
@@ -543,6 +545,11 @@ function rulesIdentityOfLoaded() {
 
 export function initialize(moduleId, priorityIndex, initializationApi) {
   log('info', `[FlashPanel Module] Initializing with priority ${priorityIndex}...`);
+  // ⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "Just delete them") — the S3 checkpoint sets lived in
+  // localStorage (`seedlingCheckpoints_*`); they now live in IndexedDB only. Deleted here, once per boot (a no-op
+  // after the first), not migrated.
+  const purged = purgeLegacyCheckpointKeys();
+  if (purged.length) log('info', `[FlashPanel Module] deleted ${purged.length} old localStorage checkpoint set(s): ${purged.join(', ')}`);
   moduleDispatcher = initializationApi.getDispatcher();
   _moduleEventBus = initializationApi.getEventBus();
 

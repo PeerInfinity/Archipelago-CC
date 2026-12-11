@@ -19,6 +19,7 @@ import {
 } from './deriveTileLogic.js';
 import { MAZE_TILE_LIB } from './tileStep.js';
 import { LEARN_MAX_POINTS, learnMinimal, assertMonotoneWorld, pullUpSet } from './learnLattice.js';
+import { gateQuotientKey } from './gateQuotient.js';
 import {
     createState, step, getExitAt, worldInputs, sharedWorldOwnerAt, standsInArmedLane, strikeTargets, USE_PREFIX, TURN_PREFIX,
     actionUsable, blockWithinReach, latchCells,
@@ -46,10 +47,13 @@ export function nativeReachUnder(world, inventory, { cap = 400000 } = {}) {
     const cells = new Map([[`${start.player_pos.x},${start.player_pos.y}`, reachKey(start)]]);
     noteCuts(w, ropes, cuts, start, reachKey(start)); // a latch the arrival stands on is pressed from the start
     const queue = [start];
+    // ⛓ Each queued state's key rides with it (tile-k-bprime-main, byte-identical): `reachKey(next)` was computed when it was
+    // queued, and `endsWalk` only adds `walkedOn`, which the key does not read — no second `mazeVisitedKey` per expansion.
+    const queuedKeys = [reachKey(start)];
     for (let head = 0; head < queue.length; head++) {
         const s = queue[head];
         if (s.walkedOn) continue;
-        const from = reachKey(s);
+        const from = queuedKeys[head];
         for (const macro of inputs) {
             // A use that strikes nothing (and moves no block) only turns the player — the same facing-free state: skip it.
             if (macro.length === 2) {
@@ -67,6 +71,7 @@ export function nativeReachUnder(world, inventory, { cap = 400000 } = {}) {
             if (seen.has(k)) continue;
             seen.set(k, { from, input: macro });
             queue.push(endsWalk(w, s, next));
+            queuedKeys.push(k);
             const cell = `${next.player_pos.x},${next.player_pos.y}`;
             if (!cells.has(cell)) cells.set(cell, k);
             noteCuts(w, ropes, cuts, next, k);
@@ -90,13 +95,16 @@ export function nativeReachUnder(world, inventory, { cap = 400000 } = {}) {
  * the entry pricing of one region ask the same (arrival, inventory) reach — the certifier shares it.
  * ⛓ `memo`: memoise even with no cache passed (the LATCH SANDWICH's probes are lattice points the walk may ask again —
  * without the memo L40 laid re-searches them: 5,871 searches, more than with no prune). `count` sees each REAL search.
+ * ⛓⛓ `keyOf` (tile-k-bprime-lure, ⚖ design-13 2026-12-08 "build M2"): the GATE QUOTIENT (`gateQuotient.js`) — a point is keyed
+ * by its gate truths for the items the engine reads only through rule gates, so two points that walk the same world share
+ * one search (L40 laid: 9,504 → 2,731). `null` keys the point itself.
  */
-function cachedReach(cache, entered, reach, { memo = false, count = null } = {}) {
+function cachedReach(cache, entered, reach, { memo = false, count = null, keyOf = null } = {}) {
     const run = count ? (set) => { const r = reach(set); count(r); return r; } : reach;
     if (!cache && !memo) return run;
     const store = cache ?? new Map();
     return (set) => {
-        const key = `${entered.entrance.x},${entered.entrance.y}|${set.join('\u0001')}`;
+        const key = `${entered.entrance.x},${entered.entrance.y}|${keyOf ? keyOf(set) : set.join('\u0001')}`;
         if (!store.has(key)) {
             // ⛓ The MISS returns the FULL value (its caller may take witnesses from it at once); the store keeps the COMPACT one.
             // The lazy re-search calls `reach`, not `run`: it is no new search of the lattice, so `count` does not see it.
@@ -132,6 +140,8 @@ function upSetJudge(guard, reachOf, engine) {
  * lazy-plan pin's mutant, shown red). Every caller leaves both alone.
  */
 export const COMPACT_REACH = { on: true, mutant: null, replans: 0, misses: 0 };
+/** The one re-search `compactReach` keeps: its entry, the mutant it ran under, its full value. */
+const LAST_REDO = { owner: null, mutant: null, full: null };
 
 /**
  * ⛓ COMPACT REACH (session tile-l12-one-world; measured by tile-l12-level-world; ⚖ Robert 2026-11-04 "A: Build after R-A3
@@ -172,7 +182,17 @@ export function compactReach(full, again) {
     const cutSet = new Set(cutKeys);
     const cuts = { size: cutKeys.length, has: (k) => cutSet.has(k), keys: () => cutKeys[Symbol.iterator]() };
     // One re-search per plan asked, used once and dropped. `COMPACT_REACH.mutant(set)` (pin only) re-searches ANOTHER inventory.
-    const redo = () => { COMPACT_REACH.replans += 1; return again(COMPACT_REACH.mutant); };
+    // ⛓ THE LAST RE-SEARCH, kept (tile-k-bprime-main, byte-identical): the gate quotient turns lattice misses into cache HITS, and
+    // every pair the walk prices at a hit asked its own re-search of the SAME entry (L72: 1 → 331 replans, L75: 2 → 101). One slot
+    // holds the newest re-search with the entry and the mutant it ran under; a re-search is deterministic, so the plan is the same.
+    const self = {};
+    const redo = () => {
+        if (LAST_REDO.owner === self && LAST_REDO.mutant === COMPACT_REACH.mutant) return LAST_REDO.full;
+        COMPACT_REACH.replans += 1;
+        const again1 = again(COMPACT_REACH.mutant);
+        Object.assign(LAST_REDO, { owner: self, mutant: COMPACT_REACH.mutant, full: again1 });
+        return again1;
+    };
     return {
         cells, cuts, states: full.states, compact: true,
         planTo: (cell) => redo().planTo(cell),
@@ -210,7 +230,11 @@ export function latchSandwich(world, reachOf) {
                 + 'reach may shrink holding its event (not proven monotone; not modelled)');
         }
     }
-    const probeOf = (set, minus) => [...new Set([...set, ...E])].filter((i) => i !== minus).sort();
+    // ⛔ The probe stays a MULTISET (tile-k-bprime-lure, ⚖ design-13 2026-12-07): a counted point holds an item n times
+    // (`['Progressive Shield', 'Progressive Shield']`), and a Set would probe it as ×1 — a lower point, so a ×2 gate
+    // (L40's K-b′ Shield×2) read the point as taking nothing new and lost its minimal set. Latch events are binary: add
+    // each once. Pinned by latchSandwich.test.js ("a COUNTED point is probed as a multiset").
+    const probeOf = (set, minus) => [...set, ...E.filter((e) => !set.includes(e))].filter((i) => i !== minus).sort();
     const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
     const judge = (set, target, takenAt) => {
         const own = target?.event && E.includes(target.event) ? target.event : null;
@@ -324,6 +348,8 @@ function refuseLattice(what, items, axis, maxPoints) {
  * `walk: 'rank' | 'learn'` forces one walk of the HYBRID (`walkFor`) — TEST-ONLY too (the learner ≡ rank pins).
  * `upSetGuard: false` drops the UP-SET GUARD (`upSetJudge`; rules-engine-nit-b) — TEST-ONLY (the mutant: the loose grant
  * comes back, `deriveLevelWorldLogic.pullUpSet.test.js`). With an axis-gated pull, `engine.upSet` counts its refusals.
+ * `gateQuotient: false` keys the reach memo by the point itself, not by the GATE QUOTIENT (`gateQuotient.js`) — TEST-ONLY (the
+ * on ≡ off pins); `{force: [item…]}` quotients items the proof keeps whole — the MUTANT only (`gateQuotient.test.js`).
  * `engine` = the work this call really did: `searches`/`states` of the engine searches it ran (cache misses, the
  * sandwich's probes included) and the lattice points the sandwich `skipped`.
  *
@@ -333,17 +359,35 @@ function refuseLattice(what, items, axis, maxPoints) {
  */
 export function deriveLevelWorldLogic(world, helpers, {
     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, cache = null, latchSandwich: sandwiching = true, walk: forcedWalk = null,
-    upSetGuard = true,
+    upSetGuard = true, gateQuotient = true, fromOnly = null,
 } = {}) {
+    // ⛓ `fromOnly` (tile-arrival-fix): price only the pairs FROM that member (a test prices one sub-region from another
+    // landing). Absent, every member, exactly as before.
     const sw = world.sharedWorld;
     if (!sw) throw new Error('level-world logic: the world is not a shared level world');
     const items = regionItems(world);
+    // ⛓ THE FIRST OWNED CELL, once per reach (tile-k-bprime-main, ⚖ design-14 "byte-identical speedups"): `owned(cells, to)` is
+    // the FIRST cell of `cells.keys()` (insertion order: the witness cell) that `to` owns. One pass over a reach's cells records
+    // that cell for EVERY region, so the per-pair scans (each pair, each lattice point, the sandwich's probes) become lookups —
+    // the same cell, by construction. Cell owners are fixed per world: memoised by cell key.
+    const ownerOf = new Map();
+    const firstOwned = new WeakMap();
     const owned = (cells, to) => {
-        for (const cell of cells.keys()) {
-            const [x, y] = cell.split(',').map(Number);
-            if (sharedWorldOwnerAt(world, x, y) === to) return cell;
+        let first = firstOwned.get(cells);
+        if (!first) {
+            first = new Map();
+            for (const cell of cells.keys()) {
+                let owner = ownerOf.get(cell);
+                if (owner === undefined) {
+                    const [x, y] = cell.split(',').map(Number);
+                    owner = sharedWorldOwnerAt(world, x, y);
+                    ownerOf.set(cell, owner);
+                }
+                if (owner !== null && !first.has(owner)) first.set(owner, cell);
+            }
+            firstOwned.set(cells, first);
         }
-        return null;
+        return first.get(to) ?? null;
     };
     const levels = regionLevels(world);
     const axis = latticeAxis(items, levels);
@@ -358,10 +402,12 @@ export function deriveLevelWorldLogic(world, helpers, {
     const engine = { searches: 0, states: 0, skipped: 0 };
     const count = (r) => { engine.searches += 1; engine.states += r.states; };
     const latched = sandwiching && latchEvents(world).length > 0;
+    const keyOf = gateQuotient ? gateQuotientKey(world, helpers, tileLib, gateQuotient === true ? {} : gateQuotient) : null;
     for (const from of sw.regions) {
+        if (fromOnly !== null && from !== fromOnly) continue;
         const entered = enteredAt(world, from);
         const reachOf = cachedReach(cache, entered, (set) => (native ? nativeReachUnder(entered, set)
-            : reachUnder(entered, set, helpers, { pickups: 'ap', tileLib })), { memo: latched || learning || Boolean(guard), count });
+            : reachUnder(entered, set, helpers, { pickups: 'ap', tileLib })), { memo: latched || learning || Boolean(guard), count, keyOf });
         const upHolds = upSetJudge(guard, reachOf, engine);
         const takes = (r, p, set) => owned(r.cells, p.to) !== null && (!upHolds || upHolds(set, (q) => owned(q.cells, p.to) !== null));
         const full = reachOf(fullPoint(axis));
@@ -435,7 +481,7 @@ export function deriveLevelWorldLogic(world, helpers, {
  */
 export function deriveEntryLogic(world, region, helpers, {
     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, arrivalBlocked = null, cache = null, arriveFrom = null, arriveAt = null,
-    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true,
+    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true, gateQuotient = true,
 } = {}) {
     const shared = Boolean(world.sharedWorld);
     if (arriveFrom !== null && !shared) throw new Error(`entry logic: arriveFrom "${arriveFrom}" needs a shared level world`);
@@ -472,6 +518,7 @@ export function deriveEntryLogic(world, region, helpers, {
     const reachOf = cachedReach(cache, entered, (set) => (native ? nativeReachUnder(entered, set)
         : reachUnder(entered, set, helpers, { pickups: 'ap', tileLib })), {
         memo: latched || learning || Boolean(guard), count: (r) => { engine.searches += 1; engine.states += r.states; },
+        keyOf: gateQuotient ? gateQuotientKey(entered, helpers, tileLib, gateQuotient === true ? {} : gateQuotient) : null,
     });
     // ⛓ rules-engine-nit-b: taken at `set` AND (an axis-gated pull's world) at every point above it, the own event never added.
     const upHolds = upSetJudge(guard, reachOf, engine);

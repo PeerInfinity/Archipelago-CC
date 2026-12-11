@@ -1,5 +1,5 @@
 /**
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it takes no `--host=` at all, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -21,19 +21,21 @@ import { takeBoxLockOrExit } from './boxLock.js';
 // through. `--wait-for-box=<sec>` queues instead of refusing.
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
 
 argvHelp(import.meta.url);
 failOnCrash();
 takeBoxLockOrExit({ name: 'check-bounce-embed.mjs', kind: 'browser' });
 
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 const browser = await chromium.launch();
 const page = await browser.newPage();
 const logs = [];
 page.on('console', (msg) => logs.push(`[${msg.type()}] ${msg.text()}`));
 page.on('pageerror', (err) => logs.push(`[pageerror] ${err.message}`));
 
-await page.goto('http://localhost:8000/frontend/?game=bounce_worldgen&seed=1');
+await page.goto(`${HOST}/frontend/?game=bounce_worldgen&seed=1`);
 await page.waitForTimeout(8000);
 
 function bounceFrame() {

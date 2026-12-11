@@ -685,7 +685,7 @@ async function startMeasureSampler(tutorial, stepStarts, ui) {
 async function startRequestCapture(getBot) {
     const append = globalThis.__measureCaptureAppend;
     if (typeof append !== 'function') { console.log('[MEASURE capture] no __measureCaptureAppend binding: nothing is captured'); return null; }
-    const [{ getSeedlingWasmSolveServices }, { stampHooks }, { captureRequest }] = await Promise.all([
+    const [{ getSeedlingWasmSolveServices, getSeedlingSolveServices }, { stampHooks }, { captureRequest }] = await Promise.all([
         import('../../flashPanel/index.js'),
         import('../../seedlingDemo/jsRuntimeSolveService.js'),
         import('../../../../scripts/procgen/seedlingSolveRequestCodec.js'),
@@ -705,17 +705,21 @@ async function startRequestCapture(getBot) {
         return { id: Number.isFinite(bot?._cursor) ? bot._cursor + 1 : 0, key: head?.locationName ?? null, cursor: bot?._cursor ?? null };
     };
     const wrap = () => {
-        for (const svc of getSeedlingWasmSolveServices()) {
+        // The JS runtime page's services (live + ahead) as well as the wasm engines' (seedling-hammer-l12-dash):
+        // `getSeedlingSolveServices` is every route the page can reach now, the wasm ones included.
+        const svcs = MEASURE_RUNTIME === 'js' ? getSeedlingSolveServices() : getSeedlingWasmSolveServices();
+        for (const svc of svcs) {
             if (wrapped.has(svc)) continue;
             wrapped.add(svc);
             const before = svc.stats?.solves ?? 0;
             if (before > 0) console.log(`[MEASURE capture] MISSED ${before} solve(s) started before this service was wrapped`);
             const start = svc.start.bind(svc);
             svc.start = (request, opts) => {
-                const posted = stampHooks({ ...request });
+                // Serialized NOW, not at settle: the JS page appends to the request's own `perTick` after posting.
+                const posted = captureRequest(stampHooks({ ...request }));
                 const handle = start(request, opts);
                 const e = entryOf();
-                pending.push({ id: e.id, key: e.key, goal: request?.name ?? request?.solverGoal?.name ?? null, retry: opts?.attempt?.retry ?? null, posted, handle });
+                pending.push({ id: e.id, key: e.key, ...(svc.isAhead ? { ahead: true } : {}), goal: request?.name ?? request?.solverGoal?.name ?? null, retry: opts?.attempt?.retry ?? null, posted, handle });
                 return handle;
             };
         }
@@ -746,7 +750,7 @@ async function startRequestCapture(getBot) {
                 }
                 const row = rows.get(p.id) ?? { key: p.key, requests: [] };
                 rows.set(p.id, row);
-                row.requests.push({ i: row.requests.length, goal: p.goal, retry: p.retry, request: captureRequest(p.posted), passes: p.handle.passes ?? null, result });
+                row.requests.push({ i: row.requests.length, ...(p.ahead ? { ahead: true } : {}), goal: p.goal, retry: p.retry, request: p.posted, passes: p.handle.passes ?? null, result });
                 total += 1;
             }
             const cur = entryOf().id;

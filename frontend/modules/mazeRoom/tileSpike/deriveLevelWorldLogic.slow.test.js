@@ -146,6 +146,10 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         // fractions); and r0c6 → level_72__r11c6 goes (the L72 door stands in the pocket level_71__r6c16 now).
         // ⛓ rules-remerge-axe (rules-axe-arc-build re-merged onto main 88a2e6bd7a): the same delta on main's list, 104 → 103 (the
         //   L71 r0c6 rows re-counted 24/48 → 48/96; r0c6 → level_72__r16c0, k-exempt's name for the L72 landing member, goes).
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's gates): the same 103 rows, the same fractions, 3 RE-COUNTED and 1 RENAMED.
+        //   L40's flag-7 row 192/512 → 1,152/3,072: the lure gates add Wand and Shield 0/1/2 to L40's axis (×6). L54's two rows
+        //   1/3 → 16/48: its lure gates add Sword, Ghost Spear, Wand and Shield ×1 to the Swim axis (×16). L93 → L98 is
+        //   L98's landing member's new name (L98 split in two; level_98 → level_98__r3c3), still 4/12. Measured at CI 655922372d.
         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k.partial ? ' (problem)' : ''}${k.why ? ` [${k.why}]` : ''}`)).toEqual([
             'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 29/96',
             'level_0__r6c5 → level_1 (landing 5,7) | 45/96',
@@ -188,7 +192,7 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             // exit lands in (walked in from another member), so it has no landing row. 102 → 104.
             // ⛓ tile-rules-automation-r-a5: flag 1's press stands in r4c4 now (its wand locks cost their presses), which no AP exit
             // lands in, so it has no landing row. 99 → 98.
-            'level_40__r0c53 @ L40 flag 7: wandlock@208,128 cleared (landing 53,1) | 192/512 [own event]',
+            'level_40__r0c53 @ L40 flag 7: wandlock@208,128 cleared (landing 53,1) | 1152/3072 [own event]',
             'level_48__r7c0 → level_53__r2c2 (landing 1,7) | 6/16',
             'level_49 @ Level 049 - Conch (landing 2,7) | 1/2',
             'level_49 → level_50 (landing 2,7) | 1/2',
@@ -201,8 +205,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_52__r2c2 → level_55 (landing 1,3) | 1/3',
             // ⛓ rules-l26-rocklock-pocket: 24/48 -> 46/96, `L53 flag 2` joins the pocket's subset universe (2x the subsets).
             'level_53__r14c9 → level_54__r1c8 (landing 9,14) | 92/192',
-            'level_54__r1c8 → level_53__r14c9 (landing 9,1) | 1/3',
-            'level_54__r27c8 → level_52__r0c7 (landing 8,28) | 1/3',
+            'level_54__r1c8 → level_53__r14c9 (landing 9,1) | 16/48',
+            'level_54__r27c8 → level_52__r0c7 (landing 8,28) | 16/48',
             'level_55 @ Level 055 - Boss Key 3 (landing 4,3) | 1/2',
             'level_55 → level_52__r2c2 (landing 4,3) | 1/2',
             'level_56 → level_52__r5c10 (landing 1,7) | 16/32',
@@ -248,7 +252,7 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_89__r11c12 → level_87__r1c3 (landing 10,18) | 1/3',
             'level_91 → level_89__r1c10 (landing 1,8) | 2/3',
             'level_91 → level_92__r4c2 (landing 1,8) | 2/3',
-            'level_93__r5c7 → level_98 (landing 7,6) | 4/12',
+            'level_93__r5c7 → level_98__r3c3 (landing 7,6) | 4/12',
             'level_101__r4c9 → level_102__r5c9 (landing 9,5) | 32/128',
             'level_111 → level_112__r2c2 (landing 18,11) | 1/2',
             'level_111 → level_3__r0c4 (landing 18,11) | 1/2',

@@ -25,8 +25,11 @@ The mini row is part of the desktop layout; the mobile layout shows a note inste
 
 One button per panel, sorted into one sub-group per category. The categories are the module sections of the [Frontend Module Reference](../../modules/README.md) (*Tracker Panels*, *Game Mode Panels*, *Procgen Substrate Panels*, *Procgen Infrastructure Panels*, and so on), in the order that page lists them; each panel declares its own. A panel that declares none, or a category that page does not list, appears under **Other**, last. A category with no panel in the current mode is not shown (the default mode has no *Non-procgen Games*, for example). Inside each category the panels keep the app's standard (load-priority) order. Each button shows the panel's icon and title, and a dot:
 
-- **Filled green dot** — the panel's module is enabled, so its tab is open.
-- **Hollow dot** — the panel is closed.
+- **Filled green dot** (*open*) — the panel has a tab.
+- **Green ring** (*running (no tab)*) — the panel's module is on, but it has no tab: you closed it with its **×**, or the layout left it out. It keeps working in the background.
+- **Hollow grey dot** (*off*) — the module is switched off in the Modules panel.
+
+Hover a dot to read its state.
 
 Clicking a button brings that panel's tab forward. If the panel was closed, it is reopened in its usual column — the same thing ticking its checkbox in the Modules panel does. Hover a button to read the panel's description.
 
@@ -97,7 +100,11 @@ Two more settings are saved the same way:
 
 ## Reopening a closed panel
 
-Closing a tab with its **×** disables its module. To get it back, click its button in **All panels** (or tick it in the Modules panel). If you closed the Quick Launch panel itself, reopen it from the Modules panel.
+Closing a tab with its **×** only hides it: its module keeps running (the Console still sends your checks, for example). To get it back, click its button in **All panels**. Only unticking a module in the Modules panel switches it off. The Modules panel closes like any other; its **Modules ⇄** button here brings it back.
+
+A saved layout that leaves out a panel whose module is on loads with that module still on and no tab: its dot shows the green ring, and its button opens it.
+
+The Quick Launch panel itself cannot be closed: its tab has no **×**, and while it is on its checkbox in the Modules panel is greyed. A mode can still start without it.
 
 ## Settings
 

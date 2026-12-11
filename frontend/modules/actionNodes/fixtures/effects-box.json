@@ -1,0 +1,279 @@
+{
+  "kind": "action-graph",
+  "schema_version": 1,
+  "graph_id": "effects-box",
+  "name": "Effects box (test fixture)",
+  "provenance": {
+    "sources": {
+      "an-effects1": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-06",
+        "session": "actionnodes-effects1",
+        "note": "A TEST FIXTURE, not a world: a neutral toy typed mystery case with effects and a learnt box (AN-EFFECTS-1), in the shape of the game's count-at-ten export: two ways to one effect (lamp, oil cause `lit`), a second effect (key causes `keyed`), a visit needing both (door, its need never said), a visit needing one whose need is told in another visit's paper (cellar, told in door_no), and a visit that shuts another (bell shuts gate). Its export is effects-box.visits.json beside it. Mapped as mysteryCaseLogic.js visitLinksOf maps a case: node id = visit id; time = cost; `needs.caused` = the sets of its causers (cross product); `shuts` as is."
+      }
+    },
+    "default": "an-effects1"
+  },
+  "mystery": {
+    "story": "effects-box",
+    "version": "000000000000",
+    "case": "fixtures/effects-box",
+    "present": true,
+    "questions": {
+      "q.how": {
+        "name": "How did they get out?"
+      },
+      "q.where": {
+        "name": "What is in the cellar?"
+      }
+    },
+    "goal": "q.where",
+    "papers": {
+      "paper-lamp": "lamp",
+      "paper-oil": "oil",
+      "paper-key": "key",
+      "paper-door": "door",
+      "paper-cellar": "cellar",
+      "paper-door_no": "door_no",
+      "paper-bell": "bell",
+      "paper-gate": "gate"
+    }
+  },
+  "clock": {
+    "start": "09:00",
+    "minutesPerUnit": 60
+  },
+  "pool": {
+    "name": "Time",
+    "unit": "h"
+  },
+  "loop": {
+    "mana": 6
+  },
+  "stats": {
+    "lamp": {
+      "name": "Read: Light the lamp"
+    },
+    "oil": {
+      "name": "Read: Fill the oil burner"
+    },
+    "key": {
+      "name": "Read: Take the key from the hook"
+    },
+    "door": {
+      "name": "Read: Open the cellar door"
+    },
+    "cellar": {
+      "name": "Read: Look along the cellar shelves"
+    },
+    "door_no": {
+      "name": "Read: Try the cellar door"
+    },
+    "bell": {
+      "name": "Read: Ring the shop bell"
+    },
+    "gate": {
+      "name": "Read: Slip out by the side gate"
+    }
+  },
+  "resources": {},
+  "boons": {
+    "paper-lamp": {
+      "name": "Paper: lamp",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "lamp": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-oil": {
+      "name": "Paper: oil",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "oil": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-key": {
+      "name": "Paper: key",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "key": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-door": {
+      "name": "Paper: door",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "door": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-cellar": {
+      "name": "Paper: cellar",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "cellar": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-door_no": {
+      "name": "Paper: door_no",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "door_no": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-bell": {
+      "name": "Paper: bell",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "bell": 1
+        },
+        "mana": 0
+      }
+    },
+    "paper-gate": {
+      "name": "Paper: gate",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "gate": 1
+        },
+        "mana": 0
+      }
+    },
+    "loose-note": {
+      "name": "Loose note",
+      "count": 1,
+      "gives": {
+        "mana": 0
+      }
+    }
+  },
+  "filler": "loose-note",
+  "start": "dawn",
+  "nodes": {
+    "dawn": {
+      "name": "unit 0",
+      "kind": "start",
+      "time": 0,
+      "limit": 1
+    },
+    "lamp": {
+      "name": "Light the lamp",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ]
+    },
+    "oil": {
+      "name": "Fill the oil burner",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ]
+    },
+    "key": {
+      "name": "Take the key from the hook",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ]
+    },
+    "door": {
+      "name": "Open the cellar door",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "key",
+          "lamp"
+        ],
+        [
+          "key",
+          "oil"
+        ]
+      ]
+    },
+    "cellar": {
+      "name": "Look along the cellar shelves",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "lamp"
+        ],
+        [
+          "oil"
+        ]
+      ]
+    },
+    "door_no": {
+      "name": "Try the cellar door",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ]
+    },
+    "bell": {
+      "name": "Ring the shop bell",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ],
+      "shuts": [
+        "gate"
+      ]
+    },
+    "gate": {
+      "name": "Slip out by the side gate",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "dawn"
+        ]
+      ]
+    }
+  }
+}

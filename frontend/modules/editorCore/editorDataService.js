@@ -77,7 +77,7 @@ class EditorDataService {
       ? this.registeredPanelIds
       : ['editorPanel']; // fallback for backwards-compat if nothing registered yet
     for (const panelId of ids) {
-      this.eventBus.publish(EDITOR_EVENTS.ACTIVATE_PANEL, { panelId });
+      this.eventBus.publish(EDITOR_EVENTS.ACTIVATE_PANEL, { panelId, ensure: false });
     }
   }
 

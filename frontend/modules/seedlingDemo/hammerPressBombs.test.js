@@ -56,10 +56,10 @@ function runAt(upto) {
 const bombWhys = (d) => (d?.rejected ?? []).filter((r) => /the STAND meets a bomb/.test(r.why));
 
 describe('PRESS_KILL_BOMBS — the switch', () => {
-    it.skipIf(globalThis.process?.env?.SEEDLING_PRESS_KILL_BOMBS !== undefined)('ships OFF (ON by PKB 2026-10-24; '
-        + 'OFF again by the user\'s PKB-OFF ruling, 2026-10-26)', () => {
-        expect(PRESS_KILL_BOMBS_DEFAULT).toBe(false);
-        expect(PRESS_KILL_BOMBS.enabled).toBe(false);
+    it.skipIf(globalThis.process?.env?.SEEDLING_PRESS_KILL_BOMBS !== undefined)('ships ON (ON by PKB 2026-10-24; '
+        + 'OFF by PKB-OFF 2026-10-26; ON again in the user\'s WBA split flip, 2026-12-08)', () => {
+        expect(PRESS_KILL_BOMBS_DEFAULT).toBe(true);
+        expect(PRESS_KILL_BOMBS.enabled).toBe(true);
     });
 
     it('withPressKillBombs sets and restores it, also on a throw', () => {

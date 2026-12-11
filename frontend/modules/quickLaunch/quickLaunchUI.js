@@ -4,14 +4,15 @@
  * virtual groups (Unfiled, All panels, Help) as `<details>` sections.
  *
  * Everything drawn comes from `buildCatalog` over the live registry at render
- * time; the panel re-renders on `module:stateChanged` so the state dots follow
- * panels being opened and closed. The DOM is built with createElement +
+ * time; the panel re-renders on `module:stateChanged` and on a tab closing or
+ * opening, so each row's dot (open / running (no tab) / off) follows. The DOM is built with createElement +
  * textContent throughout.
  */
 
 import eventBus from '../../app/core/eventBus.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { DOCS_LINK_TARGETS, docsHref } from '../../app/config/docsBase.js';
 import { debounce } from '../commonUI/index.js';
 import { DOCS_INDEX, HELP_SECTIONS } from './generated/docsIndex.js';
@@ -70,6 +71,16 @@ export const FOLD_TITLE = Object.freeze({
  */
 export const FOLD_DISABLED_TITLE = 'Clear the filter to fold';
 export const MODULES_TEXT = 'Modules ⇄';
+/** The button that shows the welcome card again (S3: the welcome module's public `show`). */
+export const WELCOME_TEXT = 'Welcome';
+export const WELCOME_BUTTON_CLASS = 'ql-welcome';
+
+/** Show the welcome card through the welcome module's public `show` (false when it is not loaded). */
+export function showWelcome(registry = centralRegistry) {
+    let show = null;
+    try { show = registry.getPublicFunction('welcome', 'show'); } catch { show = null; }
+    return typeof show === 'function' ? show() === true : false;
+}
 export const EDIT_TEXT = 'Edit';
 export const CARDS_TEXT = 'Cards';
 export const NO_MATCH_TEXT = 'Nothing matches the filter.';
@@ -82,7 +93,36 @@ export const MISSING_ICON = '✕';
 export const filedText = (n) => `${n}×`;
 export const filedTitle = (n) => `Filed ${n === 1 ? 'once' : `${n} times`} in your groups`;
 export const MODULES_TARGET = Object.freeze({ moduleId: 'modules', componentType: 'modulesPanel' });
-const REFRESH_EVENTS = ['module:stateChanged', 'app:readyForUiDataLoad', 'settings:changed'];
+/**
+ * What redraws the panel. `ui:panelManuallyClosed` / `ui:panelReady`: a tab
+ * closing or (re)opening moves a dot between "open" and "running (no tab)"
+ * without any module state changing (⚖ S2: closing a tab only hides it).
+ */
+const REFRESH_EVENTS = ['module:stateChanged', 'app:readyForUiDataLoad', 'settings:changed',
+    'ui:panelManuallyClosed', 'ui:panelReady'];
+
+/**
+ * ⚖ Robert 2026-12-09 (Q1 "Three states", uuid 4fd6bb0a): a panel row's dot.
+ * off = its module is switched off (the Modules checkbox); open = it has a tab;
+ * running = it is on with no tab (its tab was closed, or a saved layout left it out).
+ */
+export const DOT_STATES = Object.freeze({
+    open: Object.freeze({ className: 'ql-open', title: 'open' }),
+    running: Object.freeze({ className: 'ql-running', title: 'running (no tab)' }),
+    off: Object.freeze({ className: 'ql-off', title: 'off' }),
+});
+
+/** The dot for a module that is `enabled` and does or does not `hasTab`. */
+export function dotState(enabled, hasTab) {
+    if (!enabled) return DOT_STATES.off;
+    return hasTab ? DOT_STATES.open : DOT_STATES.running;
+}
+
+/** Whether `componentType` has a tab now (no panel manager — a unit test — reads as open). */
+function hasTab(componentType) {
+    const opener = getPanelOpener();
+    return opener?.hasPanel ? opener.hasPanel(componentType) : true;
+}
 /** The Mini panels section redraws on its own module's event (and on the ones above). */
 const MINI_CHANGED_EVENT = 'miniPanels:changed';
 
@@ -145,24 +185,22 @@ export function headerText(catalog) {
 /**
  * Bring a panel forward, reopening it if it was closed.
  *
- * Desktop (a Golden Layout instance exists): `moduleManager.enableModule` — it
- * activates an open panel's tab, recreates a closed one in its column, and
- * loads a module that was never enabled. `ui:activatePanel` is NOT used there:
- * the panel manager's handler does nothing for a tab that is not in the layout.
- *
- * Mobile (no `window.goldenLayoutInstance`): `enableModule` reaches the desktop
- * panel manager, which the mobile layout never initializes — for an enabled
- * module it logs "Cannot activate panel" and returns, for a disabled one
- * `createPanelForComponent` refuses. The mobile layout manager subscribes
- * `ui:activatePanel` and shows the tab (`mobileLayoutManager.js` showPanel), so
- * on mobile this publishes that instead; it reaches the tabs mobile built at boot.
+ * ⛓ S1: `panelManager.ensurePanel` is the one place that handles both
+ * layouts. Desktop: an open tab is activated; a closed one is recreated in its
+ * column by `moduleManager.enableModule`, which also loads a module that was
+ * never enabled. Mobile: the mobile layout's panel is shown (its tabs are built
+ * at boot). `allowDisabled`: this is an explicit user opener, so a module
+ * switched off in Modules IS switched back on, as Quick Launch always did
+ * (`ui:activatePanel` alone would refuse it).
  */
 export function activate(moduleId, componentType) {
-    if (typeof window !== 'undefined' && window.goldenLayoutInstance) {
-        return getModuleManager()?.enableModule(moduleId);
-    }
-    eventBus.publish('ui:activatePanel', { panelId: componentType }, MODULE_ID);
-    return undefined;
+    const panelManager = getPanelOpener();
+    if (!panelManager) return Promise.resolve(undefined);
+    return panelManager.ensurePanel(componentType ?? moduleId, { moduleId, allowDisabled: true })
+        .catch((err) => {
+            console.warn(`[quickLaunch] ${componentType ?? moduleId} not opened:`, err?.code ?? err?.message ?? err);
+            return undefined;
+        });
 }
 
 export class QuickLaunchUI {
@@ -233,6 +271,12 @@ export class QuickLaunchUI {
         modulesButton.textContent = MODULES_TEXT;
         modulesButton.title = 'Open the Modules panel';
         modulesButton.addEventListener('click', () => activate(MODULES_TARGET.moduleId, MODULES_TARGET.componentType));
+        const welcomeButton = document.createElement('button');
+        welcomeButton.type = 'button';
+        welcomeButton.className = WELCOME_BUTTON_CLASS;
+        welcomeButton.textContent = WELCOME_TEXT;
+        welcomeButton.title = 'Show the welcome card (six ways to start)';
+        welcomeButton.addEventListener('click', () => showWelcome());
         this.editButton = document.createElement('button');
         this.editButton.type = 'button';
         this.editButton.className = CONTROLS.edit;
@@ -280,7 +324,7 @@ export class QuickLaunchUI {
         top.append(this.headerEl, this.filterInput, this.countEl);
         const buttons = document.createElement('div');
         buttons.className = 'ql-bar-row ql-bar-buttons';
-        buttons.append(this.viewButton, this.foldButton, this.editButton, modulesButton);
+        buttons.append(this.viewButton, this.foldButton, this.editButton, modulesButton, welcomeButton);
         bar.append(top, buttons);
         this.groupsEl = document.createElement('div');
         this.groupsEl.className = 'ql-groups';
@@ -827,8 +871,9 @@ export class QuickLaunchUI {
         title.className = 'ql-title';
         title.textContent = item.title;
         const dot = document.createElement('span');
-        dot.className = `ql-dot ${item.enabled ? 'ql-on' : 'ql-off'}`;
-        dot.title = item.enabled ? 'enabled (open)' : 'closed';
+        const state = dotState(item.enabled, hasTab(item.componentType));
+        dot.className = `ql-dot ${state.className}`;
+        dot.title = state.title;
         button.append(icon, title, dot);
         if (this.view === VIEWS.cards) {
             li.classList.add('ql-card');

@@ -35,6 +35,10 @@ import settingsManager from '../../../app/core/settingsManager.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
 // ⛓ seedling-checkpoint-resume — light: the resume module imports nothing statically.
 import { apStateAtArrival, makeCheckpointRecord, resumeSeedlingCheckpoint, solveRequestIdentity } from '../../flashPanel/seedlingCheckpointResume.js';
+import { CHECKPOINTS_DB_NAME, createCheckpointIdbBackend } from '../../flashPanel/seedlingCheckpointIdb.js';
+import { CONTROLS as STORAGE_CONTROLS, dialogs as storageDialogs } from '../../storagePanel/storagePanelUI.js';
+import { openStoragePanel } from '../../storagePanel/index.js';
+import { listDatabases } from '../../storagePanel/idbDatabases.js';
 import { CHECKPOINT_RESUME_SOURCE } from '../../flashPanel/seedlingRegionGlue.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from '../../flashPanel/seedlingSolveRoutes.js';
 import { SOLVE_AHEAD_EVENT } from '../../seedlingDemo/solveAheadCore.js';
@@ -7436,11 +7440,14 @@ registerTest({
 // ⚖ Robert 2026-12-04 ("New Flash Panel section", "Checkbox, default: play on", "On by default"; the S1–S4 launch). The
 // recorder is the PANEL's (bound at each JS AP load); these rows drive the panel's own API — the one the section's
 // buttons call (`resumeCheckpoint`, `exportCheckpoints`, `importCheckpoints`, `clearCheckpoints`). Every row SETS its
-// state: the Record setting ON and the solver mode ON (session overrides, restored), and no stored set
-// (`isolatesJsSaves` isolates `seedlingCheckpoints_*` too).
+// state: the Record setting ON and the solver mode ON (session overrides, restored), and no stored runs
+// (`isolatesJsSaves` empties the checkpoint DATABASE for the row and puts the person's back after it).
+// ⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08): the runs live in IndexedDB (`seedlingCheckpointIdb.js`), one row
+// per run; ⚖ Q1 "Keep both": a new walk or a resumed walk is a NEW run, nothing is erased until Clear.
 
 const CKPT_RECORD_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRecord';
-const CKPT_KEY_PREFIX = 'seedlingCheckpoints_';
+/** S3's old localStorage prefix: nothing may write it any more. */
+const CKPT_LEGACY_PREFIX = 'seedlingCheckpoints_';
 
 /** Session overrides for the checkpoint rows (Record ON, solver mode ON), restored however the row ends. */
 async function withCheckpointSettings(tc, body) {
@@ -7458,12 +7465,16 @@ async function withCheckpointSettings(tc, body) {
     }
 }
 
-/** The stored checkpoint keys (the prefix), with their values. */
-const ckptStored = () => {
-    const out = {};
+/** The checkpoint database's rows `[{key: [mountHash, runId], value}]`, read off IndexedDB itself. */
+const ckptRows = async () => createCheckpointIdbBackend().allRows();
+/** The rows' stored values as JSON text, in key order (what "stored as it was" compares). */
+const ckptStoredText = async () => JSON.stringify((await ckptRows()).map((r) => r.value));
+/** Any S3 localStorage key (there must be none: the sets live in IndexedDB only). */
+const ckptLegacyKeys = () => {
+    const out = [];
     for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
-        if (k?.startsWith(CKPT_KEY_PREFIX)) out[k] = localStorage.getItem(k);
+        if (k?.startsWith(CKPT_LEGACY_PREFIX)) out.push(k);
     }
     return out;
 };
@@ -7472,6 +7483,7 @@ const ckptStored = () => {
 async function ckptRecorderOf(tc, panel, label) {
     const rec = await tc.pollForValue(() => panel.checkpointRecorder, `[${label}] the panel bound its checkpoint recorder`, 15000, 100);
     tc.reportCondition(`[${label}] the panel bound its checkpoint recorder (JS, after the AP load)`, !!rec);
+    if (rec) await rec.whenLoaded; // the stored runs read (the read-on-load)
     return rec;
 }
 
@@ -7497,7 +7509,7 @@ export async function seedlingJsRuntimeCheckpointsRecordResume(tc) {
         if (!rec0) return;
         const recorder = await ckptRecorderOf(tc, rec0.panel, 'record');
         if (!recorder) return;
-        tc.assertEqual('[record] a fresh room: no stored set, nothing recorded', '{}/0', `${JSON.stringify(ckptStored())}/${recorder.entries.length}`);
+        tc.assertEqual('[record] a fresh room: no stored run, nothing recorded', '0/0', `${(await ckptRows()).length}/${recorder.runs.length}`);
         const sampler = ckptLevelSampler(rec0.rt);
         let two = null;
         try {
@@ -7521,21 +7533,32 @@ export async function seedlingJsRuntimeCheckpointsRecordResume(tc) {
             `${two[0].record.ap.regionId}/${two[1].record.ap.regionId}`);
         tc.assertEqual('[record] each checkpoint is its ARRIVAL\'s: the ctor\'s level is the level its region is on (not the room before)',
             JSON.stringify(two.map((e) => sampler.levels[e.record.ap.regionId] ?? null)), JSON.stringify(two.map((e) => e.record.cp.ctor.level)));
-        tc.assertEqual('[record] the set is stored under its own prefix, one key', 1, Object.keys(ckptStored()).length);
+        await tc.pollForCondition(async () => ((await ckptRows())[0]?.value?.entries?.length ?? 0) >= 2,
+            '[record] the run reached IndexedDB with its 2nd arrival', 10000, 100);
+        const rowsAfterRecord = await ckptRows();
+        tc.assertEqual('[record] the walk is ONE run, stored as one IndexedDB row; no localStorage key', '1/1/[]',
+            `${recorder.runs.length}/${rowsAfterRecord.length}/${JSON.stringify(ckptLegacyKeys())}`);
         const recordedSet = JSON.stringify(recorder.entries);
         const first = two[0];
 
-        // ── A FRESH GAME (another preset, then the atlas again): the stored set comes back, nothing applied ──
+        // ── A FRESH GAME (another preset, then the atlas again) — the in-app stand-in for a page RELOAD: a new
+        // recorder, nothing in memory, the runs READ FROM INDEXEDDB on the AP load; listed, nothing applied ──
+        const checkedBefore = JSON.stringify([...snapshotFacts(tc).checked].sort());
         if (!await generatedPresetOn(tc, 'js')) return;
         const res = await ckptAtlasUp(tc, 'resume');
         if (!res) return;
         const recorder2 = await ckptRecorderOf(tc, res.panel, 'resume');
         if (!recorder2) return;
-        tc.assertEqual('[resume] the new game shows the stored set, as recorded; nothing was applied (the start region)',
+        const storedRunR = JSON.stringify((await ckptRows())[0] ?? null); // R as stored, its recorder gone (no more fills)
+        tc.assertEqual('[resume] a NEW recorder (nothing carried in memory) read the stored run from IndexedDB', 'true/true/1',
+            `${recorder2 !== recorder}/${recorder2.loaded}/${recorder2.runs.length}`);
+        tc.assertEqual('[resume] the new game lists the stored run, as recorded; nothing was applied (the start region)',
             `${recordedSet}/${TOOLS_START}`, `${JSON.stringify(recorder2.entries)}/${readCurrentRegion()}`);
+        tc.log(`[resume] checked before the fresh game ${checkedBefore}; now ${JSON.stringify([...snapshotFacts(tc).checked].sort())}`);
         res.panel.setSectionOpen('checkpoints', true);
-        tc.assertEqual('[resume] the section lists the set (a row per checkpoint)', String(recorder2.entries.length),
-            res.panel._ckptSection.element.dataset.count);
+        tc.assertEqual('[resume] the section lists the run (its header row, a row per checkpoint)',
+            `1/${recorder2.entries.length}/${recorder2.entries.length}`,
+            `${res.panel._ckptSection.element.dataset.runs}/${res.panel._ckptSection.element.dataset.count}/${res.panel._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-resume').length}`);
 
         // ── RESUME #1 (A): a walk in flight when Resume is pressed — the panel stops AND resets it first (⛓ mutant (c)) ──
         const w = res.bot.walkToTile(TOOLS_START, 3, 3);
@@ -7566,7 +7589,15 @@ export async function seedlingJsRuntimeCheckpointsRecordResume(tc) {
         // the walk goes on past #1 and records from #2 again (replacing the old #2)
         const past = await tc.pollForCondition(() => recorder2.entries.length === 2 && recorder2.entries[1].info.at !== two[1].info.at,
             '[resume A] the walk went past #1 and recorded a new #2', 60000, 250);
-        tc.reportCondition('[resume A] the walk went past #1: a new #2 replaced the old', !!past);
+        tc.reportCondition('[resume A] the walk went past #1: its arrival is #2 of a NEW run', !!past);
+        // ⚖ Q1 "Keep both": the resumed walk is a NEW run (R's #1 copied, then its own #2); R is untouched, stored as it was
+        await tc.pollForCondition(async () => (await ckptRows()).length === 2, '[resume A] the new run reached IndexedDB', 10000, 100);
+        const rowsA = await ckptRows();
+        tc.assertEqual('[resume A] two runs now: the new one starts with R\'s #1, then its own #2; R is the older run, unchanged',
+            `2/${JSON.stringify(two[0])}/${recordedSet}`,
+            `${recorder2.runs.length}/${JSON.stringify(recorder2.runs[0].entries[0])}/${JSON.stringify(recorder2.runs[1].entries)}`);
+        tc.assertEqual('[resume A] … and R\'s IndexedDB row is byte-identical', storedRunR,
+            JSON.stringify(rowsA.find((r) => JSON.stringify(r.key) === JSON.stringify(JSON.parse(storedRunR).key)) ?? null));
         res.bot.stop?.();
         try { res.rt.playback.reset?.(); } catch { /* best effort */ }
 
@@ -7622,18 +7653,21 @@ export async function seedlingJsRuntimeCheckpointsExportImport(tc) {
         tc.reportCondition('[io] one checkpoint recorded', !!one);
         if (!one) return;
         const before = JSON.stringify(recorder.entries);
-        const storedBefore = ckptStored();
+        await tc.pollForCondition(async () => (await ckptRows()).length === 1, '[io] the run reached IndexedDB', 10000, 100);
+        const storedBefore = await ckptStoredText();
 
         // ── Export → Clear → Import ──
         const text = panel.exportCheckpoints();
         tc.assertEqual('[io] the export is the set container, one record, the mount key stored once (hashed)', 'seedling-checkpoint-set/1/false',
             `${JSON.parse(text).kind}/${JSON.parse(text).entries.length}/${text.includes(panel._apLoadKey.slice(0, 200))}`);
-        const cleared = panel.clearCheckpoints();
-        tc.assertEqual('[io] Clear removed the key and the set', 'true/{}/0', `${cleared.removed}/${JSON.stringify(ckptStored())}/${recorder.entries.length}`);
+        const cleared = await panel.clearCheckpoints();
+        tc.assertEqual('[io] Clear removed every run of the room (IndexedDB empty) and the table', 'true/0/0',
+            `${cleared.removed}/${(await ckptRows()).length}/${recorder.runs.length}`);
         const imp = panel.importCheckpoints(text);
-        tc.assertEqual('[io] Import read it', 'true/1', `${imp.ok}/${imp.count}`);
-        tc.assertEqual('[io] the set after the import is DEEP-EQUAL to the set before', before, JSON.stringify(recorder.entries));
-        tc.assertEqual('[io] … and stored as it was', JSON.stringify(storedBefore), JSON.stringify(ckptStored()));
+        tc.assertEqual('[io] Import read it, as a new run', 'true/1/1', `${imp.ok}/${imp.count}/${recorder.runs.length}`);
+        tc.assertEqual('[io] the run after the import is DEEP-EQUAL to the set before', before, JSON.stringify(recorder.entries));
+        await tc.pollForCondition(async () => (await ckptRows()).length === 1, '[io] the imported run reached IndexedDB', 10000, 100);
+        tc.assertEqual('[io] … and stored as it was (the same container in IndexedDB)', storedBefore, await ckptStoredText());
 
         // ── negatives: refused by name, the store unchanged ──
         const set = JSON.parse(text);
@@ -7649,8 +7683,8 @@ export async function seedlingJsRuntimeCheckpointsExportImport(tc) {
         ]) {
             const r = panel.importCheckpoints(JSON.stringify(data));
             tc.assertEqual(`[io] Import of ${label} is refused by name`, `false/true`, `${r.ok}/${String(r.reason).includes(want)}`);
-            tc.assertEqual(`[io] … and the store is unchanged`, `${before}/${JSON.stringify(storedBefore)}`,
-                `${JSON.stringify(recorder.entries)}/${JSON.stringify(ckptStored())}`);
+            tc.assertEqual(`[io] … and the store is unchanged`, `${before}/${storedBefore}`,
+                `${JSON.stringify(recorder.entries)}/${await ckptStoredText()}`);
         }
         tc.assertEqual('[io] the section names the last refusal', true,
             panel._ckptSection.el.message.textContent.startsWith('Import refused: checkpoint #1: the record is version 99'));
@@ -7665,6 +7699,225 @@ registerTest({
         + '(the key and the set gone) and Import: the set is deep-equal to the one before. Importing a record from another mount, '
         + 'a set from another mount, or a record with a bad version is refused by name and the store is unchanged.',
     testFunction: seedlingJsRuntimeCheckpointsExportImport,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10): the newest N runs per room; each run collapsed ─────────
+const CKPT_RUNS_KEPT_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRunsKept';
+const CKPT_ROOMS_KEPT_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRoomsKept';
+
+export async function seedlingJsRuntimeCheckpointsLimits(tc) {
+    return withCheckpointSettings(tc, async () => {
+        // the row's own limits (3 runs, 3 rooms), set before the AP load so the recorder reads them; restored after
+        const prev = {};
+        for (const k of [CKPT_RUNS_KEPT_KEY, CKPT_ROOMS_KEPT_KEY]) {
+            try { prev[k] = await settingsManager.getSetting(k, 3); } catch { prev[k] = 3; }
+            await settingsManager.updateSetting(k, 3, { persist: false });
+        }
+        try {
+            const up = await ckptAtlasUp(tc, 'lim');
+            if (!up) return;
+            const { rt, panel, bot } = up;
+            const recorder = await ckptRecorderOf(tc, panel, 'lim');
+            if (!recorder) return;
+            try {
+                if (!await ckptCross(tc, rt, bot, { exitName: CKPT_OWLS_EXIT, toLevel: 2, region: TOOLS_OWLS, label: '[lim] down the stairs' })) return;
+            } finally { bot.stop?.(); }
+            const one = await tc.pollForCondition(async () => recorder.entries.length === 1 && (await ckptRows()).length === 1,
+                '[lim] one arrival recorded and stored (run #1, the live run)', 10000, 100);
+            tc.reportCondition('[lim] run #1 recorded', !!one);
+            if (!one) return;
+            const live = recorder.state().current;
+            const text = panel.exportCheckpoints();
+
+            // ── runs #2…#4: an import is a run like any other; the 4th run trims the oldest NOT-live run ──
+            const imported = [];
+            for (let i = 0; i < 3; i += 1) {
+                const imp = panel.importCheckpoints(text);
+                imported.push(imp.run);
+                await recorder.trimmed; // eslint-disable-line no-await-in-loop
+            }
+            tc.log(`[lim] live ${live}; imported ${JSON.stringify(imported)}; runs ${JSON.stringify(recorder.runs.map((r) => r.id))}; note ${recorder.lastNote}`);
+            const stored = await tc.pollForValue(async () => {
+                const rows = await ckptRows();
+                return rows.length === 3 ? rows.map((r) => r.key[1]).sort((a, b) => a - b) : null;
+            }, '[lim] IndexedDB holds 3 runs', 10000, 100);
+            tc.assertEqual('[lim] 4 runs with limit 3: 3 stay, in memory and in IndexedDB', '3/3', `${recorder.runs.length}/${stored?.length}`);
+            tc.assertEqual('[lim] the oldest import went; the live run (the oldest id) stayed', JSON.stringify([live, imported[1], imported[2]].sort((a, b) => a - b)),
+                JSON.stringify(stored));
+            const note = await tc.pollForValue(() => {
+                const t = panel._ckptSection.el.message.textContent;
+                return t === '1 older run deleted (limit 3)' ? t : null;
+            }, '[lim] the note in the Checkpoints message line', 5000, 50);
+            tc.assertEqual('[lim] the note names the count and the limit', '1 older run deleted (limit 3)', note);
+
+            // ── the section: every run collapsed; a header click shows its rows and their Resume ──
+            panel.setSectionOpen('checkpoints', true);
+            const tbody = panel._ckptSection.el.tbody;
+            const heads = [...tbody.querySelectorAll('.flash-panel-ckpt-run')];
+            const rows = [...tbody.querySelectorAll('.flash-panel-ckpt-row')];
+            tc.assertEqual('[lim] 3 run headers, all collapsed (▸), the live run too; every row hidden', '3/false,false,false/true/true',
+                `${heads.length}/${heads.map((h) => h.dataset.open).join(',')}/${heads.every((h) => h.textContent.startsWith('▸ Run started'))}`
+                + `/${rows.every((r) => r.style.display === 'none')}`);
+            heads.find((h) => Number(h.dataset.run) === live)?.click();
+            const shown = [...tbody.querySelectorAll('.flash-panel-ckpt-row')].filter((r) => r.style.display !== 'none');
+            tc.assertEqual('[lim] a header click shows that run\'s row with its Resume', `1/${live}/true`,
+                `${shown.length}/${shown[0]?.dataset.run}/${!!shown[0]?.querySelector('.flash-panel-ckpt-resume')}`);
+            assertNoDeathNoHalt(tc, 'js', rt);
+        } finally {
+            for (const [k, v] of Object.entries(prev)) {
+                try { await settingsManager.updateSetting(k, v, { persist: false }); } catch { /* best effort */ }
+            }
+        }
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoints-limits',
+    name: 'Seedling checkpoints: 4 runs with "runs kept per room" 3 keep 3 (never the live run), with one note; each run collapsed',
+    description: 'On seedling_atlas (JS, Record on; runs kept 3, rooms kept 3, restored after; the checkpoint database isolated): '
+        + 'one recorded arrival is the live run, then three imports of its export make 4 runs. The oldest import is deleted, '
+        + 'in memory and in IndexedDB; the live run stays though its id is the oldest; the message line reads "1 older run '
+        + 'deleted (limit 3)". Every run header is collapsed (▸); clicking one shows its row and its Resume.',
+    testFunction: seedlingJsRuntimeCheckpointsLimits,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "add indexed db to the storage panel"): THE STORAGE PANEL ──
+export async function seedlingJsRuntimeCheckpointsStoragePanelClear(tc) {
+    return withCheckpointSettings(tc, async () => {
+        const up = await ckptAtlasUp(tc, 'sp');
+        if (!up) return;
+        const { rt, panel, bot } = up;
+        const recorder = await ckptRecorderOf(tc, panel, 'sp');
+        if (!recorder) return;
+        try {
+            if (!await ckptCross(tc, rt, bot, { exitName: CKPT_OWLS_EXIT, toLevel: 2, region: TOOLS_OWLS, label: '[sp] down the stairs' })) return;
+        } finally { bot.stop?.(); }
+        const stored = await tc.pollForCondition(async () => (await ckptRows()).length === 1 && recorder.entries.length === 1,
+            '[sp] one arrival recorded and stored', 10000, 100);
+        tc.reportCondition('[sp] one run stored in IndexedDB', !!stored);
+        if (!stored) return;
+        const listed = await listDatabases();
+        tc.assertEqual('[sp] the browser lists the checkpoint database', true, !!listed?.some((d) => d.name === CHECKPOINTS_DB_NAME));
+
+        // ── the Storage panel shows it: under Your data, in the Flash Panel's group, with its summary and a Clear ──
+        await openStoragePanel();
+        const root = await tc.pollForValue(() => document.querySelector('.storage-panel'), '[sp] the Storage panel is mounted', 10000, 100);
+        if (!root) return;
+        root.querySelector(`.${STORAGE_CONTROLS.refresh}`).click();
+        const node = await tc.pollForValue(() => {
+            const n = root.querySelector(`.${STORAGE_CONTROLS.database}[data-idb="${CHECKPOINTS_DB_NAME}"]`);
+            return n && /1 room, 1 run, 1 checkpoint/.test(n.querySelector(`.${STORAGE_CONTROLS.databaseStatus}`)?.textContent ?? '') ? n : null;
+        }, '[sp] the checkpoint database row is drawn with its summary', 15000, 100);
+        tc.log(`[sp] ROW ${node?.querySelector(`.${STORAGE_CONTROLS.databaseStatus}`)?.textContent ?? '(none)'}`);
+        tc.assertEqual('[sp] the database row: Your data, the Flash Panel\'s, a Clear', 'user/flashPanel/true',
+            `${node?.closest(`.${STORAGE_CONTROLS.section}`)?.dataset.section}/${node?.dataset.owner}/${!!node?.querySelector(`.${STORAGE_CONTROLS.databaseClear}`)}`);
+        if (!node) return;
+
+        // ── Clear (confirmed through the panel's dialogs seam): the database is gone and the Checkpoints table empties ──
+        const prevConfirm = storageDialogs.confirm;
+        const asked = [];
+        storageDialogs.confirm = (m) => { asked.push(m); return true; };
+        try {
+            node.querySelector(`.${STORAGE_CONTROLS.databaseClear}`).click();
+            const gone = await tc.pollForCondition(async () => !(await listDatabases())?.some((d) => d.name === CHECKPOINTS_DB_NAME),
+                '[sp] the checkpoint database was deleted', 10000, 100);
+            tc.reportCondition('[sp] Clear deleted the checkpoint database', !!gone);
+        } finally { storageDialogs.confirm = prevConfirm; }
+        tc.assertEqual('[sp] the confirm asked once and named the database', `1/true`,
+            `${asked.length}/${String(asked[0]).includes(`"${CHECKPOINTS_DB_NAME}"`)}`);
+        const emptied = await tc.pollForCondition(() => recorder.runs.length === 0 && panel._ckptSection.element.dataset.count === '0',
+            '[sp] the Checkpoints table emptied (the cleared event reached the Flash Panel on the app bus)', 10000, 100);
+        tc.reportCondition('[sp] the Checkpoints table is empty after the Storage panel\'s Clear', !!emptied);
+        assertNoDeathNoHalt(tc, 'js', rt);
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoints-storage-panel-clear',
+    name: 'Seedling checkpoints: the Storage panel lists the checkpoint database and its Clear empties the Checkpoints table',
+    description: 'On seedling_atlas (JS, Record on): one recorded arrival is one run in IndexedDB; the Storage panel draws the '
+        + 'database under Your data in the Flash Panel\'s group with its summary (1 room, 1 run, 1 checkpoint); its Clear (confirmed) '
+        + 'deletes the database, and the Flash Panel hears storagePanel:databaseCleared on the app bus: the table empties.',
+    testFunction: seedlingJsRuntimeCheckpointsStoragePanelClear,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓⛓ seedling-checkpoint-deep-resume (⚖ Robert 2026-12-07, "Retry until settled"): A DEEP CHECKPOINT, A FRESH PAGE ─
+//
+// The record is hammer-l69-s2's: taken on seedling_playthrough seed 1 (JS) at the level_70 → level_69 pit arrival, 64
+// checks (31 item locations, 33 events) at sphere 9.1. Its `ap.checked` is SORTED (`makeCheckpointRecord`), and four
+// chests (L12/L15/L46/L48) sort before the checks that open them: a single sorted publish is rejected `not_accessible`
+// and the resume refused at 'ap'. The resume now re-sends the still-missing names in passes until a pass lands none.
+// The fixture trims `mountKey` (~389 KB of the preset's own rooms) to its sha256: the row checks the page's key against
+// it, so a preset whose rooms moved reds HERE (by name), not as a resume refusal.
+const DEEP_PRESET_PATH = './presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+const DEEP_RECORD_PATH = './modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json';
+const DEEP_GATED_CHESTS = Object.freeze(['Level 012 - Chest', 'Level 015 - Chest', 'Level 046 - Chest', 'Level 048 - Chest']);
+
+async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function seedlingJsRuntimeCheckpointDeepResume(tc) {
+    return withRuntimeRestored(tc, async () => {
+        const fixture = await (await fetch(new URL(DEEP_RECORD_PATH, document.baseURI).href)).json();
+        const ready = await botOnLargeSeedlingPreset(tc, DEEP_PRESET_PATH);
+        if (!ready) return;
+        const { panel } = ready;
+        const loaded = await tc.pollForCondition(() => panel._apLoadResult?.ok === true, 'the panel finished its AP load', 90000, 250);
+        tc.reportCondition('the panel\'s AP load finished', !!loaded);
+        if (!loaded) return;
+        const rt = await tc.pollForValue(() => { const r = frameOf(panel)?.__seedlingJsRuntime; return r?.run ? r : null; },
+            'the JS page runs', 60000, 200);
+        tc.reportCondition('the JS page runs', !!rt);
+        if (!rt) return;
+        const glue = getSeedlingRegionGlue();
+        const up = await tc.pollForCondition(() => glue?.binding?.region && readCurrentRegion() === glue.binding.region
+            && !glue.binding.pendingArrival && glue.binding.baselineSeen, 'the fresh game stands at its start, reporting', 60000, 200);
+        tc.reportCondition('the fresh game stands at its start, reporting', !!up);
+        if (!up) return;
+        tc.assertEqual('the page\'s mount key is the record\'s (sha256)', fixture.mountKeySha256, await sha256Hex(panel._apLoadKey ?? ''));
+        const record = { ...fixture.record, mountKey: panel._apLoadKey };
+        const before = snapshotFacts(tc).checked;
+        tc.assertEqual('a FRESH page: none of the record\'s checks is checked', 0, record.ap.checked.filter((n) => before.has(n)).length);
+        // the shape this row exists for: each gated chest sorts before something the record also checks
+        tc.assertEqual('the record sorts the four gated chests among its checks', JSON.stringify(DEEP_GATED_CHESTS),
+            JSON.stringify(DEEP_GATED_CHESTS.filter((n) => record.ap.checked.includes(n))));
+
+        const t0 = performance.now();
+        const r = await resumeSeedlingCheckpoint(panel, record);
+        tc.log(`[deep] RESULT ${JSON.stringify({ ok: r.ok, step: r.step, reason: r.reason, steps: r.steps, digest: r.digest,
+            stagingMatches: r.stagingMatches, landing: r.landing })} in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+        tc.assertEqual('the deep resume took every step', JSON.stringify(['refuse', 'ap', 'items', 'arrival', 'events', 'report']),
+            JSON.stringify(r.ok ? r.steps : `${r.step}: ${r.reason}`));
+        if (!r.ok) return;
+        await tc.stateManager.pingWorker('checkpoint-deep-resumed', 10000);
+        const settled = await tc.pollForCondition(() => readCurrentRegion() === record.ap.regionId && glue.binding.region === record.ap.regionId
+            && rt.run?.level === record.cp.ctor.level && !glue.binding.pendingArrival, 'the AP region and the game settled in level 69', 15000, 100);
+        tc.reportCondition('settled in the record\'s region', !!settled);
+        tc.assertEqual('AP region = the game\'s room: gameState, the binding, the page\'s level',
+            `${record.ap.regionId}/${record.ap.regionId}/${record.cp.ctor.level}`, `${readCurrentRegion()}/${glue.binding.region}/${rt.run?.level}`);
+        tc.assertEqual('the checked set equals the record\'s (the four gated chests included)', JSON.stringify(record.ap.checked),
+            JSON.stringify([...snapshotFacts(tc).checked].sort()));
+        tc.assertEqual('the arrival staging digest equals the recorded one', record.stagingDigest, r.digest);
+        assertNoDeathNoHalt(tc, 'js', rt);
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-checkpoint-deep-resume',
+    name: 'Seedling JS runtime: a deep checkpoint (L69, 64 checks, sorted order not an accessible one) resumes on a fresh page',
+    description: 'On seedling_playthrough seed 1 (JS): the L69 pit-arrival checkpoint record (a fixture; its mount key checked '
+        + 'by sha256 against the page\'s), resumed on a FRESH page. Its sorted checks put four chests before what opens them; '
+        + 'the resume re-sends the rejected ones in passes until a pass lands none, and takes all six steps: the checked set, '
+        + 'the AP region and the staging digest equal the record\'s.',
+    testFunction: seedlingJsRuntimeCheckpointDeepResume,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -7684,7 +7937,7 @@ export async function seedlingWasmRuntimeCheckpointsJsOnly(tc) {
             `${section.element.dataset.supported}/${section.el.status.textContent.startsWith('JS runtime only')}/${section.el.import.disabled}/${panel.checkpointRecorder}`);
         const r = await panel.resumeCheckpoint(1, { play: true });
         tc.assertEqual('[wasm] Resume is refused by name: "JS runtime only"', 'false/true', `${r.ok}/${String(r.reason).startsWith('JS runtime only')}`);
-        tc.assertEqual('[wasm] nothing was stored', '{}', JSON.stringify(ckptStored()));
+        tc.assertEqual('[wasm] nothing was stored (no IndexedDB run, no localStorage key)', '0/[]', `${(await ckptRows()).length}/${JSON.stringify(ckptLegacyKeys())}`);
     } finally {
         try { await settingsManager.updateSetting(RUNTIME_KEY, previous, { persist: false }); } catch { /* best effort */ }
     }

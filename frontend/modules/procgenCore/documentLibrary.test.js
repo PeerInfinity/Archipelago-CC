@@ -786,7 +786,7 @@ describe('documentLibrary — source pins', () => {
         expect(importsOf('documentLibraryIdb.js')).toEqual(['./documentLibrary.js']);
     });
 
-    it('only documentLibraryIdb.js opens an IndexedDB database in the app\'s own sources', () => {
+    it('only documentLibraryIdb.js (and, its own database, the Seedling checkpoint store) opens an IndexedDB database in the app\'s own sources', () => {
         const submodules = [...readFileSync(join(REPO, '.gitmodules'), 'latin1').matchAll(/^\s*path\s*=\s*(.+)$/gm)]
             .map((m) => join(REPO, m[1].trim()));
         const skip = new Set(['node_modules', 'libs', 'dist', 'external', '.git']);
@@ -806,6 +806,8 @@ describe('documentLibrary — source pins', () => {
         expect(found.sort()).toEqual([
             // pre-existing: the standalone bounce demo page caches the original SWF it fetched (its own DB, its own page)
             'modules/bounceDemo/djReal/index.html',
+            // ⛓ seedling-checkpoints-idb: the Seedling checkpoint runs, its own database (storageCensus declares it)
+            'modules/flashPanel/seedlingCheckpointIdb.js',
             'modules/procgenCore/documentLibraryIdb.js',
         ]);
     });
@@ -829,6 +831,8 @@ describe('documentLibrary — source pins', () => {
             'modules/flashPanel/flashPanelEditPlayIt.test.js',
             // B5: the Flash panel's library-fill rows (over the memory backend)
             'modules/flashPanel/seedlingLibraryFill.test.js',
+            // F2: "Make an editable copy" files each copy as a NEW lineage (over the memory backend)
+            'modules/mazeRoom/mazeDerivedCopy.test.js',
             // B4: the maze lab's writer rows (over the memory backend; the writer is B3's, with the maze profile)
             'modules/mazeRoom/mazeLibraryMembers.test.js',
             // B6: the Presets panel's "Lab sets" section rows (over the memory backend; the section itself reads through B5's front)
@@ -852,6 +856,8 @@ describe('documentLibrary — source pins', () => {
             'modules/tests/testCases/documentLibraryTests.js',
             // B5: the in-app library-play rows (each on its own database)
             'modules/tests/testCases/labLibraryPlayTests.js',
+            // F2: the maze lab rows read the copies back from the page's database and delete it at the end
+            'modules/tests/testCases/labMazeLibraryTests.js',
         ]);
     });
 });

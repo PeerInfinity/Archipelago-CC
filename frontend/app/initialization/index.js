@@ -45,7 +45,7 @@ import {
 
 // Import core settings schemas (top-level scopes; schema-as-default-source)
 import { registerCoreSettingsSchemas } from '../core/coreSettingsSchemas.js';
-import { wirePanelLifecycle, PANEL_MANUALLY_CLOSED_EVENT, LAYOUT_REPLACED_EVENT } from '../core/panelManager.js';
+import { wirePanelLifecycle, announcePanelReady, LAYOUT_REPLACED_EVENT, panelOpenRefusalFor } from '../core/panelManager.js';
 import { openComponentTypes, reconcileModuleStates } from '../layout/moduleLayoutSync.js';
 
 // Import layout management
@@ -346,6 +346,7 @@ export async function initializeApplication(dependencies) {
     settingsManager,
     combinedModeData,
     layoutPresets,
+    activeMode: validatedMode,
     runtimeModuleStates,
     moduleInfoMap,
     importedModules,
@@ -455,49 +456,12 @@ export async function initializeApplication(dependencies) {
     moduleManagerApi.syncModuleStatesToLayout(payload ?? {});
   }, 'core');
 
-  // Listen for panels being closed manually
-  eventBus.subscribe(PANEL_MANUALLY_CLOSED_EVENT, ({ moduleId }) => {
-    if (!moduleId) return;
-    const moduleState = runtimeModuleStates.get(moduleId);
-    if (!moduleState || moduleState.enabled === false) return;
-
-    // Defer all logic to the next event loop tick so GL can finish removing the panel from its
-    // tree (including _contentItems.splice). This ensures the multi-instance remaining-count check
-    // and destroyPanelByComponentType both see the updated tree state.
-    setTimeout(() => {
-      // Re-check: a concurrent close of another instance may have already disabled the module.
-      if (moduleState.enabled === false) return;
-
-      // For modules that allow multiple instances, only mark as disabled
-      // when the last instance is closed (i.e., no more panels of this type remain).
-      const moduleInstance = importedModules.get(moduleId);
-      if (moduleInstance?.moduleInfo?.allowMultipleInstances) {
-        const componentType = centralRegistry.getComponentTypeForModule(moduleId);
-        if (componentType && panelManagerInstance?.goldenLayout?.root) {
-          const remaining = [];
-          function findComponents(item) {
-            if (item.isComponent && item.componentType === componentType) {
-              remaining.push(item);
-            } else if (item.contentItems) {
-              item.contentItems.forEach(findComponents);
-            }
-          }
-          findComponents(panelManagerInstance.goldenLayout.root);
-          if (remaining.length > 0) {
-            logger.debug(
-              'init',
-              `Panel closed for multi-instance module ${moduleId}, but ${remaining.length} instance(s) remain. Staying enabled.`
-            );
-            return;
-          }
-        }
-      }
-
-      logger.debug('init', `Panel closed by user for ${moduleId}. Disabling module.`);
-      // skipPanelDestroy: panel is already gone, no need to find and remove it.
-      moduleManagerApi.disableModule(moduleId, { skipPanelDestroy: true });
-    }, 0);
-  }, 'core');
+  // ⚖ Robert 2026-12-08 (S2, liaison-12 uuid d25ebfe1): closing a panel's TAB
+  // only hides it. The module stays ENABLED, so the dispatcher keeps delivering
+  // its handlers (client checks, regions moves, loops, flashPanel, playbackBot).
+  // ONLY the Modules checkbox disables a module (disableModule). There is no
+  // ui:panelManuallyClosed subscriber here any more; panelManager still
+  // publishes the event for the panels that follow it.
 
   // Listen for external module load requests
   eventBus.subscribe('module:loadExternalRequest', async ({ moduleId, modulePath }) => {
@@ -955,6 +919,8 @@ function createModuleManagerApi(options) {
                           // onShow / onHide / onResize (T4, trap 1404), as
                           // desktopLayout's factory does.
                           wirePanelLifecycle(container, uiProvider);
+                          // ⛓ S1: mounted — ensurePanel waits on this.
+                          announcePanelReady(componentType);
                         } catch (e) {
                           logger.error(
                             'init',
@@ -1143,7 +1109,7 @@ function createModuleManagerApi(options) {
       const moduleInstance = importedModules.get(moduleId);
       const allowsMultiple = moduleInstance?.moduleInfo?.allowMultipleInstances;
       if (skipPanelDestroy) {
-        // Panel already closed by the user — no need to destroy it programmatically.
+        // The layout already lacks the tab (a layout swap: syncModuleStatesToLayout) — nothing to destroy.
       } else if (componentType) {
         logger.debug(
           'init',
@@ -1212,6 +1178,20 @@ function createModuleManagerApi(options) {
     }
     return result;
   };
+
+  /**
+   * Why `panelManager.ensurePanel` must NOT open `moduleId`'s panel, or null.
+   * ⚖ Robert 2026-12-08 (S1, liaison-12 uuid e82a9cbf): a module switched off
+   * in the Modules panel stays off when another panel asks for it. Opens: an
+   * enabled module (closing a tab leaves it enabled, S2); one never loaded
+   * whose definition is enabled.
+   * @param {string} moduleId
+   * @returns {string|null} a PANEL_OPEN_REFUSALS code
+   */
+  api.panelOpenRefusal = (moduleId) => panelOpenRefusalFor(
+    moduleId ? combinedModeData.moduleConfig?.moduleDefinitions?.[moduleId] : undefined,
+    moduleId ? runtimeModuleStates.get(moduleId) : undefined
+  );
 
   api.getModuleState = (moduleId) => {
     return runtimeModuleStates.get(moduleId) || { initialized: false, enabled: false };

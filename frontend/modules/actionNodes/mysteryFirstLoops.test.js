@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { expectedFirstLoops, firstLoopMismatches, paperLoopsOf } from './fixtures/mysteryFirstLoops.js';
+import { expectedFirstLoops, firstLoopMismatches, firstLoopsFromBus, foreignStates, paperLoopsOf } from './fixtures/mysteryFirstLoops.js';
 import { presentEntries } from '../mystery-clue-game/engine/present.js';
 
 const WORLD = path.resolve(__dirname, '../mystery-clue-game/cases/miniatures/closing-film/world');
@@ -77,6 +77,39 @@ describe('AN-REC-6: the first loops, The Closing Film', () => {
         expect(one.visits.get('foyer')).toEqual({ loop: 1, why: 'foyer not made; its paper first held L1', byPaper: true });
         expect(one.observations.get('o.empty')).toMatchObject({ loop: 1, byPaper: true });
         expect(one.visits.get('office')).toEqual({ loop: 2, min: 1, why: 'office not made; its paper first held L2', byPaper: true });
+    });
+
+    // AN-NOONBELL-1: the row listens from before it frames its page, so the previous case's last state (Before the Poll,
+    // loop 3, its papers holding `yard`, an id The Noon Bell shares) can be among the states. The page drops a state of
+    // another story (mystery-clue-game ui/bridge.js); so does the pin. Train 323 went red on exactly this.
+    it('a state of another story does not move a paper loop (the page drops it too)', () => {
+        const ids = new Set(['yard', 'booth']);
+        const foreign = { story: 'x', loop: 3, papers: ['yard'] };
+        const states = [foreign, { story: 'noon', loop: 1, papers: [] }, { story: 'noon', loop: 1, papers: ['booth'] }];
+        expect(Object.fromEntries(paperLoopsOf(states, ids, { story: 'noon' }))).toEqual({ booth: 1 });
+        expect(foreignStates(states, 'noon')).toEqual([foreign]);
+        // A state with no story is kept, as the page keeps it; no `story` given reads every state (the old call).
+        expect(Object.fromEntries(paperLoopsOf([{ loop: 2, papers: ['yard'] }], ids, { story: 'noon' }))).toEqual({ yard: 2 });
+        expect(Object.fromEntries(paperLoopsOf(states, ids))).toEqual({ yard: 3, booth: 1 });
+        // Through the expectation: a foreign state holding a visit's paper leaves that visit null (train 323's `yard`).
+        const one = expectedFirstLoops({ ...closingFilm, record: [], paperLoops: paperLoopsOf([{ story: 'x', loop: 3, papers: ['foyer'] }], new Set(['foyer']), { story: 'noon' }) });
+        expect(one.visits.get('foyer')).toEqual({ loop: null, why: 'foyer never made, its paper not held' });
+    });
+
+    // AN-REC-7 (game 9541b50): o.card's first entry is `{any: [f.card_there, f.spare_card]}`, either card entry, so the
+    // card on its hook comes from the office (Farida, at ten) or from the booth (Ruth: the spare hangs in the office).
+    it('o.card follows its {any} entry: the earlier of f.card_there (office) and f.spare_card (booth)', () => {
+        const first = closingFilm.observations.find((o) => o.id === 'o.card').from[0];
+        expect(first).toEqual({ any: ['f.card_there', 'f.spare_card'] });
+        // In AN-REC-5's record the booth (L1) comes before the office (L2): the {any} is L1, and o.card is the latest
+        // of its parts, the hook empty and back again, both in the office.
+        expect(want.observations.get('o.card')).toEqual({ loop: 2, why: 'f.card_gone in office, first made L2' });
+        // After loop 1 the {any} is met (the booth) but the rest is not: null.
+        const one = expectedFirstLoops({ ...closingFilm, record: REC5_RECORD.slice(0, 1) });
+        expect(one.observations.get('o.card').loop).toBeNull();
+        // The other card entry alone (the office made, the booth never): the {any} takes f.card_there.
+        const officeOnly = expectedFirstLoops({ ...closingFilm, record: [{ loop: 1, actions: [{ visit: 'office', at: 0 }] }] });
+        expect(officeOnly.observations.get('o.card')).toEqual({ loop: 1, why: 'any of f.card_there, f.spare_card: f.card_there in office, first made L1' });
     });
 });
 
@@ -173,5 +206,76 @@ describe('AN-REC-6: the source kinds and the mismatch text', () => {
         // An exact value never accepts null.
         expect(firstLoopMismatches({ visits: new Map(), observations: new Map([['o', { loop: 2, why: 'w' }]]) }, { visit: () => null, observations: { o: null } }))
             .toEqual(['observation o: want 2 (w), page null']);
+    });
+});
+
+/**
+ * AN-FIRSTLOOPS-RACE-1: `firstLoopsFromBus`, the expected the typed rows rebuild on every poll from what the host holds.
+ * Count at Ten's own data, and the loop-1 record of the red run 48557156191: there `found`'s paper and q.who's
+ * questionSolved reached the host 14 ms after a one-shot expected was taken, and the page (rightly) moved on.
+ */
+describe('AN-FIRSTLOOPS-RACE-1: the expected follows the host\'s stream, and only it', () => {
+    const W = path.resolve(__dirname, '../mystery-clue-game/cases/miniatures/count-at-ten/world');
+    const get = (f) => JSON.parse(fs.readFileSync(path.join(W, f), 'utf8'));
+    const head = get('case.json');
+    const tenFacts = get('facts.json').facts;
+    const countAtTen = {
+        caseFiles: head.files,
+        facts: tenFacts,
+        presentFacts: presentEntries(head, tenFacts).facts,
+        observations: get('observations.json').observations,
+    };
+    const story = 'count-at-ten';
+    const L1 = [{ loop: 1, actions: [{ visit: 'ask_bell', at: 0 }, { visit: 'count_seven', at: 2 }, { visit: 'watch_warned', at: 5 }, { visit: 'ruth_no', at: 6 }] }];
+    const early = { story, loop: 1, papers: ['ask_bell', 'count_seven'] };
+    const paper = { story, loop: 1, papers: ['ask_bell', 'count_seven', 'found'] };
+    const asked = new Map([['q.who', { from: 1, to: 1, pending: true }]]);
+    const solved = new Map([['q.who', { from: 1, to: 1 }]]);
+    // What the page showed in the red run, once both had reached it.
+    const page = (exp) => ({ visit: (id) => (id === 'found' ? 1 : exp.visits.get(id)?.loop ?? null),
+        observations: { ...Object.fromEntries([...exp.observations].map(([id, v]) => [id, v.min ?? v.loop])), 'o.notes_box': 1, 'o.where_who': 1 } });
+    const at = (states, solvedLoops = new Map()) => firstLoopsFromBus({ caseData: countAtTen, record: L1, states, story, solvedLoops });
+
+    it('is expectedFirstLoops over paperLoopsOf: the one rule, not a second copy of it', () => {
+        const visitIds = new Set(head.files.filter((f) => f.visit).map((f) => f.id));
+        const direct = expectedFirstLoops({ ...countAtTen, record: L1, paperLoops: paperLoopsOf([early, paper], visitIds, { story }), solvedLoops: solved });
+        const viaBus = at([early, paper], solved);
+        expect(loopsOf(viaBus.visits)).toEqual(loopsOf(direct.visits));
+        expect(loopsOf(viaBus.observations)).toEqual(loopsOf(direct.observations));
+    });
+
+    it('step by step: found and what rests on it read null until the state with its paper lands, then loop 1', () => {
+        const steps = [[early], [early, paper]].map((states) => at(states));
+        expect(steps.map((e) => e.visits.get('found').loop)).toEqual([null, 1]);
+        expect(steps.map((e) => e.observations.get('o.notes_box').loop)).toEqual([null, 1]);
+        expect(steps[1].visits.get('found').byPaper).toBe(true);
+    });
+
+    it('o.where_who reads null until q.who is asked; then null or 1 (pending); then exactly 1 once its questionSolved came', () => {
+        const steps = [new Map(), asked, solved].map((m) => at([early, paper], m).observations.get('o.where_who'));
+        expect(steps.map((v) => [v.loop, !!v.maybeNull])).toEqual([[null, false], [1, true], [1, false]]);
+    });
+
+    it('the red run, as a stream: the one-shot expected mismatches on exactly its three ids; the expected rebuilt after both landed does not', () => {
+        const oneShot = at([early]);
+        const live = at([early, paper], solved);
+        const bad = firstLoopMismatches(oneShot, page(live)).map((m) => m.split(':')[0]);
+        expect(bad).toEqual(['visit found', 'observation o.where_who', 'observation o.notes_box']);
+        expect(firstLoopMismatches(live, page(live))).toEqual([]);
+    });
+
+    it('⛔ js-38\'s guard: a state the host never sent (dropped from the stream) keeps found null, so the page that shows it still fails', () => {
+        const dropped = at([early], solved);
+        expect(dropped.visits.get('found').loop).toBe(null);
+        expect(firstLoopMismatches(dropped, page(at([early, paper], solved)))).toEqual([
+            'visit found: want null (found never made, its paper not held), page 1',
+            'observation o.notes_box: want null (o.notes_box: f.notes_box in found, never made, its paper not held), page 1',
+        ]);
+    });
+
+    it('a state of another story carrying the paper does not move it (the page drops it too)', () => {
+        const foreign = { story: 'closing-film', loop: 1, papers: ['found'] };
+        expect(at([early, foreign]).visits.get('found').loop).toBe(null);
+        expect(at([foreign, early, paper]).visits.get('found').loop).toBe(1);
     });
 });

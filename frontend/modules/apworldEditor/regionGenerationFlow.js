@@ -316,7 +316,6 @@ export function regenerationProvenance(args, res) {
         substrate: args.substrate,
         seed: args.seed,
         regionParams: args.regionParams,
-        hazardOpts: args.hazardOpts ?? null,
         ...(args.size ? { size: args.size } : {}),
         freeItems: args.freeItems,
         ms: Math.round(res.ms ?? 0),

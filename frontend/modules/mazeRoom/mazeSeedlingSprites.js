@@ -69,8 +69,9 @@ export const BODY_CLASSES = Object.freeze({
 });
 /** The classes with a WOKEN look (`wake.becomes`): the IceTurret's corpse, `IceTurret.as:42` "dead" = frame 6. */
 export const WOKEN_LOOK = Object.freeze(new Set(['IceTurret']));
-/** The `.oel` tags that hold an item (`ITEM_FOR_TAG`'s, the boss keys). */
-const ITEM_TAGS = new Set([...Object.keys(ITEM_FOR_TAG), 'bosskey']);
+/** The `.oel` tags that hold an item (`ITEM_FOR_TAG`'s, the boss keys, and the ending's seed: tile-offgrid-display, so
+ *  L115's seed is drawn on its entity's own spot like every other pickup, not on its floor cell). */
+const ITEM_TAGS = new Set([...Object.keys(ITEM_FOR_TAG), 'bosskey', 'seed']);
 
 const entityId = (e) => `${e.type}@${e.x},${e.y}`;
 const cellOfEntity = (e) => posKey(Math.floor(Number(e.x) / 16), Math.floor(Number(e.y) / 16));
@@ -401,7 +402,9 @@ export function seedlingSprites(census, art, { mazeWorld, view, blocks = null, b
     if (playerPos && art.has(SUIT_KEYS.blue)) {
         const [anim, flipX] = FACING_ANIM[view.facing] ?? FACING_ANIM.S;
         const frame = art.frameAt(SUIT_KEYS.blue, anim, 0) ?? 0;
-        const at = { x: playerPos.x * 16 + 8, y: playerPos.y * 16 + 8 };
+        // ⛓ tile-offgrid-display: `view.playerDrawAt` (level px, the sprite's centre) is the game's landing, set by the
+        //   panel only while the player stands where they landed off the grid and has not moved; else the cell centre.
+        const at = view.playerDrawAt ?? { x: playerPos.x * 16 + 8, y: playerPos.y * 16 + 8 };
         const box = cellBox(at.x - 2, at.y - 2, 4, 5);
         const op = spriteOp(art, SUIT_KEYS.blue, frame, at, { flipX, layer: -box.bottom, fallback: rectOp(box, '#ffffff', 0.95, -box.bottom) });
         if (op) player = [op];

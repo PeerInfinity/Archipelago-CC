@@ -794,7 +794,7 @@ section) runs it in a worker and records its RESULT.
 
 ```js
 { op: 'regenerate-region-sidecar', player, region, substrate?, seed,
-  regionParams?, hazardOpts?, size?, freeItems? }
+  regionParams?, size?, freeItems? }
 ```
 
 `substrate` absent is the **re-roll** (the entry's own substrate, a new payload);
@@ -959,14 +959,14 @@ top-down run composes them (`assembleRegionParams({activeIds: [target], mode:
 explicit). (Content sets HAZ-2: the maze's hazards come from the `hazards` pack
 under "what exists"; the job loads the world's "what exists" packs where it
 runs, `attachJobContent`, and a bag that names none keeps the document's
-recorded `procgen_metadata[p].exists`. The provenance's `hazardOpts` is always
-null now.) The op's pre-realiser refusal is asked first (a seed
+recorded `procgen_metadata[p].exists`; HAZ-3 removed the old hazard option from
+the op and its provenance.) The op's pre-realiser refusal is asked first (a seed
 typed as nothing is refused by name). Then the region runs in the **worker**
 under the setting, the block showing *Loading the substrate libraries… 0.4 s*,
 then *Generating as `bounce`… 12.3 s / 60 s* (a `setInterval` on the panel)
 beside **Cancel**. A result lands as ONE **`set-region-sidecar`** carrying the
 computed entry and a **`provenance`** — `{op: 'regenerate-region-sidecar',
-substrate, seed, regionParams, hazardOpts, size?, freeItems, ms}` — through
+substrate, seed, regionParams, size?, freeItems, ms}` — through
 `_saveRegionSidecar`'s own path (the op preview → the schema/placement veto →
 ONE op, one undo); the answer is the regenerate op's own description plus V0's
 count. (S1, ⚖ Q1b) The same op carries **`grants: {items: {name: def}, starting:
@@ -1171,7 +1171,7 @@ removed, and a zone payload's `ap_locations` loses the entry (the objective
 stays as geometry). The document has no location for them, and the op never
 adds one. Then comes the same re-link / serialise / stranded tail as Generate.
 The description reads *"region R: payload rebuilt as `maze` from library entry
-`Crossroads` (`demo-maze-pack-3dd25239`) (2 exits, 2 locations carried; 1
+`Crossroads` (`demo-maze-pack-a5a4a62d`) (2 exits, 2 locations carried; 1
 captured slot the document has no location for, dropped; 2 exits re-linked) —
 access rules and location names unchanged"*. It also names openings relabelled
 onto a wall they were not captured on.

@@ -1,3 +1,4 @@
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { getModuleEventBus } from './index.js';
 import { DEFAULT_PLAYER_ID } from '../shared/playerIdUtils.js';
@@ -11,6 +12,7 @@ import { putLevelSets } from '../procgenCore/levelSetReference.js';
 import { createLibraryFront } from '../procgenCore/levelSetLibrary.js';
 import { INITIALISE_DRIVER } from '../apworldEditor/initialiseDriver.js';
 import { FOLDED_JSON_CLASS, foldedJsonViewHtml, wireFoldedJsonView } from './foldedJsonView.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 const DEV_INDEX_PATH = './presets/preset_files.json';
 const LIVE_INDEX_PATH = './presets/preset_files.live.json';
@@ -1297,7 +1299,8 @@ export class PresetUI {
       this.initialize();
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     // Sphere log enrichment subscription. When the user loads a
     // preset (sphereState auto-loads its sphere log from the file
@@ -2914,7 +2917,8 @@ export class PresetUI {
             const sphereIndex = cell.dataset.sphereIndex;
             if (!sphereIndex) return;
             this.eventBus.publish('ui:activatePanel', { panelId: 'spoilerChecklistPanel' });
-            this.eventBus.publish('spoilerChecklist:scrollToSphere', { sphereIndex });
+            // ⛓ S1: scroll once the panel exists (it may have been created).
+            afterPanelOpen('spoilerChecklistPanel', () => this.eventBus.publish('spoilerChecklist:scrollToSphere', { sphereIndex }));
           });
         }
       }
