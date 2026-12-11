@@ -225,10 +225,15 @@ export function movePanel(groups, type, direction, visible = () => true) {
 
 /**
  * The groups a page shows: the saved ones, else `base` (the small preset's), plus `extra` types not in them (a
- * phone's open panels the arrangement does not list) at the end of the middle group, in order.
+ * phone's open panels the arrangement does not list) at the end of the middle group, in order. Always valid
+ * (isValidGroups) for 1–6 groups.
  */
 export function effectiveGroups(saved, base, extra = []) {
-    const groups = copy(saved ?? base ?? [[]]);
+    // A panel listed twice (`full` lists procgenLabPanel twice: two titled tabs of one type) is kept at its FIRST
+    // place only, so what the panel shows is always a valid arrangement and a move is never dropped by the save's
+    // validation.
+    const seen = new Set();
+    const groups = copy(saved ?? base ?? [[]]).map((g) => g.filter((t) => !seen.has(t) && seen.add(t)));
     if (groups.length === 0) groups.push([]);
     const listed = new Set(groups.flat());
     const middle = groups[middleGroupIndex(groups.length)];

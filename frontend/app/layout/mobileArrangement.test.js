@@ -229,6 +229,25 @@ describe('the middle group and a new panel', () => {
         }
     });
 
+    it('a panel a preset lists twice is shown once, at its first place, so a move off such a base is always saved', () => {
+        // `full` lists procgenLabPanel twice (two titled tabs of one type).
+        expect(presetGroups(presets.full).flat().filter((t) => t === 'procgenLabPanel')).toHaveLength(2);
+        const shown = effectiveGroups(null, presetGroups(presets.full));
+        expect(isValidGroups(shown)).toBe(true);
+        expect(shown.flat().filter((t) => t === 'procgenLabPanel')).toHaveLength(1);
+        const storage = memoryStorage();
+        saveArrangement({ groups: movePanel(shown, 'tutorialPanel', MOVES.RIGHT), showClose: false }, { storage });
+        expect(loadArrangement(storage).groups?.[1]?.at(-1)).toBe('tutorialPanel');
+    });
+
+    it('no small preset lists a panel twice (Reset shows exactly its grouping)', () => {
+        for (const id of ['default', 'default+loops', 'default+flash']) {
+            const all = presetGroups(presets[id]).flat();
+            expect([id, new Set(all).size]).toEqual([id, all.length]);
+            expect(effectiveGroups(null, presetGroups(presets[id]))).toEqual(presetGroups(presets[id]));
+        }
+    });
+
     it('presetGroups reads a preset\'s columns', () => {
         expect(presetGroups(presets.default)[0]).toEqual(['quickLaunchPanel', 'inventoryPanel', 'tutorialPanel', 'mobileLayoutPanel']);
         expect(presetGroups(null)).toEqual([[]]);
