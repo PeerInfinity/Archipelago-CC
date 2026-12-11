@@ -14758,13 +14758,6 @@
                 {
                   "rule": "Has",
                   "args": {
-                    "item_name": "Progressive Shield",
-                    "count": 2
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
                     "item_name": "Ghost Spear"
                   }
                 },
@@ -14778,6 +14771,13 @@
                   "rule": "Has",
                   "args": {
                     "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield",
+                    "count": 2
                   }
                 }
               ]
@@ -16724,7 +16724,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-15a6c802",
+      "atlas_id": "seedling-b91f6db8",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
