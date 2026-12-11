@@ -1,0 +1,38 @@
+// MEASURE-ONLY: the captured page request (file, REQ index) with its arrival's seam time shifted by d (D0..D1),
+// solved as the page solves it (BUDGETS 640,2560), the plan replayed for its hits. Env is the process env.
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const ROOT = process.env.ROOT ?? '/home/user/Archipelago-CC';
+const [file, d0 = '0', d1 = d0] = process.argv.slice(2);
+const REQ = Number(process.env.REQ ?? 0);
+const row = readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))[0];
+const { levelSourceFromAtlas } = await import(`${ROOT}/frontend/modules/seedlingDemo/atlasSource.js`);
+const { solveAnytime, ANYTIME_PASSES, replayTape } = await import(`${ROOT}/frontend/modules/seedlingDemo/jsRuntimeSolver.js`);
+const { restoreRequest } = await import(`${ROOT}/scripts/procgen/seedlingSolveRequestCodec.js`);
+const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
+const budgets = (process.env.BUDGETS ?? '640,2560').split(',').map(Number);
+function solve(d, budget) {
+  const req = JSON.parse(JSON.stringify(row.requests[REQ].request));
+  req.budgetWork = budget; req.staging.seam.time += d;
+  const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(req);
+  const levelSource = levelSourceFromAtlas(source.records);
+  const a = solveAnytime({ ...tape, source, levelSource }, { passes });
+  const out = { budget, ok: a.ok, work: a.work };
+  if (a.ok) {
+    const run = replayTape({ staging: tape.staging, perTick: tape.perTick, levelSource, equips: tape.equips ?? null, scratchPersistence: tape.scratchPersistence === true });
+    const h0 = run.playerHits.length; const dd = run.playerDeaths.length;
+    for (const [k, held] of a.plan.solution.entries()) { const s = a.plan.equipsAt?.get(k); if (s !== undefined) run.equipNow(s); run.advance(held); }
+    Object.assign(out, { ticks: a.plan.solution.length, hits: run.playerHits.length - h0, deaths: run.playerDeaths.length - dd, level: run.level,
+      producer: a.plan.producer ?? a.producer ?? null, verbs: a.plan.verbs ?? null, answer: sha(JSON.stringify(a.plan.solution.map((k) => [...k]))) });
+  } else {
+    const m = String(a.message ?? '');
+    out.why = m.match(/danger at \([^)]*\) — (hazard:\S+|\S+)/)?.[1] ?? m.slice(0, 80);
+    if (process.env.MSG) out.msg = m.slice(0, Number(process.env.MSG));
+  }
+  return out;
+}
+for (let d = Number(d0); d <= Number(d1); d += 1) {
+  let out = null; const tries = [];
+  for (const b of budgets) { out = solve(d, b); tries.push({ b, ok: out.ok, work: out.work }); if (out.ok) break; }
+  console.log(JSON.stringify({ d, ...out, tries }));
+}

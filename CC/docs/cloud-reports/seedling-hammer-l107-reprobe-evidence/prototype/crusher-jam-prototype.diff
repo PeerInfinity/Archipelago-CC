@@ -1,0 +1,19 @@
+diff --git a/frontend/modules/seedlingDemo/crusherBait.js b/frontend/modules/seedlingDemo/crusherBait.js
+index 51db6ed8..a5d9df94 100644
+--- a/frontend/modules/seedlingDemo/crusherBait.js
++++ b/frontend/modules/seedlingDemo/crusherBait.js
+@@ -130,8 +130,12 @@ export function crusherSightDanger(run, box, point, solidsFor) {
+             out.push({ kind: 'crusher', id, why: `a crusher in the room is CHARGING (this one's LIVE centre ${c.x},${c.y}) — a plan against a moving body is not sound` });
+             continue;
+         }
+-        const scan = scanCrusher({ x: c.x, y: c.y }, box, point, solidsFor(id));
+-        if (scan.dir !== null) {
++        const solidsNow = solidsFor(id);
++        const scan = scanCrusher({ x: c.x, y: c.y }, box, point, solidsNow);
++        // PROTOTYPE (measure-only, not committed): a charge whose first 1 px step meets a Solid does not move.
++        const jammed = scan.dir !== null && globalThis.process?.env?.PROTO_JAM === '1'
++            && solidsNow.some((b) => overlaps(crusherRect({ x: c.x + scan.dx, y: c.y + scan.dy }), b));
++        if (scan.dir !== null && !jammed) {
+             out.push({ kind: 'crusher', id, why: `trigger lane ${scan.dir} with a clear sight line (LIVE centre ${c.x},${c.y})` });
+         }
+     }
