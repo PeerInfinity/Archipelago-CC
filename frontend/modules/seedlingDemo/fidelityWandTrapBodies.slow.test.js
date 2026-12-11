@@ -60,6 +60,8 @@ describe('WANDTRAPBODIES — the captured entry-37 request S1 37:8 (re-measure-1
 
     it('OFF refuses with the shipped text; ON gets past it to the solver\'s axe-dodge refusal', async () => {
         const req = load('S1.stop-requests-32-33-37.jsonl.gz', 37, 8);
+        // ⛓ BEFORE pin: at the shipped defaults (WBA ON) S1 37:8 no longer refuses in L63, so this replay's wand-body path is
+        // not reached at the defaults — COVERAGE LOST at defaults; an AFTER row is fidelity's follow-up.
         const off = await withWbaFlip(false, () => withContactFidelity({ [KEY]: false }, () => replayOnce(req)));
         expect(off.answer).toBe('9c5ba5c37277');
         expect(off.message).toContain('levelRun: a WandShot in level 63 would collide with 5 Enemy-typed bod(ies) this run cannot '
