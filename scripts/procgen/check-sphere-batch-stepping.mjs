@@ -11,6 +11,12 @@
  *     oracle success message.
  *   Phase B — "Run all" finishes a batch<all world with the oracle clean.
  *
+ * ⛓ NO FIXED SLEEPS (slice box-gate-staleness-fix, 2026-12-11). Every wait is a
+ * bounded poll on the state the next action needs (a label, an enabled button,
+ * the panel's message once it is no longer "Working…"), and a timeout FAILS BY
+ * NAME with the last value it read. The old fixed 400–500 ms sleeps raced the
+ * step labels (box-red-bisect: 0/4 unscaled at main).
+ *
  * Prereq: dev server on :8000, or `--host=<origin>`. Run: node scripts/procgen/check-sphere-batch-stepping.mjs
  * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
@@ -31,6 +37,7 @@ import { findPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
 import { argvHelp } from './argvHelp.js';
 import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
+import { GOAL_ITEM } from '../../frontend/modules/procgenCore/goalItem.js';
 
 argvHelp(import.meta.url);
 failOnCrash();
@@ -66,17 +73,34 @@ await page.addInitScript(({ params, items }) => {
     }));
 }, { params: PANEL_PARAMS, items: ITEM_POOL });
 
-await page.goto(`${HOST}/frontend/`);
-await page.waitForTimeout(8000);
+/** The poll interval of every wait below — not a wait itself. */
+const POLL_MS = 100;
+/** A step's / a reset's settle bound; a whole-world build's. */
+const STEP_TIMEOUT_MS = 30000;
+const BUILD_TIMEOUT_MS = 120000;
 
-const tab = await findPanelTab(page, PROCGEN_PIPELINE_PANEL);
-if (tab) await tab.evaluate((t) => { t.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); t.click(); });
-const activated = !!tab;
-if (!activated) throw new Error('Procgen Pipeline tab not found');
-await page.waitForTimeout(1500);
-if (await page.locator('.procgen-pipeline-panel').count() === 0) {
-    throw new Error('procgen pipeline panel not found');
+/**
+ * Poll `fn` until it returns a truthy value; return it. On timeout, THROW by
+ * name with the last value read (failOnCrash turns it into `FAIL: fatal: …`).
+ */
+async function poll(desc, fn, timeoutMs = STEP_TIMEOUT_MS) {
+    const start = Date.now();
+    let last;
+    for (;;) {
+        last = await fn();
+        if (last) return last;
+        if (Date.now() - start > timeoutMs) {
+            throw new Error(`timeout (${timeoutMs} ms) waiting for: ${desc} — last read: ${JSON.stringify(last)}`);
+        }
+        await page.waitForTimeout(POLL_MS);
+    }
 }
+
+await page.goto(`${HOST}/frontend/`);
+
+const tab = await poll('the Procgen Pipeline tab', () => findPanelTab(page, PROCGEN_PIPELINE_PANEL), 60000);
+await tab.evaluate((t) => { t.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); t.click(); });
+await poll('the procgen pipeline panel', async () => (await page.locator('.procgen-pipeline-panel').count()) > 0);
 
 async function panelText() {
     return page.evaluate(() => document.querySelector('.procgen-pipeline-panel')?.textContent ?? '');
@@ -114,12 +138,51 @@ async function message() {
     return page.evaluate(() =>
         document.querySelector('.procgen-pipeline-message')?.textContent ?? '');
 }
+/** The primary button's label: "Run all" / "Run all (finish)" / "Working…" while a run is in flight. */
+async function primaryLabel() {
+    return page.evaluate(() =>
+        document.querySelector('.procgen-pipeline-actions .procgen-pipeline-btn-primary')?.textContent.trim() ?? null);
+}
+/** No run in flight (the primary button is not "Working…"). */
+async function idle() {
+    const p = await primaryLabel();
+    return p !== null && p !== 'Working…';
+}
+/**
+ * Click the next-step button and wait until the step SETTLED: no run in flight
+ * and the label moved off `before` (or the panel reports an ERROR, which the
+ * caller's label check then names).
+ */
+async function stepAndSettle(before) {
+    await clickNext();
+    await poll(`the step after "${before}" to settle`, async () => {
+        if (!(await idle())) return null;
+        const now = await nextStepLabel();
+        return now !== before || /ERROR/.test(await message()) ? true : null;
+    });
+    return nextStepLabel();
+}
+/** Click a run button (Run all / Run all (finish) / Append) and wait for its verdict message. */
+async function runAndSettle(text, desc) {
+    await clickBtn(text);
+    return poll(`${desc}: a verdict message after "${text}"`, async () => {
+        if (!(await idle())) return null;
+        return (await message()) || null;
+    }, BUILD_TIMEOUT_MS);
+}
+/** Reset, then wait for the empty pipeline ("Run all" enabled, "Run 1 Plan" offered). */
+async function resetAndSettle() {
+    await clickBtn('Reset');
+    await poll('the reset pipeline ("Run all" + "Run 1 Plan")', async () =>
+        (await primaryLabel()) === 'Run all' && (await nextStepLabel()) === 'Run 1 Plan' ? true : null);
+}
+
+// The pipeline is ready to step: "Run 1 Plan" offered (the saved params loaded).
+await poll('the "Run 1 Plan" button', async () => (await nextStepLabel()) === 'Run 1 Plan' && (await idle()), 60000);
 
 // ── Phase A: manual stepping loops back per sphere ──────────────────
 // Start with 1 Plan.
-await clickNext();
-await page.waitForTimeout(500);
-let lbl = await nextStepLabel();
+let lbl = await stepAndSettle('Run 1 Plan');
 if (lbl !== 'Run 2a Allocate') throw new Error(`after Plan, expected Allocate, got ${lbl}`);
 
 const labelSeq = [];
@@ -127,9 +190,7 @@ let sawLoopBack = false;
 let prev = lbl;
 // Step until the pipeline reports complete (cap iterations as a backstop).
 for (let i = 0; i < 40; i++) {
-    await clickNext();
-    await page.waitForTimeout(400);
-    lbl = await nextStepLabel();
+    lbl = await stepAndSettle(lbl);
     labelSeq.push(lbl);
     // A loop-back is a "Run 2a Allocate" appearing AFTER a "Run 3 Build regions".
     if (prev === 'Run 3 Build regions' && lbl === 'Run 2a Allocate') sawLoopBack = true;
@@ -151,11 +212,8 @@ console.log('PASS: PHASE A OK: stepping loops 3 → 2a per sphere; tag counts; o
 console.log('  label sequence:', labelSeq.join(' | '));
 
 // ── Phase B: "Run all" finishes a batch<all world ───────────────────
-await clickBtn('Reset');
-await page.waitForTimeout(300);
-await clickBtn('Run all');
-await page.waitForTimeout(6000);
-const msgB = await message();
+await resetAndSettle();
+const msgB = await runAndSettle('Run all', 'Phase B');
 if (!msgB.includes('Sphere plan realised')) {
     throw new Error(`"Run all" did not realise the batch<all plan: ${msgB}`);
 }
@@ -165,36 +223,45 @@ console.log('PASS: PHASE B OK: "Run all" finishes the batch<all pipeline —', m
 // Move a Sphere-1 item down (▼) → _onSpherePlanEdited invalidates from 1.
 // Re-running must regenerate the whole sphere-major pipeline cleanly (a stale
 // batch cursor would otherwise re-wire already-present waves).
-const movedC = await page.evaluate(() => {
-    const groups = [...document.querySelectorAll('.procgen-pipeline-panel [data-sphere]')];
-    const s1 = groups.find((g) => g.getAttribute('data-sphere') === '1') || document;
-    const btn = [...s1.querySelectorAll('button')].find((b) => b.textContent === '▼' && !b.disabled);
-    if (!btn) return null;
-    const label = btn.closest('[data-item], li, div')?.textContent?.trim() ?? '?';
+//
+// ⛓ THE SPHERE-1 GROUP, FOUND BY ITS RENDERED STRUCTURE (box-red-bisect): the
+// panel carries no `[data-sphere]`, so the old `|| document` fallback clicked
+// the first enabled ▼ in the WHOLE page — a Substrate Registry column's since
+// fccfc5b8fc. Now: the plan editor's subheader, its group, its ▼; absent → FAIL.
+// ⛔ UI-TEXT DEPENDENCY: the subheader text `Sphere 1` / `Sphere 1 (last)` and the
+// ▼'s title "Move down one sphere" are procgenPipelineUI.js `_renderPlanEditor` /
+// `_renderPlanItemRow`'s wording — a wording change there lands here.
+const SPHERE1_HEADER_RE = /^Sphere 1( \(last\))?$/;
+const movedC = await page.evaluate((reSrc) => {
+    const re = new RegExp(reSrc);
+    const header = [...document.querySelectorAll('.procgen-pipeline-panel .procgen-pipeline-scenario-subheader')]
+        .find((h) => re.test(h.textContent.trim()));
+    if (!header) return { ok: false, why: `no plan-editor subheader matching ${re} in .procgen-pipeline-panel` };
+    const group = header.parentElement;
+    const btn = [...group.querySelectorAll('button')]
+        .find((b) => b.textContent === '▼' && b.title === 'Move down one sphere' && !b.disabled);
+    if (!btn) return { ok: false, why: 'the Sphere-1 group has no enabled ▼ "Move down one sphere"' };
+    const item = btn.parentElement?.firstElementChild?.textContent?.trim() ?? '?';
     btn.click();
-    return label;
-});
-if (movedC) {
-    await page.waitForTimeout(400);
-    await clickBtn('Run all (finish)');
-    await page.waitForTimeout(6000);
-    const msgC = await message();
-    if (!msgC.includes('Sphere plan realised')) {
-        throw new Error(`batch<all re-run after a plan edit failed: ${msgC}`);
-    }
-    console.log('PASS: PHASE C OK: plan edit + re-run regenerates the batch<all world —', msgC);
-} else {
-    console.log('PHASE C SKIP: no movable Sphere-1 item found (plan shape)');
+    return { ok: true, item };
+}, SPHERE1_HEADER_RE.source);
+if (!movedC.ok) throw new Error(`Phase C: the Sphere-1 plan item to move was not found — ${movedC.why}`);
+// The edit invalidates from 1: the primary button offers "Run all (finish)".
+await poll('the plan edit to invalidate ("Run all (finish)")', async () =>
+    (await primaryLabel()) === 'Run all (finish)' ? true : null);
+const msgC = await runAndSettle('Run all (finish)', 'Phase C');
+if (!msgC.includes('Sphere plan realised')) {
+    throw new Error(`batch<all re-run after a plan edit failed: ${msgC}`);
 }
+console.log(`PASS: PHASE C OK: plan edit (moved ${movedC.item} out of Sphere 1) + re-run regenerates the batch<all world —`, msgC);
 
 // ── Phase D: layout + "◀ Previous sphere" ───────────────────────────
 // Re-run to completion, then check (1) the Run buttons live in a dedicated row
 // below the step indicators, and (2) "◀ Previous sphere" drops the last sphere
 // and a subsequent "Run all" rebuilds it.
-await clickBtn('Reset');
-await page.waitForTimeout(300);
-await clickBtn('Run all');
-await page.waitForTimeout(6000);
+await resetAndSettle();
+const msgD0 = await runAndSettle('Run all', 'Phase D');
+if (!msgD0.includes('Sphere plan realised')) throw new Error(`Phase D's "Run all" did not realise the plan: ${msgD0}`);
 
 const layout = await page.evaluate(() => {
     const actions = document.querySelector('.procgen-pipeline-actions');
@@ -222,8 +289,10 @@ const builtBefore = await page.evaluate(() => {
     return m ? Number(m[1]) : null;
 });
 await clickBtn('◀ Previous sphere');
-await page.waitForTimeout(400);
-const msgD = await message();
+const msgD = await poll('the "Previous sphere" drop message', async () => {
+    const m = await message();
+    return /dropped sphere/i.test(m) ? m : null;
+});
 if (!/dropped sphere/i.test(msgD)) {
     throw new Error(`"Previous sphere" gave no drop message: ${msgD}`);
 }
@@ -237,9 +306,7 @@ if (builtBefore != null && builtAfter != null && !(builtAfter < builtBefore)) {
 console.log(`PASS: PHASE D2 OK: Previous sphere dropped one (${builtBefore} → ${builtAfter}) — ${msgD}`);
 
 // Rebuild + finish.
-await clickBtn('Run all (finish)');
-await page.waitForTimeout(6000);
-const msgD3 = await message();
+const msgD3 = await runAndSettle('Run all (finish)', 'Phase D3');
 if (!msgD3.includes('Sphere plan realised')) {
     throw new Error(`rebuild after Previous sphere failed: ${msgD3}`);
 }
@@ -247,8 +314,7 @@ console.log('PASS: PHASE D3 OK: rebuilt to completion after stepping back —', 
 
 // ── Phase E: "Previous sphere" disabled with no sphere + Append sphere ──
 // E1: after Reset (nothing built), "◀ Previous sphere" must be DISABLED.
-await clickBtn('Reset');
-await page.waitForTimeout(300);
+await resetAndSettle();
 const prevDisabledAtReset = await page.evaluate(() => {
     const b = [...document.querySelectorAll('.procgen-pipeline-actions button')]
         .find((el) => el.textContent.includes('Previous sphere'));
@@ -260,8 +326,8 @@ if (prevDisabledAtReset !== true) {
 console.log('PASS: PHASE E1 OK: "Previous sphere" disabled when no sphere is built');
 
 // Build a full world, then Append a sphere via the UI.
-await clickBtn('Run all');
-await page.waitForTimeout(6000);
+const msgE0 = await runAndSettle('Run all', 'Phase E');
+if (!msgE0.includes('Sphere plan realised')) throw new Error(`Phase E's "Run all" did not realise the plan: ${msgE0}`);
 
 const appended = await page.evaluate(() => {
     const input = document.querySelector('.procgen-pipeline-append-items');
@@ -275,8 +341,10 @@ const appended = await page.evaluate(() => {
     return { ok: true };
 });
 if (!appended.ok) throw new Error(`append affordance missing: ${appended.why}`);
-await page.waitForTimeout(6000);
-const msgE = await message();
+const msgE = await poll('the append verdict message', async () => {
+    if (!(await idle())) return null;
+    return (await message()) || null;
+}, BUILD_TIMEOUT_MS);
 if (!/Appended sphere/.test(msgE)) {
     throw new Error(`UI append did not report success: ${msgE}`);
 }
@@ -284,7 +352,8 @@ if (!/Appended sphere/.test(msgE)) {
 // final sphere is reverted, so depth may stay the same — the item placement,
 // not the depth, is what proves the append.)
 const finalSphere = msgE.match(/S(\d+)=\[([^\]]*)\][^S]*$/);
-if (!/extra_gem/.test(msgE) || !finalSphere || !finalSphere[2].includes('victory')) {
+// ⛓ The goal is GOAL_ITEM ('Victory'), not the pool's `victory` key: a6139f91a8 (⚖ 2026-10-11, one goal item).
+if (!/extra_gem/.test(msgE) || !finalSphere || !finalSphere[2].split(', ').includes(GOAL_ITEM)) {
     throw new Error(`append didn't place the item in the final sphere: ${msgE}`);
 }
 console.log(`PASS: PHASE E2 OK: UI Append sphere placed the item in the goal sphere — ${msgE}`);
