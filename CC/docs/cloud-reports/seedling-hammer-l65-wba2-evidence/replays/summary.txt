@@ -1,0 +1,10 @@
+S1 37:0 OFF 459t/0h ON 428t/0h eq 2
+S1 37:3 OFF REF 8f63b305b6aa ON 222t/0h eq 2
+S1 37:4 OFF 254t/0h ON 222t/0h eq 1
+S1 37:8 OFF 617t/0h ON 497t/0h eq 2
+P1 37:0 OFF 459t/0h ON 428t/0h eq 2
+P1 37:3 OFF REF 8f63b305b6aa ON 222t/0h eq 2
+P1 37:4 OFF 254t/0h ON 222t/0h eq 1
+P1 37:8 OFF 617t/0h ON 497t/0h eq 2
+P1 38:1 OFF 1830t/0h ON 1825t/0h eq 2
+identical 51 of 60 {"hitless->hitless":47,"refused->refused":11,"refused->hitless":2}
