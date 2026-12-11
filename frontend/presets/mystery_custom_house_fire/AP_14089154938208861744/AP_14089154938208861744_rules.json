@@ -34,7 +34,7 @@
               "rule": "True_"
             },
             "item": {
-              "name": "What Mr. Odell told me",
+              "name": "What the Collector's clerk told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -62,7 +62,7 @@
               "rule": "True_"
             },
             "item": {
-              "name": "The harbour log, Tuesday night",
+              "name": "What the Collector's housekeeper told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -109,11 +109,11 @@
             "access_rule": {
               "rule": "Has",
               "args": {
-                "item_name": "What Sam Tully told me"
+                "item_name": "What the fisherman told me"
               }
             },
             "item": {
-              "name": "The Marigold's log, October",
+              "name": "The Marigold's log, September",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -130,7 +130,7 @@
               }
             },
             "item": {
-              "name": "What the landlord of the Anchor told me",
+              "name": "The Marigold's log, October",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -144,14 +144,14 @@
               "rule": "HasAll",
               "args": {
                 "item_names": [
-                  "What Mr. Prout told me",
+                  "What the Collector's clerk told me",
                   "What the landlord of the Anchor told me",
                   "What the potboy told me"
                 ]
               }
             },
             "item": {
-              "name": "Dr. Hume's note",
+              "name": "What the baker told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -164,13 +164,13 @@
             "access_rule": {
               "rule": "Has",
               "args": {
-                "item_name": "Dr. Hume's note"
+                "item_name": "The physician's note"
               }
             },
             "item": {
-              "name": "Nothing new",
+              "name": "The harbour log, Tuesday night",
               "player": 1,
-              "advancement": false,
+              "advancement": true,
               "type": "None"
             },
             "locked": false
@@ -188,7 +188,7 @@
               }
             },
             "item": {
-              "name": "The bond ledger: the Marigold entries",
+              "name": "The harbour commissioners' notice",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -205,7 +205,7 @@
               }
             },
             "item": {
-              "name": "What Mrs. Rowe told me",
+              "name": "What the fisherman told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -225,7 +225,7 @@
               }
             },
             "item": {
-              "name": "What the baker told me",
+              "name": "What the night watch told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -242,7 +242,7 @@
               }
             },
             "item": {
-              "name": "The harbour commissioners' notice",
+              "name": "What the potboy told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -262,7 +262,7 @@
               }
             },
             "item": {
-              "name": "The Marigold's log, September",
+              "name": "What the landlord of the Anchor told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -279,9 +279,9 @@
               }
             },
             "item": {
-              "name": "What Mr. Prout told me",
+              "name": "Nothing new",
               "player": 1,
-              "advancement": true,
+              "advancement": false,
               "type": "None"
             },
             "locked": false
@@ -312,11 +312,11 @@
             "access_rule": {
               "rule": "Has",
               "args": {
-                "item_name": "What Mrs. Finch told me"
+                "item_name": "What the Collector's housekeeper told me"
               }
             },
             "item": {
-              "name": "The night watch book",
+              "name": "The physician's note",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -330,7 +330,7 @@
               "rule": "True_"
             },
             "item": {
-              "name": "What Sam Tully told me",
+              "name": "The bond ledger: the Marigold entries",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -344,7 +344,7 @@
               "rule": "HasAll",
               "args": {
                 "item_names": [
-                  "What Mr. Odell told me",
+                  "What the harbour-master told me",
                   "What the potboy told me"
                 ]
               }
@@ -365,14 +365,14 @@
               "args": {
                 "item_names": [
                   "The harbour log, Tuesday night",
-                  "What Mr. Prout told me",
+                  "What the Collector's clerk told me",
                   "What the landlord of the Anchor told me",
                   "What the potboy told me"
                 ]
               }
             },
             "item": {
-              "name": "What Silas Crouch told me",
+              "name": "What the harbour-master told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -386,11 +386,11 @@
               "rule": "HasAll",
               "args": {
                 "item_names": [
-                  "Dr. Hume's note",
                   "The harbour log, Tuesday night",
                   "The night watch book",
-                  "What Mr. Prout told me",
-                  "What Mrs. Finch told me",
+                  "The physician's note",
+                  "What the Collector's clerk told me",
+                  "What the Collector's housekeeper told me",
                   "What the baker told me",
                   "What the landlord of the Anchor told me",
                   "What the potboy told me"
@@ -434,7 +434,7 @@
               ]
             },
             "item": {
-              "name": "What Mrs. Finch told me",
+              "name": "The night watch book",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -455,7 +455,7 @@
               }
             },
             "item": {
-              "name": "What the potboy told me",
+              "name": "What the sexton's wife told me",
               "player": 1,
               "advancement": true,
               "type": "None"
@@ -541,8 +541,8 @@
         "type": null,
         "max_count": 1
       },
-      "What Mr. Pell told me": {
-        "name": "What Mr. Pell told me",
+      "What the Collector told me": {
+        "name": "What the Collector told me",
         "id": 2,
         "groups": [
           "Everything",
@@ -552,8 +552,8 @@
         "type": null,
         "max_count": 1
       },
-      "Dr. Hume's note": {
-        "name": "Dr. Hume's note",
+      "The physician's note": {
+        "name": "The physician's note",
         "id": 3,
         "groups": [
           "Everything",
@@ -563,8 +563,8 @@
         "type": null,
         "max_count": 1
       },
-      "What Mrs. Finch told me": {
-        "name": "What Mrs. Finch told me",
+      "What the Collector's housekeeper told me": {
+        "name": "What the Collector's housekeeper told me",
         "id": 4,
         "groups": [
           "Everything",
@@ -585,8 +585,8 @@
         "type": null,
         "max_count": 1
       },
-      "What Silas Crouch told me": {
-        "name": "What Silas Crouch told me",
+      "What the night watch told me": {
+        "name": "What the night watch told me",
         "id": 6,
         "groups": [
           "Everything",
@@ -607,8 +607,8 @@
         "type": null,
         "max_count": 1
       },
-      "What Mr. Odell told me": {
-        "name": "What Mr. Odell told me",
+      "What the harbour-master told me": {
+        "name": "What the harbour-master told me",
         "id": 8,
         "groups": [
           "Everything",
@@ -616,7 +616,8 @@
         ],
         "classification": "progression",
         "type": null,
-        "max_count": 1
+        "max_count": 1,
+        "hint_text": "What the harbour master told me"
       },
       "The harbour log, Tuesday night": {
         "name": "The harbour log, Tuesday night",
@@ -629,8 +630,8 @@
         "type": null,
         "max_count": 1
       },
-      "What Mrs. Rowe told me": {
-        "name": "What Mrs. Rowe told me",
+      "What the sexton's wife told me": {
+        "name": "What the sexton's wife told me",
         "id": 10,
         "groups": [
           "Everything",
@@ -651,8 +652,8 @@
         "type": null,
         "max_count": 1
       },
-      "What Mr. Prout told me": {
-        "name": "What Mr. Prout told me",
+      "What the Collector's clerk told me": {
+        "name": "What the Collector's clerk told me",
         "id": 12,
         "groups": [
           "Everything",
@@ -673,8 +674,8 @@
         "type": null,
         "max_count": 1
       },
-      "What Sam Tully told me": {
-        "name": "What Sam Tully told me",
+      "What the fisherman told me": {
+        "name": "What the fisherman told me",
         "id": 14,
         "groups": [
           "Everything",
@@ -828,7 +829,6 @@
   "itempool_counts": {
     "1": {
       "A note to the carter": 1,
-      "Dr. Hume's note": 1,
       "Nothing new": 4,
       "The Board's letter to the Collector": 1,
       "The Marigold's log, October": 1,
@@ -837,21 +837,22 @@
       "The harbour commissioners' notice": 1,
       "The harbour log, Tuesday night": 1,
       "The night watch book": 1,
+      "The physician's note": 1,
       "The quay gate-keeper's night book": 1,
       "The railway timetable": 1,
       "The tide table": 1,
       "Three passes from the gate-keeper's file": 1,
       "Victory": 1,
-      "What Mr. Odell told me": 1,
-      "What Mr. Pell told me": 1,
-      "What Mr. Prout told me": 1,
-      "What Mrs. Finch told me": 1,
-      "What Mrs. Rowe told me": 1,
-      "What Sam Tully told me": 1,
-      "What Silas Crouch told me": 1,
+      "What the Collector told me": 1,
+      "What the Collector's clerk told me": 1,
+      "What the Collector's housekeeper told me": 1,
       "What the baker told me": 1,
+      "What the fisherman told me": 1,
+      "What the harbour-master told me": 1,
       "What the landlord of the Anchor told me": 1,
+      "What the night watch told me": 1,
       "What the potboy told me": 1,
+      "What the sexton's wife told me": 1,
       "What the station-master told me": 1
     }
   },
@@ -866,7 +867,7 @@
   "starting_items": {
     "1": [
       "The Board's letter to the Collector",
-      "What Mr. Pell told me",
+      "What the Collector told me",
       "The tide table",
       "The railway timetable"
     ]
@@ -923,7 +924,7 @@
       "slot_data": {
         "mystery": {
           "story": "custom-house-fire",
-          "version": "afed4c87068e",
+          "version": "9dc7067d135f",
           "answers": "evidence",
           "goal": "q.who",
           "locations": {
@@ -932,12 +933,12 @@
             "Question 03": "q.oil",
             "Question 04": "q.door",
             "Question 05": "q.round",
-            "Question 06": "q.crouch",
+            "Question 06": "q.night_watch",
             "Question 07": "q.bell",
             "Question 08": "q.liar",
-            "Question 09": "q.pell",
-            "Question 10": "q.venn",
-            "Question 11": "q.garrick",
+            "Question 09": "q.collector",
+            "Question 10": "q.master",
+            "Question 11": "q.wine_merchant",
             "Question 12": "q.sep3",
             "Question 13": "q.sep24",
             "Question 14": "q.dated",
@@ -955,19 +956,19 @@
           },
           "items": {
             "The Board's letter to the Collector": "board_letter",
-            "What Mr. Pell told me": "pell",
-            "Dr. Hume's note": "doctor",
-            "What Mrs. Finch told me": "housekeeper",
+            "What the Collector told me": "collector_told",
+            "The physician's note": "doctor",
+            "What the Collector's housekeeper told me": "housekeeper",
             "The night watch book": "watch_book",
-            "What Silas Crouch told me": "crouch",
+            "What the night watch told me": "night_watch_told",
             "What the potboy told me": "potboy",
-            "What Mr. Odell told me": "odell",
+            "What the harbour-master told me": "harbour_master_told",
             "The harbour log, Tuesday night": "harbour_log",
-            "What Mrs. Rowe told me": "rowe",
+            "What the sexton's wife told me": "sextons_wife_told",
             "What the landlord of the Anchor told me": "landlord",
-            "What Mr. Prout told me": "prout",
+            "What the Collector's clerk told me": "clerk_told",
             "What the baker told me": "baker",
-            "What Sam Tully told me": "fisherman",
+            "What the fisherman told me": "fisherman",
             "The tide table": "tide_table",
             "The Marigold's log, September": "ship_log_sept",
             "The Marigold's log, October": "ship_log_oct",
@@ -975,7 +976,7 @@
             "The harbour commissioners' notice": "harbour_notice",
             "Three passes from the gate-keeper's file": "passes",
             "The quay gate-keeper's night book": "gate_book",
-            "A note to the carter": "garrick_note",
+            "A note to the carter": "carter_note",
             "The railway timetable": "timetable",
             "What the station-master told me": "station_master"
           },

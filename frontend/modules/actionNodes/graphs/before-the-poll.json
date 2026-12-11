@@ -9,7 +9,7 @@
         "type": "game",
         "name": "Before the Poll (mystery-clue-game miniature)",
         "repo": "PeerInfinity/mystery-clue-game",
-        "commit": "0c9a28f3a8",
+        "commit": "43b6fcc",
         "files": ["cases/miniatures/before-the-poll/visits.json"],
         "note": "the six visits (labels, costs in hours, the `needs.read` and `needs.solved` gates), the six paper titles, the day of 3 hours, and the three questions (q.way; q.when, which requires q.way; q.who, the goal, which requires q.when), whose names are the case's own (cleared by mystery-template-forms: each is asked in the story's first paragraph). Structure, labels, titles and question names only: no story text"
       },
@@ -29,14 +29,14 @@
     "default": "an-myst4"
   },
   "mystery": {
-    "story": "before-the-poll", "version": "abe7a6d8bf85", "case": "cases/miniatures/before-the-poll",
+    "story": "before-the-poll", "version": "e3cfad4e45da", "case": "cases/miniatures/before-the-poll",
     "questions": {
       "q.way": { "name": "How was the press-room got into?" },
       "q.when": { "name": "When was the proof taken?" },
       "q.who": { "name": "Who took the proof from the press-room?" }
     },
     "goal": "q.who",
-    "papers": { "paper-pressroom": "pressroom", "paper-yard": "yard", "paper-inn": "inn", "paper-coach": "coach", "paper-lamplighter": "lamplighter", "paper-marsh": "marsh" }
+    "papers": { "paper-pressroom": "pressroom", "paper-yard": "yard", "paper-inn": "inn", "paper-coach": "coach", "paper-lamplighter": "lamplighter", "paper-bill_sticker_lodging": "bill_sticker_lodging" }
   },
   "clock": { "start": "09:00", "minutesPerUnit": 60 },
   "pool": { "name": "Time", "unit": "h" },
@@ -47,7 +47,7 @@
     "inn": { "name": "Read: At the Plough", "src": "case" },
     "coach": { "name": "Read: The coach office", "src": "case" },
     "lamplighter": { "name": "Read: The lamplighter", "src": "case" },
-    "marsh": { "name": "Read: At Marsh's lodging", "src": "case" }
+    "bill_sticker_lodging": { "name": "Read: At the bill-sticker's lodging", "src": "case" }
   },
   "resources": {},
   "boons": {
@@ -56,7 +56,7 @@
     "paper-inn": { "name": "At the Plough", "count": 1, "gives": { "stats": { "inn": 1 }, "mana": 0 }, "src": "case" },
     "paper-coach": { "name": "The coach office", "count": 1, "gives": { "stats": { "coach": 1 }, "mana": 0 }, "src": "case" },
     "paper-lamplighter": { "name": "The lamplighter", "count": 1, "gives": { "stats": { "lamplighter": 1 }, "mana": 0 }, "src": "case" },
-    "paper-marsh": { "name": "At Marsh's lodging", "count": 1, "gives": { "stats": { "marsh": 1 }, "mana": 0 }, "src": "case" },
+    "paper-bill_sticker_lodging": { "name": "At the bill-sticker's lodging", "count": 1, "gives": { "stats": { "bill_sticker_lodging": 1 }, "mana": 0 }, "src": "case" },
     "loose-note": { "name": "A loose note", "count": 1, "gives": { "mana": 0 } }
   },
   "filler": "loose-note",
@@ -70,6 +70,6 @@
     "coach": { "name": "Ask at the coach office", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" },
     "lamplighter": { "name": "Find the lamplighter over the cooper's", "kind": "check", "time": 2, "limit": 1, "after": [["morning"]],
       "requires": { "stats": { "inn": 1 } }, "src": "case" },
-    "marsh": { "name": "Call on Daniel Marsh at his lodging", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" }
+    "bill_sticker_lodging": { "name": "Call on the bill-sticker at his lodging", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" }
   }
 }

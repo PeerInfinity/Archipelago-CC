@@ -9,11 +9,11 @@
         "type": "game",
         "name": "Count at Ten (mystery-clue-game miniature)",
         "repo": "PeerInfinity/mystery-clue-game",
-        "commit": "9150ebe",
+        "commit": "43b6fcc",
         "files": [
           "cases/miniatures/count-at-ten/visits.json"
         ],
-        "note": "the 10 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows), the 10 paper titles, the day of 8 half hours and its first time (\"Friday, six o'clock\"), and the three questions (q.when; q.who; q.where, the goal, which requires q.who), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text, no effect labels"
+        "note": "the 10 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows), the 10 paper titles, the day of 8 half hours and its first time (\"Friday, six o'clock\"), and the three questions (q.when; q.who; q.where, the goal, which requires q.who), named by each question's `ask` (visits.json). Structure, labels, titles and question names only: no story text, no effect labels"
       },
       "an-countten1": {
         "type": "model",
@@ -32,7 +32,7 @@
   },
   "mystery": {
     "story": "count-at-ten",
-    "version": "1ea54b9b3020",
+    "version": "ebaf67f0b05e",
     "case": "cases/miniatures/count-at-ten",
     "present": true,
     "questions": {
@@ -49,15 +49,15 @@
     "goal": "q.where",
     "papers": {
       "paper-count_seven": "count_seven",
-      "paper-ask_bell": "ask_bell",
+      "paper-ask_lighting_operator": "ask_lighting_operator",
       "paper-count_again": "count_again",
       "paper-watch_safe": "watch_safe",
       "paper-watch_warned": "watch_warned",
       "paper-watch": "watch",
       "paper-found": "found",
       "paper-found_locked": "found_locked",
-      "paper-ruth_no": "ruth_no",
-      "paper-hattie": "hattie"
+      "paper-treasurer_no": "treasurer_no",
+      "paper-stage_manager": "stage_manager"
     }
   },
   "clock": {
@@ -76,7 +76,7 @@
       "name": "Read: The box office, at seven",
       "src": "case"
     },
-    "ask_bell": {
+    "ask_lighting_operator": {
       "name": "Read: The lighting box, before the show",
       "src": "case"
     },
@@ -104,11 +104,11 @@
       "name": "Read: The lighting box door",
       "src": "case"
     },
-    "ruth_no": {
+    "treasurer_no": {
       "name": "Read: The office door",
       "src": "case"
     },
-    "hattie": {
+    "stage_manager": {
       "name": "Read: The prompt corner",
       "src": "case"
     }
@@ -126,12 +126,12 @@
       },
       "src": "case"
     },
-    "paper-ask_bell": {
+    "paper-ask_lighting_operator": {
       "name": "The lighting box, before the show",
       "count": 1,
       "gives": {
         "stats": {
-          "ask_bell": 1
+          "ask_lighting_operator": 1
         },
         "mana": 0
       },
@@ -203,23 +203,23 @@
       },
       "src": "case"
     },
-    "paper-ruth_no": {
+    "paper-treasurer_no": {
       "name": "The office door",
       "count": 1,
       "gives": {
         "stats": {
-          "ruth_no": 1
+          "treasurer_no": 1
         },
         "mana": 0
       },
       "src": "case"
     },
-    "paper-hattie": {
+    "paper-stage_manager": {
       "name": "The prompt corner",
       "count": 1,
       "gives": {
         "stats": {
-          "hattie": 1
+          "stage_manager": 1
         },
         "mana": 0
       },
@@ -243,7 +243,7 @@
       "limit": 1
     },
     "count_seven": {
-      "name": "Ask Ruth Adeyemi to count the tin when she comes in",
+      "name": "Ask the treasurer to count the tin when she comes in",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -258,8 +258,8 @@
       },
       "src": "case"
     },
-    "ask_bell": {
-      "name": "Ask Marcus Bell what he knows about the tin",
+    "ask_lighting_operator": {
+      "name": "Ask the lighting operator what he knows about the tin",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -278,7 +278,7 @@
       "src": "case"
     },
     "count_again": {
-      "name": "Ask Ruth Adeyemi to count the tin again, at eight",
+      "name": "Ask the treasurer to count the tin again, at eight",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -324,7 +324,7 @@
       "limit": 1,
       "after": [
         [
-          "ask_bell"
+          "ask_lighting_operator"
         ]
       ],
       "window": {
@@ -350,14 +350,14 @@
       "src": "case"
     },
     "found": {
-      "name": "Bring Ruth Adeyemi to the lighting box (1)",
+      "name": "Bring the treasurer to the lighting box (1)",
       "kind": "check",
       "time": 1,
       "limit": 1,
       "after": [
         [
           "count_seven",
-          "hattie",
+          "stage_manager",
           "watch"
         ]
       ],
@@ -373,7 +373,7 @@
       "src": "case"
     },
     "found_locked": {
-      "name": "Bring Ruth Adeyemi to the lighting box (2)",
+      "name": "Bring the treasurer to the lighting box (2)",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -394,8 +394,8 @@
       },
       "src": "case"
     },
-    "ruth_no": {
-      "name": "Bring Ruth Adeyemi to the lighting box (3)",
+    "treasurer_no": {
+      "name": "Bring the treasurer to the lighting box (3)",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -415,8 +415,8 @@
       },
       "src": "case"
     },
-    "hattie": {
-      "name": "Ask Hattie Lund for the spare key to the lighting box",
+    "stage_manager": {
+      "name": "Ask the stage manager for the spare key to the lighting box",
       "kind": "check",
       "time": 1,
       "limit": 1,

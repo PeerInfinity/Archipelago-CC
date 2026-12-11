@@ -13,5 +13,5 @@ describeTypedWorld({
     // The one hand reading: the export's first time, and the hour it says.
     firstTimeRead: { id: 't.noon', label: 'Thursday, noon', start: '12:00' },
     // The first act on the quay (where the loop starts), the second in the upper town: a way paid between them.
-    firstLoop: ['keybook', 'ask_nadia'],
+    firstLoop: ['keybook', 'ask_secretary'],
 });

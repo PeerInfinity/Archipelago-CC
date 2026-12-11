@@ -198,7 +198,7 @@
         ],
         "locations": [
           {
-            "name": "Call on Silas Finch at the chandler's",
+            "name": "Call on the chandler at his shop",
             "id": 40000002,
             "access_rule": {
               "rule": "Has",
@@ -339,7 +339,7 @@
       "slot_data": {
         "mystery": {
           "story": "same-monday",
-          "version": "f778f1b06ee9",
+          "version": "0393bacb2718",
           "case": "cases/miniatures/same-monday",
           "goal": "q.who",
           "locations": {
@@ -580,7 +580,7 @@
         "render_hint": "action_nodes",
         "playable_payload": {
           "node_id": "chandler",
-          "name": "Call on Silas Finch at the chandler's",
+          "name": "Call on the chandler at his shop",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -611,7 +611,7 @@
               "reverse": true
             }
           ],
-          "location": "Call on Silas Finch at the chandler's"
+          "location": "Call on the chandler at his shop"
         }
       },
       "Case": {
@@ -837,7 +837,7 @@
             }
           },
           "new_accessible_locations": [
-            "Call on Silas Finch at the chandler's"
+            "Call on the chandler at his shop"
           ],
           "new_accessible_regions": [],
           "sphere_locations": [
@@ -864,7 +864,7 @@
           ],
           "new_accessible_regions": [],
           "sphere_locations": [
-            "Call on Silas Finch at the chandler's"
+            "Call on the chandler at his shop"
           ]
         }
       }
@@ -969,7 +969,7 @@
               }
             ]
           },
-          "Call on Silas Finch at the chandler's": {
+          "Call on the chandler at his shop": {
             "node": "chandler",
             "kind": "check",
             "rule": "Has(The pilot)",
@@ -978,7 +978,7 @@
                 "items": {
                   "The pilot": 1
                 },
-                "plan": "Call on Silas Finch at the chandler's",
+                "plan": "Call on the chandler at his shop",
                 "steps": [
                   "chandler"
                 ],
@@ -1001,7 +1001,7 @@
           "monday -> chandler": "True"
         },
         "placements": {
-          "Call on Silas Finch at the chandler's": "The night watchman",
+          "Call on the chandler at his shop": "The night watchman",
           "Wake the night watchman at the ropewalk": "The harbour office",
           "Look over the harbour office": "At the Ship inn",
           "Ask the pilot about his key": "The pilot",
@@ -1020,7 +1020,7 @@
             "Look over the harbour office",
             "Wake the night watchman at the ropewalk",
             "Ask the pilot about his key",
-            "Call on Silas Finch at the chandler's",
+            "Call on the chandler at his shop",
             "Who took the chart from the harbour office?"
           ],
           "spheres": [
@@ -1050,7 +1050,7 @@
               "sphere": 3,
               "open_at_once": 1,
               "checks": [
-                "Call on Silas Finch at the chandler's"
+                "Call on the chandler at his shop"
               ]
             },
             {
@@ -1076,7 +1076,7 @@
             "type": "game",
             "name": "The Same Monday (mystery-clue-game miniature)",
             "repo": "PeerInfinity/mystery-clue-game",
-            "commit": "7a9ae373c5",
+            "commit": "43b6fcc",
             "files": [
               "cases/miniatures/same-monday/world/case.json"
             ],

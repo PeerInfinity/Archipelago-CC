@@ -9,7 +9,7 @@
         "type": "game",
         "name": "The Same Monday (mystery-clue-game miniature)",
         "repo": "PeerInfinity/mystery-clue-game",
-        "commit": "7a9ae373c5",
+        "commit": "43b6fcc",
         "files": ["cases/miniatures/same-monday/world/case.json"],
         "note": "the five visits (labels, costs in hours, the same-day `after`, the `needs.read` gates), the five paper titles, the day of 3 hours from nine o'clock, and the one question, whose answer needs the papers office, inn and watch. Structure, labels and titles only: no story text"
       },
@@ -29,7 +29,7 @@
     "default": "an-time4"
   },
   "mystery": {
-    "story": "same-monday", "version": "f778f1b06ee9", "case": "cases/miniatures/same-monday",
+    "story": "same-monday", "version": "0393bacb2718", "case": "cases/miniatures/same-monday",
     "questions": { "q.who": { "name": "Who took the chart from the harbour office?" } },
     "goal": "q.who",
     "papers": { "paper-office": "office", "paper-inn": "inn", "paper-watch": "watch", "paper-pilot": "pilot", "paper-chandler": "chandler" }
@@ -61,7 +61,7 @@
       "requires": { "stats": { "inn": 1 } }, "src": "case" },
     "pilot": { "name": "Ask the pilot about his key", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]],
       "requires": { "stats": { "office": 1 } }, "src": "case" },
-    "chandler": { "name": "Call on Silas Finch at the chandler's", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]],
+    "chandler": { "name": "Call on the chandler at his shop", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]],
       "requires": { "stats": { "pilot": 1 } }, "src": "case" }
   }
 }

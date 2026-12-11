@@ -26,7 +26,6 @@ from .Rules import set_rules
 # Item pool counts from original generation (excluding locked placements)
 ITEMPOOL_COUNTS: Dict[str, int] = {
     "A note to the carter": 1,
-    "Dr. Hume's note": 1,
     "Nothing new": 4,
     "The Marigold's log, October": 1,
     "The Marigold's log, September": 1,
@@ -34,17 +33,18 @@ ITEMPOOL_COUNTS: Dict[str, int] = {
     "The harbour commissioners' notice": 1,
     "The harbour log, Tuesday night": 1,
     "The night watch book": 1,
+    "The physician's note": 1,
     "The quay gate-keeper's night book": 1,
     "Three passes from the gate-keeper's file": 1,
-    "What Mr. Odell told me": 1,
-    "What Mr. Prout told me": 1,
-    "What Mrs. Finch told me": 1,
-    "What Mrs. Rowe told me": 1,
-    "What Sam Tully told me": 1,
-    "What Silas Crouch told me": 1,
+    "What the Collector's clerk told me": 1,
+    "What the Collector's housekeeper told me": 1,
     "What the baker told me": 1,
+    "What the fisherman told me": 1,
+    "What the harbour-master told me": 1,
     "What the landlord of the Anchor told me": 1,
+    "What the night watch told me": 1,
     "What the potboy told me": 1,
+    "What the sexton's wife told me": 1,
     "What the station-master told me": 1,
 }
 
@@ -56,7 +56,7 @@ LOCKED_PLACEMENTS: Dict[str, str] = {
 # Starting items - items the player begins with (precollected)
 STARTING_ITEMS: Dict[str, int] = {
     "The Board's letter to the Collector": 1,
-    "What Mr. Pell told me": 1,
+    "What the Collector told me": 1,
     "The tide table": 1,
     "The railway timetable": 1,
 }
@@ -108,8 +108,8 @@ class MysteryWorld(RuleWorldMixin, World):
     }
 
     item_name_groups: ClassVar[Dict[str, frozenset]] = {
-        "Everything": frozenset(["The Board's letter to the Collector", "What Mr. Pell told me", "Dr. Hume's note", "What Mrs. Finch told me", "The night watch book", "What Silas Crouch told me", "What the potboy told me", "What Mr. Odell told me", "The harbour log, Tuesday night", "What Mrs. Rowe told me", "What the landlord of the Anchor told me", "What Mr. Prout told me", "What the baker told me", "What Sam Tully told me", "The tide table", "The Marigold's log, September", "The Marigold's log, October", "The bond ledger: the Marigold entries", "The harbour commissioners' notice", "Three passes from the gate-keeper's file", "The quay gate-keeper's night book", "A note to the carter", "The railway timetable", "What the station-master told me", "Nothing new", "Victory"]),
-        "Papers": frozenset(["The Board's letter to the Collector", "What Mr. Pell told me", "Dr. Hume's note", "What Mrs. Finch told me", "The night watch book", "What Silas Crouch told me", "What the potboy told me", "What Mr. Odell told me", "The harbour log, Tuesday night", "What Mrs. Rowe told me", "What the landlord of the Anchor told me", "What Mr. Prout told me", "What the baker told me", "What Sam Tully told me", "The tide table", "The Marigold's log, September", "The Marigold's log, October", "The bond ledger: the Marigold entries", "The harbour commissioners' notice", "Three passes from the gate-keeper's file", "The quay gate-keeper's night book", "A note to the carter", "The railway timetable", "What the station-master told me"]),
+        "Everything": frozenset(["The Board's letter to the Collector", "What the Collector told me", "The physician's note", "What the Collector's housekeeper told me", "The night watch book", "What the night watch told me", "What the potboy told me", "What the harbour-master told me", "The harbour log, Tuesday night", "What the sexton's wife told me", "What the landlord of the Anchor told me", "What the Collector's clerk told me", "What the baker told me", "What the fisherman told me", "The tide table", "The Marigold's log, September", "The Marigold's log, October", "The bond ledger: the Marigold entries", "The harbour commissioners' notice", "Three passes from the gate-keeper's file", "The quay gate-keeper's night book", "A note to the carter", "The railway timetable", "What the station-master told me", "Nothing new", "Victory"]),
+        "Papers": frozenset(["The Board's letter to the Collector", "What the Collector told me", "The physician's note", "What the Collector's housekeeper told me", "The night watch book", "What the night watch told me", "What the potboy told me", "What the harbour-master told me", "The harbour log, Tuesday night", "What the sexton's wife told me", "What the landlord of the Anchor told me", "What the Collector's clerk told me", "What the baker told me", "What the fisherman told me", "The tide table", "The Marigold's log, September", "The Marigold's log, October", "The bond ledger: the Marigold entries", "The harbour commissioners' notice", "Three passes from the gate-keeper's file", "The quay gate-keeper's night book", "A note to the carter", "The railway timetable", "What the station-master told me"]),
     }
 
     # Placements are deterministically reproduced by world generator
@@ -124,29 +124,29 @@ class MysteryWorld(RuleWorldMixin, World):
     # Original seed placements - actual item placements from the original seed generation
     # Used by _place_original_items() to reproduce exact original item placement
     original_seed_placements: ClassVar[Dict[str, str]] = {
-        "Question 01": "What Mr. Odell told me",
+        "Question 01": "What the Collector's clerk told me",
         "Question 02": "The quay gate-keeper's night book",
-        "Question 03": "The harbour log, Tuesday night",
+        "Question 03": "What the Collector's housekeeper told me",
         "Question 04": "Nothing new",
         "Question 05": "Three passes from the gate-keeper's file",
-        "Question 06": "The Marigold's log, October",
-        "Question 07": "What the landlord of the Anchor told me",
-        "Question 08": "Dr. Hume's note",
-        "Question 09": "Nothing new",
-        "Question 10": "The bond ledger: the Marigold entries",
-        "Question 11": "What Mrs. Rowe told me",
-        "Question 12": "What the baker told me",
-        "Question 13": "The harbour commissioners' notice",
-        "Question 14": "The Marigold's log, September",
-        "Question 15": "What Mr. Prout told me",
+        "Question 06": "The Marigold's log, September",
+        "Question 07": "The Marigold's log, October",
+        "Question 08": "What the baker told me",
+        "Question 09": "The harbour log, Tuesday night",
+        "Question 10": "The harbour commissioners' notice",
+        "Question 11": "What the fisherman told me",
+        "Question 12": "What the night watch told me",
+        "Question 13": "What the potboy told me",
+        "Question 14": "What the landlord of the Anchor told me",
+        "Question 15": "Nothing new",
         "Question 16": "Nothing new",
-        "Question 17": "The night watch book",
-        "Question 18": "What Sam Tully told me",
+        "Question 17": "The physician's note",
+        "Question 18": "The bond ledger: the Marigold entries",
         "Question 19": "What the station-master told me",
-        "Question 20": "What Silas Crouch told me",
+        "Question 20": "What the harbour-master told me",
         "Question 21": "Nothing new",
-        "Question 22": "What Mrs. Finch told me",
-        "Question 23": "What the potboy told me",
+        "Question 22": "The night watch book",
+        "Question 23": "What the sexton's wife told me",
         "Question 24": "A note to the carter",
         "The case solved": "Victory",
     }
@@ -162,13 +162,13 @@ class MysteryWorld(RuleWorldMixin, World):
         "Question 06": True,
         "Question 07": True,
         "Question 08": True,
-        "Question 09": False,
+        "Question 09": True,
         "Question 10": True,
         "Question 11": True,
         "Question 12": True,
         "Question 13": True,
         "Question 14": True,
-        "Question 15": True,
+        "Question 15": False,
         "Question 16": False,
         "Question 17": True,
         "Question 18": True,
@@ -186,7 +186,7 @@ class MysteryWorld(RuleWorldMixin, World):
         # Game-specific world attributes
         self.world_class_name = 'MysteryWorld'
         self.world_description = 'Mystery - The Fire at the Custom House for Archipelago.\n\nAuto-generated world implementation.'
-        self.slot_data = {'mystery': {'story': 'custom-house-fire', 'version': 'afed4c87068e', 'answers': 'evidence', 'goal': 'q.who', 'locations': {'Question 01': 'q.set', 'Question 02': 'q.aim', 'Question 03': 'q.oil', 'Question 04': 'q.door', 'Question 05': 'q.round', 'Question 06': 'q.crouch', 'Question 07': 'q.bell', 'Question 08': 'q.liar', 'Question 09': 'q.pell', 'Question 10': 'q.venn', 'Question 11': 'q.garrick', 'Question 12': 'q.sep3', 'Question 13': 'q.sep24', 'Question 14': 'q.dated', 'Question 15': 'q.passes', 'Question 16': 'q.cart', 'Question 17': 'q.cloak', 'Question 18': 'q.knew', 'Question 19': 'q.sender', 'Question 20': 'q.gap', 'Question 21': 'q.figure', 'Question 22': 'q.entries', 'Question 23': 'q.inside', 'Question 24': 'q.why', 'The case solved': 'q.who'}, 'items': {"The Board's letter to the Collector": 'board_letter', 'What Mr. Pell told me': 'pell', "Dr. Hume's note": 'doctor', 'What Mrs. Finch told me': 'housekeeper', 'The night watch book': 'watch_book', 'What Silas Crouch told me': 'crouch', 'What the potboy told me': 'potboy', 'What Mr. Odell told me': 'odell', 'The harbour log, Tuesday night': 'harbour_log', 'What Mrs. Rowe told me': 'rowe', 'What the landlord of the Anchor told me': 'landlord', 'What Mr. Prout told me': 'prout', 'What the baker told me': 'baker', 'What Sam Tully told me': 'fisherman', 'The tide table': 'tide_table', "The Marigold's log, September": 'ship_log_sept', "The Marigold's log, October": 'ship_log_oct', 'The bond ledger: the Marigold entries': 'ledger', "The harbour commissioners' notice": 'harbour_notice', "Three passes from the gate-keeper's file": 'passes', "The quay gate-keeper's night book": 'gate_book', 'A note to the carter': 'garrick_note', 'The railway timetable': 'timetable', 'What the station-master told me': 'station_master'}, 'case': 'cases/custom-house-fire'}}
+        self.slot_data = {'mystery': {'story': 'custom-house-fire', 'version': '9dc7067d135f', 'answers': 'evidence', 'goal': 'q.who', 'locations': {'Question 01': 'q.set', 'Question 02': 'q.aim', 'Question 03': 'q.oil', 'Question 04': 'q.door', 'Question 05': 'q.round', 'Question 06': 'q.night_watch', 'Question 07': 'q.bell', 'Question 08': 'q.liar', 'Question 09': 'q.collector', 'Question 10': 'q.master', 'Question 11': 'q.wine_merchant', 'Question 12': 'q.sep3', 'Question 13': 'q.sep24', 'Question 14': 'q.dated', 'Question 15': 'q.passes', 'Question 16': 'q.cart', 'Question 17': 'q.cloak', 'Question 18': 'q.knew', 'Question 19': 'q.sender', 'Question 20': 'q.gap', 'Question 21': 'q.figure', 'Question 22': 'q.entries', 'Question 23': 'q.inside', 'Question 24': 'q.why', 'The case solved': 'q.who'}, 'items': {"The Board's letter to the Collector": 'board_letter', 'What the Collector told me': 'collector_told', "The physician's note": 'doctor', "What the Collector's housekeeper told me": 'housekeeper', 'The night watch book': 'watch_book', 'What the night watch told me': 'night_watch_told', 'What the potboy told me': 'potboy', 'What the harbour-master told me': 'harbour_master_told', 'The harbour log, Tuesday night': 'harbour_log', "What the sexton's wife told me": 'sextons_wife_told', 'What the landlord of the Anchor told me': 'landlord', "What the Collector's clerk told me": 'clerk_told', 'What the baker told me': 'baker', 'What the fisherman told me': 'fisherman', 'The tide table': 'tide_table', "The Marigold's log, September": 'ship_log_sept', "The Marigold's log, October": 'ship_log_oct', 'The bond ledger: the Marigold entries': 'ledger', "The harbour commissioners' notice": 'harbour_notice', "Three passes from the gate-keeper's file": 'passes', "The quay gate-keeper's night book": 'gate_book', 'A note to the carter': 'carter_note', 'The railway timetable': 'timetable', 'What the station-master told me': 'station_master'}, 'case': 'cases/custom-house-fire'}}
 
     # Canonical seed for deterministic placement
     CANONICAL_SEED: ClassVar[int] = 1
@@ -436,7 +436,7 @@ class MysteryWorld(RuleWorldMixin, World):
     def fill_slot_data(self) -> Dict[str, Any]:
         """Return data for the client."""
         return {**self._with_embedded_rules({
-            "mystery": {'story': 'custom-house-fire', 'version': 'afed4c87068e', 'answers': 'evidence', 'goal': 'q.who', 'locations': {'Question 01': 'q.set', 'Question 02': 'q.aim', 'Question 03': 'q.oil', 'Question 04': 'q.door', 'Question 05': 'q.round', 'Question 06': 'q.crouch', 'Question 07': 'q.bell', 'Question 08': 'q.liar', 'Question 09': 'q.pell', 'Question 10': 'q.venn', 'Question 11': 'q.garrick', 'Question 12': 'q.sep3', 'Question 13': 'q.sep24', 'Question 14': 'q.dated', 'Question 15': 'q.passes', 'Question 16': 'q.cart', 'Question 17': 'q.cloak', 'Question 18': 'q.knew', 'Question 19': 'q.sender', 'Question 20': 'q.gap', 'Question 21': 'q.figure', 'Question 22': 'q.entries', 'Question 23': 'q.inside', 'Question 24': 'q.why', 'The case solved': 'q.who'}, 'items': {"The Board's letter to the Collector": 'board_letter', 'What Mr. Pell told me': 'pell', "Dr. Hume's note": 'doctor', 'What Mrs. Finch told me': 'housekeeper', 'The night watch book': 'watch_book', 'What Silas Crouch told me': 'crouch', 'What the potboy told me': 'potboy', 'What Mr. Odell told me': 'odell', 'The harbour log, Tuesday night': 'harbour_log', 'What Mrs. Rowe told me': 'rowe', 'What the landlord of the Anchor told me': 'landlord', 'What Mr. Prout told me': 'prout', 'What the baker told me': 'baker', 'What Sam Tully told me': 'fisherman', 'The tide table': 'tide_table', "The Marigold's log, September": 'ship_log_sept', "The Marigold's log, October": 'ship_log_oct', 'The bond ledger: the Marigold entries': 'ledger', "The harbour commissioners' notice": 'harbour_notice', "Three passes from the gate-keeper's file": 'passes', "The quay gate-keeper's night book": 'gate_book', 'A note to the carter': 'garrick_note', 'The railway timetable': 'timetable', 'What the station-master told me': 'station_master'}, 'case': 'cases/custom-house-fire'},
+            "mystery": {'story': 'custom-house-fire', 'version': '9dc7067d135f', 'answers': 'evidence', 'goal': 'q.who', 'locations': {'Question 01': 'q.set', 'Question 02': 'q.aim', 'Question 03': 'q.oil', 'Question 04': 'q.door', 'Question 05': 'q.round', 'Question 06': 'q.night_watch', 'Question 07': 'q.bell', 'Question 08': 'q.liar', 'Question 09': 'q.collector', 'Question 10': 'q.master', 'Question 11': 'q.wine_merchant', 'Question 12': 'q.sep3', 'Question 13': 'q.sep24', 'Question 14': 'q.dated', 'Question 15': 'q.passes', 'Question 16': 'q.cart', 'Question 17': 'q.cloak', 'Question 18': 'q.knew', 'Question 19': 'q.sender', 'Question 20': 'q.gap', 'Question 21': 'q.figure', 'Question 22': 'q.entries', 'Question 23': 'q.inside', 'Question 24': 'q.why', 'The case solved': 'q.who'}, 'items': {"The Board's letter to the Collector": 'board_letter', 'What the Collector told me': 'collector_told', "The physician's note": 'doctor', "What the Collector's housekeeper told me": 'housekeeper', 'The night watch book': 'watch_book', 'What the night watch told me': 'night_watch_told', 'What the potboy told me': 'potboy', 'What the harbour-master told me': 'harbour_master_told', 'The harbour log, Tuesday night': 'harbour_log', "What the sexton's wife told me": 'sextons_wife_told', 'What the landlord of the Anchor told me': 'landlord', "What the Collector's clerk told me": 'clerk_told', 'What the baker told me': 'baker', 'What the fisherman told me': 'fisherman', 'The tide table': 'tide_table', "The Marigold's log, September": 'ship_log_sept', "The Marigold's log, October": 'ship_log_oct', 'The bond ledger: the Marigold entries': 'ledger', "The harbour commissioners' notice": 'harbour_notice', "Three passes from the gate-keeper's file": 'passes', "The quay gate-keeper's night book": 'gate_book', 'A note to the carter': 'carter_note', 'The railway timetable': 'timetable', 'What the station-master told me': 'station_master'}, 'case': 'cases/custom-house-fire'},
         }), **_spoiler_hook_client.slot_data(self)}
 
     def _with_embedded_rules(self, data: Dict[str, Any]) -> Dict[str, Any]:

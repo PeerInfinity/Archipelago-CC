@@ -17,7 +17,7 @@ const staticData = (over = {}) => ({
           version: 'abc123',
           goal: 'q.who',
           locations: { 'Question 01': 'q.set', 'Question 02': 'q.door', 'Question 03': 'q.who' },
-          items: { 'The night watch book': 'watch_book', "Dr. Hume's note": 'doctor' },
+          items: { 'The night watch book': 'watch_book', "The physician's note": 'doctor' },
           ...over,
         },
       },
@@ -73,7 +73,7 @@ describe('mysteryStateOf', () => {
 
   it('gives the whole set of papers held and questions checked, in the page\'s ids, sorted', () => {
     const snapshot = {
-      inventory: { 'The night watch book': 1, "Dr. Hume's note": 1, 'Nothing new': 3 },
+      inventory: { 'The night watch book': 1, "The physician's note": 1, 'Nothing new': 3 },
       checkedLocations: ['Question 03', 'Question 01', 'Some other location'],
     };
     const state = mysteryStateOf(block, snapshot, { connected: true, slot: 2, team: 0 });
@@ -169,7 +169,7 @@ describe('MysteryArchipelagoLogic', () => {
     env.fire('stateManager:snapshotUpdated');
     env.fire('game:itemsReceived');
     expect(env.states()).toHaveLength(1);
-    env.snapshot = { inventory: { "Dr. Hume's note": 1 }, checkedLocations: [] };
+    env.snapshot = { inventory: { "The physician's note": 1 }, checkedLocations: [] };
     env.fire('stateManager:snapshotUpdated');
     env.fire('stateManager:snapshotUpdated');
     expect(env.states()).toHaveLength(2);
@@ -237,7 +237,7 @@ describe('MysteryArchipelagoLogic', () => {
 const officePayload = (over = {}) => ({
   story: 'custom-house-fire', version: 'abc123', case: 'cases/custom-house-fire', lock: 'actions',
   ap_locations: { 'q.set': 'Question 01', 'q.door': 'Question 02', 'q.who': 'Question 03' },
-  papers: { 'The night watch book': 'watch_book', "Dr. Hume's note": 'doctor' },
+  papers: { 'The night watch book': 'watch_book', "The physician's note": 'doctor' },
   ...over,
 });
 
@@ -381,7 +381,7 @@ describe('a case that is a region of a generated world', () => {
 
   it('papers and solved are read through the region\'s maps', () => {
     const env = inWorld();
-    env.snapshot = { inventory: { "Dr. Hume's note": 1, 'A maze key': 1 }, checkedLocations: ['Question 03', 'A maze chest'] };
+    env.snapshot = { inventory: { "The physician's note": 1, 'A maze key': 1 }, checkedLocations: ['Question 03', 'A maze chest'] };
     env.fire(MYSTERY_EVENTS.REQUEST_STATE, request);
     expect(env.states()[0]).toMatchObject({ papers: ['doctor'], solved: ['q.who'] });
   });
