@@ -42,13 +42,23 @@ Panels are organized into **stacks** (tabbed groups) arranged in **rows** and **
 
 The file defines named presets. Each preset specifies a tree of rows, columns, and stacks:
 
-**`default` preset** - 3-column layout (a panel whose module the launch mode disables is dropped when the layout loads, by `app/layout/layoutFilter.js`):
+**`default` preset** - what a plain address opens: 3 columns, 10 panels. Every other panel opens on demand (Quick Launch, or any `ui:activatePanel` / `ensurePanel`). A panel whose module the launch mode disables is dropped when the layout loads, by `app/layout/layoutFilter.js`.
+
+| Column | Width | Panels |
+|--------|-------|--------|
+| Left stack | 20% | Quick Launch, Inventory, Tutorial |
+| Middle stack | 35% | Console, Region Graph, Presets, Options |
+| Right stack | 45% | Regions, Locations, Exits |
+
+**`default+loops` and `default+flash` presets** - the `default` set plus the panels the named mode needs, at the end of their columns: `?mode=loops` adds Loop Stats (left), Loops and Menu (right); loop mode is entered from the Loops panel, so the mode needs its tab. `?mode=flash` adds Flash Panel, Tile Map Analyzer and Region Marking Tool (right). A mode named `X` with a `default+X` preset gets it in place of `default`; the other named modes (`discovery-entrance`, `discovery-fog`, `check-all-from-graph`) open the plain `default`.
+
+**`full` preset** - every panel; the `default` list before the small default. Test modes load it (below).
 
 | Column | Width | Panels |
 |--------|-------|--------|
 | Left stack | 20% | Quick Launch, Tutorial, Inventory, JSON, Storage, Modules, Loop Stats, Spoiler Checklist, Tests, Events |
-| Middle stack | 35% | Console, Region Graph, Timer, Presets, Editor, Editor (CM6), Options, Path Analyzer, Spoiler Test, Game State, Iframe Manager, JtA Game Data, JtA Action Queue, JtA Cost Debugger, Window Manager, Rule Converter |
-| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Procgen Lab — maze, Procgen Lab — Seedling, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor, Playback Bot |
+| Middle stack | 35% | Console, Region Graph, Playback Bot, Presets, Editor, Editor (CM6), Options, Path Analyzer, Spoiler Test, Game State, Iframe Manager, JtA Game Data, JtA Action Queue, JtA Cost Debugger, Window Manager, Rule Converter |
+| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Procgen Lab — maze, Procgen Lab — Seedling, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor |
 
 **`compact` preset** - 2-column layout:
 
@@ -57,7 +67,16 @@ The file defines named presets. Each preset specifies a tree of rows, columns, a
 | Left stack | 50% | Console, Inventory |
 | Right stack | 50% | Locations, Regions |
 
-The active preset is selected via the `activeLayout` application setting (defaults to `"default"`).
+The active preset is selected via the `activeLayout` application setting (defaults to `"default"`), resolved at boot by `app/layout/layoutPresetChoice.js`:
+
+1. `?layoutPreset=<id>` in the address loads that preset (`?layout=` is a different parameter: it forces `mobile` or `desktop`).
+2. When the setting is a small set (`default` or a `default+<mode>`), a test mode (any `?mode=test…`) loads `full`, so the in-app tests see every panel.
+3. The same for a page driven by automation (`navigator.webdriver`: every Playwright script, the box and CI gates included): it loads `full`; such a script passes `?layoutPreset=default` (or `default%2Bloops`; a typed `+` works too) to see a small set.
+4. The same on the mobile layout, which loads `full` too: mobile creates every panel whatever the preset and takes only their order from it.
+5. When the setting is `default` and a preset `default+<mode>` exists for the boot's mode, that preset.
+6. Otherwise the setting is used as it is; an explicit preset (`compact`, `metamath`, …) is never replaced.
+
+The boot logs its choice and leaves it on `window.G_layoutPresetChoice` (`{id, reason}`).
 
 ### Key Features
 

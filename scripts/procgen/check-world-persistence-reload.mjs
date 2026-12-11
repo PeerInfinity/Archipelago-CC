@@ -25,7 +25,7 @@
  *
  * Requires the dev server on :8000. Run:
  *   node scripts/procgen/check-world-persistence-reload.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it takes no `--host=` at all, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 
@@ -42,13 +42,15 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
 
 argvHelp(import.meta.url);
 failOnCrash();
 takeBoxLockOrExit({ name: 'check-world-persistence-reload.mjs', kind: 'browser' });
 
-const BASE = 'http://localhost:8000/frontend/';
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
+const BASE = `${HOST}/frontend/`;
 const KEY = 'apcc_lastWorld';
 
 const browser = await chromium.launch();

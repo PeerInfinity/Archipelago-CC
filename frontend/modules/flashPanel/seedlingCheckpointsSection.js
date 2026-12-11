@@ -9,6 +9,10 @@
  * ⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08 Q1 "Keep both"): the table lists the room's RUNS newest first, each
  * under a header row (started at, n arrivals), with a Resume button on every checkpoint row. The picker chooses the run
  * Export… writes (one run per file, the S3 file format).
+ * ⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10: "the checkpoint list for each run to be its own collapsible
+ * section, collapsed by default"): a run's header row ("▸ Run started … · n arrivals") opens and closes its rows. Every
+ * run starts COLLAPSED, the one being recorded or played too; the open ones are remembered by run id while the panel
+ * lives (not stored). The message line also carries the limits' note ("2 older runs deleted (limit 3)").
  */
 
 const BTN = 'background:#e94560;color:#fff;border:none;padding:3px 8px;border-radius:3px;cursor:pointer;font-size:12px;';
@@ -41,6 +45,11 @@ export function matchCell(readout, n, runId = readout?.runId) {
     if (fs.some((v) => v === false)) return 'differs';
     if (fs.every((v) => v === true)) return 'matches ✓';
     return '…';
+}
+
+/** The header row's text: the run header behind ▸ (collapsed) or ▾ (open). */
+export function runToggleText(run, open) {
+    return `${open ? '▾' : '▸'} ${runHeaderText(run)}`;
 }
 
 /** A run's header row: "Run started <ISO, to the second> · n arrival(s)". */
@@ -83,8 +92,13 @@ export function buildCheckpointsSection(doc, handlers) {
         root, status: q('status'), tbody: root.querySelector('tbody'), pick: q('pick'), play: q('play'),
         export: q('export'), import: q('import'), clear: q('clear'), file: q('file'), readout: q('readout'), message: q('message'),
     };
-    // one listener for every row's Resume (the rows are redrawn at each render)
+    /** The runs whose rows are shown (by id); every other run is collapsed (the default). */
+    const open = new Set();
+    let last = null;
+    // one listener for every row's Resume and every run header's toggle (the rows are redrawn at each render)
     el.tbody.addEventListener('click', (ev) => {
+        const head = ev.target?.closest?.('.flash-panel-ckpt-run');
+        if (head) { setRunOpen(Number(head.dataset.run), !open.has(Number(head.dataset.run))); return; }
         const b = ev.target?.closest?.('.flash-panel-ckpt-resume');
         if (!b || b.disabled) return;
         handlers.onResume?.(Number(b.dataset.run), Number(b.dataset.k), el.play.checked === true);
@@ -104,8 +118,11 @@ export function buildCheckpointsSection(doc, handlers) {
     /**
      * @param {{supported: boolean, why?: string, state?: object|null, busy?: boolean, message?: string}} v
      */
-    function render({ supported, why = '', state = null, busy = false, message } = {}) {
+    function render(v = {}) {
+        last = v;
+        const { supported, why = '', state = null, busy = false, message } = v;
         const runs = state?.runs ?? [];
+        for (const id of [...open]) if (!runs.some((r) => r.id === id)) open.delete(id); // a deleted run forgets its state
         const total = runs.reduce((n, r) => n + r.entries.length, 0);
         const off = !supported || busy;
         root.dataset.supported = String(!!supported);
@@ -117,19 +134,24 @@ export function buildCheckpointsSection(doc, handlers) {
         const doc = el.tbody.ownerDocument;
         el.tbody.textContent = '';
         for (const run of runs) {
+            const isOpen = open.has(run.id);
             const head = doc.createElement('tr');
             head.className = 'flash-panel-ckpt-run';
             head.dataset.run = String(run.id);
+            head.dataset.open = String(isOpen);
+            head.style.cursor = 'pointer';
+            head.title = isOpen ? 'Hide this run\'s checkpoints' : 'Show this run\'s checkpoints';
             const th = doc.createElement('td');
             th.colSpan = CHECKPOINT_COLUMNS.length;
             th.style.cssText = `${CELL}color:#e94560;`;
-            th.textContent = runHeaderText(run);
+            th.textContent = runToggleText(run, isOpen);
             head.append(th);
             el.tbody.append(head);
             run.entries.forEach(({ info, record }, i) => {
                 const tr = doc.createElement('tr');
                 tr.className = 'flash-panel-ckpt-row';
                 tr.dataset.run = String(run.id);
+                if (!isOpen) tr.style.display = 'none';
                 const n = i + 1;
                 const cells = [
                     String(n),
@@ -176,5 +198,11 @@ export function buildCheckpointsSection(doc, handlers) {
         if (message !== undefined) el.message.textContent = message;
     }
 
-    return { element: root, el, render };
+    /** Open (show the rows of) or collapse one run, and redraw. */
+    function setRunOpen(runId, isOpen) {
+        if (isOpen) open.add(runId); else open.delete(runId);
+        if (last) render({ ...last, message: undefined });
+    }
+
+    return { element: root, el, render, setRunOpen, isRunOpen: (runId) => open.has(runId) };
 }

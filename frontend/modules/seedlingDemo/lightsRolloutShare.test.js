@@ -27,14 +27,15 @@ const witness = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures', 'lights
 const levelSource = atlasLevelSource();
 
 describe('LIGHTS_ROLLOUT_SHARE — the switch', () => {
-    it('is OFF by default, is a worker env name, and `withLightsRolloutShare` restores the previous value', () => {
-        expect(LIGHTS_ROLLOUT_SHARE_DEFAULT).toBe(false);
-        expect(LIGHTS_ROLLOUT_SHARE.enabled).toBe(false);
+    it('is ON by default (`SEEDLING_LIGHTS_ROLLOUT_SHARE=0` opts out), is a worker env name, and `withLightsRolloutShare` restores the previous value', () => {
+        const def = process.env.SEEDLING_LIGHTS_ROLLOUT_SHARE !== '0';
+        expect(LIGHTS_ROLLOUT_SHARE_DEFAULT).toBe(true);
+        expect(LIGHTS_ROLLOUT_SHARE.enabled).toBe(def);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_LIGHTS_ROLLOUT_SHARE');
-        expect(withLightsRolloutShare(true, () => LIGHTS_ROLLOUT_SHARE.enabled)).toBe(true);
-        expect(LIGHTS_ROLLOUT_SHARE.enabled).toBe(false);
-        expect(() => withLightsRolloutShare(true, () => { throw new Error('x'); })).toThrow('x');
-        expect(LIGHTS_ROLLOUT_SHARE.enabled).toBe(false);
+        expect(withLightsRolloutShare(false, () => LIGHTS_ROLLOUT_SHARE.enabled)).toBe(false);
+        expect(LIGHTS_ROLLOUT_SHARE.enabled).toBe(def);
+        expect(() => withLightsRolloutShare(false, () => { throw new Error('x'); })).toThrow('x');
+        expect(LIGHTS_ROLLOUT_SHARE.enabled).toBe(def);
     });
 });
 

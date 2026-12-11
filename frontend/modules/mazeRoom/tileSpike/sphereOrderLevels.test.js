@@ -241,14 +241,18 @@ describe('L39 — the press opens its target; the pocket\'s doors cost it', () =
         const out = certify(LV);
         expect(out.problems).toEqual([]);
         // ⛓ rules-ap-chest-solid: r0c9 is entered only from r8c9 (internal) and from L39's landing, so its door is priced from there
-        expect(line(out, 'level_38__r0c9->level_39__r25c9<@9,1=')).toBe(JSON.stringify([[PRESS]]));
+        // ⛓ tile-door-sink: that landing (9,1) IS r0c9's entrance now (its door (9,0) is sunk), so the line has no `<@9,1` tag
+        expect(line(out, 'level_38__r0c9->level_39__r25c9=')).toBe(JSON.stringify([[PRESS]]));
         expect(line(out, 'level_39__r25c9->level_38__r0c9=')).toBe(JSON.stringify([[PRESS]]));
     }, 180_000);
 
-    // ⛓ rules-ap-chest-solid: ONE row now. L38's upper half r0c9 is entered only from r8c9 (through the opened chest) and from
-    //   L39's landing, so its door into the pocket is priced from that landing (`<@9,1`, [[]] in the mutant against the rules'
-    //   [[press]]) — a row the certifier does not judge on a landing it does not admit — and only the way back is caught.
-    it('a mutant world without the door gates walks the pocket round trip: the way back comes back LOOSER', () => {
+    // ⛓ tile-door-sink — PIN: ENTRANCE PRICING NEVER SILENCES A LOOSER ROW (⚖ design-15 / rules-17 2026-12-10, "N4").
+    //   L38 r0c9's and L39 r0c9's entrances are each the other side's landing (9,1) now, and each landing admits only with the
+    //   press. A pricing that skipped unadmitted points at an entrance (as (N2) did) reported NEITHER loosened door, because
+    //   each side's row is the other's source. The doctrine: an unadmitted point excuses a STRICTER mismatch only; a looser one
+    //   stays a problem. Both doors must come back. (Before tile-door-sink one row was reported and the other caught only
+    //   through its moved landing line; both are problems now, and the line still moves.)
+    it('PIN: entrance pricing never silences a LOOSER row — strip both pocket door gates and BOTH come back as problems', () => {
         const rules = structuredClone(compile(LV));
         for (const [name, target] of [['level_39__r0c9', 'level_38__r0c9'], ['level_38__r0c9', 'level_39__r25c9']]) {
             const p = payload(rules, name);
@@ -257,12 +261,11 @@ describe('L39 — the press opens its target; the pocket\'s doors cost it', () =
         }
         const out = certifyPlaythroughMaze(rules, HELPERS, { native: true, atlas: ATLAS });
         expect(out.problems.filter((p) => p.endsWith('holding []: derived true, atlas false')).sort()).toEqual([
+            'level_38__r0c9 → level_39__r25c9 holding []: derived true, atlas false',
             'level_39__r25c9 → level_38__r0c9 holding []: derived true, atlas false',
         ]);
-        // (C) ONE ROW IS ENOUGH: the other door's loosening is still CAUGHT, as its landing line moving from the clean world's
-        // [[press]] to [[]] — asserted here against the unmutated compile, so stripping either gate reds this row.
-        expect(out.lines).toContain('level_38__r0c9->level_39__r25c9<@9,1=[[]]');
-        expect(certify(LV).lines).toContain(`level_38__r0c9->level_39__r25c9<@9,1=${JSON.stringify([[PRESS]])}`);
+        expect(out.lines).toContain('level_38__r0c9->level_39__r25c9=[[]]');
+        expect(certify(LV).lines).toContain(`level_38__r0c9->level_39__r25c9=${JSON.stringify([[PRESS]])}`);
     }, 180_000);
 });
 
@@ -339,7 +342,8 @@ describe('L61–L64 — the poles are laid; the press lights L62\'s, L63\'s in-r
         expect(sc.level_63__r0c1.playable_payload.items.filter((i) => i.locationName === F0).map((i) => [i.x, i.y])).toEqual([[2, 4]]);
         // L61's press from its landing; L63's from its entrance — from the L62 door #2 landing (4,1), behind L63 flag 1's own trap,
         // it costs that pole's press or the Spear
-        expect(line(out, `level_61__r0c10@${F1}<@10,1=`)).toBe(FREE);
+        // ⛓ tile-door-sink: L61 r0c10's landing (10,1) is its entrance now (the door (10,0) is sunk): no `<@10,1` tag
+        expect(line(out, `level_61__r0c10@${F1}=`)).toBe(FREE);
         expect(line(out, `level_63__r0c1@${F0}=`)).toBe(FREE);
         expect(line(out, `level_63__r0c1@${F0}<@4,1=`)).toBe(JSON.stringify([['Ghost Spear'], [F1]]));
     }, 180_000);
@@ -489,8 +493,9 @@ describe('L110 + L115 — spheres 12.2 and 12.3 certify, the FinalDoor body one 
         expect(out.problems).toEqual([]);
         expect(out.accepted).toEqual([]);
         const seals = Array(16).fill('Seal');
-        for (const at of ['1,1', '7,1', '8,1']) {
-            expect(line(out, `level_113@${E}<@${at}=`)).toBe(JSON.stringify([['L114 flag 0: watcher@72,72 cleared', ...seals]]));
+        // ⛓ tile-door-sink: the landing (1,1) is L113's entrance now (its door is sunk): that line has no `<@1,1` tag
+        for (const tag of ['', '<@7,1', '<@8,1']) {
+            expect(line(out, `level_113@${E}${tag}=`)).toBe(JSON.stringify([['L114 flag 0: watcher@72,72 cleared', ...seals]]));
         }
     }, 300_000);
 

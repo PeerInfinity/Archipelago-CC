@@ -36,8 +36,8 @@ const fakeRun = ({ inventory, primaryWeapon, inventorySlots }) => ({
 });
 
 describe('entry-37 wall (a) — AXE_TIMING_SWORD_SWAP, the switch', () => {
-    it('ships OFF, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(AXE_TIMING_SWORD_SWAP.enabled).toBe(process.env.SEEDLING_AXE_TIMING_SWORD_SWAP === '1');
+    it('ships ON (the WBA split flip, 2026-12-08), and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(AXE_TIMING_SWORD_SWAP.enabled).toBe(process.env.SEEDLING_AXE_TIMING_SWORD_SWAP !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_AXE_TIMING_SWORD_SWAP');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);

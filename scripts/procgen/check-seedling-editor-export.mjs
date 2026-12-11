@@ -33,6 +33,8 @@
  * PIXELS differ (a different frame) or only the bytes (the encoder). Both
  * pictures, plus a diff mask, are kept under
  * test-results/seedling-editor-export-flake/<UTC>/, and the line gives the path.
+ *
+ * @own-server the tool under test, `export-seedling-view.mjs`, brings its own server on a free port, and proving that it does is part of this row (kickoff §8.9), so the row passes the tool no `--host=`.
  */
 
 import { execFile } from 'node:child_process';

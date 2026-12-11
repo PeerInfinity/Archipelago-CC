@@ -32,6 +32,7 @@ import { atlasLevelSource } from './levelSource.js';
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { BOMB_PHASE_WAIT, BOMB_PHASE_WAIT_COUNTS, withBombPhaseWait } from './solverBot.js';
 import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
+import { withWbaFlip } from './wbaFlipSet.js'; // ⛓ WBA SPLIT FLIP: BEFORE pins recorded without the flip set
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, 'fixtures', 'hammer-376-bomb');
@@ -51,8 +52,8 @@ function solve376(seam, on, budget = 640) {
         seam: { ...captured.staging.seam, time: seam } } });
     const { passes = ANYTIME_PASSES, budgetWork: _b, upgradeWindowWork: _w, ...tape } = req;
     resetCounts();
-    const answer = withBombPhaseWait(on, () => solveAnytime({ ...tape, levelSource: atlasLevelSource(),
-        budgetWork: budget, upgradeWindowWork: budget }, { passes }));
+    const answer = withWbaFlip(false, () => withBombPhaseWait(on, () => solveAnytime({ ...tape, levelSource: atlasLevelSource(),
+        budgetWork: budget, upgradeWindowWork: budget }, { passes })));
     return { answer, tape, counts: { asked: BOMB_PHASE_WAIT_COUNTS.asked, kept: [...BOMB_PHASE_WAIT_COUNTS.kept],
         refused: [...BOMB_PHASE_WAIT_COUNTS.refused] } };
 }

@@ -60,6 +60,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
 
 argvHelp(import.meta.url);
@@ -67,7 +68,8 @@ failOnCrash();
 takeBoxLockOrExit({ name: 'check-maze-consumable-tiles.mjs', kind: 'browser' });
 
 const RULES = 'frontend/presets/maze_consumable_test/AP_1/AP_1_rules.json';
-const URL = 'http://localhost:8000/frontend/?rules=presets/maze_consumable_test/AP_1/AP_1_rules.json';
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
+const URL = `${HOST}/frontend/?rules=presets/maze_consumable_test/AP_1/AP_1_rules.json`;
 const TIMEOUT_MS = 60000;
 
 function fail(msg) {

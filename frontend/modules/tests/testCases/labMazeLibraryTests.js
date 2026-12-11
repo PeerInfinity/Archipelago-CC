@@ -1445,3 +1445,174 @@ registerTest({
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+/* ══════════════════════════════════════════════════════════════════════
+ * lab-maze-capture-complete — A ROOM'S BLOCKS, BUTTONS AND BUTTON ACTIONS SURVIVE THE LAB (⚖ Robert 02b836f8)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * The hosted maze lab, on the row's OWN library database (asserted absent). A one-room library: the demo pack's room 0
+ * (edge exits only) with all five licensed fields written in its payload (`blocks`, `block_lib`, `buttons`, `buttonLib`,
+ * `action_lib`), pasted. REPORT → rules.json (the file's export). Room 0 opened and CLOSED unedited (the capture runs) →
+ * REPORT → rules.json, equal to the file's. The saved library, read back from the database, holds the five byte-equal;
+ * pasted back (a reload), REPORT → rules.json, equal again. The frame is put back, the world reloaded, the page's and
+ * the row's databases deleted. ⛔ At base the close dropped all five.
+ */
+const CAPTURE_ROW_ID = 'maze-lab-capture-keeps-blocks-buttons';
+
+async function testMazeLabCaptureKeepsBlocksButtons(tc) {
+  const dbName = dbNameOf(CAPTURE_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const L = () => win()?.__labLibrary ?? null;
+  const S = () => win()?.__mazeLab?.set ?? null;
+  let pageDb = null;
+  try {
+    const { memberReadsOf } = await rowModules();
+    const { stampLibraryIdentity } = await import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js'));
+    const pack = await (await fetch(appUrl('./region-libraries/demo-maze-pack.json'))).json();
+
+    clearCaches();
+    await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
+    lab.iframe.src = `${bootSrc}&source=set&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labSetText') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database, its SET arm ready', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+
+    const paste = async (value, until, label) => {
+      const note = () => doc()?.getElementById('labSetLoadNote')?.textContent ?? '';
+      doc().getElementById('labSetLoadNote').textContent = '';
+      doc().getElementById('labSetText').value = json(value);
+      doc().getElementById('labSetLoad').click();
+      const ok = await tc.pollForCondition(() => note() !== '' && until(), label, 30000, 100);
+      if (!ok) tc.log(`${label}: load note "${note()}" · set note "${doc()?.getElementById('editSetNote')?.textContent ?? ''}"`, 'warn');
+      tc.reportCondition(label, !!ok);
+      return !!ok;
+    };
+    const savedAfter = async (n0, label) => tc.pollForValue(() => {
+      const r = L();
+      const list = (r?.saves ?? []).filter((x) => x.status === 'saved');
+      return r?.inFlight === 0 && list.length > n0 ? list[list.length - 1] : null;
+    }, label, WAIT, 100);
+    const savedCount = () => (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
+    const reportRules = async (label) => {
+      const n = savedCount();
+      doc().getElementById('editSetReport').click();
+      const saved = await savedAfter(n, `the ${label} REPORT's save landed`);
+      const rows = [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent);
+      tc.reportCondition(`the ${label} REPORT has no refused compile row`, !rows.some((t) => t.includes('compileRegionAtlas REFUSED')));
+      const presses = win().__editorSetRulesPresses ?? 0;
+      doc().getElementById('editDownloadRules').click();
+      const rules = await tc.pollForValue(() => (win().__editorSetRulesPresses > presses ? win().__editorSetRulesOut ?? null : null),
+        `the ${label} rules.json was written`, WAIT, 100);
+      return { saved, rules };
+    };
+
+    // ── the room: room 0 (edge exits only) with the five fields, on free floor cells ──
+    const room = pack.entries[0];
+    const p = room.payload;
+    const taken = new Set([[p.entrance.x, p.entrance.y], ...p.exits.map((e) => [e.x, e.y]), ...(p.items ?? []).map((i) => [i.x, i.y]),
+      ...(p.obstacles ?? []).map((o) => [o.x, o.y])].map(([x, y]) => `${x},${y}`));
+    const free = p.tiles.map((t, i) => ({ t, x: i % p.width, y: Math.floor(i / p.width) })).filter((c) => c.t === 0 && !taken.has(`${c.x},${c.y}`));
+    tc.reportCondition(`precondition: room 0 has only edge exits and two free floor cells (${free.length})`,
+      p.exits.every((e) => e.side !== null && e.side !== undefined) && free.length >= 2);
+    const [blockAt, buttonAt] = [free[0], free[free.length - 1]];
+    const FIVE = {
+      blocks: [{ x: blockAt.x, y: blockAt.y, kind: 'crate' }],
+      block_lib: { crate: { walk: true } },
+      buttons: [{ x: buttonAt.x, y: buttonAt.y, id: 'button_A0' }],
+      buttonLib: { button_A0: { kind: 'button', holds: 'sw_A0' } },
+      action_lib: { sword: { item: 'Progressive Sword', primitive: 'strike', condition: 'strikes' } },
+    };
+    // ⛓ the library database stores a document with its keys SORTED (content addressing), so the five are compared in
+    //   key-sorted form: every value equal, the order the database's own (the byte-level pin is the vitest's, in memory)
+    const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object'
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+    const fiveOf = (payload) => json(sorted(Object.fromEntries(Object.keys(FIVE).map((k) => [k, payload?.[k] ?? null]))));
+    const filed = stampLibraryIdentity({
+      ...pack, library_id: 'capture-complete-five', name: 'Room 0 with blocks, buttons and button actions',
+      entries: [{ ...room, payload: { ...p, ...FIVE } }],
+    });
+    if (!await paste(filed, () => S()?.library_id === filed.library_id && S()?.mounted === true, 'the SET arm holds the five-field room')) return tc.getOverallResult();
+    const fileOut = await reportRules('file');
+
+    // ── open, close unedited: the capture runs ──
+    doc().getElementById('editSetRowOpen_0').click();
+    const opened = await tc.pollForCondition(() => S()?.openRoom === 0, 'room 0 opens', WAIT, 100);
+    tc.reportCondition('room 0 opens in the SET arm', !!opened);
+    if (!opened) return tc.getOverallResult();
+    const n1 = savedCount();
+    doc().getElementById('editRoomClose').click();
+    tc.reportCondition('room 0 closed', !!await tc.pollForCondition(() => S()?.openRoom === null, 'room 0 closed', WAIT, 100));
+    await savedAfter(n1, 'the close was filed');
+    const closedOut = await reportRules('closed');
+    const regionsOf = (r) => json(r?.regions ?? null);
+    tc.reportCondition('the file\'s rules.json was written', !!fileOut.rules);
+    tc.assertEqual('the closed room exports exactly as the file (regions)', regionsOf(fileOut.rules), regionsOf(closedOut.rules));
+
+    // ── the saved library, read back from the database (Lab sets save/load): the five, byte-equal ──
+    const savedLib = closedOut.saved ? await withLibrary(dbName, async (lib) => {
+      const got = await lib.getEntry(closedOut.saved.entry_id);
+      for (const { ref } of memberReadsOf(got?.entry ?? got)) {
+        const d = await lib.get(ref);
+        if (d.status === 'held' && Array.isArray(d.doc?.entries)) return d.doc;
+      }
+      return null;
+    }) : null;
+    tc.reportCondition('the saved library was read back from the row\'s database', !!savedLib);
+    tc.assertEqual('the saved room 0 keeps blocks, block_lib, buttons, buttonLib and action_lib, every value equal', fiveOf(FIVE),
+      fiveOf(savedLib?.entries?.[0]?.payload));
+
+    // ── reloaded: the read-back library pasted again exports the same ──
+    if (savedLib) {
+      if (!await paste(savedLib, () => S()?.library_id === savedLib.library_id && S()?.mounted === true, 'the SET arm holds the saved library')) return tc.getOverallResult();
+      const reloadedOut = await reportRules('reloaded');
+      tc.assertEqual('the reloaded library exports exactly as the file (regions)', regionsOf(fileOut.rules), regionsOf(reloadedOut.rules));
+      tc.assertEqual('…and the reloaded room still holds the five', fiveOf(FIVE), fiveOf(reloadedOut.saved ? await withLibrary(dbName, async (lib) => {
+        const got = await lib.getEntry(reloadedOut.saved.entry_id);
+        for (const { ref } of memberReadsOf(got?.entry ?? got)) {
+          const d = await lib.get(ref);
+          if (d.status === 'held' && Array.isArray(d.doc?.entries)) return d.doc.entries[0].payload;
+        }
+        return null;
+      }) : null));
+    }
+  } catch (e) {
+    tc.reportCondition(`the capture-keeps-blocks-buttons row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { pageDb = win()?.__labLibrary?.dbName ?? null; } catch { /* the frame may be gone */ }
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await deletePageDb(tc, pageDb, dbName);
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: CAPTURE_ROW_ID,
+  name: 'Maze lab: a room\'s blocks, buttons and button actions survive close, Lab sets save and reload; the export is unchanged',
+  description: 'lab-maze-capture-complete (⚖ Robert 02b836f8): the hosted maze lab on the row\'s own database (asserted absent). '
+    + 'The demo pack\'s room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted '
+    + 'as a one-room library; REPORT writes rules.json. Room 0 is opened and closed unedited (the capture runs); REPORT\'s rules.json '
+    + 'equals the file\'s; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports '
+    + 'the same again. The frame is put back, the world reloaded, the databases deleted.',
+  testFunction: testMazeLabCaptureKeepsBlocksButtons,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

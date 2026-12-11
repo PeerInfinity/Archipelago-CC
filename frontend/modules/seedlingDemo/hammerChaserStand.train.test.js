@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TOTEM64_SEAM, solveCapturedTotem64 } from './hammerPkswHitsRows.js';
 import { withHitAvoidStandBombs } from './jsRuntimeSolver.js';
+import { withWbaFlip } from './wbaFlipSet.js'; // ⛓ WBA SPLIT FLIP: BEFORE pins recorded without the flip set
 import {
     OPP_AIM_CHASERS_COUNTS, resetOppAimChasersCounts, withDashStandSight, withOppAimChasers,
     withPressKillRefugeBombs, withPressKillStartWait, withPressKillStrikeBombs,
@@ -31,7 +32,7 @@ const solveAll4 = ({ oac = false, psb = false, hsb = false, seam }) => {
         return solveCapturedTotem64(seam);
     };
     const withMine = () => withOppAimChasers(oac, () => withPressKillStrikeBombs(psb, () => withHitAvoidStandBombs(hsb, solve)));
-    return withPressKillStartWait(true, () => withPressKillRefugeBombs(true, () => withDashStandSight(true, withMine)));
+    return withWbaFlip(false, () => withPressKillStartWait(true, () => withPressKillRefugeBombs(true, () => withDashStandSight(true, withMine))));
 };
 
 const hitless = (r) => {

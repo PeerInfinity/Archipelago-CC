@@ -42,6 +42,7 @@ export async function setupDesktopLayout(options) {
     panelManagerInstance,
     settingsManager,
     combinedModeData,
+    activeLayoutId,
     runtimeModuleStates,
     getModuleIdFromComponentType,
     filterLayoutContent,
@@ -79,6 +80,7 @@ export async function setupDesktopLayout(options) {
     panelManagerInstance,
     settingsManager,
     combinedModeData,
+    activeLayoutId,
     runtimeModuleStates,
     getModuleIdFromComponentType,
     filterLayoutContent,
@@ -252,6 +254,7 @@ async function loadDesktopLayoutConfig(options) {
     panelManagerInstance,
     settingsManager,
     combinedModeData,
+    activeLayoutId,
     runtimeModuleStates,
     getModuleIdFromComponentType,
     filterLayoutContent,
@@ -286,7 +289,8 @@ async function loadDesktopLayoutConfig(options) {
   try {
     // Select the active layout
     let layoutToLoad = combinedModeData.layoutConfig;
-    const activeLayoutIdFromSettings = await settingsManager.getSetting(
+    // The preset initializeLayoutManager resolved (layoutPresetChoice.js); the bare setting otherwise.
+    const activeLayoutIdFromSettings = activeLayoutId ?? await settingsManager.getSetting(
       'activeLayout',
       'default'
     );

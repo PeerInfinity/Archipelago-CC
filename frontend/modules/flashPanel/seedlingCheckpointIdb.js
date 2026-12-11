@@ -12,6 +12,8 @@
  *    `versionchange` closes an open one at once.
  *  · `unavailable` BY NAME when there is no `indexedDB` (node, some private modes) or the open fails: the call rejects
  *    with that reason and the store reads it as an empty room with `lastError` set.
+ *  · ⛓ seedling-checkpoints-limits: `deleteRun` (one run) and `roomsNewest` (each room's newest run id, from the keys)
+ *    are what the runs and rooms limits delete and order by (`seedlingCheckpointStore.js`).
  *  · Pure of the app: no DOM, no app module. The factory is injectable (node tests pass a fake).
  */
 
@@ -114,6 +116,22 @@ export function createCheckpointIdbBackend({ indexedDB, dbName = CHECKPOINTS_DB_
                 const keys = await req2promise(store.index(CHECKPOINTS_DB_MOUNT_INDEX).getAllKeys(mountHash));
                 await Promise.all(keys.map((k) => req2promise(store.delete(k))));
                 return keys.length;
+            });
+        },
+        /** Delete ONE run of one room (⛓ seedling-checkpoints-limits: a run past the runs limit). */
+        deleteRun(mountHash, runId) {
+            return withStore('readwrite', (store) => req2promise(store.delete([mountHash, runId])).then(() => undefined));
+        },
+        /**
+         * Every room in the database with its NEWEST run's id, `[{mount, newestRunId}]` (⛓ seedling-checkpoints-limits:
+         * the rooms limit orders rooms by their newest run). Read off the keys alone: no stored run is read.
+         */
+        roomsNewest() {
+            return withStore('readonly', async (store) => {
+                const keys = await req2promise(store.getAllKeys());
+                const newest = new Map();
+                for (const [mount, runId] of keys) if (!newest.has(mount) || runId > newest.get(mount)) newest.set(mount, runId);
+                return [...newest].map(([mount, newestRunId]) => ({ mount, newestRunId }));
             });
         },
         /** Every row of the database, `[{key, value}]` (the in-app isolation's snapshot). */

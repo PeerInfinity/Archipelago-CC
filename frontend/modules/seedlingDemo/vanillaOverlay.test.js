@@ -505,7 +505,10 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   two-body pinch rows; re-recorded from the producers (5bfa702d -> fe2659db; atlas id b22a7784 -> b5341b18).
             //   No sub-region, exit or location moves; the overlay fixture is byte-equal to a fresh build.
             // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): re-recorded from the producers (fe2659db -> 00ed4888; atlas id b5341b18 -> b8b02b00).
-            .toBe('00ed4888496bb3aaa9774cae0cc46a67');
+            // ⛓ tile-door-sink (⚖ Robert 2026-12-10, the door fix): an out_ door nobody lands on is an analyzer exit sink and
+            //   sub-region ids are stable labels: L16/L72/L73 rows re-priced, L73 r0c4<->r8c2 gone, no sub-region renamed;
+            //   re-recorded from the producers (00ed4888 -> 2ee558f9; atlas id b8b02b00 -> b0493f5c).
+            .toBe('2ee558f92cd10f882cf064ae65a841c6');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);
