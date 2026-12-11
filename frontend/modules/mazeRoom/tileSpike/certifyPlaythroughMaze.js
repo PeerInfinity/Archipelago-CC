@@ -200,15 +200,20 @@ export function atlasLandings(atlas, rules) {
  *   `permissiveBindings`; pass it from the producer, never a copy): a row on one of those where the maze world is
  *   STRICTER is accepted by that name (⚖ 2026-10-26, session tile-primitives-sphere-order-2 — L89's Feather, entered
  *   only from above, which the rules leave at Swim); a LOOSER row there is still a problem. `landings` = a TEST-ONLY
- *   override of `atlasLandings` (Map AP exit name → {x, y}); absent, the result is exactly what it was
+ *   override of `atlasLandings` (Map AP exit name → {x, y}); absent, the result is exactly what it was.
+ *   `entranceLandingTerms: false` = TEST-ONLY, the mutant of a member's entrance terms (`landingTermsAt`)
  */
 export function certifyPlaythroughMaze(rules, helpers, {
     native, regions, atlas, permissive = [], rows: wantRows = false, landings: landingsIn = null,
+    entranceLandingTerms = true,
 } = {}) {
     if (!atlas) throw new Error('certifier: the atlas is required — a crossing is judged by the cell the game lands it on');
     // ⛓ `landings` (tile-arrival-fix): a TEST-ONLY map AP exit name → {x, y} judged in place of `atlasLandings` — the
     // play-soundness pin certifies with maze PLAY's landings. ⛔ No production caller passes it (pinned by test).
     const landings = landingsIn ?? atlasLandings(atlas, rules);
+    // ⛓ `entranceLandingTerms` (tile-door-sink): TEST-ONLY `false` = the MUTANT of the entrance terms (`landingTermsAt`'s
+    // comment): a member's own entrance rows get no fresh excuse and no own-event skip, as before. ⛔ No production caller
+    // passes it (pinned by test).
     const REGIONS = rules.regions['1'];
     const SIDECARS = rules.preset_sidecars['1'];
     const problems = [];
@@ -401,9 +406,17 @@ export function certifyPlaythroughMaze(rules, helpers, {
         blocked.levels = mergeLevels(...exits.map((e) => arrivalOf(e)?.levels ?? new Map()));
         return blocked;
     };
-    const agree = (label, source, atlas, minimal, out, { notHere = null, why = '', stricterOk = null } = {}) => {
+    const agree = (label, source, atlas, minimal, out, { notHere = null, why = '', stricterOk = null, fresh = null } = {}) => {
         const derived = ruleFromMinimalSets(minimal);
-        return compareRow(label, source, [...new Set([...out.items, ...ruleItems(atlas)])].sort(), mergeLevels(out.levels, ruleLevels(atlas)),
+        const asked = [...new Set([...out.items, ...ruleItems(atlas)])].sort();
+        const f = fresh?.(asked) ?? null;
+        if (f) {
+            const base = notHere;
+            notHere = Object.assign((inv) => Boolean(base?.(inv)), { unadmittedFresh: f.unadmittedFresh });
+            if (base?.unadmitted) notHere.unadmitted = base.unadmitted;
+            if (base?.ownEvent) notHere.ownEvent = base.ownEvent;
+        }
+        return compareRow(label, source, asked, mergeLevels(out.levels, ruleLevels(atlas)),
             (inv) => holds(derived, inv), (inv) => holds(atlas, inv), notHere, `${explain(atlas)}${why}`, stricterOk);
     };
     /** The atlas's reach over the AP exits BETWEEN `members` (one level world's sub-regions), per inventory. */
@@ -683,6 +696,36 @@ export function certifyPlaythroughMaze(rules, helpers, {
         return entrance || cells.size === 0 || cells.has(home) ? [null, ...out] : out;
     }
 
+    /**
+     * ⛓ tile-door-sink (⚖ design-15 / rules-17 2026-12-10, "N4") — A MEMBER'S OWN ROWS FROM ITS FRESH ENTRANCE.
+     * Door sinks moved 44 entrances off their doors onto the game landing beside them, and a landing on the entrance folds
+     * into it (`arrivalsOf`: one search, rows labelled `entrance`). Two terms then apply to those rows:
+     *  (i) `freshFor` (in `priceFrom`): the member's own location and exit rows from its fresh entrance take the existing
+     *      `admittedFresh` excuse, as its in-world pairs and inbound-root rows already do. A STRICTER mismatch (the maze world
+     *      false, the AP rule true) at a point no crossing from outside its world admits is excused BY NAME; a LOOSER one
+     *      (the maze world true, the AP rule false) is never excused (`compareRow`: `derived ? null : …`). L63 r6c9's
+     *      lightpole is the one row it moves (problem → accepted);
+     * (ii) `landingTermsAt`: at an entrance cell that IS a game landing, an event location is not asked holding its own
+     *      event, exactly as at a landing that is not the entrance (counted `[own event]`). It is where the game puts the
+     *      player through those crossings, and holding the event it was collected already.
+     * No admitted-inventory SKIP at the entrance: that would also silence a LOOSER row (the L38↔L39 pocket round trip with
+     * both door gates stripped went quiet that way; pinned). Returns the cell, or null.
+     */
+    function landingTermsAt(name, into) {
+        if (!entranceLandingTerms) return null;
+        const level = carrierOf(SIDECARS, name).playable_payload.atlas_region;
+        const members = new Set(into.sharedWorld?.regions ?? [name]);
+        for (const [from, r] of Object.entries(REGIONS)) {
+            if (members.has(from)) continue;
+            if (SIDECARS[from] && carrierOf(SIDECARS, from).playable_payload.atlas_region === level) continue;
+            for (const e of r.exits.filter((x) => x.connected_region === name)) {
+                const at = landings.get(e.name);
+                if (at && at.x === into.entrance.x && at.y === into.entrance.y) return into.entrance;
+            }
+        }
+        return null;
+    }
+
     /** Price `name`'s targets and locations from one arrival: `null` = its entrance cell, else a landing cell. */
     function priceFrom(world, name, arrival) {
         // A landing's reaches are its own (the cache is keyed by the arrival cell): a throwaway cache, not the world's.
@@ -722,6 +765,10 @@ export function certifyPlaythroughMaze(rules, helpers, {
         // state stands in the pocket, so its rows from that landing are skipped. Sound: whether that crossing's rule is
         // right is its SOURCE's row. An item off the ROW's lattice axis (the region's items and the row's own rule's) reads
         // as held (`admitsOnAxis`), so a rule naming one never skips a point.
+        const landCell = arrival ?? landingTermsAt(name, into);
+        // (i) of `landingTermsAt`'s comment: the member's own rows from its fresh entrance, stricter-only, by name.
+        const freshFor = !arrival && world.sharedWorld && entranceLandingTerms
+            ? (asked) => admittedFresh(world.sharedWorld.regions, name, asked) : null;
         const landsHere = arrival ? Object.values(REGIONS).flatMap((r) => r.exits.filter((e) => e.connected_region === name
             && landings.get(e.name)?.x === arrival.x && landings.get(e.name)?.y === arrival.y).map((e) => e.access_rule ?? { rule: 'True_' })) : [];
         const notHereFor = (rowRule) => {
@@ -757,7 +804,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
             // ⛓ An EVENT location is not asked, at a landing, holding its own event (session tile-primitives-sphere-order-8, ⚖
             // "World doors + framing"): the crossing that lands there may need it (L65 → L63's pocket needs the pole lit), and
             // holding it, it was collected already — a cut is never reached again holding its item. Named (`why: own event`).
-            const own = arrival && loc.event ? (loc.item?.name ?? loc.name) : null;
+            const own = landCell && loc.event ? (loc.item?.name ?? loc.name) : null;
             let notHere = arrival ? notHereFor(loc.access_rule) : null;
             if (own !== null) {
                 const base = notHere;
@@ -766,7 +813,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
                 notHere.ownEvent = (inv) => inv.includes(own);
             }
             const v = agree(label, name, loc.access_rule ?? { rule: 'True_' }, t.minimal, out, {
-                stricterOk: permissiveWhy(name, loc.name), notHere,
+                stricterOk: permissiveWhy(name, loc.name), notHere, fresh: freshFor,
             });
             record(locationRow(name, loc, arrivalTag, label, t.minimal, v));
             lines.push(`${name}@${t.locationName}${lineTag}=${JSON.stringify(t.minimal)}`);
@@ -776,7 +823,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
             if (inWorld.has(to)) continue;
             if (!byTarget.has(to)) { problems.push(`${name}: its exit(s) to ${to} are not priced${tag}`); continue; }
             const atlas = anyOf(REGIONS[name].exits.filter((e) => e.connected_region === to).map((e) => e.access_rule ?? { rule: 'True_' }));
-            const v = agree(`${name} → ${to}${tag}`, name, atlas, byTarget.get(to), out, { notHere: notHereFor(atlas) });
+            const v = agree(`${name} → ${to}${tag}`, name, atlas, byTarget.get(to), out, { notHere: notHereFor(atlas), fresh: freshFor });
             record(exitRow(name, to, arrivalTag, `${name} → ${to}${tag}`, byTarget.get(to), atlas, perExit.get(to), v));
             lines.push(`${name}->${to}${lineTag}=${JSON.stringify(byTarget.get(to))}`);
         }

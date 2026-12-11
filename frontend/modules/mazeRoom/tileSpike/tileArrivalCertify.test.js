@@ -1,8 +1,8 @@
 /**
  * ⛓ tile-arrival-fix — PLAY SOUNDNESS, the fast row: the certifier judged at maze PLAY's landings (`landings`, test-only)
  * instead of the game's (`atlasLandings`). Play lands on the game's tile everywhere but the named
- * `ARRIVAL_TILE_EXCEPTIONS`, so only the regions those land in can differ from the committed verdicts: certify exactly
- * those, at play's landings, and they must raise no problem beyond the named `EXPLAINED_PROBLEMS`. The whole game at
+ * `ARRIVAL_TILE_EXCEPTIONS` (EMPTY since tile-door-sink), so only the regions those land in can differ from the committed
+ * verdicts: certify those, plus the old exception's region L72 r0c11, at play's landings, and they must raise no problem beyond the named `EXPLAINED_PROBLEMS`. The whole game at
  * play's landings (exactly the 3 explained) is the train row, `tileArrival.train.test.js`.
  *
  * ⛔ The mutant (play back to the first-exit pick, the measure's (A): 14 rows from 6 crossings landing in another
@@ -28,13 +28,16 @@ describe('tile-arrival-fix — the certifier at PLAY\'s landings', () => {
     const play = playLandings();
     const differ = [...play].filter(([k, at]) => at.x !== G.get(k).x || at.y !== G.get(k).y).map(([k]) => k);
 
-    it('play differs from the game\'s landing on exactly the named exceptions', () => {
+    it('play differs from the game\'s landing on exactly the named exceptions (EMPTY since tile-door-sink)', () => {
         expect(play.size).toBe(G.size);
         expect(differ).toEqual(ARRIVAL_TILE_EXCEPTIONS.map((x) => x.sourceExit));
     });
 
     it('those regions, certified at play\'s landings, raise nothing beyond the explained problems', () => {
-        const regions = [...new Set(differ.map((k) => targetOf.get(k)))];
+        // ⛓ tile-door-sink: with no exception play = G everywhere, so `differ` is empty; the old exception's region (L72
+        // r0c11, pin (g) in tileArrival.test.js) is certified anyway so this row keeps measuring something.
+        const regions = [...new Set([...differ.map((k) => targetOf.get(k)), targetOf.get('level_73__r8c2 -> level_72__r0c11')])];
+        expect(regions).toContain('level_72__r0c11');
         const atPlay = certify(regions, play);
         const atGame = certify(regions, null);
         expect(atPlay.problems).toEqual(atGame.problems);

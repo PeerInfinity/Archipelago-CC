@@ -1,8 +1,10 @@
 /**
  * ⛓ tile-arrival-fix (⚖ Robert 2026-12-09 "Game's tile, 1 exception"): maze PLAY lands every cross-level crossing of
- * `seedling_playthrough_maze` on the GAME's tile (the source exit's `arrivalTile` = the certifier's `atlasLandings`),
- * except the named `ARRIVAL_TILE_EXCEPTIONS`, which keep landing on the exit back (the door). Reset Player in a shared
- * level world goes back to the part of the level the player is in.
+ * `seedling_playthrough_maze` on the GAME's tile (the source exit's `arrivalTile` = the certifier's `atlasLandings`).
+ * The named `ARRIVAL_TILE_EXCEPTIONS` (which would keep landing on the exit back) is EMPTY since tile-door-sink (⚖ Robert
+ * 2026-12-10): the one crossing it held, L73 → L72 r0c11, lands at G (11,1) now that the door it used to land on is an
+ * exit sink and the rows out of r0c11 are priced from (11,1). Reset Player in a shared level world goes back to the part
+ * of the level the player is in.
  *
  * Play is driven as the app drives it: `buildWarehouse` (the maze's own deserializer) → `arrivedFromFor` (procgenPlayer's
  * `user:regionMove`) → `mazeSpawn` (the panel's `_adoptLoadedRegion`). Nothing here re-implements a landing.
@@ -61,7 +63,7 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         expect([...G.keys()].filter((k) => !names.has(k))).toEqual([]);
     });
 
-    it('(a) every crossing the atlas lands lands on the game\'s tile G, except the named list (on the door)', () => {
+    it('(a) every crossing the atlas lands lands on the game\'s tile G (the named exception list is EMPTY)', () => {
         const off = [];
         let onG = 0;
         for (const c of CROSSINGS) {
@@ -75,20 +77,15 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         expect(onG).toBe(G.size - ARRIVAL_TILE_EXCEPTIONS.length);
     });
 
-    it('(g) the exception is keyed on (source exit, target region) and lands on the door (11,0) exactly', () => {
-        expect(ARRIVAL_TILE_EXCEPTIONS.map((x) => [x.sourceExit, x.target])).toEqual([
-            ['level_73__r8c2 -> level_72__r0c11', 'level_72__r0c11'],
-        ]);
-        for (const x of ARRIVAL_TILE_EXCEPTIONS) expect(x.reason.length).toBeGreaterThan(40);
+    it('(g) L73 → L72 r0c11 lands on G (11,1), like every other crossing — not on its door (11,0)', () => {
+        expect(ARRIVAL_TILE_EXCEPTIONS).toEqual([]);
         const c = CROSSINGS.find((k) => k.exitName === 'level_73__r8c2 -> level_72__r0c11');
         expect(c).toBeTruthy();
-        expect(landOf(c)).toEqual({ x: 11, y: 0 });
         expect(G.get(c.exitName)).toEqual({ x: 11, y: 1 });
+        expect(landOf(c)).toEqual({ x: 11, y: 1 });
         const w = WAREHOUSE.get(c.target).world;
         expect(getExitAt(w, 11, 0)?.targetRegion).toBe('level_73__r8c2');
-        // keyed on BOTH: the same source exit with another target, or another exit into the target, is not excepted
-        expect(arrivalTileException('level_73__r8c2 -> level_72__r0c11', 'level_72__r6c17')).toBe(false);
-        expect(arrivalTileException('somewhere -> level_72__r0c11', 'level_72__r0c11')).toBe(false);
+        expect(arrivalTileException('level_73__r8c2 -> level_72__r0c11', 'level_72__r0c11')).toBe(false);
     });
 
     it('(d) region pin: every transition\'s play landing is owned by the arrival region, on the maze\'s floor', () => {
@@ -144,8 +141,6 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
             onDoor.push({ name: c.exitName, target: c.target, off: walksOff(w, at),
                 todayStuck: Boolean(getExitAt(w, today.x, today.y)) && !walksOff(w, today) });
         }
-        expect(onDoor.filter((d) => arrivalTileException(d.name, d.target)).map((d) => d.off))
-            .toEqual(ARRIVAL_TILE_EXCEPTIONS.map(() => true));
         expect(onDoor.filter((d) => !d.off).map((d) => d.name).sort()).toEqual(PAD_LANDINGS);
         // ⛓ not made worse: today's landing for each is an exit tile with no walk off too
         expect(onDoor.filter((d) => !d.off).map((d) => [d.name, d.todayStuck])).toEqual(PAD_LANDINGS.map((n) => [n, true]));

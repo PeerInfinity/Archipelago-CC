@@ -1,14 +1,15 @@
 /**
- * ⛓ tile-arrival-fix — the TRAIN pins (⚖ Robert 2026-12-09 "Game's tile, 1 exception").
+ * ⛓ tile-arrival-fix — the TRAIN pins (⚖ Robert 2026-12-09 "Game's tile, 1 exception"; the exception dropped by
+ * tile-door-sink, ⚖ Robert 2026-12-10).
  *
  * (b) PLAY SOUNDNESS, whole game: the certifier over every region, judged at maze PLAY's landings (`landings`,
  *     test-only), raises exactly the 3 named `EXPLAINED_PROBLEMS` — none of the 14 rows the first-exit pick raised.
  * (c) THE EXCEPTION SET, RECOMPUTED: a crossing that lands on the game's tile G (≠ its sub-region's measuring point M,
  *     `shared_world.entrances`) is COVERED when, at every lattice point, (its inbound AP rule ∧ an in-world pair rule
  *     priced from M) ⇒ that pair rule priced from G — the rules (priced from M) never grant what play at G cannot do.
- *     The crossings NOT covered must be exactly `ARRIVAL_TILE_EXCEPTIONS` (which keep landing on the door). A change that
- *     grows or shrinks the set turns this red. (The tile-arrival-measure's `strict5`: L72 r0c11 → r6c17 / → r9c14,
- *     holding Dark Suit, priced from the door.)
+ *     The crossings NOT covered must be exactly `ARRIVAL_TILE_EXCEPTIONS`, which is EMPTY: a change that grows the set
+ *     turns this red. (Until tile-door-sink the set was the tile-arrival-measure's `strict5`, L72 r0c11 → r6c17 / → r9c14
+ *     holding Dark Suit, priced from the door tile (11,0); the door is an exit sink now, so they are priced from (11,1).)
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,7 +37,7 @@ describe('tile-arrival-fix — train pins', () => {
         for (const x of EXPLAINED_PROBLEMS) expect(problems.some((p) => p.startsWith(`${x.label} holding`)), x.label).toBe(true);
     }, 3_600_000);
 
-    it('(c) the crossings whose game tile the rules do not cover are exactly ARRIVAL_TILE_EXCEPTIONS', () => {
+    it('(c) the crossings whose game tile the rules do not cover are exactly ARRIVAL_TILE_EXCEPTIONS (EMPTY)', () => {
         const ruleOf = (minimal, unreachable) => ({
             rule: 'Or',
             children: unreachable ? [] : minimal.map((m) => {
@@ -104,7 +105,9 @@ describe('tile-arrival-fix — train pins', () => {
                 }
             }
         }
-        expect(landingsChecked).toBeGreaterThan(100); // not vacuous (the measure: 148 landings ≠ M)
+        // not vacuous. The measure was 148 landings ≠ M; since tile-door-sink 87: door sinks moved 44 entrances onto the
+        // game landing beside them, and a landing equal to M is not a crossing this test needs to check.
+        expect(landingsChecked).toBeGreaterThan(60);
         expect([...notCovered].sort()).toEqual(ARRIVAL_TILE_EXCEPTIONS.map((x) => `${x.sourceExit}|${x.target}`).sort());
     }, 3_600_000);
 });
