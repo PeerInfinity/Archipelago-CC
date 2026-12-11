@@ -350,7 +350,11 @@ describe('rules-k-exempt-fix on the delivered set', () => {
         const grid = playthroughGridFor(level);
         const ox = grid.origin?.x ?? 0, oy = grid.origin?.y ?? 0;
         const held = [key({ flag: 'hasDarkSuit' })];
-        expect(walks(grid, [1 - ox, 8 - oy], [1 - ox, 9 - oy], held)).toBe(true);
+        // ⛓ tile-door-sink: the L75 door (1,9) is a door SINK beside its own landing (1,8): stepping onto it IS taking the
+        // door, and it carries no condition (no arm), so leaving by it is free.
+        const door = grid.cells[(9 - oy) * grid.width + (1 - ox)];
+        expect(door).toMatchObject({ kind: 'sink', sunkFrom: 'open', conditions: [] });
+        expect(door.labels).toContain('door');
         expect(walks(grid, [1 - ox, 8 - oy], [3 - ox, 2 - oy], held)).toBe(false);
         expect(walks(grid, [1 - ox, 8 - oy], [3 - ox, 2 - oy], [...held, ARM])).toBe(true);
     });
