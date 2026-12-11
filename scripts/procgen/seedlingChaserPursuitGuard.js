@@ -104,6 +104,30 @@ import { PLAYER_GUARD_PROFILE, guardClassOf, bodyRegion } from './seedlingFireCh
 import { stampOccupancy } from './seedlingTrapTongueGuard.js';
 import { T, BLOCKING, TERRAIN_TILE, label, xy } from './seedlingHolderParking.js';
 import { anyOf } from '../../frontend/modules/flashPanel/seedlingSemantics.js';
+import { effectiveArmOf } from './seedlingWeaponEffect.js';
+
+/**
+ * ⚠ PROTOTYPE (tile-weapon-effect Phase 0): (a) the per-class weapon-effect arm (`SEEDLING_PROTO_WEAPON_EFFECT=1`) and
+ * (b′) the leash followed off an exempt cell (`SEEDLING_PROTO_LEASH_FOLLOW=lava|all`). OFF = base, byte for byte.
+ */
+export const PROTO = Object.freeze({
+    weaponEffect: globalThis.process?.env?.SEEDLING_PROTO_WEAPON_EFFECT === '1',
+    leashFollow: globalThis.process?.env?.SEEDLING_PROTO_LEASH_FOLLOW ?? '',
+});
+/** Every (a) decision the prototype made, for the report: `{site, body, dropped, empty}`. */
+export const PROTO_WEAPON_LOG = [];
+/** (a): the class's arm narrowed by the weapon-effect table; an empty arm keeps the old arm and is logged as a STOP. */
+export function weaponArmOf(armOf, { site = 'K' } = {}) {
+    if (!PROTO.weaponEffect) return armOf;
+    return (tag, body = '') => {
+        const a = armOf(tag);
+        if (!a.arm) return a;
+        const e = effectiveArmOf(a.arm, tag);
+        if (e.empty) { PROTO_WEAPON_LOG.push({ site, tag, body, empty: true, dropped: e.dropped }); return a; }
+        if (e.dropped) PROTO_WEAPON_LOG.push({ site, tag, body, dropped: e.dropped });
+        return { ...a, arm: e.arm, src: `${a.src} − weapon effect (${e.dropped?.join(',') ?? 'none'})` };
+    };
+}
 
 const NO_ROCK = Object.freeze({ tiles: [] });
 const DIRS4 = Object.freeze([[0, -1], [1, 0], [0, 1], [-1, 0]]);
@@ -358,7 +382,7 @@ export function chaserGuardCells(body, {
     grid, tileTypes, centre, exempt = new Set(), profile = PLAYER_GUARD_PROFILE, classOf = guardClassOf, contactOf = contactHitsOf,
     pursuit = pursuitFaster, doorwayOf = ONE_DOORWAY,
 }) {
-    const parts = { unfollowed: new Set(), exemptStep: new Set(), chainCut: new Set() };
+    const parts = { unfollowed: new Set(), exemptStep: new Set(), chainCut: new Set(), leashStep: new Set() };
     const cls = classOf(body.tag);
     const { width, height, cells } = grid;
     const candidate = cls.homing && cls.runRange > 0 && contactOf(body.tag);
@@ -415,7 +439,24 @@ export function chaserGuardCells(body, {
                 for (const i of run) { cut.add(i); chainCut.add(i); }
             }
         }
-        Object.assign(parts, { unfollowed, exemptStep, chainCut });
+        // ⚠ PROTOTYPE (b′), tile-weapon-effect: the LEASH FOLLOWS the body (`Bob.as:59` measures `runRange` from where the
+        // body IS, not from its spawn), so a player who arrives on an exempt zone cell and steps straight OUT of the zone is
+        // still chased. The step off an exempt zone cell onto a player cell outside the zone that the body follows is
+        // charged: `lava` = only a swim tile of the body's own flood, for a class that swims there (`speedByTerrain.swim`,
+        // its lava not lethal: `ENEMY_CLASSES[tag].terrain`); `all` = any followed cell (information). Only ADDS cut cells.
+        const leashStep = new Set();
+        if (PROTO.leashFollow) {
+            const swims = (i) => SWIM_TILES.includes(tileTypes.get(i)) && region.has(i) && !cls.lethalTiles.has(tileTypes.get(i))
+                && (CHASERS[body.tag]?.speedByTerrain?.swim ?? 0) > 0;
+            for (const i of zone) {
+                if (!exempt.has(i)) continue;
+                for (const n of neighbours(i, width, height)) {
+                    if (zone.has(n) || exempt.has(n) || !player(n) || cut.has(n)) continue;
+                    if (PROTO.leashFollow === 'lava' ? swims(n) : followed(n)) { cut.add(n); leashStep.add(n); }
+                }
+            }
+        }
+        Object.assign(parts, { unfollowed, exemptStep, chainCut, leashStep });
     }
     return {
         body: label(body), tag: body.tag, centre, nominal, walkSpeed: profile.walkSpeed, runRange: cls.runRange,
@@ -430,7 +471,8 @@ export function chaserGuardCells(body, {
  * doorwayOf}`.
  * Returns the stamped grid, the guarding bodies (`guards`), the K candidates (b) dropped (`dropped`) and refusals.
  */
-export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
+export function stampChaserGuards(room, { armOf: armOf0 = killArmOf, ...opts } = {}) {
+    const armOf = weaponArmOf(armOf0, { site: 'K' });
     // `grid` is the grid K MEASURES (the bodies' floods, the zones, the cuts): the one before T's gates, which a body's
     // flood would read as solid (`bodyRegion`: a conditioned non-terrain cell). `onto` (default `grid`) is the grid the arm is
     // STAMPED on: T's, so a T cell gains the arm beside T's gate.
@@ -447,13 +489,14 @@ export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
             dropped.push({ body: v.body, terrainTypes: v.terrainTypes, kCut: v.kCut.size, why: 'term (b): outrun on no tile of its flood' });
         }
         if (!v.guards || v.cut.size === 0) continue;
-        const arm = armOf(body.tag);
+        const arm = armOf(body.tag, v.body);
         if (arm.refuse) { refused.push(`${v.body}: ${arm.refuse}`); continue; }
         if (arm.free) continue;
         const k = JSON.stringify(arm.arm);
         if (!armCells.has(k)) armCells.set(k, { arm: arm.arm, cells: new Set() });
         for (const i of v.cut) armCells.get(k).cells.add(i);
         guards.push({
+            ...(v.leashStep.size ? { leashStep: cellsOf(v.leashStep) } : {}),
             body: v.body, faster: v.faster, runRange: v.runRange, zone: v.zone.size, cut: cellsOf(v.cut), arm: arm.arm, armSrc: arm.src,
         });
     }
@@ -462,7 +505,7 @@ export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
     const charged = new Set([...armCells.values()].flatMap(({ cells }) => [...cells]));
     // K-b′ (tile-k-bprime-lure): the bodies K kept no cut for, when the caller supplies the engine's lures.
     const pinned = room.standLure && room.movingLure
-        ? stampBottlenecks(room, out, new Set(guards.map((g) => g.body)), { armOf })
+        ? stampBottlenecks(room, out, new Set(guards.map((g) => g.body)), { armOf: weaponArmOf(armOf0, { site: "K-b'" }) })
         : { cells: out, bottlenecks: [] };
     return { grid: pinned.cells, guards, dropped, refused, charged: cellsOf(charged), bottlenecks: pinned.bottlenecks };
 }
@@ -719,7 +762,7 @@ export function stampBottlenecks(room, out, keptBodies, { armOf = killArmOf, hol
         }
         const census = bottleneckCensusOf(body, { grid, centre: centreOf(body), standLure });
         if (!census?.spawnCut) continue;
-        const arm = armOf(body.tag);
+        const arm = armOf(body.tag, census.body);
         const rec = { body: census.body, spawn: census.spawn, resting: census.resting, lures: census.lures, gates: [] };
         records.push(rec);
         if (arm.refuse || arm.free) { rec.arm = arm.refuse ?? 'free'; continue; }
