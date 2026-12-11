@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TOTEM64_SEAM, solveCapturedTotem64 } from './hammerPkswHitsRows.js';
 import { REFUSAL_STAND_BOMBS_COUNTS, withHitAvoidStandBombs, withRefusalStandBombs } from './jsRuntimeSolver.js';
+import { withWbaFlip } from './wbaFlipSet.js'; // ⛓ WBA SPLIT FLIP: BEFORE pins recorded without the flip set
 import {
     withDashStandSight, withOppAimChasers, withPressKillRefugeBombs, withPressKillStartWait,
 } from './solverBot.js';
@@ -27,7 +28,7 @@ const solveFive = ({ rsb = false, seam }) => {
         return solveCapturedTotem64(seam);
     };
     const withMine = () => withOppAimChasers(true, () => withHitAvoidStandBombs(true, () => withRefusalStandBombs(rsb, solve)));
-    return withPressKillStartWait(true, () => withPressKillRefugeBombs(true, () => withDashStandSight(true, withMine)));
+    return withWbaFlip(false, () => withPressKillStartWait(true, () => withPressKillRefugeBombs(true, () => withDashStandSight(true, withMine))));
 };
 
 describe('REFUSAL_STAND_BOMBS — re-measure-9 F1 32:10 under the five switches (L40 Totem 64,144)', () => {
