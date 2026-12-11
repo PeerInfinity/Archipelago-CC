@@ -1,0 +1,4 @@
+ARM false prefix same env 
+{"name":"37:8 L63->L65","ok":true,"ticks":617,"work":2309,"answer":"6fc9184e21ed","from":"t0","ms":18627,"passes":"dashless:refused/w2049 full:617t/0h/w260","verbs":["bridge","dodge","kill","walk"],"budgetCut":false,"msg":null,"arm":[]}
+{"name":"L65->L68 (184,64)","ok":false,"ticks":null,"work":95,"answer":"d1d95c6dd55d","from":"L65 (136.0,24.0) t617 primary=?","ms":456,"passes":"dashless:refused/w56 full:refused/w39","verbs":null,"budgetCut":false,"msg":"levelRun: a WandShot in level 65 would collide with 1 Enemy-typed bod(ies) this run cannot place: turret@64,112. `WandShot`'s ctor pushes \"Enemy\" onto its own solids, so a live enemy STOPS a shot — and a live enemy is invisible to `collidesSolid`, which only sees the ones something has flipped to \"S","arm":[]}
+FULL null

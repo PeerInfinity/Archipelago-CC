@@ -1,0 +1,5 @@
+ARM true prefix off env SEEDLING_WALK_BLADE_ARM=1
+{"name":"37:8 L63->L65","ok":true,"ticks":617,"work":2309,"answer":"6fc9184e21ed","from":"t0","ms":18738,"passes":"dashless:refused/w2049 full:617t/0h/w260","verbs":["bridge","dodge","kill","walk"],"budgetCut":false,"msg":null,"arm":[]}
+{"name":"L65->L68 (184,64)","ok":true,"ticks":593,"work":200,"answer":"00ff039aabc7","from":"L65 (136.0,24.0) t617 primary=?","ms":677,"passes":"dashless:667t/0h/w57 full:593t/0h/w143/window","verbs":["kill","walk"],"budgetCut":false,"msg":null,"arm":[{"t":617,"level":65,"from":"wand","slot":0},{"t":617,"level":65,"from":"wand","slot":0}],"legHits":[]}
+{"name":"L68 Health (16,16)","ok":true,"ticks":163,"work":173,"answer":"7aecb8d43c92","from":"L68 (24.0,72.0) t1210 primary=?","ms":428,"passes":"dashless:184t/0h/w55 full:163t/0h/w118","verbs":["keylock","walk","wand"],"budgetCut":false,"msg":null,"arm":[]}
+FULL {"ticks":1373,"hits":[],"deaths":0,"end":{"level":68,"x":24,"y":23.650000000000038,"deaths":0}}

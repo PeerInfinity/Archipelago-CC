@@ -1,0 +1,5 @@
+ARM false prefix same env SEEDLING_WAND_SHOT_ENEMY_BODIES=1
+{"name":"37:8 L63->L65","ok":true,"ticks":617,"work":2309,"answer":"6fc9184e21ed","from":"t0","ms":19652,"passes":"dashless:refused/w2049 full:617t/0h/w260","verbs":["bridge","dodge","kill","walk"],"budgetCut":false,"msg":null,"arm":[]}
+{"name":"L65->L68 (184,64)","ok":true,"ticks":695,"work":288,"answer":"b66bb6016c58","from":"L65 (136.0,24.0) t617 primary=?","ms":969,"passes":"dashless:697t/1h/w58 full:695t/1h/w144/window hit-avoid:refused/w86/cut:window/tries2","verbs":["kill","walk"],"budgetCut":false,"msg":null,"arm":[],"legHits":["chaser:bob@208,80@t1282"]}
+{"name":"L68 Health (16,16)","ok":true,"ticks":184,"work":199,"answer":"a43e32edf06d","from":"L68 (24.0,72.0) t1312 primary=?","ms":338,"passes":"dashless:184t/0h/w58 full:184t/0h/w141","verbs":["keylock","walk","wand"],"budgetCut":false,"msg":null,"arm":[]}
+FULL {"ticks":1496,"hits":["chaser:bob@208,80@t1282"],"deaths":0,"end":{"level":68,"x":24,"y":23.400000000000013,"deaths":0}}
