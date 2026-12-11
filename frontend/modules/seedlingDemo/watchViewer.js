@@ -318,6 +318,7 @@ import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import { WATCH_SET_ATLAS, handoverRefusalOf, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
 import { statusLineAtTake } from './watchSaveLine.js';
+import { atlasBaseTag, edgeSentence, neighbourLevel, pickLevel, roomDirtyOf, searchWithLevel } from './watchEditLevel.js';
 import { levelSetContentHash } from '../procgenCore/levelSetReference.js';
 import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { REDO_COMMAND_ID, TOOLS, UNDO_COMMAND_ID } from '../procgenCore/editorView.js';
@@ -4387,13 +4388,10 @@ async function mountBootPanel(params, lifetime, {
         }
         const here = block.boot.level;
         const at = atlasLevels.indexOf(here);
-        const next = at === -1
-            ? (dir > 0 ? atlasLevels[0] : atlasLevels[atlasLevels.length - 1])
-            : atlasLevels[at + dir];
+        // ⛓ lab-edit-level-picker: the walk and its edge sentence live in `watchEditLevel.js`, shared with EDIT's box.
+        const next = neighbourLevel(atlasLevels, here, dir);
         if (next === undefined) {
-            $('bootNote').textContent = `level ${here} is the ${dir > 0 ? 'last' : 'first'} `
-                + `level this atlas holds (${atlasLevels.length} of them), so there is no `
-                + `${dir > 0 ? 'next' : 'previous'} one`;
+            $('bootNote').textContent = edgeSentence(atlasLevels, here, dir);
             return;
         }
         await setLevel(next, at === -1
@@ -9719,8 +9717,83 @@ async function runEditor(params, lifetime) {
         baseRecord = record;
         editorUi?.destroy();
         editorUi = mountEditor();
+        keptOps = [];
+        syncLevelBox();
         return true;
     };
+
+    /* ── ⛓⛓ THE LEVEL BOX (lab-edit-level-picker, ⚖ Robert 2026-12-10 f9883018) ── */
+
+    /**
+     * ⛓ SOLVE/MANUAL's ◀ level ▶, on this arm: a pick opens the COMMITTED ATLAS room through `openBase` with the
+     * SAME tag the launch line builds (`atlasBaseTag`), in place — a remount would drop a HELD set — and only a
+     * SUCCESSFUL open writes `?level=` (`replaceState`, so no history entry). The walk is the boot panel's
+     * (`neighbourLevel` over the atlas's levels, ascending, as `stepLevel` walks them) and its edge sentence too.
+     *
+     * ⚖ Q2 "Ask first": a room holding unsaved edits asks `discardPrompt` (Robert's words) before it is dropped.
+     * `roomDirty` is the ONE predicate, and ⚖ Robert 2026-12-11 (594d8e4c, "No, unless edited since") says what it
+     * means: the edit list differs from `keptOps`, the list at the open (`[]`) or at the last ROOM download (PAYLOAD
+     * or OEL, `markRoomKept`). An undo back to that list is clean again (`roomDirtyOf` compares by value).
+     *
+     * ⛔ DISABLED while a SET room is on the canvas: that room's edits reach the set by CLOSE, and the set editor is
+     * left alone. No sentence says so; the SET's own controls are right below.
+     */
+    const walkLevels = [...atlasLevels].sort((a, b) => a - b);
+    let keptOps = [];
+    const roomDirty = () => (session ? roomDirtyOf(session.ops(), keptOps) : false);
+    const markRoomKept = () => { keptOps = session ? session.ops() : []; };
+    function syncLevelBox() {
+        const level = session?.record().level;
+        $('editLevel').value = Number.isInteger(level) ? String(level) : '';
+        const locked = baseTag?.kind === 'set-room';
+        for (const id of ['editLevel', 'editPrev', 'editNext']) $(id).disabled = locked;
+    }
+    const openAtlasLevel = (level) => {
+        if (!openBase(atlasBaseTag(vanillaSetId, level))) return false;
+        editorUi.palette.setType(DEFAULT_PLACE_TYPE);
+        editorUi.setMode('off');
+        redraw(`EDIT — ${describeBase(baseTag)}`);
+        return true;
+    };
+    const pickEditLevel = (wanted) => {
+        const outcome = pickLevel({
+            here: session?.record().level ?? null,
+            wanted,
+            dirty: roomDirty(),
+            confirm: (text) => window.confirm(text),
+            open: openAtlasLevel,
+            writeUrl: (level) => window.history.replaceState(null, '',
+                `${window.location.pathname}?${searchWithLevel(window.location.search, level)}`),
+        });
+        // ⛓ Cancel, or a refusal (`openBase`'s own sentence is on the status line): the box names the open room again.
+        if (outcome !== 'opened') syncLevelBox();
+        return outcome;
+    };
+    function wireLevelBox() {
+        const stepEdit = (dir) => {
+            const here = session?.record().level;
+            const next = neighbourLevel(walkLevels, here, dir);
+            if (next === undefined) {
+                $('status').className = '';
+                $('status').textContent = edgeSentence(walkLevels, here, dir);
+                return;
+            }
+            pickEditLevel(next);
+        };
+        lifetime.on($('editPrev'), 'click', () => stepEdit(-1));
+        lifetime.on($('editNext'), 'click', () => stepEdit(1));
+        // ⛔ A `change` to the level already open is not a change (the blur re-fire the boot panel guards): `pickLevel`
+        //   answers 'same' and nothing happens.
+        lifetime.on($('editLevel'), 'change', () => {
+            const wanted = Number($('editLevel').value);
+            if (!Number.isInteger(wanted) || $('editLevel').value === '') {
+                syncLevelBox();
+                return;
+            }
+            pickEditLevel(wanted);
+        });
+        syncLevelBox();
+    }
 
     /* ── THE MOUNT ────────────────────────────────────────────────── */
 
@@ -10214,13 +10287,14 @@ async function runEditor(params, lifetime) {
     const handed = takeEditHandover();
     const opened = handed
         ? openBase(handed.base, [], handed.record)
-        : openBase({ kind: 'atlas', set_id: vanillaSetId, level: wantLevel });
+        : openBase(atlasBaseTag(vanillaSetId, wantLevel));
     if (!opened) {
         window.__editorEdit = { status: 'refused', base: null, edits: 0 };
         return;
     }
     editorUi.palette.setType(DEFAULT_PLACE_TYPE);
     editorUi.setMode('off');
+    wireLevelBox();
     renderSetRooms();
     setNote('no level set loaded — paste one into the LOAD box above (schema v1, `rooms`) and '
         + 'its rooms are offered here, with the whole SET EDITOR below them. ⛓ An OVERLAY '
@@ -10482,9 +10556,11 @@ async function runEditor(params, lifetime) {
      * ⛔ BROWSER DOWNLOADS ONLY — the page NEVER writes `fixtures/`. Committing
      * a room stays a CLI act, which is the standing law this arc did not touch.
      */
-    lifetime.on($('editDownload'), 'click', () => download(
-        `edit-${baseTag?.kind ?? 'room'}-${session.record().level}.json`,
-        `${JSON.stringify(payloadNow(), null, 2)}\n`, 'application/json'));
+    lifetime.on($('editDownload'), 'click', () => {
+        download(`edit-${baseTag?.kind ?? 'room'}-${session.record().level}.json`,
+            `${JSON.stringify(payloadNow(), null, 2)}\n`, 'application/json');
+        markRoomKept(); // ⚖ 594d8e4c: a room download keeps the edits (the level box asks only if edited since)
+    });
     lifetime.on($('editDownloadOel'), 'click', () => {
         // ⛓ E2 — an OEL is what the game loads, so a room its loader dies on is not written.
         const why = saveRefusal(session.record(), { schema: ogmoSchema });
@@ -10495,6 +10571,7 @@ async function runEditor(params, lifetime) {
         }
         download(`edit-${baseTag?.kind ?? 'room'}-${session.record().level}.oel`,
             recordToOel(session.record()), 'application/xml');
+        markRoomKept(); // ⚖ 594d8e4c, as the PAYLOAD's
     });
 
     /**

@@ -1216,6 +1216,12 @@
             "_comment": "F3, lab-edit-version-lineage (⚖ Robert 2026-12-03, 'Versions, then maze fix'). From an EMPTY library (the row's own database, asserted absent): a lab set's v1 plays through the Lab sets Load; the hosted lab reloaded on its boot query with the row's database; Edit ▸ room 10 names that version, and the lab confirms it in its own library and says so; one PAINT click, CLOSE; the Flash panel offers 'saved as version 2 of …' and nothing swaps; the Lab sets list shows v1 and v2 under ONE lineage; Play it plays v2 with the edited tile and the Presets module then names v2. CONTROL: v1's members as a bundle (the zip door, the same content as a library version): Edit ▸ names no lineage, the close is version 1 of a NEW lineage. Lab frame back to its boot query; Flash panel closed (J4)."
         },
         {
+            "id": "seedling-js-runtime-lab-edit-level-picker",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-edit-level-picker (⚖ Robert 2026-12-10 f9883018, 2026-12-11 594d8e4c). The hosted Seedling lab's EDIT arm at ?source=edit&level=1, the frame's confirm stubbed: a clean ▶ opens the next ATLAS level with no confirm and writes ?level=; an edit + ▶ asks Robert's text and Cancel keeps the level, its edit and the URL; a room download keeps the edits (no confirm after it, nor after an undo back to it); an edit since the download asks, and OK opens level M clean. No game started; the lab frame back to its boot query."
+        },
+        {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
             "enabled": true,
             "category": "Seedling JS lab",

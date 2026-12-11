@@ -1023,6 +1023,14 @@
     <div class="line">
       <span id="editBase" class="note"></span>
     </div>
+    <!-- ⛓ lab-edit-level-picker (⚖ Robert 2026-12-10, f9883018): SOLVE/MANUAL's level box, on this arm. It opens the
+         COMMITTED ATLAS room through the same door as `?source=edit&level=N` and writes `?level=` back
+         (`replaceState`); unsaved edits are asked about first. Disabled while a SET room is on the canvas. -->
+    <div class="line">
+      <label>level <input id="editLevel" type="number" min="0" step="1" style="width:5em"></label>
+      <button id="editPrev" title="the previous level in the atlas">◀</button>
+      <button id="editNext" title="the next level in the atlas">▶</button>
+    </div>
     <!-- ⛓ SEEDLING → MAZE LINK (⚖ Robert 2026-11-14): the open room's converted maze room, in the maze lab, in a
          new tab. Fetches NOTHING until pressed (seedlingMazeLink.js finds the room by content; the reason shows
          when there is none). -->
