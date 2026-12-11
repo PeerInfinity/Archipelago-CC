@@ -81,6 +81,7 @@ import { mergeSaveArray } from './saveArrayRules.js';
 import { R7_GOAL_LEDGER } from './r7Acceptance.js';
 import { CONTACT_FIDELITY } from './contactFidelity.js';
 import { hitPlanRetryAsks } from './hitPlanRetry.js';
+import { pitStarvedRetryAsks } from './pitLandingPick.js';
 
 /** Thrown for a tape that must not ship — by name. */
 export class WasmPlaybackError extends Error {
@@ -1130,6 +1131,8 @@ export const MAX_SOLVE_RETRIES = 1;
 export function expiryAction({ provisional = null, retries = 0, unanswered = true }) {
     // ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF ⇒ false): a plan that bills a hit asks the held retry first
     if (hitPlanRetryAsks(provisional) && unanswered && retries < MAX_SOLVE_RETRIES) return 'retry';
+    // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON ⇒ read): a plan whose pit rung its budget share starved asks it too
+    if (pitStarvedRetryAsks(provisional) && unanswered && retries < MAX_SOLVE_RETRIES) return 'retry';
     if (provisional?.ok) return 'provisional';
     return unanswered && retries < MAX_SOLVE_RETRIES ? 'retry' : 'give-up';
 }

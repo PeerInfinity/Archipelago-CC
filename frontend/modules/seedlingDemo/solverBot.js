@@ -260,7 +260,7 @@ import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow,
-    pitSiblingShare } from './pitLandingPick.js';
+    pitRungStarved, pitSiblingShare } from './pitLandingPick.js';
 import { planTilePath } from './botDriverV2.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
@@ -39027,6 +39027,8 @@ function solveSegmentUnder({
                 const back = rewind.to(t0);
                 const cut = records.splice(rec0);
                 const h0 = hitsNow().length;
+                const eq0 = solverEquips.length; // ⛓ PIT HITLESS COST: a try that selected a slot is not replayed
+                let kept = null;
                 const row = { tile: [s.tx, s.ty], ok: false };
                 // ⛓ PIT RUNG CATCH: the goal's own plan exemption and rides, as the rung found them, put back by `undo`
                 const planExtra0 = goalPlanExtra;
@@ -39068,6 +39070,10 @@ function solveSegmentUnder({
                         const fh0 = (f.playerHits ?? []).length;
                         for (let k = 0; k < PIT_LANDING_PICK.settleTicks; k += 1) f.advance(NO_HELD_PREVIEW);
                         row.settleHits = (f.playerHits ?? []).length - fh0;
+                        // ⛓ PIT HITLESS COST (`reuseTry`): the acceptable try's keys and records, for a replay instead of a search
+                        if (PIT_LANDING_PICK.reuseTry && solverEquips.length === eq0) {
+                            kept = { keys: perTick.slice(t0).map((h) => new Set(h)), records: records.slice(rec0) };
+                        }
                     }
                 } catch (e) {
                     goalPlanExtra = planExtra0;
@@ -39083,28 +39089,84 @@ function solveSegmentUnder({
                     if (failed !== 'SolverRefusal') row.error = failed;
                     row.refused = String(e.message).split('\n')[0].slice(0, 200);
                     spent(e.pitShare);
+                    kept = null;
                 }
-                return { row, undo };
+                return { row, undo, kept };
+            };
+            /**
+             * ⛓ PIT HITLESS COST (`reuseTry`) — drive the picked sibling by REPLAYING its kept try from the same rewind tick
+             * (the same keys through the same view: no search), instead of searching it again. The replay must end as
+             * the try did (its ticks, no hit, the destination level); else it is undone and `null` (the search redrive
+             * follows, as before). Its asks are the view's own (`walk` every `WALK_CHECK_TICKS`), never a search's.
+             */
+            const replayKept = (k) => {
+                const back = rewind.to(t0);
+                const cut = records.splice(rec0);
+                const h0 = hitsNow().length;
+                const planExtra0 = goalPlanExtra;
+                const rides0 = goalRides;
+                const undo = () => {
+                    records.splice(rec0);
+                    records.push(...cut);
+                    back.undo();
+                    goalPlanExtra = planExtra0;
+                    goalRides = rides0;
+                };
+                try {
+                    for (const h of k.keys) {
+                        perTick.push(h);
+                        run.advance(h);
+                    }
+                } catch (e) {
+                    if (pitSiblingTryFailure(e) === null) {
+                        undo();
+                        throw e;
+                    }
+                    undo();
+                    return null;
+                }
+                if (perTick.length - t0 !== k.keys.length || hitsNow().length !== h0 || run.level !== dest) {
+                    undo();
+                    return null;
+                }
+                records.push(...k.records);
+                return { undo };
             };
             const tries = [];
+            const keptOf = new Map(); // ⛓ PIT HITLESS COST: try row → its kept keys/records (`reuseTry`)
             for (const [i, s] of siblings.entries()) {
                 PIT_LANDING_PICK_COUNTS.tried += 1;
                 // ⛓ PIT RUNG BUDGET: a share of what the pass has left, one share kept for the redrive (null: uncapped)
                 const a = attempt(s, pitSiblingShare(pitDeadlineUnitsLeft(), siblings.length - i));
-                tries.push({ ...a.row, s });
+                const r = { ...a.row, s };
+                tries.push(r);
+                if (a.kept) keptOf.set(r, a.kept);
                 a.undo();
             }
             const best = pickPitLanding(tries);
             const note = { goal: [goal.pit.tx, goal.pit.ty], hits: hit, ownTicks: perTick.length - t0,
                 tried: tries.map(({ s, ...r }) => r) };
+            // ⛓ PIT HITLESS COST (`starvedRetry`): the hit plan stands because a sibling ran out of its share — say so
+            const starve = () => {
+                if (!pitRungStarved(note.tried)) return {};
+                PIT_LANDING_PICK_COUNTS.starved += 1;
+                return { starved: true };
+            };
             if (!best) {
-                notePitLandingPick({ ...note, picked: null });
+                notePitLandingPick({ ...note, picked: null, ...starve() });
                 return;
             }
-            const a = attempt(best.s);
-            if (!a.row.ok || a.row.ticks !== best.ticks) {
+            // ⛓ PIT HITLESS COST (`reuseTry`): the kept try replayed; a replay that does not end as the try did → the search
+            const kept = keptOf.get(best) ?? null;
+            const replayed = kept === null ? null : replayKept(kept);
+            if (replayed !== null) {
+                PIT_LANDING_PICK_COUNTS.replayed += 1;
+                note.replayed = true;
+            }
+            const a = replayed ?? attempt(best.s);
+            if (replayed === null && (!a.row.ok || a.row.ticks !== best.ticks)) {
                 a.undo();
-                notePitLandingPick({ ...note, picked: null, redrive: a.row });
+                notePitLandingPick({ ...note, picked: null, redrive: a.row, ...starve() });
                 return;
             }
             PIT_LANDING_PICK_COUNTS.picked += 1;

@@ -90,6 +90,8 @@ import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_ST
 // (`expiryAction` reads `MAX_SOLVE_RETRIES`) and the named failure. ⚠ An import CYCLE (wasmPlayback → wasmArrival →
 // this module): every name below is read inside `createRuntimeSolver`'s closures only, never at module top level.
 import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
+// ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, OFF): a pass whose pit rung was starved by its share is a budget cut
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
 
 /** Refutations of one goal's plans before the goal FAILS, by name (§2.2 step 5). */
 export const MAX_REFUTATIONS = 3;
@@ -893,13 +895,24 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         const solvePass = () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: p.dashMode, adds: p.adds ?? null,
             shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
         // ⛓ hammer-phase FLIPBLOCK (`GOAL_START_WAIT`, OFF ⇒ not reached): a pass a later pass follows asks no wait
+        const starved0 = PIT_LANDING_PICK_COUNTS.starved;
         const answer = GOAL_START_WAIT.enabled ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass();
         answer.pass = p.pass;
+        // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON, `starvedRetry`; the rung counts `starved` only then): a plan whose
+        // pit rung ran a sibling over its budget share is what the BUDGET left — the pass is cut at the budget
+        // (`budgetCut`), and the answer says why (`pitStarved`: the page's held retry runs this pass again).
+        const pitStarved = shouldStop !== null && answer.ok && PIT_LANDING_PICK.enabled
+            && PIT_LANDING_PICK_COUNTS.starved !== starved0;
+        if (pitStarved) {
+            answer.pitStarved = true;
+            limit.first ??= 'budget';
+        }
         if (answer.ok) answer.plan.pass = p.pass;
         const tripped = deadlineOf(answer);
         rows.push({ pass: p.pass, ok: answer.ok, kind: answer.kind ?? null, ticks: answer.ok ? answer.plan.solution.length : null,
             ms: Math.round(clock() - t0), ...(shouldStop ? { work: work.units - w0 } : {}),
             ...(tripped ? { deadline: tripped.first, limit: limit.first ?? null } : {}),
+            ...(pitStarved ? { pitStarved: true, limit: limit.first } : {}),
             ...(answer.ok && answer.plan.modelHits ? { modelHits: { ...answer.plan.modelHits } } : {}) });
         last = answer;
         if (betterAnswer(best, answer)) best = answer;
