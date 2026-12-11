@@ -39,6 +39,8 @@ export const PLANNED_PANELS = Object.freeze({
 
 /** Panels a tutorial is planned for, not written yet: componentType → the planned tutorial. */
 export const NOT_COVERED_YET = Object.freeze({
+    // frontend-mobile-layout-panel (2026-12-11): the panel landed without its tutorial (not in that slice's scope).
+    mobileLayoutPanel: 'a Mobile Layout tutorial (not written yet)',
 });
 
 /**

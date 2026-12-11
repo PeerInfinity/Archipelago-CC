@@ -20,6 +20,9 @@ import panelManager, { PANEL_MANUALLY_CLOSED_EVENT, PANEL_OPEN_REFUSALS, panelOp
 import eventBus, { subscribeWithReplay } from './eventBus.js';
 import { centralRegistry } from './centralRegistry.js';
 import { resolveLayoutPresetId } from '../layout/layoutPresetChoice.js';
+import {
+    ARRANGEMENT_STORAGE_KEY, getLiveMobileLayout, saveArrangement, serializeArrangement, setLiveMobileLayout,
+} from '../layout/mobileArrangement.js';
 
 const presets = JSON.parse(readFileSync(new URL('../../layout-configs/layout_presets.json', import.meta.url), 'utf8'));
 
@@ -84,7 +87,7 @@ class FakeElement extends EventTarget {
 }
 const ROOT = new FakeElement('html');
 
-const GLOBALS = ['document', 'window', 'HTMLElement'];
+const GLOBALS = ['document', 'window', 'HTMLElement', 'localStorage'];
 let savedGlobals;
 let savedBus;
 let savedPm;
@@ -130,7 +133,8 @@ function listed(id) {
  */
 function boot(presetId, { unlisted = ['eventsPanel', 'regionMapPanel'], extraInfo = {}, notImported = [] } = {}) {
     const created = [];
-    const types = [...new Set([...listed('full'), ...unlisted])];
+    // `full` and every small preset (Mobile Layout is in the small ones only, frontend-mobile-layout-panel).
+    const types = [...new Set([...listed('full'), ...listed('default'), ...listed('default+loops'), ...listed('default+flash'), ...unlisted])];
     const definitions = {};
     const states = new Map();
     const info = (t) => ({ ...(extraInfo[t] ?? {}) });
@@ -186,6 +190,11 @@ beforeEach(() => {
     globalThis.document = { createElement: (tag) => new FakeElement(tag), querySelector: () => null };
     globalThis.window = { addEventListener() {}, location: { search: '' } };
     globalThis.HTMLElement = FakeElement;
+    const stored = new Map();
+    globalThis.localStorage = {
+        getItem: (k) => (stored.has(k) ? stored.get(k) : null), setItem: (k, v) => { stored.set(k, String(v)); },
+        removeItem: (k) => { stored.delete(k); },
+    };
     savedBus = {
         events: eventBus.events, publishers: eventBus.publishers, sticky: eventBus.stickyRecords, replays: eventBus.stickyReplays,
     };
@@ -215,7 +224,12 @@ afterEach(() => {
     Object.assign(panelManager, savedPm);
     centralRegistry.panelComponents = savedRegistry.components;
     centralRegistry.moduleIdToComponentType = savedRegistry.byModule;
+    setLiveMobileLayout(null);
 });
+
+/** Put an arrangement in the (fake) storage, as the Mobile Layout panel saves it, before a boot reads it. */
+const store = (arrangement) => globalThis.localStorage.setItem(ARRANGEMENT_STORAGE_KEY, serializeArrangement(arrangement));
+const closeOf = (tab) => tab.find((c) => c.className === MOBILE_TAB_CLOSE_CLASS);
 
 // ---- rows -------------------------------------------------------------------------------------------------------
 describe('the mobile start set, per mode (the preset resolves as on the desktop)', () => {
@@ -336,7 +350,14 @@ describe('a late add (ensurePanel on a panel outside the start set)', () => {
 });
 
 describe('× closes a tab: keep and hide (⚖ S2, js-39 item 3a)', () => {
-    it('every tab has a ×, titled "Close <title>", and it does not select the tab', () => {
+    it('the × is HIDDEN by default (⚖ Robert ebb14898 + 5c0d5f63): no tab renders one', () => {
+        const { m } = boot('default');
+        expect(m.tabBar.children.length).toBeGreaterThan(0);
+        for (const tab of m.tabBar.children) expect(closeOf(tab)).toBeNull();
+    });
+
+    it('with "Show close (×) on tabs" on, every tab has a ×, titled "Close <title>", and it does not select the tab', () => {
+        store({ groups: null, showClose: true });
         const { m } = boot('default');
         for (const tab of m.tabBar.children) {
             const close = tab.find((c) => c.className === MOBILE_TAB_CLOSE_CLASS);
@@ -348,6 +369,7 @@ describe('× closes a tab: keep and hide (⚖ S2, js-39 item 3a)', () => {
     });
 
     it('× then Quick Launch: one instance, no second subscription, the module stays ENABLED, ui:panelManuallyClosed once', async () => {
+        store({ groups: null, showClose: true });
         const { m, created, manager } = boot('default');
         eventBus.publish('app:readyForUiDataLoad', {}, 'boot');
         const type = m.activePanel;
@@ -445,5 +467,136 @@ describe('wiring in the source', () => {
     });
     it('the tutorial executor does not find a panel that has no tab', () => {
         expect(source('modules/tutorials/tutorialLayout.js')).toContain("if (!panel?.element || panel.open === false) return [];");
+    });
+});
+
+// ---- frontend-mobile-layout-panel: the saved arrangement on the live layout ------------------------------------
+// ⚖ Robert 3822ab60, cbab8746, a6381ff3 (js-39 design OK): one arrangement for every mode; a small preset only (tests
+// and automation boot `full` and ignore it); a new panel → after its mobileAfter anchor, else the middle group's end;
+// a missing panel keeps its place; on a phone a change applies at once (no instance made or destroyed).
+const SAVED = [
+    ['clientPanel', 'quickLaunchPanel'],
+    ['regionsPanel', 'tutorialPanel', 'inventoryPanel', 'eventsPanel'],
+    ['exitsPanel', 'locationsPanel'],
+    ['presetsPanel', 'regionGraphPanel', 'optionsPanel'],
+];
+
+describe('the saved arrangement (frontend-mobile-layout-panel)', () => {
+    it('a small boot takes its groups and order; the preset still decides what opens', () => {
+        store({ groups: SAVED, showClose: false });
+        const { m, created } = boot('default');
+        expect(m.columnCount).toBe(4);
+        expect(m.openPanelsOf(0)).toEqual(['clientPanel', 'quickLaunchPanel']);
+        // eventsPanel is in the arrangement but not in the small preset: placed, not opened.
+        expect(m.columnPanels[1].slice(0, 4)).toEqual(['regionsPanel', 'tutorialPanel', 'inventoryPanel', 'eventsPanel']);
+        expect(m.isPanelOpen('eventsPanel')).toBe(false);
+        expect(m.openPanelsOf(3)).toEqual(['presetsPanel', 'regionGraphPanel', 'optionsPanel']);
+        expect(openTypes(m)).toEqual(listed('default').filter((t) => m.panels.has(t)).sort());
+        expect(instancesOf(created, 'eventsPanel')).toHaveLength(0);
+        // The first panel shown: the middle group's (index floor(4/2) = 2) first open one.
+        expect(m.activePanel).toBe('exitsPanel');
+    });
+
+    it('a panel not in the arrangement → the middle group\'s end (4 groups: index 2), or after its mobileAfter anchor', () => {
+        store({ groups: SAVED, showClose: false });
+        const { m } = boot('default', { extraInfo: { regionMapPanel: { mobileAfter: 'regionGraphPanel' } } });
+        // mobileLayoutPanel is in the default preset but not in SAVED: the middle group's end.
+        expect(m.columnPanels[2].slice(0, 2)).toEqual(['exitsPanel', 'locationsPanel']);
+        expect(m.columnPanels[2]).toContain('mobileLayoutPanel');
+        expect(m.isPanelOpen('mobileLayoutPanel')).toBe(true);
+        expect(m.columnPanels[3]).toEqual(['presetsPanel', 'regionGraphPanel', 'regionMapPanel', 'optionsPanel']);
+    });
+
+    it('3 groups: a new panel goes to group index 1 (odd count)', () => {
+        store({ groups: [['clientPanel'], ['regionsPanel'], ['exitsPanel']], showClose: false });
+        const { m } = boot('default');
+        expect(m.columnPanels[1][0]).toBe('regionsPanel');
+        expect(m.columnPanels[1]).toContain('quickLaunchPanel');
+        expect(m.columnPanels[0]).toEqual(['clientPanel']);
+        expect(m.columnPanels[2]).toEqual(['exitsPanel']);
+    });
+
+    it('`full` (tests, automation) ignores the saved groups; the × option still holds', () => {
+        store({ groups: SAVED, showClose: true });
+        const { m } = boot('full');
+        expect(m.columnCount).toBe(presets.full.root.content.length);
+        expect(m.columnPanels[0].slice(0, 3)).toEqual(['quickLaunchPanel', 'tutorialPanel', 'inventoryPanel']);
+        expect(closeOf(m.tabBar.children[0])).not.toBeNull();
+    });
+
+    it('one arrangement for every mode: default+loops keeps the saved groups, its extras at the middle group\'s end', () => {
+        store({ groups: SAVED, showClose: false });
+        const { m } = boot('default+loops');
+        expect(m.columnCount).toBe(4);
+        expect(m.columnPanels[0]).toEqual(['clientPanel', 'quickLaunchPanel']);
+        for (const t of ['loopStatsPanel', 'loopsPanel', 'menuPanel']) {
+            expect(m.columnOf(t)).toBe(2);
+            expect(m.isPanelOpen(t)).toBe(true);
+        }
+    });
+
+    it('a missing panel keeps its place: registered late, it goes back between its saved neighbours', () => {
+        store({ groups: [['quickLaunchPanel', 'eventsPanel', 'inventoryPanel'], ['clientPanel'], ['regionsPanel']], showClose: false });
+        const { m } = boot('default', { notImported: ['eventsPanel'] });
+        expect(m.columnPanels[0].slice(0, 2)).toEqual(['quickLaunchPanel', 'inventoryPanel']);
+        m.registerPanel('eventsPanel', class {}, 'Events', {});
+        expect(m.columnPanels[0].slice(0, 3)).toEqual(['quickLaunchPanel', 'eventsPanel', 'inventoryPanel']);
+        // The saved value is untouched by the boot.
+        expect(JSON.parse(globalThis.localStorage.getItem(ARRANGEMENT_STORAGE_KEY)).groups[0][1]).toBe('eventsPanel');
+    });
+
+    it('a corrupt saved value → the preset\'s groups, no throw, and the value is not overwritten at boot', () => {
+        globalThis.localStorage.setItem(ARRANGEMENT_STORAGE_KEY, '{not json');
+        const { m } = boot('default');
+        expect(m.columnPanels[0].slice(0, 4)).toEqual(['quickLaunchPanel', 'inventoryPanel', 'tutorialPanel', 'mobileLayoutPanel']);
+        expect(globalThis.localStorage.getItem(ARRANGEMENT_STORAGE_KEY)).toBe('{not json');
+        for (const tab of m.tabBar.children) expect(closeOf(tab)).toBeNull();
+    });
+
+    it('the live layout registers itself with the store\'s seam at initialise', () => {
+        const { m } = boot('default');
+        expect(getLiveMobileLayout()).toBe(m);
+    });
+
+    it('a save re-groups the live tabs at once: no instance made or destroyed, the shown panel stays shown', () => {
+        const { m, created } = boot('default');
+        const shown = m.activePanel;
+        const before = created.length;
+        const instances = new Map([...m.panels].map(([t, p]) => [t, p.instance]));
+        saveArrangement({ groups: [['regionsPanel'], [shown, 'quickLaunchPanel'], ['exitsPanel'], []], showClose: false });
+        expect(m.columnCount).toBe(4);
+        expect(m.activePanel).toBe(shown);
+        expect(m.currentColumn).toBe(1);
+        expect(tabTypes(m)).toEqual([shown, 'quickLaunchPanel', ...m.openPanelsOf(1).slice(2)]);
+        expect(created.length).toBe(before);
+        for (const [t, p] of m.panels) expect(p.instance).toBe(instances.get(t));
+        expect(openTypes(m)).toEqual(listed('default').filter((t) => m.panels.has(t)).sort());
+    });
+
+    it('toggling the × option applies live; Reset (no groups) puts the preset\'s grouping back', () => {
+        const { m } = boot('default');
+        saveArrangement({ groups: [['clientPanel'], ['regionsPanel']], showClose: true });
+        expect(m.columnCount).toBe(2);
+        for (const tab of m.tabBar.children) expect(closeOf(tab)).not.toBeNull();
+        saveArrangement({ groups: null, showClose: true });
+        expect(m.columnCount).toBe(3);
+        expect(m.columnPanels[0].slice(0, 4)).toEqual(['quickLaunchPanel', 'inventoryPanel', 'tutorialPanel', 'mobileLayoutPanel']);
+        saveArrangement({ groups: null, showClose: false });
+        for (const tab of m.tabBar.children) expect(closeOf(tab)).toBeNull();
+    });
+
+    it('◀ / ▶ skip an empty group', () => {
+        store({ groups: [['quickLaunchPanel'], [], ['clientPanel'], [], ['regionsPanel']], showClose: false });
+        const { m } = boot('default');
+        m.showPanel('quickLaunchPanel');
+        expect(m.navigationButtons.left.disabled).toBe(true);
+        expect(m.navigationButtons.right.disabled).toBe(false);
+        m.navigateColumn(1);
+        expect(m.currentColumn).toBe(2);
+        m.navigateColumn(1);
+        expect(m.currentColumn).toBe(4);
+        expect(m.navigationButtons.right.disabled).toBe(true);
+        m.navigateColumn(-1);
+        expect(m.currentColumn).toBe(2);
     });
 });

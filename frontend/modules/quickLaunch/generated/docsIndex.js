@@ -918,6 +918,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "The MetaGame panel lets you load and manage scripted scenarios (MetaGame configurations) that orchestrate automated sequences of events, progress bars, and other interactive experiences."
     },
     {
+        "path": "docs/json/user/modules/mobileLayout.md",
+        "title": "Mobile Layout Panel",
+        "section": "user/modules",
+        "summary": "The Mobile Layout panel arranges the tabs of the mobile layout (the layout a phone gets, or any page opened with ?layout=mobile). The mobile layout shows one panel at a time, with a bar of tabs at…"
+    },
+    {
         "path": "docs/json/user/modules/modules.md",
         "title": "Modules Panel",
         "section": "user/modules",
@@ -1271,6 +1277,7 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/user/modules/loops.md",
             "docs/json/user/modules/mazeRoom.md",
             "docs/json/user/modules/metaGamePanel.md",
+            "docs/json/user/modules/mobileLayout.md",
             "docs/json/user/modules/modules.md",
             "docs/json/user/modules/mysteryArchipelago.md",
             "docs/json/user/modules/noiz2sa.md",

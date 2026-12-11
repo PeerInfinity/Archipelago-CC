@@ -5,10 +5,14 @@ import eventBus from './eventBus.js';
 import { centralRegistry } from './centralRegistry.js';
 import panelManager, { announcePanelReady } from './panelManager.js';
 import { isSmallPreset } from '../layout/layoutPresetChoice.js';
+import {
+  defaultArrangement, insertAtSavedPlace, loadArrangement, middleGroupIndex, onArrangementSaved, setLiveMobileLayout,
+} from '../layout/mobileArrangement.js';
 
 /**
- * ⛓ frontend-mobile-basics (⚖ Robert 2026-12-10, liaison-12 uuids cbab8746, fb863981, 457ffd2f): the close control on
- * every mobile tab. Shown always in this slice; a later option in the Mobile Layout panel may hide it.
+ * ⛓ frontend-mobile-basics (⚖ Robert 2026-12-10, liaison-12 uuids cbab8746, fb863981): the close control on a mobile
+ * tab. ⛓ frontend-mobile-layout-panel (⚖ Robert ebb14898 + 5c0d5f63, reversing 457ffd2f): rendered only when the
+ * Mobile Layout panel's "Show close (×) on tabs" is on; HIDDEN by default.
  */
 export const MOBILE_TAB_CLOSE_CLASS = 'mobile-tab-close';
 /** The close control's tooltip and accessible name (`title` / `aria-label`), with the panel's title. */
@@ -47,6 +51,10 @@ class MobileLayoutManager {
     this.columnActivePanels = []; // Remember active panel for each column
     this.navigationButtons = null; // Container for left/right navigation buttons
     this.columnCount = 0; // Number of columns (determined from layout)
+    // ⛓ frontend-mobile-layout-panel: the saved arrangement (app/layout/mobileArrangement.js). Its groups replace the
+    // preset's columns on a SMALL preset only (tests and automation boot `full` and ignore them); its × option holds
+    // on every preset.
+    this.arrangement = defaultArrangement();
 
     log('info', 'MobileLayoutManager instance created');
 
@@ -88,6 +96,10 @@ class MobileLayoutManager {
     // panels; every other panel opens on demand (addPanel). Any other preset (`full` — tests, automation — or a
     // named one) opens every registered panel, as before.
     this.startsSmall = isSmallPreset(activeLayoutId);
+    this.arrangement = loadArrangement();
+    setLiveMobileLayout(this);
+    this.unsubscribeArrangement?.();
+    this.unsubscribeArrangement = onArrangementSaved((arrangement) => this.applyArrangement(arrangement));
     this.setupMobileLayout();
     this.attachEventListeners();
     this.isInitialized = true;
@@ -119,7 +131,17 @@ class MobileLayoutManager {
     // Get panel order from the active layout preset in layout-configs/layout_presets.json
     const layoutId = this.activeLayoutId || 'default';
     const activeLayout = this.layoutPresets && (this.layoutPresets[layoutId] || this.layoutPresets.default);
-    if (activeLayout) {
+    const savedGroups = this.savedGroups();
+    if (savedGroups) {
+      // ⛓ frontend-mobile-layout-panel: the saved groups, each in its saved order. A panel this page does not register
+      // (a mode without it) is skipped; it keeps its saved place (placeUnlistedPanel puts it back there if it comes).
+      this.columnCount = savedGroups.length;
+      savedGroups.forEach((group, columnIndex) => {
+        this.columnPanels[columnIndex] = group.filter((t) => this.panels.has(t));
+        this.columnActivePanels[columnIndex] = null;
+        orderedPanels.push(...this.columnPanels[columnIndex]);
+      });
+    } else if (activeLayout) {
       const defaultLayout = activeLayout;
       if (defaultLayout.root && defaultLayout.root.content) {
         // Determine number of columns from the layout
@@ -177,7 +199,12 @@ class MobileLayoutManager {
    */
   placeUnlistedPanel(componentType) {
     if (this.panelOrder.includes(componentType)) return;
-    const middleColumn = Math.floor(this.columnCount / 2);
+    // ⛓ frontend-mobile-layout-panel: a panel the saved arrangement lists goes back to its saved place.
+    if (insertAtSavedPlace(this.columnPanels, this.savedGroups(), componentType)) {
+      this.panelOrder.push(componentType);
+      return;
+    }
+    const middleColumn = middleGroupIndex(this.columnCount);
     const after = this.panels.get(componentType)?.mobileAfter;
     const column = after ? this.columnPanels.findIndex((c) => c.includes(after)) : -1;
     if (column !== -1) {
@@ -191,6 +218,38 @@ class MobileLayoutManager {
       this.panelOrder.push(componentType);
       this.columnPanels[middleColumn].push(componentType);
     }
+  }
+
+  /** The saved groups when they apply (a small preset), else null. */
+  savedGroups() {
+    return this.startsSmall && Array.isArray(this.arrangement?.groups) ? this.arrangement.groups : null;
+  }
+
+  /**
+   * ⛓ frontend-mobile-layout-panel (⚖ Robert a6381ff3: on a phone, changes apply right away): re-group the live tabs
+   * from `arrangement` without a reload. No instance is created or destroyed and nothing opens or closes; the panel
+   * showing stays shown (the tab bar follows it to its new group); each group keeps its remembered tab when that tab
+   * is still in it, else its first open one. The × option is re-read on any preset; the groups apply on a small one.
+   * @param {{groups: string[][]|null, showClose: boolean}} arrangement
+   */
+  applyArrangement(arrangement) {
+    this.arrangement = { groups: arrangement?.groups ?? null, showClose: arrangement?.showClose === true };
+    if (!this.isInitialized) return;
+    const remembered = this.columnActivePanels.filter(Boolean);
+    this.determinePanelOrder();
+    for (let i = 0; i < this.columnCount; i++) {
+      const open = this.openPanelsOf(i);
+      this.columnActivePanels[i] = remembered.find((t) => open.includes(t)) ?? open[0] ?? null;
+    }
+    const column = this.activePanel ? this.columnOf(this.activePanel) : -1;
+    if (column !== -1) {
+      this.currentColumn = column;
+      this.columnActivePanels[column] = this.activePanel;
+    } else if (this.currentColumn >= this.columnCount) {
+      this.currentColumn = Math.max(0, this.columnCount - 1);
+    }
+    this.createAllTabs();
+    this.updateTabBarState();
   }
 
   /** The panels the preset's columns list (the boot's start set when the preset is small). */
@@ -371,6 +430,10 @@ class MobileLayoutManager {
   getFirstMiddleColumnPanel() {
     // ⛓ frontend-mobile-basics: the ACTIVE preset (it read `layoutPresets.default` whatever the boot loaded), and its
     // first OPEN panel there.
+    // ⛓ frontend-mobile-layout-panel: with saved groups, the middle group's first open panel.
+    if (this.savedGroups()) {
+      return this.openPanelsOf(middleGroupIndex(this.columnCount))[0] ?? null;
+    }
     const layout = this.layoutPresets && (this.layoutPresets[this.activeLayoutId || 'default'] || this.layoutPresets.default);
     const columns = layout?.root?.content;
     if (Array.isArray(columns) && columns.length > 0) {
@@ -570,7 +633,16 @@ class MobileLayoutManager {
       this.showPanel(componentType);
     });
 
-    // ⛓ frontend-mobile-basics (⚖ Robert 457ffd2f "Shown by default"): the close control.
+    // ⛓ frontend-mobile-basics: the close control. ⛓ frontend-mobile-layout-panel (⚖ Robert ebb14898 + 5c0d5f63):
+    // only when "Show close (×) on tabs" is on.
+    if (this.arrangement?.showClose === true) this.appendCloseControl(tab, componentType, panel);
+
+    panel.tabElement = tab;
+    this.tabBar.appendChild(tab);
+  }
+
+  /** The tab's × (title and aria-label "Close <panel title>"). @private */
+  appendCloseControl(tab, componentType, panel) {
     const close = document.createElement('button');
     close.type = 'button';
     close.className = MOBILE_TAB_CLOSE_CLASS;
@@ -582,9 +654,6 @@ class MobileLayoutManager {
       this.closePanel(componentType);
     });
     tab.appendChild(close);
-
-    panel.tabElement = tab;
-    this.tabBar.appendChild(tab);
   }
 
   /**
@@ -615,15 +684,9 @@ class MobileLayoutManager {
    * @param {number} direction - Direction to navigate (-1 for left, 1 for right)
    */
   navigateColumn(direction) {
-    const newColumn = this.currentColumn + direction;
-
-    // Check bounds dynamically based on column count
-    if (newColumn < 0 || newColumn >= this.columnCount) {
-      return;
-    }
-
-    // Check if new column has open panels
-    if (this.openPanelsOf(newColumn).length === 0) {
+    // ⛓ frontend-mobile-layout-panel: the nearest column that way with an open panel (a group may be empty now).
+    const newColumn = this.nextColumnWithTabs(direction);
+    if (newColumn === -1) {
       return;
     }
 
@@ -651,18 +714,23 @@ class MobileLayoutManager {
   /**
    * Update navigation button states based on current column
    */
+  /** The nearest column from the current one in `direction` (-1 / 1) that has an open panel, or -1. */
+  nextColumnWithTabs(direction) {
+    for (let i = this.currentColumn + direction; i >= 0 && i < this.columnCount; i += direction) {
+      if (this.openPanelsOf(i).length > 0) return i;
+    }
+    return -1;
+  }
+
   updateNavigationButtons() {
     if (!this.navigationButtons) return;
 
-    // Disable left button if at leftmost column or no panels in left column
-    const canGoLeft = this.currentColumn > 0 &&
-                       this.openPanelsOf(this.currentColumn - 1).length > 0;
+    // Disable a button when no column that way has an open panel
+    const canGoLeft = this.nextColumnWithTabs(-1) !== -1;
     this.navigationButtons.left.disabled = !canGoLeft;
     this.navigationButtons.left.style.opacity = canGoLeft ? '1' : '0.3';
 
-    // Disable right button if at rightmost column or no panels in right column
-    const canGoRight = this.currentColumn < this.columnCount - 1 &&
-                        this.openPanelsOf(this.currentColumn + 1).length > 0;
+    const canGoRight = this.nextColumnWithTabs(1) !== -1;
     this.navigationButtons.right.disabled = !canGoRight;
     this.navigationButtons.right.style.opacity = canGoRight ? '1' : '0.3';
   }

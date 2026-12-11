@@ -26,6 +26,11 @@
               "type": "component",
               "componentType": "tutorialPanel",
               "title": "Tutorial"
+            },
+            {
+              "type": "component",
+              "componentType": "mobileLayoutPanel",
+              "title": "Mobile Layout"
             }
           ]
         },
@@ -108,6 +113,11 @@
               "type": "component",
               "componentType": "tutorialPanel",
               "title": "Tutorial"
+            },
+            {
+              "type": "component",
+              "componentType": "mobileLayoutPanel",
+              "title": "Mobile Layout"
             },
             {
               "type": "component",
@@ -205,6 +215,11 @@
               "type": "component",
               "componentType": "tutorialPanel",
               "title": "Tutorial"
+            },
+            {
+              "type": "component",
+              "componentType": "mobileLayoutPanel",
+              "title": "Mobile Layout"
             }
           ]
         },

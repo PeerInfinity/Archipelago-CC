@@ -42,7 +42,7 @@ Panels are organized into **stacks** (tabbed groups) arranged in **rows** and **
 
 The file defines named presets. Each preset specifies a tree of rows, columns, and stacks:
 
-**`default` preset** - what a plain address opens: 3 columns, 10 panels. Every other panel opens on demand (Quick Launch, or any `ui:activatePanel` / `ensurePanel`). A panel whose module the launch mode disables is dropped when the layout loads, by `app/layout/layoutFilter.js`.
+**`default` preset** - what a plain address opens: 3 columns, 11 panels (the last of the first column is Mobile Layout, which `full` does not list). Every other panel opens on demand (Quick Launch, or any `ui:activatePanel` / `ensurePanel`). A panel whose module the launch mode disables is dropped when the layout loads, by `app/layout/layoutFilter.js`.
 
 | Column | Width | Panels |
 |--------|-------|--------|
@@ -114,17 +114,39 @@ The mobile layout replaces the multi-panel Golden Layout with a single-panel vie
   catches up on the boot events through `subscribeWithReplay`), and is shown. As on the desktop, a module switched off
   in Modules is refused unless the opener may switch it back on (Quick Launch), and a module never imported is
   imported first (`moduleManager.enableModule`).
-- **Close.** Every tab has a **×** (titled "Close <panel>"). Closing hides the panel and takes its tab away; the panel
-  and its module keep running, and Quick Launch shows it as "running (no tab)" and opens the same panel again.
+- **Close.** With the Mobile Layout panel's **Show close (×) on tabs** on (it is off by default), every tab has a
+  **×** (titled "Close <panel>"). Closing hides the panel and takes its tab away; the panel and its module keep
+  running, and Quick Launch shows it as "running (no tab)" and opens the same panel again.
 - **The Modules checkbox.** Switching a module off destroys its panel (its container's `destroy` runs the panel's own
   teardown) and takes its tab away, as on the desktop; switching it on creates a new one.
+
+### The Saved Arrangement (the Mobile Layout panel)
+
+The **Mobile Layout** panel (`frontend/modules/mobileLayout/`) saves an arrangement in localStorage
+(`mobileLayout_arrangement`; pure store `frontend/app/layout/mobileArrangement.js`): 1–6 groups of panel types, in
+order, and whether the tabs show their ×. One arrangement serves every mode.
+
+- **Where it applies.** On a small preset (`default`, `default+<mode>`) the saved groups replace the preset's columns.
+  Tests and automation boot `full` and ignore them; the × option holds on every preset.
+- **What it decides.** Grouping and order only. Which panels open at startup is still the small preset's list.
+- **A panel it does not list** goes after its `mobileAfter` panel when that one is placed, else at the end of the
+  **middle** group, `floor(n / 2)` (0-based: the right-of-centre group for an even count).
+- **A panel it lists that this page lacks** (a mode without it) is skipped and keeps its saved place: registered
+  later, it goes back before the first saved-later panel of its group.
+- **On a phone** a change applies at once (`applyArrangement`, reached through the store's `onArrangementSaved`; the
+  panel imports neither `panelManager.js` nor `mobileLayoutManager.js`). Nothing opens, closes, is created or
+  destroyed; the panel showing stays shown.
+- **On the desktop** the panel edits the saved arrangement only, in this browser's storage, and links to the mobile
+  view (`?layout=mobile`, in a new tab).
+- **Reset** (after a confirm) removes the saved groups, so the small preset decides again; the × option is kept.
+- An unreadable saved value is ignored (the default is used, nothing throws) and left as it is until the next change.
 
 ### Column Navigation
 
 The mobile layout preserves the desktop's column grouping concept. Panels are organized into the same columns defined in `layout-configs/layout_presets.json`:
 
 - The **tab bar** shows tabs only for panels in the **current column**
-- **Left/right arrow buttons** switch between columns
+- **Left/right arrow buttons** switch between columns, skipping a column with no open panel
 - Each column remembers its last active panel
 - On first load, the **middle column** is shown with its first panel active
 
@@ -140,7 +162,7 @@ The mobile layout preserves the desktop's column grouping concept. Panels are or
       .mobile-tab                (one per open panel in current column)
         .mobile-tab-icon
         .mobile-tab-label
-        .mobile-tab-close        (the × that closes the tab)
+        .mobile-tab-close        (the × that closes the tab; only with "Show close (×) on tabs" on)
     .mobile-nav-btn.mobile-nav-right  (column right arrow)
 ```
 
