@@ -11,7 +11,7 @@
  * lands hit, its sibling (13,3) lands clear) with the source guard narrowed to that one sibling, and a COUNTING
  * `shouldStop` (no clock) whose `unitsLeft` the row sets.
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadTape } from './fixtures/index.js';
 import { atlasLevelSource } from './levelSource.js';
@@ -20,6 +20,12 @@ import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, pitSiblingShare, resetPitLan
     from './pitLandingPick.js';
 import { createWorkClock, passShouldStop } from './jsRuntimeSolver.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
+
+// ⛓ PIT HITLESS COST (slice `seedling-hammer-pit-cost`): these rows pin the SEARCH-redrive variant of the share (one share
+// kept back); `reuseTry` (the kept try replayed, no share kept back) is `pitHitlessCost.test.js`'s.
+let reuseTry0;
+beforeAll(() => { reuseTry0 = PIT_LANDING_PICK.reuseTry; PIT_LANDING_PICK.reuseTry = false; });
+afterAll(() => { PIT_LANDING_PICK.reuseTry = reuseTry0; });
 
 describe('PIT RUNG BUDGET — pitSiblingShare: an equal share of what is left, one share kept for the redrive', () => {
     it('left / (remaining + 1), floored; no deadline (null) is uncapped; a share never shrinks along the list', () => {

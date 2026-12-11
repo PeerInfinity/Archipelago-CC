@@ -21,6 +21,7 @@ import { indexLevels, levelSourceFromAtlas } from '../../frontend/modules/seedli
 import { PIT_LANDING_PICK_COUNTS, resetPitLandingPickCounts, withPitLandingPick }
     from '../../frontend/modules/seedlingDemo/pitLandingPick.js';
 import { createRunForStaging } from '../../frontend/modules/seedlingDemo/tapeRunner.js';
+import { pageLadder } from '../../frontend/modules/seedlingDemo/hammerHitPlanRetryRows.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -52,8 +53,11 @@ export function loadWitnessLeg(key = PIT_RUNG_WITNESS) {
  * ⛓ PIT RUNG BUDGET (slice `seedling-hammer-pit-budget`): `budgetWork` solves it at the PAGE's budget instead — the same
  * request through `solveAnytime` with that budget and the page's upgrade window (one attempt, no held retry); absent =
  * the in-place service exactly as before.
+ * ⛓ PIT HITLESS COST (slice `seedling-hammer-pit-cost`): `page: true` (with `budgetWork`) solves it through the page's
+ * expiry branch (`hammerHitPlanRetryRows.pageLadder`: a budget-cut answer → `expiryAction` → the held retry at 4× on the
+ * passes left unanswered); the result then carries `ladder: {outcome, retries, attempts}`.
  */
-export function solveWitnessLeg({ leg, RECS, SRC }, on, narrow = null, { budgetWork = null } = {}) {
+export function solveWitnessLeg({ leg, RECS, SRC }, on, narrow = null, { budgetWork = null, page = false } = {}) {
     return withPitLandingPick(on, () => {
         resetPitLandingPickCounts();
         let goal = bareExitGoal(leg, (p) => JSON.parse(readFileSync(legRulesPath(REPO, p), 'utf8')));
@@ -66,14 +70,22 @@ export function solveWitnessLeg({ leg, RECS, SRC }, on, narrow = null, { budgetW
         const mapped = arrivalSolverGoal(goal, { staging, levelSource: SRC, record: RECS.get(leg.level) });
         const req = { ...arrivalSolveRequest({ staging, solverGoal: mapped.goal, levelSource: SRC, records: RECS,
             scratchPersistence: true }), passes: ANYTIME_PASSES };
-        const res = budgetWork === null ? createInPlaceProduceService().start(req).result
-            : solveAnytime({ ...tapeOf(req), budgetWork, upgradeWindowWork: SOLVER_UPGRADE_WINDOW_WORK }, { passes: req.passes });
+        const at = (b, ps) => solveAnytime({ ...tapeOf(req), budgetWork: b, upgradeWindowWork: SOLVER_UPGRADE_WINDOW_WORK },
+            { passes: ps });
+        let ladder = null;
+        let res;
+        if (budgetWork === null) res = createInPlaceProduceService().start(req).result;
+        else if (page) {
+            const l = pageLadder(at, { budgetWork, passes: req.passes });
+            res = l.res;
+            ladder = { outcome: l.outcome, retries: l.retries, attempts: l.attempts };
+        } else res = at(budgetWork, req.passes);
         const notes = PIT_LANDING_PICK_COUNTS.rows.map((r) => structuredClone(r));
-        if (!res.ok) return { res, notes };
+        if (!res.ok) return { res, notes, ladder };
         const sol = res.plan.solution;
         const run = createRunForStaging(staging, SRC);
         for (const h of sol) run.advance(new Set(h));
-        return { res, notes, ticks: sol.length, level: run.level, hits: run.playerHits.map((h) => [h.t, h.level, h.id]),
+        return { res, notes, ladder, ticks: sol.length, level: run.level, hits: run.playerHits.map((h) => [h.t, h.level, h.id]),
             hash: createHash('md5').update(JSON.stringify(sol)).digest('hex') };
     });
 }

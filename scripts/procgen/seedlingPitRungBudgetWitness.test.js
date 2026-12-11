@@ -26,17 +26,21 @@ describe('PIT RUNG BUDGET — the witness leg at the page budget', () => {
         expect(off.notes).toEqual([]);
     });
 
-    it('ON: SOLVED inside the budget with the own plan (hash = OFF\'s); every sibling ran on its share and failed; the pass is NOT budget-cut', () => {
+    it('ON: SOLVED inside the budget with the own plan (hash = OFF\'s); every sibling ran on its share and failed; the pass is not tripped but marked STARVED', () => {
         const on = solveWitnessLeg(W, true, null, { budgetWork: SOLVER_BUDGET_WORK });
         expect(on.res.ok).toBe(true);
         expect(on.hash).toBe(off.hash);
         expect(on.res.work).toBeLessThanOrEqual(SOLVER_BUDGET_WORK + 1);
         const dashless = on.res.passes.find((r) => r.pass === 'dashless');
         expect([dashless.ok, dashless.ticks, dashless.deadline ?? null]).toEqual([true, 232, null]);
-        expect(budgetCut(on.res)).toBe(false);
+        // ⛓ PIT HITLESS COST (slice `seedling-hammer-pit-cost`): the rung was starved by its shares, so the pass says so
+        // (`pitStarved`, `limit: 'budget'`): the page's held retry runs it again (`seedlingPitHitlessCostWitness.train`)
+        expect([dashless.pitStarved, dashless.limit]).toEqual([true, 'budget']);
+        expect(budgetCut(on.res)).toBe(true);
         const note = on.notes.at(-1);
         expect(note.goal).toEqual([12, 4]);
         expect(note.picked).toBeNull();
+        expect(note.starved).toBe(true);
         expect(note.tried.map((r) => r.tile)).toEqual([[12, 3], [13, 4], [13, 3], [13, 5], [14, 4], [14, 3]]);
         for (const r of note.tried) {
             expect(r.ok).toBe(false);
