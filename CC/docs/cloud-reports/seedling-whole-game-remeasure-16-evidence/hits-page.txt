@@ -1,0 +1,13 @@
+== DJS1
+{'solved': 308}
+5:16 'Level 017 - Chest' js-runtime-L16-exit ans=2ee9f83c33ff [('dashless', 1, 0), ('full', 1, 0)]
+24:16 'Level 089 - Feather' js-runtime-L92-exit ans=a3d529484d98 [('dashless', 0, 0), ('full', 1, 0)]
+38:2 'Level 071 - Chest' js-runtime-L63-exit ans=71872d5791fe [('dashless', 2, 0), ('full', 0, 0)]
+== DW
+{'solved': 217}
+5:7 'Level 017 - Chest' wasm-continue-exit-16 ans=4ef7e74de551 [('dashless', 1, 0), ('full', 1, 0)]
+38:2 'Level 071 - Chest' wasm-exit-63 ans=3aaff030ee8b [('dashless', 2, 0), ('full', 0, 0)]
+== CJS
+{'solved': 293}
+5:16 'Level 017 - Chest' js-runtime-L16-exit ans=2ee9f83c33ff [('dashless', 1, 0), ('full', 1, 0)]
+26:19 'Level 040 - Boss Key 2' js-runtime-L40-location ans=bb6081fcf445 [('full', 1, 0)]

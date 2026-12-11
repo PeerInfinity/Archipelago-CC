@@ -1,0 +1,11 @@
+37:0 js-runtime-L12-exit r0 b640 SOLVED 8e607d36726f work=146 | dashless:ok t=459 h=0 0.1s w=30;full:ok t=459 h=0 0.5s w=116
+37:1 js-runtime-L95-exit r0 b640 SOLVED 75a451c119fb work=160 | dashless:ok t=548 h=0 0.1s w=37;full:ok t=548 h=0 0.1s w=123
+37:2 js-runtime-L59-exit r0 b640 SOLVED 78410686b21d work=88 | dashless:ok t=301 h=0 0.0s w=20;full:refusal t=None h=None 0.1s w=68
+37:3 js-runtime-L60-exit r0 b640 REFUSED 8f63b305b6aa work=642 | dashless:refusal t=None h=None 0.0s w=11;full:refusal t=None h=None 1.1s w=631
+37:4 js-runtime-L95-exit r0 b640 SOLVED 75a451c119fb work=160 | dashless:ok t=548 h=0 0.1s w=37;full:ok t=548 h=0 0.1s w=123
+37:5 js-runtime-L59-exit r0 b640 SOLVED 78410686b21d work=88 | dashless:ok t=301 h=0 0.0s w=20;full:refusal t=None h=None 0.1s w=68
+37:6 js-runtime-L60-exit r0 b640 SOLVED 75d48b223bdc work=117 | dashless:ok t=229 h=0 0.0s w=15;full:ok t=264 h=0 0.3s w=102
+37:7 js-runtime-L61-exit r0 b640 REFUSED 0909ca6f034a work=643 | dashless:refusal t=None h=None 0.5s w=642;full:refusal t=None h=None 0.0s w=1
+37:8 js-runtime-L61-exit r1 b2560 SOLVED cf1703d4b045 work=1724 | dashless:ok t=461 h=0 0.5s w=749;full:ok t=461 h=0 0.7s w=975
+37:9 js-runtime-L63-exit r0 b640 REFUSED 38fe9339f0a7 work=644 | dashless:refusal t=None h=None 1.8s w=643;full:refusal t=None h=None 0.0s w=1
+37:10 js-runtime-L63-exit r1 b2560 REFUSED 6ec6bbad9f9d work=2563 | dashless:refusal t=None h=None 11.8s w=1934;full:refusal t=None h=None 1.3s w=629

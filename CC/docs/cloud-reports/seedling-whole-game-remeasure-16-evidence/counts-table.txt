@@ -1,0 +1,49 @@
+CJS-26-19-C | ok=true kind=null work=1526 answer=bb6081fcf445 ms=32364 ticks=1183 hits=3 deaths=1 ["t614 spinner:spinner@816,848","t902 chaser:bob@736,752","t951 chaser:bob@736,800"] | live answer=bb6081fcf445 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+CJS-26-19-D | ok=true kind=null work=1526 answer=bb6081fcf445 ms=32155 ticks=1183 hits=3 deaths=1 ["t614 spinner:spinner@816,848","t902 chaser:bob@736,752","t951 chaser:bob@736,800"] | live answer=bb6081fcf445 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+CJS-37-10-C | ok=false kind=refusal work=2563 answer=6ec6bbad9f9d ms=17073 | live answer=6ec6bbad9f9d | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+CJS-37-10-D | ok=true kind=null work=2222 answer=948269aa1764 ms=16523 ticks=497 hits=0 deaths=0 [] | live answer=6ec6bbad9f9d | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":2,"rows":[{"t":1,"level":63,"from":"wand","slot":0},{"t":1,"level":63,"from":"wand","slot":0}]}
+CJS-37-3-C | ok=false kind=refusal work=642 answer=8f63b305b6aa ms=1714 | live answer=8f63b305b6aa | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+CJS-37-3-D | ok=true kind=null work=114 answer=421d3aafd275 ms=541 ticks=222 hits=0 deaths=0 [] | live answer=8f63b305b6aa | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":2,"rows":[{"t":0,"level":60,"from":"wand","slot":0},{"t":0,"level":60,"from":"wand","slot":0}]}
+CJS-37-9-C | ok=false kind=refusal work=644 answer=38fe9339f0a7 ms=2621 | live answer=38fe9339f0a7 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+CJS-37-9-D | ok=false kind=refusal work=644 answer=38fe9339f0a7 ms=2893 | live answer=38fe9339f0a7 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":2,"rows":[{"t":1,"level":63,"from":"wand","slot":0},{"t":1,"level":63,"from":"wand","slot":0}]}
+CJS-5-16-C | ok=true kind=null work=163 answer=2ee9f83c33ff ms=1082 ticks=159 hits=1 deaths=0 ["t250 chaser:bob@96,32"] | live answer=2ee9f83c33ff | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+CJS-5-16-D | ok=true kind=null work=163 answer=2ee9f83c33ff ms=1157 ticks=159 hits=1 deaths=0 ["t250 chaser:bob@96,32"] | live answer=2ee9f83c33ff | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-24-16-C | ok=true kind=null work=389 answer=a3d529484d98 ms=2999 ticks=466 hits=0 deaths=0 [] | live answer=a3d529484d98 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-24-16-D | ok=true kind=null work=389 answer=a3d529484d98 ms=2732 ticks=466 hits=0 deaths=0 [] | live answer=a3d529484d98 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-37-12-C | ok=true kind=null work=2222 answer=948269aa1764 ms=18102 ticks=497 hits=0 deaths=0 [] | live answer=948269aa1764 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-37-12-D | ok=true kind=null work=2222 answer=948269aa1764 ms=17072 ticks=497 hits=0 deaths=0 [] | live answer=948269aa1764 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-37-13-C | ok=true kind=null work=200 answer=00ff039aabc7 ms=960 ticks=593 hits=0 deaths=0 [] | live answer=00ff039aabc7 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-37-13-D | ok=true kind=null work=200 answer=00ff039aabc7 ms=1109 ticks=593 hits=0 deaths=0 [] | live answer=00ff039aabc7 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-37-14-C | ok=true kind=null work=97 answer=7aecb8d43c92 ms=166 ticks=163 hits=0 deaths=0 [] | live answer=7aecb8d43c92 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-37-14-D | ok=true kind=null work=97 answer=7aecb8d43c92 ms=178 ticks=163 hits=0 deaths=0 [] | live answer=7aecb8d43c92 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-12-C | ok=false kind=refusal work=643 answer=62350e5ec6fc ms=1540 | live answer=62350e5ec6fc | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-12-D | ok=false kind=refusal work=643 answer=62350e5ec6fc ms=1725 | live answer=62350e5ec6fc | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-13-C | ok=false kind=refusal work=1854 answer=a1d599ce9dfb ms=4298 | live answer=a1d599ce9dfb | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-13-D | ok=false kind=refusal work=1854 answer=a1d599ce9dfb ms=4288 | live answer=a1d599ce9dfb | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-13-K | ok=true kind=null work=2562 answer=4da6089f2816 ms=5110 ticks=943 hits=0 deaths=0 [] | live answer=a1d599ce9dfb | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":4,"rows":[{"t":192,"level":71,"from":"spear","slot":0},{"t":204,"level":71,"from":"spear","slot":0},{"t":204,"level":71,"from":"spear","slot":0},{"t":
+DJS1-38-15-C | ok=false kind=refusal work=1990 answer=990e7e5a01ae ms=4416 | live answer=990e7e5a01ae | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-15-D | ok=false kind=refusal work=1990 answer=990e7e5a01ae ms=4610 | live answer=990e7e5a01ae | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-17-C | ok=false kind=refusal work=1990 answer=49f418de5193 ms=4795 | live answer=49f418de5193 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-17-D | ok=false kind=refusal work=1990 answer=49f418de5193 ms=4771 | live answer=49f418de5193 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-19-C | ok=false kind=refusal work=1990 answer=5fabf2a99a4b ms=5010 | live answer=5fabf2a99a4b | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-19-D | ok=false kind=refusal work=1990 answer=5fabf2a99a4b ms=4842 | live answer=5fabf2a99a4b | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-19-K | ok=true kind=null work=2562 answer=d119db3e6997 ms=5076 ticks=1012 hits=0 deaths=0 [] | live answer=5fabf2a99a4b | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":2,"rows":[{"t":519,"level":71,"from":"spear","slot":0},{"t":540,"level":71,"from":"spear","slot":0}]}
+DJS1-38-2-C | ok=true kind=null work=577 answer=71872d5791fe ms=3792 ticks=693 hits=0 deaths=0 [] | live answer=71872d5791fe | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-38-2-D | ok=true kind=null work=577 answer=71872d5791fe ms=4026 ticks=693 hits=0 deaths=0 [] | live answer=71872d5791fe | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-5-16-C | ok=true kind=null work=163 answer=2ee9f83c33ff ms=1106 ticks=159 hits=1 deaths=0 ["t250 chaser:bob@96,32"] | live answer=2ee9f83c33ff | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DJS1-5-16-D | ok=true kind=null work=163 answer=2ee9f83c33ff ms=1139 ticks=159 hits=1 deaths=0 ["t250 chaser:bob@96,32"] | live answer=2ee9f83c33ff | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-37-7-C | ok=true kind=null work=2337 answer=948269aa1764 ms=19505 ticks=497 hits=0 deaths=0 [] | live answer=948269aa1764 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-37-7-D | ok=true kind=null work=2337 answer=948269aa1764 ms=18953 ticks=497 hits=0 deaths=0 [] | live answer=948269aa1764 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-37-8-C | ok=true kind=null work=200 answer=00ff039aabc7 ms=861 ticks=593 hits=0 deaths=0 [] | live answer=00ff039aabc7 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-37-8-D | ok=true kind=null work=200 answer=00ff039aabc7 ms=912 ticks=593 hits=0 deaths=0 [] | live answer=00ff039aabc7 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-37-9-C | ok=true kind=null work=97 answer=7aecb8d43c92 ms=162 ticks=163 hits=0 deaths=0 [] | live answer=7aecb8d43c92 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-37-9-D | ok=true kind=null work=97 answer=7aecb8d43c92 ms=175 ticks=163 hits=0 deaths=0 [] | live answer=7aecb8d43c92 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-38-12-C | ok=false kind=refusal work=643 answer=5af6947ea111 ms=1377 | live answer=5af6947ea111 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-38-12-D | ok=false kind=refusal work=643 answer=5af6947ea111 ms=1597 | live answer=5af6947ea111 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-38-13-C | ok=false kind=refusal work=1876 answer=15ba916496f9 ms=3942 | live answer=15ba916496f9 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-38-13-D | ok=false kind=refusal work=1876 answer=15ba916496f9 ms=4602 | live answer=15ba916496f9 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-38-13-K | ok=true kind=null work=2562 answer=ae47d3cfa4d6 ms=5241 ticks=1052 hits=0 deaths=0 [] | live answer=15ba916496f9 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":2,"rows":[{"t":318,"level":71,"from":"spear","slot":0},{"t":335,"level":71,"from":"spear","slot":0}]}
+DW-38-2-C | ok=true kind=null work=581 answer=3aaff030ee8b ms=3998 ticks=694 hits=0 deaths=0 [] | live answer=3aaff030ee8b | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-38-2-D | ok=true kind=null work=581 answer=3aaff030ee8b ms=4438 ticks=694 hits=0 deaths=0 [] | live answer=3aaff030ee8b | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-5-7-C | ok=true kind=null work=170 answer=4ef7e74de551 ms=1189 ticks=161 hits=1 deaths=0 ["t273 chaser:bob@96,32"] | live answer=4ef7e74de551 | WBA=false PPP=false  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
+DW-5-7-D | ok=true kind=null work=170 answer=4ef7e74de551 ms=1269 ticks=161 hits=1 deaths=0 ["t273 chaser:bob@96,32"] | live answer=4ef7e74de551 | WBA=true PPP=true  | WALK_BLADE_ARM_COUNTS={"equips":0,"rows":[]}
