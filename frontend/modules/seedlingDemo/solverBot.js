@@ -259,7 +259,8 @@ import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
-import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow } from './pitLandingPick.js';
+import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow,
+    pitSiblingShare } from './pitLandingPick.js';
 import { planTilePath } from './botDriverV2.js';
 import { HOLD_FIRST_KEY_SETS, SPACE_TIME_CHECK_EVERY, SPACE_TIME_KEY_SETS, bestFirstQueue, coarseKey,
     spaceTimeReach } from './spaceTimeReach.js';
@@ -592,6 +593,56 @@ export function pitSiblingTryFailure(e) {
     if (e instanceof PhysicsV2Error) return 'PhysicsV2Error';
     if (e instanceof ModelLimit) return 'ModelLimit';
     return null;
+}
+
+/**
+ * ⛓ hammer-phase PIT RUNG BUDGET (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-budget`) — the units the
+ * active deadline's pass has left (`shouldStop.unitsLeft()`, a read that spends nothing), or `null`: no deadline, or a
+ * caller whose `shouldStop` does not say (the in-place service, node, every committed solve) — then nothing is capped.
+ */
+function pitDeadlineUnitsLeft() {
+    const left = activeDeadline?.shouldStop?.unitsLeft;
+    return typeof left === 'function' ? left() : null;
+}
+
+/**
+ * ⛓ PIT RUNG BUDGET — run ONE sibling attempt `fn` with at most `share` units of the active deadline. Every ask still
+ * goes to the caller's `shouldStop` first (one unit buys what it buys now); past `share` asks, every site answers
+ * "stop" for this attempt only. The deadline's latch (`first`, `tripped`, `sites`) is put back afterwards unless the
+ * CALLER's own `shouldStop` answered stop (its bound is the segment's, and stays latched). `share === null` or no
+ * deadline: `fn()` exactly. Returns `{out, units, over}` — `over` when the share (not the caller) cut the attempt; a
+ * throw carries `pitShare: {units, over}`.
+ */
+function withPitSiblingShare(share, fn) {
+    const d = activeDeadline;
+    if (share === null || d === null) return { out: fn(), units: null, over: false };
+    const ask = d.shouldStop;
+    const latch = { first: d.first, tripped: new Set(d.tripped), sites: { ...d.sites } };
+    let units = 0;
+    let over = false;
+    let outer = false;
+    d.shouldStop = (site) => {
+        units += 1;
+        if (ask(site)) {
+            outer = true;
+            return true;
+        }
+        if (units > share) over = true;
+        return over;
+    };
+    try {
+        return { out: fn(), units, over };
+    } catch (e) {
+        if (e && typeof e === 'object') e.pitShare = { units, over };
+        throw e;
+    } finally {
+        d.shouldStop = ask;
+        if (!outer) {
+            d.first = latch.first;
+            d.tripped = latch.tripped;
+            d.sites = latch.sites;
+        }
+    }
 }
 
 /** `run.advance(held)`, a coded throw named on its way out (the solve's own advance: `solveSegment`'s view). */
@@ -38971,7 +39022,8 @@ function solveSegmentUnder({
             const hit = dest === null ? [] : landingHits(hitsNow(), hits0, dest);
             if (hit.length === 0 || siblings.length === 0) return;
             PIT_LANDING_PICK_COUNTS.asked += 1;
-            const attempt = (s) => {
+            // ⛓ PIT RUNG BUDGET: `share` = the sibling's units (`pitSiblingShare`), null = uncapped (the redrive; no deadline)
+            const attempt = (s, share = null) => {
                 const back = rewind.to(t0);
                 const cut = records.splice(rec0);
                 const h0 = hitsNow().length;
@@ -38986,8 +39038,18 @@ function solveSegmentUnder({
                     goalPlanExtra = planExtra0;
                     goalRides = rides0;
                 };
+                // ⛓ PIT RUNG BUDGET: a capped attempt's units, and whether its share (not the caller) cut it
+                const spent = (r) => {
+                    if (r?.units === null || r?.units === undefined) return false;
+                    row.share = share;
+                    row.units = r.units;
+                    if (r.over) row.overShare = true;
+                    return r.over === true;
+                };
                 try {
-                    execReachPit(goal, { pit: { tx: s.tx, ty: s.ty, x: s.tx * TILE_SIZE, y: s.ty * TILE_SIZE } });
+                    const ran = withPitSiblingShare(share, () => execReachPit(goal,
+                        { pit: { tx: s.tx, ty: s.ty, x: s.tx * TILE_SIZE, y: s.ty * TILE_SIZE } }));
+                    const overShare = spent(ran);
                     row.ticks = perTick.length - t0;
                     row.hits = hitsNow().length - h0;
                     row.level = run.level;
@@ -38999,8 +39061,8 @@ function solveSegmentUnder({
                         } catch { /* no static tile path: not the goal's landing place */ }
                     }
                     row.joined = joined;
-                    row.ok = joined;
-                    if (joined) {
+                    row.ok = joined && !overShare; // ⛓ PIT RUNG BUDGET: a sibling over its share is a failed try
+                    if (row.ok) {
                         // the landing's look-ahead: the rewind's fork at this tick, idle for `settleTicks`
                         const f = rewind.replay(perTick.length);
                         const fh0 = (f.playerHits ?? []).length;
@@ -39020,13 +39082,15 @@ function solveSegmentUnder({
                     row.ok = false;
                     if (failed !== 'SolverRefusal') row.error = failed;
                     row.refused = String(e.message).split('\n')[0].slice(0, 200);
+                    spent(e.pitShare);
                 }
                 return { row, undo };
             };
             const tries = [];
-            for (const s of siblings) {
+            for (const [i, s] of siblings.entries()) {
                 PIT_LANDING_PICK_COUNTS.tried += 1;
-                const a = attempt(s);
+                // ⛓ PIT RUNG BUDGET: a share of what the pass has left, one share kept for the redrive (null: uncapped)
+                const a = attempt(s, pitSiblingShare(pitDeadlineUnitsLeft(), siblings.length - i));
                 tries.push({ ...a.row, s });
                 a.undo();
             }

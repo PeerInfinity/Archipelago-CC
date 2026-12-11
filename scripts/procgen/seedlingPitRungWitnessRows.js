@@ -16,13 +16,17 @@ import { bareExitGoal, legRulesPath, withStagedFlags } from './seedling-divergen
 import { createJsRuntime } from '../../frontend/modules/seedlingDemo/jsRuntimeCore.js';
 import { arrivalSolverGoal, arrivalSolveRequest } from '../../frontend/modules/seedlingDemo/wasmArrival.js';
 import { createInPlaceProduceService } from '../../frontend/modules/seedlingDemo/wasmWalkTape.js';
-import { ANYTIME_PASSES } from '../../frontend/modules/seedlingDemo/jsRuntimeSolver.js';
+import { ANYTIME_PASSES, SOLVER_UPGRADE_WINDOW_WORK, solveAnytime } from '../../frontend/modules/seedlingDemo/jsRuntimeSolver.js';
 import { indexLevels, levelSourceFromAtlas } from '../../frontend/modules/seedlingDemo/atlasSource.js';
 import { PIT_LANDING_PICK_COUNTS, resetPitLandingPickCounts, withPitLandingPick }
     from '../../frontend/modules/seedlingDemo/pitLandingPick.js';
 import { createRunForStaging } from '../../frontend/modules/seedlingDemo/tapeRunner.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** A produce request without its `passes` (the worker's split: the passes drive `solveAnytime`, the rest is the tape). */
+// eslint-disable-next-line no-unused-vars
+const tapeOf = ({ passes, ...tape }) => tape;
 
 /** The bare-pit slice's one mover (`seedling-hammer-bare-pit.md` § 7): a USE of a leg, never a constant of the rung. */
 export const PIT_RUNG_WITNESS = 'level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_3';
@@ -43,8 +47,13 @@ export function loadWitnessLeg(key = PIT_RUNG_WITNESS) {
     }
 }
 
-/** The leg solved as the bare pass solves it (`narrow` replaces the goal's `pitSiblings`, the source guard's field). */
-export function solveWitnessLeg({ leg, RECS, SRC }, on, narrow = null) {
+/**
+ * The leg solved as the bare pass solves it (`narrow` replaces the goal's `pitSiblings`, the source guard's field).
+ * ⛓ PIT RUNG BUDGET (slice `seedling-hammer-pit-budget`): `budgetWork` solves it at the PAGE's budget instead — the same
+ * request through `solveAnytime` with that budget and the page's upgrade window (one attempt, no held retry); absent =
+ * the in-place service exactly as before.
+ */
+export function solveWitnessLeg({ leg, RECS, SRC }, on, narrow = null, { budgetWork = null } = {}) {
     return withPitLandingPick(on, () => {
         resetPitLandingPickCounts();
         let goal = bareExitGoal(leg, (p) => JSON.parse(readFileSync(legRulesPath(REPO, p), 'utf8')));
@@ -57,7 +66,8 @@ export function solveWitnessLeg({ leg, RECS, SRC }, on, narrow = null) {
         const mapped = arrivalSolverGoal(goal, { staging, levelSource: SRC, record: RECS.get(leg.level) });
         const req = { ...arrivalSolveRequest({ staging, solverGoal: mapped.goal, levelSource: SRC, records: RECS,
             scratchPersistence: true }), passes: ANYTIME_PASSES };
-        const res = createInPlaceProduceService().start(req).result;
+        const res = budgetWork === null ? createInPlaceProduceService().start(req).result
+            : solveAnytime({ ...tapeOf(req), budgetWork, upgradeWindowWork: SOLVER_UPGRADE_WINDOW_WORK }, { passes: req.passes });
         const notes = PIT_LANDING_PICK_COUNTS.rows.map((r) => structuredClone(r));
         if (!res.ok) return { res, notes };
         const sol = res.plan.solution;
