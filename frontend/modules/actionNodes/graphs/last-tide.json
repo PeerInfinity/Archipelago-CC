@@ -9,11 +9,11 @@
         "type": "game",
         "name": "The Last Tide (mystery-clue-game miniature)",
         "repo": "PeerInfinity/mystery-clue-game",
-        "commit": "9150ebe",
+        "commit": "43b6fcc",
         "files": [
           "cases/miniatures/last-tide/visits.json"
         ],
-        "note": "the 9 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows, the regions), the 9 paper titles, the day of 12 half hours and its first time (\"Thursday, noon\"), the travel (three regions named by their labels, the start, the default cost and the two pairs), and the three questions (q.who; q.when; q.where, the goal, which requires q.who), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+        "note": "the 9 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows, the regions), the 9 paper titles, the day of 12 half hours and its first time (\"Thursday, noon\"), the travel (three regions named by their labels, the start, the default cost and the two pairs), and the three questions (q.who; q.when; q.where, the goal, which requires q.who), named by each question's `ask` (visits.json). Structure, labels, titles and question names only: no story text"
       },
       "an-regions2": {
         "type": "model",
@@ -32,7 +32,7 @@
   },
   "mystery": {
     "story": "last-tide",
-    "version": "79df7aec6488",
+    "version": "78877937a7af",
     "case": "cases/miniatures/last-tide",
     "present": true,
     "questions": {
@@ -49,7 +49,7 @@
     "goal": "q.where",
     "papers": {
       "paper-keybook": "keybook",
-      "paper-ask_nadia": "ask_nadia",
+      "paper-ask_secretary": "ask_secretary",
       "paper-watch_warned": "watch_warned",
       "paper-watch": "watch",
       "paper-chairman": "chairman",
@@ -75,7 +75,7 @@
       "name": "Read: The harbour office",
       "src": "case"
     },
-    "ask_nadia": {
+    "ask_secretary": {
       "name": "Read: The chandlery",
       "src": "case"
     },
@@ -148,12 +148,12 @@
       },
       "src": "case"
     },
-    "paper-ask_nadia": {
+    "paper-ask_secretary": {
       "name": "The chandlery",
       "count": 1,
       "gives": {
         "stats": {
-          "ask_nadia": 1
+          "ask_secretary": 1
         },
         "mana": 0
       },
@@ -254,7 +254,7 @@
       "limit": 1
     },
     "keybook": {
-      "name": "Ask Bea Lowry for a look at the key book",
+      "name": "Ask the harbour clerk for a look at the key book",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -270,8 +270,8 @@
       "region": "quay",
       "src": "case"
     },
-    "ask_nadia": {
-      "name": "Ask Nadia Okoro what she knows about the ledger",
+    "ask_secretary": {
+      "name": "Ask the secretary what she knows about the ledger",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -299,7 +299,7 @@
       "limit": 1,
       "after": [
         [
-          "ask_nadia"
+          "ask_secretary"
         ]
       ],
       "window": {
@@ -327,7 +327,7 @@
       "src": "case"
     },
     "chairman": {
-      "name": "Call on Arthur Penrose, the chairman, at Hill House (1)",
+      "name": "Call on the chairman at Hill House (1)",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -349,7 +349,7 @@
       "src": "case"
     },
     "chairman_no": {
-      "name": "Call on Arthur Penrose, the chairman, at Hill House (2)",
+      "name": "Call on the chairman at Hill House (2)",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -366,13 +366,13 @@
       "src": "case"
     },
     "yard_warned": {
-      "name": "Ask Joe Trask at the boatyard what has come across the water (1)",
+      "name": "Ask the foreman at the boatyard what has come across the water (1)",
       "kind": "check",
       "time": 1,
       "limit": 1,
       "after": [
         [
-          "ask_nadia"
+          "ask_secretary"
         ]
       ],
       "window": {
@@ -383,7 +383,7 @@
       "src": "case"
     },
     "found": {
-      "name": "Ask Joe Trask at the boatyard what has come across the water (2)",
+      "name": "Ask the foreman at the boatyard what has come across the water (2)",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -400,7 +400,7 @@
       "src": "case"
     },
     "yard_no": {
-      "name": "Ask Joe Trask at the boatyard what has come across the water (3)",
+      "name": "Ask the foreman at the boatyard what has come across the water (3)",
       "kind": "check",
       "time": 1,
       "limit": 1,

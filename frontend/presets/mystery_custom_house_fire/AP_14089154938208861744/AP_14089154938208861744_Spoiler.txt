@@ -24,35 +24,35 @@ Rules In Slot Data Max KB:       1024
 Starting Items:
 
 The Board's letter to the Collector
-What Mr. Pell told me
+What the Collector told me
 The tide table
 The railway timetable
 
 Locations:
 
-Question 01: What Mr. Odell told me
+Question 01: What the Collector's clerk told me
 Question 02: The quay gate-keeper's night book
-Question 03: The harbour log, Tuesday night
+Question 03: What the Collector's housekeeper told me
 Question 04: Nothing new
 Question 05: Three passes from the gate-keeper's file
-Question 06: The Marigold's log, October
-Question 07: What the landlord of the Anchor told me
-Question 08: Dr. Hume's note
-Question 09: Nothing new
-Question 10: The bond ledger: the Marigold entries
-Question 11: What Mrs. Rowe told me
-Question 12: What the baker told me
-Question 13: The harbour commissioners' notice
-Question 14: The Marigold's log, September
-Question 15: What Mr. Prout told me
+Question 06: The Marigold's log, September
+Question 07: The Marigold's log, October
+Question 08: What the baker told me
+Question 09: The harbour log, Tuesday night
+Question 10: The harbour commissioners' notice
+Question 11: What the fisherman told me
+Question 12: What the night watch told me
+Question 13: What the potboy told me
+Question 14: What the landlord of the Anchor told me
+Question 15: Nothing new
 Question 16: Nothing new
-Question 17: The night watch book
-Question 18: What Sam Tully told me
+Question 17: The physician's note
+Question 18: The bond ledger: the Marigold entries
 Question 19: What the station-master told me
-Question 20: What Silas Crouch told me
+Question 20: What the harbour-master told me
 Question 21: Nothing new
-Question 22: What Mrs. Finch told me
-Question 23: What the potboy told me
+Question 22: The night watch book
+Question 23: What the sexton's wife told me
 Question 24: A note to the carter
 The case solved: Victory
 
@@ -62,48 +62,52 @@ Playthrough:
   The Board's letter to the Collector
   The railway timetable
   The tide table
-  What Mr. Pell told me
+  What the Collector told me
 }
 1: {
-  Question 01: What Mr. Odell told me
+  Question 01: What the Collector's clerk told me
   Question 02: The quay gate-keeper's night book
-  Question 03: The harbour log, Tuesday night
-  Question 18: What Sam Tully told me
+  Question 03: What the Collector's housekeeper told me
+  Question 18: The bond ledger: the Marigold entries
 }
 2: {
-  Question 06: The Marigold's log, October
-  Question 07: What the landlord of the Anchor told me
+  Question 13: What the potboy told me
+  Question 17: The physician's note
 }
 3: {
-  Question 10: The bond ledger: the Marigold entries
+  Question 09: The harbour log, Tuesday night
 }
 4: {
-  Question 13: The harbour commissioners' notice
+  Question 07: The Marigold's log, October
 }
 5: {
-  Question 14: The Marigold's log, September
+  Question 10: The harbour commissioners' notice
 }
 6: {
-  Question 12: What the baker told me
-  Question 22: What Mrs. Finch told me
-  Question 24: A note to the carter
+  Question 14: What the landlord of the Anchor told me
 }
 7: {
-  Question 17: The night watch book
+  Question 08: What the baker told me
+  Question 20: What the harbour-master told me
 }
 8: {
+  Question 19: What the station-master told me
+}
+9: {
+  Question 11: What the fisherman told me
+}
+10: {
+  Question 06: The Marigold's log, September
+}
+11: {
+  Question 12: What the night watch told me
+  Question 22: The night watch book
+  Question 24: A note to the carter
+}
+12: {
   Question 05: Three passes from the gate-keeper's file
   The case solved: Victory
 }
-9: {
-  Question 15: What Mr. Prout told me
-  Question 23: What the potboy told me
-}
-10: {
-  Question 08: Dr. Hume's note
-  Question 19: What the station-master told me
-  Question 20: What Silas Crouch told me
-}
-11: {
-  Question 11: What Mrs. Rowe told me
+13: {
+  Question 23: What the sexton's wife told me
 }

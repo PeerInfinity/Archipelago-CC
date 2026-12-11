@@ -41,8 +41,8 @@
             }
           },
           {
-            "name": "six -> ask_bell",
-            "connected_region": "ask_bell",
+            "name": "six -> ask_lighting_operator",
+            "connected_region": "ask_lighting_operator",
             "access_rule": {
               "rule": "True_"
             }
@@ -55,15 +55,15 @@
             }
           },
           {
-            "name": "six -> ruth_no",
-            "connected_region": "ruth_no",
+            "name": "six -> treasurer_no",
+            "connected_region": "treasurer_no",
             "access_rule": {
               "rule": "True_"
             }
           },
           {
-            "name": "six -> hattie",
-            "connected_region": "hattie",
+            "name": "six -> stage_manager",
+            "connected_region": "stage_manager",
             "access_rule": {
               "rule": "True_"
             }
@@ -108,7 +108,7 @@
         ],
         "locations": [
           {
-            "name": "Ask Ruth Adeyemi to count the tin when she comes in",
+            "name": "Ask the treasurer to count the tin when she comes in",
             "id": 40000003,
             "access_rule": {
               "rule": "True_"
@@ -122,18 +122,18 @@
           }
         ]
       },
-      "ask_bell": {
-        "name": "ask_bell",
+      "ask_lighting_operator": {
+        "name": "ask_lighting_operator",
         "exits": [
           {
-            "name": "ask_bell -> watch_warned",
+            "name": "ask_lighting_operator -> watch_warned",
             "connected_region": "watch_warned",
             "access_rule": {
               "rule": "True_"
             }
           },
           {
-            "name": "ask_bell -> six",
+            "name": "ask_lighting_operator -> six",
             "connected_region": "six",
             "access_rule": {
               "rule": "True_"
@@ -142,8 +142,8 @@
         ],
         "locations": [
           {
-            "name": "Ask Marcus Bell what he knows about the tin",
-            "id": 40000001,
+            "name": "Ask the lighting operator what he knows about the tin",
+            "id": 40000000,
             "access_rule": {
               "rule": "True_"
             },
@@ -179,7 +179,7 @@
         ],
         "locations": [
           {
-            "name": "Ask Ruth Adeyemi to count the tin again, at eight",
+            "name": "Ask the treasurer to count the tin again, at eight",
             "id": 40000002,
             "access_rule": {
               "rule": "Has",
@@ -230,8 +230,8 @@
         "name": "watch_warned",
         "exits": [
           {
-            "name": "watch_warned -> ask_bell",
-            "connected_region": "ask_bell",
+            "name": "watch_warned -> ask_lighting_operator",
+            "connected_region": "ask_lighting_operator",
             "access_rule": {
               "rule": "True_"
             }
@@ -308,8 +308,8 @@
             }
           },
           {
-            "name": "found -> hattie",
-            "connected_region": "hattie",
+            "name": "found -> stage_manager",
+            "connected_region": "stage_manager",
             "access_rule": {
               "rule": "True_"
             }
@@ -324,7 +324,7 @@
         ],
         "locations": [
           {
-            "name": "Bring Ruth Adeyemi to the lighting box (1)",
+            "name": "Bring the treasurer to the lighting box (1)",
             "id": 40000004,
             "access_rule": {
               "rule": "And",
@@ -372,7 +372,7 @@
         ],
         "locations": [
           {
-            "name": "Bring Ruth Adeyemi to the lighting box (2)",
+            "name": "Bring the treasurer to the lighting box (2)",
             "id": 40000005,
             "access_rule": {
               "rule": "Has",
@@ -389,11 +389,11 @@
           }
         ]
       },
-      "ruth_no": {
-        "name": "ruth_no",
+      "treasurer_no": {
+        "name": "treasurer_no",
         "exits": [
           {
-            "name": "ruth_no -> six",
+            "name": "treasurer_no -> six",
             "connected_region": "six",
             "access_rule": {
               "rule": "True_"
@@ -402,7 +402,7 @@
         ],
         "locations": [
           {
-            "name": "Bring Ruth Adeyemi to the lighting box (3)",
+            "name": "Bring the treasurer to the lighting box (3)",
             "id": 40000006,
             "access_rule": {
               "rule": "Has",
@@ -419,11 +419,11 @@
           }
         ]
       },
-      "hattie": {
-        "name": "hattie",
+      "stage_manager": {
+        "name": "stage_manager",
         "exits": [
           {
-            "name": "hattie -> found",
+            "name": "stage_manager -> found",
             "connected_region": "found",
             "access_rule": {
               "rule": "Has",
@@ -433,7 +433,7 @@
             }
           },
           {
-            "name": "hattie -> six",
+            "name": "stage_manager -> six",
             "connected_region": "six",
             "access_rule": {
               "rule": "True_"
@@ -442,8 +442,8 @@
         ],
         "locations": [
           {
-            "name": "Ask Hattie Lund for the spare key to the lighting box",
-            "id": 40000000,
+            "name": "Ask the stage manager for the spare key to the lighting box",
+            "id": 40000001,
             "access_rule": {
               "rule": "Has",
               "args": {
@@ -693,7 +693,7 @@
       "slot_data": {
         "mystery": {
           "story": "count-at-ten",
-          "version": "1ea54b9b3020",
+          "version": "ebaf67f0b05e",
           "case": "cases/miniatures/count-at-ten",
           "goal": "q.where",
           "locations": {
@@ -703,15 +703,15 @@
           },
           "items": {
             "The box office, at seven": "count_seven",
-            "The lighting box, before the show": "ask_bell",
+            "The lighting box, before the show": "ask_lighting_operator",
             "The office, at eight": "count_again",
             "Behind the coat rail, the tin in the safe": "watch_safe",
             "Behind the coat rail, after asking": "watch_warned",
             "Behind the coat rail": "watch",
             "The lighting box, unlocked": "found",
             "The lighting box door": "found_locked",
-            "The office door": "ruth_no",
-            "The prompt corner": "hattie"
+            "The office door": "treasurer_no",
+            "The prompt corner": "stage_manager"
           }
         }
       }
@@ -768,9 +768,9 @@
               "targetRegion": "count_seven"
             },
             {
-              "exit_id": "ask_bell",
-              "exitName": "six -> ask_bell",
-              "targetRegion": "ask_bell"
+              "exit_id": "ask_lighting_operator",
+              "exitName": "six -> ask_lighting_operator",
+              "targetRegion": "ask_lighting_operator"
             },
             {
               "exit_id": "watch",
@@ -778,14 +778,14 @@
               "targetRegion": "watch"
             },
             {
-              "exit_id": "ruth_no",
-              "exitName": "six -> ruth_no",
-              "targetRegion": "ruth_no"
+              "exit_id": "treasurer_no",
+              "exitName": "six -> treasurer_no",
+              "targetRegion": "treasurer_no"
             },
             {
-              "exit_id": "hattie",
-              "exitName": "six -> hattie",
-              "targetRegion": "hattie"
+              "exit_id": "stage_manager",
+              "exitName": "six -> stage_manager",
+              "targetRegion": "stage_manager"
             }
           ]
         }
@@ -795,7 +795,7 @@
         "render_hint": "action_nodes",
         "playable_payload": {
           "node_id": "count_seven",
-          "name": "Ask Ruth Adeyemi to count the tin when she comes in",
+          "name": "Ask the treasurer to count the tin when she comes in",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -840,15 +840,15 @@
             "from": 2,
             "until": 2
           },
-          "location": "Ask Ruth Adeyemi to count the tin when she comes in"
+          "location": "Ask the treasurer to count the tin when she comes in"
         }
       },
-      "ask_bell": {
+      "ask_lighting_operator": {
         "substrate": "action_nodes",
         "render_hint": "action_nodes",
         "playable_payload": {
-          "node_id": "ask_bell",
-          "name": "Ask Marcus Bell what he knows about the tin",
+          "node_id": "ask_lighting_operator",
+          "name": "Ask the lighting operator what he knows about the tin",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -869,12 +869,12 @@
           "exits": [
             {
               "exit_id": "watch_warned",
-              "exitName": "ask_bell -> watch_warned",
+              "exitName": "ask_lighting_operator -> watch_warned",
               "targetRegion": "watch_warned"
             },
             {
               "exit_id": "six",
-              "exitName": "ask_bell -> six",
+              "exitName": "ask_lighting_operator -> six",
               "targetRegion": "six",
               "reverse": true
             }
@@ -886,7 +886,7 @@
           "shuts": [
             "watch"
           ],
-          "location": "Ask Marcus Bell what he knows about the tin"
+          "location": "Ask the lighting operator what he knows about the tin"
         }
       },
       "count_again": {
@@ -894,7 +894,7 @@
         "render_hint": "action_nodes",
         "playable_payload": {
           "node_id": "count_again",
-          "name": "Ask Ruth Adeyemi to count the tin again, at eight",
+          "name": "Ask the treasurer to count the tin again, at eight",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -937,7 +937,7 @@
           "shuts": [
             "watch"
           ],
-          "location": "Ask Ruth Adeyemi to count the tin again, at eight"
+          "location": "Ask the treasurer to count the tin again, at eight"
         }
       },
       "watch_safe": {
@@ -998,14 +998,14 @@
           },
           "after": [
             [
-              "ask_bell"
+              "ask_lighting_operator"
             ]
           ],
           "exits": [
             {
-              "exit_id": "ask_bell",
-              "exitName": "watch_warned -> ask_bell",
-              "targetRegion": "ask_bell",
+              "exit_id": "ask_lighting_operator",
+              "exitName": "watch_warned -> ask_lighting_operator",
+              "targetRegion": "ask_lighting_operator",
               "reverse": true
             }
           ],
@@ -1069,7 +1069,7 @@
         "render_hint": "action_nodes",
         "playable_payload": {
           "node_id": "found",
-          "name": "Bring Ruth Adeyemi to the lighting box (1)",
+          "name": "Bring the treasurer to the lighting box (1)",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -1090,7 +1090,7 @@
           "after": [
             [
               "count_seven",
-              "hattie",
+              "stage_manager",
               "watch"
             ]
           ],
@@ -1102,9 +1102,9 @@
               "reverse": true
             },
             {
-              "exit_id": "hattie",
-              "exitName": "found -> hattie",
-              "targetRegion": "hattie",
+              "exit_id": "stage_manager",
+              "exitName": "found -> stage_manager",
+              "targetRegion": "stage_manager",
               "reverse": true
             },
             {
@@ -1118,7 +1118,7 @@
             "from": 6,
             "until": 7
           },
-          "location": "Bring Ruth Adeyemi to the lighting box (1)"
+          "location": "Bring the treasurer to the lighting box (1)"
         }
       },
       "found_locked": {
@@ -1126,7 +1126,7 @@
         "render_hint": "action_nodes",
         "playable_payload": {
           "node_id": "found_locked",
-          "name": "Bring Ruth Adeyemi to the lighting box (2)",
+          "name": "Bring the treasurer to the lighting box (2)",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -1168,15 +1168,15 @@
             "from": 6,
             "until": 7
           },
-          "location": "Bring Ruth Adeyemi to the lighting box (2)"
+          "location": "Bring the treasurer to the lighting box (2)"
         }
       },
-      "ruth_no": {
+      "treasurer_no": {
         "substrate": "action_nodes",
         "render_hint": "action_nodes",
         "playable_payload": {
-          "node_id": "ruth_no",
-          "name": "Bring Ruth Adeyemi to the lighting box (3)",
+          "node_id": "treasurer_no",
+          "name": "Bring the treasurer to the lighting box (3)",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -1202,7 +1202,7 @@
           "exits": [
             {
               "exit_id": "six",
-              "exitName": "ruth_no -> six",
+              "exitName": "treasurer_no -> six",
               "targetRegion": "six",
               "reverse": true
             }
@@ -1211,15 +1211,15 @@
             "from": 6,
             "until": 7
           },
-          "location": "Bring Ruth Adeyemi to the lighting box (3)"
+          "location": "Bring the treasurer to the lighting box (3)"
         }
       },
-      "hattie": {
+      "stage_manager": {
         "substrate": "action_nodes",
         "render_hint": "action_nodes",
         "playable_payload": {
-          "node_id": "hattie",
-          "name": "Ask Hattie Lund for the spare key to the lighting box",
+          "node_id": "stage_manager",
+          "name": "Ask the stage manager for the spare key to the lighting box",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -1245,12 +1245,12 @@
           "exits": [
             {
               "exit_id": "found",
-              "exitName": "hattie -> found",
+              "exitName": "stage_manager -> found",
               "targetRegion": "found"
             },
             {
               "exit_id": "six",
-              "exitName": "hattie -> six",
+              "exitName": "stage_manager -> six",
               "targetRegion": "six",
               "reverse": true
             }
@@ -1259,7 +1259,7 @@
             "from": 0,
             "until": 1
           },
-          "location": "Ask Hattie Lund for the spare key to the lighting box"
+          "location": "Ask the stage manager for the spare key to the lighting box"
         }
       },
       "Case": {
@@ -1343,7 +1343,7 @@
         "count_seven": {
           "name": "Read: The box office, at seven"
         },
-        "ask_bell": {
+        "ask_lighting_operator": {
           "name": "Read: The lighting box, before the show"
         },
         "count_again": {
@@ -1364,10 +1364,10 @@
         "found_locked": {
           "name": "Read: The lighting box door"
         },
-        "ruth_no": {
+        "treasurer_no": {
           "name": "Read: The office door"
         },
-        "hattie": {
+        "stage_manager": {
           "name": "Read: The prompt corner"
         }
       },
@@ -1382,9 +1382,9 @@
           "mana": 0
         },
         "The lighting box, before the show": {
-          "boon_id": "paper-ask_bell",
+          "boon_id": "paper-ask_lighting_operator",
           "stats": {
-            "ask_bell": 1
+            "ask_lighting_operator": 1
           },
           "resources": {},
           "mana": 0
@@ -1438,17 +1438,17 @@
           "mana": 0
         },
         "The office door": {
-          "boon_id": "paper-ruth_no",
+          "boon_id": "paper-treasurer_no",
           "stats": {
-            "ruth_no": 1
+            "treasurer_no": 1
           },
           "resources": {},
           "mana": 0
         },
         "The prompt corner": {
-          "boon_id": "paper-hattie",
+          "boon_id": "paper-stage_manager",
           "stats": {
-            "hattie": 1
+            "stage_manager": 1
           },
           "resources": {},
           "mana": 0
@@ -1492,7 +1492,7 @@
             "count_seven": {
               "window": null
             },
-            "ask_bell": {
+            "ask_lighting_operator": {
               "window": null
             },
             "watch_safe": {
@@ -1512,12 +1512,12 @@
             },
             "found_locked": {
               "window": null,
-              "after": "paper-ruth_no"
+              "after": "paper-treasurer_no"
             },
-            "ruth_no": {
+            "treasurer_no": {
               "window": null
             },
-            "hattie": {
+            "stage_manager": {
               "window": "paper-found_locked"
             }
           }
@@ -1543,21 +1543,21 @@
             "resolved_items": {}
           },
           "new_accessible_locations": [
-            "Ask Marcus Bell what he knows about the tin",
-            "Ask Ruth Adeyemi to count the tin when she comes in",
+            "Ask the lighting operator what he knows about the tin",
+            "Ask the treasurer to count the tin when she comes in",
             "Watch the box office at the interval, from behind the coat rail (2)",
             "Watch the box office at the interval, from behind the coat rail (3)"
           ],
           "new_accessible_regions": [
-            "ask_bell",
+            "ask_lighting_operator",
             "Case",
             "count_again",
             "count_seven",
             "found_locked",
-            "hattie",
             "Menu",
-            "ruth_no",
             "six",
+            "stage_manager",
+            "treasurer_no",
             "watch",
             "watch_warned"
           ],
@@ -1579,15 +1579,15 @@
             }
           },
           "new_accessible_locations": [
-            "Bring Ruth Adeyemi to the lighting box (2)",
-            "Bring Ruth Adeyemi to the lighting box (3)",
+            "Bring the treasurer to the lighting box (2)",
+            "Bring the treasurer to the lighting box (3)",
             "Solved: Who took the notes?",
             "When did the notes go?",
             "Who took the notes?"
           ],
           "new_accessible_regions": [],
           "sphere_locations": [
-            "Ask Marcus Bell what he knows about the tin"
+            "Ask the lighting operator what he knows about the tin"
           ]
         }
       }
@@ -1606,8 +1606,8 @@
             }
           },
           "new_accessible_locations": [
-            "Ask Hattie Lund for the spare key to the lighting box",
-            "Bring Ruth Adeyemi to the lighting box (1)"
+            "Ask the stage manager for the spare key to the lighting box",
+            "Bring the treasurer to the lighting box (1)"
           ],
           "new_accessible_regions": [
             "found"
@@ -1653,7 +1653,7 @@
             }
           },
           "new_accessible_locations": [
-            "Ask Ruth Adeyemi to count the tin again, at eight",
+            "Ask the treasurer to count the tin again, at eight",
             "Watch the box office at the interval, from behind the coat rail (1)"
           ],
           "new_accessible_regions": [
@@ -1723,14 +1723,14 @@
           "state_budget": 200000
         },
         "targets": {
-          "Ask Ruth Adeyemi to count the tin when she comes in": {
+          "Ask the treasurer to count the tin when she comes in": {
             "node": "count_seven",
             "kind": "check",
             "rule": "True",
             "witnesses": [
               {
                 "items": {},
-                "plan": "Ask Ruth Adeyemi to count the tin when she comes in",
+                "plan": "Ask the treasurer to count the tin when she comes in",
                 "steps": [
                   "count_seven"
                 ],
@@ -1738,22 +1738,22 @@
               }
             ]
           },
-          "Ask Marcus Bell what he knows about the tin": {
-            "node": "ask_bell",
+          "Ask the lighting operator what he knows about the tin": {
+            "node": "ask_lighting_operator",
             "kind": "check",
             "rule": "True",
             "witnesses": [
               {
                 "items": {},
-                "plan": "Ask Marcus Bell what he knows about the tin",
+                "plan": "Ask the lighting operator what he knows about the tin",
                 "steps": [
-                  "ask_bell"
+                  "ask_lighting_operator"
                 ],
                 "mana_left": 7
               }
             ]
           },
-          "Ask Ruth Adeyemi to count the tin again, at eight": {
+          "Ask the treasurer to count the tin again, at eight": {
             "node": "count_again",
             "kind": "check",
             "rule": "Has(The box office, at seven)",
@@ -1762,7 +1762,7 @@
                 "items": {
                   "The box office, at seven": 1
                 },
-                "plan": "Ask Ruth Adeyemi to count the tin when she comes in → Ask Ruth Adeyemi to count the tin again, at eight",
+                "plan": "Ask the treasurer to count the tin when she comes in → Ask the treasurer to count the tin again, at eight",
                 "steps": [
                   "count_seven",
                   "count_again"
@@ -1780,7 +1780,7 @@
                 "items": {
                   "The box office, at seven": 1
                 },
-                "plan": "Ask Ruth Adeyemi to count the tin when she comes in → Ask Ruth Adeyemi to count the tin again, at eight → Watch the box office at the interval, from behind the coat rail (1)",
+                "plan": "Ask the treasurer to count the tin when she comes in → Ask the treasurer to count the tin again, at eight → Watch the box office at the interval, from behind the coat rail (1)",
                 "steps": [
                   "count_seven",
                   "count_again",
@@ -1797,9 +1797,9 @@
             "witnesses": [
               {
                 "items": {},
-                "plan": "Ask Marcus Bell what he knows about the tin → Watch the box office at the interval, from behind the coat rail (2)",
+                "plan": "Ask the lighting operator what he knows about the tin → Watch the box office at the interval, from behind the coat rail (2)",
                 "steps": [
-                  "ask_bell",
+                  "ask_lighting_operator",
                   "watch_warned"
                 ],
                 "mana_left": 2
@@ -1821,7 +1821,7 @@
               }
             ]
           },
-          "Bring Ruth Adeyemi to the lighting box (1)": {
+          "Bring the treasurer to the lighting box (1)": {
             "node": "found",
             "kind": "check",
             "rule": "Has(Behind the coat rail) & Has(The lighting box door)",
@@ -1831,9 +1831,9 @@
                   "Behind the coat rail": 1,
                   "The lighting box door": 1
                 },
-                "plan": "Ask Hattie Lund for the spare key to the lighting box → Ask Ruth Adeyemi to count the tin when she comes in → Watch the box office at the interval, from behind the coat rail (3) → Bring Ruth Adeyemi to the lighting box (1)",
+                "plan": "Ask the stage manager for the spare key to the lighting box → Ask the treasurer to count the tin when she comes in → Watch the box office at the interval, from behind the coat rail (3) → Bring the treasurer to the lighting box (1)",
                 "steps": [
-                  "hattie",
+                  "stage_manager",
                   "count_seven",
                   "watch",
                   "found"
@@ -1842,7 +1842,7 @@
               }
             ]
           },
-          "Bring Ruth Adeyemi to the lighting box (2)": {
+          "Bring the treasurer to the lighting box (2)": {
             "node": "found_locked",
             "kind": "check",
             "rule": "Has(Behind the coat rail)",
@@ -1851,7 +1851,7 @@
                 "items": {
                   "Behind the coat rail": 1
                 },
-                "plan": "Ask Ruth Adeyemi to count the tin when she comes in → Watch the box office at the interval, from behind the coat rail (3) → Bring Ruth Adeyemi to the lighting box (2)",
+                "plan": "Ask the treasurer to count the tin when she comes in → Watch the box office at the interval, from behind the coat rail (3) → Bring the treasurer to the lighting box (2)",
                 "steps": [
                   "count_seven",
                   "watch",
@@ -1861,8 +1861,8 @@
               }
             ]
           },
-          "Bring Ruth Adeyemi to the lighting box (3)": {
-            "node": "ruth_no",
+          "Bring the treasurer to the lighting box (3)": {
+            "node": "treasurer_no",
             "kind": "check",
             "rule": "Has(Behind the coat rail)",
             "witnesses": [
@@ -1870,16 +1870,16 @@
                 "items": {
                   "Behind the coat rail": 1
                 },
-                "plan": "Bring Ruth Adeyemi to the lighting box (3)",
+                "plan": "Bring the treasurer to the lighting box (3)",
                 "steps": [
-                  "ruth_no"
+                  "treasurer_no"
                 ],
                 "mana_left": 1
               }
             ]
           },
-          "Ask Hattie Lund for the spare key to the lighting box": {
-            "node": "hattie",
+          "Ask the stage manager for the spare key to the lighting box": {
+            "node": "stage_manager",
             "kind": "check",
             "rule": "Has(The lighting box door)",
             "witnesses": [
@@ -1887,9 +1887,9 @@
                 "items": {
                   "The lighting box door": 1
                 },
-                "plan": "Ask Hattie Lund for the spare key to the lighting box",
+                "plan": "Ask the stage manager for the spare key to the lighting box",
                 "steps": [
-                  "hattie"
+                  "stage_manager"
                 ],
                 "mana_left": 7
               }
@@ -1917,32 +1917,32 @@
         },
         "exits": {
           "six -> count_seven": "True",
-          "six -> ask_bell": "True",
+          "six -> ask_lighting_operator": "True",
           "count_seven -> count_again": "True",
           "count_again -> watch_safe": "Has(The box office, at seven)",
-          "ask_bell -> watch_warned": "True",
+          "ask_lighting_operator -> watch_warned": "True",
           "six -> watch": "True",
           "count_seven -> found": "Has(The lighting box door)",
-          "hattie -> found": "Has(The lighting box door)",
+          "stage_manager -> found": "Has(The lighting box door)",
           "watch -> found": "Has(The lighting box door)",
           "count_seven -> found_locked": "True",
           "watch -> found_locked": "True",
-          "six -> ruth_no": "True",
-          "six -> hattie": "True"
+          "six -> treasurer_no": "True",
+          "six -> stage_manager": "True"
         },
         "placements": {
           "Who took the notes?": "The lighting box, unlocked",
           "When did the notes go?": "The box office, at seven",
-          "Ask Marcus Bell what he knows about the tin": "Behind the coat rail",
+          "Ask the lighting operator what he knows about the tin": "Behind the coat rail",
           "Watch the box office at the interval, from behind the coat rail (3)": "The lighting box door",
           "Watch the box office at the interval, from behind the coat rail (2)": "The lighting box, before the show",
-          "Bring Ruth Adeyemi to the lighting box (1)": "The office, at eight",
-          "Ask Ruth Adeyemi to count the tin when she comes in": "Behind the coat rail, the tin in the safe",
-          "Ask Ruth Adeyemi to count the tin again, at eight": "Behind the coat rail, after asking",
-          "Bring Ruth Adeyemi to the lighting box (3)": "The office door",
-          "Ask Hattie Lund for the spare key to the lighting box": "The prompt corner",
+          "Bring the treasurer to the lighting box (1)": "The office, at eight",
+          "Ask the treasurer to count the tin when she comes in": "Behind the coat rail, the tin in the safe",
+          "Ask the treasurer to count the tin again, at eight": "Behind the coat rail, after asking",
+          "Bring the treasurer to the lighting box (3)": "The office door",
+          "Ask the stage manager for the spare key to the lighting box": "The prompt corner",
           "Watch the box office at the interval, from behind the coat rail (1)": "A loose note",
-          "Bring Ruth Adeyemi to the lighting box (2)": "A loose note"
+          "Bring the treasurer to the lighting box (2)": "A loose note"
         },
         "progression_items": [
           "Behind the coat rail",
@@ -1954,7 +1954,7 @@
           "every_check_earnable": true,
           "sphere_log_reaches_goal": true,
           "sphere_log_advancement_picks": [
-            "Ask Marcus Bell what he knows about the tin",
+            "Ask the lighting operator what he knows about the tin",
             "Watch the box office at the interval, from behind the coat rail (3)",
             "Solved: Who took the notes?",
             "When did the notes go?",
@@ -1966,8 +1966,8 @@
               "sphere": 0,
               "open_at_once": 4,
               "checks": [
-                "Ask Ruth Adeyemi to count the tin when she comes in",
-                "Ask Marcus Bell what he knows about the tin",
+                "Ask the treasurer to count the tin when she comes in",
+                "Ask the lighting operator what he knows about the tin",
                 "Watch the box office at the interval, from behind the coat rail (2)",
                 "Watch the box office at the interval, from behind the coat rail (3)"
               ]
@@ -1976,10 +1976,10 @@
               "sphere": 1,
               "open_at_once": 6,
               "checks": [
-                "Bring Ruth Adeyemi to the lighting box (1)",
-                "Bring Ruth Adeyemi to the lighting box (2)",
-                "Bring Ruth Adeyemi to the lighting box (3)",
-                "Ask Hattie Lund for the spare key to the lighting box",
+                "Bring the treasurer to the lighting box (1)",
+                "Bring the treasurer to the lighting box (2)",
+                "Bring the treasurer to the lighting box (3)",
+                "Ask the stage manager for the spare key to the lighting box",
                 "When did the notes go?",
                 "Who took the notes?"
               ]
@@ -1988,7 +1988,7 @@
               "sphere": 2,
               "open_at_once": 3,
               "checks": [
-                "Ask Ruth Adeyemi to count the tin again, at eight",
+                "Ask the treasurer to count the tin again, at eight",
                 "Watch the box office at the interval, from behind the coat rail (1)",
                 "Where are the notes now?"
               ]
@@ -2009,11 +2009,11 @@
             "type": "game",
             "name": "Count at Ten (mystery-clue-game miniature)",
             "repo": "PeerInfinity/mystery-clue-game",
-            "commit": "9150ebe",
+            "commit": "43b6fcc",
             "files": [
               "cases/miniatures/count-at-ten/visits.json"
             ],
-            "note": "the 10 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows), the 10 paper titles, the day of 8 half hours and its first time (\"Friday, six o'clock\"), and the three questions (q.when; q.who; q.where, the goal, which requires q.who), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text, no effect labels"
+            "note": "the 10 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows), the 10 paper titles, the day of 8 half hours and its first time (\"Friday, six o'clock\"), and the three questions (q.when; q.who; q.where, the goal, which requires q.who), named by each question's `ask` (visits.json). Structure, labels, titles and question names only: no story text, no effect labels"
           },
           "an-countten1": {
             "type": "model",
@@ -2057,7 +2057,7 @@
             "act": 1
           }
         },
-        "ask_bell": {
+        "ask_lighting_operator": {
           "moveCost": 0,
           "xpEffect": "none",
           "xpGainScale": 1,
@@ -2113,7 +2113,7 @@
             "act": 1
           }
         },
-        "ruth_no": {
+        "treasurer_no": {
           "moveCost": 0,
           "xpEffect": "none",
           "xpGainScale": 1,
@@ -2121,7 +2121,7 @@
             "act": 1
           }
         },
-        "hattie": {
+        "stage_manager": {
           "moveCost": 0,
           "xpEffect": "none",
           "xpGainScale": 1,
