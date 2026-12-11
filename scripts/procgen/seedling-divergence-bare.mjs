@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { legSelectors, pickLegs } from './seedling-divergence-legs.mjs';
+import { PIT_LANDING_PICK, pitSiblingsFromRules } from '../../frontend/modules/seedlingDemo/pitLandingPick.js';
 
 argvHelp(import.meta.url);
 
@@ -78,6 +79,23 @@ async function main() {
     console.log(`INFO: ${out.length} legs`, JSON.stringify(tally));
 }
 
+/** The rules file a leg's `preset` names: the file `seedling-divergence-legs.mjs` built that leg from. */
+export function legRulesPath(repo, preset) {
+    return join(repo, `frontend/presets/${preset}/AP_1/AP_1_rules.json`);
+}
+
+/**
+ * An exit leg's goal (the controller's exit-resolve shape). ⛓ PIT PIN SOURCE GUARD (`SEEDLING_PIT_LANDING_PICK`, OFF;
+ * slice `seedling-hammer-bare-pit`): ON, the goal carries `pitSiblings` from the AP rules of the leg's own `preset`
+ * (`rulesOf(preset)`, read only ON), through the survey's helper `pitSiblingsFromRules`. OFF, or a leg with no `preset`,
+ * the goal is the four fields alone and no rules are read (no field → the rung tries no sibling: stricter).
+ */
+export function bareExitGoal(leg, rulesOf) {
+    const goal = { kind: 'exit', level: leg.level, tiles: leg.goal.tiles, name: leg.goal.name };
+    if (!PIT_LANDING_PICK.enabled || !leg.preset) return goal;
+    return { ...goal, ...pitSiblingsFromRules(rulesOf(leg.preset), leg.goal.name) };
+}
+
 /** The staging with `flags` (`{level, tag}`) added to its `persistence` (sorted, no duplicates; nothing else changes). */
 export function withStagedFlags(staging, flags) {
     const all = [...(staging.persistence ?? []), ...flags.map(({ level, tag }) => ({ level, tag }))];
@@ -105,8 +123,10 @@ async function oneLeg(leg, dumpPath) {
     const t0 = Date.now();
     try {
         let goal;
-        if (leg.goal.kind === 'exit') goal = { kind: 'exit', level: leg.level, tiles: leg.goal.tiles, name: leg.goal.name };
-        else {
+        if (leg.goal.kind === 'exit') {
+            goal = bareExitGoal(leg, (preset) => JSON.parse(readFileSync(legRulesPath(REPO, preset), 'utf8')));
+            if (goal.pitSiblings) out.pitSiblings = goal.pitSiblings.length; // ON only: the source guard's allowed tiles
+        } else {
             const e = dump.entries.find((x) => x.location === leg.goal.name);
             // ⛓ EVENT GOALS — an event location is the controller's `clear-tag` goal (a dump without `events` has none)
             const ev = (dump.events ?? []).find((x) => x.location === leg.goal.name);

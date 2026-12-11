@@ -135,6 +135,8 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         const levelWorldOnPlain = [];
         const authoredGatesOnPlain = [];
         const levelWorldMoves = [];
+        const arrivalsMove = [];
+        let arrivalsKept = 0;
         const passesReordered = [];
         const roundTripMoves = [];
         const interiorBy = {};
@@ -197,7 +199,12 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                         if (interior) {
                             const core = captureSerializeCore(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
                             const full = captureSerialize(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
-                            if (JSON.stringify(full) !== JSON.stringify({ ...core, ...lw })) levelWorldMoves.push(`${key} (composition)`);
+                            // ⛓ lab-maze-capture-complete (6): every exit keeps its landing tile, byte-equal; set aside for the composition
+                            const arrivals = (p) => JSON.stringify((p.exits ?? []).filter((x) => x.arrivalTile !== undefined).map((x) => [x.exit_id, x.arrivalTile]));
+                            if (arrivals(full) !== arrivals(entry.playable_payload)) arrivalsMove.push(key);
+                            else arrivalsKept += (entry.playable_payload.exits ?? []).filter((x) => x.arrivalTile !== undefined).length;
+                            const bare = { ...full, exits: full.exits.map(({ arrivalTile: _t, ...x }) => x) };
+                            if (JSON.stringify(bare) !== JSON.stringify({ ...core, ...lw })) levelWorldMoves.push(`${key} (composition)`);
                             for (const [k, v] of Object.entries(lw ?? {})) {
                                 const want = entry.playable_payload[k];
                                 if (JSON.stringify(v) === JSON.stringify(want)) continue;
@@ -290,6 +297,8 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         //   (1)/(2)'s, byte for byte (with `captureMoves` above: the 1,066 non-derived captures do not move); a room WITH
         //   them keeps each field byte-equal to its payload, the pull `passes` of the rooms named set-equal (⚖ design-13 Q2)
         expect(levelWorldOnPlain).toEqual([]);
+        expect(arrivalsMove).toEqual([]);
+        expect(arrivalsKept).toBeGreaterThan(0);
         expect(authoredGatesOnPlain).toEqual([]);
         // ⛓ F3 (⚖ design-15 condition 1) — 0 of the 126 derived rooms carry the mark, captured or closed, and 0 committed
         //   region libraries or atlas pools do (the F1-era and every other committed capture)
