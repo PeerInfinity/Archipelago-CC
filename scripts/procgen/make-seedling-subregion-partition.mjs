@@ -94,7 +94,7 @@ function atlasPartition(file, atlas, analyze) {
     let checked = 0;
     for (const region of atlas.regions) {
         const subs = region.subgraph?.sub_regions;
-        if (!subs || subs.length < 2) continue;
+        if (!subs || subs.length === 0) continue; // tile-dead-prune: a one-member subgraph (its dead siblings pruned) is partitioned too
         const a = analyze(region);
         const entry = {
             level: Number(region.map_ref),

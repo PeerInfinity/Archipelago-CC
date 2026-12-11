@@ -64,6 +64,7 @@ const { validateRegionAtlas, derivedRulesSource } = await imp('frontend/modules/
 const { compactJsonFile } = await imp('frontend/modules/procgenPipeline/compactJson.js');
 const { analyzeRegion, applyRegionAnalysis, simplifyRule, findComponents, componentForTile } = await imp('frontend/modules/procgenPipeline/regionAtlasAnalyzer.js');
 const { compileRegionAtlas } = await imp('frontend/modules/procgenPipeline/regionAtlasCompiler.js');
+const { findDeadSubRegions } = await import('./seedlingDeadSubRegions.js');
 const { stringifyRulesJson } = await imp('frontend/modules/shared/rulesJsonBuilder.js');
 const SEM = await imp('frontend/modules/flashPanel/seedlingSemantics.js');
 const { substrateRegistryEntry: SEEDLING_ENTRY } = await imp('frontend/modules/flashPanel/flashSeedlingLibrary.js');
@@ -1769,8 +1770,77 @@ export function buildPlaythroughAtlas() {
     // last, over every charge above, and before the id is stamped. A hand term on a table element is refused by name.
     TBL.refuseHandRowsUnderTable(DERIVED_TABLE, playthroughHandInputs(session.atlas));
     derivedTableAtlasRows.push(...TBL.applyDerivedRuleTableToAtlas(session.atlas, DERIVED_TABLE));
+    pruneDeadSubRegions(session);
     return session.toDocument();
 }
+
+/**
+ * ⛓ tile-dead-prune (PROTOTYPE): drop every DEAD sub-region (`seedlingDeadSubRegions.js`: empty + adds no path, exact and
+ * seed-free, inside its level) with its rows. Decided on a compile of the finished atlas, because events and the lock,
+ * button and pole gates exist only there. Order (design-16 (B)): fewest tiles first, ties by name — the smallest empty
+ * island goes first, so of two alternate ways through the larger one stays. STRICTER (rows only go) and reach-EQUAL.
+ */
+function pruneDeadSubRegions(session) {
+    deadSubRegions.length = 0;
+    deadKeptByPlainBinder.length = 0;
+    const pre = session.toDocument();
+    const compiled = compilePlaythroughRules(structuredClone(pre));
+    const tilesOf = (name) => {
+        const [regionId, sub] = name.split('__');
+        const comp = regionAnalyses.get(regionId)?.components.find((c) => c.id === sub);
+        if (!comp) throw new Error(`dead-prune: no analysed component for ${name}`);
+        return comp.tiles.length;
+    };
+    const order = (xs) => [...xs].sort((a, b) => tilesOf(a) - tilesOf(b) || (a < b ? -1 : a > b ? 1 : 0));
+    // The maze projection binds with the PLAIN analyzer (no physics model): a location or exit off the floor can land in
+    // another component there. Any component that binder stands something in is owned; re-test until no dead member is.
+    const alsoOwned = new Set();
+    let dead;
+    for (;;) {
+        ({ dead } = findDeadSubRegions(compiled.rules.regions['1'], pre, { order, alsoOwned: [...alsoOwned] }));
+        const regionsHit = new Set(dead.map((d) => d.name.split('__')[0]));
+        let grew = false;
+        for (const regionId of regionsHit) {
+            const region = pre.regions.find((r) => r.region_id === regionId);
+            const level = levelOf(region.map_ref);
+            const plain = analyzeRegion(region, analysisGridFor(level), {
+                conditionKey: analyzerOptions.conditionKey, resolveCondition: analyzerOptions.resolveCondition,
+            });
+            for (const b of plain.bindings) {
+                const name = b.component ? `${regionId}__${b.component.id}` : null;
+                if (name && dead.some((d) => d.name === name) && !alsoOwned.has(name)) {
+                    alsoOwned.add(name);
+                    grew = true;
+                    deadKeptByPlainBinder.push(`${name}: ${b.kind} "${b.id}" at [${b.tile}] — ${b.reason}`);
+                }
+            }
+        }
+        if (!grew) break;
+    }
+    deadSubRegions.push(...dead);
+    const byRegion = new Map();
+    for (const d of dead) {
+        const [regionId, sub] = d.name.split('__');
+        if (!byRegion.has(regionId)) byRegion.set(regionId, new Set());
+        byRegion.get(regionId).add(sub);
+    }
+    for (const [regionId, subsDead] of byRegion) {
+        const region = session.atlas.regions.find((r) => r.region_id === regionId);
+        const rows = region.subgraph.internal_exits ?? [];
+        region.subgraph.sub_regions = region.subgraph.sub_regions.filter((s) => !subsDead.has(s));
+        region.subgraph.internal_exits = rows.filter((r) => !subsDead.has(r.from) && !subsDead.has(r.to));
+        // a pruned HAND row can leave only analyzer rows: rules_source is derived from the rows (as l.2352 does)
+        if (region.annotations?.rules_source) region.annotations.rules_source = derivedRulesSource(region) ?? region.annotations.rules_source;
+        // ⚠ NO COLLAPSE: a level left with ONE sub-region keeps its subgraph, so the survivor keeps its stable name
+        // (`level_N__rYcX`, never `level_N`): pruning renames nothing (design-16 edit 5).
+    }
+}
+
+/** Every sub-region `pruneDeadSubRegions` dropped this run: `{name, iteration, rowsIn, rowsOut, reason}`. */
+export const deadSubRegions = [];
+
+/** Every member kept only because the maze projection's plain binder stands a location or exit in it. */
+export const deadKeptByPlainBinder = [];
 
 /** The atlas rows the derived-rule table rewrote this run: `{key, composed, table, compare}` (`main` refuses compare ≠ equal). */
 export const derivedTableAtlasRows = [];
