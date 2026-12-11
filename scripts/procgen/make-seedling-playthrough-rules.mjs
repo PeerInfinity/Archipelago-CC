@@ -1818,6 +1818,7 @@ function pruneDeadSubRegions(session) {
         if (!grew) break;
     }
     deadSubRegions.push(...dead);
+    Object.assign(deadPruneInputs, { apRegions: compiled.rules.regions['1'], atlas: pre, order, alsoOwned: [...alsoOwned], tilesOf });
     const byRegion = new Map();
     for (const d of dead) {
         const [regionId, sub] = d.name.split('__');
@@ -1838,6 +1839,9 @@ function pruneDeadSubRegions(session) {
 
 /** Every sub-region `pruneDeadSubRegions` dropped this run: `{name, iteration, rowsIn, rowsOut, reason}`. */
 export const deadSubRegions = [];
+
+/** The last run's dead-test inputs (the pre-prune compile, its atlas, the order, the plain-binder owned set): for pins. */
+export const deadPruneInputs = {};
 
 /** Every member kept only because the maze projection's plain binder stands a location or exit in it. */
 export const deadKeptByPlainBinder = [];
