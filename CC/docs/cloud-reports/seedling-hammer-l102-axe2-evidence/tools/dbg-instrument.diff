@@ -1,0 +1,69 @@
+diff --git a/frontend/modules/seedlingDemo/solverBot.js b/frontend/modules/seedlingDemo/solverBot.js
+index 0e71500b..624bfae9 100644
+--- a/frontend/modules/seedlingDemo/solverBot.js
++++ b/frontend/modules/seedlingDemo/solverBot.js
+@@ -33753,6 +33753,7 @@ function solveSegmentUnder({
+                             noteAxePartialStall({ t: run.ticksCompleted, level: run.level, at, ticks, partial: ids });
+                         }
+                     }
++                    if (globalThis.__AXEDBG) { const pz = probeSamples(walk.samples, dangerExcept); globalThis.__AXEDBG.push({ t: run.ticksCompleted, at, ticks, door, sp: walk.samples[at] ? [walk.samples[at].x, walk.samples[at].y, walk.samples[at].tick] : null, n: walk.samples.length, tr: walk.truncated?.kind ?? null, why: pz ? pz.sources.map((x) => x.id).join('+') : null, ptick: pz?.tick ?? null, px: pz ? [Math.round(pz.x), Math.round(pz.y)] : null }); }
+                     if (walk.truncated && walk.truncated.kind !== 'crossed') return null;
+                     if (walk.samples.length < at + ticks) return null;
+                     if (probeSamples(walk.samples, dangerExcept)) return null;
+@@ -34147,10 +34148,25 @@ function solveSegmentUnder({
+                     const tsAxes = hit.sources.map((s) => s.axe);
+                     const tsOpts = solverPlanOpts(run, contacts, goalPlanExtra);
+                     const pitch = tsOpts.lattice ?? DEFAULT_LATTICE;
+-                    const cands = turnSideCandidates({ from: { x: run.state.x, y: run.state.y }, aim, corridor, axes: tsAxes,
++                    const tsPre = [];
++                    if (process.env.XPRE === '1') {
++                        const rch = SPINNING_AXE.length + 5;
++                        let at0 = { x: run.state.x, y: run.state.y };
++                        const outOf = (x, y) => tsAxes.every((ax) => Math.hypot(x - ax.cx, y - ax.cy) > rch);
++                        for (const w of corridor.slice(0, -1)) {
++                            const n = Math.max(1, Math.ceil(Math.hypot(w.x - at0.x, w.y - at0.y)));
++                            let ok = true;
++                            for (let i = 1; i <= n && ok; i += 1) ok = outOf(at0.x + (w.x - at0.x) * i / n, at0.y + (w.y - at0.y) * i / n);
++                            if (!ok) break;
++                            tsPre.push(w); at0 = w;
++                        }
++                    }
++                    const tsFrom = tsPre.length ? tsPre.at(-1) : { x: run.state.x, y: run.state.y };
++                    const cands0 = turnSideCandidates({ from: tsFrom, aim, corridor: corridor.slice(tsPre.length), axes: tsAxes,
+                         vias: viasNear(tsAxes, pitch, Math.ceil(((run.world.width ?? 0) * TILE_SIZE) / pitch),
+                             Math.ceil(((run.world.height ?? 0) * TILE_SIZE) / pitch)),
+                         plan: (a, b, last) => planWaypointsOrNull(run.world, a, b, last ? allowTeleporter : null, tsOpts) });
++                    const cands = cands0.map((c) => (tsPre.length ? { ...c, wps: [...tsPre, ...c.wps] } : c));
+                     AXE_TURN_SIDE_COUNTS.candidates += cands.length;
+                     const before = previews;
+                     const dangerous = (sm) => probeSamples([sm], dangerExcept) !== null;
+@@ -34162,6 +34178,7 @@ function solveSegmentUnder({
+                             : { strike: strikePolicyFor(run, { dashMode }), stopWhen: dangerous });
+                         if (walk.truncated?.kind === 'death') continue;
+                         const h = probeSamples(walk.samples, dangerExcept);
++                        if (globalThis.__AXEDBG) globalThis.__AXEDBG.push({ turn: true, corridor: corridor.map((w) => [w.x, w.y]), t: run.ticksCompleted, via: c.via, wps: c.wps.map((w) => [w.x, w.y]), n: walk.samples.length, tr: walk.truncated?.kind ?? null, why: h ? h.sources.map((x) => x.id).join('+') : null, ptick: h?.tick ?? null, px: h ? [Math.round(h.x), Math.round(h.y)] : null });
+                         if (!h && (!walk.truncated || walk.truncated.kind === 'crossed')) {
+                             dodge = { at: null, ticks: 0, walk: null, door: null, wps: c.wps, vias: [c.via] };
+                             break;
+@@ -34602,7 +34619,12 @@ function solveSegmentUnder({
+                              * is NOT a phase source, on a walk no sample of which a beam hits (`hitsPhase`, the
+                              * update-exact price), is driven up to that danger, and the next probe meets it alone.
+                              */
+-                            const at = met ? walk.samples.findIndex((sm) => sm.tick === met.tick) : walk.samples.length;
++                            let at = met ? walk.samples.findIndex((sm) => sm.tick === met.tick) : walk.samples.length;
++                            if (process.env.XDOOR === '1' && met && at > 0) {
++                                const mAxes = met.sources.filter((x) => x.axe).map((x) => x.axe);
++                                if (mAxes.length > 0) while (at > 0 && mAxes.some((ax) => axeCanReach(ax, playerBoxAt(walk.samples[at - 1].x, walk.samples[at - 1].y)))) at -= 1;
++                                if (mAxes.length > 0) at = Math.max(0, at - Number(process.env.XBACK ?? 0));
++                            }
+                             const beamFree = !walk.samples.some((sm) => hitsPhase(sm.x, sm.y, sm.tick));
+                             if (met && !(met.sources.every((x) => !x.phase) && beamFree && at > 0)) {
+                                 laneWhy = `the lane walk meets ${reasonsOf(met)} at `
+@@ -36567,6 +36589,7 @@ function solveSegmentUnder({
+             lastWhy = pass.why;
+             lastOption = 'pass';
+         }
++        if (globalThis.__DBG) globalThis.__DBG({ perTick: perTick.map((k) => [...k]), rows: JSON.parse(JSON.stringify(rows)), t: run.ticksCompleted, x: run.state.x, y: run.state.y, hit: { x: hit.x, y: hit.y, tick: hit.tick } });
+         refuse(`${what}: the combat ladder is EXHAUSTED. The corridor passes through `
+             + `danger at (${hit.x.toFixed(1)},${hit.y.toFixed(1)}) — ${reasonsOf(hit)} — `
+             + `and every rung of ⚖ §11.8a's order refused:\n`
