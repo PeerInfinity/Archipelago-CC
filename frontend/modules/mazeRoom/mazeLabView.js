@@ -89,6 +89,16 @@ import {
     FEATURE_TOOLS, FEATURE_TOOL_LABELS, GATE_DIRS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
 } from './mazeLabFeatureTools.js';
 import {
+    HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
+} from './mazeHandRule.js';
+import {
+    FULL_CHECK_HINT, FULL_CHECK_LABEL, FULL_CHECK_OPTIONS, HAND_RULES_HEADING, HAND_RULE_SEEDLING_REFUSAL,
+    HAND_RULE_SIDE_CHOICES, HAND_RULE_SIDE_LABEL, HAND_RULE_TOOL_HINT, HAND_RULE_TOOL_LABEL, handRuleBadgeOf,
+    handRuleDraftAt, handRuleReasonText, handRuleRowsOf, provenanceHandRulesOf, roomVerdictOf, runHandRuleCheck,
+    withHandRule, withoutHandRule,
+} from './mazeHandRuleTool.js';
+import RuleTreeEditor from '../apworldEditor/ruleTreeEditor.js';
+import {
     DEFAULT_MAZE_BIOME, DIRECTED_ANCHOR_TRIES, MAZE_BIOME_NAMES, MAZE_DEFAULTS,
     MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES,
     SOURCES, agreementWithPayload, applyDirective, applyEdits, certifyInto, describeState,
@@ -536,6 +546,18 @@ export function main() {
     let setRoomLtGen = 0;
     let setRoomEditor = null;
     let setFeature = createLabFeatureTool();
+    /**
+     * ⛓⛓ F7 lab-maze-hand-rules — **THE HAND RULE TOOL'S STATE, THE CHECK'S AND THE FULL CHECKS'** (`mazeHandRuleTool`).
+     * The tool is the SET arm's open room's; a hand rule is SET-entry data, written by ONE `replace-room` of the set
+     * session. Every verdict comes from `mazeHandRuleWorker.js` (a module worker): nothing heavy runs on this thread.
+     * Declared here, before any render can read them.
+     */
+    const handTool = { armed: false, room: null, draft: null, isNew: false, editor: null, refusal: null, key: null };
+    const handCheck = { run: null, record: null, result: null, checking: false, error: null };
+    const handFull = new Map();
+    let handListKey = null;
+    let handDownloadNote = null;
+    let handDownloadLt = null;
     let heldLibrary = null;
     let heldOverlay = null;
     let setSource = null;
@@ -1325,6 +1347,7 @@ export function main() {
             if (feature.armed === f.kind) b.classList.add('armed');
             lifetimes.current().on(b, 'click', () => {
                 feature.arm(feature.armed === f.kind ? null : f.kind);
+                handTool.armed = false; // ⛓ F7: one tool armed at a time
                 say(`palette: ${f.label} — click a tile`);
                 render();
             });
@@ -2522,6 +2545,7 @@ export function main() {
         setRoomSess = null;
         setRoomIndex = null;
         setRoomEditor = null;
+        resetHandTool();
     };
 
     /**
@@ -2792,8 +2816,24 @@ export function main() {
         });
         setRoomEditor.setTileKinds(labTileKinds);
         setFeature = createLabFeatureTool();
+        resetHandTool();
         if (editor?.selectedTileKind) setRoomEditor.selectTileKind(editor.selectedTileKind);
         setRoomLt = createLifetime('maze-lab-set-room', ++setRoomLtGen);
+        /**
+         * ⛓ F7 — **THE HAND RULE TOOL TAKES THE CLICK BEFORE THE ROOM'S EDITOR DOES.** A capture listener on the canvas
+         * runs before the editor view's own (bubble) listener; while the tool is armed it reads the cell and stops the
+         * event, so no op is built and no stroke starts. Registered on the room's OWN lifetime (F3's lesson).
+         */
+        setRoomLt.on($('canvas'), 'click', (event) => {
+            if (!handTool.armed) return;
+            event.stopImmediatePropagation();
+            const c = cellAt(event);
+            if (!c) { say('that point is outside the room', true); render(); return; }
+            handClickAt(c.tx, c.ty);
+        }, { capture: true });
+        setRoomLt.on($('canvas'), 'mousedown', (event) => {
+            if (handTool.armed) event.stopImmediatePropagation();
+        }, { capture: true });
         setRoomTool = mountEditorView({
             canvas: $('canvas'),
             session: setRoomSess,
@@ -3027,7 +3067,9 @@ export function main() {
              * endpoint becomes unwired). ⛓ Here and not in `render()`: this
              * fires once per applied op, and `render()` fires on every hover.
              */
-            onSetChange: ({ why } = {}) => { enableSetControls(); fillDoorSelects(); render(); libraryChanged(why); },
+            onSetChange: ({ why } = {}) => {
+                enableSetControls(); fillDoorSelects(); scheduleHandVerify(); render(); libraryChanged(why);
+            },
             /**
              * ⛓⛓ MAZE WORLD MAP (step A) — **THE MAP, FOR A LIBRARY; THE STRIP, FOR A WORLD.** One provider per
              * mount (`mazeSetMap.createMazeSetMap`), so its remembered positions die with the document they were
@@ -3044,6 +3086,11 @@ export function main() {
          *  filled after the mount for `fillSetRoomSelect`'s reason one control
          *  over: a `value` set on an empty `<select>` sets nothing. */
         fillDoorSelects();
+        // ⛓ F7: a new document — the old one's checks are dropped, this one's hand rules are checked, S15 is wired.
+        cancelHandFull();
+        handDownloadNote = null;
+        scheduleHandVerify();
+        installHandDownloadNote();
         /**
          * ⛔ AND THE PAGE'S READOUT IS REDRAWN AFTER THE MOUNT, not only before
          * it: `window.__mazeLab.set.mounted` and `selected` are facts about a
@@ -3615,6 +3662,8 @@ export function main() {
         fillLibraryPick();
         enableSetControls();
         renderSetRoomBox();
+        if (setRoomSess === null || heldWorld) renderHandRuleBox(); // ⛓ F7: hidden with no maze room open
+        renderHandRulesList(); // ⛓ F7
         /** ⛓ EDITOR INTEGRATION W4 — the door box exists only under a WORLD, and
          *  its selects are refilled here because a `connect` moves the derived
          *  exits (a displaced door's far endpoint becomes unwired). */
@@ -3625,6 +3674,374 @@ export function main() {
          *  button would be a second answer to one question. */
         const allMaze = $('labDownloadAllMaze');
         if (allMaze) allMaze.hidden = !heldWorld;
+    };
+
+    /* ══════════════════════════════════════════════════════════════════
+     * ⛓⛓ F7 lab-maze-hand-rules — THE HAND RULE TOOL, THE HAND RULES LIST, THE CHECK
+     * ══════════════════════════════════════════════════════════════════ */
+
+    const HAND_WORKER_URL = () => new URL('./mazeHandRuleWorker.js', import.meta.url);
+
+    function resetHandTool() {
+        handTool.armed = false;
+        handTool.room = null;
+        handTool.draft = null;
+        handTool.isNew = false;
+        handTool.editor = null;
+        handTool.refusal = null;
+        handTool.key = null;
+    }
+
+    /** The payload of SET room `room` (a plain region library only: a WORLD's hand rules are not this tool's). */
+    const handPayloadOf = (room) => (heldWorld || !setSession || room === null ? null
+        : setSession.record()?.library?.entries?.[room]?.payload ?? null);
+
+    /**
+     * ⛓ VERIFY-ON-SAVE: every change of the set record that holds a hand rule re-runs the export's check IN THE WORKER
+     * (default options: the export's own budget; a trusted stamp is trusted). A newer record cancels the older run.
+     */
+    function scheduleHandVerify() {
+        const record = !heldWorld && setSession ? setSession.record() : null;
+        if (record === handCheck.record) return;
+        handCheck.record = record;
+        handCheck.run?.cancel();
+        handCheck.run = null;
+        const any = (record?.library?.entries ?? []).some((e) => handRulesOf(e?.payload).length > 0);
+        if (!any) {
+            handCheck.result = null;
+            handCheck.checking = false;
+            handCheck.error = null;
+            return;
+        }
+        handCheck.checking = true;
+        const run = runHandRuleCheck(record, {}, { workerUrl: HAND_WORKER_URL() });
+        handCheck.run = run;
+        run.promise.then((answer) => {
+            if (handCheck.run !== run || answer?.cancelled) return;
+            handCheck.run = null;
+            handCheck.checking = false;
+            handCheck.error = answer?.error ?? null;
+            handCheck.result = answer?.error ? null : answer;
+            render();
+        });
+    }
+
+    const cancelHandFull = () => {
+        for (const run of handFull.values()) run.cancel();
+        handFull.clear();
+    };
+
+    /** After a hand-rule write: the mount's strip, the check, the library's save point (a `replace-room` = a close). */
+    const afterHandWrite = () => {
+        setUi?.render();
+        enableSetControls();
+        scheduleHandVerify();
+        render();
+        libraryChanged('close');
+    };
+
+    /** Why the open room cannot take a hand rule now, or null. */
+    const handRoomRefusal = () => {
+        const payload = handPayloadOf(setRoomIndex);
+        if (!payload) return 'the hand rule tool works only on a room in a Lab set, not on a whole world';
+        if (payload.level !== undefined) return HAND_RULE_SEEDLING_REFUSAL;
+        const n = setRoomSess?.ops().length ?? 0;
+        if (n > 0) {
+            // a hand rule covers the records of the room as the SET holds it, so the room's own edits close first
+            return `room ${setRoomIndex} has ${n} unsaved edit(s): close the room and open it again before adding a hand rule.`;
+        }
+        return null;
+    };
+
+    function handClickAt(x, y) {
+        const why = handRoomRefusal();
+        if (why) {
+            handTool.refusal = why;
+            say(why, true);
+            render();
+            return;
+        }
+        const got = handRuleDraftAt(handPayloadOf(setRoomIndex), x, y);
+        if (got.refusal) {
+            handTool.refusal = got.refusal;
+            say(got.refusal, true);
+            render();
+            return;
+        }
+        handTool.room = setRoomIndex;
+        handTool.draft = got.draft;
+        handTool.isNew = got.isNew;
+        handTool.editor = null;
+        handTool.refusal = null;
+        say(`${got.isNew ? 'NEW' : 'EDITING'} hand rule "${got.draft.id}" at (${x},${y}) — covers `
+            + `${got.draft.covers.map((c) => JSON.stringify(c)).join(', ')}; type what crossing it needs, then Save`);
+        render();
+    }
+
+    const writeHandPayload = (room, payload, what) => {
+        const res = setSession.apply({ op: 'replace-room', room, payload });
+        if (!res.ok) {
+            say(`⛔ ${what} NOT written — ${res.description}`, true);
+            render();
+            return false;
+        }
+        afterHandWrite();
+        return true;
+    };
+
+    const saveHandRule = () => {
+        const why = handRoomRefusal();
+        if (why || !handTool.draft || handTool.room !== setRoomIndex) {
+            if (why) say(why, true);
+            render();
+            return;
+        }
+        const next = withHandRule(handPayloadOf(handTool.room), handTool.draft);
+        const errors = handRuleShapeErrors(next);
+        if (errors.length > 0) {
+            say(`⛔ hand rule "${handTool.draft.id}" NOT saved — ${errors.join('; ')}`, true);
+            render();
+            return;
+        }
+        if (writeHandPayload(handTool.room, next, `hand rule "${handTool.draft.id}"`)) {
+            handTool.isNew = false;
+            handTool.key = null;
+            say(`hand rule "${handTool.draft.id}" saved in room ${handTool.room} — checking it against the room`);
+            render();
+        }
+    };
+
+    const deleteHandRule = () => {
+        if (!handTool.draft || handTool.isNew || handTool.room !== setRoomIndex) return;
+        const { id } = handTool.draft;
+        if (writeHandPayload(handTool.room, withoutHandRule(handPayloadOf(handTool.room), id), `deleting hand rule "${id}"`)) {
+            handTool.draft = null;
+            handTool.editor = null;
+            handTool.key = null;
+            say(`hand rule "${id}" deleted from room ${setRoomIndex}`);
+            render();
+        }
+    };
+
+    /** The list rows, off the latest check. */
+    const handRowsNow = () => (heldWorld || !setSession ? []
+        : handRuleRowsOf(setSession.record()?.library?.entries, handCheck.result));
+    const handBadgeFor = (row) => handRuleBadgeOf(row, { checking: handCheck.checking || handFull.has(row?.room) });
+
+    /**
+     * ⛓ FULL CHECK (S16): the same worker with `{handBudgetMs: Infinity, ignoreStamps: true}`. Its room's verdict is
+     * STAMPED into the room (`stampHandRules`, ONE `replace-room`), so the export trusts it (`trustedStampOf`) while the
+     * room is unchanged. ⛔ A room that changed while the check ran is not stamped (its key no longer matches).
+     */
+    const fullCheck = (room) => {
+        if (handFull.has(room) || heldWorld || !setSession) return;
+        const record = setSession.record();
+        const payload = handPayloadOf(room);
+        if (!payload) return;
+        const key = handRuleStampKey(payload);
+        const run = runHandRuleCheck(record, FULL_CHECK_OPTIONS, { workerUrl: HAND_WORKER_URL() });
+        handFull.set(room, run);
+        say(`Full check of room ${room} started — ${FULL_CHECK_HINT}`);
+        render();
+        run.promise.then((answer) => {
+            if (handFull.get(room) !== run || answer?.cancelled) return;
+            handFull.delete(room);
+            const verdict = answer?.error || answer?.refused ? null : roomVerdictOf(answer, room);
+            const now = handPayloadOf(room);
+            if (answer?.error || answer?.refused) {
+                say(`⛔ Full check of room ${room}: ${answer.error ?? `the export refuses this set — ${answer.refused}`}`, true);
+            } else if (!verdict || !now || handRuleStampKey(now) !== key) {
+                say(`Full check of room ${room} finished, NOT stamped: ${!verdict ? 'the export used none of its hand rules'
+                    : 'the room changed while it ran'}`, true);
+            } else if (writeHandPayload(room, stampHandRules(now, verdict), `the Full check stamp of room ${room}`)) {
+                say(`Full check of room ${room}: ${verdict.verdict}${verdict.reason ? ` (${verdict.reason})` : ''} — stamped`);
+            }
+            handListKey = null;
+            render();
+        });
+    };
+
+    /**
+     * ⛓ The tool's box, beside the F3 tools (its OWN box: `#labSetFeatureTools` is enumerated by F3's rows). ⛔ Rebuilt
+     * only when what it shows changes: `render()` runs on every hover, and a rebuilt rule editor would lose its input.
+     */
+    const renderHandRuleBox = () => {
+        const box = $('labSetHandRuleTool');
+        if (!box) return;
+        const show = setRoomSess !== null && !heldWorld;
+        box.hidden = !show;
+        if (!show) {
+            box.textContent = '';
+            handTool.key = null;
+            return;
+        }
+        const row = handTool.draft && !handTool.isNew
+            ? handRowsNow().find((r) => r.room === handTool.room && r.id === handTool.draft.id) ?? null : null;
+        const badge = row ? handBadgeFor(row) : { text: null, title: '' };
+        const key = JSON.stringify([handTool.armed, handTool.refusal, handTool.room, handTool.draft?.id ?? null, handTool.isNew]);
+        if (key === handTool.key) {
+            const b = box.querySelector('[data-handrule="badge"]');
+            if (b) { b.textContent = badge.text ?? ''; b.title = badge.title; }
+            return;
+        }
+        handTool.key = key;
+        box.textContent = '';
+        const arm = el('button', 'paletteBtn', `✎ ${HAND_RULE_TOOL_LABEL}`);
+        arm.dataset.handrule = 'arm';
+        arm.title = HAND_RULE_TOOL_HINT;
+        if (handTool.armed) arm.classList.add('armed');
+        lifetimes.current().on(arm, 'click', () => {
+            const payload = handPayloadOf(setRoomIndex);
+            if (payload?.level !== undefined) {
+                handTool.armed = false;
+                handTool.refusal = HAND_RULE_SEEDLING_REFUSAL;
+                say(HAND_RULE_SEEDLING_REFUSAL, true);
+                render();
+                return;
+            }
+            handTool.armed = !handTool.armed;
+            handTool.refusal = null;
+            if (handTool.armed) setFeature.arm(null);
+            say(handTool.armed ? `palette: ${HAND_RULE_TOOL_LABEL} — ${HAND_RULE_TOOL_HINT}` : `${HAND_RULE_TOOL_LABEL} disarmed`);
+            render();
+        });
+        box.appendChild(arm);
+        const hint = el('span', 'note', HAND_RULE_TOOL_HINT);
+        hint.dataset.handrule = 'hint';
+        box.appendChild(hint);
+        if (handTool.refusal) {
+            const r = el('div', 'note bad', handTool.refusal);
+            r.dataset.handrule = 'refusal';
+            box.appendChild(r);
+        }
+        const d = handTool.draft;
+        if (!d || handTool.room !== setRoomIndex) return;
+        const form = el('div', 'line', '');
+        form.dataset.handrule = 'form';
+        form.appendChild(el('span', 'note', `hand rule "${d.id}" at (${d.at.x},${d.at.y}) — covers `
+            + `${d.covers.map((c) => JSON.stringify(c)).join(', ')}${handTool.isNew ? ' (not saved yet)' : ''} `));
+        const b = el('span', 'note', badge.text ?? '');
+        b.dataset.handrule = 'badge';
+        b.title = badge.title;
+        form.appendChild(b);
+        const side = document.createElement('label');
+        side.textContent = `${HAND_RULE_SIDE_LABEL} `;
+        const sel = document.createElement('select');
+        sel.dataset.handrule = 'side';
+        HAND_RULE_SIDE_CHOICES.forEach((c, i) => {
+            const o = document.createElement('option');
+            o.value = String(i);
+            o.textContent = c.label;
+            sel.appendChild(o);
+        });
+        sel.value = String(Math.max(0, HAND_RULE_SIDE_CHOICES.findIndex((c) => c.value === (d.opens_from ?? null))));
+        lifetimes.current().on(sel, 'change', () => { d.opens_from = HAND_RULE_SIDE_CHOICES[Number(sel.value)]?.value ?? null; });
+        side.appendChild(sel);
+        form.appendChild(side);
+        // ⛓ The rule, in the APWorld editor's own rule tree, offering only the hand-rule kinds (monotone).
+        handTool.editor ??= new RuleTreeEditor(d, 'rule', {}, { ruleTypes: HAND_RULE_KINDS });
+        const ruleBox = document.createElement('div');
+        ruleBox.dataset.handrule = 'rule';
+        ruleBox.appendChild(handTool.editor.getRootElement());
+        form.appendChild(ruleBox);
+        const save = el('button', 'toolBtn', 'Save hand rule');
+        save.dataset.handrule = 'save';
+        lifetimes.current().on(save, 'click', saveHandRule);
+        form.appendChild(save);
+        if (!handTool.isNew) {
+            const del = el('button', 'toolBtn', 'Delete hand rule');
+            del.dataset.handrule = 'delete';
+            lifetimes.current().on(del, 'click', deleteHandRule);
+            form.appendChild(del);
+        }
+        box.appendChild(form);
+    };
+
+    /** ⛓ S16: the Hand rules list — one row per hand rule in the set, with its badge, its reason and a Full check. */
+    const renderHandRulesList = () => {
+        const dl = $('labHandRuleDownloadNote');
+        if (dl) dl.textContent = handDownloadNote ?? '';
+        const box = $('labHandRules');
+        if (!box) return;
+        const show = !heldWorld && !!setSession;
+        box.hidden = !show;
+        if (!show) {
+            box.textContent = '';
+            handListKey = null;
+            return;
+        }
+        const rows = handRowsNow();
+        const key = JSON.stringify([rows, handCheck.checking, handCheck.error, handCheck.result?.refused ?? null, [...handFull.keys()]]);
+        if (key === handListKey) return;
+        handListKey = key;
+        box.textContent = '';
+        const head = el('div', 'line', '');
+        head.appendChild(el('b', '', HAND_RULES_HEADING));
+        head.appendChild(el('span', 'note', ` ${FULL_CHECK_HINT}`));
+        box.appendChild(head);
+        if (rows.length === 0) {
+            box.appendChild(el('div', 'note', '— no hand rule in this set'));
+            return;
+        }
+        const list = document.createElement('ul');
+        for (const r of rows) {
+            const li = document.createElement('li');
+            li.dataset.handRuleRow = `${r.room}:${r.id}`;
+            const badge = handBadgeFor(r);
+            li.appendChild(el('span', '', `room ${r.room} ("${r.entry_id}") · ${r.id} · `));
+            const b = el('span', '', badge.text ?? '—');
+            b.dataset.handrule = 'badge';
+            b.title = badge.title;
+            li.appendChild(b);
+            const reason = handRuleReasonText(r);
+            if (reason) {
+                const rs = el('span', 'note', ` · ${reason}`);
+                rs.dataset.handrule = 'reason';
+                li.appendChild(rs);
+            }
+            if (r.source === 'stamp') li.appendChild(el('span', 'note', ' · (Full check stamp)'));
+            const btn = el('button', 'toolBtn', FULL_CHECK_LABEL);
+            btn.dataset.handrule = 'full';
+            btn.title = FULL_CHECK_HINT;
+            btn.disabled = handFull.has(r.room);
+            lifetimes.current().on(btn, 'click', () => fullCheck(r.room));
+            li.appendChild(btn);
+            list.appendChild(li);
+        }
+        box.appendChild(list);
+        if (handCheck.error) box.appendChild(el('div', 'note bad', `⛔ ${handCheck.error}`));
+        if (handCheck.result?.refused) {
+            box.appendChild(el('div', 'note bad', `⛔ the export refuses this set, so its hand rules have no verdict — `
+                + `${handCheck.result.refused}`));
+        }
+    };
+
+    /**
+     * ⛓ S15: AFTER a rules download (rules.json, or the bundle that carries it), the confirm names the hand rules the
+     * downloaded rules carry that are LOOSER or unverified (`handRuleDownloadNote`, `null` at 0). ⛔ Never blocks it:
+     * the note is written after the mount's own press ran. Read off the rules the press wrote (`provenance`).
+     */
+    const installHandDownloadNote = () => {
+        if (!setArmLt?.alive() || handDownloadLt === setArmLt) return;
+        handDownloadLt = setArmLt;
+        const after = (read) => () => setTimeout(() => {
+            handDownloadNote = heldWorld ? null : read();
+            render();
+        }, 0);
+        const rulesBtn = $('editDownloadRules');
+        const bundleBtn = $('editDownloadBundle');
+        if (rulesBtn) {
+            setArmLt.on(rulesBtn, 'click', after(() => {
+                const out = window.__editorSetRulesOut;
+                return out ? handRuleDownloadNote(provenanceHandRulesOf(out)) : null;
+            }));
+        }
+        if (bundleBtn) {
+            setArmLt.on(bundleBtn, 'click', after(() => {
+                const rep = setUi?.report();
+                return rep?.download?.rules?.allowed ? handRuleDownloadNote(provenanceHandRulesOf(rep.rules)) : null;
+            }));
+        }
     };
 
     /**
@@ -3670,6 +4087,7 @@ export function main() {
             if (setRoomEditor?.selectedType === e.type && !setFeature.armed) b.classList.add('armed');
             lifetimes.current().on(b, 'click', () => {
                 setFeature.arm(null);
+                handTool.armed = false;
                 setRoomEditor.selectType(e.type);
                 say(`palette: ${e.label} — click a tile of room ${setRoomIndex}`);
                 render();
@@ -3677,6 +4095,7 @@ export function main() {
             pal.appendChild(b);
         }
         renderFeatureBox($('labSetFeatureTools'), setFeature, () => setRoomSess.record(), (op) => setRoomSess.apply(op));
+        renderHandRuleBox(); // ⛓ F7
         const tools = $('labSetTools');
         tools.textContent = '';
         for (const row of setRoomTool?.commands ?? []) {
@@ -4209,6 +4628,26 @@ export function main() {
                  */
                 /** ⛓ F3 — the armed exit / gate tool and what its overlay drew (`{armed, selectedExit, gatesDrawn}`), or null. */
                 featureTool: lastToolDraw,
+                /**
+                 * ⛓ F7 — the hand rule tool (armed, the draft's room/id, the refusal), the check (running or not, its
+                 * error, the export's refusal), the list rows with their verdicts, the rooms under a Full check, the
+                 * S15 note of the last rules download, and the hand-rule notes of the last REPORT's compile.
+                 */
+                handRules: heldWorld ? null : {
+                    tool: {
+                        armed: handTool.armed, room: handTool.room, id: handTool.draft?.id ?? null,
+                        isNew: handTool.isNew, refusal: handTool.refusal,
+                    },
+                    checking: handCheck.checking,
+                    error: handCheck.error,
+                    refused: handCheck.result?.refused ?? null,
+                    rows: handRowsNow().map((r) => ({ ...r, badge: handBadgeFor(r).text })),
+                    fullCheck: [...handFull.keys()],
+                    downloadNote: handDownloadNote,
+                    reportNotes: (setUi?.report()?.report?.maze_notes ?? [])
+                        .filter((n) => String(n?.kind ?? '').startsWith('hand_rule_'))
+                        .map((n) => ({ kind: n.kind, region_id: n.region_id, id: n.id })),
+                },
                 openRoomFeatures: setRoomSess ? {
                     cells: featureCellsOf(setRoomSess.record()),
                     drawn: lastFeatureDraw,

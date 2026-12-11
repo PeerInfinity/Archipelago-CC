@@ -1192,6 +1192,12 @@
             "_comment": "lab-maze-capture-complete (⚖ Robert 02b836f8 'Capture fix first'). The hosted maze lab on the row's own library database (asserted absent). The demo pack's room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted as a one-room library: REPORT writes rules.json; room 0 opened and closed unedited (the capture runs), REPORT's rules.json regions equal the file's; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports the same. At base the close dropped all five. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-hand-rule-trap",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "F7 lab-maze-hand-rules (⚖ Robert R8, 9696ab76 S1–S16). The hosted maze lab on the row's own library database (asserted absent). A one-room library (HAND_RULE_FIXTURES.trap_false_verified's always-armed arrow trap, without its hand rule, its exit on the east edge): the Hand rule tool opens a hand rule at the trap's lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the module worker), saved to Lab sets; the saved library read back and pasted again exports provenance verified with no S15 note. Edited to Has(Progressive Shield): Looser than the room; rules.json is still written, its verdict looser, the REPORT carries hand_rule_looser, and the S15 note is shown. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-set-gated-room-derived",
             "enabled": true,
             "category": "Lab sets: maze",

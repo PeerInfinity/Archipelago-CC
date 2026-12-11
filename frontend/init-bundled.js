@@ -218,6 +218,7 @@ import './modules/tests/testCases/labSetsListTests.js';
 import './modules/tests/testCases/labSelfContainedTests.js';
 import './modules/tests/testCases/labEditorFoldTests.js';
 import './modules/tests/testCases/labMazeLibraryTests.js';
+import './modules/tests/testCases/labMazeHandRuleTests.js';
 import './modules/tests/testCases/labEditPlayItTests.js';
 import './modules/tests/testCases/labEditVersionLineageTests.js';
 import './modules/tests/testCases/labEditLevelPickerTests.js';

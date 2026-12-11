@@ -1,0 +1,42 @@
+/**
+ * mazeRoom/mazeHandRuleWorker — **THE LAB'S HAND-RULE CHECK, OFF THE MAIN THREAD** (lab slice F7,
+ * `lab-maze-hand-rules`; ⚖ Robert 9696ab76 Q5).
+ *
+ * The module worker the maze lab verifies hand rules in. It runs the EXPORT'S OWN PATH — `deriveExportAtlasOf` on the
+ * whole set record — so a badge says what the export would say: with the default options on a save (the export's own
+ * 10 s budget, a trusted stamp trusted), and with `{handBudgetMs: Infinity, ignoreStamps: true}` for a Full check.
+ * No second copy of the check exists here.
+ *
+ *   page → worker  {record, options}
+ *   worker → page  {handRules: [{room, id, verdict, reason?, source}], unused: [{room, id}],
+ *                   rooms: {<region id>: <entry index>}, refused: string|null}   or  {error}
+ *
+ * `handRuleVerdictsOf` is exported so vitest drives the same function the worker runs.
+ */
+import { deriveExportAtlasOf } from './mazeAtlasDerivation.js';
+
+/** ⛓ The verdicts of every hand rule in `record` (`{library, overlay}`), by the export's own derivation. */
+export function handRuleVerdictsOf(record, options = {}) {
+    const out = deriveExportAtlasOf(record, {}, options);
+    const d = out.derivation ?? {};
+    return {
+        handRules: d.handRules ?? [],
+        unused: (d.notes ?? []).filter((n) => n?.kind === 'hand_rule_unused').map((n) => ({ room: n.region_id, id: n.id })),
+        rooms: Object.fromEntries((out.atlas?.regions ?? []).map((r) => [r.region_id, r.map_ref])),
+        refused: d.refused ? d.refused.message : null,
+    };
+}
+
+/* ⛓ Installed only inside a worker: vitest imports this file for `handRuleVerdictsOf`. */
+if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope) {
+    globalThis.onmessage = (e) => {
+        const { record, options } = e.data ?? {};
+        let answer;
+        try {
+            answer = handRuleVerdictsOf(record, options ?? {});
+        } catch (err) {
+            answer = { error: `${err?.name ?? 'Error'}: ${err?.message ?? err}` };
+        }
+        globalThis.postMessage(answer);
+    };
+}
