@@ -34,9 +34,9 @@ const probeAt = (at, id = 'hazard:x') => {
 };
 
 describe('PHASE_PARTIAL_PREFIX — the switch', () => {
-    it('ships OFF, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(PHASE_PARTIAL_PREFIX_DEFAULT).toBe(false);
-        expect(PHASE_PARTIAL_PREFIX.enabled).toBe(process.env.SEEDLING_PHASE_PARTIAL_PREFIX === '1');
+    it('ships ON (the PHASE_PARTIAL_PREFIX flip), and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(PHASE_PARTIAL_PREFIX_DEFAULT).toBe(true);
+        expect(PHASE_PARTIAL_PREFIX.enabled).toBe(process.env.SEEDLING_PHASE_PARTIAL_PREFIX !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_PHASE_PARTIAL_PREFIX');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);
