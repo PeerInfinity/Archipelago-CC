@@ -23,9 +23,9 @@ const { sword, fire, wand, spear, ghostsword } = INVENTORY_ITEM_IDS;
 const inv = (o) => ({ hasSword: false, hasGhostSword: false, hasFire: false, hasWand: false, hasSpear: false, ...o });
 
 describe('WALK_BLADE_ARM — the switch', () => {
-    it('ships OFF, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(WALK_BLADE_ARM_DEFAULT).toBe(false);
-        expect(WALK_BLADE_ARM.enabled).toBe(process.env.SEEDLING_WALK_BLADE_ARM === '1');
+    it('ships ON (the PPP + WALK_BLADE_ARM flip), and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(WALK_BLADE_ARM_DEFAULT).toBe(true);
+        expect(WALK_BLADE_ARM.enabled).toBe(process.env.SEEDLING_WALK_BLADE_ARM !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WALK_BLADE_ARM');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);
