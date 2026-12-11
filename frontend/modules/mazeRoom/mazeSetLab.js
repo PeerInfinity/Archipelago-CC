@@ -343,7 +343,8 @@ export function interiorExportRefusal(entries) {
         + `(${interiorExitCount(e.payload.exits)} — teleporters / doors / seams)${more}. It is a Seedling-derived room, `
         + 'an editable copy of one, or a room with authored interior exits, and the lab cannot yet derive rules for '
         + 'interior exits, so a rules file would be '
-        + 'LOOSER than the room. REFUSED by name (the whole export, never a partial file) until interior-exit export (F7) '
+        // ⛓ F7 (⚖ Robert 4cebe8b7, "Drop '(F7)'"): F7 does not lift interior-exit export (design-16 E5).
+        + 'LOOSER than the room. REFUSED by name (the whole export, never a partial file) until interior-exit export '
         + 'lands.';
 }
 const refuseInterior = (entries) => {

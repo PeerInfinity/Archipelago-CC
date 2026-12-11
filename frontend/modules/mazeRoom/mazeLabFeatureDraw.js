@@ -9,8 +9,8 @@
  *     traps, buttons, blocks, pulls, pulsers, hazards), once the room's capture carries the field (`mazeLabCapture` (3));
  *   · `{ by: '<export of this file>' }`: art this file adds, a LAB-ONLY pass drawn after `drawWorld`;
  *   · `{ reason: '…' }`: not drawn on a cell, and why.
- * ⚖ content-11 (2026-12-07): C0 keeps `draw: null` until its own follow-up maps each half's `draw` slot onto these
- * named exports; nothing here reads or waits for that.
+ * ⛓ DRAW-FILL-1 (train 361): C0's edit halves now fill every `draw` slot FROM this table (`mazeFeatureEditHalf`
+ * reads `FEATURE_DRAW`); this file still reads nothing back from them.
  *
  * ⛔ NOT IN `drawWorld`: that is the Maze Room panel's draw too (the frame dump is an identity pin). This pass runs only
  * in the lab, beside `drawMazeTileKinds`.

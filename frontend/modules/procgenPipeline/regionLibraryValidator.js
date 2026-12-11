@@ -158,6 +158,15 @@ export function validateRegionLibrary(library, opts = {}) {
         } else if (interior !== undefined && kind !== undefined && kind !== 'procedural') {
             err(`${where}.interior_exits is a tile (procedural) substrate's field; '${entry.substrate}' declares exits by side only`);
         }
+        // hand_rules (lab-maze-hand-rules F7, ⚖ Robert R8 / 9696ab76) — how many hand-entered lock rules the payload holds.
+        // Optional; when present a positive integer, and only on a procedural (tile) substrate, whose capability check
+        // holds it equal to the payload.
+        const hand = entry.hand_rules;
+        if (hand !== undefined && !(Number.isInteger(hand) && hand > 0)) {
+            err(`${where}.hand_rules must be a positive integer when present`);
+        } else if (hand !== undefined && kind !== undefined && kind !== 'procedural') {
+            err(`${where}.hand_rules is a tile (procedural) substrate's field; '${entry.substrate}' carries no hand rules`);
+        }
         // exit_sides — EDGE sides only: valid, no duplicates; non-empty unless the entry has interior exits
         // (≥ 1 exit of either kind).
         const sides = entry.exit_sides;

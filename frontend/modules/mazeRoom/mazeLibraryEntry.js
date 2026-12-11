@@ -538,6 +538,15 @@ export function validateTileGridLibraryEntry(entry, deps) {
         errors.push(`interior_exits ${entry.interior_exits ?? 0} contradicts the payload's ${interior} interior `
             + '(side-null) exit(s)');
     }
+    // ⛓ F7 (lab-maze-hand-rules): `hand_rules` counts the payload's hand rules (written only when > 0), and a
+    //   Seedling-derived payload (`level`) carries none (⚖ Robert 9696ab76, S6).
+    const handRules = Array.isArray(entry.payload?.hand_rules) ? entry.payload.hand_rules.length : 0;
+    if ((entry.hand_rules ?? 0) !== handRules) {
+        errors.push(`hand_rules ${entry.hand_rules ?? 0} contradicts the payload's ${handRules} hand rule(s)`);
+    }
+    if (handRules > 0 && entry.payload.level !== undefined) {
+        errors.push('Seedling-derived rooms cannot carry hand rules. Make an editable copy first.');
+    }
     if (entry.location_slots !== world.items.size) {
         errors.push(`location_slots ${entry.location_slots} contradicts payload slot count ${world.items.size}`);
     }

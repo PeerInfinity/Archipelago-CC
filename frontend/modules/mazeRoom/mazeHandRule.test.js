@@ -1,0 +1,487 @@
+/**
+ * mazeRoom/mazeHandRule — **HAND-ENTERED LOCK RULES, CHECKED AGAINST THE ROOM** (lab slice F7, `lab-maze-hand-rules`;
+ * ⚖ Robert R8, 0a1abd90 Q2, 60423bc0 "allow hand rules … track which rules haven't been automatically verified",
+ * 9696ab76 Q1 (a) / Q2 (b) / Q3 (a) / Q5 (a) and S1–S16, 3ee37669 S15, 4cebe8b7 the interior-exit wording).
+ *
+ * Every row runs through the REAL loader (`rulesJsonOf` over a one-room region library) unless it names a unit. The
+ * MUTANTS are real source mutations: `mutantOf` writes a mutated copy of a module (its relative imports pointed at the
+ * real files) to a temp dir and imports it; each mutant must turn its named row's own assertion red.
+ */
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
+import { createEditSession } from '../procgenCore/editCore.js';
+import { loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
+import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
+import { engineMd5 } from '../../../scripts/procgen/seedlingDerivedRuleTable.js';
+import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { createState, deserializeMazeWorld, detectStepEvents, step } from './mazeRoomEngine.js';
+import { mazeSpawn } from './mazeArrival.js';
+import {
+    DERIVATION_BUDGET_MS, deriveAtlasOf, deriveExportAtlas, emptyMazeOverlay, engineRulesOf, rulesJsonOf,
+} from './mazeAtlasDerivation.js';
+import { closeRoomSession, createMazeSetAdapter, createSetSession, setRecord } from './mazeSetAdapter.js';
+import { validateTileGridLibraryEntry } from './mazeLibraryEntry.js';
+import { interiorExportRefusal } from './mazeSetLab.js';
+import { ROOMS } from './mazeDerivationStatus.fixture.js';
+import { HAND_RULE_FIXTURES, oneRoomLibrary } from './mazeHandRule.fixtures.js';
+import * as REAL from './mazeHandRule.js';
+
+const {
+    HAND_RULE_CAP_CALL_MS, HAND_RULE_ENGINE_MD5, HAND_RULE_VERIFIER_VERSION, checkHandRuleRoom, handRuleDownloadNote,
+    handRuleStartsOf, handRuleStampKey, stampHandRules, trustedStampOf,
+} = REAL;
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const TMP = mkdtempSync(join(tmpdir(), 'hand-rule-mutants-'));
+afterAll(() => rmSync(TMP, { recursive: true, force: true }));
+
+/**
+ * A mutated copy of `file` (in this directory), its relative imports pointed at the real files (or at `redirect`'s
+ * mutated copies). Each `[from, to]` must occur exactly once — a mutant that does not apply is itself a red row.
+ */
+let mutants = 0;
+async function mutantOf(file, edits, redirect = {}) {
+    let src = readFileSync(join(HERE, file), 'utf8');
+    for (const [from, to] of edits) {
+        expect(src.split(from).length - 1, `mutant of ${file}: "${from.slice(0, 60)}" must occur once`).toBe(1);
+        src = src.replace(from, to);
+    }
+    src = src.replace(/from '(\.\.?\/[^']+)'/g, (m, spec) => (redirect[spec]
+        ? `from '${redirect[spec]}'` : `from '${pathToFileURL(join(HERE, spec)).href}'`));
+    const out = join(TMP, `${file.replace(/\.js$/, '')}.mutant${++mutants}.mjs`);
+    writeFileSync(out, src);
+    return { url: pathToFileURL(out).href, mod: await import(pathToFileURL(out).href) };
+}
+
+const fixture = (name) => structuredClone(HAND_RULE_FIXTURES[name].payload);
+const exportOf = (name, payload, rulesJson = rulesJsonOf) => {
+    const library = oneRoomLibrary(name, payload);
+    return rulesJson({ record: () => ({ library, overlay: emptyMazeOverlay() }) }, {}, { compileRegionAtlas });
+};
+const refusalOf = (fn) => {
+    try {
+        fn();
+    } catch (e) {
+        return e.message;
+    }
+    return null;
+};
+
+/** The check of one room through `mod`'s own projection and substitution, on the engine's real rules (a unit path). */
+function verdictVia(mod, payload, { arrivals = [], budget = null } = {}) {
+    const { payload: P, tokens } = mod.projectHandRules(payload);
+    const rules = engineRulesOf(P, { room: 'r' });
+    const world = deserializeMazeWorld(payload);
+    const exitTile = new Map([...world.exits.values()].map((e) => [e.exit_id, `${e.x},${e.y}`]));
+    const exported = [
+        ...[...rules.exits].map(([id, r]) => [exitTile.get(id), mod.substituteTokens(r, tokens), `exit "${id}"`]),
+        ...[...rules.locations].map(([k, r]) => [k, mod.substituteTokens(r, tokens), `location [${k}]`]),
+    ];
+    const { starts, unknown } = mod.handRuleStartsOf(world, arrivals);
+    return mod.checkHandRuleRoom(payload, exported, { starts, unknownArrival: unknown, budget });
+}
+
+/**
+ * The demo maze pack (a real lab library, edge exits and all) with room 0 given a hand rule through `replace-room`.
+ * The rule is carried, not checked: the capture is what is under test here.
+ */
+const DEMO = JSON.parse(readFileSync(join(HERE, '../../region-libraries/demo-maze-pack.json'), 'utf8'));
+function demoSetWithHandRules(createSetSession_, createMazeSetAdapter_, setRecord_) {
+    const set = createSetSession_(createMazeSetAdapter_({ rulesSchema: loadRulesSchema() }), setRecord_(structuredClone(DEMO)));
+    const payload = { ...set.record().library.entries[0].payload, hand_rules: fixture('trap_false_verified').hand_rules };
+    const r = set.apply({ op: 'replace-room', room: 0, payload });
+    expect(r.ok, r.description).toBe(true);
+    return { set, payload };
+}
+
+/* ═══════════════════════ THE ROWS ═══════════════════════ */
+
+/** The C0 island pull (non-monotone: the Suit removes the island, a target reached only by being reeled). */
+const islandPull = (rule) => {
+    const p = structuredClone(ROOMS.find((r) => r.name === 'pull onto an island across the only corridor (non-monotone)').sc);
+    p.hand_rules = [{ id: 'pull_rule', at: { x: 3, y: 3 }, opens_from: null, covers: [{ field: 'pulls', x: 3, y: 1 }, { lib: 'obstacleLib', id: 'pull_3_1' }], rule }];
+    return p;
+};
+
+describe('⛓⛓⛓ each committed hand-rule room exports through the REAL loader with its verdict TRACKED', () => {
+    for (const [name, { expect: want }] of Object.entries(HAND_RULE_FIXTURES)) {
+        it(`${name}: ${want.verdict ?? 'not used (derived replaces hand)'}`, () => {
+            const out = exportOf(name, fixture(name));
+            const json = JSON.stringify(out.rules);
+            expect(json.includes('__hand_rule__'), 'a token left the export').toBe(false);
+            if (want.verdict === null) {
+                expect(out.derivation.handRules).toEqual([]);
+                expect(out.rules.provenance).toBeUndefined();
+                expect(out.derivation.notes.map((n) => n.message)).toContain(
+                    `hand rule "${want.unused[0]}" in room "${name}" is not used: the feature it covers now has a derived rule (derived replaces hand).`);
+                return;
+            }
+            const [h] = out.derivation.handRules;
+            expect({ verdict: h.verdict, ...(h.reason ? { reason: h.reason } : {}) }).toEqual(want);
+            expect(h.source).toBe('export');
+            // ⚖ Q3 (a): the provenance entry, for EVERY verdict (pinned: verified, unverified + reason, looser)
+            expect(out.rules.provenance['1'].hand_rules).toEqual(out.derivation.handRules);
+            const notes = out.derivation.notes.filter((n) => n.kind?.startsWith('hand_rule_'));
+            if (want.verdict === 'verified') expect(notes).toEqual([]);
+            else expect(notes.map((n) => n.kind)).toEqual([`hand_rule_${want.verdict}`]);
+        });
+    }
+
+    it('⚖ Q2 (b): a PROVEN-LOOSER hand rule EXPORTS, marked looser, with S7b in the report', () => {
+        const out = exportOf('trap_shield_looser', fixture('trap_shield_looser'));
+        expect(out.rules.regions ?? out.rules).toBeTruthy();
+        expect(out.derivation.notes.find((n) => n.kind === 'hand_rule_looser').message).toBe(
+            'hand rule "trap_rule" is LOOSER than the room (exported, tracked): exit "exit_0" holds under {Progressive Shield} and the room does not reach it');
+    });
+
+    it('S10: a stranding witness (no Reset Player) is LOOSER, with its own sentence', () => {
+        const out = exportOf('stranding_looser', fixture('stranding_looser'));
+        expect(out.derivation.notes.find((n) => n.kind === 'hand_rule_looser').message).toBe(
+            'hand rule "trap_rule": after reaching [4,2] under {} the room\'s exit "exit_0" can no longer be reached');
+    });
+
+    it('the non-monotone pull: looser only at a SUPERSET inventory ({Dark Suit} removes the island)', () => {
+        const r = verdictVia(REAL, islandPull({ rule: 'True_' }));
+        expect(r).toMatchObject({ verdict: 'looser', reason: 'reach', items: '{Dark Suit}' });
+    });
+});
+
+describe('⛓ without a hand rule each MUST feature still refuses by name (C0 unchanged)', () => {
+    for (const name of ['trap_false_verified', 'pull_suit_verified', 'counted_priced_verified']) {
+        it(name, () => {
+            const p = fixture(name);
+            delete p.hand_rules;
+            expect(refusalOf(() => exportOf(name, p))).toMatch(new RegExp(`the room "${name}" cannot be exported: it carries (arrow_trap|lava_pull|rule_gate) \\(`));
+        });
+    }
+});
+
+describe('⛓ UNVERIFIED: the check could not settle it — exported, marked, tracked (⚖ Q1 (a))', () => {
+    it('axis over 10 items → unverified "axis", S14 note, provenance', () => {
+        const p = fixture('trap_false_verified');
+        p.hand_rules[0].rule = { rule: 'Or', children: Array.from({ length: 11 }, (_, i) => ({ rule: 'Has', args: { item_name: `Item ${i}` } })) };
+        const out = exportOf('axis', p);
+        expect(out.derivation.handRules).toEqual([{ room: 'axis', id: 'trap_rule', verdict: 'unverified', reason: 'axis', source: 'export' }]);
+        expect(out.derivation.notes.find((n) => n.kind === 'hand_rule_unverified').message)
+            .toMatch(/^hand rule "trap_rule" in room "axis" exported UNVERIFIED: too many items to check \(more than 10\) \(/);
+    });
+
+    it('inventories over 1,024 (a counted item) → unverified "inventories"', () => {
+        const p = fixture('trap_false_verified');
+        p.hand_rules[0].rule = { rule: 'Has', args: { item_name: 'Coin', count: 1100 } };
+        expect(exportOf('inv', p).derivation.handRules[0]).toMatchObject({ verdict: 'unverified', reason: 'inventories' });
+    });
+
+    it('the time budget, checked BEFORE each call (cap-derived bound for the first) → unverified "time", note + provenance', () => {
+        const p = fixture('trap_false_verified');
+        const library = oneRoomLibrary('slow', p);
+        const atlas = deriveAtlasOf({ library, overlay: emptyMazeOverlay() }).atlas;
+        // the export's clock reads 0 when it starts, then — by the time the hand check asks — elapsed + cap > budget
+        let calls = 0;
+        const now = () => (calls++ === 0 ? 0 : DERIVATION_BUDGET_MS - HAND_RULE_CAP_CALL_MS + 1);
+        const out = deriveExportAtlas(atlas, library.entries, emptyMazeOverlay(), { now });
+        expect(out.handRules).toEqual([{ room: 'slow', id: 'trap_rule', verdict: 'unverified', reason: 'time', source: 'export' }]);
+        expect(out.notes.map((n) => n.kind)).toContain('hand_rule_unverified');
+    });
+
+    it('the budget is checked BEFORE the call: zero oracle calls when elapsed + cap > budget', () => {
+        let ticks = 0;
+        const r = verdictVia(REAL, fixture('trap_false_verified'), { budget: { startedAt: 0, budgetMs: HAND_RULE_CAP_CALL_MS - 1, now: () => { ticks++; return 0; } } });
+        expect(r).toMatchObject({ verdict: 'unverified', reason: 'time' });
+        expect(ticks).toBe(1);
+    });
+
+    it('a spawn cell play could not stand on → unverified "arrival"', () => {
+        const p = fixture('trap_false_verified');
+        const r = verdictVia(REAL, p, { arrivals: [{ exitId: 'exit_0', arrivedFrom: { exit_id: 'exit_0', arrival_tile: { x: 0, y: 0 } } }] });
+        expect(r).toMatchObject({ verdict: 'unverified', reason: 'arrival' });
+    });
+});
+
+describe('⛓ structural refusals (nothing to check) stay refusals', () => {
+    it('S6: a Seedling-derived room cannot carry hand rules (export + library check)', () => {
+        const p = fixture('trap_false_verified');
+        p.level = 'level_1';
+        expect(refusalOf(() => exportOf('derived', p))).toContain('Seedling-derived rooms cannot carry hand rules. Make an editable copy first.');
+        const entry = oneRoomLibrary('derived', p).entries[0];
+        expect(validateTileGridLibraryEntry(entry, { deserialize: deserializeMazeWorld }).errors).toContain('Seedling-derived rooms cannot carry hand rules. Make an editable copy first.');
+    });
+
+    it('S9: a Not (or any non-monotone kind) is refused by name', () => {
+        const p = fixture('trap_false_verified');
+        p.hand_rules[0].rule = { rule: 'Not', child: { rule: 'True_' } };
+        expect(refusalOf(() => exportOf('not', p))).toContain('hand rule "trap_rule" uses Not; a hand rule may only use Has, HasAll, HasAny, And, Or, True_ and False_');
+    });
+
+    it('S11: a hand rule covering nothing is refused by name', () => {
+        const p = fixture('trap_false_verified');
+        p.hand_rules[0].covers = [];
+        expect(refusalOf(() => exportOf('none', p))).toContain('hand rule "trap_rule" covers no feature the export refuses');
+    });
+
+    it('E5 / ⚖ 4cebe8b7: a room with interior exits still refuses, hand rules or not', () => {
+        const p = fixture('trap_false_verified');
+        p.exits = [...p.exits, { exit_id: 'tele', x: 2, y: 1, side: null }];
+        const entry = { ...oneRoomLibrary('interior', p).entries[0], interior_exits: 1 };
+        expect(interiorExportRefusal([entry])).toMatch(/until interior-exit export lands\.$/);
+    });
+});
+
+describe('⛓ the capture keeps hand rules byte-equal (mazeLabCapture (7))', () => {
+    const RULES_SCHEMA = loadRulesSchema();
+    it('replace-room and a room session\'s close both carry them; the entry counts them; the library validates', () => {
+        const { set, payload } = demoSetWithHandRules(createSetSession, createMazeSetAdapter, setRecord);
+        const room = createEditSession(mazeEditAdapter, deserializeMazeWorld(set.record().library.entries[0].payload));
+        closeRoomSession(set, room, 0);
+        const entry = set.record().library.entries[0];
+        expect(JSON.stringify(entry.payload.hand_rules)).toBe(JSON.stringify(payload.hand_rules));
+        expect(Object.keys(entry.payload).at(-1)).toBe('hand_rules');
+        expect(entry.hand_rules).toBe(1);
+        // an edited set's library is restamped at download; here only the hand-rule checks must be quiet
+        expect(validateRegionLibrary(set.record().library).errors.filter((e) => /hand_rules|hand rule/.test(e))).toEqual([]);
+        const deps = { deserialize: deserializeMazeWorld };
+        expect(validateTileGridLibraryEntry(entry, deps).errors).toEqual([]);
+        expect(validateTileGridLibraryEntry({ ...entry, hand_rules: 2 }, deps).errors)
+            .toEqual(['hand_rules 2 contradicts the payload\'s 1 hand rule(s)']);
+        const badCount = structuredClone(set.record().library);
+        badCount.entries[0].hand_rules = 0;
+        expect(validateRegionLibrary(badCount).errors.join(' ')).toMatch(/hand_rules/);
+    });
+});
+
+describe('⛓ starts = where PLAY spawns (design-16 E2 / Q-D1, one source: mazeArrival.mazeSpawn)', () => {
+    const world = deserializeMazeWorld(fixture('trap_false_verified'));
+    it('a crossing with a landing tile (a Seedling copy keeps arrivalTile) starts on that tile, not the exit tile', () => {
+        const arrivedFrom = { exit_id: 'exit_0', arrival_tile: { x: 2, y: 1 } };
+        expect(handRuleStartsOf(world, [{ exitId: 'exit_0', arrivedFrom }]).starts).toContainEqual(mazeSpawn(world, arrivedFrom, null).spawnAt);
+        expect(mazeSpawn(world, arrivedFrom, null).spawnAt).toEqual({ x: 2, y: 1 });
+    });
+    it('a maze-native crossing (no landing tile) starts where play lands it: the exit tile', () => {
+        const arrivedFrom = { exit_id: 'exit_0' };
+        const at = mazeSpawn(world, arrivedFrom, null).spawnAt ?? world.entrance;
+        expect(handRuleStartsOf(world, [{ exitId: 'exit_0', arrivedFrom }]).starts).toContainEqual(at);
+    });
+});
+
+describe('⛓ stranding follows PLAY (⚖ design-16: fix (i) pinned from play\'s code; (ii) C1 the room on re-entry)', () => {
+    it('(i) play\'s detectStepEvents: a spawn/stay ON an exit tile fires nothing; stepping off and back on fires it', () => {
+        const p = fixture('start_exit_gated_verified');
+        delete p.obstacles; delete p.obstacleLib; // the way back OPEN, so the step back on is a legal move
+        const w = deserializeMazeWorld(p);
+        const crosses = (from, to) => detectStepEvents(w, from, to, new Set()).filter((e) => e.type === 'exit_cross');
+        expect(crosses({ x: 0, y: 1 }, { x: 0, y: 1 })).toEqual([]); // standing on it (the spawn) never fires
+        expect(crosses({ x: 0, y: 1 }, { x: 1, y: 1 })).toEqual([]); // stepping off
+        expect(crosses({ x: 1, y: 1 }, { x: 0, y: 1 })).toHaveLength(1); // and back on: it fires
+    });
+    it('(ii) C1: play reloads a region FRESH — mazeRoomUI\'s region load rebuilds the state, and createState reads the payload, never a visit', () => {
+        const ui = readFileSync(join(HERE, 'mazeRoomUI.js'), 'utf8');
+        const load = ui.slice(ui.indexOf('resetHazards(payload?.world?.hazards);'), ui.indexOf('mazeSpawn(this.world, payload.arrivedFrom'));
+        expect(load, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toContain('this.state = createState(this.world);');
+        // a push changes the STATE, never the world: the next visit's createState has the block back where it started
+        const p = { width: 5, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 1, y: 1 },
+            exits: [{ exit_id: 'e', x: 3, y: 1 }], obstacles: [], items: [], blocks: [{ x: 2, y: 1 }] };
+        const w = deserializeMazeWorld(p);
+        const pushed = step(w, createState(w), 'E');
+        expect(pushed?.blocks, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toEqual(['3,1']);
+        expect(createState(w).blocks, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toEqual(['2,1']);
+    });
+    it('(ii) C1 pin: a block pushed shut behind the player strands only if there is no exit left to take; with the way back it is a FRESH room', () => {
+        // P(1,1) in an open room, B(2,2), the exit X(3,3) below (3,2) — its only neighbour. Push B east onto (3,2)
+        // and the exit is shut for THIS visit: (4,2) is wall, so B never moves off it again. Leaving by a way back ON
+        // the start tile and coming in again finds B at (2,2) again (play's reset, C1): verified.
+        const rows = ['######', '#P...#', '#.B.##', '###X##'];
+        const p = { width: 6, height: 4, tiles: rows.flatMap((r) => [...r].map((c) => (c === '#' ? 1 : 0))), entrance: { x: 1, y: 1 },
+            exits: [{ exit_id: 'exit_0', x: 3, y: 3, side: 'S' }], obstacles: [], items: [], blocks: [{ x: 2, y: 2 }] };
+        expect(verdictVia(REAL, { ...p, exits: [...p.exits, { exit_id: 'back', x: 1, y: 1, side: null }] }).verdict).toBe('verified');
+        // no way back: the pushed block is a real stranding (Reset Player is no move)
+        expect(verdictVia(REAL, p)).toMatchObject({ verdict: 'looser', reason: 'stranding' });
+    });
+});
+
+describe('⛓ the Full-check stamp (⚖ Q5 (a); design-16 E-a)', () => {
+    it('a stamp under the current key is trusted (provenance source "stamp")', () => {
+        const stamped = stampHandRules(fixture('trap_shield_looser'), { verdict: 'looser', reason: 'reach', detail: 'x' });
+        expect(trustedStampOf(stamped)).toMatchObject({ verdict: 'looser' });
+        expect(exportOf('stamped', stamped).derivation.handRules[0]).toMatchObject({ verdict: 'looser', source: 'stamp' });
+    });
+    it('a STALE stamp (the room edited after the check) is ignored: the export re-checks', () => {
+        const stamped = stampHandRules(fixture('trap_false_verified'), { verdict: 'verified', detail: 'x' });
+        stamped.hand_rules[0].rule = { rule: 'Has', args: { item_name: 'Progressive Shield' } };
+        expect(trustedStampOf(stamped)).toBeNull();
+        expect(exportOf('stale', stamped).derivation.handRules[0]).toMatchObject({ verdict: 'looser', source: 'export' });
+    });
+    it('the key carries the room, the check\'s version and the engine md5', () => {
+        expect(handRuleStampKey(fixture('trap_false_verified'))).toMatch(new RegExp(`^v${HAND_RULE_VERIFIER_VERSION}:${HAND_RULE_ENGINE_MD5}:[0-9a-f]{8}$`));
+    });
+    it('⛔ HAND_RULE_ENGINE_MD5 is the live engine closure md5 (an engine change re-records it: every stamp goes stale)', () => {
+        expect(engineMd5()).toBe(HAND_RULE_ENGINE_MD5);
+    });
+    it('⛔ the check\'s source md5 is recorded against HAND_RULE_VERIFIER_VERSION (a change without a bump is red)', () => {
+        const md5 = createHash('md5');
+        for (const f of ['mazeHandRule.js', 'mazeHazardRule.js', 'mazeHazardLaw.js']) md5.update(readFileSync(join(HERE, f)));
+        expect({ version: HAND_RULE_VERIFIER_VERSION, md5: md5.digest('hex') }).toEqual(VERIFIER_SOURCE);
+    });
+});
+
+describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation reads it (js-39 binding)', () => {
+    /**
+     * Every file under frontend/ (the `shared` submodule aside), worlds/, exporter/, world_generator/ and scripts/ that
+     * names `hand_rules` is one of F7's own: the lab writes, checks and tracks it; the export writes it; no rules
+     * reader, generator, world or exporter reads it. A new reader must be added here, deliberately.
+     */
+    const REPO = join(HERE, '../../..');
+    const F7 = [
+        'frontend/modules/mazeRoom/mazeAtlasDerivation.js', 'frontend/modules/mazeRoom/mazeFeatureEditHalf.js',
+        'frontend/modules/mazeRoom/mazeFeatureEditHalf.test.js', 'frontend/modules/mazeRoom/mazeHandRule.fixtures.js',
+        'frontend/modules/mazeRoom/mazeHandRule.js', 'frontend/modules/mazeRoom/mazeHandRule.slow.test.js', 'frontend/modules/mazeRoom/mazeHandRule.test.js',
+        'frontend/modules/mazeRoom/mazeHandRuleTool.js', 'frontend/modules/mazeRoom/mazeHandRuleTool.test.js',
+        'frontend/modules/mazeRoom/mazeLabCapture.js', 'frontend/modules/mazeRoom/mazeLibraryEntry.js',
+        'frontend/modules/procgenPipeline/regionLibraryValidator.js', 'frontend/modules/tests/testCases/labMazeHandRuleTests.js',
+        'frontend/schema/region-library.schema.json', 'scripts/procgen/verifyHandRules.test.js',
+    ];
+    it('the only files naming `hand_rules` are F7\'s own', () => {
+        const found = [];
+        const walk = (rel) => {
+            for (const d of readdirSync(join(REPO, rel), { withFileTypes: true })) {
+                const r = `${rel}/${d.name}`;
+                if (d.isDirectory()) {
+                    if (d.name === 'node_modules' || d.name === '__pycache__' || r === 'frontend/modules/shared' || r === 'frontend/presets' || d.name.startsWith('.')) continue;
+                    walk(r);
+                } else if (/\.(js|mjs|py|json)$/.test(d.name) && readFileSync(join(REPO, r), 'latin1').includes('hand_rules')) {
+                    found.push(r);
+                }
+            }
+        };
+        for (const top of ['frontend', 'worlds', 'exporter', 'world_generator', 'scripts']) walk(top);
+        expect(found.sort()).toEqual([...F7].sort());
+    });
+    it('no committed preset carries a hand rule (they never reach a preset or a Seedling room)', () => {
+        const P = join(REPO, 'frontend/presets');
+        const hits = [];
+        for (const game of readdirSync(P, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+            for (const seed of readdirSync(join(P, game.name), { withFileTypes: true }).filter((d) => d.isDirectory())) {
+                for (const f of readdirSync(join(P, game.name, seed.name))) {
+                    if (f.endsWith('.json') && readFileSync(join(P, game.name, seed.name, f), 'latin1').includes('hand_rule')) hits.push(`${game.name}/${seed.name}/${f}`);
+                }
+            }
+        }
+        expect(hits).toEqual([]);
+    });
+});
+
+/** ⛓ Re-recorded with a bump of HAND_RULE_VERIFIER_VERSION whenever the check's sources change. */
+const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: 'fe46406e47b02e3d510f8294a8fbcb42' });
+
+describe('⛓ S15: the download note (⚖ 3ee37669: looser first, then unverified; each singular/plural; none at 0)', () => {
+    const h = (...vs) => vs.map((verdict) => ({ verdict }));
+    it.each([
+        [[], null],
+        [h('verified'), null],
+        [h('unverified'), '1 hand rule in this export is unverified. It is listed in the report.'],
+        [h('unverified', 'unverified'), '2 hand rules in this export are unverified. They are listed in the report.'],
+        [h('looser'), '1 hand rule in this export is LOOSER than the room. It is listed in the report.'],
+        [h('looser', 'looser', 'looser'), '3 hand rules in this export are LOOSER than the room. They are listed in the report.'],
+        [h('unverified', 'looser'), '1 hand rule in this export is LOOSER than the room. It is listed in the report. 1 hand rule in this export is unverified. It is listed in the report.'],
+    ])('%j → %s', (rules, text) => expect(handRuleDownloadNote(rules)).toBe(text));
+});
+
+/* ═══════════════════════ THE MUTANTS ═══════════════════════ */
+
+describe('⛔ MUTANTS: each turns its row red', () => {
+    it('a check that skips the axis (checks {} only) calls trap_shield_looser verified', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['const inventories = handRuleInventories(axis.items);', 'const inventories = [new Set()];']]);
+        expect(verdictVia(mod, fixture('trap_shield_looser')).verdict).not.toBe('looser');
+    });
+    it('a check that visits only the minimal inventories misses the non-monotone pull', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['const inventories = handRuleInventories(axis.items);', 'const inventories = handRuleInventories(axis.items).filter((i) => i.size === 0);']]);
+        expect(verdictVia(mod, islandPull({ rule: 'True_' })).verdict).toBe('verified');
+    });
+    it('a check that labels VERIFIED at the bound', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (axis.unverified) return unverified(axis.unverified, axis.detail);', 'if (axis.unverified) return { verdict: \'verified\', detail: \'\' };']]);
+        const p = fixture('trap_false_verified');
+        p.hand_rules[0].rule = { rule: 'Or', children: Array.from({ length: 11 }, (_, i) => ({ rule: 'Has', args: { item_name: `Item ${i}` } })) };
+        expect(verdictVia(mod, p).verdict).toBe('verified');
+    });
+    it('a check that labels VERIFIED with a start unknown', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (unknownArrival !== null) return unverified(\'arrival\', `the arrival through "${unknownArrival}" has no known landing tile`);', '']]);
+        const r = verdictVia(mod, fixture('trap_false_verified'), { arrivals: [{ exitId: 'exit_0', arrivedFrom: { exit_id: 'exit_0', arrival_tile: { x: 0, y: 0 } } }] });
+        expect(r.verdict).toBe('verified');
+    });
+    it('a check that starts from the exit tile instead of play\'s spawn', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['const at = mazeSpawn(world, a.arrivedFrom, null).spawnAt ?? world.entrance;', 'const at = world.exits.get(a.exitId);']]);
+        const w = deserializeMazeWorld(fixture('trap_false_verified'));
+        const arrivedFrom = { exit_id: 'exit_0', arrival_tile: { x: 2, y: 1 } };
+        expect(mod.handRuleStartsOf(w, [{ exitId: 'exit_0', arrivedFrom }]).starts).not.toContainEqual({ x: 2, y: 1 });
+    });
+    it('a check that counts Reset Player as a move misses the stranding', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['graph.next.forEach((succ, i) => { for (const j of succ) prev[j].push(i); });', 'graph.next.forEach((succ, i) => { for (const j of succ) prev[j].push(i); prev[0].push(i); });']]);
+        expect(verdictVia(mod, fixture('stranding_looser')).verdict).toBe('verified');
+    });
+    it('a check without the stranding step misses it', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['const s = strandingIn(g, heldExits);', 'const s = null;']]);
+        expect(verdictVia(mod, fixture('stranding_looser')).verdict).toBe('verified');
+    });
+    it('a check that counts a start ON an exit tile as taking it (strands the procgen way-back rooms)', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (graph.at[i] !== exit && cells.includes(exit))', 'if (cells.includes(exit))']]);
+        expect(verdictVia(mod, fixture('start_exit_gated_verified'))).toMatchObject({ verdict: 'looser', reason: 'stranding' });
+    });
+    it('a check where LEAVING by an exit is losing (no edge back to the start) strands a way back on the start tile', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (cells.some((c) => c !== graph.at[i] && exitCells.has(c))) prev[0].push(i);', '']]);
+        const p = fixture('trap_false_verified');
+        delete p.traps; delete p.trapLib; delete p.hand_rules; // an open corridor: exit_0 IS reached
+        // the way back ON the start tile (1,1), OPEN — stepping onto it leaves — with a pocket (0,1) west of it: from
+        // the pocket the only route to exit_0 crosses the start tile, i.e. leaves the room and comes back in
+        p.tiles[1 * p.width + 0] = 0;
+        p.entrance = { x: 1, y: 1 };
+        p.exits.push({ exit_id: 'exit_back', x: 1, y: 1, side: null });
+        expect(verdictVia(REAL, p).verdict).toBe('verified');
+        expect(verdictVia(mod, p)).toMatchObject({ verdict: 'looser', reason: 'stranding' });
+    });
+    it('a check that accepts a Not', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [["export const HAND_RULE_KINDS = Object.freeze(['True_',", "export const HAND_RULE_KINDS = Object.freeze(['Not', 'True_',"]]);
+        const p = fixture('trap_false_verified');
+        p.hand_rules[0].rule = { rule: 'Not', child: { rule: 'True_' } };
+        expect(mod.handRuleShapeErrors(p)).toEqual([]);
+    });
+    it('a budget checked AFTER the call runs an oracle call first', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (elapsed + Math.max(slowest, HAND_RULE_CAP_CALL_MS) > budget.budgetMs) {', 'if (false) {']]);
+        let ticks = 0;
+        verdictVia(mod, fixture('trap_false_verified'), { budget: { startedAt: 0, budgetMs: HAND_RULE_CAP_CALL_MS - 1, now: () => { ticks++; return 0; } } });
+        expect(ticks).toBeGreaterThan(1);
+    });
+    it('a stamp trusted without its key is trusted stale', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['isPlainObject(s) && s.key === key && ', 'isPlainObject(s) && ']]);
+        const stamped = mod.stampHandRules(fixture('trap_false_verified'), { verdict: 'verified', detail: 'x' });
+        stamped.hand_rules[0].rule = { rule: 'Has', args: { item_name: 'Progressive Shield' } };
+        expect(mod.trustedStampOf(stamped)).not.toBeNull();
+    });
+    it('a Seedling-derived room\'s hand rules let through', async () => {
+        const { mod } = await mutantOf('mazeHandRule.js', [['    if (payload.level !== undefined) {\n        errors.push', '    if (false) {\n        errors.push']]);
+        const p = fixture('trap_false_verified');
+        p.level = 'level_1';
+        expect(mod.handRuleShapeErrors(p)).toEqual([]);
+    });
+    it('an export that tracks no non-verified verdict (no note, no provenance)', async () => {
+        const { mod } = await mutantOf('mazeAtlasDerivation.js', [['handRules.push({ room, id, verdict: result.verdict', 'if (result.verdict === \'verified\') handRules.push({ room, id, verdict: result.verdict'], ["                if (result.verdict === 'verified') continue;", '                continue;']]);
+        const out = exportOf('trap_shield_looser', fixture('trap_shield_looser'), mod.rulesJsonOf);
+        expect(out.rules.provenance).toBeUndefined();
+        expect(out.derivation.notes.filter((n) => n.kind === 'hand_rule_looser')).toEqual([]);
+    });
+    it('derived NOT replacing hand: a hand rule on a deriving feature is projected anyway', async () => {
+        const { mod } = await mutantOf('mazeAtlasDerivation.js', [['(features.some((f) => refusedFeatures.has(f)) ? used : unused).push(h.id);', 'used.push(h.id);']]);
+        const out = exportOf('trap_priced_unused', fixture('trap_priced_unused'), mod.rulesJsonOf);
+        expect(out.derivation.handRules.length).toBe(1);
+    });
+    it('a capture that drops hand rules', async () => {
+        const cap = await mutantOf('mazeLabCapture.js', [['    if (!Array.isArray(rules) || rules.length === 0) return payload;', '    return payload;']]);
+        const { mod } = await mutantOf('mazeSetAdapter.js', [], { './mazeLabCapture.js': cap.url });
+        const { set } = demoSetWithHandRules(mod.createSetSession, mod.createMazeSetAdapter, mod.setRecord);
+        expect(set.record().library.entries[0].payload.hand_rules).toBeUndefined();
+    });
+});

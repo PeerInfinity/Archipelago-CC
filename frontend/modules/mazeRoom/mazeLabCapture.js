@@ -245,6 +245,26 @@ export function captureSerialize(world, extracted, ...rest) {
     return payload;
 }
 
+/**
+ * ⛓⛓ (7) lab-maze-hand-rules F7 — **A ROOM'S HAND RULES ARE KEPT** (⚖ Robert R8; 9696ab76). `hand_rules` is the SET
+ * entry's data, not the world's: `deserializeMazeWorld` (the engine closure, read-only) never reads it, so every capture
+ * from a world would DROP it. The two places a lab room's payload is re-captured carry it back from the payload they
+ * replace, byte-equal, as the payload's LAST key, and the entry counts it (`hand_rules`, written only when > 0, like
+ * F1's `interior_exits`): `mazeSetAdapter.entryFromPayload` (from the payload it was handed) and
+ * `mazeSetAdapter.closeRoomSession` (from the entry the room session edits). A payload without hand rules is untouched.
+ */
+export function carryHandRules(from, payload) {
+    const rules = from?.hand_rules;
+    if (!Array.isArray(rules) || rules.length === 0) return payload;
+    return { ...payload, hand_rules: structuredClone(rules) };
+}
+
+/** ⛓ The entry-level count of (7): an entry whose payload carries hand rules says how many. */
+export function withHandRuleCount(entry) {
+    const n = Array.isArray(entry?.payload?.hand_rules) ? entry.payload.hand_rules.length : 0;
+    return n > 0 ? { ...entry, hand_rules: n } : entry;
+}
+
 /** ⛓ The maze lab's capture triple. */
 export const LAB_CAPTURE_DEPS = Object.freeze({
     serialize: captureSerialize,

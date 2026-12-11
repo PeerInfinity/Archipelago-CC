@@ -1,0 +1,600 @@
+/**
+ * mazeRoom/mazeHandRule — **HAND-ENTERED LOCK RULES FOR THE LAB'S EXPORT, CHECKED AGAINST THE ROOM** (lab slice F7,
+ * `lab-maze-hand-rules`; ⚖ Robert R8 "Yes, as one slice F7", 0a1abd90 Q2 "Check it against the room", 60423bc0 "I want to
+ * allow hand rules, but I want to track which rules haven't been automatically verified", 9696ab76 Q1–Q5).
+ *
+ * A HAND RULE is an annotated lock in a maze-native room's payload (`hand_rules`): *at cell `at`, crossing into it (from
+ * side `opens_from`, or from any side) needs `rule`*. It COVERS feature records the export cannot derive a rule for
+ * (C0's `refuse` verdicts: an unsilenced arrow trap, a lava pull, a counted rule gate in a priced room, …).
+ *
+ * ── ⛓⛓⛓ HOW THE EXPORT USES IT: THE TOKEN PROJECTION ──────────────────────────────────────────────────────────────
+ *
+ *   1. `projectHandRules` removes every covered record and puts, at each hand rule's cell, a rule gate needing a fresh
+ *      TOKEN item τ (plus `null` entry gates on the other three sides when `opens_from` names one). The result P is a
+ *      plain payload.
+ *   2. The export runs its own engine call on P (`mazeAtlasDerivation.engineRulesOf`): the extractor composes each τ
+ *      into per-target rules, in whichever branch P takes. A token is uncounted, so a priced P prices it.
+ *   3. `substituteTokens` replaces `Has(τ)` with the hand rule's own rule. A τ never leaves this module's callers.
+ *   4. `checkHandRuleRoom` checks the result against the REAL room. The projection only decides the SHAPE of the rule;
+ *      what the check finds is what the export says about it.
+ *
+ * ── ⛓⛓ THE CHECK (design-16 E1/E2, Q-D1/Q-D3; js-39 Q-D2) ──────────────────────────────────────────────────────
+ *
+ * The oracle is `mazeHazardRule.hazardReachCells` (`step()` plus WAIT, the room's readable hazards moving), with its
+ * bounds, and `{graph: true}` for the stranding check (one search). Over EVERY inventory of the axis (the room's items
+ * as `mazeHazardLaw.hazardLawAxis` reads them, the hand rules' items and every item an exported rule names; a counted
+ * item contributes 0..k), from EVERY start (the entrance and each linked arrival as `mazeArrival.resolveMazeArrival`
+ * lands play, imported):
+ *   · a target whose exported rule holds and the room does not reach from every start → LOOSER (a witness);
+ *   · from any state the search accepts, an exit the room reaches at that inventory can no longer be reached →
+ *     LOOSER (a stranding witness; Reset Player is not a move, design-16's stricter call).
+ * Verdicts (`HAND_RULE_VERDICTS`):
+ *   verified    every inventory checked, from every start, every start known, stranding checked — and no witness
+ *   unverified  the check could not settle it: a bound (axis, inventories, states), the time budget, an unknown start
+ *   looser      a witness was found
+ * ⚖ Robert 9696ab76 Q1 (a) / Q2 (b): unverified AND looser hand rules both EXPORT, marked and tracked (the lab, the
+ * report, the rules file's `provenance`). ⚠ So a proven-looser hand rule reaches the exported AP rules: a Robert-made
+ * exception to stricter-never-looser for HAND rules only. Derived rules are unchanged.
+ *
+ * Never looser when VERIFIED: the engine's reach depends only on the axis items (every item the room's gates, the hand
+ * rules and the exported rules name), so for any whole inventory J, reach(J) = reach(J ∩ A) and every exported rule's
+ * truth on J is its truth on J ∩ A; the check visits every J ∩ A.
+ *
+ * ⛔ OUTSIDE THE ENGINE CLOSURE: it only CALLS `step` (through the oracle) and `resolveMazeArrival`; nothing in the
+ * closure imports it. Monotone rule kinds only (S9): AP's fill assumes monotone access.
+ */
+import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
+import { HAZARD_RULE_MAX_STATES, hazardReachCells, readableHazards } from './mazeHazardRule.js';
+import { HAZARD_LAW_MAX_AXIS, hazardLawAxis, lawHeldSignals } from './mazeHazardLaw.js';
+import { mazeSpawn } from './mazeArrival.js';
+import { mazeFeaturesOfRecord } from './mazeDerivationStatus.js';
+import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
+
+/**
+ * ⛓ BUMPED BY HAND on any change to this check, the oracle or the bounds (⚖ design-16 E-a). A stamp from another
+ * version is stale. `mazeHandRule.test.js` holds the source md5 of the check's modules against the version: a source
+ * change without a bump is a red row.
+ */
+export const HAND_RULE_VERIFIER_VERSION = 1;
+
+/**
+ * ⛓ The engine closure's md5 (`node scripts/procgen/seedlingDerivedRuleTable.js --print-engine-closure`) this check was
+ * last measured against; part of every stamp key (design-16 E-a). `mazeHandRule.test.js` holds it equal to the live
+ * `engineMd5()`, so an engine change re-records it here and every stamp made before goes stale.
+ */
+export const HAND_RULE_ENGINE_MD5 = '9129df7fe5819b5a1bba7aad06e96db4';
+
+/** ⛓ The payload field. */
+export const HAND_RULES_FIELD = 'hand_rules';
+
+/** ⛓ The three verdicts, in the order the tracking names them. */
+export const HAND_RULE_VERDICTS = Object.freeze(['verified', 'unverified', 'looser']);
+
+/** ⛓ The rule kinds a hand rule may use (monotone; S9). */
+export const HAND_RULE_KINDS = Object.freeze(['True_', 'False_', 'Has', 'HasAll', 'HasAny', 'And', 'Or']);
+
+/** ⛓ The sides a hand rule may open from (`null` = any side). */
+export const HAND_RULE_SIDES = Object.freeze(['N', 'E', 'S', 'W']);
+
+/** ⛓ The most inventories one check may visit: the plain axis bound's 2^10 (counted items included). */
+export const HAND_RULE_MAX_INVENTORIES = 2 ** HAZARD_LAW_MAX_AXIS;
+
+/**
+ * ⛓ The time budget of one export's checks on the main thread (js-39 Q-D2): the export's own
+ * `DERIVATION_BUDGET_MS`, passed in by the caller. Before each oracle call the check stops (UNVERIFIED, "time") when
+ * `elapsed + max(slowest call so far, HAND_RULE_CAP_CALL_MS) > budget`.
+ */
+export const HAND_RULE_CAP_CALL_MS = 6_500;
+
+/** ⛓ The unverified reasons (S8's five, in its order). */
+export const HAND_RULE_UNVERIFIED_REASONS = Object.freeze(['axis', 'inventories', 'states', 'time', 'arrival']);
+
+/** The token-item prefix. A room item spelt with it refuses by name. */
+const TOKEN_PREFIX = '__hand_rule__:';
+
+export class HandRuleError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'HandRuleError';
+    }
+}
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const cellKey = (x, y) => `${x},${y}`;
+
+/** The room's hand rules (an array; `[]` when it carries none). */
+export function handRulesOf(payload) {
+    const v = payload?.[HAND_RULES_FIELD];
+    return Array.isArray(v) ? v : [];
+}
+
+/** The kinds a rule uses outside `HAND_RULE_KINDS`, sorted, distinct (empty ⇔ monotone). */
+export function foreignRuleKinds(rule, out = new Set()) {
+    if (!isPlainObject(rule)) {
+        out.add('<not a rule>');
+        return [...out].sort();
+    }
+    if (!HAND_RULE_KINDS.includes(rule.rule)) out.add(String(rule.rule));
+    for (const c of rule.children ?? []) foreignRuleKinds(c, out);
+    return [...out].sort();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ COVERAGE — which records a hand rule names, and which features it covers
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** A `covers` ref's container: `{kind: 'field'|'lib', name}`, or null. */
+const containerOf = (ref) => (typeof ref?.field === 'string' ? { kind: 'field', name: ref.field }
+    : typeof ref?.lib === 'string' ? { kind: 'lib', name: ref.lib } : null);
+
+/** The record a `covers` ref names in `payload`: `{container, key, record}`, or null. */
+function recordOf(payload, ref) {
+    const c = containerOf(ref);
+    if (!c) return null;
+    const box = payload?.[c.name];
+    if (c.kind === 'lib') {
+        if (!isPlainObject(box) || typeof ref.id !== 'string' || !Object.hasOwn(box, ref.id)) return null;
+        return { container: c, key: ref.id, record: box[ref.id] };
+    }
+    if (!Array.isArray(box)) return null;
+    const at = typeof ref.id === 'string' ? box.findIndex((r) => r?.id === ref.id)
+        : Number.isInteger(ref.x) && Number.isInteger(ref.y) ? box.findIndex((r) => r?.x === ref.x && r?.y === ref.y) : -1;
+    return at < 0 ? null : { container: c, key: at, record: box[at] };
+}
+
+/** Every record of every container the edit halves declare: `[{container, key, record, features}]`. */
+function featureRecordsOf(payload) {
+    const containers = new Map();
+    for (const half of Object.values(MAZE_FEATURE_REALISATIONS)) {
+        for (const f of half.fields) {
+            const c = f.field ? { kind: 'field', name: f.field } : { kind: 'lib', name: f.lib };
+            containers.set(`${c.kind}:${c.name}`, c);
+        }
+    }
+    const out = [];
+    for (const c of containers.values()) {
+        const box = payload?.[c.name];
+        const entries = c.kind === 'lib' ? (isPlainObject(box) ? Object.entries(box) : [])
+            : (Array.isArray(box) ? box.map((r, i) => [i, r]) : []);
+        for (const [key, record] of entries) {
+            const features = mazeFeaturesOfRecord(c, record);
+            if (features.length > 0) out.push({ container: c, key, record, features });
+        }
+    }
+    return out;
+}
+
+const refKey = (c, key) => `${c.kind}:${c.name}:${key}`;
+
+/**
+ * ⛓⛓ **THE STRUCTURAL CHECK** of a room's hand rules: the sentences of everything wrong with them, `[]` when none.
+ * Not a verdict: a room with any of these refuses its export by name (there is nothing to check).
+ */
+export function handRuleShapeErrors(payload) {
+    const rules = payload?.[HAND_RULES_FIELD];
+    if (rules === undefined) return [];
+    const errors = [];
+    if (!Array.isArray(rules) || rules.length === 0) return [`"${HAND_RULES_FIELD}" must be a non-empty list`];
+    if (payload.level !== undefined) {
+        errors.push('Seedling-derived rooms cannot carry hand rules. Make an editable copy first.');
+    }
+    const ids = new Set();
+    for (const [i, h] of rules.entries()) {
+        const id = typeof h?.id === 'string' && h.id.length > 0 ? h.id : null;
+        const who = id === null ? `hand rule #${i}` : `hand rule "${id}"`;
+        if (id === null) errors.push(`${who} has no id`);
+        else if (ids.has(id)) errors.push(`${who} is listed twice`);
+        else ids.add(id);
+        const { width, height } = payload;
+        if (!Number.isInteger(h?.at?.x) || !Number.isInteger(h?.at?.y) || h.at.x < 0 || h.at.y < 0
+            || h.at.x >= width || h.at.y >= height) {
+            errors.push(`${who} is not at a cell of the ${width}x${height} grid`);
+        }
+        if (!(h?.opens_from === null || HAND_RULE_SIDES.includes(h?.opens_from))) {
+            errors.push(`${who} opens from "${h?.opens_from}", not one of N/E/S/W or any side (null)`);
+        }
+        const kinds = foreignRuleKinds(h?.rule);
+        if (kinds.length > 0) {
+            errors.push(`${who} uses ${kinds.join(', ')}; a hand rule may only use Has, HasAll, HasAny, And, Or, True_ and False_`);
+        }
+        if (!Array.isArray(h?.covers) || h.covers.length === 0) errors.push(`${who} covers no feature the export refuses`);
+        else {
+            for (const ref of h.covers) {
+                const r = recordOf(payload, ref);
+                if (!r) errors.push(`${who} covers ${JSON.stringify(ref)}, which the room does not hold`);
+                else if (mazeFeaturesOfRecord(r.container, r.record).length === 0) {
+                    errors.push(`${who} covers ${JSON.stringify(ref)}, which is no feature's record`);
+                }
+            }
+        }
+    }
+    return errors;
+}
+
+/**
+ * ⛓ The derivation features whose EVERY record in the room some hand rule covers (a feature with one uncovered record
+ * is not covered: the export still refuses it). A Set of derivation keys.
+ */
+export function coveredFeaturesOf(payload) {
+    const covered = new Set();
+    for (const h of handRulesOf(payload)) {
+        for (const ref of h?.covers ?? []) {
+            const r = recordOf(payload, ref);
+            if (r) covered.add(refKey(r.container, r.key));
+        }
+    }
+    const byFeature = new Map();
+    for (const r of featureRecordsOf(payload)) {
+        for (const f of r.features) {
+            const all = byFeature.get(f) ?? { total: 0, covered: 0 };
+            all.total += 1;
+            if (covered.has(refKey(r.container, r.key))) all.covered += 1;
+            byFeature.set(f, all);
+        }
+    }
+    return new Set([...byFeature].filter(([, n]) => n.total > 0 && n.total === n.covered).map(([f]) => f));
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ THE TOKEN PROJECTION
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** The token item of hand rule `id`. */
+export const tokenOf = (id) => `${TOKEN_PREFIX}${id}`;
+
+/** Is `name` a token item? */
+export const isToken = (name) => typeof name === 'string' && name.startsWith(TOKEN_PREFIX);
+
+const OTHER_SIDES = Object.freeze({ N: ['S', 'E', 'W'], S: ['N', 'E', 'W'], E: ['N', 'S', 'W'], W: ['N', 'S', 'E'] });
+/** The move direction that ENTERS a cell from `side` (from the W side the player moves E). */
+const MOVE_FROM = Object.freeze({ N: 'S', S: 'N', E: 'W', W: 'E' });
+
+/**
+ * ⛓⛓⛓ **P**: the payload with every covered record removed (a removed `obstacleLib` entry takes its placements and
+ * the entry gates naming it) and, at each hand rule's cell, a rule gate `Has(τ)` (one-sided: `null` entry gates on the
+ * three other sides when `opens_from` names one). `hand_rules` itself is dropped. `{payload, tokens}` with `tokens` a
+ * Map τ → the hand rule.
+ */
+export function projectHandRules(payload) {
+    const p = structuredClone(payload);
+    delete p[HAND_RULES_FIELD];
+    const removed = new Map();
+    for (const h of handRulesOf(payload)) {
+        for (const ref of h.covers ?? []) {
+            const r = recordOf(payload, ref);
+            if (!r) continue;
+            const k = `${r.container.kind}:${r.container.name}`;
+            if (!removed.has(k)) removed.set(k, { container: r.container, keys: new Set() });
+            removed.get(k).keys.add(r.key);
+        }
+    }
+    const goneLib = new Set();
+    for (const { container, keys } of removed.values()) {
+        if (container.kind === 'lib') {
+            for (const id of keys) delete p[container.name][id];
+            if (container.name === 'obstacleLib') for (const id of keys) goneLib.add(id);
+        } else {
+            p[container.name] = p[container.name].filter((_, i) => !keys.has(i));
+        }
+    }
+    if (goneLib.size > 0) {
+        if (Array.isArray(p.obstacles)) p.obstacles = p.obstacles.filter((o) => !goneLib.has(o?.id));
+        if (Array.isArray(p.entry_gates)) p.entry_gates = p.entry_gates.filter((g) => !goneLib.has(g?.gate));
+    }
+    const tokens = new Map();
+    p.obstacleLib = isPlainObject(p.obstacleLib) ? p.obstacleLib : {};
+    p.obstacles = Array.isArray(p.obstacles) ? p.obstacles : [];
+    for (const h of handRulesOf(payload)) {
+        const tau = tokenOf(h.id);
+        tokens.set(tau, h);
+        p.obstacleLib[tau] = {
+            id: tau, name: tau, color: '#000000', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: tau } },
+        };
+        p.obstacles = p.obstacles.filter((o) => o?.x !== h.at.x || o?.y !== h.at.y);
+        p.obstacles.push({ x: h.at.x, y: h.at.y, id: tau });
+        if (h.opens_from) {
+            p.entry_gates = (Array.isArray(p.entry_gates) ? p.entry_gates : [])
+                .filter((g) => g?.x !== h.at.x || g?.y !== h.at.y);
+            for (const side of OTHER_SIDES[h.opens_from]) p.entry_gates.push({ x: h.at.x, y: h.at.y, dir: MOVE_FROM[side], gate: null });
+        }
+    }
+    return { payload: p, tokens };
+}
+
+/** ⛓ `rule` with every `Has(τ)` replaced by its hand rule's own rule (a deep copy; a τ never survives). */
+export function substituteTokens(rule, tokens) {
+    if (!isPlainObject(rule)) return rule;
+    if (rule.rule === 'Has' && tokens.has(rule.args?.item_name)) return structuredClone(tokens.get(rule.args.item_name).rule);
+    const out = { ...rule };
+    if (Array.isArray(rule.children)) out.children = rule.children.map((c) => substituteTokens(c, tokens));
+    if (isPlainObject(rule.args)) {
+        out.args = Object.fromEntries(Object.entries(rule.args).map(([k, v]) => [k, isPlainObject(v) ? substituteTokens(v, tokens) : v]));
+    }
+    return out;
+}
+
+/** Does any token survive in `rule`? (the export's own guard, and the sweep row's) */
+export function hasToken(rule) {
+    return JSON.stringify(rule ?? null).includes(TOKEN_PREFIX);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ THE CHECK
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** Every item a rule names, at its highest count, into `out` (a Map name → count). */
+export function ruleItemCounts(rule, out = new Map()) {
+    if (!isPlainObject(rule)) return out;
+    const put = (n, c) => { if (typeof n === 'string') out.set(n, Math.max(out.get(n) ?? 0, c)); };
+    const a = rule.args ?? {};
+    if (typeof a.item_name === 'string') put(a.item_name, a.count ?? 1);
+    for (const n of a.item_names ?? []) put(n, a.count ?? 1);
+    for (const c of rule.children ?? []) ruleItemCounts(c, out);
+    return out;
+}
+
+/** Every item a covered record names (its `clear_rule`, at its counts, and its `clear_set` combos), into `out`. */
+function coveredRecordItems(payload, handRules, out) {
+    for (const h of handRules) {
+        for (const ref of h.covers ?? []) {
+            const r = recordOf(payload, ref)?.record;
+            if (!isPlainObject(r)) continue;
+            ruleItemCounts(r.clear_rule, out);
+            for (const combo of Array.isArray(r.clear_set) ? r.clear_set : []) {
+                for (const i of Array.isArray(combo) ? combo : []) if (typeof i === 'string') out.set(i, Math.max(out.get(i) ?? 0, 1));
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * ⛓ The check's AXIS: `{items: Map name → max count}` or `{unverified: 'axis'|'inventories', detail}`. The room's own
+ * items as the hazard law reads them on the PROJECTION (whose covered records — a counted rule the law cannot read
+ * among them — are gone), plus every item a covered record names, every hand rule's items and every item an exported
+ * rule names; tokens and the real room's own signals (`lawHeldSignals`) are never items.
+ */
+export function handRuleAxis(world, handRules, exportedRules, { payload, projectedWorld } = {}) {
+    const law = hazardLawAxis(projectedWorld ?? world);
+    if (law.skip) return { unverified: 'axis', detail: `${law.skip}${law.size === undefined ? '' : ` (${law.size})`}` };
+    const items = new Map(law.items.map((i) => [i, 1]));
+    if (payload) coveredRecordItems(payload, handRules, items);
+    for (const h of handRules) ruleItemCounts(h.rule, items);
+    for (const r of exportedRules) ruleItemCounts(r, items);
+    const held = lawHeldSignals(world);
+    for (const name of [...items.keys()]) if (isToken(name) || held.has(name)) items.delete(name);
+    if (items.size > HAZARD_LAW_MAX_AXIS) return { unverified: 'axis', detail: `${items.size} items > ${HAZARD_LAW_MAX_AXIS}` };
+    let n = 1;
+    for (const c of items.values()) n *= c + 1;
+    if (n > HAND_RULE_MAX_INVENTORIES) return { unverified: 'inventories', detail: `${n} combinations > ${HAND_RULE_MAX_INVENTORIES}` };
+    return { items };
+}
+
+/** Every inventory of the axis: Sets when no item is counted (the hazard check's own form), else counted Maps. */
+export function handRuleInventories(items) {
+    const entries = [...items].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const counted = entries.some(([, c]) => c > 1);
+    let out = [[]];
+    for (const [name, max] of entries) {
+        const next = [];
+        for (const partial of out) for (let k = 0; k <= max; k++) next.push(k === 0 ? partial : [...partial, [name, k]]);
+        out = next;
+    }
+    return out.map((pairs) => (counted ? new Map(pairs) : new Set(pairs.map(([n]) => n))));
+}
+
+const inventoryText = (inv) => `{${(inv instanceof Map ? [...inv].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)) : [...inv]).sort().join(', ')}}`;
+
+/**
+ * ⛓ The STARTS of a room in a set (design-16 E2 / Q-D1: "start exactly where play starts"): its entrance, then, per
+ * linked arrival, the cell play spawns on — `mazeArrival.mazeSpawn`, the SAME function the panel's load calls
+ * (`resolveMazeArrival`'s cell, else the entrance). `arrivals` is `[{exitId, arrivedFrom}]` (the export builds it from the
+ * overlay's links). A spawn cell play could not stand on (a wall) is UNKNOWN: `{starts, unknown: exitId|null}`.
+ */
+export function handRuleStartsOf(world, arrivals = []) {
+    const starts = new Map([[cellKey(world.entrance.x, world.entrance.y), { x: world.entrance.x, y: world.entrance.y }]]);
+    for (const a of arrivals) {
+        const at = mazeSpawn(world, a.arrivedFrom, null).spawnAt ?? world.entrance;
+        if (!isFloor(world, at.x, at.y)) return { starts: [...starts.values()], unknown: a.exitId ?? null };
+        if (!starts.has(cellKey(at.x, at.y))) starts.set(cellKey(at.x, at.y), { x: at.x, y: at.y });
+    }
+    return { starts: [...starts.values()], unknown: null };
+}
+
+/** The exits of `held` from which `graph` strands a state: `{state, exit}` or null. */
+function strandingIn(graph, heldExits) {
+    const n = graph.next.length;
+    const prev = Array.from({ length: n }, () => []);
+    graph.next.forEach((succ, i) => { for (const j of succ) prev[j].push(i); });
+    // ⛓ LEAVING IS NOT LOSING: a state that takes ANY exit by a move continues, in AP's model, at the start — a region
+    //   once reached stays reachable, so the player who left comes back in (as a teleport does). Without this edge a
+    //   way back ON the start tile (stepping onto it leaves the room) read every state beyond it as stranded. Reset
+    //   Player is still no move: a state that can take no exit at all (a block pushed shut behind the player) strands.
+    const exitCells = new Set(heldExits);
+    graph.lands.forEach((cells, i) => { if (cells.some((c) => c !== graph.at[i] && exitCells.has(c))) prev[0].push(i); });
+    for (const exit of heldExits) {
+        const can = new Uint8Array(n);
+        const queue = [];
+        // ⛓ an exit is TAKEN only by a move onto it from another cell (`at[i] !== exit`): a start ON an exit tile (a
+        //   procgen room's way back, often behind a `False_` gate) "reaches" its cell without ever leaving by it. An
+        //   exit no move takes is not one the player can lose — the reach step (HAZ-EXPORT's semantics) covers it.
+        graph.lands.forEach((cells, i) => { if (graph.at[i] !== exit && cells.includes(exit)) { can[i] = 1; queue.push(i); } });
+        if (queue.length === 0) continue;
+        for (let q = 0; q < queue.length; q++) for (const p of prev[queue[q]]) if (!can[p]) { can[p] = 1; queue.push(p); }
+        const stuck = can.indexOf(0);
+        if (stuck >= 0) return { state: stuck, exit };
+    }
+    return null;
+}
+
+/**
+ * ⛓⛓⛓ **THE CHECK OF ONE ROOM** — `payload` the REAL room, `exported` `[[tile "x,y", rule, label]]` the rules the export
+ * will write (tokens substituted), `starts` from `handRuleStartsOf`. `{verdict, reason?, detail, states, inventories}`.
+ *
+ * `budget = {startedAt, budgetMs, now}` (the export's; omitted = no time limit: the Full check and the CLI).
+ *
+ * ⛓ STRANDING (S10; ⚖ design-16 rulings on the F7 stranding fixes). An exit is TAKEN only by a move onto it from
+ * another cell — play's own `detectStepEvents` (mazeRoomEngine) fires `exit_cross` that way and never on a spawn. A
+ * state that takes ANY exit continues at its START, in a FRESH room: play rebuilds the room on every region load
+ * (`mazeRoomUI` `this.state = createState(this.world)`, the v1 region-reset model; blocks back on `world.blocks`,
+ * nothing broken, no latch held), so nothing pushed or pressed survives a leave and a re-entry (C1).
+ * ⚠ MODEL LIMIT (C2): "continues at the start" is AP's model — a region once reached stays reachable — and not a fact
+ * of the room: a ONE-WAY exit out of the room (no way back in the world) still counts as a way back here. A dead end
+ * BEYOND an exit is the neighbouring room's own check; a neighbour whose rules are unverified is tracked by its own
+ * markers (S13/S14, `provenance`). Reset Player is no move: a state that can take no exit at all strands.
+ */
+export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = null, budget = null } = {}) {
+    const world = deserializeMazeWorld(payload);
+    const unverified = (reason, detail) => ({ verdict: 'unverified', reason, detail });
+    if (unknownArrival !== null) return unverified('arrival', `the arrival through "${unknownArrival}" has no known landing tile`);
+    const read = readableHazards(world);
+    if (read.refusal) return unverified('states', read.refusal.detail);
+    const projectedWorld = deserializeMazeWorld(projectHandRules(payload).payload);
+    const axis = handRuleAxis(world, handRulesOf(payload), exported.map(([, rule]) => rule), { payload, projectedWorld });
+    if (axis.unverified) return unverified(axis.unverified, axis.detail);
+    const inventories = handRuleInventories(axis.items);
+    const exitTiles = [...world.exits.values()].map((e) => cellKey(e.x, e.y));
+    let slowest = 0;
+    let states = 0;
+    for (const inventory of inventories) {
+        const reachedFromAll = new Set([...exported.map(([t]) => t), ...exitTiles]);
+        const graphs = [];
+        for (const from of starts) {
+            if (budget) {
+                const elapsed = budget.now() - budget.startedAt;
+                if (elapsed + Math.max(slowest, HAND_RULE_CAP_CALL_MS) > budget.budgetMs) {
+                    return unverified('time', `${Math.round(elapsed)} ms spent, budget ${budget.budgetMs} ms`);
+                }
+            }
+            const t0 = budget ? budget.now() : 0;
+            const r = hazardReachCells(world, from, inventory, read.hazards, { graph: true });
+            if (budget) slowest = Math.max(slowest, budget.now() - t0);
+            if (r.capped) return unverified('states', `states ${r.states} > ${HAZARD_RULE_MAX_STATES} from [${from.x},${from.y}]`);
+            states = Math.max(states, r.states);
+            for (const t of [...reachedFromAll]) if (!r.cells.has(t)) reachedFromAll.delete(t);
+            graphs.push(r.graph);
+        }
+        for (const [tile, rule, label] of exported) {
+            if (evaluateRuleAgainstInventory(rule, inventory) && !reachedFromAll.has(tile)) {
+                return { verdict: 'looser', reason: 'reach', target: label, items: inventoryText(inventory), detail: `${label} holds under ${inventoryText(inventory)} and the room does not reach it`, states, inventories: inventories.length };
+            }
+        }
+        const heldExits = exitTiles.filter((t) => reachedFromAll.has(t));
+        for (const g of graphs) {
+            const s = strandingIn(g, heldExits);
+            if (s) {
+                const exit = [...world.exits.values()].find((e) => cellKey(e.x, e.y) === s.exit)?.exit_id;
+                const target = `[${g.at[s.state]}]`;
+                return {
+                    verdict: 'looser', reason: 'stranding', target, items: inventoryText(inventory), exit,
+                    detail: `after reaching ${target} under ${inventoryText(inventory)} the room's exit "${exit}" can no longer be reached`,
+                    states, inventories: inventories.length,
+                };
+            }
+        }
+    }
+    return { verdict: 'verified', detail: `${inventories.length} inventories × ${starts.length} start(s)`, states, inventories: inventories.length };
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ THE FULL-CHECK STAMP (⚖ Robert 9696ab76 Q5 (a); design-16 E-a)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** The payload with every hand rule's `checked` stamp removed (what a stamp's room hash is over). */
+function unstamped(payload) {
+    const p = { ...payload };
+    if (Array.isArray(payload?.[HAND_RULES_FIELD])) {
+        p[HAND_RULES_FIELD] = payload[HAND_RULES_FIELD].map(({ checked, ...rest }) => rest);
+    }
+    return p;
+}
+
+/** ⛓ The key a stamp must carry to be trusted: the room (stamps removed) + the check's version + the engine's md5. */
+export function handRuleStampKey(payload) {
+    return `v${HAND_RULE_VERIFIER_VERSION}:${HAND_RULE_ENGINE_MD5}:${fnv1a32(stableStringify(unstamped(payload)))}`;
+}
+
+/**
+ * ⛓ The verdict a room's stamps carry, when EVERY hand rule carries a stamp under the current key, else null (the
+ * export re-checks). `{verdict, reason?, detail}`.
+ */
+export function trustedStampOf(payload) {
+    const rules = handRulesOf(payload);
+    if (rules.length === 0) return null;
+    const key = handRuleStampKey(payload);
+    const stamps = rules.map((h) => h?.checked);
+    if (!stamps.every((s) => isPlainObject(s) && s.key === key && HAND_RULE_VERDICTS.includes(s.verdict))) return null;
+    const [first] = stamps;
+    if (!stamps.every((s) => s.verdict === first.verdict)) return null;
+    return { verdict: first.verdict, ...(first.reason ? { reason: first.reason } : {}), detail: first.detail ?? '' };
+}
+
+/** ⛓ `payload` with every hand rule stamped with `result` under the current key (a new payload). */
+export function stampHandRules(payload, result) {
+    const base = unstamped(payload);
+    const key = handRuleStampKey(base);
+    const checked = { key, verdict: result.verdict, ...(result.reason ? { reason: result.reason } : {}), detail: result.detail ?? '' };
+    return { ...base, [HAND_RULES_FIELD]: base[HAND_RULES_FIELD].map((h) => ({ ...h, checked })) };
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ THE SENTENCES (⚖ Robert 9696ab76: S1–S16 as written, S7b for S7; 3ee37669: S15 two sentences, looser first)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** ⛓ S8's reasons. */
+export const HAND_RULE_REASON_TEXT = Object.freeze({
+    axis: 'too many items to check (more than 10)',
+    inventories: 'too many item combinations (more than 1,024)',
+    states: 'the room has too many states to search',
+    time: 'the check took longer than 10 seconds',
+    arrival: 'a landing tile is unknown',
+});
+
+/** ⛓ S8: the lab badge tooltip and list line of an unverified hand rule. */
+export const unverifiedText = (reason) => `Unverified: ${HAND_RULE_REASON_TEXT[reason] ?? String(reason)}`;
+
+/** ⛓ S13: the badge. */
+export const HAND_RULE_BADGE = Object.freeze({
+    verified: 'Verified', unverified: 'Unverified', looser: 'Looser than the room', checking: 'Checking…',
+});
+
+/** ⛓ S5: the badge of a hand rule a derived rule replaces. */
+export const HAND_RULE_UNUSED_BADGE = 'Not used: derived rule';
+
+/** ⛓ S4: the export note of a hand rule a derived rule replaces. */
+export const handRuleUnusedNote = (id, room) => `hand rule "${id}" in room "${room}" is not used: the feature it covers now has a derived rule (derived replaces hand).`;
+
+/**
+ * ⛓ The note a hand rule's NON-verified verdict writes into the report: S7b (looser, reach), S10 (looser, stranding),
+ * S14 (unverified). `null` for verified.
+ */
+export function handRuleVerdictNote(id, room, result) {
+    if (result.verdict === 'looser' && result.reason === 'stranding') {
+        return `hand rule "${id}": after reaching ${result.target} under ${result.items} the room's exit "${result.exit}" can no longer be reached`;
+    }
+    if (result.verdict === 'looser') {
+        return `hand rule "${id}" is LOOSER than the room (exported, tracked): ${result.target} holds under ${result.items} and the room does not reach it`;
+    }
+    if (result.verdict === 'unverified') {
+        return `hand rule "${id}" in room "${room}" exported UNVERIFIED: ${HAND_RULE_REASON_TEXT[result.reason] ?? result.reason} (${result.detail})`;
+    }
+    return null;
+}
+
+/**
+ * ⛓ S15: the download confirm for an export's hand rules — `null` when none is unverified or looser; else the looser
+ * sentence first, then the unverified one, each singular or plural (⚖ 3ee37669).
+ */
+export function handRuleDownloadNote(handRules) {
+    const n = (v) => (handRules ?? []).filter((h) => h.verdict === v).length;
+    const looser = n('looser');
+    const unverified = n('unverified');
+    const parts = [];
+    if (looser === 1) parts.push('1 hand rule in this export is LOOSER than the room. It is listed in the report.');
+    else if (looser > 1) parts.push(`${looser} hand rules in this export are LOOSER than the room. They are listed in the report.`);
+    if (unverified === 1) parts.push('1 hand rule in this export is unverified. It is listed in the report.');
+    else if (unverified > 1) parts.push(`${unverified} hand rules in this export are unverified. They are listed in the report.`);
+    return parts.length === 0 ? null : parts.join(' ');
+}

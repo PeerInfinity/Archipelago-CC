@@ -66,6 +66,10 @@ import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatu
 import { derivationViewOf } from './mazeDerivedCopy.js';
 import { hazardExportRules } from './mazeHazardRule.js';
 import {
+    HAND_RULES_FIELD, checkHandRuleRoom, coveredFeaturesOf, handRuleShapeErrors, handRuleStartsOf, handRulesOf,
+    handRuleUnusedNote, handRuleVerdictNote, hasToken, projectHandRules, substituteTokens, trustedStampOf,
+} from './mazeHandRule.js';
+import {
     BASE_LOCATION_FIELDS, OVERLAY_SCHEMA_VERSION, ROOM_OVERLAY_FIELDS, RULE_TARGET_PREFIXES,
     applyOverlayRules, createSetOverlay, exitRuleKey, locationRuleKey,
 } from '../procgenCore/setOverlay.js';
@@ -476,7 +480,9 @@ export function exportRefusalSentence(room, features) {
 export const DERIVED_FEATURE_CONTAINERS = Object.freeze([...new Set([
     ...Object.values(MAZE_FEATURE_REALISATIONS).flatMap((h) => h.fields.map((c) => c.field ?? c.lib)),
     ...MAZE_BASE_PAYLOAD_FIELDS.records.map((c) => c.field ?? c.lib),
-])]);
+// ⛓ F7: `hand_rules` is the room's own record (C0 declares it), judged by the hand-rule check, never by C0's table; it
+//   is no serializer field (the lab's set entry carries it; no rules-file sidecar does).
+].filter((c) => c !== HAND_RULES_FIELD))]);
 
 /** ⛓ A library obstacle no edit half claims is a plain coloured KEY DOOR only with exactly these keys. */
 const PLAIN_DOOR_KEYS = new Set(['id', 'name', 'color', 'opened_by', 'clear_set', 'clear_set_type']);
@@ -503,9 +509,14 @@ export function exportVerdictsOf(payload) {
     const refusals = [];
     const stricter = [];
     for (const f of inexpressibleFeaturesOf(payload)) {
+        if (f.feature === HAND_RULES_FIELD) continue; // ⛓ F7: judged below, never a field refusal
         if (f.feature === 'tiles' || f.feature === 'tileKinds' || !DERIVED_FEATURE_CONTAINERS.includes(f.feature)) {
             refusals.push(f);
         }
+    }
+    // ⛓ F7 (lab-maze-hand-rules): a malformed hand rule refuses by name — there is nothing to check.
+    for (const why of handRuleShapeErrors(payload)) {
+        refusals.push({ derivation: true, feature: HAND_RULES_FIELD, count: 1, cell: null, detail: why });
     }
     let priced;
     try {
@@ -551,7 +562,35 @@ export function exportVerdictsOf(payload) {
     }
     const placed = (payload.obstacles ?? []).filter((o) => !lib[o?.id] || plainDoors.includes(o.id));
     if (placed.length > 0) judge('door', {}, { count: placed.length, cell: firstCellOf(placed) });
-    return { refusals, stricter, priced };
+    return { ...handCoverOf(payload, refusals), stricter, priced };
+}
+
+/**
+ * ⛓⛓ F7 (lab-maze-hand-rules; ⚖ Robert R8, 60423bc0, 9696ab76): the refusals a hand rule COVERS leave the list (the
+ * export then derives the room through the hand rules, `deriveExportAtlas`). A hand rule is USED when it covers a
+ * record of a refused feature, UNUSED otherwise: the feature derives, and the derived rule replaces it (S4).
+ * `{refusals, hand: {used, unused}}`, both lists of hand-rule ids; a room without hand rules is unchanged.
+ */
+function handCoverOf(payload, refusals) {
+    const hand = handRulesOf(payload);
+    if (hand.length === 0 || refusals.some((r) => r.feature === HAND_RULES_FIELD)) {
+        return { refusals, hand: { used: [], unused: [] } };
+    }
+    const covered = coveredFeaturesOf(payload);
+    const refusedFeatures = new Set(refusals.filter((r) => r.derivation).map((r) => r.feature));
+    const kept = refusals.filter((r) => !(r.derivation && covered.has(r.feature)));
+    const used = [];
+    const unused = [];
+    for (const h of hand) {
+        const features = (h.covers ?? []).flatMap((ref) => {
+            const box = ref.lib !== undefined ? payload[ref.lib] : payload[ref.field];
+            const record = ref.lib !== undefined ? box?.[ref.id]
+                : (box ?? []).find((r) => (ref.id !== undefined ? r?.id === ref.id : r?.x === ref.x && r?.y === ref.y));
+            return record ? mazeFeaturesOfRecord(ref.lib !== undefined ? { kind: 'lib', name: ref.lib } : { kind: 'field', name: ref.field }, record) : [];
+        });
+        (features.some((f) => refusedFeatures.has(f)) ? used : unused).push(h.id);
+    }
+    return { refusals: kept, hand: { used, unused } };
 }
 
 /** `And` of the rules that are not `True_`, duplicates dropped; `True_` when none is left. */
@@ -639,15 +678,46 @@ function arrivalsOf(entries, overlay, index) {
 }
 
 /**
+ * ⛓ F7: the ARRIVALS of room `index` as play hands them to `resolveMazeArrival`: per link end landing here,
+ * `{exitId, arrivedFrom: {exit_id, source_region, arrival_tile?}}` (the source exit's landing tile, when it carries one).
+ */
+function handRuleArrivalsOf(entries, overlay, index, regionIdOf) {
+    const out = [];
+    for (const link of overlay?.links ?? []) {
+        const pairs = link.one_way === true ? [[link.from, link.to]] : [[link.from, link.to], [link.to, link.from]];
+        for (const [[srcRoom, srcExit], [room, exitId]] of pairs) {
+            if (room !== index) continue;
+            const src = (entries[srcRoom]?.payload?.exits ?? []).find((e) => e.exit_id === srcExit);
+            out.push({
+                exitId,
+                arrivedFrom: {
+                    exit_id: exitId, source_region: regionIdOf(srcRoom),
+                    ...(src?.arrivalTile ? { arrival_tile: { x: src.arrivalTile.x, y: src.arrivalTile.y } } : {}),
+                },
+            });
+        }
+    }
+    return out;
+}
+
+/** The kind of the note a hand rule's verdict writes (none for `verified`). */
+const HAND_NOTE_KIND = Object.freeze({ unverified: 'hand_rule_unverified', looser: 'hand_rule_looser' });
+
+/**
  * ⛓⛓⛓ **THE DERIVED EXPORT ATLAS**: the overlay's atlas, each room's exits and marked locations carrying the
  * engine's rule ANDed with the overlay's. Refuses BY NAME (the whole export) at the first room it cannot derive.
  *
  * @returns {{atlas: object, notes: object[], rooms: object[]}}
  */
-export function deriveExportAtlas(atlas, entries, overlay, { now = () => performance.now() } = {}) {
+export function deriveExportAtlas(atlas, entries, overlay, {
+    now = () => performance.now(), handBudgetMs = DERIVATION_BUDGET_MS, ignoreStamps = false,
+} = {}) {
     const t0 = now();
     const notes = [];
     const rooms = [];
+    const handRules = [];
+    let handMs = 0;
+    const regionIdOf = (i) => atlas.regions.find((r) => r.map_ref === i)?.region_id ?? null;
     const regions = atlas.regions.map((region) => {
         const index = region.map_ref;
         const payload = entries[index]?.payload;
@@ -655,8 +725,29 @@ export function deriveExportAtlas(atlas, entries, overlay, { now = () => perform
         // ⛔ A room Refuse-now already exports is NOT re-derived: its export stays byte-equal to base (the licence).
         //   Phase 0 § 1.4: the extractor's dead-end exits would turn 5 such committed rooms' True_ into False_.
         if (inexpressibleFeaturesOf(payload).length === 0) return region;
-        const { refusals, stricter, priced } = exportVerdictsOf(payload);
+        const { refusals, stricter, priced: roomPriced, hand } = exportVerdictsOf(payload);
         if (refusals.length > 0) fail(exportRefusalSentence(room, refusals));
+        for (const id of hand.unused) {
+            notes.push({
+                kind: 'hand_rule_unused', region_id: room, id,
+                message: handRuleUnusedNote(id, room),
+            });
+        }
+        // ⛓ F7: a room whose refused features its hand rules cover derives through the TOKEN PROJECTION (`mazeHandRule`):
+        //   the engine's rules on P, each token replaced by its hand rule, then checked against the REAL room.
+        const used = new Set(hand.used);
+        const usedPayload = used.size === 0 ? null
+            : { ...payload, [HAND_RULES_FIELD]: handRulesOf(payload).filter((h) => used.has(h.id)) };
+        const projected = usedPayload ? projectHandRules(usedPayload) : null;
+        const analysed = projected ? projected.payload : payload;
+        let priced = roomPriced;
+        if (projected) {
+            try {
+                ({ priced } = derivationContext(analysed));
+            } catch (e) {
+                fail(exportRefusalSentence(room, [{ derivation: true, feature: HAND_RULES_FIELD, count: used.size, cell: null, detail: `the hand rules' projection cannot be read — ${e.message}` }]));
+            }
+        }
         const origins = arrivalsOf(entries, overlay, index);
         // ⛔ (b′) js-33's D4 ruling: one extractor call cannot be interrupted on the main thread, and a priced room
         //   from every arrival ran for minutes in the page (Phase 0 § 3, L40 r0c53: 404 s over 16 origins). A priced
@@ -669,22 +760,58 @@ export function deriveExportAtlas(atlas, entries, overlay, { now = () => perform
         }
         let rules;
         try {
-            rules = engineRulesOf(payload, { room, origins });
+            rules = engineRulesOf(analysed, { room, origins });
         } catch (e) {
             fail(exportRefusalSentence(room, [{ derivation: true, feature: 'analysis', count: 1, cell: null, detail: `the engine refused it — ${e.message}` }]));
         }
         // ⛓ HAZ-EXPORT-1: `step` and the extractor never read `hazards`; the room's hazard rule (`mazeHazardRule`, the
         //   native oracle from the same starts) is ANDed on and VERIFIED, or the room refuses by name.
-        const hazarded = hazardExportRules(payload, rules, { origins });
+        const hazarded = hazardExportRules(analysed, rules, { origins });
         if (hazarded.refusals) fail(exportRefusalSentence(room, hazarded.refusals));
         rules = hazarded;
+        if (projected) {
+            const h0 = now();
+            const sub = (m) => new Map([...m].map(([k, r]) => [k, substituteTokens(r, projected.tokens)]));
+            rules = { ...rules, exits: sub(rules.exits), locations: sub(rules.locations) };
+            const world = deserializeMazeWorld(payload);
+            const exitTile = new Map([...world.exits.values()].map((e) => [e.exit_id, `${e.x},${e.y}`]));
+            const exported = [
+                ...[...rules.exits].map(([id, r]) => [exitTile.get(id), r, `exit "${id}"`]),
+                ...[...rules.locations].map(([k, r]) => [k, r, `location [${k}]`]),
+            ];
+            if (exported.some(([, r]) => hasToken(r))) fail(exportRefusalSentence(room, [{ derivation: true, feature: HAND_RULES_FIELD, count: 1, cell: null, detail: 'a hand rule\'s token survived its substitution' }]));
+            // ⛓ F7 Full check (⚖ Robert 9696ab76 Q5 (a)): the lab's worker and `verify-hand-rules.mjs` run THIS path with
+            //   `handBudgetMs: Infinity` and `ignoreStamps: true` — one code path, no second copy of the check.
+            const stamped = ignoreStamps ? null : trustedStampOf(payload);
+            let result;
+            let source = 'stamp';
+            if (stamped) {
+                result = stamped;
+            } else {
+                source = 'export';
+                const { starts, unknown } = handRuleStartsOf(world, handRuleArrivalsOf(entries, overlay, index, regionIdOf));
+                result = checkHandRuleRoom(payload, exported, {
+                    starts, unknownArrival: unknown,
+                    budget: Number.isFinite(handBudgetMs) ? { startedAt: t0, budgetMs: handBudgetMs, now } : null,
+                });
+            }
+            for (const id of used) {
+                handRules.push({ room, id, verdict: result.verdict, ...(result.reason ? { reason: result.reason } : {}), source });
+                if (result.verdict === 'verified') continue;
+                notes.push({
+                    kind: HAND_NOTE_KIND[result.verdict], region_id: room, id, reason: result.reason ?? null, source,
+                    message: handRuleVerdictNote(id, room, result),
+                });
+            }
+            handMs += now() - h0;
+        }
         if (rules.mode !== null && (rules.mode === 'priced') !== priced) {
             fail(exportRefusalSentence(room, [{
                 derivation: true, feature: 'mode', count: 1, cell: null,
                 detail: `the extractor ran its ${rules.mode} branch, and the derivation table read the room as ${priced ? 'priced' : 'unpriced'}`,
             }]));
         }
-        if (now() - t0 > DERIVATION_BUDGET_MS) {
+        if (now() - t0 - handMs > DERIVATION_BUDGET_MS) {
             fail(exportRefusalSentence(room, [{
                 derivation: true, feature: 'analysis', count: 1, cell: null,
                 detail: `the analysis of the set exceeded ${DERIVATION_BUDGET_MS / 1000} s at this room`,
@@ -711,8 +838,9 @@ export function deriveExportAtlas(atlas, entries, overlay, { now = () => perform
         rooms.push({ room, mode: rules.mode, stricter: stricter.map((s) => s.feature) });
         return { ...region, exits, locations };
     });
-    return { atlas: { ...atlas, regions }, notes, rooms };
+    return { atlas: { ...atlas, regions }, notes, rooms, handRules };
 }
+
 
 /** The structural half: a well-formed payload's wall/open cells. */
 function structuralGridOf(payload) {
@@ -1064,15 +1192,18 @@ export function deriveAtlasOf(recordIn, deps = {}) {
  * `atlasAtDoor` compares their regions). ⛔ It does not throw for a room the export refuses: it hands back the
  * authoring atlas with `derivation.refused` (the error), and `rulesJsonOf` throws that.
  */
-export function deriveExportAtlasOf(recordIn, deps = {}) {
+export function deriveExportAtlasOf(recordIn, deps = {}, exportOpts = {}) {
     const record = derivationViewOf(recordIn); // ⛓ F2 (⚖ js-35) — see `derivationViewOf`
     const derived = deriveAtlasOf(record, deps);
     try {
-        const exported = deriveExportAtlas(derived.atlas, record?.library?.entries ?? [], record?.overlay);
-        return { ...derived, atlas: exported.atlas, derivation: { rooms: exported.rooms, notes: exported.notes, refused: null } };
+        const exported = deriveExportAtlas(derived.atlas, record?.library?.entries ?? [], record?.overlay, exportOpts);
+        return {
+            ...derived, atlas: exported.atlas,
+            derivation: { rooms: exported.rooms, notes: exported.notes, handRules: exported.handRules, refused: null },
+        };
     } catch (e) {
         if (!(e instanceof MazeAtlasDerivationError)) throw e;
-        return { ...derived, derivation: { rooms: [], notes: [], refused: e } };
+        return { ...derived, derivation: { rooms: [], notes: [], handRules: [], refused: e } };
     }
 }
 
@@ -1114,8 +1245,12 @@ export function rulesJsonOf(session, deps = {}, { compileRegionAtlas, gameName =
     const derived = deriveExportAtlasOf(record, deps);
     if (derived.derivation.refused) throw derived.derivation.refused;
     const judged = new Set(derived.derivation.rooms.map((r) => r.room));
+    const handRules = derived.derivation.handRules ?? [];
     const { rules, report } = compileRegionAtlas(derived.atlas, {
         gameName,
+        // ⛓ F7 (⚖ Robert 9696ab76 Q3 (a)): every hand rule's verdict rides the slot's OPAQUE `provenance`, read by no
+        //   game and no generator; sent ONLY when a hand rule was used, so every other export is byte-equal.
+        ...(handRules.length > 0 ? { provenance: { hand_rules: handRules } } : {}),
         sidecarFlavor: 'maze',
         mazeProjection: {
             ...MAZE_CONDITION_DEPS,
@@ -1132,7 +1267,7 @@ export function rulesJsonOf(session, deps = {}, { compileRegionAtlas, gameName =
     if (Array.isArray(report?.maze_notes)) report.maze_notes.push(...derived.derivation.notes);
     return {
         rules, report, atlas: derived.atlas, stats: derived.stats, dropped: derived.dropped,
-        derivation: { rooms: derived.derivation.rooms, notes: derived.derivation.notes },
+        derivation: { rooms: derived.derivation.rooms, notes: derived.derivation.notes, handRules },
     };
 }
 

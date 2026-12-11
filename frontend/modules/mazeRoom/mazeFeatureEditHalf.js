@@ -72,7 +72,14 @@ export const MAZE_BASE_PAYLOAD_FIELDS = freeze({
         claim({ field: 'obstacles', keys: ['x', 'y', 'id'] }),
         /* ⛓ shared by every library obstacle: its identity and colour, and the event that opens it (`opened_by`). */
         claim({ lib: 'obstacleLib', keys: ['id', 'name', 'color', 'opened_by'] }),
+        /* ⛓ lab-maze-hand-rules F7 (⚖ Robert R8, 9696ab76): a room's hand-entered lock rules — the room's own data, no
+         * feature's. Top-level record keys only; the rest is `mazeHandRule.handRuleShapeErrors`'. */
+        claim({ field: 'hand_rules', keys: ['id', 'at', 'opens_from', 'covers', 'rule', 'checked'] }),
     ]),
+    /* ⛓ Declared, and held ABSENT from every committed preset by the census test (a Seedling-derived room never carries
+     * one): the day a producer writes one, the pin names it. Not `MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS` — that list
+     * means "a feature claims it". */
+    absentFromCensus: freeze(['hand_rules']),
 });
 
 /** ⛓⛓⛓ **THE MAZE'S `featureRealisations`.** */
@@ -103,7 +110,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     }),
     rule_gate: half({
         fields: [{ lib: 'obstacleLib', keys: ['clear_set_type', 'clear_rule', 'display'], match: (e) => e.clear_set_type === 'rule' && e.kind === undefined }],
-        tile: 'cell', exports: ['extractPathsAndObstacles'], claimsCells: false, derivation: 'rule_gate', tools: 'F7',
+        tile: 'cell', exports: ['extractPathsAndObstacles'], claimsCells: false, derivation: 'rule_gate', tools: 'F8',
         draw: byWorld,
     }),
     held_door: half({

@@ -104,8 +104,15 @@ export function readableHazards(world) {
 /**
  * ⛓⛓⛓ **THE ORACLE** — every cell the room reaches from `from` (phase 0) under `inventory`, with `hazards` moving.
  * `{cells, states}` or `{capped: true, states}` past `maxStates`.
+ *
+ * ⛓ `graph: true` (lab-maze-hand-rules F7, ⚖ content-13 + design-16 Q-D3: ONE search, no sibling) ALSO returns the
+ * explored state graph, `graph: {at, lands, next}`, indexed by the order states were first seen (index 0 = the start):
+ * `at[i]` the cell state i stands on, `lands[i]` the cells the actions from state i land on (an exit left, a stomp, every stay or move), `next[i]` the
+ * indices of the states those actions continue in; a teleport (stomp, no valid move) continues in the START state
+ * (index 0), which is what the runtime does. Same cap, and a capped search returns no graph. Without the option the
+ * result is unchanged, byte for byte.
  */
-export function hazardReachCells(world, from, inventory, hazards, { maxStates = HAZARD_RULE_MAX_STATES } = {}) {
+export function hazardReachCells(world, from, inventory, hazards, { maxStates = HAZARD_RULE_MAX_STATES, graph = false } = {}) {
     const w = { ...world, items: new Map(), entrance: { x: from.x, y: from.y } }; // AP mode: a pickup grants nothing
     const s0 = createState(w);
     s0.inventory = inventory;
@@ -115,36 +122,46 @@ export function hazardReachCells(world, from, inventory, hazards, { maxStates = 
     const seen = new Set([stateKey(s0, 0)]);
     const cells = new Set([key(from.x, from.y)]);
     const queue = [[s0, 0]];
+    const index = graph ? new Map([[stateKey(s0, 0), 0]]) : null;
+    const lands = graph ? [] : null;
+    const next = graph ? [] : null;
+    const at = graph ? [] : null;
     for (let i = 0; i < queue.length; i++) {
         const [s, t] = queue[i];
         const now = atPhase(hazards, t);
         const pos = s.player_pos;
+        if (graph) { lands[i] = new Set(); next[i] = new Set(); at[i] = key(pos.x, pos.y); }
         for (const input of inputs) {
-            let next;
+            let after;
             let moved = false;
             if (INPUTS.includes(input) && !validateMove(now, pos, intendedTileFor(pos, input))) {
-                next = s; // a hazard refuses the move: the player stays and the turn passes
+                after = s; // a hazard refuses the move: the player stays and the turn passes
             } else {
-                next = step(w, s, input);
-                if (next === null) {
+                after = step(w, s, input);
+                if (after === null) {
                     if (!INPUTS.includes(input)) continue;
-                    next = s; // the engine refuses the move: a stay, and the turn passes
+                    after = s; // the engine refuses the move: a stay, and the turn passes
                 } else {
-                    moved = next.player_pos.x !== pos.x || next.player_pos.y !== pos.y;
+                    moved = after.player_pos.x !== pos.x || after.player_pos.y !== pos.y;
                 }
             }
-            const p = next.player_pos;
+            const p = after.player_pos;
             cells.add(key(p.x, p.y));
+            if (graph) lands[i].add(key(p.x, p.y));
             if (moved && getExitAt(w, p.x, p.y) !== null) continue; // the room is left
-            if (isPlayerStomped(now, p)) continue; // teleport: the start state
+            if (isPlayerStomped(now, p)) { if (graph) next[i].add(0); continue; } // teleport: the start state
             const t2 = (t + 1) % period;
-            if (!hasAnyValidMove(w, atPhase(hazards, t2), p)) continue; // teleport: the start state
-            const k = stateKey(next, t2);
-            if (seen.has(k)) continue;
+            if (!hasAnyValidMove(w, atPhase(hazards, t2), p)) { if (graph) next[i].add(0); continue; } // teleport: the start state
+            const k = stateKey(after, t2);
+            if (seen.has(k)) { if (graph) next[i].add(index.get(k)); continue; }
             seen.add(k);
             if (seen.size > maxStates) return { capped: true, states: seen.size };
-            queue.push([next, t2]);
+            if (graph) { index.set(k, queue.length); next[i].add(queue.length); }
+            queue.push([after, t2]);
         }
+    }
+    if (graph) {
+        return { cells, states: seen.size, graph: { at, lands: lands.map((l) => [...l]), next: next.map((n) => [...n]) } };
     }
     return { cells, states: seen.size };
 }

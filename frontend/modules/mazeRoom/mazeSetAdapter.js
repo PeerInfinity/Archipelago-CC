@@ -63,7 +63,7 @@ import {
     blankTileGridLibraryEntry, captureTileGridLibraryEntry, isInteriorExit,
 } from './mazeLibraryEntry.js';
 import { createWorld } from './mazeRoomEngine.js';
-import { captureExtract, captureSerialize } from './mazeLabCapture.js';
+import { captureExtract, captureSerialize, carryHandRules, withHandRuleCount } from './mazeLabCapture.js';
 import { COPY_MARKER, NATIVE_MARKER, viewOnlySentence } from './mazeDerivedCopy.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
@@ -353,11 +353,13 @@ function entryFromPayload(payload, { entry_id: entryId, name }, deps) {
     } catch (e) {
         fail(`mazeSetAdapter: this payload is not a tile-grid maze world — ${e.message}`);
     }
-    const entry = captureTileGridLibraryEntry(
+    const captured = captureTileGridLibraryEntry(
         { region_id: entryId, playable_payload: world },
         { entry_id: entryId, ...(name ? { name } : {}) },
         deps.capture ?? MAZE_CAPTURE_DEPS,
     );
+    // ⛓ F7 (7): the payload's hand rules, which the world does not hold, ride the capture (`mazeLabCapture.carryHandRules`).
+    const entry = withHandRuleCount({ ...captured, payload: carryHandRules(payload, captured.payload) });
     // ⛔ THE CONTRACT, ASSERTED RATHER THAN ASSUMED. `regionLibraryValidator`
     // requires `carried_rules: null` for a procedural substrate; the rules live
     // in the OVERLAY and reach the world only through the compiled atlas.
@@ -925,7 +927,8 @@ export function closeRoomSession(setSession, roomSession, room, { capture = null
             + 'was handed over instead, and re-serialising one would be a second spelling of '
             + 'the capture path.');
     }
-    const payload = deps.serialize(world, deps.extract(world, { regionId: entry.entry_id }));
+    // ⛓ F7 (7): the entry's hand rules ride the close (the room session's world does not hold them).
+    const payload = carryHandRules(entry.payload, deps.serialize(world, deps.extract(world, { regionId: entry.entry_id })));
     const result = setSession.apply({ op: 'replace-room', room, payload });
     if (!result.ok) {
         fail(`mazeSetAdapter: closing room ${room} ("${entry.entry_id}") into the library `

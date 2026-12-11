@@ -252,7 +252,7 @@ describe('⛓ F3 — an authored room through the REAL capture and loader', () =
         expect(interiorExportRefusal([entry])).toBe('the room "r0" cannot be exported: it carries interior exits (1 — '
             + 'teleporters / doors / seams). It is a Seedling-derived room, an editable copy of one, or a room with authored '
             + 'interior exits, and the lab cannot yet derive rules for interior exits, so a rules file would be LOOSER than '
-            + 'the room. REFUSED by name (the whole export, never a partial file) until interior-exit export (F7) lands.');
+            + 'the room. REFUSED by name (the whole export, never a partial file) until interior-exit export lands.'); // ⚖ Robert 4cebe8b7
     });
 
     it('a room whose every exit is deleted is refused by the validator (never a candidate)', () => {
