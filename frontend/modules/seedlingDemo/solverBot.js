@@ -244,6 +244,7 @@ import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js'
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
 // ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
 import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
+import { AXE_DOORSTEP_KEEP, axeDoorstepCut, withCorridorPrefix } from './axeDoorstepKeep.js';
 // ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, OFF): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
 import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
 // ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, OFF): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
@@ -34147,10 +34148,14 @@ function solveSegmentUnder({
                     const tsAxes = hit.sources.map((s) => s.axe);
                     const tsOpts = solverPlanOpts(run, contacts, goalPlanExtra);
                     const pitch = tsOpts.lattice ?? DEFAULT_LATTICE;
-                    const cands = turnSideCandidates({ from: { x: run.state.x, y: run.state.y }, aim, corridor, axes: tsAxes,
+                    const tsAsk = (from, rest) => turnSideCandidates({ from, aim, corridor: rest, axes: tsAxes,
                         vias: viasNear(tsAxes, pitch, Math.ceil(((run.world.width ?? 0) * TILE_SIZE) / pitch),
                             Math.ceil(((run.world.height ?? 0) * TILE_SIZE) / pitch)),
                         plan: (a, b, last) => planWaypointsOrNull(run.world, a, b, last ? allowTeleporter : null, tsOpts) });
+                    // ⛓ AXE_DOORSTEP_KEEP (OFF: the ask as it stands) — the corridor's own waypoints up to the reach are kept
+                    const cands = AXE_DOORSTEP_KEEP.enabled
+                        ? withCorridorPrefix({ x: run.state.x, y: run.state.y }, corridor, tsAxes, tsAsk)
+                        : tsAsk({ x: run.state.x, y: run.state.y }, corridor);
                     AXE_TURN_SIDE_COUNTS.candidates += cands.length;
                     const before = previews;
                     const dangerous = (sm) => probeSamples([sm], dangerExcept) !== null;
@@ -34602,7 +34607,10 @@ function solveSegmentUnder({
                              * is NOT a phase source, on a walk no sample of which a beam hits (`hitsPhase`, the
                              * update-exact price), is driven up to that danger, and the next probe meets it alone.
                              */
-                            const at = met ? walk.samples.findIndex((sm) => sm.tick === met.tick) : walk.samples.length;
+                            let at = met ? walk.samples.findIndex((sm) => sm.tick === met.tick) : walk.samples.length;
+                            // ⛓ AXE_DOORSTEP_KEEP (OFF: not asked) — a cut at an axe stops short of its doorstep
+                            if (AXE_DOORSTEP_KEEP.enabled && met) at = axeDoorstepCut(walk.samples, at, met.sources,
+                                (sm, ax) => axeCanReach(ax, playerBoxAt(sm.x, sm.y)), AXE_DODGE_RUNG.step);
                             const beamFree = !walk.samples.some((sm) => hitsPhase(sm.x, sm.y, sm.tick));
                             if (met && !(met.sources.every((x) => !x.phase) && beamFree && at > 0)) {
                                 laneWhy = `the lane walk meets ${reasonsOf(met)} at `
