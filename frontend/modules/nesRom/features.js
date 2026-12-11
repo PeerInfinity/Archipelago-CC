@@ -63,9 +63,14 @@ export const PAYLOAD_FEATURES = Object.freeze({
     atlas_sub_region: 'atlas_art',
 });
 
-/** Obstacle library entry keys the v1 engine reads or may ignore (presentation). Any other key is a mechanism. */
+/**
+ * Obstacle library entry keys the v1 engine reads or may ignore (presentation). Any other key is a mechanism.
+ * `concept` and `placement` are a concept gate's provenance (`mazeConcepts.conceptGateFor`: which concept, which of
+ * its placements was selected); the gate is a SKIN over the rule gate (tier `skin`), so `step` reads neither, only
+ * `clear_rule` (nes-maze-rom S4: the first maze-only concept world, `concept_maze`).
+ */
 const OBSTACLE_KEYS_V1 = new Set(['id', 'name', 'clear_set_type', 'clear_set', 'clear_rule',
-    'color', 'symbol', 'feature', 'display', 'concept']);
+    'color', 'symbol', 'feature', 'display', 'concept', 'placement']);
 
 /** The sidecar (around `playable_payload`) keys a maze room may carry. */
 const SIDECAR_KEYS = new Set(['substrate', 'render_hint', 'grid_cell', 'playable_payload', 'biome', 'grow_telemetry']);

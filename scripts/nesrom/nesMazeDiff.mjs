@@ -667,6 +667,7 @@ export function runSaveStateLeg(o) {
         if (!rig.host.pendingExit) throw new Error('no exit reached');
         rig.compare('EXIT_PENDING');
         const exitNow = rig.lastExit;
+        const pendingId = rig.host.pendingExit;
         rig.press(0); // frozen: ignored
         const saved = { emu: rig.emu.saveState(), model: structuredClone(rig.model), js: structuredClone({ ...rig.js, rooms: null }) };
         // answer, play on, grant two items
@@ -679,6 +680,9 @@ export function runSaveStateLeg(o) {
         rig.grant(1 + Math.floor(r() * t.itemCount));
         rig.grant(1 + Math.floor(r() * t.itemCount));
         const extra = rig.host.received.slice(saved.model.itemsProcessed);
+        // the play-on may cross ANOTHER exit: then the host's last answer is that exit's, and after the load it
+        // (rightly) does not resend it for the saved exit — the caller answers anew (S4: seed-dependent, measured)
+        const answerKept = rig.host.answer?.exit === pendingId;
         // load
         rig.emu.loadState(saved.emu);
         Object.assign(rig.model, structuredClone(saved.model));
@@ -691,7 +695,7 @@ export function runSaveStateLeg(o) {
         for (const id of extra) { engineApplyItem(t, rig.model, id); jsGrant(rig.js, rig.world.built.packed.manifest.items.find((i) => i.id === id).name); }
         rig.compare('after load + resend + refill');
         for (let k = 0; k < 20; k++) rig.press(Math.floor(r() * 5));
-        const res = rig.result({ leg: 'save-state', resent, refilled: extra.length });
+        const res = rig.result({ leg: 'save-state', resent, refilled: extra.length, answer_kept: answerKept });
         delete res.tape; // a load rewinds the machine: this run is not a tape
         return res;
     }, 'save-state');

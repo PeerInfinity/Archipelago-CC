@@ -399,15 +399,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   465 → 466  AN-REC-3 (2026-12-03): mystery.md's `record` bullet → action-nodes.md#the-mystery-link, The Noon Bell (`doc` 349 → 350).
          *   466 → 468  loops-play-clock-tail-charge (2026-12-03): flash.md's play clock → loop-recording.md#the-play-clock, and substrate-registry.md's `settlePlayClock` row → the same (`doc` 350 → 352).
          *   468 → 469  content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (`doc` 352 → 353).
+         *   469 → 471  nes-maze-rom S4 (2026-12-10): pipeline-presets.md's concept_maze paragraph → concepts.md#the-maze-only-concept-world (`doc` 353 → 354), and that section → its own § Selection (`same-doc` 50 → 51).
          */
         expect(by).toEqual({
-            'same-doc': 50,
-            doc: 353,
+            'same-doc': 51,
+            doc: 354,
             external: 24,
             repo: 42,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(469);
+        expect(CORPUS.length).toBe(471);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -432,7 +433,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   349 → 350: AN-REC-3: mystery.md's `record` bullet → action-nodes.md#the-mystery-link (1 doc).
         //   350 → 352: loops-play-clock-tail-charge (2026-12-03): flash.md's play clock → loop-recording.md#the-play-clock, and substrate-registry.md's `settlePlayClock` row → the same (2 doc).
         //   352 → 353: content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (1 doc).
-        expect(docs).toHaveLength(353);
+        //   353 → 354: nes-maze-rom S4 (2026-12-10): pipeline-presets.md → concepts.md#the-maze-only-concept-world (1 doc).
+        expect(docs).toHaveLength(354);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);
