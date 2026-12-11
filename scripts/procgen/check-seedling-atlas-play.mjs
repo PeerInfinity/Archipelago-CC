@@ -8,12 +8,14 @@
  *
  *   Phase A — boot the DEFAULT mode straight onto ?game=seedling_atlas&seed=1
  *     (flashPanel is enabled there now), start the wasm game, reach 'ready'.
- *   Phase B — ARRIVAL. The initial region load teleports the player to the
- *     start region's first door, at the game's OWN return spawn for it (the
- *     reverse link's playerx/playery, one tile off the door; seedling-pipeline
- *     T2b U2b), the marked entrance spawn only when the map has none: BridgeGeneric logs the invocation
- *     and an independent readState off the game's own callback surface shows
- *     the level and coordinates it produced.
+ *   Phase B — ARRIVAL. The initial region load (the start hop) teleports the
+ *     player to the START SPAWN — `seedlingStartSpawn`'s answer, the one seam
+ *     every start uses: the game's own boot position (Main.as:51) when the
+ *     start region holds it (⚖ 2026-10-28 "start in front"), else the first
+ *     door's return spawn. The expectation is that function's answer, never a
+ *     literal: BridgeGeneric logs the invocation and an independent readState
+ *     off the game's own callback surface shows the level and coordinates it
+ *     produced.
  *   Phase C — CROSSING. Queue a `new Game(...)` invocation straight into the
  *     iframe, mimicking the player taking a native teleporter with NO
  *     involvement from the glue's suppression path, and assert the EFFECT:
@@ -67,6 +69,7 @@ import { argvHelp } from './argvHelp.js';
 import { arg } from './reference/lib.mjs';
 import { FLASH_PANEL, clickPanelTab, slotBlockOf } from './seedlingRoomPlay.js';
 import { returnKey, returnSpawnTable } from '../../frontend/modules/flashPanel/seedlingReturnSpawns.js';
+import { seedlingStartSpawn } from '../../frontend/modules/flashPanel/seedlingRegionBinding.js';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-seedling-atlas-play.mjs', kind: 'browser' });
@@ -101,9 +104,6 @@ const payload = (region) => SIDECARS[region].playable_payload;
 const exitOf = (region, exitId) => payload(region).exits.find((e) => e.exit_id === exitId);
 
 const START_REGION = PRESET.regions['1'].Menu.exits[0].connected_region; // overworld_start
-// The initial load has no arrivedFrom, so the glue spawns at the region's
-// FIRST declared exit (documented in seedlingRegionBinding.resolveArrivalSpawn).
-const START_SPAWN = payload(START_REGION).exits[0];
 const TO_NEST = exitOf(START_REGION, 'owls_nest_stairs');
 const FROM_NEST = exitOf('owls_nest_entrance', 'stairs_up');
 const TO_HOUSE = exitOf(START_REGION, 'house_door');
@@ -119,7 +119,19 @@ const arrivalAt = (region, exit) => {
     const back = RETURNS.get(returnKey(payload(region).level, tx, ty));
     return back ? { x: back.x, y: back.y } : { ...exit.entrance_spawn };
 };
-const START_ARRIVAL = arrivalAt(START_REGION, START_SPAWN);
+/**
+ * ⛓ WHERE THE START HOP LANDS — asked of the binding's own seam,
+ * `seedlingStartSpawn`, with the inputs the panel hands it: the start region's
+ * payload, the return-spawn table above and the sub-region partition document
+ * (the panel fetches the same file, `SUB_REGION_PARTITION_PATH`). Until
+ * 2026-10-28 this gate re-derived the pre-ruling rule (the first exit's return
+ * spawn, (160,288)) and went red the day the game moved its start in front of
+ * the house (ffad7d721c, box-red-bisect); asking the seam keeps the two in step.
+ */
+const PARTITION = JSON.parse(readFileSync(
+    join(REPO, 'frontend/modules/flashPanel/atlases/seedling-subregion-partition.json'), 'utf8'));
+const START_ARRIVAL = seedlingStartSpawn({ world: payload(START_REGION), returnSpawns: RETURNS, partition: PARTITION });
+if (!START_ARRIVAL) throw new Error(`seedlingStartSpawn has no answer for ${START_REGION}`);
 
 /**
  * ⛓ `--host=` — WHICH SERVER, AND WHY IT IS A FLAG NOW. The default is
@@ -255,19 +267,19 @@ try {
     check('Phase A: the wasm bridge handshake reaches ready', status === 'ready');
 
     // ── Phase B — the arrival teleport ──────────────────────────────────────
-    const arrivalCall = `[BridgeGeneric] Invoked: new Game(${payload(START_REGION).level},`
+    const arrivalCall = `[BridgeGeneric] Invoked: new Game(${START_ARRIVAL.level},`
         + `${START_ARRIVAL.x},${START_ARRIVAL.y})`;
     await waitFor(`arrival invocation ${arrivalCall}`, () =>
         logs.some((l) => l.includes(arrivalCall)) || null, 120000);
     check('Phase B: the arrival teleport reached the game as a new Game invocation', true,
-        arrivalCall);
+        `${arrivalCall} (seedlingStartSpawn source: ${START_ARRIVAL.source})`);
     const stB = await waitFor('the game reports the arrival spawn', async () => {
         const st = await readGameState();
-        return st.level === payload(START_REGION).level
+        return st.level === START_ARRIVAL.level
             && st.playerPositionX === START_ARRIVAL.x ? st : null;
     });
-    check('Phase B: the game state IS the arrival spawn (the game\'s own return spawn for the first door)',
-        stB.level === payload(START_REGION).level
+    check('Phase B: the game state IS the start spawn (seedlingStartSpawn\'s answer)',
+        stB.level === START_ARRIVAL.level
         && stB.playerPositionX === START_ARRIVAL.x
         && stB.playerPositionY === START_ARRIVAL.y,
         `level=${stB.level} x=${stB.playerPositionX} y=${stB.playerPositionY}`);
