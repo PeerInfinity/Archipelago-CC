@@ -36,7 +36,7 @@ const MODULES = join(HERE, '..');
  */
 const SUBMODULES = new Set([
     'bulletml-dodge', 'cavernous-ii', 'journey-to-ascension', 'mystery-clue-game', 'omsi-loops', 'shared',
-    'textAdventureEngine',
+    'textAdventureEngine', 'nesRom/engine',
 ]);
 
 function* walk(dir) {

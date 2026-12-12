@@ -20,7 +20,7 @@ import {
     ADDRESS_FIELDS, HOST_TO_PAGE, LAB_EVENTS, LAB_EVENT_PREFIX, LAB_PAYLOAD_FIELDS,
     LAB_VALIDATORS, LabProtocolError, PAGE_TO_HOST, SUBSTRATES, addressedTo, assertLabPayload,
     assertLevelChanged, assertLoad, assertNavigate, assertReady, assertRequestState,
-    assertOpenInApworldEditor, assertSelectTile, assertStateChanged, LAB_LIBRARY_REF_FIELDS,
+    assertOpenInApworldEditor, assertSelectTile, assertStateChanged, LAB_LIBRARY_REF_FIELDS, LAB_ORIGINAL_FIELDS, LAB_ORIGINAL_OPTIONAL_FIELDS,
     LAB_OPTIONAL_PAYLOAD_FIELDS, atlasIdsNamedBy, labAtlasRefusal, labLevelSetVerdicts, levelSetRefsNamedBy,
 } from './labProtocol.js';
 import { levelSetContentHash } from './levelSetReference.js';
@@ -285,7 +285,8 @@ describe('labProtocol — the per-field types', () => {
      */
     it('⛓ load.library: absent accepted, {lineageId, parent} accepted, anything else refused by name', () => {
         const good = GOOD[LAB_EVENTS.load];
-        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library']);
+        // ⛓ F2 lab-maze-derived-view-copy: `original` joins it (a deliberate pin move, named in its packet)
+        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library', 'original']);
         expect([...LAB_LIBRARY_REF_FIELDS]).toEqual(['lineageId', 'parent']);
         expect(() => assertLoad({ ...good })).not.toThrow();
         expect(() => assertLoad({ ...good, library: { lineageId: 'L', parent: 'E' } })).not.toThrow();
@@ -298,6 +299,32 @@ describe('labProtocol — the per-field types', () => {
         // ⛔ only on `load`: another event carrying `library` is an unexpected field
         expect(() => assertNavigate({ ...GOOD[LAB_EVENTS.navigate], library: { lineageId: 'L', parent: 'E' } }))
             .toThrow(/unexpected field "library"/);
+    });
+
+    /**
+     * ⛓ F2 lab-maze-derived-view-copy (⚖ js-35 (b), 2026-12-07) — `load.original` is a VIEW-ONLY room 0's ORIGINAL,
+     * beside the document: absent accepted (every other load), present must be `{region_id, playable_payload,
+     * map_document?}` — a non-empty id, a payload OBJECT, a non-empty map when given; `null`, a non-object, a missing
+     * key, an extra key or a wrong type refuses the whole load by name. MUTANT: drop `assertOriginal` — this reds.
+     */
+    it('⛓ load.original: absent accepted, {region_id, playable_payload, map_document?} accepted, anything else refused', () => {
+        const good = GOOD[LAB_EVENTS.load];
+        const original = { region_id: 'level_4', playable_payload: { width: 1, height: 1, tiles: [0], level: 4 } };
+        expect([...LAB_ORIGINAL_FIELDS]).toEqual(['region_id', 'playable_payload']);
+        expect([...LAB_ORIGINAL_OPTIONAL_FIELDS]).toEqual(['map_document']);
+        expect(() => assertLoad({ ...good, original })).not.toThrow();
+        expect(() => assertLoad({ ...good, original: { ...original, map_document: 'seedling-map.json' } })).not.toThrow();
+        expect(() => assertLoad({ ...good, library: { lineageId: 'L', parent: 'E' }, original })).not.toThrow();
+        for (const bad of [null, 'level_4', 7, [], {}, { region_id: 'level_4' }, { playable_payload: {} },
+            { region_id: '', playable_payload: {} }, { region_id: 'level_4', playable_payload: 'x' },
+            { region_id: 'level_4', playable_payload: [] }, { ...original, map_document: '' },
+            { ...original, map_document: 3 }]) {
+            expect(() => assertLoad({ ...good, original: bad })).toThrow(/labProtocol: procgenLab:load\.original/);
+        }
+        expect(() => assertLoad({ ...good, original: { ...original, rules: {} } }))
+            .toThrow(/original carries an unexpected field "rules"/);
+        // ⛔ only on `load`
+        expect(() => assertNavigate({ ...GOOD[LAB_EVENTS.navigate], original })).toThrow(/unexpected field "original"/);
     });
 
     /**

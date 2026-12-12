@@ -25,7 +25,7 @@ How the repositories relate: `ArchipelagoMW/Archipelago` (upstream) → `PeerInf
 
 ### First Steps
 
-1.  **Open the Web Client:** Navigate to the [live web client](https://peerinfinity.github.io/Archipelago-CC/) (the development version; the older [stable version](https://peerinfinity.github.io/Archipelago/) also works for tracking). It will load with a default "Adventure" ruleset, allowing you to explore the interface immediately.
+1.  **Open the Web Client:** Navigate to the [live web client](https://peerinfinity.github.io/Archipelago-CC/) (the development version; the older [stable version](https://peerinfinity.github.io/Archipelago/) also works for tracking). It will load with a default "Adventure" ruleset, allowing you to explore the interface immediately. On a plain address a welcome card comes up over it first, with six ways to start: explore with Adventure, load a preset, connect to a server, generate a world (Procgen), take a tutorial, or load a rules file. Press Esc or *Explore with Adventure* to go straight to the panels; tick *Don't show this again* to skip it next time (Quick Launch's **Welcome** button, or Options › Welcome, brings it back).
 
 2.  **Explore the Interface:**
     -   **Inventory Panel:** Click on items to add them to your inventory.

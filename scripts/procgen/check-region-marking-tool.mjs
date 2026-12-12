@@ -40,7 +40,7 @@
  * Prereq: a dev server serving the repo root (`--host=`, default :8000;
  * localhost -> unbundled ES modules, so source edits are picked up).
  * Run: node scripts/procgen/check-region-marking-tool.mjs [--host=URL]
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it reads `--host=` by hand rather than via `arg('host')`, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import path from 'node:path';
@@ -60,6 +60,7 @@ import { clickPanelTab, REGION_MARKING_TOOL_PANEL, APWORLD_EDITOR_PANEL } from '
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'check-region-marking-tool.mjs', kind: 'browser' });
@@ -87,7 +88,7 @@ const { regionAnalyzerFor } = await import(pathToFileURL(
 
 // ⛓ B-a — the host was hardcoded; the DEFAULT is unchanged, so every existing
 //   invocation still points at :8000 and a parallel worktree can serve its own.
-const HOST = (process.argv.find((a) => a.startsWith('--host=')) ?? '--host=http://localhost:8000').slice('--host='.length);
+const HOST = arg('host', 'http://localhost:8000');
 
 const MAP_DOC = JSON.parse(fs.readFileSync(MAP_FILE, 'utf8'));
 const GAME_CONFIG = JSON.parse(fs.readFileSync(

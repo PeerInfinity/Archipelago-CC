@@ -83,6 +83,7 @@ import { closeChannelOnExit, driverChannel } from './seedlingDriver.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 /**
@@ -108,13 +109,10 @@ const { parseTape } = await M('tapeFormat.js');
 const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 /** ⛓ R9 slice DEF: `SEEDLING_PORT` aims this gate at a worktree's own server;
  *  the default stays :8000 (the PRIMARY tree — trap 1003), so no caller moves. */
-const PAGE_URL = `http://localhost:${process.env.SEEDLING_PORT || '8000'}`
+const PAGE_URL = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '')
     + `/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 const WIN_PY = '/mnt/c/Windows/py.exe';
 const DRIVER = join(HERE, 'seedling-level-set-win.py');
-
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const SEEDS = arg('seeds', '1-6').split(',').flatMap((part) => {
     const range = part.match(/^(\d+)-(\d+)$/);

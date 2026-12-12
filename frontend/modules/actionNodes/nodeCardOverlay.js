@@ -71,6 +71,8 @@ export function nodeCardView({ runtime, loopState = () => null, loopMode = () =>
         completedBefore: (nodeId) => runtime.completedBeforeLoopOf?.(nodeId) ?? null,
         // AN-TIME-3: what led to its completions (the tag's record box).
         loopRecord: (nodeId) => runtime.loopRecordOf?.(nodeId) ?? null,
+        // AN-HOURS-1: what the case keeps back of a node (a learnt box), for its window line.
+        hidden: (nodeId) => runtime.hidden?.(nodeId) ?? null,
     };
 }
 

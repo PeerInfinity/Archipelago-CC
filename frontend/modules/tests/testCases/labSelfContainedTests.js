@@ -159,7 +159,7 @@ for (const [rt, label] of [['js', 'JS'], ['wasm', 'wasm']]) {
       + 'made, the atlas cache stays empty, and the Region Map sizes every room from the rules\' own atlas (SC2). Control: the same world as a bundle delivers '
       + 'the same set and room 10, and the map sizes every cell. Flash panel closed (J4), Region Map closed if opened.',
     testFunction: isolatesJsSaves(rulesAlonePlays(rt)),
-    category: rt === 'js' ? 'Seedling JS runtime' : 'Seedling wasm runtime',
+    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
 }

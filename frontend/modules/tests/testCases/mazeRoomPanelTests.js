@@ -8,7 +8,7 @@
  *     · loads the plain procgen_maze preset and brings the Maze Room forward;
  *     · SETS its own start: the Playback Bot module enabled with a tab (enableModule if it is not);
  *     · closes the bot's tab as its × does (`panelManager.destroyPanelByComponentType`: Golden Layout's
- *       itemDestroyed → `ui:panelManuallyClosed` → the module is disabled) and waits for that;
+ *       itemDestroyed → `ui:panelManuallyClosed`; ⚖ S2: the module stays enabled) and waits for that;
  *     · opens Play this room (the panel's own `expandedSections`, rendered — not saved), clicks the link;
  *     · polls until the module is enabled with a tab and that tab is its stack's active item;
  *     · and until the reopened panel holds a live bot (`getActivePanel().getBot()`): a panel created after boot
@@ -63,10 +63,13 @@ async function botLinkReopensClosedBot(testController) {
     const playWasOpen = panel.expandedSections.has('play');
     try {
         await window.panelManager.destroyPanelByComponentType(PLAYBACK_BOT_COMPONENT);
-        const closed = await testController.pollForCondition(
-            () => !moduleEnabled(PLAYBACK_BOT_MODULE) && tabItem(PLAYBACK_BOT_COMPONENT) === null,
-            `${PLAYBACK_BOT_MODULE} disabled with no tab after its tab is closed`, ACTION_TIMEOUT_MS, POLL_MS);
-        testController.reportCondition('closing the bot tab disables the module', closed);
+        const gone = await testController.pollForCondition(
+            () => tabItem(PLAYBACK_BOT_COMPONENT) === null,
+            `${PLAYBACK_BOT_MODULE}'s tab gone after it is closed`, ACTION_TIMEOUT_MS, POLL_MS);
+        // ⚖ S2: closing a tab only hides it. Before S2 the disable came a tick later: watch past it.
+        await new Promise((r) => setTimeout(r, 150));
+        const closed = gone && moduleEnabled(PLAYBACK_BOT_MODULE);
+        testController.reportCondition('closing the bot tab hides it and leaves the module enabled (S2)', closed);
         if (!closed) return testController.getOverallResult();
 
         panel.expandedSections.add('play');

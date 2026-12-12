@@ -192,7 +192,6 @@ function buildEnv(args, { sourceDoc = null, contentSet = null } = {}) {
         regionSizeBase: args.region,
         substrateMix: args.mix,
         regionParams,
-        hazardOpts: null,
         sphereLog,
         enableLoopMode: args.enableLoopMode,
         regionXpEffect: args.regionXpEffect,

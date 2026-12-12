@@ -165,9 +165,11 @@ export function progressWhy(x) {
  * schema doc's §2, "Rejection kinds", names the source of each). `other` is the residue: a rejection no rule below
  * recognises. ⛔ `solveProgress.test.js` holds `other` at 0 on the committed solves.
  * ⛓ PR: `soft-lock` sits immediately before `other` (⚖ js-7: the view's chips follow this order; `other` stays last).
+ * ⛓ hammer-phase MODEL-LIMIT REFUSAL: `model-limit` (a `levelRun` honest limit the solver named, its obstacle's kind)
+ * sits after `error`, the class it was before it was named — an addition, not a reorder.
  */
 export const REFUSAL_KINDS = Object.freeze(['deadline', 'pending', 'danger', 'bound', 'exhausted', 'does-not-apply',
-    'precondition', 'already-true', 'unmodelled', 'diverged', 'error', 'soft-lock', 'other']);
+    'precondition', 'already-true', 'unmodelled', 'diverged', 'error', 'model-limit', 'soft-lock', 'other']);
 
 /**
  * A search's `bound` → its kind: every bound the solver writes (`spaceTimeReach`'s `negative`, `deriveApproach`'s and
@@ -278,6 +280,9 @@ export function progressKind(x) {
         if (typeof o.bound === 'string' && Object.hasOwn(BOUND_KINDS, o.bound)) return BOUND_KINDS[o.bound];
         const ob = o.obstacle?.kind;
         if (ob === 'danger') return 'danger';
+        // ⛓ hammer-phase MODEL-LIMIT REFUSAL: a `levelRun` `ModelLimit` the solver NAMED (`MODEL_LIMIT_REFUSAL` ON only;
+        // OFF nothing carries this obstacle and the throw stays `error`).
+        if (ob === 'model-limit') return 'model-limit';
         if (typeof ob === 'string' && /^(?:unmodelled|unbilled)/.test(ob)) return 'unmodelled';
         if (ob === 'clear-tag' && Object.hasOwn(CLEAR_TAG_KINDS, o.obstacle.reason)) {
             // ⛓ RK2: `unresolved` is generic — a state gate's own words inside it make it `precondition`

@@ -27,7 +27,7 @@ The same client also plays worlds this project generates; see [For Players](../i
 
 ## Interface Overview
 
-The interface is composed of several panels, which you can rearrange. The default layout is described below.
+The interface is composed of several panels, which you can rearrange. A plain address opens ten of them: Quick Launch, Inventory and Tutorial on the left; Console, Region Graph, Presets and Options in the middle; Regions, Locations and Exits on the right. Every other panel opens from **Quick Launch**. The panels this guide covers are described below.
 
 ### Left Panel Stack
 

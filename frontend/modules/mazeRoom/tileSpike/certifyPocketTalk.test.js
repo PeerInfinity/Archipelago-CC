@@ -100,9 +100,12 @@ describe('the L63/L65 pocket landings (L61 + L63 + L65)', () => {
         expect(excused).toEqual([
             'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)', 'level_63__r6c9 → level_63__r10c2',
             'level_63__r6c9 → level_63__r6c15',
-        ]);
+            // ⛓ tile-door-sink (N4): r6c9's entrance IS the pocket landing (8,18) now, and its own rows from that fresh entrance
+            //   take the same excuse (stricter side only)
+            `level_63__r6c9 @ ${F7}`,
+        ].sort());
         const named = (label, why) => out.skipped.some((k) => k.label === label && (k.why ?? null) === why);
-        expect(named(`level_63__r6c9 @ ${F7} (landing 8,18)`, 'own event')).toBe(true);
+        expect(named(`level_63__r6c9 @ ${F7}`, 'own event')).toBe(true); // ⛓ tile-door-sink: (8,18) is its entrance now
         expect(named(`level_63__r10c2 @ ${F6} (landing 2,18)`, 'own event')).toBe(true);
     }, 180_000);
 

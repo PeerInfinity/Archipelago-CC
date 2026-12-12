@@ -1,0 +1,50 @@
+{
+  "kind": "action-graph",
+  "schema_version": 1,
+  "graph_id": "regions-toy",
+  "name": "The Three Quarters",
+  "provenance": {
+    "sources": {
+      "an-regions": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-07",
+        "session": "actionnodes-regions1",
+        "note": "Original test content for regions and travel (slice AN-REGIONS-1). A test fixture, not a preset."
+      }
+    },
+    "default": "an-regions"
+  },
+  "clock": { "start": "12:00", "minutesPerUnit": 30 },
+  "pool": { "name": "Time", "unit": "h" },
+  "loop": { "mana": 6 },
+  "stats": {},
+  "resources": {},
+  "regions": {
+    "town": { "name": "the town" },
+    "quay": { "name": "the quay" },
+    "yard": { "name": "the yard" }
+  },
+  "travel": {
+    "start": "town",
+    "cost": 1,
+    "between": [ { "a": "quay", "b": "yard", "cost": 2 }, { "a": "town", "b": "yard", "cost": 3 } ]
+  },
+  "boons": {
+    "extra-hour": { "name": "An Extra Hour", "count": 1, "gives": { "mana": 1 } },
+    "cup-of-tea": { "name": "A Cup of Tea", "count": 1, "gives": { "mana": 0 } }
+  },
+  "filler": "cup-of-tea",
+  "start": "square",
+  "nodes": {
+    "square": { "name": "The Market Square", "kind": "start", "time": 0, "limit": 1 },
+    "notice": { "name": "Read the Notice on the Quay", "kind": "check", "time": 1, "limit": 1, "region": "quay",
+      "after": [["square"]] },
+    "letter": { "name": "Post the Letter", "kind": "check", "time": 1, "limit": 1, "region": "town",
+      "after": [["square"]] },
+    "ferry": { "name": "Meet the Ferry", "kind": "check", "time": 1, "limit": 1, "region": "quay",
+      "after": [["square"]], "window": { "from": 3, "until": 3 } },
+    "boathouse": { "name": "Open the Boathouse", "kind": "goal", "time": 1, "limit": 1, "region": "yard",
+      "after": [["notice", "letter", "ferry"]] }
+  }
+}

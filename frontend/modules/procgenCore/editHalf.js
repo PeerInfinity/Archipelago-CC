@@ -20,7 +20,11 @@
  *   `claimsCells` true when its records name cells (an editor's free-cell list must not hand them out).
  *   `tool`, `ops`, `draw`, `format`   the editor's palette tool, edit ops, drawing and room-format rules. Each is
  *                 either declared or EMPTY (`null`, or `[]` for `ops`) with `pending[slot]` naming the slice that
- *                 fills it — an empty slot with no owner is refused.
+ *                 fills it — an empty slot with no owner is refused. A DECLARED `tool`, `draw` or `format` is
+ *                 `{modules: {<module>: [<export>, …]}, …}`: the modules and exports that implement it, each
+ *                 resolved against the INJECTED `slotModules` (so the name a slot gives is code that exists); other
+ *                 keys are the slot's own (the maze's `format.schemaField`) and the substrate's test checks them.
+ *                 (`ops`, a list, keeps its own shape.)
  *   `derivation`  the key of the feature's row in the substrate's derivation-status table.
  *
  * ⛔ SUBSTRATE-AGNOSTIC: the engine, the concept table and the derivation keys are passed in. This module imports
@@ -46,6 +50,9 @@ export const LINK_ROLES = Object.freeze(['presser', 'responder', 'both']);
 /** ⛓ The editor slots, and the empty value each takes while a later slice owns it. */
 export const EDIT_SLOTS = Object.freeze({ tool: null, ops: Object.freeze([]), draw: null, format: null });
 
+/** ⛓ The slots whose declared value names its implementing code: `{modules: {<module>: [<export>, …]}}`. */
+export const MODULE_SLOTS = Object.freeze(['tool', 'draw', 'format']);
+
 /** ⛓ A slice id a `pending` slot may name (`F1`…, `P3`…). */
 const SLICE_ID = /^[A-Z]\d+$/;
 
@@ -55,14 +62,33 @@ const isEmptySlot = (slot, v) => (slot === 'ops' ? Array.isArray(v) && v.length 
 export const containerOf = (claim) => (claim.field !== undefined
     ? { kind: 'field', name: claim.field } : { kind: 'lib', name: claim.lib });
 
+/** ⛓ A declared module slot: `{modules: {<module>: [<export>, …]}}`, every name resolved in `slotModules`. */
+function assertSlotModules(where, value, slotModules) {
+    const mods = value?.modules;
+    if (!isPlainObject(value) || !isPlainObject(mods) || !Object.keys(mods).length) {
+        fail(`editHalf: ${where} is declared but names no \`modules\` — a declared slot is {modules: {<module>: [<export>, …]}}.`);
+    }
+    for (const [mod, names] of Object.entries(mods)) {
+        if (!Array.isArray(names) || !names.length || !names.every(nonEmptyString)) {
+            fail(`editHalf: ${where} names the module "${mod}" with no list of export names.`);
+        }
+        const ns = slotModules?.[mod];
+        if (!ns) fail(`editHalf: ${where} names the module "${mod}", which was not supplied.`);
+        for (const name of names) {
+            if (ns[name] === undefined) fail(`editHalf: ${where} names "${name}" of the module "${mod}", which it does not export.`);
+        }
+    }
+}
+
 /**
  * ⛓⛓ **ONE EDIT HALF, CHECKED.**
  *
  * @param {string} conceptId
  * @param {object} half
- * @param {{concepts: object, engine: {tileLib: object, exports: object, runtimes?: object}, derivationKeys: Iterable<string>}} ctx
+ * @param {{concepts: object, engine: {tileLib: object, exports: object, runtimes?: object}, derivationKeys: Iterable<string>,
+ *          slotModules?: Record<string, object>}} ctx `slotModules`: module name → namespace, for declared slots
  */
-export function assertEditHalfOne(conceptId, half, { concepts, engine, derivationKeys }) {
+export function assertEditHalfOne(conceptId, half, { concepts, engine, derivationKeys, slotModules }) {
     const who = `the edit half of "${conceptId}"`;
     if (!concepts || !Object.prototype.hasOwnProperty.call(concepts, conceptId)) {
         fail(`editHalf: ${who} names a concept no table holds.`);
@@ -127,6 +153,7 @@ export function assertEditHalfOne(conceptId, half, { concepts, engine, derivatio
             fail(`editHalf: ${who}'s \`${slot}\` is empty and \`pending.${slot}\` names no slice — an empty slot needs an owner.`);
         }
         if (!empty && pending[slot] !== undefined) fail(`editHalf: ${who}'s \`${slot}\` is declared AND pending — say one.`);
+        if (!empty && MODULE_SLOTS.includes(slot)) assertSlotModules(`${who}'s \`${slot}\``, half[slot], slotModules);
     }
     for (const slot of Object.keys(pending)) {
         if (!Object.prototype.hasOwnProperty.call(EDIT_SLOTS, slot)) fail(`editHalf: ${who}'s \`pending\` names "${slot}", which is not an editor slot.`);
@@ -144,7 +171,7 @@ export function assertEditHalfOne(conceptId, half, { concepts, engine, derivatio
  * end.
  *
  * @param {Record<string, object>} halves `featureRealisations`
- * @param {{concepts: object, engine: {tileLib: object, exports: object}, derivationKeys: Iterable<string>}} ctx
+ * @param {{concepts: object, engine: {tileLib: object, exports: object}, derivationKeys: Iterable<string>, slotModules?: object}} ctx
  * @returns {Record<string, object>} the halves, for chaining
  */
 export function assertEditHalf(halves, ctx) {

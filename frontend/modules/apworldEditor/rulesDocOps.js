@@ -1983,7 +1983,7 @@ export const SIDECAR_NOT_REDERIVED =
  * ⛓ APWORLD SUBSTRATE CHANGE R2 — an optional `provenance` object says how the
  * entry came to be (the hub's Generate lands the worker's RESULT this way, plan
  * §9.3, with `{op: 'regenerate-region-sidecar', substrate, seed, regionParams,
- * hazardOpts, size, freeItems, ms}`); refused by name when it is not an object,
+ * size, freeItems, ms}`); refused by name when it is not an object,
  * named in the description, and never written into the document.
  *
  * ⛓ THE ENTRY IS COPIED AT THE DOOR — `applyRulesDocOp`'s `carried()` clones
@@ -2117,7 +2117,7 @@ function noRealiserSentence(id, facts) {
 /**
  * ⛓⛓⛓ **REBUILD ONE REGION'S PAYLOAD FOR A SUBSTRATE** (APWORLD SUBSTRATE CHANGE
  * R0; plan §2.1, ⚖ user 2026-09-23). `{player, region, substrate?, seed,
- * regionParams?, hazardOpts?, size?, freeItems?}` — `substrate` absent is the
+ * regionParams?, size?, freeItems?}` — `substrate` absent is the
  * RE-ROLL (the entry's own); `seed` is REQUIRED, because the op is replayable
  * only when the randomness is in the op. The rest default as
  * `regionRegenerate.js` says (the target's params hooks, top-down's free-item
@@ -2189,7 +2189,7 @@ function opRegenerateRegionSidecar(doc, op) {
     const substrate = op.substrate ?? doc.preset_sidecars[p][op.region].substrate;
     const res = regenerateRegionEntry({
         doc, player: p, region: op.region, substrate, seed: op.seed,
-        regionParams: op.regionParams, hazardOpts: op.hazardOpts, size: op.size, freeItems: op.freeItems,
+        regionParams: op.regionParams, size: op.size, freeItems: op.freeItems,
         ...(op.source !== undefined ? { source: op.source } : {}),
     });
     if (!res.ok) return refuse(regenerateRealiserRefusal({ region: op.region, substrate, res }));
@@ -2264,9 +2264,6 @@ export function regenerateOpRefusal(doc, op) {
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     if (op.regionParams !== undefined && !isObj(op.regionParams)) {
         return `apworld: \`regionParams\` is an object, got ${describeValue(op.regionParams)}.`;
-    }
-    if (op.hazardOpts !== undefined && op.hazardOpts !== null && !isObj(op.hazardOpts)) {
-        return `apworld: \`hazardOpts\` is an object or null, got ${describeValue(op.hazardOpts)}.`;
     }
     if (op.size !== undefined && !(isObj(op.size) && Number.isInteger(op.size.width)
         && Number.isInteger(op.size.height) && op.size.width > 0 && op.size.height > 0)) {

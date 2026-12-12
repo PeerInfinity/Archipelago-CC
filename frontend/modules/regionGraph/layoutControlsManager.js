@@ -4,7 +4,7 @@ import { startLayout, supersedeLayout } from './layoutRun.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
-import { isRegionGroupNode, SUB_REGION_VIEW_KEY, SUB_REGION_VIEW_SCHEMA, SUB_REGION_VIEW_LABELS } from './subRegionGroups.js';
+import { isRegionGroupNode, isAlwaysBoxedNode, SUB_REGION_VIEW_KEY, SUB_REGION_VIEW_SCHEMA, SUB_REGION_VIEW_LABELS } from './subRegionGroups.js';
 import { NODE_LOOK_KEY, NODE_LOOK_SCHEMA, NODE_LOOK_LABELS, NODE_LOOK_HINT, syncNodeLookControl } from './nodeLook.js';
 import { exitTileOf } from '../regionMap/regionMapModel.js';
 import {
@@ -14,7 +14,7 @@ import {
 } from './directionLayout.js';
 import {
   FLOOR_GROUPING_KEY, FLOOR_GROUP_STRENGTH_KEY, FLOOR_GROUPING_SCHEMA, FLOOR_GROUPING_LABELS,
-  FLOOR_GROUP_STRENGTH_SCHEMA, normaliseGroupingSettings, groupedDirectionLayout, floorGroupReader, floorGroupsOf, floorBandsOf, floorOrderCheck,
+  FLOOR_GROUP_STRENGTH_SCHEMA, normaliseGroupingSettings, boxedDirectionLayout, anBoxCheck, floorGroupReader, floorGroupsOf, floorBandsOf, floorOrderCheck,
   mixingCount, blockCheck, blockPad, groupingDrawsBoxes,
 } from './floorGroups.js';
 import {
@@ -459,14 +459,19 @@ export class LayoutControlsManager {
     return { supported, exits: settings.exits };
   }
 
-  /** ⛓ region-graph-defaults-autolayout: the automatic choice for the loaded world now → `{ choice, hasGrid, useGrid, supported, picked }`. */
+  /**
+   * ⛓ region-graph-defaults-autolayout: the automatic choice for the loaded world now → `{ choice, hasGrid, useGrid,
+   * supported, alwaysBoxed, picked }`. ⛓ an-boxes-followups (B): `alwaysBoxed` = the always-boxed boxes in the drawn
+   * graph (`isAlwaysBoxedNode`), which pick the Direction-aware layout too (`automaticLayoutChoice`).
+   */
   automaticChoice() {
     const hasGrid = !!(this.ui.gridLayout && this.ui.gridLayout.size > 0);
     const useGrid = this.ui.useGridPositions ?? normaliseUseGridPositions(undefined);
     const picked = layoutPicked();
     // The support check is only needed when the grid does not win.
     const { supported } = hasGrid && useGrid ? { supported: null } : this.directionSupport();
-    return { choice: automaticLayoutChoice({ hasGrid, useGrid, supported: !!supported, picked: !!picked }), hasGrid, useGrid, supported, picked: picked?.how ?? null };
+    const alwaysBoxed = this.ui.cy ? this.ui.cy.nodes().filter((n) => isAlwaysBoxedNode(n)).length : 0;
+    return { choice: automaticLayoutChoice({ hasGrid, useGrid, supported: !!supported, picked: !!picked, alwaysBoxed }), hasGrid, useGrid, supported, alwaysBoxed, picked: picked?.how ?? null };
   }
 
   /** ⛓ region-graph-dungeon-groups: read the grouping settings into `ui.groupingSettings` (schema defaults only). */
@@ -574,7 +579,10 @@ export class LayoutControlsManager {
       const parent = n.data('parent');
       const members = isRegionGroupNode(n, 'merged') ? (n.data('members') ?? []) : [n.data('regionName') ?? n.id()];
       ids.add(n.id());
-      nodes.push({ id: n.id(), w: w > 0 ? w : 64, h: h > 0 ? h : 49, members, group: parent ?? null, floorGroup: floorGroupOf(n) });
+      const node = { id: n.id(), w: w > 0 ? w : 64, h: h > 0 ? h : 49, members, group: parent ?? null, floorGroup: floorGroupOf(n) };
+      // ⛓ an-boxes-tight: a member of an ALWAYS-BOXED box (ActionNodes) is placed with its box as one block.
+      if (parent != null && isAlwaysBoxedNode(n.parent())) node.block = parent;
+      nodes.push(node);
     });
     const edges = [];
     cy.edges().forEach((e) => {
@@ -646,11 +654,13 @@ export class LayoutControlsManager {
     // ⛓ region-graph-floor-stacking: the two-step values stack the blocks by floor. `floorStacking: false` (the shots'
     // and the pins' "before" only) places them where the stairs' directions put them, as region-graph-floors built it.
     const bands = floors && floorLinks && floorStacking ? floorBandsOf(floors.numbering) : null;
-    const { positions, stats, blocks } = groupedDirectionLayout(nodes, withPrefs, { ...settings, ...grouping, floorBands: bands });
+    // ⛓ an-boxes-tight: each always-boxed box (ActionNodes) placed as one block; none → the very same call as before.
+    const { positions, stats, blocks } = boxedDirectionLayout(nodes, withPrefs, { ...settings, ...grouping, floorBands: bands });
     const t2 = nowMs();
     const errors = angleErrors(edges, prefs, positions);
     const floorGroups = floorGroupsOf(nodes);
     const check = blocks ? blockCheck(nodes, positions, blockPad(settings.spacing)) : null;
+    const anCheck = anBoxCheck(nodes, positions);
     const floorNums = floors && check ? floorBandsOf(floors.numbering) : null;
     const report = {
       settings: { ...settings }, grouping: { ...grouping }, view: this.ui.subRegionView ?? null, nodeLook: this.ui.nodeLook ?? null,
@@ -662,6 +672,8 @@ export class LayoutControlsManager {
       ungrouped: floorGroups.filter((d) => d.floorGroup == null).length,
       mixing: mixingCount(nodes, positions),
       blockOverlaps: check ? check.blockOverlaps : null, intruders: check ? check.intruders : null,
+      // ⛓ an-boxes-tight: an always-boxed box × any box, and foreign nodes inside one (null: no always-boxed box).
+      anBoxOverlaps: anCheck ? anCheck.anBoxOverlaps : null, anIntruders: anCheck ? anCheck.anIntruders : null,
       counts: counts ? { ...counts, twoOnOneSide: counts.twoOnOneSide.length, twoOnOneSideLevels: counts.twoOnOneSideLevels.length } : null,
       floors: floors ? floorReport(floors, nodes, edges, prefs, positions, floorLinks) : null,
       // ⛓ region-graph-floor-stacking: every pair of blocks on strictly ordered floors, and how many sit the wrong way up.
@@ -711,13 +723,17 @@ export class LayoutControlsManager {
     const select = this.ui.controlPanel?.querySelector?.('#layoutPreset');
     if (select) select.value = DIRECTION_LAYOUT_PRESET;
     const status = this.ui.controlPanel?.querySelector?.('#directionLayoutStatus');
+    // ⛓ an-boxes-followups (B): a world with no exit direction runs it automatically for its ActionNodes boxes; say so.
+    const withDirection = report.counts?.withDirection ?? 0;
+    const forBoxes = withDirection === 0 && !!report.stats?.anBlocks;
     if (status) {
       const err = report.meanAngleError == null ? 'no exit directions in this world' : `mean direction error ${report.meanAngleError.toFixed(0)}°`;
       const mix = report.grouping.grouping === 'none' ? '' : `, ${report.mixing.mixed}/${report.mixing.eligible} nodes mixed`;
-      const how = auto ? `Ran automatically (this world has ${report.counts?.withDirection ?? 0} exit directions): ` : '';
+      const why = forBoxes ? `this world has ${report.stats.anBlocks.blocks} ActionNodes boxes` : `this world has ${withDirection} exit directions`;
+      const how = auto ? `Ran automatically (${why}): ` : '';
       status.textContent = `${how}${report.nodes} nodes in ${Math.round(report.totalMs)} ms, ${report.overlaps} overlaps, ${err}${mix}`;
     }
-    this.ui.updateStatus?.(auto ? 'Running layout (Direction-aware, automatically: this world has exit directions)...'
+    this.ui.updateStatus?.(auto ? `Running layout (Direction-aware, automatically: this world has ${forBoxes ? 'ActionNodes boxes' : 'exit directions'})...`
       : 'Running Direction-aware layout...');
     // The player marker is a LOCKED node (no layout moves it): re-seat it on its region once the nodes have landed.
     startLayout(this.ui, options, {
@@ -1191,10 +1207,11 @@ export class LayoutControlsManager {
       return;
     }
     if (this.ui.subRegionView === 'merged') {
-      // ⛓ merged: every drawn node but location nodes and the player, into merged's own store.
+      // ⛓ merged: every drawn node but location nodes and the player, into merged's own store. ⛓ AN-REGIONS-1: and
+      // never an always-boxed group's box (a compound parent: its members place it).
       const store = this.positionStore();
       store.clear();
-      this.ui.cy.nodes().not('.location-node').filter((n) => !n.hasClass('player')).forEach((node) => {
+      this.ui.cy.nodes().not('.location-node').filter((n) => !n.hasClass('player') && !isRegionGroupNode(n, 'box')).forEach((node) => {
         store.set(node.id(), { x: node.position('x'), y: node.position('y') });
       });
       return;

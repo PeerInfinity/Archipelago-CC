@@ -11,7 +11,9 @@ import { defineConfig, configDefaults } from 'vitest/config';
 // `vitest run` via vitest.config.js; run here with `npm run test:unit:slow`.
 export default defineConfig({
   test: {
-    include: ['frontend/**/*.slow.test.js'],
+    // ⛓ tile-k-bprime-main: + scripts/** (the first slow file there, scripts/procgen/mazeInputOutputSplit.slow.test.js); the
+    // default config collects scripts/**/*.test.js and excludes *.slow, so without this a scripts/ slow file ran in no tier.
+    include: ['frontend/**/*.slow.test.js', 'scripts/**/*.slow.test.js'],
     // ⛓ The runnerDemo exclusion that stood here (⚖ user 2026-08-20: "THE RUNNER
     // SUBSTRATE IS OUT AGAIN … AHEAD OF A MAJOR REDESIGN THAT WILL MAKE THESE
     // TESTS IRRELEVANT") was REMOVED with its subject: the redesign was

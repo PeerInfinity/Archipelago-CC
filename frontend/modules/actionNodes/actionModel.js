@@ -11,6 +11,7 @@
  *   2. the node is reached: it is the start, or every node of one of its `after` sets is CLEARED this loop
  *      (performed `limit` times — A16: exits open after the Nth performance);
  *   3. its limit is not used up this loop;
+ *   3a. no node performed this loop `shuts` it (AN-EFFECTS-1; the game's visit `shuts`, which last to the loop's end);
  *   4. every stat and resource minimum is met;
  *   5. no resource would go below 0;
  *   5a. every knowledge flag it requires is known (held from an earlier loop, or learned earlier this loop);
@@ -33,6 +34,14 @@
  * loops — they ride in the item vector after the boons, see `itemVectorOf`) plus every flag a node performed this
  * loop teaches. A model built by the runtime may carry no `knowledge`, `from`, `until`, `reqKnow` or `learns`: every
  * read below defaults them (no flags, an always-open window), so an older model behaves exactly as before.
+ *
+ * ⛓ REGIONS AND TRAVEL (AN-REGIONS-1; ⚖ Robert 2026-12-07, "Added to the visit's price"). A graph that declares
+ * `regions` / `travel` (actionGraph.js) adds ONE thing to the state: `state.at`, the region of the last node performed
+ * this loop (`travel.start` before any). Performing a node in another region first pays the way there
+ * (`travelOf`), inside that one performance: the clock and the pool pay `travel + wait + price`, and a window's wait
+ * is measured from the ARRIVAL (the game's rule: the way first, then any wait). Moving between nodes stays free and
+ * does not change `at`. Movement is then no longer free of state, so the search keys on counts AND `at`
+ * (actionSearch.js). A graph without regions has `regioned: false`, its states carry no `at`, and `travelOf` is 0.
  *
  * Pure: no registry, no DOM, no I/O.
  */
@@ -69,9 +78,12 @@ export function buildActionModel(graph, { questions = null } = {}) {
     const knowIx = new Map(knowledgeIds.map((id, i) => [id, i]));
     const pairs = (amounts, ix) => Object.entries(amounts ?? {}).map(([id, n]) => [ix.get(id), n]);
 
-    const nodes = nodeIds.map((id) => {
+    const shutBy = shutByOf(nodeIds, (id) => graph.nodes[id].shuts);
+    const travelPart = travelPartOf(nodeIds, graph.regions, graph.travel, (id) => (id === graph.start ? undefined : graph.nodes[id].region));
+    const nodes = nodeIds.map((id, i) => {
         const n = graph.nodes[id];
         return Object.freeze({
+            ...(travelPart.regioned ? { region: travelPart.nodeRegions[i] } : {}),
             id,
             name: n.name,
             kind: n.kind,
@@ -87,6 +99,7 @@ export function buildActionModel(graph, { questions = null } = {}) {
             until: n.window?.until ?? Infinity,
             reqKnow: [...(n.requires?.knowledge ?? []), ...(n.requires?.solved ?? []).map(solvedFlagIdOf)].map((k) => knowIx.get(k)),
             learns: (n.results?.learns ?? []).map((k) => knowIx.get(k)),
+            shutBy: shutBy[i],
         });
     });
     const knowledge = [
@@ -123,8 +136,80 @@ export function buildActionModel(graph, { questions = null } = {}) {
         goalIndex: nodes.findIndex((n) => n.kind === 'goal'),
         checkIndices: nodes.flatMap((n, i) => (n.kind === 'check' ? [i] : [])),
         loopMana: graph.loop.mana,
+        ...travelModelOf(travelPart),
         ...questionsPartOf(questions),
     });
+}
+
+/**
+ * AN-REGIONS-1: a graph's (or a compiled block's) regions and travel as the model reads them. `regions` is
+ * `{<id>: {name}}`, `travel` `{start, cost, between?}`, `regionOf(nodeId)` a node's region id (absent on the start).
+ * Shared by `buildActionModel` and the runtime's `runtimeModelOf`. With no regions: `{regioned: false}`.
+ * @returns {{regioned: boolean, regions?: object[], regionIx?: Map, travel?: number[][], travelStart?: number,
+ *   metric?: boolean, nodeRegions?: number[]}}
+ */
+export function travelPartOf(nodeIds, regions, travel, regionOf) {
+    if (!regions || !travel) return { regioned: false };
+    const regionIds = Object.keys(regions);
+    const regionIx = new Map(regionIds.map((id, i) => [id, i]));
+    const matrix = regionIds.map((a) => regionIds.map((b) => (a === b ? 0 : travel.cost)));
+    for (const pair of travel.between ?? []) {
+        const a = regionIx.get(pair.a);
+        const b = regionIx.get(pair.b);
+        if (a === undefined || b === undefined || a === b) continue;
+        matrix[a][b] = pair.cost;
+        matrix[b][a] = pair.cost;
+    }
+    return {
+        regioned: true,
+        regions: regionIds.map((id) => Object.freeze({ id, name: regions[id]?.name ?? id })),
+        regionIx,
+        travel: matrix.map((row) => Object.freeze(row)),
+        travelStart: regionIx.get(travel.start) ?? 0,
+        metric: isMetric(matrix),
+        nodeRegions: nodeIds.map((id) => regionIx.get(regionOf(id)) ?? -1),
+    };
+}
+
+/** The model's own fields of a `travelPartOf` result (nothing for a graph without regions). */
+export function travelModelOf(part) {
+    if (!part.regioned) return { regioned: false };
+    const { nodeRegions: _n, ...rest } = part;
+    return Object.freeze(rest);
+}
+
+/** Does no detour beat the direct way (t(a,c) ≤ t(a,b) + t(b,c) for all a, b, c)? */
+function isMetric(m) {
+    for (let a = 0; a < m.length; a += 1) {
+        for (let b = 0; b < m.length; b += 1) {
+            for (let c = 0; c < m.length; c += 1) if (m[a][c] > m[a][b] + m[b][c] + EPSILON) return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * The way to node `i` from where `state` stands (AN-REGIONS-1): 0 in a graph without regions, for a node with no
+ * region (the start), or in the same region; else the travel table's cost from `state.at`.
+ */
+export function travelOf(model, state, i) {
+    if (!model.regioned) return 0;
+    const to = model.nodes[i].region ?? -1;
+    const from = state.at ?? model.travelStart;
+    if (to < 0 || from < 0 || to === from) return 0;
+    return model.travel[from][to];
+}
+
+/** The region a state stands in after performing node `i` (unchanged for a node with no region). */
+const regionAfter = (model, state, i) => {
+    const r = model.nodes[i].region ?? -1;
+    return r >= 0 ? r : state.at;
+};
+
+/** The display name of the region `state` stands in, or null in a graph without regions. */
+export function regionNameOf(model, state) {
+    if (!model?.regioned) return null;
+    return model.regions[state?.at ?? model.travelStart]?.name ?? null;
 }
 
 /**
@@ -201,7 +286,9 @@ export function loopStartState(model, items = {}) {
     const counts = model.nodes.map(() => 0);
     counts[model.startIndex] = model.nodes[model.startIndex].limit;
     const known = held.slice(model.boons.length);
-    return { counts, mana, stats, resources, spent: 0, clock: 0, known };
+    const state = { counts, mana, stats, resources, spent: 0, clock: 0, known };
+    if (model.regioned) state.at = model.travelStart;
+    return state;
 }
 
 /** Is node `i` cleared this loop (performed `limit` times)? The start always is. */
@@ -220,10 +307,13 @@ export function priceOf(model, i, costs) {
     return costs?.[i] ?? model.nodes[i].time;
 }
 
-/** How long node `i` would wait from `state` before it may start (0 inside or past its window). */
+/**
+ * How long node `i` would wait from `state` before it may start (0 inside or past its window). AN-REGIONS-1: measured
+ * from the ARRIVAL, after the way there (`travelOf`).
+ */
 export function waitOf(model, state, i) {
     const from = model.nodes[i].from ?? -Infinity;
-    return Math.max(0, from - (state.clock ?? 0));
+    return Math.max(0, from - (state.clock ?? 0) - travelOf(model, state, i));
 }
 
 /** The pool's name when a world names none (design §4). */
@@ -244,14 +334,87 @@ export function poolWordOf(model) {
  * no `pool` this is exactly the old "<n> mana".
  */
 export function poolAmountOf(model, n) {
-    const unit = model?.pool?.unit;
-    return unit ? `${formatMana(n)} ${unit}` : `${formatMana(n)} ${poolWordOf(model)}`;
+    return model?.pool?.unit ? unitAmountOf(model, n) : `${formatMana(n)} ${poolWordOf(model)}`;
 }
 
-/** A length of time with the pool's unit when it has one ("2 h"), else the bare number ("2"). */
+/**
+ * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"): how finely the Loops
+ * "Progress:" line counts the amount done in a clocked world (a `clock` and a `pool.unit`, the worlds `formatPoolTime`
+ * prints as clock time), in steps per unit: one a minute, `minutesPerUnit`. Null in any other world, which takes the
+ * line's default (poolName.js `PROGRESS_STEPS_PER_UNIT`, a tenth).
+ */
+export function progressStepsOf(model) {
+    const mpu = model?.clock?.minutesPerUnit;
+    return model?.pool?.unit && mpu > 0 ? mpu : null;
+}
+
+/**
+ * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "'0 min' on all clock worlds"): what the Loops "Progress:" line prints for
+ * NOTHING done yet in a clocked world (a `clock` and a `pool.unit`): "0 min", so the line reads "0 min of 1 h" where
+ * `formatPoolTime(0)` gives "0 h" ("0 h of 30 min"). Null in any other world (its zero is the old one). Only the
+ * progress line reads it; every other zero amount keeps `formatPoolTime`'s "0 h".
+ */
+export function progressZeroOf(model) {
+    return model?.pool?.unit && model?.clock?.minutesPerUnit > 0 ? '0 min' : null;
+}
+
+/**
+ * A length of time with the pool's unit when it has one, else the bare number ("2"). AN-UNITS-1: in a world with a
+ * `clock` it is clock time ("30 min", "1 h", "1 h 30 min"): see `formatPoolTime`.
+ */
 export function unitAmountOf(model, n) {
-    const unit = model?.pool?.unit;
-    return unit ? `${formatMana(n)} ${unit}` : formatMana(n);
+    return formatPoolTime(n, { unit: model?.pool?.unit, minutesPerUnit: model?.clock?.minutesPerUnit });
+}
+
+/**
+ * AN-UNITS-1 (⚖ Robert 2026-12-07, "Real time: h and min"): THE printer of an amount of the pool.
+ *   - `unit` and `minutesPerUnit` (a clocked world whose pool names a unit): the amount as clock time — the minutes
+ *     (`n × minutesPerUnit`, rounded) as "N h" when whole hours (0 → "0 h"), "M min" under an hour, else "N h M min";
+ *     a negative amount carries a leading "-". The pool's `unit` marks the pool as time; the words are "h" and "min".
+ *   - `unit` alone: "<n> <unit>" (`formatMana`).
+ *   - neither: the bare number (`formatMana`).
+ * At 60 minutes a unit, a whole amount prints exactly the old "<n> h".
+ * @param {number} n
+ * @param {{unit?: string, minutesPerUnit?: number}} [opts]
+ */
+export function formatPoolTime(n, { unit = '', minutesPerUnit = 0 } = {}) {
+    if (!unit) return formatMana(n);
+    if (!(minutesPerUnit > 0)) return `${formatMana(n)} ${unit}`;
+    const total = Math.round(n * minutesPerUnit);
+    const sign = total < 0 ? '-' : '';
+    const abs = Math.abs(total);
+    const h = Math.floor(abs / 60);
+    const m = abs % 60;
+    if (m === 0) return `${sign}${h} h`;
+    return h === 0 ? `${sign}${m} min` : `${sign}${h} h ${m} min`;
+}
+
+/**
+ * AN-EFFECTS-1: for each node (by `ids` order), the indices of the nodes whose `shuts` names it — frozen, `[]` when
+ * none. Shared by `buildActionModel` and the runtime's `runtimeModelOf` (`shutsOf(id)` reads a graph node or a payload).
+ */
+export function shutByOf(ids, shutsOf) {
+    const ix = new Map(ids.map((id, i) => [id, i]));
+    const out = ids.map(() => []);
+    ids.forEach((id, j) => {
+        for (const ref of shutsOf(id) ?? []) if (ix.has(ref)) out[ix.get(ref)].push(j);
+    });
+    return out.map((a) => Object.freeze(a));
+}
+
+/**
+ * ⛓ THE ONE PLACE A SHUT NODE'S REASON IS WORDED (AN-EFFECTS-1): node `j`, the shutter, was performed this loop.
+ * ⚖ Robert 2026-12-06 (uuid a4e63719, "Say which visit shut it (Recommended)"): said, naming the shutter, in every
+ * case, a learnt one included (the game's box "says of a visit that is shut which visit shut it"); never "not now".
+ */
+export function shutWhyOf(model, j) {
+    return { code: 'shut', text: `shut: "${model.nodes[j].name}" was done this loop` };
+}
+
+/** The first node performed this loop that shuts node `i`, or -1. */
+export function shutterOf(model, state, i) {
+    for (const j of model.nodes[i].shutBy ?? []) if (state.counts[j] > 0) return j;
+    return -1;
 }
 
 /** Is flag `k` known in `state`? */
@@ -281,6 +444,9 @@ export function whyNot(model, state, i, { costs, ignoreMana = false } = {}) {
     if (!ignoreMana && state.mana <= EPSILON) return { code: 'loop-over', text: `no ${poolWordOf(model)} left: the loop is over` };
     if (!isReached(model, state, i)) return { code: 'not-reached', text: 'not reached this loop' };
     if (state.counts[i] >= node.limit) return { code: 'limit', text: `done ${node.limit}/${node.limit} this loop` };
+    // AN-EFFECTS-1: a node another node performed this loop `shuts` is refused for the rest of the loop.
+    const shutter = shutterOf(model, state, i);
+    if (shutter >= 0) return shutWhyOf(model, shutter);
     for (const [s, n] of node.reqStats) {
         if (state.stats[s] < n) {
             return { code: 'stat', text: `needs ${model.graph.stats[model.statIds[s]].name} ${n} (has ${state.stats[s]})` };
@@ -304,11 +470,12 @@ export function whyNot(model, state, i, { costs, ignoreMana = false } = {}) {
         }
     }
     const wait = waitOf(model, state, i);
+    const travel = travelOf(model, state, i);
     const until = node.until ?? Infinity;
-    if ((state.clock ?? 0) + wait > until + EPSILON) {
+    if ((state.clock ?? 0) + travel + wait > until + EPSILON) {
         return { code: 'too-late', text: `too late: after ${formatClock(model, until)} (it is ${formatClock(model, state.clock ?? 0)})` };
     }
-    const price = priceOf(model, i, costs) + wait;
+    const price = priceOf(model, i, costs) + travel + wait;
     if (!ignoreMana && state.mana + EPSILON < price) {
         const waits = wait > 0 ? ` (waits ${unitAmountOf(model, wait)}, opens ${formatClock(model, node.from)})` : '';
         return { code: 'mana', text: `short by ${poolAmountOf(model, price - state.mana)}${waits}`, short: price - state.mana };
@@ -330,6 +497,7 @@ export function perform(model, state, i, { costs } = {}) {
     const node = model.nodes[i];
     const price = priceOf(model, i, costs);
     const wait = waitOf(model, state, i);
+    const travel = travelOf(model, state, i);
     const counts = state.counts.slice();
     counts[i] += 1;
     const stats = state.stats.slice();
@@ -338,10 +506,12 @@ export function perform(model, state, i, { costs } = {}) {
     for (const [r, n] of node.addRes) resources[r] += n;
     const known = (state.known ?? []).slice();
     for (const k of node.learns ?? []) known[k] = 1;
-    return {
-        counts, mana: state.mana - price - wait + node.addMana, stats, resources, spent: state.spent + price,
-        clock: (state.clock ?? 0) + wait + price, known,
+    const next = {
+        counts, mana: state.mana - travel - price - wait + node.addMana, stats, resources, spent: state.spent + travel + price,
+        clock: (state.clock ?? 0) + travel + wait + price, known,
     };
+    if (model.regioned) next.at = regionAfter(model, state, i);
+    return next;
 }
 
 /**
@@ -414,4 +584,5 @@ export function describePlan(model, plan) {
  * @property {number} spent        mana spent this loop (the region XP it earns, before any scale)
  * @property {number} clock        time spent this loop: every price paid plus every wait (`spent` + the waits)
  * @property {number[]} known      0/1 per knowledge flag: held at the loop's start or learned during it
+ * @property {number} [at]         AN-REGIONS-1: the region index it stands in (only in a graph with regions)
  */

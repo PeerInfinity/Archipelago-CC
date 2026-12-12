@@ -3,7 +3,7 @@
   "libraries": [
     {
       "file": "demo-maze-pack.json",
-      "library_id": "demo-maze-pack-3dd25239",
+      "library_id": "demo-maze-pack-a5a4a62d",
       "name": "Demo Maze Pack",
       "description": "Four 11x11 maze rooms (all four exit sides, 2-3 slots each).",
       "entry_count": 4,
@@ -13,10 +13,10 @@
     },
     {
       "file": "demo-bounce-pack.json",
-      "library_id": "demo-bounce-pack-0b3f5b39",
+      "library_id": "demo-bounce-pack-22aec231",
       "name": "Demo Bounce Pack",
-      "description": "Two 8x6 bounce zone rooms (four re-keyable sides, 2 slots each).",
-      "entry_count": 2,
+      "description": "Three 8x6 bounce zone rooms (four re-keyable sides, 1–2 slots each).",
+      "entry_count": 3,
       "substrates": [
         "bounce"
       ]

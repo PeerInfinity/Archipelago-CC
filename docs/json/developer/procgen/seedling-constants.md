@@ -295,7 +295,7 @@ The region below is rendered by `--write`; do not edit it by hand.
 
 <!-- CENSUS:seedling-constants BEGIN — by scripts/procgen/census-seedling-constants.mjs --write; do not edit; regenerate -->
 
-**87 files, 7358 literals.** Class × position:
+**88 files, 7358 literals.** Class × position:
 
 | class | scalar | table | inline | total |
 |---|---|---|---|---|

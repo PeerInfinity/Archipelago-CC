@@ -113,9 +113,12 @@ describe('the binding over AP_1', () => {
         const byName = new Map(binding.rows.map((r) => [r.name, r]));
         expect(binding.rows.filter((r) => byName.get(r.reverse).region !== r.vanillaTo).map((r) => r.doorway.id)).toEqual([]);
     });
-    it('FINDING: one stair shares its AP exit with other links (E4b\'s compiler must split it)', () => {
-        expect(binding.rows.filter((r) => !r.alone).map((r) => `${r.doorway.id} in ${r.apName}`))
-            .toEqual(['L40:out_stairsdown_320_576 in level_40__r26c13 -> level_43__r13c7']); // ⛓ R-A5: L40's body is r26c13
+    // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates) — THE FINDING GOES AWAY. At 4ff463e955 its one row was L40's stair sharing the AP exit name
+    //   'level_40__r26c13 -> level_43__r13c7' with the twelve L43 edge pits (all True_, one source region): a shared NAME,
+    //   not a reach defect. K-b′ cuts the stair off into level_40__r35c20, so its exit is 'level_40__r35c20 -> level_43__r13c7',
+    //   alone; the pits keep r26c13. The rule is unchanged (True_).
+    it('FINDING (gone): no stair shares its AP exit with other links', () => {
+        expect(binding.rows.filter((r) => !r.alone).map((r) => `${r.doorway.id} in ${r.apName}`)).toEqual([]);
     });
     it('vanilla through the binding reaches what the undisconnected document reaches', () => {
         const plain = makeRulesDocReach(rules, { shuffled: [] })([]);

@@ -335,6 +335,10 @@
     "playbackBot": {
       "path": "./modules/playbackBot/index.js",
       "enabled": true
+    },
+    "welcome": {
+      "path": "./modules/welcome/index.js",
+      "enabled": true
     }
   },
   "loadPriority": [
@@ -421,6 +425,7 @@
     "procgenPlayer",
     "menuPanel",
     "jtaBalance",
-    "playbackBot"
+    "playbackBot",
+    "welcome"
   ]
 }

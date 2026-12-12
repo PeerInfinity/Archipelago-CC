@@ -33,9 +33,11 @@ describe('the struck blocks\' crossings', () => {
     it('the gates: L63 r6c9 -> r0c1 costs lightpole@64,88 lit; L40\'s BK2 crossings cost flag 12 (the pulser\'s activator walk)', () => {
         const flag12 = { rule: 'Has', args: { item_name: 'L40 flag 12: wandlock@480,560 cleared' } };
         expect(layer.blocks.internalExitGates.map(({ region_id, from, to, rule }) => ({ region_id, from, to, rule }))).toEqual([
-            { region_id: 'level_40', from: 'r32c36', to: 'r26c13', rule: flag12 },
-            { region_id: 'level_40', from: 'r26c13', to: 'r32c36', rule: flag12 },
-            { region_id: 'level_40', from: 'r26c13', to: 'r36c35', rule: flag12 },
+            // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): the BK2 corridor's side is level_40__r35c20 now (K-b′ cuts r26c13 at its
+            //   entry gates; the corridor holds the stair and the L39/L43 doors). Same crossings, same rule.
+            { region_id: 'level_40', from: 'r32c36', to: 'r35c20', rule: flag12 },
+            { region_id: 'level_40', from: 'r35c20', to: 'r32c36', rule: flag12 },
+            { region_id: 'level_40', from: 'r35c20', to: 'r36c35', rule: flag12 },
             {
                 region_id: 'level_63', from: 'r6c9', to: 'r0c1',
                 rule: { rule: 'Has', args: { item_name: 'L63 flag 1: lightpole@64,88 cleared' } },
@@ -56,7 +58,7 @@ describe('the struck blocks\' crossings', () => {
         }
         expect(layer.blocks.notes.filter((n) => /entered only through the block's cell/.test(n))).toEqual([
             'L40 pushableblockfire@576,576: r36c35 -> r32c36: r36c35 is entered only through the block\'s cell — nothing to price',
-            'L40 pushableblockfire@576,576: r36c35 -> r26c13: r36c35 is entered only through the block\'s cell — nothing to price',
+            'L40 pushableblockfire@576,576: r36c35 -> r35c20: r36c35 is entered only through the block\'s cell — nothing to price', // ⛓ tile-k-bprime-lure: r26c13 -> r35c20
         ]);
     });
 

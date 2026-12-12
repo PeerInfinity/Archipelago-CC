@@ -23,7 +23,9 @@
  * Pure: no registry, no DOM, no I/O.
  */
 
-import { applyWait, formatClock, isReached, perform, poolWordOf, priceOf, waitOf, whyNot } from './actionModel.js';
+import { applyWait, formatClock, isReached, perform, poolWordOf, priceOf, travelOf, unitAmountOf, waitOf, whyNot } from './actionModel.js';
+import { travelChangedText } from './regionWords.js';
+import { NOT_NOW, SHOWN, maskWhy } from './knownHours.js';
 
 /** Every state, in precedence order. */
 export const NODE_STATES = Object.freeze({
@@ -52,21 +54,28 @@ const EPSILON = 1e-9;
  * @param {object} [opts]
  * @param {number[]} [opts.costs]               live prices by node index (default: each node's `time`)
  * @param {(nodeId: string) => boolean} [opts.isDiscovered]   default: every node is
+ * @param {(i: number) => {window: boolean, after: boolean}} [opts.hidden]  AN-HOURS-1: what the case keeps back of node
+ *   `i` (knownHours.js). A hidden window that is early or late is `blocked` "not now" (an early one is refused, not
+ *   waited for, so it is never `ready`), with no `wait`; default: nothing hidden
  * @returns {{state: string, unmet: null | {code: string, text: string}, count: number, limit: number, price: number,
- *   wait?: number}} `wait` (AN-TIME-2, a windowed world only): how long a performance from `state` would wait first
+ *   wait?: number, travel?: number}} `wait` (AN-TIME-2, a windowed world only): how long a performance from `state`
+ *   would wait first; `travel` (AN-REGIONS-1, a world with regions only): the way there from where `state` stands
  */
-export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true } = {}) {
+export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true, hidden = () => SHOWN } = {}) {
     const node = model.nodes[i];
     const base = { count: state.counts[i] ?? 0, limit: node.limit, price: priceOf(model, i, costs) };
     if (model.windowed) base.wait = waitOf(model, state, i);
+    if (model.regioned) base.travel = travelOf(model, state, i);
     const out = (s, unmet = null) => ({ ...base, state: s, unmet });
     if (!isDiscovered(node.id)) return out(NODE_STATES.UNDISCOVERED);
     if (i === model.startIndex) return out(NODE_STATES.DONE);
     if (!isReached(model, state, i)) return out(NODE_STATES.NOT_REACHED);
     if (base.count >= node.limit) return out(NODE_STATES.DONE);
-    const why = whyNot(model, state, i, { costs, ignoreMana: true });
+    const raw = whyNot(model, state, i, { costs, ignoreMana: true });
+    const why = maskWhy(raw, hidden(i) ?? SHOWN, base.wait ?? 0);
+    if (why === NOT_NOW) return { ...out(NODE_STATES.BLOCKED, { ...NOT_NOW }), ...(model.windowed ? { wait: 0 } : {}) };
     if (why) return out(NODE_STATES.BLOCKED, { code: why.code, text: why.text });
-    if (state.mana <= EPSILON || state.mana + EPSILON < base.price + (base.wait ?? 0)) return out(NODE_STATES.BLOCKED, notEnoughOf(model));
+    if (state.mana <= EPSILON || state.mana + EPSILON < base.price + (base.wait ?? 0) + (base.travel ?? 0)) return out(NODE_STATES.BLOCKED, notEnoughOf(model));
     return out(NODE_STATES.READY);
 }
 
@@ -75,6 +84,7 @@ export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true 
  * @returns {Object<string, ReturnType<typeof nodeStateOf>>}
  */
 export function nodeStates(model, state, opts = {}) {
+    // `opts.hidden` (AN-HOURS-1) is passed through to each node's `nodeStateOf`.
     return Object.fromEntries(model.nodes.map((n, i) => [n.id, nodeStateOf(model, state, i, opts)]));
 }
 
@@ -91,9 +101,11 @@ export function nodeStates(model, state, opts = {}) {
  * @param {object} [opts]
  * @param {number[]} [opts.costs]
  * @param {string} [opts.actName='act']
+ * @param {(i: number) => {window: boolean, after: boolean}} [opts.hidden]  AN-HOURS-1: a stop at a node whose window or
+ *   `after` the case keeps back says "not now" (knownHours.js); where the walk stops is unchanged
  * @returns {{state: object, applied: number, stoppedAt: null | {nodeId: string, code: string, text: string}}}
  */
-export function queueEndState(model, start, entries, { costs, actName = 'act', waitName = 'wait' } = {}) {
+export function queueEndState(model, start, entries, { costs, actName = 'act', waitName = 'wait', hidden = () => SHOWN } = {}) {
     let state = start;
     let applied = 0;
     for (const e of entries ?? []) {
@@ -107,8 +119,21 @@ export function queueEndState(model, start, entries, { costs, actName = 'act', w
         const i = model.nodeIx.get(nodeId);
         if (i === undefined) continue;
         const why = whyNot(model, state, i, { costs, ignoreMana: !Number.isFinite(state.mana) });
-        if (why) return { state, applied, stoppedAt: { nodeId, code: why.code, text: why.text } };
+        if (why) {
+            const told = maskWhy(why, hidden(i) ?? SHOWN);
+            return { state, applied, stoppedAt: { nodeId, code: told.code, text: told.text } };
+        }
+        // AN-REGIONS-1: an act queued with another way there than it has now stops the queue, as the start gate does.
+        if (model.regioned) {
+            const live = travelOf(model, state, i);
+            const stated = Math.max(0, Number(e.params?.travel) || 0);
+            if (Math.abs(live - stated) > EPSILON) {
+                const text = travelChangedText(model.nodes[i].name, unitAmountOf(model, live), unitAmountOf(model, stated));
+                return { state, applied, stoppedAt: { nodeId, code: 'travel-changed', text } };
+            }
+        }
         if (waitOf(model, state, i) > 0) {
+            if ((hidden(i) ?? SHOWN).window) return { state, applied, stoppedAt: { nodeId, ...NOT_NOW } };
             const text = `opens at ${formatClock(model, model.nodes[i].from)}: queue a wait first`;
             return { state, applied, stoppedAt: { nodeId, code: 'too-early', text } };
         }
@@ -128,8 +153,8 @@ export function queueEndState(model, start, entries, { costs, actName = 'act', w
  * @param {number[]} [opts.costs]
  * @returns {{state: object, basis: 'live' | 'queue-end', stoppedAt: object|null}}
  */
-export function viewStateOf(model, live, { running = false, queue = [], costs } = {}) {
+export function viewStateOf(model, live, { running = false, queue = [], costs, hidden } = {}) {
     if (running) return { state: live, basis: 'live', stoppedAt: null };
-    const end = queueEndState(model, live, queue, { costs });
+    const end = queueEndState(model, live, queue, { costs, hidden });
     return { state: end.state, basis: end.applied ? 'queue-end' : 'live', stoppedAt: end.stoppedAt };
 }

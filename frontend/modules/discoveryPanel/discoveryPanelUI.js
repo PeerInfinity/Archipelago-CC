@@ -1,5 +1,6 @@
 // discoveryPanelUI.js - UI component for discovery mode settings and state display
 
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { getModuleEventBus } from './index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -63,7 +64,8 @@ export class DiscoveryPanelUI {
       this.initialize();
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       this.dispose();

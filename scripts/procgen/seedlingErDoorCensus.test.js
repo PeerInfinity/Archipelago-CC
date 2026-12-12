@@ -117,9 +117,12 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
         // ⛓ rules-lavatrap-neck: `playthroughTrapKillArms` (rule T's kill-arm walk) builds the trap level's world; its domain
         // is the room's own links (DEPARTURE side), its stairs rows the scanner's static all-landings scope, so a coupled
         // shuffle (which retargets where a door leads, never where it stands) recomputes nothing for it.
+        // ⛓ tile-door-sink: `doorSinkTilesFor` pairs each `out_*` door with the landing its reverse link spawns the player on
+        // (RETURN_SPAWNS, every door), within one level, as `doorwaysBesideLanding` does; named here for the ER arc (whether a
+        // stairs shuffle moves that pairing is the arc's question: the sinks are recomputed from the map, never hand-listed).
         expect(exposed).toEqual([
             'rockFireRaw:buildRockFireSides', 'rockFireRaw:doorLandingTiles', 'rockFireSides:buildRockFireSides', 'rockFireSides:buildRockFireSides',
-            'doorTilesOf:gameLandings', 'doorwaysBesideLanding:returnSpawnTable', 'playthroughTrapKillArms:buildLevelWorld',
+            'doorTilesOf:gameLandings', 'doorwaysBesideLanding:returnSpawnTable', 'doorSinkTilesFor:returnSpawnTable', 'playthroughTrapKillArms:buildLevelWorld',
             'derivePlaythroughLayer:deriveAtlas', 'pitChainsFor:censusFallsOntoDoors',
             'playthroughBlockStoppers:poleKillsOf', 'barrierAnalysis:poleKillsOf', 'barrierAnalysis:buildLevelWorld', 'barrierAnalysis:gameLandings',
             'playthroughRopeEvents:gameLandings', 'RETURN_SPAWNS:returnSpawnTable', 'arrivalSpawnFor:returnSpawnTable',
@@ -143,7 +146,9 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
             'level_12__r13c6 -> level_5__r1c1 LANDING/terrain',
             'level_16__r3c7 -> level_17 DEPARTURE',
             'level_17 -> level_16__r3c7 LANDING',
-            'level_98 -> level_99__r7c5 DEPARTURE',   // ⛓ rules-k-pursuit-resume: L99's stairs member re-keyed r2c7 -> r7c5
+            // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): L98 splits (r3c3 holds every door; r2c4 a door-less pocket),
+            //   so its stairs leave from level_98__r3c3; the same rule, Or(Shield×2, Ghost Spear, Sword, Wand).
+            'level_98__r3c3 -> level_99__r7c5 DEPARTURE',   // ⛓ rules-k-pursuit-resume: L99's stairs member re-keyed r2c7 -> r7c5
         ]);
         expect(c.gates.stairsRows.every((r) => r.owners.every((o) => o.owner !== 'UNATTRIBUTED'))).toBe(true);
     });
@@ -155,7 +160,8 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
         // rules-certifier-tail's chargeNecessaryApproaches charges 16 of the 18 bindings, so 2 remain and none is at risk
         // (level_51/out_teleporter_144_0, the one at risk before, is now charged). ⛓ RULES l89-feather: 2 → 1, L89's Feather is
         // rebound to its cheapest way and charged it.
-        expect(c.permissive.map((p) => p.binding)).toEqual(['level_66/out_teleporter_72_64']);
+        // ⛓ tile-door-sink: 1 → 0, L66's out_teleporter_72_64 is whole once its door tile is a sink (its own cell's Yellow Key).
+        expect(c.permissive.map((p) => p.binding)).toEqual([]);
         expect(c.permissive.filter((p) => p.atRisk)).toEqual([]);
         expect(c.start).toEqual({ level: 0, subRegion: 'r7c6',
             stairsInStartSubRegion: ['L0:out_stairsdown_256_272', 'L0:out_stairsdown_32_192'],

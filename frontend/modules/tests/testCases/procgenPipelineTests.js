@@ -386,11 +386,12 @@ async function procgenPipelineBounceEditStillOpens(testController) {
         const btn = [...panel._renderRegionEditRow(panel._nodeForRegion(region), region)
             .querySelectorAll('button')].find((b) => b.textContent === 'Edit ▸');
         // ⚖ region-editor-launch Q1 — the press is made with the editor's tab
-        //   CLOSED (its × disables the module, one tick later): `ui:activatePanel`
-        //   alone only raised an existing tab, so this press used to do nothing.
+        //   CLOSED (⚖ S2: its × only hides it; the module stays enabled):
+        //   `ui:activatePanel` alone only raised an existing tab, so this press
+        //   used to do nothing.
         await window.panelManager?.destroyPanelByComponentType?.('bounceRegionEditorPanel');
         const closed = await testController.pollForValue(
-            () => (!tabOf('bounceRegionEditorPanel') && !moduleEnabled('bounceRegionEditor') ? true : null),
+            () => (!tabOf('bounceRegionEditorPanel') && moduleEnabled('bounceRegionEditor') ? true : null),
             'the Bounce Region Editor tab is closed', 8000, 50);
         testController.reportCondition('⛓ premise: the Bounce Region Editor is NOT on screen', !!closed);
         panel.warning = '';

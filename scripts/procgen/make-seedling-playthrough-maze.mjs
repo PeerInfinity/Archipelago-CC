@@ -754,6 +754,23 @@ export function assertSourceCarriesRooms(atlas, rooms) {
 only rules the worlds copy, to plant in. Absent, the compile is the preset's, byte for byte. `embedSphereLog: false` skips the
  * sphere log (a sentinel compile places items no state can hold).
  */
+/**
+ * ⛓ tile-door-sink (landing-bind, the maze twin of the rules producer's `bindSinkDoorsToLanding`): a non-exact EXIT binding
+ * follows the atlas's own `sub_region` when that piece is one of the candidates that reach the tile. A binding already on
+ * its atlas piece, or an exit the atlas does not place, is left as the analyzer made it.
+ */
+export function rebindSinkDoorsToAtlas(region, analysis) {
+    for (const b of analysis.bindings) {
+        if (b.kind !== 'exit' || b.exact || !b.component) continue;
+        const want = (region.exits ?? []).find((e) => e.exit_id === b.id)?.sub_region;
+        if (!want || want === b.component.id) continue;
+        const alt = (b.alternatives ?? []).find((a) => a.component?.id === want);
+        if (!alt) continue;
+        const prev = { component: b.component, free: b.free, manual: b.manual, conditionSets: b.conditionSets };
+        Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
+            alternatives: [prev, ...b.alternatives.filter((a) => a !== alt)] });
+    }
+}
 export function buildPlaythroughMaze({
     levels = LEVELS, plant = null, embedSphereLog = true, analysisHook = null, plainLevelWorlds = true, derivedTable = readDerivedRuleTable(),
     levelWorlds = null, levelWorldBound = undefined, source = null,
@@ -818,8 +835,11 @@ export function buildPlaythroughMaze({
             return fit;
         };
     }
-    // TEST-ONLY: the red-first pin's hook into the analyzer's pricing output (`projectRegionToMaze`).
-    if (analysisHook) mazeProjection.analysisHook = analysisHook;
+    // ⛓ tile-door-sink (landing-bind): a sink door's non-exact binding follows the atlas's own `sub_region` (the rules
+    // producer bound it to the piece holding its landing), then the TEST-ONLY red-first hook, if any, on top.
+    mazeProjection.analysisHook = analysisHook
+        ? (region, analysis) => { rebindSinkDoorsToAtlas(region, analysis); analysisHook(region, analysis); }
+        : rebindSinkDoorsToAtlas;
     const restricted = restrictAtlas(atlas, levels, { start: START_LEVEL });
     const { rules, report } = compileRegionAtlas(restricted, {
         mapDoc,

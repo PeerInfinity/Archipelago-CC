@@ -1101,7 +1101,7 @@ describe('hammer-phase PR — the residue: soft-lock, the hidden `other` sites, 
         expect(REFUSAL_KINDS.filter((k) => k === 'soft-lock').length).toBe(1);
         // RK2's kinds keep their places (an addition, not a reorder)
         expect(REFUSAL_KINDS.slice(0, -2)).toEqual(['deadline', 'pending', 'danger', 'bound', 'exhausted',
-            'does-not-apply', 'precondition', 'already-true', 'unmodelled', 'diverged', 'error']);
+            'does-not-apply', 'precondition', 'already-true', 'unmodelled', 'diverged', 'error', 'model-limit']);
     });
 
     it('⛓⛓⛓ soft-lock: the three sentences whose own words say "is a soft-lock", a refusal and two plain levelRun errors', () => {

@@ -1,0 +1,140 @@
+/**
+ * nesRom/romImage — a world + the released engine image → a playable .nes image.
+ *
+ * Pure, synchronous and browser-safe (no fs, no Buffer, no node:crypto), so a world
+ * built in the app converts exactly as a committed preset does: the caller supplies
+ * the world as a rules.json OBJECT, never a path (⚖ Robert 2026-12-08, "a system that
+ * doesn't require the game data to come from a preset").
+ *
+ *   const { bytes } = buildRomImage({ engine, layout, rules, art });
+ *
+ *   engine  the engine image's bytes (the `frontend/modules/nesRom/engine/` submodule's
+ *           engine.nes: the engine repo's `release` branch)
+ *   layout  that release's engine.layout.json, parsed
+ *   rules   a maze world's rules.json, parsed
+ *   art     the world's art sources, `{ font, frames }` (chr.js; node: scripts/nesrom/nesArt.mjs)
+ *
+ * Steps: refuse a layout this converter does not know (checkEngineLayout); refuse an
+ * engine image whose sha256/size is not the layout's, or whose two holes are not empty;
+ * pack the world (packWorld: the data blob, the manifest, rom_id = romIdFor over the
+ * packed bytes); write the data blob into the data slot and the 64-byte AP header
+ * (buildHeader with the layout's mailbox space/offset, ring slots, tick and
+ * capabilities) into the header slot, at engine.layout.json's FILE offsets; then scan
+ * the result and require exactly one valid header, at the layout's slot, carrying
+ * the manifest's rom_id. Nothing else in the image changes: since data format 2 (S3c) the
+ * look (CHR tiles, palettes, metatiles) is in the data slot, and the engine copies it to
+ * CHR-RAM at boot. The world's features are checked against the release's `features`
+ * list (features.js).
+ */
+import { DATA_FORMAT_VERSION } from './dataFormat.js';
+import { packWorld } from './packWorld.js';
+import {
+    buildHeader, headerCounts, mailboxLayout, scanHeader,
+    CAP_ROM_RULES, CAP_HOST_GATES, CAP_VANILLA_FALLBACK, CAP_REALTIME, CAP_BATTERY_MAILBOX, HEADER_SIZE,
+} from './apHeader.js';
+import { SPEC_VERSION } from './manifest.js';
+import { sha256, toHex } from './hash.js';
+
+/** The engine layouts this converter knows. A gitlink bump to an engine with any other
+ *  value is refused by name until this table (and the converter) learn it. */
+export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
+    engine: 'ap-nes-maze-engine',
+    spec: [SPEC_VERSION],
+    data_format_version: [DATA_FORMAT_VERSION],
+    // 0.2.0 (S3b): the ring, location checks, exits (EXIT_PENDING, ARRIVE/PARK/STAY), the
+    // vanilla fallback and the goal flag; the mirror grew to 0x160 and the S2
+    // harness-inventory block is gone, so a 0.1.0 release is refused (its harness differs).
+    // 0.3.0 (S3c): the art. Data format 2 (the looks, palettes and CHR in the data slot);
+    // no CHR-ROM (8 KiB CHR-RAM the engine fills at boot), so the image is 32 KiB + 16.
+    // A 0.2.0 release reads data format 1 and is refused.
+    // 0.4.0 (S3d): the HUD (the held items' looks, from the data's off_item_looks, layout "hud")
+    // and an open door drawn as the cell beneath it, redrawn when its gate opens or closes. Same
+    // data format 2; the mirror gains hud_slots. A 0.3.0 release draws no HUD and is refused.
+    engine_version: ['0.4.0'],
+    mapper: [4],
+});
+
+const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v);
+
+/** Throws, naming the field, unless `layout` is an engine.layout.json this converter knows. */
+export function checkEngineLayout(layout) {
+    const who = 'checkEngineLayout';
+    if (!layout || typeof layout !== 'object') throw new Error(`${who}: no engine.layout.json`);
+    const K = KNOWN_ENGINE_LAYOUTS;
+    if (layout.engine !== K.engine) throw new Error(`${who}: engine "${layout.engine}" is not ${K.engine}`);
+    for (const f of ['spec', 'data_format_version', 'engine_version']) {
+        if (!K[f].includes(layout[f])) throw new Error(`${who}: unknown ${f} ${JSON.stringify(layout[f])} (known: ${K[f].join(', ')})`);
+    }
+    if (!K.mapper.includes(layout.board?.mapper)) throw new Error(`${who}: unknown board mapper ${layout.board?.mapper}`);
+    for (const f of ['data_slot', 'header_slot', 'mailbox', 'image', 'capabilities', 'board']) {
+        if (!layout[f]) throw new Error(`${who}: layout has no ${f} (not a BUILT engine.layout.json?)`);
+    }
+    for (const f of ['file_size', 'data_slot_file_offset', 'header_slot_file_offset', 'sha256']) {
+        if (layout.image[f] === undefined) throw new Error(`${who}: layout.image has no ${f}`);
+    }
+    if (num(layout.header_slot.size) !== HEADER_SIZE) throw new Error(`${who}: header slot is ${layout.header_slot.size}, the header is ${HEADER_SIZE} bytes`);
+    return layout;
+}
+
+/** The apHeader layout object (mailbox space/offset, ring, tick, capability bits) of an engine layout. */
+export function headerLayoutOf(layout) {
+    const c = layout.capabilities;
+    const capabilities = (c.ROM_RULES ? CAP_ROM_RULES : 0) | (c.HOST_GATES ? CAP_HOST_GATES : 0)
+        | (c.VANILLA_FALLBACK ? CAP_VANILLA_FALLBACK : 0) | (c.REALTIME ? CAP_REALTIME : 0)
+        | (c.BATTERY_MAILBOX ? CAP_BATTERY_MAILBOX : 0);
+    return {
+        mailbox_space: layout.mailbox.space,
+        mailbox_offset: num(layout.mailbox.offset),
+        ring_slots: layout.ring_slots,
+        tick_hz: layout.tick_hz,
+        capabilities,
+    };
+}
+
+/** Throws unless `engine` is the image `layout` describes, with both holes empty. */
+export function checkEngineImage(engine, layout) {
+    const who = 'checkEngineImage';
+    const img = layout.image;
+    if (engine.length !== img.file_size) throw new Error(`${who}: engine image is ${engine.length} bytes, the layout says ${img.file_size}`);
+    const got = toHex(sha256(engine));
+    if (got !== img.sha256) throw new Error(`${who}: engine image sha256 ${got} is not the layout's ${img.sha256}`);
+    const ds = img.data_slot_file_offset, hs = img.header_slot_file_offset;
+    if (engine.subarray(ds, ds + num(layout.data_slot.max_size)).some((b) => b !== 0)) throw new Error(`${who}: data slot not empty`);
+    if (engine.subarray(hs, hs + num(layout.header_slot.size)).some((b) => b !== 0)) throw new Error(`${who}: header slot not empty`);
+}
+
+/** PRG ROM bytes of an iNES image (the header scan reads PRG, spec §2). */
+export function prgOf(image, layout) {
+    return image.subarray(16, 16 + layout.board.prg_rom_kb * 1024);
+}
+
+/**
+ * @param {{ engine: Uint8Array, layout: object, rules: object, art: object, player?: string, packOpts?: object }} args
+ * @returns {{ bytes: Uint8Array, packed: object, manifest: object, header: Uint8Array,
+ *             mailbox: object, scan: object, headerLayout: object }}
+ */
+export function buildRomImage({ engine, layout, rules, art, player = '1', packOpts = {} }) {
+    const who = 'buildRomImage';
+    checkEngineLayout(layout);
+    const eng = engine instanceof Uint8Array ? engine : Uint8Array.from(engine);
+    checkEngineImage(eng, layout);
+    // the world's features are checked against the RELEASE's list (S3b: 0.2.0 implements
+    // every v1 feature, so a world is refused by name only for something it truly lacks)
+    if (!art) throw new Error(`${who}: no art sources ({ font, frames }: scripts/nesrom/nesArt.mjs)`);
+    const packed = packWorld(rules, { engineFeatures: layout.features, ...packOpts, art, player });
+    const slotMax = num(layout.data_slot.max_size);
+    if (packed.bytes.length > slotMax) throw new Error(`${who}: the world packs to ${packed.bytes.length} bytes; the data slot holds ${slotMax}`);
+    const headerLayout = headerLayoutOf(layout);
+    const mailbox = mailboxLayout(headerCounts(packed.manifest), headerLayout);
+    if (mailbox.total > num(layout.mailbox.max_size)) throw new Error(`${who}: mailbox ${mailbox.total} bytes over the layout's ${layout.mailbox.max_size}`);
+    const header = buildHeader(packed.manifest, headerLayout);
+
+    const bytes = Uint8Array.from(eng);
+    bytes.set(packed.bytes, layout.image.data_slot_file_offset);
+    bytes.set(header, layout.image.header_slot_file_offset);
+
+    const scan = scanHeader(prgOf(bytes, layout)); // throws on 0 or >1 valid headers
+    if (scan.offset !== num(layout.header_slot.prg_offset)) throw new Error(`${who}: header found at PRG 0x${scan.offset.toString(16)}, the layout's slot is ${layout.header_slot.prg_offset}`);
+    if (`0x${scan.header.rom_id.toString(16).padStart(8, '0')}` !== packed.manifest.rom_id) throw new Error(`${who}: scanned rom_id differs from the manifest's`);
+    return { bytes, packed, manifest: packed.manifest, header, mailbox, scan, headerLayout };
+}

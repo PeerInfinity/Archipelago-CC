@@ -266,7 +266,7 @@ for (const [rt, label] of [['js', 'JS'], ['wasm', 'wasm']]) {
       + 'Load v1 plays v1 and the Region Map draws v1\'s atlas; Load v2, pressed while v1 plays, then plays v2 and the '
       + 'map draws v2\'s; a bundle file of v1 loaded in the same state is answered the same way (the control). Own database; Region Map closed if opened; Flash panel closed (J4).',
     testFunction: listLoadsVersion(rt),
-    category: rt === 'js' ? 'Seedling JS runtime' : 'Seedling wasm runtime',
+    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
 }

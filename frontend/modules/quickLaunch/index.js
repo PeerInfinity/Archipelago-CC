@@ -23,6 +23,10 @@ export const moduleInfo = {
     description: 'A button for every panel (click to open or bring it forward), your own groups of them, and the Help docs.',
     docs: 'docs/json/user/modules/quickLaunch.md',
     requires: [],
+    // ⚖ Robert 2026-12-09 (Q3, uuid de1838e2): Quick Launch cannot be closed —
+    // its tab has no × (app/layout/closability.js). It is how closed panels,
+    // the Modules panel included, are reopened.
+    closable: false,
 };
 
 export function register(registrationApi) {

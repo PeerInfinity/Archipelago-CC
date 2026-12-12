@@ -90,7 +90,10 @@ describe('the rules producer\'s permissive bound', () => {
     const SWIM = { rule: 'Has', args: { item_name: 'Progressive Swim' } };
 
     it('L89\'s Feather (bound to its cheapest way, r1c10 by Swim) AGREES: no problem, nothing accepted, no permissive location', () => {
-        expect(playthroughPermissiveLocations()).toEqual(['level_66/out_teleporter_72_64']); // an exit: never a location row
+        // ⛓ tile-door-sink: EMPTY. Its one entry, `level_66/out_teleporter_72_64` (an exit), left: the door (4,4) is a door sink
+        // now, entered from r5c4 at its own cell's condition, so its approach is known to cost exactly that cell (the same
+        // Yellow Key rule); before, the analyzer found no priced way onto the manual cell and the rest stayed "uncharged".
+        expect(playthroughPermissiveLocations()).toEqual([]);
         const out = certify(compile(L89));
         expect(out.problems).toEqual([]);
         expect(out.accepted.filter((a) => a.label.startsWith('level_89'))).toEqual([]);

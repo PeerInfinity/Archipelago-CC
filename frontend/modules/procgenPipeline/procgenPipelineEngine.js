@@ -37,6 +37,7 @@ import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 import { deserializeOrRefuse } from '../procgenCore/deserializeRefusal.js';
 import { exitSidesOf, sideMayHoldAnotherExit } from '../procgenCore/exitSides.js';
 import { itemNamesInDocument, undefinedRuleItems } from '../procgenCore/ruleItemNames.js';
+import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
 import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/substrateConfigRecord.js';
 import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRules.js';
 import { extractItemRequirementFromRule } from './ruleRequirements.js';
@@ -1219,7 +1220,6 @@ function buildSubstrateRegion({
     rng,
     params,
     biome = null,
-    hazardOpts = null,
     consumableTileOpts = null,
     // ⛓ REGION HELD ITEMS — optional; handed to the core, read by none today.
     held = null,
@@ -1264,7 +1264,7 @@ function buildSubstrateRegion({
     // Content-module pass: stamp substrate-specific content (maze hazards)
     // onto the world after the base layout. No-op for substrates that don't
     // declare the hook — the engine names no substrate here.
-    adapter.applyContentModules?.(core.world, { hazardOpts, consumableTileOpts }, rng);
+    adapter.applyContentModules?.(core.world, { consumableTileOpts }, rng);
     return {
         substrate,
         region_id,
@@ -1379,7 +1379,6 @@ export function* growMazeGen(config) {
         growthParams = {},
         // Content-module options. Passed through to buildSubstrateRegion
         // — null disables. See mazeRoomLibrary's applyMazeContentModules for the option shape.
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
 
@@ -1500,7 +1499,6 @@ export function* growMazeGen(config) {
         items_to_place: [],
         obstacles_to_place: [],            // start region — no obstacles
         itemLib, obstacleLib, rng, params: regionParams,
-        hazardOpts,
         consumableTileOpts,
         held: heldFromArrivalInventory(grid),
         introduced: introducedFromGrid(grid, startRegionId),
@@ -1619,7 +1617,6 @@ export function* growMazeGen(config) {
             items_to_place: plan.items_to_place,
             obstacles_to_place: plan.obstacles_to_place,
             itemLib, obstacleLib, rng, params: regionParams,
-            hazardOpts,
             consumableTileOpts,
             held: heldFromArrivalInventory(grid),
             introduced: introducedFromGrid(grid, childRegionId),
@@ -2347,7 +2344,6 @@ export function* realiseTopDownGen(layout, opts) {
         // source's locations/exits/entrance). Callers can override.
         regionParams = { maxIterations: 0 },
         biomeByRegion,
-        hazardOpts = null,
         consumableTileOpts = null,
         freeItems = null,
     } = opts;
@@ -2442,7 +2438,6 @@ export function* realiseTopDownGen(layout, opts) {
             rng: regionRng,
             params: regionParams,
             biome: regionBiome,
-            hazardOpts,
             consumableTileOpts,
             useSourceLocationName: true,
             stampEntrance: true,
@@ -3467,7 +3462,7 @@ export function assembleZoneRegion({
 //
 // spec = {
 //   substrate, region_id, size, rng, params, biome, itemLib, obstacleLib,
-//   hazardOpts, consumableTileOpts,
+//   consumableTileOpts,
 //   entrances: [{ side, tile }],                                  // 0 or 1
 //   exits:     [{ exit_id?, exitName?, side?, tile?, target_region?,
 //                 access_rule? }],
@@ -3672,7 +3667,6 @@ function generateRegionProcedural(spec) {
     }
 
     adapter.applyContentModules?.(core.world, {
-        hazardOpts: spec.hazardOpts ?? null,
         consumableTileOpts: spec.consumableTileOpts ?? null,
     }, spec.rng);
 
@@ -4457,6 +4451,10 @@ function buildLibraryContentSource(sourceId, doc) {
         instantiate: ({ region_id, regionSize, exitSides, held = null, introduced = null }) => {
             const need = new Set(exitSides);
             const fitting = entries.filter((e) => {
+                // ⛓ F1 lab-maze-interior-exits (⚖ design-13): an entry with INTERIOR exits (teleporters / doors /
+                //   seams, `interior_exits`) is never a candidate — the stitcher joins EDGE sides only, and today every
+                //   such entry is a Seedling-derived room. Identity on every library without the field.
+                if (e.interior_exits > 0) return false;
                 const has = new Set(e.exit_sides ?? []);
                 for (const s of need) if (!has.has(s)) return false;
                 return true;
@@ -4510,7 +4508,6 @@ export function realiseSpiralRegions(plan, config) {
         obstacleLib = DEFAULT_OBSTACLES,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     const { regionSize } = config;
@@ -4598,7 +4595,6 @@ export function realiseSpiralRegions(plan, config) {
                 items_to_place: itemsToPlace,
                 obstacles_to_place: pairedObstacles(itemsToPlace, pool.obstacles, obstacleLib),
                 itemLib: i === goalCell ? itemLib : baseItemLib, obstacleLib, rng, params: regionParams,
-                hazardOpts,
                 consumableTileOpts,
                 held,
                 introduced,
@@ -5478,7 +5474,6 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         itemLib,
         // ⛓ T0b — the world's recorded concepts come back (`rebuildRegionParams`).
         regionParams: rebuildRegionParams(meta, opts.regionParams),
-        hazardOpts: opts.hazardOpts ?? undefined,
         consumableTileOpts: opts.consumableTileOpts ?? undefined,
         maxItemsPerRegion,
         fillerCount: opts.fillerCount ?? 0,
@@ -5731,7 +5726,7 @@ export function rebuildSphereTopology(plan, nodes, opts = {}) {
 // is left to makeLocationName (sphere ids aren't AP-canonical names).
 function buildSphereProceduralRegion({
     substrate, region_id, size, entrances, exitPlans, locations,
-    itemLib, obstacleLib, rng, params, hazardOpts, consumableTileOpts, held = null, introductionRequests = false,
+    itemLib, obstacleLib, rng, params, consumableTileOpts, held = null, introductionRequests = false,
 }) {
     return generateRegion({
         substrate,
@@ -5742,7 +5737,6 @@ function buildSphereProceduralRegion({
         biome: null,
         itemLib,
         obstacleLib,
-        hazardOpts,
         consumableTileOpts,
         entrances,
         exits: exitPlans.map((e) => ({
@@ -5890,6 +5884,7 @@ function buildSphereLibrarySource(sourceId, doc) {
             // a substrate that declares none is asked nothing.
             const refusals = [];
             const fitting = entries.filter((e) => {
+                if (e.interior_exits > 0) return false; // ⛓ F1 — interior exits are never a candidate (as the spiral's)
                 if ((e.exit_sides?.length ?? 0) < neededSides.length || (e.location_slots ?? 0) < nLocs) return false;
                 const refuse = substrateRegistry.get(e.substrate)?.libraryEntryRefusal;
                 const why = typeof refuse === 'function' ? refuse(e, {
@@ -6997,12 +6992,12 @@ function placeSphereTreeCells(grid, nodes, rng, {
  */
 function* realiseSphereNodes(grid, nodes, tree, rng, {
     fromIndex = 0, total = nodes.length,
-    regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+    regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
     assumeBidirectional, childrenByParent, stats, librarySources = null, spherePlan = null,
 }) {
     for (let i = fromIndex; i < nodes.length; i++) {
         yield* realiseOneSphereNode(grid, nodes[i], tree, rng, {
-            total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+            total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
             assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
         });
     }
@@ -7020,7 +7015,7 @@ function* realiseSphereNodes(grid, nodes, tree, rng, {
  * replace=false this is byte-identical to the prior inline loop body.
  */
 function* realiseOneSphereNode(grid, node, tree, rng, {
-    total = 0, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+    total = 0, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
     assumeBidirectional, childrenByParent, stats, replace = false,
     librarySources = null, spherePlan = null,
 }) {
@@ -7107,7 +7102,7 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
                 entrances,
                 exitPlans,
                 locations,
-                itemLib, obstacleLib, rng, params: regionParams, hazardOpts, consumableTileOpts,
+                itemLib, obstacleLib, rng, params: regionParams, consumableTileOpts,
                 ...heldSpec,
                 ...(Array.isArray(node.introduces) ? { introductionRequests: true } : {}),
             });
@@ -7195,7 +7190,6 @@ export function* growSpheresGen(config) {
         seed = 1,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     if (!regionSize || !regionSize.width || !regionSize.height) {
@@ -7298,7 +7292,7 @@ export function* growSpheresGen(config) {
     // the prior inline loops.
     placeSphereTreeCells(grid, tree.nodes, rng, { startCell, teleporterMinGap, dims });
     yield* realiseSphereNodes(grid, tree.nodes, tree, rng, {
-        regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+        regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
         assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
     });
 
@@ -7343,7 +7337,7 @@ function resolveBatchSize(spheresPerBatch, waves) {
  */
 export function* realiseSphereBatchGen(grid, nodes, tree, rng, {
     prevCount, placed, startCell, teleporterMinGap, dims,
-    total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+    total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
     assumeBidirectional, stats, librarySources = null, spherePlan = null,
 }) {
     // childrenByParent over ALL nodes, in index order (== stable exit-plan
@@ -7363,7 +7357,7 @@ export function* realiseSphereBatchGen(grid, nodes, tree, rng, {
     let realiseStart = prevCount;
     for (const h of touchedPriorHosts) realiseStart = Math.min(realiseStart, h);
     const realiseOpts = {
-        total, regionSize, itemLib, obstacleLib, regionParams, hazardOpts, consumableTileOpts,
+        total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
         assumeBidirectional, childrenByParent, stats, librarySources, spherePlan,
     };
     for (let i = realiseStart; i < nodes.length; i++) {
@@ -7404,7 +7398,6 @@ export function* growSpheresBatchedGen(config) {
         seed = 1,
         regionParams = {},
         growthParams = {},
-        hazardOpts = null,
         consumableTileOpts = null,
     } = config;
     if (!regionSize || !regionSize.width || !regionSize.height) {
@@ -7513,7 +7506,7 @@ export function* growSpheresBatchedGen(config) {
         yield* realiseSphereBatchGen(grid, nodes, tree, rng, {
             prevCount, placed, startCell, teleporterMinGap, dims,
             total: totalNodes, regionSize, itemLib, obstacleLib, regionParams,
-            hazardOpts, consumableTileOpts, assumeBidirectional, stats, librarySources, spherePlan,
+            consumableTileOpts, assumeBidirectional, stats, librarySources, spherePlan,
         });
     }
 
@@ -7859,9 +7852,12 @@ export function priceSubstrateRegions(scaffold, { playerId = '1', params = null 
  * `start_regions`, `items`, `itempool_counts`, `canonical_placements`,
  * `preset_sidecars`, the identity keys (`game_name`, `seed_name`, …); carried by
  * their own opts: `item_groups`, `starting_items`, `exporter`'s
- * `assume_bidirectional_exits`. `game_info`: its completion condition names the
- * source's goal, which the compiled world inherits as the scaffold default (see
- * `completionConditionItem`). The rest of `exporter` (alttp's
+ * `assume_bidirectional_exits`. `game_info`: the compile writes its own, but an
+ * `item_check` completion condition of the source is carried onto it when the
+ * compiled world holds that item (`sourceGoalItemOf`; ⚖ Robert 2026-12-08 —
+ * Adventure/APCalc complete on `Victory`, ALttP on `Triforce`); a goal item the
+ * layout did not place, or a non-item goal, keeps the scaffold's constant-true.
+ * The rest of `exporter` (alttp's
  * `use_auto_indirect_conditions`): a hint to the Python exporter about the
  * SOURCE world's entrances, which the compile re-cut.
  */
@@ -7870,6 +7866,15 @@ export const TOPDOWN_SOURCE_CARRY = Object.freeze({
     worldIdentityKeys: Object.freeze(['game', 'world_class_name', 'world_directory']),
     regionGraphKeys: Object.freeze(['name', 'exits', 'locations', 'entrances']),
 });
+
+/**
+ * The SOURCE world's goal item, when its completion condition is a plain `item_check` (`{type:'item_check', item}`);
+ * null for no source, a constant goal, or any other rule shape. Read off the source, never named per game.
+ */
+export function sourceGoalItemOf(source, playerId) {
+    const cond = source?.game_info?.[String(playerId)]?.completion_condition;
+    return cond?.type === 'item_check' && typeof cond.item === 'string' ? cond.item : null;
+}
 
 /** Write the `TOPDOWN_SOURCE_CARRY` blocks of `source` onto `scaffold` (slot `playerId`). */
 function carrySourceBlocks(scaffold, source, playerId) {
@@ -7976,7 +7981,9 @@ export function buildRulesJson(grid, opts = {}) {
         // this item (state.has(itemName) at runtime). Grid-growth
         // passes the scenario's victory item here so the generated
         // worldgen package satisfies AP's test_completion_condition.
-        // Top-down leaves this null and inherits the scaffold default.
+        // Top-down leaves this null: with a `source`, the source's own
+        // `item_check` goal is carried instead (`sourceGoalItemOf`), when the
+        // compiled world holds that item; otherwise constant-true stays.
         completionConditionItem = null,
         // ⛓ M1 (R8) — the SOURCE Menu a top-down layout stripped
         // (`finalizeTopDown`'s `menuRegion`), emitted IN PLACE OF the synthetic
@@ -8083,6 +8090,19 @@ export function buildRulesJson(grid, opts = {}) {
             .filter((name) => Object.hasOwn(scaffold.items[playerId], name));
         const pool = scaffold.itempool_counts[playerId];
         for (const name of scaffold.starting_items[playerId]) pool[name] = (pool[name] || 0) + 1;
+    }
+
+    // A top-down compile completes on its SOURCE's goal item (⚖ Robert 2026-12-08), written only now that the
+    // compiled regions and starting items are on the scaffold, so `unplacedGoalSentence` can tell whether this
+    // world holds it. Not held (a partial layout cut it off) → the scaffold's constant-true stands, as before.
+    // An explicit `completionConditionItem` (grid growth) was written above and is never overridden here.
+    const sourceGoal = completionConditionItem ? null : sourceGoalItemOf(source, playerId);
+    if (sourceGoal) {
+        const before = scaffold.game_info[playerId].completion_condition;
+        scaffold.game_info[playerId].completion_condition = { type: 'item_check', item: sourceGoal };
+        if (unplacedGoalSentence(scaffold, playerId) !== null) {
+            scaffold.game_info[playerId].completion_condition = before;
+        }
     }
 
     // The slot's flag: every back-exit inherits the forward exit's rule.

@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
 import { runTape } from './tapeRunner.js';
+import { withWbaFlip } from './wbaFlipSet.js'; // ⛓ WBA SPLIT FLIP: BEFORE pins recorded without the flip set
 import { replayOnce } from '../../../scripts/procgen/replay-seedling-solve-request.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -60,7 +61,9 @@ describe('WANDENEMYBODIES — the captured entry-37 request S1 37:8 (re-measure-
 
     it('is wave 67\'s ON answer: the solver\'s axe-dodge refusal in L63 (no class of the six there)', async () => {
         const req = load('S1.stop-requests-32-33-37.jsonl.gz', 37, 8);
-        const on = await withContactFidelity({ [KEY]: true, wandShotTrapBodies: true }, () => replayOnce(req));
+        // ⛓ BEFORE pin: at the shipped defaults (WBA ON) S1 37:8 no longer refuses in L63, so this replay's wand-body path is
+        // not reached at the defaults — COVERAGE LOST at defaults; an AFTER row is fidelity's follow-up.
+        const on = await withWbaFlip(false, () => withContactFidelity({ [KEY]: true, wandShotTrapBodies: true }, () => replayOnce(req)));
         expect(on.kind).toBe('refusal');
         expect(on.message).toContain('hazard:spinningaxe@128,80');
         expect(on.answer).toBe('8c781b9832a7');

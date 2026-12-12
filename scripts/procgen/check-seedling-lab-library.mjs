@@ -46,6 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -61,8 +62,6 @@ async function main() {
     const { computeContentHash, stableStringify } = await import(join(REPO, 'frontend/modules/procgenCore/contentIdentity.js'));
     const { DEFAULT_LIBRARY_DB_NAME, NO_ID_KEY } = await import(join(REPO, 'frontend/modules/procgenCore/documentLibrary.js'));
 
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
     const host = arg('host', '');
     const server = host ? null : await serveRepoRoot();
     const base = host || `http://127.0.0.1:${server.address().port}`;

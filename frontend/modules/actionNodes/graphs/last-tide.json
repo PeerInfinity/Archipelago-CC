@@ -1,0 +1,420 @@
+{
+  "kind": "action-graph",
+  "schema_version": 1,
+  "graph_id": "last-tide",
+  "name": "The Last Tide",
+  "provenance": {
+    "sources": {
+      "case": {
+        "type": "game",
+        "name": "The Last Tide (mystery-clue-game miniature)",
+        "repo": "PeerInfinity/mystery-clue-game",
+        "commit": "9150ebe",
+        "files": [
+          "cases/miniatures/last-tide/visits.json"
+        ],
+        "note": "the 9 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows, the regions), the 9 paper titles, the day of 12 half hours and its first time (\"Thursday, noon\"), the travel (three regions named by their labels, the start, the default cost and the two pairs), and the three questions (q.who; q.when; q.where, the goal, which requires q.who), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+      },
+      "an-regions2": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-07",
+        "session": "actionnodes-regions2",
+        "note": "The case as a timed, typed ActionNodes world with regions (slice AN-REGIONS-2), in The Closing Film's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the nine papers are the items, shuffled across the nine visits and the two questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `after` and `shuts` are the case's links (`visitLinksOf`: an empty `after` is the start, crossed with each `needs.caused` effect's causers); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'); the export's `travel` is the graph's `regions` and `travel`, and each visit's `region` its node's (`caseTravelOf`). One unit is half an hour; the clock starts at noon (the case's first time, read by hand). Region XP off (a timed world).",
+        "approved": {
+          "by": "planner concept-library-content-planning-11 (Robert's 2026-12-07 rulings 'Also host Last Tide' and 'Two steps (Recommended)', and 'Yes, use them (Recommended)', which OKs its names)",
+          "date": "2026-12-07",
+          "ruling": "last-tide hosted as the first ActionNodes world with regions"
+        }
+      }
+    },
+    "default": "an-regions2"
+  },
+  "mystery": {
+    "story": "last-tide",
+    "version": "79df7aec6488",
+    "case": "cases/miniatures/last-tide",
+    "present": true,
+    "questions": {
+      "q.who": {
+        "name": "Who took the ledger?"
+      },
+      "q.when": {
+        "name": "When was the ledger taken?"
+      },
+      "q.where": {
+        "name": "Where is the ledger now?"
+      }
+    },
+    "goal": "q.where",
+    "papers": {
+      "paper-keybook": "keybook",
+      "paper-ask_nadia": "ask_nadia",
+      "paper-watch_warned": "watch_warned",
+      "paper-watch": "watch",
+      "paper-chairman": "chairman",
+      "paper-chairman_no": "chairman_no",
+      "paper-yard_warned": "yard_warned",
+      "paper-found": "found",
+      "paper-yard_no": "yard_no"
+    }
+  },
+  "clock": {
+    "start": "12:00",
+    "minutesPerUnit": 30
+  },
+  "pool": {
+    "name": "Time",
+    "unit": "h"
+  },
+  "loop": {
+    "mana": 12
+  },
+  "stats": {
+    "keybook": {
+      "name": "Read: The harbour office",
+      "src": "case"
+    },
+    "ask_nadia": {
+      "name": "Read: The chandlery",
+      "src": "case"
+    },
+    "watch_warned": {
+      "name": "Read: The net loft, after asking",
+      "src": "case"
+    },
+    "watch": {
+      "name": "Read: The net loft",
+      "src": "case"
+    },
+    "chairman": {
+      "name": "Read: Hill House, with the page",
+      "src": "case"
+    },
+    "chairman_no": {
+      "name": "Read: Hill House",
+      "src": "case"
+    },
+    "yard_warned": {
+      "name": "Read: The boatyard shed, after asking",
+      "src": "case"
+    },
+    "found": {
+      "name": "Read: The Curlew",
+      "src": "case"
+    },
+    "yard_no": {
+      "name": "Read: The boatyard shed",
+      "src": "case"
+    }
+  },
+  "resources": {},
+  "regions": {
+    "quay": {
+      "name": "the quay"
+    },
+    "town": {
+      "name": "the upper town"
+    },
+    "yard": {
+      "name": "the boatyard"
+    }
+  },
+  "travel": {
+    "start": "quay",
+    "cost": 1,
+    "between": [
+      {
+        "a": "quay",
+        "b": "yard",
+        "cost": 2
+      },
+      {
+        "a": "town",
+        "b": "yard",
+        "cost": 3
+      }
+    ]
+  },
+  "boons": {
+    "paper-keybook": {
+      "name": "The harbour office",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "keybook": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-ask_nadia": {
+      "name": "The chandlery",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "ask_nadia": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-watch_warned": {
+      "name": "The net loft, after asking",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "watch_warned": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-watch": {
+      "name": "The net loft",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "watch": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-chairman": {
+      "name": "Hill House, with the page",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "chairman": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-chairman_no": {
+      "name": "Hill House",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "chairman_no": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-yard_warned": {
+      "name": "The boatyard shed, after asking",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "yard_warned": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-found": {
+      "name": "The Curlew",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "found": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-yard_no": {
+      "name": "The boatyard shed",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "yard_no": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "loose-note": {
+      "name": "A loose note",
+      "count": 1,
+      "gives": {
+        "mana": 0
+      }
+    }
+  },
+  "filler": "loose-note",
+  "start": "noon",
+  "nodes": {
+    "noon": {
+      "name": "Thursday, noon",
+      "kind": "start",
+      "time": 0,
+      "limit": 1
+    },
+    "keybook": {
+      "name": "Ask Bea Lowry for a look at the key book",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "window": {
+        "from": 0,
+        "until": 2
+      },
+      "region": "quay",
+      "src": "case"
+    },
+    "ask_nadia": {
+      "name": "Ask Nadia Okoro what she knows about the ledger",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "window": {
+        "from": 0,
+        "until": 4
+      },
+      "shuts": [
+        "watch",
+        "found",
+        "yard_no"
+      ],
+      "region": "town",
+      "src": "case"
+    },
+    "watch_warned": {
+      "name": "Watch the office from the net loft at three (1)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "ask_nadia"
+        ]
+      ],
+      "window": {
+        "from": 6,
+        "until": 6
+      },
+      "region": "quay",
+      "src": "case"
+    },
+    "watch": {
+      "name": "Watch the office from the net loft at three (2)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "window": {
+        "from": 6,
+        "until": 6
+      },
+      "region": "quay",
+      "src": "case"
+    },
+    "chairman": {
+      "name": "Call on Arthur Penrose, the chairman, at Hill House (1)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "keybook"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "yard_no": 1
+        }
+      },
+      "window": {
+        "from": 6,
+        "until": 7
+      },
+      "region": "town",
+      "src": "case"
+    },
+    "chairman_no": {
+      "name": "Call on Arthur Penrose, the chairman, at Hill House (2)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "window": {
+        "from": 6,
+        "until": 7
+      },
+      "region": "town",
+      "src": "case"
+    },
+    "yard_warned": {
+      "name": "Ask Joe Trask at the boatyard what has come across the water (1)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "ask_nadia"
+        ]
+      ],
+      "window": {
+        "from": 10,
+        "until": 11
+      },
+      "region": "yard",
+      "src": "case"
+    },
+    "found": {
+      "name": "Ask Joe Trask at the boatyard what has come across the water (2)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "chairman"
+        ]
+      ],
+      "window": {
+        "from": 10,
+        "until": 11
+      },
+      "region": "yard",
+      "src": "case"
+    },
+    "yard_no": {
+      "name": "Ask Joe Trask at the boatyard what has come across the water (3)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "window": {
+        "from": 10,
+        "until": 11
+      },
+      "region": "yard",
+      "src": "case"
+    }
+  }
+}

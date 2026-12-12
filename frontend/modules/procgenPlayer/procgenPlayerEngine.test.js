@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { WorldWarehouse, buildWarehouse, findStartRegion, sharesWorld } from './procgenPlayerEngine.js';
+import { WorldWarehouse, arrivedFromFor, buildWarehouse, findStartRegion, sharesWorld } from './procgenPlayerEngine.js';
 
 // Minimal substrate registry mock — just the get() shape buildWarehouse
 // uses. Tests construct it explicitly so we don't depend on real
@@ -242,5 +242,25 @@ describe('buildWarehouse — shared level world aliases (tile-primitives Stage 2
         expect(w.has('M__x')).toBe(false);
         expect(w.refused.get('M__x')).toMatch(/alias of shared world 'M'.*no warehoused region carries/);
         expect(warn.some((m) => m.includes('M__x'))).toBe(true);
+    });
+});
+
+/** ⛓ tile-arrival-fix: `arrivedFromFor` — procgenPlayer's `arrivedFrom`, factored out (pure). */
+describe('arrivedFromFor', () => {
+    const world = (exits, sharedWorld) => ({ exits: new Map(exits.map((e) => [e.exit_id, e])), ...(sharedWorld ? { sharedWorld } : {}) });
+    it('no exit named → null; an unknown source → the bare exit_id + source_region', () => {
+        expect(arrivedFromFor(new Map(), { sourceRegion: 'A' })).toBeNull();
+        expect(arrivedFromFor(new Map(), { sourceRegion: 'A', exitName: 'e' })).toEqual({ exit_id: 'e', source_region: 'A' });
+    });
+    it('the source exit\'s targetExitId, its name, its arrivalTile, and a shared source world\'s regions', () => {
+        const wh = new Map([['A', { world: world([{ exit_id: 'e', targetExitId: 'back', arrivalTile: { x: 3, y: 4 } }],
+            { regions: ['A', 'A2'] }) }]]);
+        expect(arrivedFromFor(wh, { sourceRegion: 'A', exitName: 'e' })).toEqual({
+            exit_id: 'back', source_region: 'A', source_exit: 'e', source_regions: ['A', 'A2'], arrival_tile: { x: 3, y: 4 },
+        });
+    });
+    it('an exit with no arrivalTile hands none (generated worlds unchanged)', () => {
+        const wh = new Map([['A', { world: world([{ exit_id: 'e' }]) }]]);
+        expect(arrivedFromFor(wh, { sourceRegion: 'A', exitName: 'e' })).toEqual({ exit_id: 'e', source_region: 'A', source_exit: 'e' });
     });
 });

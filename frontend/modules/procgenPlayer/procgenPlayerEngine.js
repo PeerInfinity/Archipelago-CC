@@ -193,3 +193,29 @@ export function findStartRegion(rulesJson, playerId, warehouse) {
     }
     return null;
 }
+
+/**
+ * ⛓ procgenPlayer's `arrivedFrom` for a `user:regionMove` (factored out so a test builds it exactly as play does):
+ * `exit_id` = the source exit's `targetExitId` when it carries one, else the source exit's own name; `source_region`;
+ * `source_exit` (the source exit's name); `source_regions` (the source's shared world's regions, when shared); and
+ * `arrival_tile` = the source exit's `arrivalTile` (the game's landing), when it carries one. `null` when the move
+ * names no exit.
+ *
+ * @param {Map<string, {world?: object}>|null} warehouse region → entry
+ * @param {{sourceRegion?: string, exitName?: string}} data the move event
+ */
+export function arrivedFromFor(warehouse, data) {
+    let arrivedExitId = data?.exitName ?? null;
+    if (!arrivedExitId) return null;
+    const sourceWorld = data?.sourceRegion ? warehouse?.get?.(data.sourceRegion)?.world : null;
+    const srcExit = sourceWorld?.exits?.has?.(data.exitName) ? sourceWorld.exits.get(data.exitName) : null;
+    if (srcExit?.targetExitId) arrivedExitId = srcExit.targetExitId;
+    const a = srcExit?.arrivalTile;
+    return {
+        exit_id: arrivedExitId,
+        ...(data?.sourceRegion ? { source_region: data.sourceRegion } : {}),
+        ...(srcExit ? { source_exit: data.exitName } : {}),
+        ...(sourceWorld?.sharedWorld?.regions ? { source_regions: [...sourceWorld.sharedWorld.regions] } : {}),
+        ...(a && Number.isInteger(a.x) && Number.isInteger(a.y) ? { arrival_tile: { x: a.x, y: a.y } } : {}),
+    };
+}

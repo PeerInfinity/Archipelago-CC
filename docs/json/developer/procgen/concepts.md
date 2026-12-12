@@ -118,6 +118,12 @@ Two measurements shaped the world:
 
 `check-concept-trial-play.mjs` plays the world from a fresh page load: the guardian's prose, the sword, the maze's gate read closed by the renderer's clearance and by `whyBlocked`, the swim, the gate read cleared, victory, and world completion. The in-app row `concept-trial-plays` asserts the maze world's gate definition and colours, and the guardian's two messages.
 
+## The maze-only concept world
+
+`concept_maze` (`frontend/presets/concept_maze/`, the state `CONCEPT_MAZE_STATE`, nes-maze-rom S4) puts both gate concepts in the maze. It is a sphere-growth world at seed 1 with a maze START, five spheres and five maze rooms, over the sword, the swim, `key_red`, `key_blue` and victory, with the concept list `[sword, guardian, swim, water]`. The rooms form one chain, each with one gate on its exit: `key_red` → guardian (the sword) → water (the swim) → `key_blue` → victory. The sword's rule is realised as `guardian_gate_0` and the swim's as `water_gate_0`, each painted in the maze default pack's look. The keys' rules stay plain `logic_gate`s: a coloured key or door is a parameterised concept, which selection never picks (see [Selection](#selection)). Measured before the state was written: seeds 1–8 of it all realise both concept gates.
+
+The compiled logic equals the control's (the same state with `concepts: []`) apart from the sidecars and `procgen_metadata[slot].concepts` (`procgenPipeline/conceptMazeWorld.test.js`). `check-concept-maze-play.mjs` plays it from a fresh page load with real keys: in each room every gate reads closed by the renderer's clearance and by `whyBlocked` until its item is held, then cleared; the concept gates carry their concept, colour, symbol and `placement`; victory completes the world. Every region is a maze room, so the world converts to an NES ROM, and `nesRom/romConceptMaze.test.js` reads each concept gate's colour off the ROM's own palette bytes (see `frontend/modules/nesRom/README.md`).
+
 ## What the chart reads
 
 Statement **P6** of the substrate capability chart, *"It can show the library's concepts in its own way"* (⚖ the user, 2026-09-29), reads `conceptRealisations` through `conceptsRealisedBy(entry, concepts)`:
@@ -337,7 +343,7 @@ Each feature has three halves, in three places:
 | The maze's **edit half** | `featureRealisations` on the maze's registry entry (`mazeRoom/mazeFeatureEditHalf.js`) | The payload records the feature lives in (`fields`, with a `match` where a library holds several features' records), the engine primitive it configures (`primitive`: a tile-library key, engine exports, and for moving hazards the play-time `hazardRuntime`), its link-wire role (`presser`, `responder`, or `both` for ropes and poles), whether it claims cells, and the editor slots (`tool`, `ops`, `draw`, `format`). |
 | Seedling's **labels** | `seedlingDemo/featureLabels.js` | Which entity classes (`levelWorld.ENTITY_CLASSES` tags) the game uses for it. These are labels only: no behaviour and no conversion. |
 
-The editor slots start empty. Each empty slot names the slice that fills it in `pending`: F1 the room format, F2 drawing, F3–F6 the tools and ops by feature group, F7 hand rules. Until a slice reads a slot from here, the lab palette, capture, link wires, validator and renderer keep their own code.
+The editor slots start empty. Each empty slot names the slice that fills it in `pending`: F3–F7 the tools and ops by feature group. A filled `tool`, `draw` or `format` slot names its code as `{modules: {<module>: [<export>, …]}}`, and the contract resolves every name against the modules the caller injects (`slotModules`). Every `draw` slot is filled from the lab's F2 table, `mazeLabFeatureDraw.FEATURE_DRAW`. A feature `drawWorld` draws names `mazeRoomRender.drawWorld`. An entry gate or a block sink names its lab draw and the lab-only pass, `drawLabFeatures`. A strike action is drawn on no cell, so its slot says `onCell: false` and names `strikeLegendOf`, the list under the canvas. The test holds the two tables equal both ways: the same ids and the same function. One other slot is filled: `interior_exit.format` names what F1 built, the capture writing `interior_exits` and its two checks, with `schemaField: 'interior_exits'`. F1 delivered the format for interior exits only, so every other feature's `format` is pending on its own tool slice. Until a slice reads a slot from here, the lab palette, capture, link wires, validator and renderer keep their own code.
 
 The rules of the family:
 
@@ -350,7 +356,7 @@ The rules of the family:
   - a malformed field claim;
   - two features claiming one record key unconditionally;
   - an engine or runtime name that does not resolve in the INJECTED engine;
-  - an empty slot with no owner;
+  - an empty slot with no owner, or a filled slot whose modules or exports do not resolve;
   - a derivation row that the status table does not hold.
 - **The census pin.** The maze's declared record keys, together with `MAZE_BASE_PAYLOAD_FIELDS`, EQUAL the keys that the committed Seedling-derived maze rooms carry, in both directions. The keys are measured from the presets at test time.
 

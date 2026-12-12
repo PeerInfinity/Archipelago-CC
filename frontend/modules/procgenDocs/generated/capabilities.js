@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 124,
+        "fields": 126,
         "fieldsRead": 42,
-        "fieldsUnread": 79,
+        "fieldsUnread": 81,
         "statements": 32,
         "substrates": 11
     },
@@ -6289,6 +6289,7 @@ export const CAPABILITIES = frz({
         "buildRegionParams",
         "buildZoneSpecs",
         "canHostExitGatesBraid",
+        "compositeMap.alwaysBoxed",
         "compositeMap.artwork",
         "compositeMap.displayRegionOf",
         "compositeMap.drawRoute",
@@ -6330,6 +6331,7 @@ export const CAPABILITIES = frz({
         "loopSupport.authoredCosts",
         "loopSupport.clockLine",
         "loopSupport.customQueues",
+        "loopSupport.placeLine",
         "loopSupport.playClock",
         "loopSupport.pool",
         "loopSupport.strictQueueActions",

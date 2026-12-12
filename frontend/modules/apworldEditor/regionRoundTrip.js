@@ -242,6 +242,9 @@ function roomContext(doc, player, name, region, payload) {
         itemPool: Object.keys(doc?.items?.[player] ?? {}),
         expectedItems: Array.isArray(doc?.starting_items?.[player])
             ? doc.starting_items[player] : [],
+        // ⛓ F2 lab-maze-derived-view-copy — the map this document's atlas declares for the player, so a VIEW-ONLY
+        //   room's original travels with it (the lab's Seedling link and the copy's provenance read it); null: none
+        mapDocument: doc?.region_atlas?.[String(player)]?.map_document ?? null,
     };
 }
 

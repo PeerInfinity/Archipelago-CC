@@ -141,7 +141,7 @@ describe('Manual mode — processFrame handling', () => {
         });
         tick(loopState);
         off?.();
-        expect(activatePublishes).toContainEqual({ panelId: 'testSubstratePanel' });
+        expect(activatePublishes).toContainEqual({ panelId: 'testSubstratePanel', ensure: false });
     });
 
     it('stops processing on entering a manual entry (queue parks)', () => {
@@ -327,7 +327,7 @@ describe('Per-region manual mode (Manual checkbox)', () => {
             expectedNextRegion: 'nextRegion',
             manualRegion: true,
         }]);
-        expect(activated).toContainEqual({ panelId: 'testSubstratePanel' });
+        expect(activated).toContainEqual({ panelId: 'testSubstratePanel', ensure: false });
     });
 
     it('parks even when the cursor is on the leaving regionMove itself', () => {

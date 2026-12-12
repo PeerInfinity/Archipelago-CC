@@ -192,7 +192,7 @@ describe('HAZ-1 — the skips: each its own reason, and no rng draw', () => {
         const w = crossing();
         w.obstacleLib = { gate: { kind: 'door', clear_set: [items] } };
         w.obstacles = new Map([['3,1', 'gate']]);
-        expect(hazardLawAxis(w)).toEqual({ skip: HAZARD_ROOM_SKIPS.axisTooLarge });
+        expect(hazardLawAxis(w)).toEqual({ skip: HAZARD_ROOM_SKIPS.axisTooLarge, size: HAZARD_LAW_MAX_AXIS + 1 });
         expect(placeNeutralHazards(w, { count: 1, shapeMix: PACK_MIX }, countingRng(1)).skip).toBe(HAZARD_ROOM_SKIPS.axisTooLarge);
     });
 
@@ -266,27 +266,13 @@ describe('HAZ-1 — the content-module pass', () => {
         expect(hazardsNeutral(w, w.hazards ?? []).neutral).toBe(true);
     });
 
-    it('⛓ HAZ-2 — no plan, no hazards and no draw, whatever options the pass is handed (the old switch is not read, ⚖ Q2)', () => {
+    it('⛓ HAZ-2 — no plan, no hazards and no draw (the only way a maze room gets hazards is its plan, ⚖ Q2)', () => {
         const a = roomWorld();
         const ra = countingRng(9);
-        applyMazeContentModules(a, { hazardOpts: { enabled: true, count: 3 } }, ra);
+        applyMazeContentModules(a, {}, ra);
         expect(a.hazards ?? []).toEqual([]);
         expect(ra.draws).toBe(0);
         expect(HAZARD_SHORTFALL_FIELD in a).toBe(false);
-    });
-
-    it('⛓ HAZ-2 — a plan is placed the same with or without the old option bag beside it', () => {
-        const a = roomWorld();
-        a[HAZARD_PLAN_FIELD] = plan();
-        const ra = countingRng(9);
-        applyMazeContentModules(a, {}, ra);
-        const b = roomWorld();
-        b[HAZARD_PLAN_FIELD] = plan();
-        const rb = countingRng(9);
-        applyMazeContentModules(b, { hazardOpts: { enabled: true, count: 3, wallOverlapAllowed: true } }, rb);
-        expect(b.hazards).toEqual(a.hazards);
-        expect(rb.draws).toBe(ra.draws);
-        expect(b[HAZARD_SHORTFALL_FIELD]).toEqual(a[HAZARD_SHORTFALL_FIELD]);
     });
 });
 
@@ -355,7 +341,9 @@ describe('HAZ-1/HAZ-2 — a whole world naming the pack (the shipped hazards def
             expect(thrown.message).toContain('the room "pack_room" cannot be exported');
             expect(thrown.message).toContain('hazards (');
             expect(mazeFeaturesOf(s.playable_payload)).toContain('moving_hazard');
-            expect(derivationStatus('moving_hazard', derivationContext(s.playable_payload)).verdict).toBe('refuse');
+            // ⛓ HAZ-EXPORT-1: C0's unpriced row derives (verified per export, `mazeHazardRule`); `mazeGridFor` above still
+            //   refuses the field. Whether a GENERATED room exports through the lab is pinned in mazeExportDerivedRules.
+            expect(derivationStatus('moving_hazard', derivationContext(s.playable_payload)).verdict).toBe('derives');
         }
     }, 120_000);
 

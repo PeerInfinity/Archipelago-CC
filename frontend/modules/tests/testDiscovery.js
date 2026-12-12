@@ -77,6 +77,10 @@ export const TEST_CASE_FILES = [
   './testCases/substrateRegistryPanelTests.js',
   './testCases/procgenPipelineTests.js',
   './testCases/quickLaunchTests.js',
+  // ⛓ S1 open-on-demand: after Quick Launch (both close and reopen panels, and put the layout back).
+  './testCases/panelOpenOnDemandTests.js',
+  // S3 welcome card: after open-on-demand (its buttons open panels the same way).
+  './testCases/welcomeTests.js',
   './testCases/miniPanelsTests.js',
   './testCases/tutorialTests.js',
   './testCases/storagePanelTests.js',
@@ -103,6 +107,8 @@ export const TEST_CASE_FILES = [
   './testCases/labEditPlayItTests.js',
   // ⛓ F3 lab-edit-version-lineage: Edit ▸ of a Lab sets version continues its lineage (after B7's row, before the routes row).
   './testCases/labEditVersionLineageTests.js',
+  // ⛓ lab-edit-level-picker: the EDIT arm's level box (no game started), after F3's row, before the routes row.
+  './testCases/labEditLevelPickerTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',

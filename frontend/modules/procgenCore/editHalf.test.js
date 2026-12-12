@@ -6,12 +6,14 @@ import { describe, expect, it } from 'vitest';
 
 import { ConceptContractError } from './concepts.js';
 import {
-    EDIT_SLOTS, EditHalfContractError, LINK_ROLES, assertEditHalf, containerOf, featuresInPayload, featuresOfRecord, recordsOf,
+    EDIT_SLOTS, EditHalfContractError, LINK_ROLES, MODULE_SLOTS, assertEditHalf, containerOf, featuresInPayload, featuresOfRecord, recordsOf,
 } from './editHalf.js';
 
 const CONCEPTS = { gate: { kind: 'obstacle' }, lift: { kind: 'passage' }, lever: { kind: 'mechanism' } };
 const ENGINE = { tileLib: { cell: {}, lever: {} }, exports: { checkGates: () => {}, pullLever: () => {} }, runtimes: { clock: { tick: () => {} } } };
-const CTX = { concepts: CONCEPTS, engine: ENGINE, derivationKeys: ['gate', 'lift', 'lever'] };
+const CTX = { concepts: CONCEPTS, engine: ENGINE, derivationKeys: ['gate', 'lift', 'lever'], slotModules: { gateFormat: { writeGate: () => {} } } };
+/** ⛓ A filled slot (C0-FMT): `{modules: {<module>: [<export>, …]}}` + the slot's own keys. */
+const FILLED = { format: { modules: { gateFormat: ['writeGate'] }, schemaField: 'gates' }, pending: { tool: 'F3', ops: 'F3', draw: 'F2' } };
 
 const half = (over = {}) => ({
     fields: [{ lib: 'obstacleLib', keys: ['opens'], match: (e) => e.kind === 'gate' }],
@@ -34,6 +36,12 @@ describe('the contract', () => {
         expect(assertEditHalf(GOOD, CTX)).toBe(GOOD);
         expect(LINK_ROLES).toEqual(['presser', 'responder', 'both']);
         expect(Object.keys(EDIT_SLOTS)).toEqual(['tool', 'ops', 'draw', 'format']);
+        expect(MODULE_SLOTS).toEqual(['tool', 'draw', 'format']);
+    });
+
+    it('accepts a filled slot whose modules and exports resolve in the injected slotModules', () => {
+        const halves = { ...GOOD, gate: half(FILLED) };
+        expect(assertEditHalf(halves, CTX)).toBe(halves);
     });
 
     it('its error is a ConceptContractError', () => {
@@ -57,6 +65,11 @@ describe('the contract', () => {
         ['a slot declared and pending', { ...GOOD, gate: half({ tool: { id: 'gate' } }) }, /`tool` is declared AND pending/],
         ['a slot missing', { ...GOOD, gate: (() => { const h = half(); delete h.draw; return h; })() }, /does not declare its `draw` slot/],
         ['a pending non-slot', { ...GOOD, gate: half({ pending: { tool: 'F3', ops: 'F3', draw: 'F2', format: 'F1', sound: 'F9' } }) }, /`pending` names "sound", which is not an editor slot/],
+        ['a filled slot with no modules', { ...GOOD, gate: half({ ...FILLED, format: { schemaField: 'gates' } }) }, /`format` is declared but names no `modules`/],
+        ['a filled slot whose module lists no exports', { ...GOOD, gate: half({ ...FILLED, format: { modules: { gateFormat: [] } } }) }, /names the module "gateFormat" with no list of export names/],
+        ['a filled slot whose module was not supplied', { ...GOOD, gate: half({ ...FILLED, format: { modules: { gateWriter: ['writeGate'] } } }) }, /names the module "gateWriter", which was not supplied/],
+        ['a filled slot whose export does not resolve', { ...GOOD, gate: half({ ...FILLED, format: { modules: { gateFormat: ['writeGatez'] } } }) }, /names "writeGatez" of the module "gateFormat", which it does not export/],
+        ['a filled draw slot that does not resolve', { ...GOOD, gate: half({ draw: { modules: { gateDraw: ['drawGate'] } }, pending: { tool: 'F3', ops: 'F3', format: 'F1' } }) }, /`draw` names the module "gateDraw", which was not supplied/],
         ['a derivation row the table lacks', { ...GOOD, gate: half({ derivation: 'portcullis' }) }, /derivation row "portcullis", which the derivation-status table does not hold/],
         ['two unconditional owners of one record key', { ...GOOD, lever: half({ fields: [{ field: 'lifts', keys: ['to'] }], derivation: 'lever' }) }, /"lift" and "lever" both claim field `lifts` key `to` with no `match`/],
     ])('refuses %s', (_what, halves, why) => {

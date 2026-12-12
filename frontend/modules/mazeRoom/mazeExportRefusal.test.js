@@ -6,7 +6,7 @@
  * `mazeGridFor` projects a payload onto wall-or-open. Every lock, gate, rock, trap, pull and hazard is dropped there,
  * so a rules file compiled from such a room is LOOSER than the room. The predicate is an ALLOWLIST (fail closed,
  * design-11): what IS expressible exports exactly as before; every other non-empty field refuses, naming the room, the
- * feature and its first cell. The whole-corpus counts are `mazeExportRefusal.slow.test.js`'s.
+ * feature and its first cell. The whole-corpus counts are `mazeExportDerived.slow.test.js`'s; the derived export is `mazeExportDerivedRules.test.js`'s.
  *
  * ⛓ EVERY CLAIM NAMES ITS MUTANT.
  */
@@ -180,21 +180,37 @@ describe('⛓⛓ what EXPRESSES exports exactly as before', () => {
     });
 });
 
-describe('⛔⛔ a whole set with ONE gated room refuses as a whole, through the REAL compile', () => {
-    const GATED = libraryWith(2, { obstacles: [{ ...cellOf(ENTRIES[2].payload.tiles.indexOf(TILE_FLOOR)), id: 'door_red' }] });
+/**
+ * ⛓ step 2 (lab-maze-export-derived-rules): a door is DERIVED now, so the door set below exports with the door's rule;
+ * the whole-set refusal is carried by a path-mode arrow trap, which C0's table still refuses. Room 2's door/trap cell:
+ * the first floor cell that is no entrance, exit or item (the in-app row's choice).
+ */
+const P2 = ENTRIES[2].payload;
+const TAKEN2 = new Set([[P2.entrance.x, P2.entrance.y], ...P2.exits.map((e) => [e.x, e.y]), ...(P2.items ?? []).map((i) => [i.x, i.y])]
+    .map(([x, y]) => `${x},${y}`));
+const FREE2 = cellOf2(P2.tiles.findIndex((t, i) => t === TILE_FLOOR && !TAKEN2.has(`${i % P2.width},${Math.floor(i / P2.width)}`)));
+function cellOf2(i) { return { x: i % P2.width, y: Math.floor(i / P2.width) }; }
 
-    /** ⛔ MUTANTS: a partial export (the gated region's grid answered `null` — the rest compiles) and the refusal
+describe('⛔⛔ a whole set with ONE refused room refuses as a whole, through the REAL compile', () => {
+    const TRAPPED = libraryWith(2, {
+        trapLib: { t0: { kind: 'arrow_trap', active: 'sw_T', fires: 'unless_active' } },
+        traps: [{ ...FREE2, id: 't0', lane: [{ ...FREE2 }] }],
+    });
+    const ROOM2 = ENTRIES[2].entry_id;
+    const SAYS = `the room "${ROOM2}" cannot be exported: it carries arrow_trap (1 — unpriced room: refuse — path mode never reads an arrow lane`;
+
+    /** ⛔ MUTANTS: a partial export (the refused region's grid answered `null` — the rest compiles) and the refusal
      *  swallowed (the structural grid returned) both reach `rules` here. */
-    it('⛔ `rulesJsonOf` throws the sentence naming the gated room — no rules object comes back at all', () => {
+    it('⛔ `rulesJsonOf` throws the sentence naming the refused room — no rules object comes back at all', () => {
         let out = null;
         let thrown = null;
-        try { out = compile(GATED); } catch (e) { thrown = e; }
+        try { out = compile(TRAPPED); } catch (e) { thrown = e; }
         expect(out).toBeNull();
-        expect(thrown?.message).toMatch(new RegExp(`the room "${ENTRIES[2].entry_id}" cannot be exported: it carries obstacles \\(1, first "door_red"`));
+        expect(thrown?.message).toContain(SAYS);
     });
 
     it('⛓ the derived atlas still derives — authoring (exit rules, the target picker) keeps working (Phase 0 § 3)', () => {
-        const record = { library: GATED, overlay: overlay() };
+        const record = { library: TRAPPED, overlay: overlay() };
         expect(deriveAtlasOf(record).atlas.regions).toHaveLength(ENTRIES.length);
         const targets = ruleTargetsOver(record, 2, {}, { deriveAtlasOf });
         expect(targets.why).toBeNull();
@@ -203,22 +219,38 @@ describe('⛔⛔ a whole set with ONE gated room refuses as a whole, through the
 
     /** ⚖ Robert 5be4aa6b "Won't-play draft" + a96041c3 "Name room + feature". */
     it('⛓ a library SAVE of it is a won\'t-play DRAFT whose note is the sentence; the plain ring saves a VERSION', () => {
-        const save = librarySaveOf({ library: GATED, overlay: overlay() }, 'version');
+        const save = librarySaveOf({ library: TRAPPED, overlay: overlay() }, 'version');
         expect(save.draft).toBe(true);
-        expect(save.wontPlay).toMatch(new RegExp(`^no rules\\.json compiles: compileRegionAtlas REFUSED — the room "${ENTRIES[2].entry_id}" cannot be exported: it carries obstacles`));
+        expect(save.wontPlay).toContain(`no rules.json compiles: compileRegionAtlas REFUSED — ${SAYS}`);
         const plain = librarySaveOf({ library: LIBRARY, overlay: overlay() }, 'version');
         expect(plain.draft).toBe(false);
         expect(plain.wontPlay).toBeNull();
     });
 });
 
-describe('⛔ level_62 — the room that compiled with 0 gates — refuses by name through the REAL compile', () => {
-    it('⛔ every gate of it is named, and nothing compiles', () => {
+describe('⛓⛓ step 2: the same set with ONE key door exports WITH the door\'s rule, and saves a VERSION', () => {
+    const DOORED = libraryWith(2, { obstacles: [{ ...FREE2, id: 'door_red' }] });
+
+    /** ⛔ MUTANT: the engine rule replaced by `True_` — every exit of room 2 would export free, as before Refuse-now. */
+    it('⛓ the compile succeeds and some target of room 2 needs `key_red`', () => {
+        const out = compile(DOORED);
+        const r2 = out.atlas.regions.find((r) => r.map_ref === 2);
+        expect([...r2.exits, ...r2.locations].map((t) => JSON.stringify(t.access_rule ?? null)).join()).toContain('"item_name":"key_red"');
+        expect(out.derivation.rooms).toEqual([{ room: ENTRIES[2].entry_id, mode: 'path', stricter: [] }]);
+        expect(librarySaveOf({ library: DOORED, overlay: overlay() }, 'version').draft).toBe(false);
+    });
+});
+
+describe('⛔ level_62 — the room that compiled with 0 gates — still refuses by name through the REAL compile', () => {
+    /** ⛓ step 2 (lab-15 S1): its pole is derived now (priced: stricter); only `shared_world` refuses, which no
+     *  derivation licenses. ⛔ MUTANT: `shared_world` judged inert — level_62 would export. */
+    it('⛔ only `shared_world` is named now, and nothing compiles', () => {
         const rules = read('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json');
         const payload = rules.preset_sidecars['1'].level_62.playable_payload;
         const lib = { library_id: 'l62', name: 'l62', entries: [{ entry_id: 'level_62', substrate: 'maze', payload }] };
-        expect(() => rulesJsonOf(sessionOf(lib, emptyMazeOverlay()), {}, { compileRegionAtlas }))
-            .toThrow(/the room "level_62" cannot be exported: it carries obstacles \(1, first "pole_120_200" at \[7,13\]\), action_lib \(2\), shared_world \(5\)/);
+        let msg = null;
+        try { rulesJsonOf(sessionOf(lib, emptyMazeOverlay()), {}, { compileRegionAtlas }); } catch (e) { msg = e.message; }
+        expect(msg).toMatch(/^the room "level_62" cannot be exported: it carries shared_world \(5\), which the wall\/open map cannot express/);
     });
 });
 

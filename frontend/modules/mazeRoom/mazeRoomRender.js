@@ -741,13 +741,20 @@ export function drawWorld(ctx, world, view) {
             // covers it because we don't paint the entrance
             // border when isExit is true.)
             // R2b: an OPEN exit is a thing (`maze:tile/exit`); a closed one is a state signal and stays red.
+            // ⛓ tile-offgrid-display: in the Seedling-art mode an exit whose door the game has OFF the 16 px grid is
+            //   marked on the door's own box (`skin.exitBoxes`, level px, `mazeOffGridDisplay.offGridDoorBoxes`); the
+            //   exit's cell, what play steps on, is unchanged. Every other exit, and the marker mode, draw as before.
+            const exitBox = isExit ? (skin?.exitBoxes?.get(key) ?? null) : null;
+            const exitRect = exitBox
+                ? [exitBox.x * px / 16, exitBox.y * px / 16, exitBox.w * px / 16, exitBox.h * px / 16]
+                : [x * px, y * px, px, px];
             if (isExit && exitVisible && isLogicGate && gateClosed) {
                 ctx.fillStyle = COLORS.exitBlocked;
-                ctx.fillRect(x * px, y * px, px, px);
+                ctx.fillRect(...exitRect);
             } else if (isExit && exitVisible) {
                 tile('exit', x, y, () => {
                     ctx.fillStyle = COLORS.exit;
-                    ctx.fillRect(x * px, y * px, px, px);
+                    ctx.fillRect(...exitRect);
                 });
             }
 

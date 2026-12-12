@@ -186,7 +186,7 @@ describe('the HYBRID: rank walk ≤ RANK_WALK_MAX_POINTS < learning walk ≤ LEV
         expect(levelWorldFits(w, { maxPoints: 4096 })).toMatch(/its item axis \(13 items\) has 8192 lattice points, over the bound 4096/);
         expect(() => deriveEntryLogic(w, null, HELPERS, { native: true, maxPoints: 4096 })).toThrow(/entry logic: 13 items, 8192 lattice points exceed the bound 4096/);
     });
-    it('today\'s census of the preset\'s world axes: L12 one world is the ONE learner world; every other ≤ 768 points', () => {
+    it('today\'s census of the preset\'s world axes: L12 one world is the ONE learner world; every other ≤ 3,072 points', () => {
         // ⛓ A level that grows toward the switch shows up here. Measured at main 0885fec4b3 over all 399 derive calls of the whole
         // game (entries widened by `arrivalBlocked` included): max 4,096 = L12 r0c19's per-sub-region ENTRY (11 world items + 1
         // landing event), then 768 (L63). Since this slice L12 is one world (15 items: 32,768; its entries 17: 131,072).
@@ -197,7 +197,10 @@ describe('the HYBRID: rank walk ≤ RANK_WALK_MAX_POINTS < learning walk ≤ LEV
         const over = sizes.filter(([, n]) => n > RANK_WALK_MAX_POINTS);
         expect(over).toEqual([['level_12__r0c19', 32768]]);
         const rest = sizes.filter(([, n]) => n <= RANK_WALK_MAX_POINTS).map(([, n]) => n);
-        expect(Math.max(...rest)).toBe(768);
+        // ⛓ tile-k-bprime-lure (row 22): 768 → 3,072 = L40, whose moving-lure gates (K-b′) add Wand and Shield 0/1/2 to its axis
+        //   (512 → 3,072). Still under RANK_WALK_MAX_POINTS (4,096): L40 keeps the rank walk; the gate quotient (M2) is a memo key,
+        //   not a smaller lattice, so this census reads the axis as it is.
+        expect(Math.max(...rest)).toBe(3072);
     });
 });
 

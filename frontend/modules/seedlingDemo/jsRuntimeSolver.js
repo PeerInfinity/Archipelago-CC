@@ -66,6 +66,7 @@ import {
     GOAL_START_WAIT, withGoalStartWaitLaterPass,
     PRESS_KILL_STRIKE_BOMBS, withPressKillStrikeBombs,
     armStrikeStandLobber, disarmStrikeStandLobber,
+    DASH_WINDOW_REFILL, dashWindowAcceptCount,
 } from './solverBot.js';
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
@@ -328,18 +329,26 @@ export function createWorkClock() {
  *                     `sword-dash` asks (one dash preview = one unit) and trips
  *                     only there; every other site runs on the whole budget.
  *                     The budget still counts every ask. OFF = the rule above.
+ *   `refill`          ⛓ L12-DASH (`DASH_WINDOW_REFILL`'s `dash-refill` pass only; with `dashOnly`): the dash
+ *                     asks are counted since the scan's last ACCEPTED window, so a scan still certifying windows
+ *                     is not cut. Absent = the rules above exactly.
  * `limit` records which bound tripped first ('window' / 'budget'), for the
  * pass row. No budget (the in-place service) → no deadline at all.
  */
-export function passShouldStop(p, { budgetWork = null, windowWork = null, planInHand = false, work, limit = {}, dashOnly = false }) {
+export function passShouldStop(p, { budgetWork = null, windowWork = null, planInHand = false, work, limit = {}, dashOnly = false,
+    refill = false }) {
     if (!(Number.isFinite(budgetWork) && budgetWork > 0)) return null;
     const windowAt = p.stop === 'window' && planInHand ? upgradeWindowWork(budgetWork, windowWork) : null;
     if (dashOnly && windowAt !== null) {
         let dashAsks = 0;
+        // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, OFF ⇒ never asked): an accepted
+        // dash window refills the window
+        let accepts = refill ? dashWindowAcceptCount() : null;
         return (site) => {
             const n = work.tick();
             if (n > budgetWork) { limit.first ??= 'budget'; return true; }
             if (site !== 'sword-dash') return false;
+            if (accepts !== null && dashWindowAcceptCount() !== accepts) { accepts = dashWindowAcceptCount(); dashAsks = 0; }
             dashAsks += 1;
             if (dashAsks > windowAt) { limit.first ??= 'window'; return true; }
             return false;
@@ -483,6 +492,46 @@ export function withFewerHitsRank(enabled, fn) {
 }
 
 /**
+ * ⛓⛓ SEEDLING HAMMER-PHASE STEP152 — **THE HIT-AVOID PASS ASKS THE SEARCH THE HIT PLAN CAME FROM**
+ * (`HIT_AVOID_PLAN_PASS`, OFF; `SEEDLING_HIT_AVOID_PLAN_PASS=1`, `withHitAvoidPlanPass`). ⚖ The user, 2026-12-07:
+ * *"Step 152 hitless (Recommended)"* (`CC/docs/cloud-reports/seedling-hammer-step152.md`).
+ *
+ * MEASURED (survey step 152, L40 "Totem Part 64,144", `SEEDLING_WALK_BLADE_ARM=1`): the ladder ships the FULL pass's
+ * 2043-tick plan with one bomb hit; the hit-avoid pass then re-asks `passes[0]` — the DASHLESS search — and that
+ * search refuses from every start 1 … `HIT_AVOID_MAX_DELAY` (16 tries, none hitless). The full pass's own search from
+ * a later start inside the same 16 ticks plays hitless (2041 ticks counted from the original start). The pass the
+ * hit-avoid asked was the wrong one, not the delays too few.
+ *
+ * ON: when the plan in hand takes a model hit and came from a pass other than `passes[0]`, the hit-avoid pass asks
+ * THAT pass's search first (the search known to solve from this start), and `passes[0]`'s only if that found nothing
+ * hitless — the same delays, the same work clock and window per try-set, the same `betterAnswer` rule (a hitless plan
+ * only ever replaces a hit one). Its row and plan carry `of` (the pass asked). A plan whose pass is `passes[0]`, or a
+ * hitless plan: nothing changes. OFF: never read — byte-identical. ⚖ No-hit logic: it only ever ADDS a hitless
+ * candidate. ⛓ THE THREAD: inside `solveAnytime`, i.e. the page's SOLVE WORKER (and node); no main-thread mapper reads
+ * it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_HIT_AVOID_PLAN_PASS=1`) is the whole page wiring.
+ */
+export const HIT_AVOID_PLAN_PASS = { enabled: globalThis.process?.env?.SEEDLING_HIT_AVOID_PLAN_PASS === '1' };
+export const HIT_AVOID_PLAN_PASS_DEFAULT = false;
+
+/** Run `fn` with `HIT_AVOID_PLAN_PASS` set to `enabled`, restoring the previous value. */
+export function withHitAvoidPlanPass(enabled, fn) {
+    const was = HIT_AVOID_PLAN_PASS.enabled;
+    HIT_AVOID_PLAN_PASS.enabled = enabled === true;
+    try { return fn(); } finally { HIT_AVOID_PLAN_PASS.enabled = was; }
+}
+
+/**
+ * ⛓ STEP152 — the passes the hit-avoid pass asks, in order (pure): `[passes[0]]` OFF, or when the plan in hand came
+ * from `passes[0]` (or names no pass of the list); ON otherwise `[the plan's pass, passes[0]]`.
+ */
+export function hitAvoidPassesFor(passes, plan, enabled = HIT_AVOID_PLAN_PASS.enabled) {
+    const first = passes[0];
+    if (!enabled) return [first];
+    const own = passes.find((p) => p.pass === plan?.pass) ?? null;
+    return own === null || own === first ? [first] : [own, first];
+}
+
+/**
  * ⛓ FEWER-HITS RANK — the order of two plans that BOTH take a model hit: true = `next` wins, false = `best` wins,
  * null = not both hit, either unstamped, or equal hits and deaths (the length rule decides).
  */
@@ -554,6 +603,45 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
         ...(answer ? { delay: answer.plan.hitAvoidDelay, modelHits: { ...answer.plan.modelHits } } : {}), ...(cut ? { cut } : {}) };
     return { answer, row };
 }
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE L12-DASH — **A FULL PASS THE DASH-ONLY WINDOW CUT IS ASKED ONCE MORE, WITH A WINDOW THAT
+ * REFILLS** (`DASH_WINDOW_REFILL`, solverBot, OFF; `SEEDLING_DASH_WINDOW_REFILL=1`, `withDashWindowRefill`). ⚖ The user,
+ * 2026-12-05: *"Investigate why the solver gives up on finding dash opportunities in L12."* (the JS runtime page).
+ *
+ * MEASURED (`Archipelago-CC-history:CC/docs/cloud-reports/seedling-hammer-l12-dash.md`): the long L12 corridors' full pass is cut by the
+ * dash-only window (85 `sword-dash` asks) while its scan is still certifying windows — four previews a start tick, so
+ * the cut lands ~20 rejected start ticks in — and only the windows accepted before it ship (`DASH_KEEP_PARTIAL`).
+ * A window refilled INSIDE that pass was measured and rejected: the fuller dash plan can make the pass refuse later
+ * (its walk leaves the room at another time), which loses the partial the cut pass had kept.
+ *
+ * ON: when the passes are done, the plan in hand came through, and a `stop: 'window'` pass was cut by the window
+ * (`limit: 'window'`) under the dash-only window, that pass's search runs once more on the attempt's work clock to the
+ * BUDGET, its window counting the `sword-dash` asks since the scan's last accepted window (`passShouldStop`'s
+ * `refill`). Its plan replaces the one in hand only when `betterAnswer` prefers it (strictly fewer ticks; a hitless
+ * plan over a hit one under `HIT_AWARE_ANSWER`), so it only ever ADDS a candidate: never a longer plan, never a hit
+ * over a hitless one. Its row is `{pass: 'dash-refill', …, cut}` (never `limit`/`deadline`, which name a cut of the
+ * shipped passes to a held retry). OFF: never runs — byte-identical. ⛓ THE THREAD: inside `solveAnytime`, i.e. the
+ * page's SOLVE WORKER (and node); the worker's env channel is the whole page wiring. It posts no `onPass`.
+ */
+export function dashRefillPass({ tape, pass, budgetWork = null, windowWork = null, work = createWorkClock(), clock = () => Date.now() }) {
+    const t0 = clock();
+    const w0 = work.units;
+    const limit = {};
+    const shouldStop = passShouldStop(pass, { budgetWork, windowWork, planInHand: true, work, limit, dashOnly: true, refill: true });
+    const one = settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode, adds: pass.adds ?? null,
+        shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
+    const answer = one.ok ? { ...one, pass: 'dash-refill', plan: { ...one.plan, pass: 'dash-refill' } } : null;
+    const cut = deadlineOf(one) ? (limit.first ?? 'deadline') : null;
+    const row = { pass: 'dash-refill', ok: one.ok === true, kind: one.kind ?? null, ticks: answer ? answer.plan.solution.length : null,
+        ms: Math.round(clock() - t0), work: work.units - w0, ...(cut ? { cut } : {}),
+        ...(answer && answer.plan.modelHits ? { modelHits: { ...answer.plan.modelHits } } : {}) };
+    return { answer, row };
+}
+
+/** ⛓ L12-DASH — does `DASH_WINDOW_REFILL` ask its pass of these rows? (a `window` pass cut by the dash-only window) */
+export const dashRefillAsks = (rows, best) => best?.ok === true && best.kind !== 'divergence'
+    && rows.some((r) => r.limit === 'window' && r.deadline === 'sword-dash');
 
 /** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
 export { HIT_PLAN_RETRY, HIT_PLAN_RETRY_DEFAULT, hitPlanHeldOpen, hitPlanRetryAsks, withHitPlanRetry } from './hitPlanRetry.js';
@@ -800,9 +888,21 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     }
     // ⛓ HIT-AVOID PASS (OFF) — every pass's plan takes a hit: try the first pass's search from a later start.
     if (HIT_AVOID_PASS.enabled && best?.ok === true && best.kind !== 'divergence' && planTakesHit(best.plan) === true) {
-        const avoid = hitAvoidPass({ tape, pass: passes[0], budgetWork, windowWork, work, clock });
-        rows.push(avoid.row);
-        if (avoid.answer && betterAnswer(best, avoid.answer)) best = avoid.answer;
+        if (HIT_AVOID_PLAN_PASS.enabled) {
+            // ⛓ STEP152 (`HIT_AVOID_PLAN_PASS`, OFF): the hit plan's own pass first, then `passes[0]`
+            for (const p of hitAvoidPassesFor(passes, best.plan, true)) {
+                if (planTakesHit(best.plan) !== true) break;
+                const avoid = hitAvoidPass({ tape, pass: p, budgetWork, windowWork, work, clock });
+                rows.push({ ...avoid.row, of: p.pass });
+                if (avoid.answer && betterAnswer(best, avoid.answer)) {
+                    best = { ...avoid.answer, plan: { ...avoid.answer.plan, hitAvoidOf: p.pass } };
+                }
+            }
+        } else {
+            const avoid = hitAvoidPass({ tape, pass: passes[0], budgetWork, windowWork, work, clock });
+            rows.push(avoid.row);
+            if (avoid.answer && betterAnswer(best, avoid.answer)) best = avoid.answer;
+        }
     }
     // ⛓ hammer-phase CHASER-STAND (`HIT_AVOID_STAND_BOMBS`, OFF): the plan still bills a hit — the first pass again,
     // the strike's stand asking the lobber.
@@ -830,6 +930,13 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
                 REFUSAL_STAND_BOMBS_COUNTS.replaced += 1;
             }
         }
+    }
+    // ⛓ L12-DASH (`DASH_WINDOW_REFILL`, OFF): the window cut a full pass's dash scan — that pass once more, the window refilling.
+    if (DASH_WINDOW_REFILL.enabled && DASH_ONLY_WINDOW.enabled && budgetLimited(budgetWork) && dashRefillAsks(rows, best)) {
+        const p = passes.find((q) => q.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window'));
+        const rf = dashRefillPass({ tape, pass: p, budgetWork, windowWork, work, clock });
+        rows.push(rf.row);
+        if (rf.answer && betterAnswer(best, rf.answer)) best = rf.answer;
     }
     // Every pass skipped (a held retry resumed at a pass the run cannot use): the skip itself is the
     // answer — `betterAnswer` never lets it replace what an earlier attempt's passes said.
@@ -879,7 +986,9 @@ export function solverGoalFor(goal, { run, resolved, placement = null, levelSour
     if (goal?.kind === 'exit' && resolved?.pit) {
         // ⛓ S4 — a pit exit → `reach-pit` at the pit TILE the walker resolved (its rect origin = tile·16).
         const { tx, ty } = resolved.pit;
-        return { goal: { kind: 'reach-pit', pit: { tx, ty, x: tx * TILE_SIZE, y: ty * TILE_SIZE } } };
+        // ⛓ PIT PIN SOURCE GUARD (`PIT_LANDING_PICK` ON only): the mapper's `pitSiblings` rides along; OFF it is absent.
+        return { goal: { kind: 'reach-pit', pit: { tx, ty, x: tx * TILE_SIZE, y: ty * TILE_SIZE },
+            ...(Array.isArray(goal.pitSiblings) ? { pitSiblings: goal.pitSiblings } : {}) } };
     }
     if (goal?.kind === 'exit') {
         // ⛓ S5 → STEP-OFF RETIRE — latched ON the goal's teleporter (an arrival on the door) is the

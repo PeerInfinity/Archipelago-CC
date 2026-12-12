@@ -88,7 +88,10 @@ and the rest of the run continues)
 Pre-flight (a GO run refuses outright; a dry run reports "GO WOULD REFUSE")
     · `git fetch --prune origin` fails (a dry run stops too: there is nothing to measure against)
     · the box lock (`$XDG_CACHE_HOME/seedling-box/lock.json`) is held by a live
-      process other than this one's holder (SEEDLING_BOX_LOCK_TOKEN)
+      process other than this one's holder (SEEDLING_BOX_LOCK_TOKEN) AND its
+      tree (the lock's `repo`, realpath'd) is a tree the manifest removes, or the
+      lock names no tree. A live lock on any other tree is logged ("box lock:
+      held by …") and does not refuse; a stale lock (its pid gone) is ignored
     · `gh pr list -R PeerInfinity/Archipelago-CC --state open --json headRefName`
       fails, or an open PR's head is a manifest ref or a manifest tree's branch
     · GO only: --manifest-sha256 is missing or differs from the manifest's sha256
@@ -369,25 +372,33 @@ class Cleaner:
         return self.common_checks(item, rt[0])
 
     # ── pre-flight ───────────────────────────────────────────────────
-    def box_lock_problem(self):
+    def box_lock_problem(self, tree_paths):
+        """(refusal, note). Refuses only for a live lock on a tree the manifest
+        removes (or a lock that names no tree); a live lock elsewhere is a note."""
         f = os.path.join(cache_dir(), 'seedling-box', 'lock.json')
         if not os.path.exists(f):
-            return None
+            return None, None
         try:
             cur = json.load(open(f, encoding='utf-8'))
             pid = int(cur.get('pid'))
         except Exception as e:  # noqa: BLE001 — an unreadable lock is not a free box
-            return f'box lock {f} is unreadable ({e})'
+            return f'box lock {f} is unreadable ({e})', None
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
-            return None  # stale: its holder is gone
+            return None, None  # stale: its holder is gone
         except PermissionError:
             pass
         if cur.get('token') and cur.get('token') == os.environ.get(BOX_TOKEN_ENV):
-            return None  # we run under the holder
-        return (f'box lock held by {cur.get("name")!r} (pid {pid}, {cur.get("kind")}, '
-                f'since {cur.get("since")})')
+            return None, None  # we run under the holder
+        who = (f'{cur.get("name")!r} (pid {pid}, {cur.get("kind")}, since {cur.get("since")}, '
+               f'tree {cur.get("repo")})')
+        repo = cur.get('repo')
+        if not isinstance(repo, str) or not repo:
+            return f'box lock held by {who}: the lock names no tree', None
+        if os.path.realpath(repo) in {os.path.realpath(t) for t in tree_paths}:
+            return f'box lock held by {who}: its tree is one this manifest removes', None
+        return None, f'box lock: held by {who}, not a manifest tree; going on'
 
     def open_pr_problem(self, names):
         rc, out, err = run(['gh', 'pr', 'list', '-R', PR_REPO, '--state', 'open',
@@ -467,9 +478,11 @@ def main(argv=None):
     locs = [i for i in items if i['kind'] == 'local']
     forks = [i for i in items if i['kind'] == 'fork']
 
-    p = c.box_lock_problem()
+    p, note = c.box_lock_problem([t['path'] for t in trees])
     if p:
         refusals.append(p)
+    if note:
+        log(note)
     tree_branches = {w: b for w, b in c.worktrees()}
     names = [i['ref'] for i in locs + forks]
     names += [tree_branches.get(os.path.realpath(t['path'])) for t in trees]

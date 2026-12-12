@@ -31,9 +31,9 @@ const SOURCE = readFileSync(join(HERE, 'solverBot.js'), 'utf8');
 const FAMILY = readFileSync(join(HERE, 'spearPressGateWait.js'), 'utf8');
 
 describe('SPEAR_PRESS_GATE_WAIT — the switch', () => {
-    it('ships OFF, reads its env name, and the name is in the worker\'s table', () => {
-        expect(SPEAR_PRESS_GATE_WAIT_DEFAULT).toBe(false);
-        expect(SPEAR_PRESS_GATE_WAIT.enabled).toBe(process.env.SEEDLING_SPEAR_PRESS_GATE_WAIT === '1');
+    it('ships ON (the WBA split flip, 2026-12-08), reads its env name (=0 opts out), and the name is in the worker\'s table', () => {
+        expect(SPEAR_PRESS_GATE_WAIT_DEFAULT).toBe(true);
+        expect(SPEAR_PRESS_GATE_WAIT.enabled).toBe(process.env.SEEDLING_SPEAR_PRESS_GATE_WAIT !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_SPEAR_PRESS_GATE_WAIT');
     });
 

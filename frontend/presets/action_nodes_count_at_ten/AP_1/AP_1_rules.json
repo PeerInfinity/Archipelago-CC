@@ -1,0 +1,2150 @@
+{
+  "schema_version": 3,
+  "game_name": "Action Nodes",
+  "game_directory": "action_nodes",
+  "archipelago_version": "0.6.7",
+  "generation_seed": 1,
+  "seed_name": "",
+  "player_names": {
+    "1": "Player1"
+  },
+  "regions": {
+    "1": {
+      "Menu": {
+        "name": "Menu",
+        "exits": [
+          {
+            "name": "Menu -> six",
+            "connected_region": "six",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "Menu -> Case",
+            "connected_region": "Case",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "six": {
+        "name": "six",
+        "exits": [
+          {
+            "name": "six -> count_seven",
+            "connected_region": "count_seven",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "six -> ask_bell",
+            "connected_region": "ask_bell",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "six -> watch",
+            "connected_region": "watch",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "six -> ruth_no",
+            "connected_region": "ruth_no",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "six -> hattie",
+            "connected_region": "hattie",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
+      "count_seven": {
+        "name": "count_seven",
+        "exits": [
+          {
+            "name": "count_seven -> count_again",
+            "connected_region": "count_again",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "count_seven -> found",
+            "connected_region": "found",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The lighting box door"
+              }
+            }
+          },
+          {
+            "name": "count_seven -> found_locked",
+            "connected_region": "found_locked",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "count_seven -> six",
+            "connected_region": "six",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Ruth Adeyemi to count the tin when she comes in",
+            "id": 40000003,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Behind the coat rail, the tin in the safe",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "ask_bell": {
+        "name": "ask_bell",
+        "exits": [
+          {
+            "name": "ask_bell -> watch_warned",
+            "connected_region": "watch_warned",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "ask_bell -> six",
+            "connected_region": "six",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Marcus Bell what he knows about the tin",
+            "id": 40000001,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Behind the coat rail",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "count_again": {
+        "name": "count_again",
+        "exits": [
+          {
+            "name": "count_again -> watch_safe",
+            "connected_region": "watch_safe",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The box office, at seven"
+              }
+            }
+          },
+          {
+            "name": "count_again -> count_seven",
+            "connected_region": "count_seven",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Ruth Adeyemi to count the tin again, at eight",
+            "id": 40000002,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The box office, at seven"
+              }
+            },
+            "item": {
+              "name": "Behind the coat rail, after asking",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "watch_safe": {
+        "name": "watch_safe",
+        "exits": [
+          {
+            "name": "watch_safe -> count_again",
+            "connected_region": "count_again",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Watch the box office at the interval, from behind the coat rail (1)",
+            "id": 40000007,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The box office, at seven"
+              }
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "watch_warned": {
+        "name": "watch_warned",
+        "exits": [
+          {
+            "name": "watch_warned -> ask_bell",
+            "connected_region": "ask_bell",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Watch the box office at the interval, from behind the coat rail (2)",
+            "id": 40000008,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The lighting box, before the show",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "watch": {
+        "name": "watch",
+        "exits": [
+          {
+            "name": "watch -> found",
+            "connected_region": "found",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The lighting box door"
+              }
+            }
+          },
+          {
+            "name": "watch -> found_locked",
+            "connected_region": "found_locked",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "watch -> six",
+            "connected_region": "six",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Watch the box office at the interval, from behind the coat rail (3)",
+            "id": 40000009,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "The lighting box door",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
+      },
+      "found": {
+        "name": "found",
+        "exits": [
+          {
+            "name": "found -> count_seven",
+            "connected_region": "count_seven",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "found -> hattie",
+            "connected_region": "hattie",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "found -> watch",
+            "connected_region": "watch",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Bring Ruth Adeyemi to the lighting box (1)",
+            "id": 40000004,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Behind the coat rail"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The lighting box door"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "The office, at eight",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "found_locked": {
+        "name": "found_locked",
+        "exits": [
+          {
+            "name": "found_locked -> count_seven",
+            "connected_region": "count_seven",
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "found_locked -> watch",
+            "connected_region": "watch",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Bring Ruth Adeyemi to the lighting box (2)",
+            "id": 40000005,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Behind the coat rail"
+              }
+            },
+            "item": {
+              "name": "A loose note",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "ruth_no": {
+        "name": "ruth_no",
+        "exits": [
+          {
+            "name": "ruth_no -> six",
+            "connected_region": "six",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Bring Ruth Adeyemi to the lighting box (3)",
+            "id": 40000006,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Behind the coat rail"
+              }
+            },
+            "item": {
+              "name": "The office door",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "hattie": {
+        "name": "hattie",
+        "exits": [
+          {
+            "name": "hattie -> found",
+            "connected_region": "found",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The lighting box door"
+              }
+            }
+          },
+          {
+            "name": "hattie -> six",
+            "connected_region": "six",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Ask Hattie Lund for the spare key to the lighting box",
+            "id": 40000000,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "The lighting box door"
+              }
+            },
+            "item": {
+              "name": "The prompt corner",
+              "player": 1,
+              "advancement": false,
+              "type": "useful"
+            }
+          }
+        ]
+      },
+      "Case": {
+        "name": "Case",
+        "exits": [],
+        "locations": [
+          {
+            "name": "When did the notes go?",
+            "id": 40000010,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Behind the coat rail"
+              }
+            },
+            "item": {
+              "name": "The box office, at seven",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          },
+          {
+            "name": "Who took the notes?",
+            "id": 40000012,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Behind the coat rail"
+              }
+            },
+            "item": {
+              "name": "The lighting box, unlocked",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          },
+          {
+            "name": "Solved: Who took the notes?",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Behind the coat rail"
+              }
+            },
+            "item": {
+              "name": "Solved: Who took the notes?",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          },
+          {
+            "name": "Where are the notes now?",
+            "id": 40000011,
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "The lighting box, unlocked"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Solved: Who took the notes?"
+                  }
+                }
+              ]
+            },
+            "item": {
+              "name": "Victory",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            },
+            "locked": true
+          }
+        ]
+      }
+    }
+  },
+  "start_regions": {
+    "1": {
+      "default": [
+        "Menu"
+      ],
+      "available": []
+    }
+  },
+  "items": {
+    "1": {
+      "The box office, at seven": {
+        "name": "The box office, at seven",
+        "id": 40000004,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The lighting box, before the show": {
+        "name": "The lighting box, before the show",
+        "id": 40000006,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The office, at eight": {
+        "name": "The office, at eight",
+        "id": 40000009,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "Behind the coat rail, the tin in the safe": {
+        "name": "Behind the coat rail, the tin in the safe",
+        "id": 40000003,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "Behind the coat rail, after asking": {
+        "name": "Behind the coat rail, after asking",
+        "id": 40000002,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "Behind the coat rail": {
+        "name": "Behind the coat rail",
+        "id": 40000001,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The lighting box, unlocked": {
+        "name": "The lighting box, unlocked",
+        "id": 40000007,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The lighting box door": {
+        "name": "The lighting box door",
+        "id": 40000005,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "The office door": {
+        "name": "The office door",
+        "id": 40000008,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "The prompt corner": {
+        "name": "The prompt corner",
+        "id": 40000010,
+        "groups": [],
+        "classification": "useful",
+        "type": null,
+        "max_count": 1
+      },
+      "A loose note": {
+        "name": "A loose note",
+        "id": 40000000,
+        "groups": [],
+        "classification": "filler",
+        "type": null,
+        "max_count": 2
+      },
+      "Victory": {
+        "name": "Victory",
+        "id": 40000011,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Solved: Who took the notes?": {
+        "name": "Solved: Who took the notes?",
+        "id": null,
+        "groups": [
+          "Event"
+        ],
+        "classification": "progression",
+        "event": true,
+        "type": "Event",
+        "max_count": 1
+      }
+    }
+  },
+  "item_groups": {
+    "1": []
+  },
+  "itempool_counts": {
+    "1": {
+      "The box office, at seven": 1,
+      "The lighting box, before the show": 1,
+      "The office, at eight": 1,
+      "Behind the coat rail, the tin in the safe": 1,
+      "Behind the coat rail, after asking": 1,
+      "Behind the coat rail": 1,
+      "The lighting box, unlocked": 1,
+      "The lighting box door": 1,
+      "The office door": 1,
+      "The prompt corner": 1,
+      "A loose note": 2,
+      "Victory": 1,
+      "Solved: Who took the notes?": 1
+    }
+  },
+  "world": {
+    "1": {
+      "game": "Action Nodes",
+      "world_class_name": "ActionNodesWorld",
+      "options": {},
+      "world_directory": "action_nodes",
+      "slot_data": {
+        "mystery": {
+          "story": "count-at-ten",
+          "version": "1ea54b9b3020",
+          "case": "cases/miniatures/count-at-ten",
+          "goal": "q.where",
+          "locations": {
+            "When did the notes go?": "q.when",
+            "Who took the notes?": "q.who",
+            "Where are the notes now?": "q.where"
+          },
+          "items": {
+            "The box office, at seven": "count_seven",
+            "The lighting box, before the show": "ask_bell",
+            "The office, at eight": "count_again",
+            "Behind the coat rail, the tin in the safe": "watch_safe",
+            "Behind the coat rail, after asking": "watch_warned",
+            "Behind the coat rail": "watch",
+            "The lighting box, unlocked": "found",
+            "The lighting box door": "found_locked",
+            "The office door": "ruth_no",
+            "The prompt corner": "hattie"
+          }
+        }
+      }
+    }
+  },
+  "game_info": {
+    "1": {
+      "completion_condition": {
+        "type": "item_check",
+        "item": "Victory"
+      }
+    }
+  },
+  "helpers": {},
+  "exporter": {
+    "1": {
+      "assume_bidirectional_exits": false
+    }
+  },
+  "canonical_placements": {
+    "1": {}
+  },
+  "progression_mapping": {
+    "1": {}
+  },
+  "starting_items": {
+    "1": []
+  },
+  "preset_sidecars": {
+    "1": {
+      "six": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "six",
+          "name": "Friday, six o'clock",
+          "kind": "start",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "exits": [
+            {
+              "exit_id": "count_seven",
+              "exitName": "six -> count_seven",
+              "targetRegion": "count_seven"
+            },
+            {
+              "exit_id": "ask_bell",
+              "exitName": "six -> ask_bell",
+              "targetRegion": "ask_bell"
+            },
+            {
+              "exit_id": "watch",
+              "exitName": "six -> watch",
+              "targetRegion": "watch"
+            },
+            {
+              "exit_id": "ruth_no",
+              "exitName": "six -> ruth_no",
+              "targetRegion": "ruth_no"
+            },
+            {
+              "exit_id": "hattie",
+              "exitName": "six -> hattie",
+              "targetRegion": "hattie"
+            }
+          ]
+        }
+      },
+      "count_seven": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "count_seven",
+          "name": "Ask Ruth Adeyemi to count the tin when she comes in",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "six"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "count_again",
+              "exitName": "count_seven -> count_again",
+              "targetRegion": "count_again"
+            },
+            {
+              "exit_id": "found",
+              "exitName": "count_seven -> found",
+              "targetRegion": "found"
+            },
+            {
+              "exit_id": "found_locked",
+              "exitName": "count_seven -> found_locked",
+              "targetRegion": "found_locked"
+            },
+            {
+              "exit_id": "six",
+              "exitName": "count_seven -> six",
+              "targetRegion": "six",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 2,
+            "until": 2
+          },
+          "location": "Ask Ruth Adeyemi to count the tin when she comes in"
+        }
+      },
+      "ask_bell": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "ask_bell",
+          "name": "Ask Marcus Bell what he knows about the tin",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "six"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "watch_warned",
+              "exitName": "ask_bell -> watch_warned",
+              "targetRegion": "watch_warned"
+            },
+            {
+              "exit_id": "six",
+              "exitName": "ask_bell -> six",
+              "targetRegion": "six",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 2
+          },
+          "shuts": [
+            "watch"
+          ],
+          "location": "Ask Marcus Bell what he knows about the tin"
+        }
+      },
+      "count_again": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "count_again",
+          "name": "Ask Ruth Adeyemi to count the tin again, at eight",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "count_seven": {
+                "name": "Read: The box office, at seven",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "count_seven"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "watch_safe",
+              "exitName": "count_again -> watch_safe",
+              "targetRegion": "watch_safe"
+            },
+            {
+              "exit_id": "count_seven",
+              "exitName": "count_again -> count_seven",
+              "targetRegion": "count_seven",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 4,
+            "until": 4
+          },
+          "shuts": [
+            "watch"
+          ],
+          "location": "Ask Ruth Adeyemi to count the tin again, at eight"
+        }
+      },
+      "watch_safe": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "watch_safe",
+          "name": "Watch the box office at the interval, from behind the coat rail (1)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "count_again"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "count_again",
+              "exitName": "watch_safe -> count_again",
+              "targetRegion": "count_again",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 5,
+            "until": 5
+          },
+          "location": "Watch the box office at the interval, from behind the coat rail (1)"
+        }
+      },
+      "watch_warned": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "watch_warned",
+          "name": "Watch the box office at the interval, from behind the coat rail (2)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "ask_bell"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "ask_bell",
+              "exitName": "watch_warned -> ask_bell",
+              "targetRegion": "ask_bell",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 5,
+            "until": 5
+          },
+          "location": "Watch the box office at the interval, from behind the coat rail (2)"
+        }
+      },
+      "watch": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "watch",
+          "name": "Watch the box office at the interval, from behind the coat rail (3)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "six"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "found",
+              "exitName": "watch -> found",
+              "targetRegion": "found"
+            },
+            {
+              "exit_id": "found_locked",
+              "exitName": "watch -> found_locked",
+              "targetRegion": "found_locked"
+            },
+            {
+              "exit_id": "six",
+              "exitName": "watch -> six",
+              "targetRegion": "six",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 5,
+            "until": 5
+          },
+          "location": "Watch the box office at the interval, from behind the coat rail (3)"
+        }
+      },
+      "found": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "found",
+          "name": "Bring Ruth Adeyemi to the lighting box (1)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "watch": {
+                "name": "Read: Behind the coat rail",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "count_seven",
+              "hattie",
+              "watch"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "count_seven",
+              "exitName": "found -> count_seven",
+              "targetRegion": "count_seven",
+              "reverse": true
+            },
+            {
+              "exit_id": "hattie",
+              "exitName": "found -> hattie",
+              "targetRegion": "hattie",
+              "reverse": true
+            },
+            {
+              "exit_id": "watch",
+              "exitName": "found -> watch",
+              "targetRegion": "watch",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 6,
+            "until": 7
+          },
+          "location": "Bring Ruth Adeyemi to the lighting box (1)"
+        }
+      },
+      "found_locked": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "found_locked",
+          "name": "Bring Ruth Adeyemi to the lighting box (2)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "watch": {
+                "name": "Read: Behind the coat rail",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "count_seven",
+              "watch"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "count_seven",
+              "exitName": "found_locked -> count_seven",
+              "targetRegion": "count_seven",
+              "reverse": true
+            },
+            {
+              "exit_id": "watch",
+              "exitName": "found_locked -> watch",
+              "targetRegion": "watch",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 6,
+            "until": 7
+          },
+          "location": "Bring Ruth Adeyemi to the lighting box (2)"
+        }
+      },
+      "ruth_no": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "ruth_no",
+          "name": "Bring Ruth Adeyemi to the lighting box (3)",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "watch": {
+                "name": "Read: Behind the coat rail",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "six"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "six",
+              "exitName": "ruth_no -> six",
+              "targetRegion": "six",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 6,
+            "until": 7
+          },
+          "location": "Bring Ruth Adeyemi to the lighting box (3)"
+        }
+      },
+      "hattie": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "hattie",
+          "name": "Ask Hattie Lund for the spare key to the lighting box",
+          "kind": "check",
+          "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {
+              "found_locked": {
+                "name": "Read: The lighting box door",
+                "amount": 1
+              }
+            },
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [
+            [
+              "six"
+            ]
+          ],
+          "exits": [
+            {
+              "exit_id": "found",
+              "exitName": "hattie -> found",
+              "targetRegion": "found"
+            },
+            {
+              "exit_id": "six",
+              "exitName": "hattie -> six",
+              "targetRegion": "six",
+              "reverse": true
+            }
+          ],
+          "window": {
+            "from": 0,
+            "until": 1
+          },
+          "location": "Ask Hattie Lund for the spare key to the lighting box"
+        }
+      },
+      "Case": {
+        "substrate": "action_nodes",
+        "render_hint": "action_nodes",
+        "playable_payload": {
+          "node_id": "Case",
+          "name": "Case",
+          "kind": "case",
+          "time": 0,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
+          "story": "count-at-ten",
+          "questions": [
+            {
+              "question": "q.when",
+              "location": "When did the notes go?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "Behind the coat rail"
+                  ],
+                  "requires": []
+                }
+              ]
+            },
+            {
+              "question": "q.who",
+              "location": "Who took the notes?",
+              "goal": false,
+              "ways": [
+                {
+                  "items": [
+                    "Behind the coat rail"
+                  ],
+                  "requires": []
+                }
+              ],
+              "solved_event": "Solved: Who took the notes?"
+            },
+            {
+              "question": "q.where",
+              "location": "Where are the notes now?",
+              "goal": true,
+              "ways": [
+                {
+                  "items": [
+                    "The lighting box, unlocked"
+                  ],
+                  "requires": [
+                    "q.who"
+                  ]
+                }
+              ]
+            }
+          ],
+          "exits": []
+        }
+      }
+    }
+  },
+  "action_nodes": {
+    "1": {
+      "schema_version": 1,
+      "graph_id": "count-at-ten",
+      "name": "Count at Ten",
+      "loop": {
+        "mana": 8
+      },
+      "stats": {
+        "count_seven": {
+          "name": "Read: The box office, at seven"
+        },
+        "ask_bell": {
+          "name": "Read: The lighting box, before the show"
+        },
+        "count_again": {
+          "name": "Read: The office, at eight"
+        },
+        "watch_safe": {
+          "name": "Read: Behind the coat rail, the tin in the safe"
+        },
+        "watch_warned": {
+          "name": "Read: Behind the coat rail, after asking"
+        },
+        "watch": {
+          "name": "Read: Behind the coat rail"
+        },
+        "found": {
+          "name": "Read: The lighting box, unlocked"
+        },
+        "found_locked": {
+          "name": "Read: The lighting box door"
+        },
+        "ruth_no": {
+          "name": "Read: The office door"
+        },
+        "hattie": {
+          "name": "Read: The prompt corner"
+        }
+      },
+      "resources": {},
+      "boosts": {
+        "The box office, at seven": {
+          "boon_id": "paper-count_seven",
+          "stats": {
+            "count_seven": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The lighting box, before the show": {
+          "boon_id": "paper-ask_bell",
+          "stats": {
+            "ask_bell": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The office, at eight": {
+          "boon_id": "paper-count_again",
+          "stats": {
+            "count_again": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Behind the coat rail, the tin in the safe": {
+          "boon_id": "paper-watch_safe",
+          "stats": {
+            "watch_safe": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Behind the coat rail, after asking": {
+          "boon_id": "paper-watch_warned",
+          "stats": {
+            "watch_warned": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "Behind the coat rail": {
+          "boon_id": "paper-watch",
+          "stats": {
+            "watch": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The lighting box, unlocked": {
+          "boon_id": "paper-found",
+          "stats": {
+            "found": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The lighting box door": {
+          "boon_id": "paper-found_locked",
+          "stats": {
+            "found_locked": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The office door": {
+          "boon_id": "paper-ruth_no",
+          "stats": {
+            "ruth_no": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "The prompt corner": {
+          "boon_id": "paper-hattie",
+          "stats": {
+            "hattie": 1
+          },
+          "resources": {},
+          "mana": 0
+        },
+        "A loose note": {
+          "boon_id": "loose-note",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        },
+        "Solved: Who took the notes?": {
+          "boon_id": "Solved: Who took the notes?",
+          "stats": {},
+          "resources": {},
+          "mana": 0
+        }
+      },
+      "mana_per_item_default": 10,
+      "start": "six",
+      "goal": "Case",
+      "action": "act",
+      "settings": {
+        "xpGainScale": 1,
+        "xpEffect": "none"
+      },
+      "clock": {
+        "start": "18:00",
+        "minutesPerUnit": 30
+      },
+      "pool": {
+        "name": "Time",
+        "unit": "h"
+      },
+      "mystery": {
+        "present": {
+          "day": 8
+        },
+        "box": {
+          "kind": "learnt",
+          "told": {
+            "count_seven": {
+              "window": null
+            },
+            "ask_bell": {
+              "window": null
+            },
+            "watch_safe": {
+              "window": null,
+              "after": false
+            },
+            "watch_warned": {
+              "window": null,
+              "after": false
+            },
+            "watch": {
+              "window": null
+            },
+            "found": {
+              "window": null,
+              "after": "paper-found_locked"
+            },
+            "found_locked": {
+              "window": null,
+              "after": "paper-ruth_no"
+            },
+            "ruth_no": {
+              "window": null
+            },
+            "hattie": {
+              "window": "paper-found_locked"
+            }
+          }
+        }
+      }
+    }
+  },
+  "sphere_log": [
+    {
+      "type": "metadata",
+      "seed": 1,
+      "seed_name": "",
+      "event_locations": {},
+      "event_items": {}
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {},
+            "resolved_items": {}
+          },
+          "new_accessible_locations": [
+            "Ask Marcus Bell what he knows about the tin",
+            "Ask Ruth Adeyemi to count the tin when she comes in",
+            "Watch the box office at the interval, from behind the coat rail (2)",
+            "Watch the box office at the interval, from behind the coat rail (3)"
+          ],
+          "new_accessible_regions": [
+            "ask_bell",
+            "Case",
+            "count_again",
+            "count_seven",
+            "found_locked",
+            "hattie",
+            "Menu",
+            "ruth_no",
+            "six",
+            "watch",
+            "watch_warned"
+          ],
+          "sphere_locations": []
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Behind the coat rail": 1
+            },
+            "resolved_items": {
+              "Behind the coat rail": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Bring Ruth Adeyemi to the lighting box (2)",
+            "Bring Ruth Adeyemi to the lighting box (3)",
+            "Solved: Who took the notes?",
+            "When did the notes go?",
+            "Who took the notes?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Ask Marcus Bell what he knows about the tin"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "0.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The lighting box door": 1
+            },
+            "resolved_items": {
+              "The lighting box door": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Hattie Lund for the spare key to the lighting box",
+            "Bring Ruth Adeyemi to the lighting box (1)"
+          ],
+          "new_accessible_regions": [
+            "found"
+          ],
+          "sphere_locations": [
+            "Watch the box office at the interval, from behind the coat rail (3)"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Solved: Who took the notes?": 1
+            },
+            "resolved_items": {
+              "Solved: Who took the notes?": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Solved: Who took the notes?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.2",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The box office, at seven": 1
+            },
+            "resolved_items": {
+              "The box office, at seven": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Ask Ruth Adeyemi to count the tin again, at eight",
+            "Watch the box office at the interval, from behind the coat rail (1)"
+          ],
+          "new_accessible_regions": [
+            "watch_safe"
+          ],
+          "sphere_locations": [
+            "When did the notes go?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.3",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "The lighting box, unlocked": 1
+            },
+            "resolved_items": {
+              "The lighting box, unlocked": 1
+            }
+          },
+          "new_accessible_locations": [
+            "Where are the notes now?"
+          ],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Who took the notes?"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "2.1",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Victory": 1
+            },
+            "resolved_items": {
+              "Victory": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Where are the notes now?"
+          ]
+        }
+      }
+    }
+  ],
+  "procgen_metadata": {
+    "1": {
+      "driver": "action-graph-compiler",
+      "graph_id": "count-at-ten",
+      "graph_path": "frontend/modules/actionNodes/graphs/count-at-ten.json",
+      "region_count": 13,
+      "action_logic": {
+        "search": {
+          "item_combinations": 2048,
+          "max_states_per_combination": 59,
+          "state_budget": 200000
+        },
+        "targets": {
+          "Ask Ruth Adeyemi to count the tin when she comes in": {
+            "node": "count_seven",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask Ruth Adeyemi to count the tin when she comes in",
+                "steps": [
+                  "count_seven"
+                ],
+                "mana_left": 5
+              }
+            ]
+          },
+          "Ask Marcus Bell what he knows about the tin": {
+            "node": "ask_bell",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask Marcus Bell what he knows about the tin",
+                "steps": [
+                  "ask_bell"
+                ],
+                "mana_left": 7
+              }
+            ]
+          },
+          "Ask Ruth Adeyemi to count the tin again, at eight": {
+            "node": "count_again",
+            "kind": "check",
+            "rule": "Has(The box office, at seven)",
+            "witnesses": [
+              {
+                "items": {
+                  "The box office, at seven": 1
+                },
+                "plan": "Ask Ruth Adeyemi to count the tin when she comes in → Ask Ruth Adeyemi to count the tin again, at eight",
+                "steps": [
+                  "count_seven",
+                  "count_again"
+                ],
+                "mana_left": 3
+              }
+            ]
+          },
+          "Watch the box office at the interval, from behind the coat rail (1)": {
+            "node": "watch_safe",
+            "kind": "check",
+            "rule": "Has(The box office, at seven)",
+            "witnesses": [
+              {
+                "items": {
+                  "The box office, at seven": 1
+                },
+                "plan": "Ask Ruth Adeyemi to count the tin when she comes in → Ask Ruth Adeyemi to count the tin again, at eight → Watch the box office at the interval, from behind the coat rail (1)",
+                "steps": [
+                  "count_seven",
+                  "count_again",
+                  "watch_safe"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Watch the box office at the interval, from behind the coat rail (2)": {
+            "node": "watch_warned",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Ask Marcus Bell what he knows about the tin → Watch the box office at the interval, from behind the coat rail (2)",
+                "steps": [
+                  "ask_bell",
+                  "watch_warned"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Watch the box office at the interval, from behind the coat rail (3)": {
+            "node": "watch",
+            "kind": "check",
+            "rule": "True",
+            "witnesses": [
+              {
+                "items": {},
+                "plan": "Watch the box office at the interval, from behind the coat rail (3)",
+                "steps": [
+                  "watch"
+                ],
+                "mana_left": 2
+              }
+            ]
+          },
+          "Bring Ruth Adeyemi to the lighting box (1)": {
+            "node": "found",
+            "kind": "check",
+            "rule": "Has(Behind the coat rail) & Has(The lighting box door)",
+            "witnesses": [
+              {
+                "items": {
+                  "Behind the coat rail": 1,
+                  "The lighting box door": 1
+                },
+                "plan": "Ask Hattie Lund for the spare key to the lighting box → Ask Ruth Adeyemi to count the tin when she comes in → Watch the box office at the interval, from behind the coat rail (3) → Bring Ruth Adeyemi to the lighting box (1)",
+                "steps": [
+                  "hattie",
+                  "count_seven",
+                  "watch",
+                  "found"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "Bring Ruth Adeyemi to the lighting box (2)": {
+            "node": "found_locked",
+            "kind": "check",
+            "rule": "Has(Behind the coat rail)",
+            "witnesses": [
+              {
+                "items": {
+                  "Behind the coat rail": 1
+                },
+                "plan": "Ask Ruth Adeyemi to count the tin when she comes in → Watch the box office at the interval, from behind the coat rail (3) → Bring Ruth Adeyemi to the lighting box (2)",
+                "steps": [
+                  "count_seven",
+                  "watch",
+                  "found_locked"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "Bring Ruth Adeyemi to the lighting box (3)": {
+            "node": "ruth_no",
+            "kind": "check",
+            "rule": "Has(Behind the coat rail)",
+            "witnesses": [
+              {
+                "items": {
+                  "Behind the coat rail": 1
+                },
+                "plan": "Bring Ruth Adeyemi to the lighting box (3)",
+                "steps": [
+                  "ruth_no"
+                ],
+                "mana_left": 1
+              }
+            ]
+          },
+          "Ask Hattie Lund for the spare key to the lighting box": {
+            "node": "hattie",
+            "kind": "check",
+            "rule": "Has(The lighting box door)",
+            "witnesses": [
+              {
+                "items": {
+                  "The lighting box door": 1
+                },
+                "plan": "Ask Hattie Lund for the spare key to the lighting box",
+                "steps": [
+                  "hattie"
+                ],
+                "mana_left": 7
+              }
+            ]
+          },
+          "When did the notes go?": {
+            "question": "q.when",
+            "kind": "question",
+            "rule": "Has(Behind the coat rail)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          },
+          "Who took the notes?": {
+            "question": "q.who",
+            "kind": "question",
+            "rule": "Has(Behind the coat rail)",
+            "checked_by": "the mystery page (mystery:questionSolved)",
+            "solved_event": "Solved: Who took the notes?"
+          },
+          "Where are the notes now?": {
+            "question": "q.where",
+            "kind": "goal",
+            "rule": "Has(The lighting box, unlocked) & Has(Solved: Who took the notes?)",
+            "checked_by": "the mystery page (mystery:questionSolved)"
+          }
+        },
+        "exits": {
+          "six -> count_seven": "True",
+          "six -> ask_bell": "True",
+          "count_seven -> count_again": "True",
+          "count_again -> watch_safe": "Has(The box office, at seven)",
+          "ask_bell -> watch_warned": "True",
+          "six -> watch": "True",
+          "count_seven -> found": "Has(The lighting box door)",
+          "hattie -> found": "Has(The lighting box door)",
+          "watch -> found": "Has(The lighting box door)",
+          "count_seven -> found_locked": "True",
+          "watch -> found_locked": "True",
+          "six -> ruth_no": "True",
+          "six -> hattie": "True"
+        },
+        "placements": {
+          "Who took the notes?": "The lighting box, unlocked",
+          "When did the notes go?": "The box office, at seven",
+          "Ask Marcus Bell what he knows about the tin": "Behind the coat rail",
+          "Watch the box office at the interval, from behind the coat rail (3)": "The lighting box door",
+          "Watch the box office at the interval, from behind the coat rail (2)": "The lighting box, before the show",
+          "Bring Ruth Adeyemi to the lighting box (1)": "The office, at eight",
+          "Ask Ruth Adeyemi to count the tin when she comes in": "Behind the coat rail, the tin in the safe",
+          "Ask Ruth Adeyemi to count the tin again, at eight": "Behind the coat rail, after asking",
+          "Bring Ruth Adeyemi to the lighting box (3)": "The office door",
+          "Ask Hattie Lund for the spare key to the lighting box": "The prompt corner",
+          "Watch the box office at the interval, from behind the coat rail (1)": "A loose note",
+          "Bring Ruth Adeyemi to the lighting box (2)": "A loose note"
+        },
+        "progression_items": [
+          "Behind the coat rail",
+          "The box office, at seven",
+          "The lighting box door",
+          "The lighting box, unlocked"
+        ],
+        "a6": {
+          "every_check_earnable": true,
+          "sphere_log_reaches_goal": true,
+          "sphere_log_advancement_picks": [
+            "Ask Marcus Bell what he knows about the tin",
+            "Watch the box office at the interval, from behind the coat rail (3)",
+            "Solved: Who took the notes?",
+            "When did the notes go?",
+            "Who took the notes?",
+            "Where are the notes now?"
+          ],
+          "spheres": [
+            {
+              "sphere": 0,
+              "open_at_once": 4,
+              "checks": [
+                "Ask Ruth Adeyemi to count the tin when she comes in",
+                "Ask Marcus Bell what he knows about the tin",
+                "Watch the box office at the interval, from behind the coat rail (2)",
+                "Watch the box office at the interval, from behind the coat rail (3)"
+              ]
+            },
+            {
+              "sphere": 1,
+              "open_at_once": 6,
+              "checks": [
+                "Bring Ruth Adeyemi to the lighting box (1)",
+                "Bring Ruth Adeyemi to the lighting box (2)",
+                "Bring Ruth Adeyemi to the lighting box (3)",
+                "Ask Hattie Lund for the spare key to the lighting box",
+                "When did the notes go?",
+                "Who took the notes?"
+              ]
+            },
+            {
+              "sphere": 2,
+              "open_at_once": 3,
+              "checks": [
+                "Ask Ruth Adeyemi to count the tin again, at eight",
+                "Watch the box office at the interval, from behind the coat rail (1)",
+                "Where are the notes now?"
+              ]
+            }
+          ],
+          "statement": "A check is in logic exactly when a one-loop plan earns it with the items held; the fill places an unchecked in-logic check whenever the game is not waiting on another world, so every loop not waiting can earn one."
+        }
+      }
+    }
+  },
+  "provenance": {
+    "1": {
+      "generator": "frontend/modules/actionNodes/actionGraphCompiler.js",
+      "graph_id": "count-at-ten",
+      "graph_provenance": {
+        "sources": {
+          "case": {
+            "type": "game",
+            "name": "Count at Ten (mystery-clue-game miniature)",
+            "repo": "PeerInfinity/mystery-clue-game",
+            "commit": "9150ebe",
+            "files": [
+              "cases/miniatures/count-at-ten/visits.json"
+            ],
+            "note": "the 10 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows), the 10 paper titles, the day of 8 half hours and its first time (\"Friday, six o'clock\"), and the three questions (q.when; q.who; q.where, the goal, which requires q.who), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text, no effect labels"
+          },
+          "an-countten1": {
+            "type": "model",
+            "model": "claude-opus-5-5",
+            "date": "2026-12-08",
+            "session": "actionnodes-countten1",
+            "note": "The case as a timed, typed ActionNodes world without regions (slice AN-COUNTTEN-1), in The Last Tide's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the ten papers are the items, shuffled across the ten visits and the two questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `after` and `shuts` are the case's links (`visitLinksOf`: an empty `after` is the start, crossed with each `needs.caused` effect's causers); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'). The export has no travel, so the world has no regions. One unit is half an hour; the clock starts at six (the case's first time, read by hand). Visits that share a label are numbered \" (n)\" in the case's file order. Region XP off (a timed world).",
+            "approved": {
+              "by": "planner concept-library-content-planning-12 (Robert's rulings 'Host Count at Ten (Recommended)' 2026-12-07, and 2026-12-08 'Yes, use them (Recommended)', which OKs its names, and 'Yes, numbered (Recommended)', the shared labels)",
+              "date": "2026-12-08",
+              "ruling": "count-at-ten hosted as a typed ActionNodes world"
+            }
+          }
+        },
+        "default": "an-countten1"
+      }
+    }
+  },
+  "loop_costs": {
+    "1": {
+      "version": "1.0",
+      "generatedFrom": "action-graph:count-at-ten",
+      "regions": {
+        "Menu": {
+          "moveCost": 0,
+          "xpEffect": "none"
+        },
+        "six": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 0
+          }
+        },
+        "count_seven": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "ask_bell": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "count_again": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "watch_safe": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "watch_warned": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "watch": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "found": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "found_locked": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "ruth_no": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "hattie": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1,
+          "actions": {
+            "act": 1
+          }
+        },
+        "Case": {
+          "moveCost": 0,
+          "xpEffect": "none",
+          "xpGainScale": 1
+        }
+      },
+      "locations": {},
+      "defaultRegionCost": 0,
+      "defaultLocationCost": 10,
+      "defaultRegionXpEffect": "none"
+    }
+  },
+  "discovery_mode": {
+    "1": {
+      "enabled": true,
+      "bundle": "actionNodes"
+    }
+  }
+}

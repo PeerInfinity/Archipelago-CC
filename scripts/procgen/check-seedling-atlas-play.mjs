@@ -43,7 +43,7 @@
  * check-seedling-wasm-bridge.mjs.
  *
  * Run: node scripts/procgen/check-seedling-atlas-play.mjs [--host=http://localhost:8000]
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at a hardcoded `localhost:8000` and it reads `--host=` by hand rather than via `arg('host')`, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -64,6 +64,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { FLASH_PANEL, clickPanelTab, slotBlockOf } from './seedlingRoomPlay.js';
 import { returnKey, returnSpawnTable } from '../../frontend/modules/flashPanel/seedlingReturnSpawns.js';
 
@@ -133,8 +134,7 @@ const START_ARRIVAL = arrivalAt(START_REGION, START_SPAWN);
  *
  *   node scripts/procgen/check-seedling-atlas-play.mjs --host=http://localhost:8129
  */
-const HOST = (process.argv.find((a) => a.startsWith('--host=')) ?? '--host=http://localhost:8000')
-    .slice('--host='.length).replace(/\/+$/, '');
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 const URL = `${HOST}/frontend/?game=seedling_atlas&seed=1`;
 
 const browser = await chromium.launch({

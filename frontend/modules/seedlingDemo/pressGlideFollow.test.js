@@ -36,9 +36,9 @@ const FAMILY = readFileSync(join(HERE, 'pressGlideFollow.js'), 'utf8');
 const press = (dir, extra = {}) => ({ verb: 'press', dir, to: { tx: 0, ty: 0 }, ...extra });
 
 describe('PRESS_GLIDE_FOLLOW — the switch', () => {
-    it('ships OFF, reads its env name, and the name is in the worker\'s table', () => {
-        expect(PRESS_GLIDE_FOLLOW_DEFAULT).toBe(false);
-        expect(PRESS_GLIDE_FOLLOW.enabled).toBe(process.env.SEEDLING_PRESS_GLIDE_FOLLOW === '1');
+    it('ships ON (the WBA split flip, 2026-12-08), reads its env name (=0 opts out), and the name is in the worker\'s table', () => {
+        expect(PRESS_GLIDE_FOLLOW_DEFAULT).toBe(true);
+        expect(PRESS_GLIDE_FOLLOW.enabled).toBe(process.env.SEEDLING_PRESS_GLIDE_FOLLOW !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_PRESS_GLIDE_FOLLOW');
     });
 

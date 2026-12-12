@@ -141,7 +141,7 @@ describe('the flashPanel module activates itself on a region load (U1)', () => {
         fire(FLASH_SEEDLING_LOAD_REGION_EVENT, { region_id: 'r', world: null });
         stop();
         expect(published.filter((p) => p.ev === 'ui:activatePanel'))
-            .toEqual([{ ev: 'ui:activatePanel', data: { panelId: 'flashPanel' } }]);
+            .toEqual([{ ev: 'ui:activatePanel', data: { panelId: 'flashPanel', ensure: false } }]);
     });
 
     it('…and gives the GAME the keyboard with it (U2a): the load asks the panel to focus the game', () => {

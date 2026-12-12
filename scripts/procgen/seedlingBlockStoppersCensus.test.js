@@ -60,7 +60,8 @@ describe('the bodies on the pushed blocks\' cells', () => {
         expect(inert.length).toBeGreaterThan(0);
         for (const r of inert) {
             expect({ level: r.level, crossing: r.crossing, verdict: r.verdict, inert: r.inert, critical: r.critical.map((t) => t.join(',')), killHeld: r.killHeld })
-                .toEqual({ level: 40, crossing: 'r32c36 -> r36c35', verdict: "CAN'T-GATE", inert: 'r26c13', critical: ['36,37'], killHeld: false });
+                // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): the near side is level_40__r35c20 now (K-b′ cuts r26c13); same verdict, same cell.
+                .toEqual({ level: 40, crossing: 'r32c36 -> r36c35', verdict: "CAN'T-GATE", inert: 'r35c20', critical: ['36,37'], killHeld: false });
         }
         // ⛓ MUTANT (no inert check): each would read MOBILE — a critical cell on a mobile body's range.
         expect(inert.filter((r) => r.critical.length && r.movement !== 'static').length).toBe(inert.length);

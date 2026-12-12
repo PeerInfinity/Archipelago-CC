@@ -5,6 +5,7 @@
  * must stay off the rows (default OFF: today's sweep is unchanged).
  */
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,6 +38,14 @@ describe('captureRequest / restoreRequest', () => {
         expect(back.staging.persistence.get(40)).toBeInstanceOf(Set);
         expect(back.source.records).toBeInstanceOf(Map);
         expect(back.staging.t).toBe(Infinity);
+    });
+
+    it('tags another realm\'s Map and Set too (the JS runtime page builds its request in an iframe)', () => {
+        const foreign = runInNewContext('({ records: new Map([[12, { level: 12 }]]), keys: new Set(["right"]) })');
+        expect(foreign.records instanceof Map).toBe(false);
+        const back = restoreRequest(JSON.parse(JSON.stringify(captureRequest({ source: { records: foreign.records }, perTick: [foreign.keys] }))));
+        expect(back.source.records).toEqual(new Map([[12, { level: 12 }]]));
+        expect(back.perTick[0]).toEqual(new Set(['right']));
     });
 
     it('drops levelSource exactly as the worker service does (the worker rebuilds it from source.records)', () => {

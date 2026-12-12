@@ -165,7 +165,7 @@ describe('SHIPPED_PRESETS', () => {
         expect(p.state.substrateQuotas).toEqual({});
         expect(p.state.libraries.map(({ source, file, count }) => [source, file, count])).toEqual([
             ['served', 'demo-maze-pack.json', 3],
-            ['served', 'demo-bounce-pack.json', 2],
+            ['served', 'demo-bounce-pack.json', 3],
         ]);
     });
 

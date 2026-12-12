@@ -112,6 +112,7 @@ import SEEDLING_PLAYTHROUGH_ATLAS_DOC from './atlases/seedling-playthrough.json'
 // ⛓ LIGHTS WIRING — import-free (the model's switches as data; the panel's closure already holds it through
 // `seedlingContactSettings.js`): a wired boss fight is walked only while its switch is ON (`BOUND_BOSS_FIGHTS`).
 import { CONTACT_FIDELITY } from '../seedlingDemo/contactFidelity.js';
+import { pitExitsField, pitSiblingsField } from '../seedlingDemo/pitLandingPick.js';
 
 /** The substrate this controller walks (the default instance; J3 builds a second for the atlas rooms). */
 export const SEEDLING_PLAYBACK_SUBSTRATE = 'flash_seedling_gen';
@@ -220,7 +221,9 @@ export function resolveSeedlingAtlasGoal(target, atlas, { liveLevel = null, regi
             if (!Array.isArray(exit.exit_tiles) || exit.exit_tiles.length === 0) {
                 return { refused: `the atlas exit "${name}" marks no exit tiles to walk onto` };
             }
-            return { goal: { kind: 'exit', level: payload.level, tiles: exit.exit_tiles, name } };
+            // ⛓ PIT PIN SOURCE GUARD: `atlas.pitExits` exists only with `PIT_LANDING_PICK` ON (`realRoomPlaybackMap`).
+            return { goal: { kind: 'exit', level: payload.level, tiles: exit.exit_tiles, name,
+                ...pitSiblingsField(atlas?.pitExits, name) } };
         }
         // ⛓ VANILLA MAP — a rules exit between two sub-regions of ONE level is a LOGICAL link (it carries a
         // rule, not a door): no sidecar marks a tile for it. ⛓ LOGICAL LINKS (§5.17) — it is answered as a
@@ -530,17 +533,20 @@ export function realRoomPlaybackMap(loaded, rawRules, { atlases = [SEEDLING_PLAY
     const player = roomPlayerOf(playerId);
     const regions = new Map(atlasRoomRegions(rawRules, player).map(({ region }) => [region,
         rawRules.preset_sidecars[player][region].playable_payload]));
+    // ⛓ PIT PIN SOURCE GUARD (`PIT_LANDING_PICK` ON only, read on this MAIN thread): the AP pit exits' source and
+    // target regions, for the exit resolve's `pitSiblings`. OFF `{}`: the map is byte-identical.
+    const pit = pitExitsField(rawRules, player);
     if (loaded.arm === RANDOMIZER_ARMS.ATLAS) {
         const ev = runtimeEventsOf(rawRules, player);
         return { arm: RANDOMIZER_ARMS.ATLAS, entries: loaded.entries ?? [], refused: ev.refused.length ? [...(loaded.refused ?? []), ...ev.refused] : loaded.refused ?? [],
-            events: ev.events, regions, links: realRoomLinks(rawRules, regions) };
+            events: ev.events, regions, links: realRoomLinks(rawRules, regions), ...pit };
     }
     // The vanilla arm's result carries no `arm` field (its shape predates the other two): it is the arm
     // whose load DELIVERED a rewritten set.
     if (!loaded.set) return null;
-    return vanillaArmPlaybackMap({ entries: loaded.entries ?? [], encounters: loaded.encounters ?? [],
+    return { ...vanillaArmPlaybackMap({ entries: loaded.entries ?? [], encounters: loaded.encounters ?? [],
         reports: loaded.reports ?? [], set: loaded.set, regions, rules: rawRules, playerId: player,
-        ...rulesAtlasOf(rawRules, atlases, player) });
+        ...rulesAtlasOf(rawRules, atlases, player) }), ...pit };
 }
 
 const ROOMS_OF = Object.freeze({ flash_seedling_gen: 'generated rooms', flash_seedling: 'atlas rooms' });

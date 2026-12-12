@@ -85,11 +85,13 @@ import {
 } from './mazeSeedlingSkin.js';
 import { createTinter } from '../seedlingDemo/seedlingSkinRenderer.js';
 import { seedlingSprites } from './mazeSeedlingSprites.js';
+import { landingPlayerDraw, offGridDoorBoxes } from './mazeOffGridDisplay.js';
+import { levelRecordFor } from '../seedlingDemo/seedlingLevelBake.js';
 import { getLastRawJsonData } from '../stateManager/index.js';
 import {
     mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload,
 } from '../flashPanel/mapDocumentPath.js';
-import { resolveMazeArrival } from './mazeArrival.js';
+import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
 import { placedTileKindDrift, placedTileKindRefusals } from './mazeTileKinds.js';
@@ -215,6 +217,9 @@ export class MazeRoomUI {
          */
         this.arrivedFromExitId = null;
         this.arrivalDoorId = null;
+        /** ⛓ tile-arrival-fix: the cell this visit's arrival put the player on (the game's tile, or the exit back / the
+         *  sub-region's entrance); the hazard teleport's target and, in a shared world, Reset Player's. */
+        this.arrivalSpawn = null;
         this.state = null;
         this.message = '';
 
@@ -720,6 +725,7 @@ export class MazeRoomUI {
         this.state = null;
         this.currentRegionId = null;
         this.arrivalDoorId = null;
+        this.arrivalSpawn = null;
         this.externalInventory = null;
         this.externalCheckedLocations = null;
         this.message = '';
@@ -1887,22 +1893,22 @@ export class MazeRoomUI {
         // ⛓ T2b F1 — `exit_id`, else the exit leading back to
         // `arrivedFrom.source_region` (a world with no reverse links, e.g. a
         // return from a placed Seedling room), else the entrance.
-        const arrival = resolveMazeArrival(this.world, payload.arrivedFrom);
+        // ⛓ tile-arrival-fix: first the game's own landing (`arrival_tile`), and in a
+        // shared world the exit back the ENTERED sub-region owns (hence `region`).
+        const { arrival, spawnAt } = mazeSpawn(this.world, payload.arrivedFrom, payload?.region_id ?? null);
         this.arrivedFromExitId = payload?.arrivedFrom?.exit_id ?? null;
         this.arrivalDoorId = arrival?.exitId ?? null;
-        let spawnAt = null;
         // ⛓ A fresh entry into a shared level world with no arrival exit lands
         // on the ENTERED region's own entrance (the world's `entrance` is its
-        // carrier's).
-        const ownEntrance = arrival ? null
-            : this.world?.sharedWorld?.entrances?.[payload?.region_id] ?? null;
-        if (arrival) {
-            spawnAt = { x: arrival.x, y: arrival.y };
-            this.state.player_pos = spawnAt;
-        } else if (ownEntrance) {
-            spawnAt = { x: ownEntrance.x, y: ownEntrance.y };
-            this.state.player_pos = spawnAt;
-        }
+        // carrier's) — `mazeSpawn`'s second arm.
+        if (spawnAt) this.state.player_pos = { ...spawnAt };
+        this.arrivalSpawn = spawnAt ? { ...spawnAt } : null;
+        // ⛓ tile-offgrid-display: a landing by the game's own tile is drawn where the GAME puts the player (Seedling-art
+        //   mode only, `_withSeedlingSprites`) for as long as THIS state object stands there: the first move replaces
+        //   the state (the sprite snaps to the cell), and Reset Player makes a fresh one. Play reads `player_pos` only.
+        this._landingDraw = arrival?.by === 'arrival_tile' && spawnAt
+            ? { state: this.state, cell: { ...spawnAt } }
+            : null;
         this.message = payload.region_id
             ? `Loaded region: ${payload.region_id}`
             : 'Loaded region';
@@ -2227,6 +2233,11 @@ export class MazeRoomUI {
     _onResetPlayerClick() {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         this.state = createState(this.world);
+        // ⛓ tile-arrival-fix: in a SHARED level world, back to the part of the level the player is in (this visit's
+        // arrival when the current sub-region owns it, else that sub-region's entrance) — not the carrier's entrance.
+        // A plain world keeps `world.entrance`.
+        const cell = sharedWorldResetCell(this.world, this.currentRegionId, this.arrivalSpawn);
+        if (cell) this.state.player_pos = { x: cell.x, y: cell.y };
         this.message = '';
         this.render();
         this.rootElement.focus();
@@ -2841,6 +2852,9 @@ export class MazeRoomUI {
             const oldPos = this.state.player_pos;
             newPos = { ...vState.player_pos };
             stepHappened = !!oldPos && (oldPos.x !== newPos.x || oldPos.y !== newPos.y);
+            // ⛓ tile-offgrid-display: the visualizer moves the player IN this state object, so a step ends the landing
+            //   draw here (the sprite snaps to the cell), not by the state's identity.
+            if (stepHappened) this._landingDraw = null;
             /**
              * ⛓⛓⛓ D5 — **THE TURN IS COPIED BESIDE THE POSITION**, in the one
              * statement, because they are one fact about one tick. Before this
@@ -4359,9 +4373,14 @@ export class MazeRoomUI {
         if (!entry?.census || loaded?.status !== 'ready') return skin;
         const { rules, player } = this._loadedRules();
         const items = rules?.items?.[player] ?? null;
+        // ⛓ tile-offgrid-display: the game's spots for what sits off the grid, from the map already loaded. Display only.
+        const level = this.world?.atlas?.level;
+        if (!entry.exitBoxes) entry.exitBoxes = offGridDoorBoxes(levelRecordFor(loaded.mapDoc, level).record);
+        const { landing, drawAt: playerDrawAt } = landingPlayerDraw(this._landingDraw, this.state, loaded.mapDoc, level);
+        this._landingDraw = landing;
         const sprites = seedlingSprites(entry.census, loaded.art, {
             mazeWorld: this.world,
-            view,
+            view: playerDrawAt ? { ...view, playerDrawAt } : view,
             blocks: this.state?.blocks ?? null,
             blockKinds: this.state?.blockKinds ?? null,
             isEvent: (name) => items?.[name]?.event === true,
@@ -4371,7 +4390,7 @@ export class MazeRoomUI {
         this._seedlingLayerStats.sprites = sprites.ops.length;
         this._seedlingLayerStats.playerSprite = !!sprites.player;
         this._seedlingLayerStats.censusRefusals = entry.census.refusals.length;
-        return { ...skin, sprites: { ...sprites, paint } };
+        return { ...skin, sprites: { ...sprites, paint }, exitBoxes: entry.exitBoxes };
     }
 
     // --- Play ---
@@ -5088,7 +5107,10 @@ export class MazeRoomUI {
     }
 
     _resolveHazardEntranceTile() {
-        // Prefer the exit tile the player arrived through (the door
+        // ⛓ tile-arrival-fix: the cell this visit's arrival placed the player on
+        // (`arrivalSpawn`: the game's landing tile, or the exit back).
+        if (this.arrivalSpawn) return { x: this.arrivalSpawn.x, y: this.arrivalSpawn.y };
+        // Else the exit tile the player arrived through (the door
         // they came in by) — the exit _adoptLoadedRegion's
         // resolveMazeArrival placed them on (`arrivalDoorId`, T4). Falls
         // back to world.entrance for the initial spawn.

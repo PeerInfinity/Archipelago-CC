@@ -6,13 +6,14 @@
  *   laid, prune on: 283 searches / 634,702 states (1,770 points skipped)  ·  laid, prune off: 2,045 / 2,867,222  ·  not laid: 267.
  * MUTANTS this pin catches (each MEASURED red, the slice's record): the prune REMOVED (js-16's named mutant: 2,045 searches);
  * U = Q (no lift, so no skip: 2,045); the memo dropped (the probes re-searched: over the ceiling).
- * The ≡ (prune on ≡ off, native and scripted) is the train tier's: `deriveLevelWorldLogic.latchSandwich.train.test.js`.
+ * The ≡ (prune on ≡ off, native and scripted) is the train tier's: `deriveLevelWorldLogic.latchSandwich.train.test.js`, and so is
+ * the unlaid no-op (every latch stripped: the prune skips nothing).
  */
 import { describe, it, expect } from 'vitest';
 import { deserializeMazeWorld } from '../mazeRoomEngine.js';
 import { deriveLevelWorldLogic } from './deriveLevelWorldLogic.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, unlayLatches, L40_REGIONS } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, L40_REGIONS } from './deriveLevelWorldLogic.fixture.js';
 import { deriveEntryLogic } from './deriveLevelWorldLogic.js';
 
 const L40 = (rules) => deserializeMazeWorld(rules.preset_sidecars['1'].level_40__r0c53.playable_payload);
@@ -21,26 +22,22 @@ const L40 = (rules) => deserializeMazeWorld(rules.preset_sidecars['1'].level_40_
  * c187b8c594 (R-A5's arm: L40's wand locks cost their presses, so L40 has seven regions, not five). It was 300, tile-latch-prune's
  * own ceiling over its measured 283 (4386cdda2d, 2026-11-03; no ruling set the number). A disabled prune (2,931 at R-A5) trips it
  * too; the relative guard (laid ≤ ½ × prune-off, both derived) is the train tier's, which computes both arms.
+ * ⛓ tile-k-bprime-lure: 700 → 3,400 ≈ 1.24 × the 2,731 searches measured on CI at 655922372d (the same headroom 700 gave 571).
+ * The cause is K-b′'s moving-lure gates on L40: they add Wand and Shield 0/1/2 to L40's item axis, 512 → 3,072 points and
+ * 9,504 searches; the gate quotient (`gateQuotient.js`, M2) brings that back to 2,731 with the same answer. Mutants as before:
+ * the prune removed (29,986 at the tip, measured locally) and the quotient off (9,504) both trip it.
  */
-const L40_LAID_SEARCH_CEILING = 700;
+const L40_LAID_SEARCH_CEILING = 3_400;
 
 describe('latch sandwich — L40 laid, native: the search count', () => {
-    it(`the prune holds L40 laid to ≤ ${L40_LAID_SEARCH_CEILING} engine searches (measured 571 at R-A5; prune removed: 2,931)`, () => {
+    it(`the prune holds L40 laid to ≤ ${L40_LAID_SEARCH_CEILING} engine searches (measured 2,731 at tile-k-bprime-lure; prune removed: 29,986)`, () => {
         const { engine } = deriveLevelWorldLogic(L40(RULES), HELPERS, { native: true });
         expect(engine.searches).toBeLessThanOrEqual(L40_LAID_SEARCH_CEILING);
         expect(engine.skipped).toBeGreaterThan(0);
     }, 120_000);
-    it('L40 with every latch unlaid: the prune is a no-op — 0 skipped, the same searches as prune off', () => {
-        const bare = unlayLatches();
-        const on = deriveLevelWorldLogic(L40(bare), HELPERS, { native: true });
-        const off = deriveLevelWorldLogic(L40(bare), HELPERS, { native: true, latchSandwich: false });
-        // ⛓ R-A4b: 328,476 → 376,330 states (+14.6%): `unlayLatches` strips the buttons but not L40's flag-8 BossLock, a sided opener
-        // whose per-visit mark splits the search states. This pin guards the prune's no-op, not a bound.
-        // ⛓ R-A5: the literal counts (267 / 376,330, then 745 / 983,510 with L40's seven regions) are dropped: the pin is the no-op
-        // itself, on ≡ off with 0 skipped (⚖ design-4: derive, type no literal count).
-        expect(on.engine.skipped).toBe(0);
-        expect(off.engine).toEqual(on.engine);
-    }, 120_000);
+    // ⛓ tile-k-bprime-main (⚖ rules-16, "T"): the unlaid no-op row (prune on ≡ off with every latch stripped, 0 skipped) moved to
+    // the train tier, `deriveLevelWorldLogic.latchSandwich.train.test.js`: K-b′'s L40 axis ×6 made it 142–191 s of CI, the whole
+    // gap between this file and 1.5× main. The laid ceiling row above still catches a disabled prune on push.
     // ⛓ THE PRESS TARGETS, PRICED (session tile-lay-l40-latches; the in-world event class, half (a)): each latch's own press
     // target is priced from top \ {its event}. Before, the top search (holding it: pre-latched) read every one unreachable.
     // Each prices True_ ([[]]) in its sub-region — reached without the lock it opens (rules-4's check) — so the empty set covers

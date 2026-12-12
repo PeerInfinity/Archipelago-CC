@@ -57,6 +57,14 @@
 import { AtlasSession, createEmptyAtlas } from '../regionMarkingTool/atlasSession.js';
 import { TILE_FLOOR, TILE_WALL } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
 import { reachableFrom } from '../procgenCore/gridFlood.js';
+import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
+import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
+import {
+    derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
+} from './mazeDerivationStatus.js';
+import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+import { derivationViewOf } from './mazeDerivedCopy.js';
+import { hazardExportRules } from './mazeHazardRule.js';
 import {
     BASE_LOCATION_FIELDS, OVERLAY_SCHEMA_VERSION, ROOM_OVERLAY_FIELDS, RULE_TARGET_PREFIXES,
     applyOverlayRules, createSetOverlay, exitRuleKey, locationRuleKey,
@@ -270,11 +278,14 @@ export const emptyMazeOverlay = () => ({ ...emptyOverlay(), links: [] });
  * ⛔⛔⛔ **AND IT REFUSES, BY NAME, A ROOM THAT GRID CANNOT EXPRESS**
  * (lab-maze-export-refuse-gates; ⚖ Robert 5c184d5c "Refuse now"). Wall-or-open
  * drops every lock, gate, rock, trap, pull and hazard, so the compile of such a
- * room is LOOSER than the room. This is THE choke point: every compile of a maze
- * payload calls it (`rulesJsonOf`, the world compiles and the all-maze download in
- * `mazeLabView.js`, the library save in `mazeLibraryMembers.js`), and the compiler
+ * room is LOOSER than the room. Every compile of a maze payload that is NOT a
+ * library set's export calls it (the world compiles and the all-maze download in
+ * `mazeLabView.js`, a world's save in `mazeLibraryMembers.js`), and the compiler
  * does not catch a `gridFor` throw — so the WHOLE export refuses, never a partial
- * file. `room` is the region id the sentence names.
+ * file. `room` is the region id the sentence names. ⛓ Step 2: a library set's
+ * `rulesJsonOf` judges such a room by the derivation table and exports it with
+ * the engine's rules (`deriveExportAtlas`); only a room it did not judge comes
+ * through here.
  *
  * ⛓ `deriveAtlas` does NOT go through here (`structuralGridOf`): the derived atlas
  * also feeds AUTHORING — the `set-access-rule` op and the rule-target picker — and
@@ -341,11 +352,12 @@ export const EXPRESSIBLE_PAYLOAD_FIELDS = Object.freeze({
 });
 
 /**
- * ⛔ **NEVER EXPRESSIBLE, NOT EVEN AFTER STEP 2** (the tile-derivability census
- * § 1): an arrow trap with no silencer and a lava pull are LOOSER under the
- * engine's OWN derivation (a pull is non-monotone — the Suit can remove a
- * target), so no rule can express them. Neither may ever be allowed: asserted
- * at load.
+ * ⛔ **NEVER INERT** (the tile-derivability census § 1): an arrow trap with no
+ * silencer and a lava pull are LOOSER under the engine's path-mode derivation
+ * (a pull is non-monotone — the Suit can remove a target), so neither may ever
+ * be allowed as a field the grid "expresses": asserted at load. ⛓ Step 2: a trap
+ * reaches the export only through C0's verdict (priced room: derives), a pull
+ * never (every verdict refuses).
  */
 export const NEVER_EXPRESSIBLE_PAYLOAD_FIELDS = Object.freeze(['traps', 'pulls']);
 for (const f of NEVER_EXPRESSIBLE_PAYLOAD_FIELDS) {
@@ -437,11 +449,269 @@ export function inexpressibleFeaturesOf(payload) {
  * each with its count, its first id and its first cell.
  */
 export function exportRefusalSentence(room, features) {
-    const listed = features.map((f) => `${f.feature} (${f.count}${f.detail ? `, first ${f.detail}` : ''}`
-        + `${f.cell ? ` at ${f.cell}` : ''})`).join(', ');
-    return `the room ${room === null ? '(unnamed)' : `"${room}"`} cannot be exported: it carries ${listed}, which `
-        + 'the wall/open map cannot express, so a rules file would be LOOSER than the room. ⛔ REFUSED by name '
-        + '(the whole export, never a partial file); a hand rule or a derived rule for the feature will let it through.';
+    const listed = features.map((f) => (f.derivation
+        ? `${f.feature} (${f.count}${f.cell ? ` at ${f.cell}` : ''} — ${f.detail})`
+        : `${f.feature} (${f.count}${f.detail ? `, first ${f.detail}` : ''}${f.cell ? ` at ${f.cell}` : ''})`)).join(', ');
+    // ⛓ step 2: a refusal the engine's analysis made (a verdict of C0's table, the extractor's own refusal, the mode,
+    //   the budget) is not the wall/open map's; the sentence says which, and still ends REFUSED by name.
+    const why = features.some((f) => f.derivation)
+        ? 'which neither the wall/open map nor the engine\'s own analysis can turn into a rule that is never LOOSER than '
+            + 'the room. ⛔ REFUSED by name (the whole export, never a partial file).'
+        : 'which the wall/open map cannot express, so a rules file would be LOOSER than the room. ⛔ REFUSED by name '
+            + '(the whole export, never a partial file); a hand rule or a derived rule for the feature will let it through.';
+    return `the room ${room === null ? '(unnamed)' : `"${room}"`} cannot be exported: it carries ${listed}, ${why}`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓⛓ STEP 2 — THE ENGINE'S OWN ANALYSIS, CALLED (lab-maze-export-derived-rules;
+ * ⚖ Robert 0a1abd90 "Yes, right after Refuse now")
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ⛓ The payload containers whose records the maze's edit halves (C0) DECLARE — read off
+ * `MAZE_FEATURE_REALISATIONS` and `MAZE_BASE_PAYLOAD_FIELDS.records`, never listed here. A non-empty one is judged
+ * feature by feature (`derivationStatus`), not refused as a field. Every other field Refuse-now refuses (odd tile
+ * values, a tile kind off its grid, `shared_world`, anything undeclared) STILL refuses as a field.
+ */
+export const DERIVED_FEATURE_CONTAINERS = Object.freeze([...new Set([
+    ...Object.values(MAZE_FEATURE_REALISATIONS).flatMap((h) => h.fields.map((c) => c.field ?? c.lib)),
+    ...MAZE_BASE_PAYLOAD_FIELDS.records.map((c) => c.field ?? c.lib),
+])]);
+
+/** ⛓ A library obstacle no edit half claims is a plain coloured KEY DOOR only with exactly these keys. */
+const PLAIN_DOOR_KEYS = new Set(['id', 'name', 'color', 'opened_by', 'clear_set', 'clear_set_type']);
+const isPlainDoor = (e) => isPlainObject(e) && Object.keys(e).every((k) => PLAIN_DOOR_KEYS.has(k))
+    && (e.clear_set_type === undefined || e.clear_set_type === 'combo_list');
+
+/**
+ * ⛓ F1 owns interior exits; Refuse-now let `exits` through whatever their side, and this slice changes neither way.
+ */
+const NOT_JUDGED_HERE = new Set(['interior_exit']);
+
+const verdictRefusal = (room, s, extra = {}) => ({
+    derivation: true, feature: s.feature, count: extra.count ?? 1, cell: extra.cell ?? null,
+    detail: `${s.context} room: ${s.verdict} — ${s.why}`,
+});
+
+/**
+ * ⛓⛓ **WHAT THE EXPORT DECIDES FOR ONE ROOM, BEFORE ANY ANALYSIS RUNS** — `{refusals, stricter, priced}`.
+ *
+ * `priced` is `derivationContext` (C0, the engine's own pieces); the extractor's own branch is compared with it
+ * after the call (`engineRulesOf`), and a disagreement refuses by name (design-11 condition 1).
+ */
+export function exportVerdictsOf(payload) {
+    const refusals = [];
+    const stricter = [];
+    for (const f of inexpressibleFeaturesOf(payload)) {
+        if (f.feature === 'tiles' || f.feature === 'tileKinds' || !DERIVED_FEATURE_CONTAINERS.includes(f.feature)) {
+            refusals.push(f);
+        }
+    }
+    let priced;
+    try {
+        ({ priced } = derivationContext(payload));
+    } catch (e) {
+        refusals.push({ derivation: true, feature: 'payload', count: 1, cell: null, detail: `the engine cannot read it — ${e.message}` });
+        return { refusals, stricter, priced: null };
+    }
+    const lib = isPlainObject(payload.obstacleLib) ? payload.obstacleLib : {};
+    const libFeatures = (e) => mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' }, e);
+    const judge = (feature, ctx, extra) => {
+        let s;
+        try {
+            s = derivationStatus(feature, { priced, ...ctx });
+        } catch (e) {
+            refusals.push({ derivation: true, feature, count: 1, cell: null, detail: `${e.name}: ${e.message}` });
+            return;
+        }
+        if (s.verdict === 'derives') return;
+        if (s.verdict === 'stricter') stricter.push({ feature, context: s.context, why: s.why });
+        else refusals.push(verdictRefusal(null, s, extra));
+    };
+    try {
+        for (const feature of mazeFeaturesOf(payload)) {
+            if (NOT_JUDGED_HERE.has(feature)) continue;
+            const ctx = {};
+            if (feature === 'rule_gate') {
+                ctx.counted = Object.values(lib).some((e) => libFeatures(e).includes('rule_gate') && isCountedRule(e.clear_rule));
+            }
+            if (feature === 'entry_gate') ctx.gated = (payload.entry_gates ?? []).some(isGatedEntry);
+            judge(feature, ctx);
+        }
+    } catch (e) {
+        refusals.push({ derivation: true, feature: 'edit half', count: 1, cell: null, detail: `${e.name}: ${e.message}` });
+    }
+    // ⛔ A library obstacle no edit half claims is a plain key door or it refuses (fail closed): a new kind a later
+    //   slice teaches the engine must not export through the extractor before somebody decides it in C0's table.
+    const plainDoors = [];
+    for (const [id, e] of Object.entries(lib)) {
+        if (libFeatures(e).length > 0) continue;
+        if (isPlainDoor(e)) plainDoors.push(id);
+        else refusals.push({ derivation: true, feature: 'obstacleLib', count: 1, cell: null, detail: `"${id}" is claimed by no feature's edit half` });
+    }
+    const placed = (payload.obstacles ?? []).filter((o) => !lib[o?.id] || plainDoors.includes(o.id));
+    if (placed.length > 0) judge('door', {}, { count: placed.length, cell: firstCellOf(placed) });
+    return { refusals, stricter, priced };
+}
+
+/** `And` of the rules that are not `True_`, duplicates dropped; `True_` when none is left. */
+function andOf(rules) {
+    const seen = new Set();
+    const kept = [];
+    for (const r of rules) {
+        if (r?.rule === 'True_') continue;
+        const k = JSON.stringify(r);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        kept.push(r);
+    }
+    if (kept.length === 0) return { rule: 'True_' };
+    return kept.length === 1 ? kept[0] : { rule: 'And', children: kept };
+}
+
+/**
+ * ⛓⛓⛓ **THE ENGINE'S RULES FOR ONE ROOM**: `extractPathsAndObstacles` → `compileRegion` with the world's MERGED
+ * obstacleLib (the census's chain; the APWorld editor's save and the set capture call the same two), once from the
+ * entrance and once from every ARRIVAL cell `origins` names, the rules ANDed per target. A room entered through a
+ * linked exit is not entered at its entrance, so the entrance's rule alone can be LOOSER for that arrival (Phase 0
+ * § 1.3 measured 80 corpus rooms where it is).
+ *
+ * @returns {{exits: Map<string, object>, locations: Map<string, object>, mode: 'path'|'priced'|null}}
+ */
+export function engineRulesOf(payload, { room = null, origins = [] } = {}) {
+    const world = deserializeMazeWorld(payload);
+    const exits = new Map();
+    const locations = new Map();
+    let mode = null;
+    const starts = [null, ...origins.filter((o) => o.x !== world.entrance.x || o.y !== world.entrance.y)];
+    const seen = new Set();
+    for (const o of starts) {
+        const key = o === null ? 'entrance' : `${o.x},${o.y}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const w = o === null ? world : { ...world, entrance: { x: o.x, y: o.y } };
+        const extracted = extractPathsAndObstacles(w, { regionId: room ?? 'maze_room' });
+        // ⛓ design-11 condition 1: the MODE is read off the extractor's own result (`access_rule` rides on every
+        //   target of the priced branch and on none of the path branch), never re-derived.
+        const targets = [...extracted.exits, ...extracted.locations];
+        const withRule = targets.filter((t) => t.access_rule !== undefined).length;
+        const m = targets.length === 0 ? null : withRule === targets.length ? 'priced' : withRule === 0 ? 'path' : 'mixed';
+        if (m === 'mixed' || (mode !== null && m !== null && m !== mode)) {
+            fail(`the extractor's branch is not one branch for room ${room === null ? '(unnamed)' : `"${room}"`} (${m}/${mode})`);
+        }
+        mode = mode ?? m;
+        const compiled = compileRegion(extracted, { obstacleLib: world.obstacleLib });
+        for (const e of compiled.exits) exits.set(e.id, [...(exits.get(e.id) ?? []), e.rule]);
+        for (const l of compiled.locations) {
+            const k = `${l.position.x},${l.position.y}`;
+            locations.set(k, [...(locations.get(k) ?? []), l.rule]);
+        }
+    }
+    const fold = (m) => new Map([...m].map(([k, rs]) => [k, andOf(rs)]));
+    return { exits: fold(exits), locations: fold(locations), mode };
+}
+
+/** ⛓ The engine rule ANDed onto the overlay's: the overlay only TIGHTENS; a `True_` engine rule changes nothing. */
+function withEngineRule(own, engine) {
+    if (engine.rule === 'True_') return own;
+    if (own === undefined || own === null) return engine;
+    return { rule: 'And', children: [engine, own] };
+}
+
+/**
+ * ⛓ The analysis budget of ONE export, checked after every extractor call (a single call cannot be interrupted on
+ * the main thread). Phase 0 § 3 measured the corpus's slowest exporting room at under 0.2 s in the page.
+ */
+export const DERIVATION_BUDGET_MS = 10_000;
+
+/** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
+function arrivalsOf(entries, overlay, index) {
+    const exitsById = new Map((entries[index]?.payload?.exits ?? []).map((e) => [e.exit_id, e]));
+    const out = [];
+    for (const link of overlay?.links ?? []) {
+        const ends = link.one_way === true ? [link.to] : [link.from, link.to];
+        for (const [room, exitId] of ends) {
+            const e = room === index ? exitsById.get(exitId) : null;
+            if (e) out.push({ x: e.x, y: e.y });
+        }
+    }
+    return out;
+}
+
+/**
+ * ⛓⛓⛓ **THE DERIVED EXPORT ATLAS**: the overlay's atlas, each room's exits and marked locations carrying the
+ * engine's rule ANDed with the overlay's. Refuses BY NAME (the whole export) at the first room it cannot derive.
+ *
+ * @returns {{atlas: object, notes: object[], rooms: object[]}}
+ */
+export function deriveExportAtlas(atlas, entries, overlay, { now = () => performance.now() } = {}) {
+    const t0 = now();
+    const notes = [];
+    const rooms = [];
+    const regions = atlas.regions.map((region) => {
+        const index = region.map_ref;
+        const payload = entries[index]?.payload;
+        const room = region.region_id;
+        // ⛔ A room Refuse-now already exports is NOT re-derived: its export stays byte-equal to base (the licence).
+        //   Phase 0 § 1.4: the extractor's dead-end exits would turn 5 such committed rooms' True_ into False_.
+        if (inexpressibleFeaturesOf(payload).length === 0) return region;
+        const { refusals, stricter, priced } = exportVerdictsOf(payload);
+        if (refusals.length > 0) fail(exportRefusalSentence(room, refusals));
+        const origins = arrivalsOf(entries, overlay, index);
+        // ⛔ (b′) js-33's D4 ruling: one extractor call cannot be interrupted on the main thread, and a priced room
+        //   from every arrival ran for minutes in the page (Phase 0 § 3, L40 r0c53: 404 s over 16 origins). A priced
+        //   room with linked arrivals refuses BEFORE any analysis runs, until the analysis leaves the main thread.
+        if (priced && origins.length > 0) {
+            fail(exportRefusalSentence(room, [{
+                derivation: true, feature: 'analysis', count: origins.length, cell: cellText(origins[0].x, origins[0].y),
+                detail: `priced room with linked arrivals: analysis not bounded`,
+            }]));
+        }
+        let rules;
+        try {
+            rules = engineRulesOf(payload, { room, origins });
+        } catch (e) {
+            fail(exportRefusalSentence(room, [{ derivation: true, feature: 'analysis', count: 1, cell: null, detail: `the engine refused it — ${e.message}` }]));
+        }
+        // ⛓ HAZ-EXPORT-1: `step` and the extractor never read `hazards`; the room's hazard rule (`mazeHazardRule`, the
+        //   native oracle from the same starts) is ANDed on and VERIFIED, or the room refuses by name.
+        const hazarded = hazardExportRules(payload, rules, { origins });
+        if (hazarded.refusals) fail(exportRefusalSentence(room, hazarded.refusals));
+        rules = hazarded;
+        if (rules.mode !== null && (rules.mode === 'priced') !== priced) {
+            fail(exportRefusalSentence(room, [{
+                derivation: true, feature: 'mode', count: 1, cell: null,
+                detail: `the extractor ran its ${rules.mode} branch, and the derivation table read the room as ${priced ? 'priced' : 'unpriced'}`,
+            }]));
+        }
+        if (now() - t0 > DERIVATION_BUDGET_MS) {
+            fail(exportRefusalSentence(room, [{
+                derivation: true, feature: 'analysis', count: 1, cell: null,
+                detail: `the analysis of the set exceeded ${DERIVATION_BUDGET_MS / 1000} s at this room`,
+            }]));
+        }
+        const exits = region.exits.map((exit) => {
+            const engine = rules.exits.get(exit.exit_id);
+            if (engine === undefined) fail(exportRefusalSentence(room, [{ derivation: true, feature: 'analysis', count: 1, cell: null, detail: `the engine priced no rule for exit "${exit.exit_id}"` }]));
+            const access = withEngineRule(exit.access_rule, engine);
+            return access === exit.access_rule ? exit : { ...exit, access_rule: access };
+        });
+        const locations = region.locations.map((loc) => {
+            const engine = rules.locations.get(`${loc.tile[0]},${loc.tile[1]}`);
+            if (engine === undefined) fail(exportRefusalSentence(room, [{ derivation: true, feature: 'analysis', count: 1, cell: null, detail: `the engine priced no rule for location "${loc.name}"` }]));
+            const access = withEngineRule(loc.access_rule, engine);
+            return access === loc.access_rule ? loc : { ...loc, access_rule: access };
+        });
+        for (const s of stricter) {
+            notes.push({
+                kind: 'derived_rule_stricter', region_id: room,
+                message: `${s.feature} in a ${s.context} room: the derived rule may demand MORE than the room needs (never less) — ${s.why}`,
+            });
+        }
+        rooms.push({ room, mode: rules.mode, stricter: stricter.map((s) => s.feature) });
+        return { ...region, exits, locations };
+    });
+    return { atlas: { ...atlas, regions }, notes, rooms };
 }
 
 /** The structural half: a well-formed payload's wall/open cells. */
@@ -658,7 +928,9 @@ export function deriveAtlas(entries, overlay = {}, deps = {}) {
                 //   `deriveEdgeSide` reads off the bounds. ⛔ `kind` is a CLOSED
                 //   enum (edge|teleporter) — 'crossing' would fail the atlas's
                 //   own structural pass.
-                ...(exit.isTeleporter === true ? { kind: 'teleporter' } : {}),
+                //   ⛔ F1: an exit whose `side` is null is INTERIOR (teleporter, door, seam) whatever its tile — it is
+                //   never handed to `deriveEdgeSide` (⚖ design-11 condition 2).
+                ...(exit.isTeleporter === true || exit.side === null ? { kind: 'teleporter' } : {}),
             });
             // ⛔ THE PAYLOAD'S `side` IS A CROSS-CHECK, NOT A CARRIED VALUE. The
             // atlas derives the side from the tile and the bounds; if the two
@@ -756,7 +1028,9 @@ export function deriveAtlas(entries, overlay = {}, deps = {}) {
  * ⛓ Until E3b this import reached across into `seedlingDemo/`, which is the
  * cross-substrate reach the move retires.
  */
-export function deriveAtlasOf(record, deps = {}) {
+export function deriveAtlasOf(recordIn, deps = {}) {
+    // ⛓ F2 (⚖ js-35): a view-only room is derived as the pre-F2 capture wrote it — see `derivationViewOf`
+    const record = derivationViewOf(recordIn);
     const library = record?.library ?? {};
     const derived = deriveAtlas(library.entries ?? [], record?.overlay ?? {}, {
         ...deps,
@@ -781,6 +1055,25 @@ export function deriveAtlasOf(record, deps = {}) {
     });
     const { atlas, applied } = applyOverlayRules(derived.atlas, exitRulesByRoom(record?.overlay));
     return { ...derived, atlas, applied };
+}
+
+/**
+ * ⛓⛓ **THE EXPORT'S ATLAS** (lab-maze-export-derived-rules): `deriveAtlasOf`, then the engine's rules on every room
+ * that carries a feature (`deriveExportAtlas`). The maze set's REPORT derives through this AND `rulesJsonOf` compiles
+ * through it, so the atlas the report shows and the atlas the rules were compiled from are one atlas (the lab door's
+ * `atlasAtDoor` compares their regions). ⛔ It does not throw for a room the export refuses: it hands back the
+ * authoring atlas with `derivation.refused` (the error), and `rulesJsonOf` throws that.
+ */
+export function deriveExportAtlasOf(recordIn, deps = {}) {
+    const record = derivationViewOf(recordIn); // ⛓ F2 (⚖ js-35) — see `derivationViewOf`
+    const derived = deriveAtlasOf(record, deps);
+    try {
+        const exported = deriveExportAtlas(derived.atlas, record?.library?.entries ?? [], record?.overlay);
+        return { ...derived, atlas: exported.atlas, derivation: { rooms: exported.rooms, notes: exported.notes, refused: null } };
+    } catch (e) {
+        if (!(e instanceof MazeAtlasDerivationError)) throw e;
+        return { ...derived, derivation: { rooms: [], notes: [], refused: e } };
+    }
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -816,21 +1109,31 @@ export function rulesJsonOf(session, deps = {}, { compileRegionAtlas, gameName =
         fail('mazeAtlasDerivation: rulesJsonOf needs `compileRegionAtlas` injected — it lives in '
             + '`procgenPipeline/` and this module names no pipeline dependency of its own');
     }
-    const record = session.record();
+    const record = derivationViewOf(session.record()); // ⛓ F2 (⚖ js-35) — see `derivationViewOf`
     const entries = record?.library?.entries ?? [];
-    const derived = deriveAtlasOf(record, deps);
+    const derived = deriveExportAtlasOf(record, deps);
+    if (derived.derivation.refused) throw derived.derivation.refused;
+    const judged = new Set(derived.derivation.rooms.map((r) => r.room));
     const { rules, report } = compileRegionAtlas(derived.atlas, {
         gameName,
         sidecarFlavor: 'maze',
         mazeProjection: {
             ...MAZE_CONDITION_DEPS,
+            // ⛓ A room `deriveExportAtlas` judged and derived compiles on its wall/open grid with the ENGINE's rules on
+            //   its targets; any other region goes through Refuse-now's strict `mazeGridFor`.
             gridFor: (region) => {
                 const entry = entries[region.map_ref];
-                return entry ? mazeGridFor(entry.payload, { room: region.region_id }) : null;
+                if (!entry) return null;
+                return judged.has(region.region_id) ? structuralGridOf(entry.payload)
+                    : mazeGridFor(entry.payload, { room: region.region_id });
             },
         },
     });
-    return { rules, report, atlas: derived.atlas, stats: derived.stats, dropped: derived.dropped };
+    if (Array.isArray(report?.maze_notes)) report.maze_notes.push(...derived.derivation.notes);
+    return {
+        rules, report, atlas: derived.atlas, stats: derived.stats, dropped: derived.dropped,
+        derivation: { rooms: derived.derivation.rooms, notes: derived.derivation.notes },
+    };
 }
 
 /** ⛓ Re-exported so the tile vocabulary has ONE spelling here too. */

@@ -70,10 +70,10 @@ L40 flag 7: wandlock@208,128 cleared: L40 flag 7: wandlock@208,128 cleared
 Level 040 - Totem Part 64,144: Totem Shard
 L40 flag 1: wandlock@176,80 cleared: L40 flag 1: wandlock@176,80 cleared
 L40 flag 8: bosslock@480,352 cleared: L40 flag 8: bosslock@480,352 cleared
-Level 040 - Totem Part 160,640: Totem Shard
-Level 040 - Chest: Seal
 Level 040 - Boss Key 2: Purple Key
+Level 040 - Totem Part 160,640: Totem Shard
 L40 flag 12: wandlock@480,560 cleared: L40 flag 12: wandlock@480,560 cleared
+Level 040 - Chest: Seal
 Level 041 - Totem Part 240,144: Totem Shard
 Level 042 - Totem Part 184,152: Totem Shard
 Level 043 - Totem of Lacste: Seal

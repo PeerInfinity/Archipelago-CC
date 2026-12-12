@@ -294,3 +294,100 @@ def test_the_exporter_drops_the_document_from_the_exported_slot_data():
     for package in sorted(p for p in RECIPES if _export(p) is not None):
         slot_data = _export(package)['world']['1'].get('slot_data') or {}
         assert SLOT_DATA_KEY not in slot_data, f'{package}: the export re-embeds worldgen_rules'
+
+
+# ---- Exit names: the document names its exits as the built world does (sdc-worldgen-exit-names) ----------------
+
+EMBEDDING_PACKAGES = sorted(p.parent.name for p in (REPO / 'worlds').glob(f'*/{WORLDGEN_RULES_FILE}'))
+
+
+def _regions_py_exits(package):
+    """{(source region, entrance name, target region)} of the package's Regions.py `_create_entrance` calls."""
+    import ast
+    tree = ast.parse((REPO / 'worlds' / package / 'Regions.py').read_text(encoding='utf-8'))
+    out = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and getattr(node.func, 'id', None) == '_create_entrance'
+                and len(node.args) == 3):
+            src, dst, name = node.args
+            out.add((ast.literal_eval(src.slice), ast.literal_eval(name), ast.literal_eval(dst.slice)))
+    return out
+
+
+def _doc_exits(envelope):
+    regions = envelope['doc']['regions'][envelope['player']]
+    return {(rn, x['name'], x.get('connected_region')) for rn, r in regions.items() for x in r.get('exits') or []}
+
+
+def test_every_embedding_package_is_measured():
+    """The guard below covers every package that ships a document, not only the recipe table's."""
+    assert 'procgen_maze_worldgen' in EMBEDDING_PACKAGES
+    assert set(RECIPES) <= set(EMBEDDING_PACKAGES)
+
+
+@pytest.mark.parametrize('package', EMBEDDING_PACKAGES)
+def test_the_document_exits_are_the_generated_regions(package):
+    """Every exit the shipped document names (source, name, target) is an entrance of the package's Regions.py,
+    and the other way round. A room sends this document; an exit the world lacks reads as another world."""
+    if not (REPO / 'worlds' / package / 'Regions.py').is_file():
+        pytest.skip(f'{package} has no generated Regions.py')
+    doc, built = _doc_exits(_envelope(package)), _regions_py_exits(package)
+    assert built, f'{package}: no _create_entrance call parsed from Regions.py'
+    assert doc == built, (f'{package}: document-only {sorted(doc - built)[:4]}, '
+                          f'Regions.py-only {sorted(built - doc)[:4]}')
+
+
+def _shared_exit_source():
+    return {
+        'game_name': 'G', 'world': {'1': {'game': 'G'}},
+        'items': {'1': {}},
+        'regions': {'1': {
+            'Menu': {'name': 'Menu', 'exits': [{'name': 'Start', 'connected_region': 'A'}]},
+            'A': {'name': 'A', 'exits': [{'name': 'exit_1', 'connected_region': 'B'},
+                                         {'name': 'B', 'connected_region': 'B'}]},
+            'B': {'name': 'B', 'exits': [{'name': 'exit_1', 'connected_region': 'A'}]},
+        }},
+        'preset_sidecars': {'1': {'A': {'exits': [{'exit_id': 'exit_1', 'exitName': 'exit_1'}]}}},
+    }
+
+
+def _written_doc(source):
+    """The document the generator writes for ``source`` (generator.py: build_embedded_rules_doc, then
+    name_built_exits)."""
+    from world_generator._embedded_rules import build_embedded_rules_doc
+    from world_generator.extractors import name_built_exits
+    return name_built_exits(build_embedded_rules_doc(source, '1', 'G', 'g_worldgen'), '1')
+
+
+def test_the_generator_names_the_document_exits():
+    """generator.py applies name_built_exits to the document it writes. (End to end, the freshness check
+    regenerates every package and the guard above compares each document with its Regions.py.)"""
+    src = (REPO / 'world_generator' / 'generator.py').read_text(encoding='utf-8')
+    assert src.index('name_built_exits(rules_doc, self.player_id)') > src.index('rules_doc = build_embedded_rules_doc(')
+
+
+def test_the_doc_writer_prefixes_a_shared_exit_name_as_extract_regions_does():
+    from world_generator.extractors import extract_regions
+    source = _shared_exit_source()
+    doc = _written_doc(source)
+    names = {(rn, x['name']) for rn, r in doc['regions']['1'].items() for x in r['exits']}
+    assert names == {('Menu', 'Start'), ('A', 'A__exit_1'), ('A', 'B'), ('B', 'B__exit_1')}
+    _, built = extract_regions(copy_of(source), player_id='1')
+    assert {(e.source_region, e.name) for e in built.values()} == names
+    # Region-scoped references stay as the exporter's export of the built world keeps them.
+    assert doc['preset_sidecars']['1']['A']['exits'][0] == {'exit_id': 'exit_1', 'exitName': 'exit_1'}
+    # The source is not modified.
+    assert source['regions']['1']['A']['exits'][0]['name'] == 'exit_1'
+
+
+def test_the_doc_writer_leaves_unique_exit_names_alone():
+    source = _shared_exit_source()
+    source['regions']['1']['B']['exits'][0]['name'] = 'exit_2'
+    doc = _written_doc(source)
+    names = {(rn, x['name']) for rn, r in doc['regions']['1'].items() for x in r['exits']}
+    assert names == {('Menu', 'Start'), ('A', 'exit_1'), ('A', 'B'), ('B', 'exit_2')}
+
+
+def copy_of(value):
+    import copy
+    return copy.deepcopy(value)

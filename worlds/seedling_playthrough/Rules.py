@@ -309,7 +309,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_16__r6c8 -> level_16__r3c7", player),
-        And(HasAny('Progressive Sword', 'Ghost Spear', 'Fire'), Has('L16 flag 0: rope@32,16 cleared'))
+        And(HasAny('Progressive Sword', 'Ghost Spear'), Has('L16 flag 0: rope@32,16 cleared'))
     )
 
     world.set_rule(
@@ -623,27 +623,32 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_40__r23c29 -> level_40__r35c20", player),
+        Has('L40 flag 12: wandlock@480,560 cleared', 1)
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_40__r26c13 -> level_40__r23c29", player),
         Has('L40 flag 12: wandlock@480,560 cleared', 1)
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_40__r26c13 -> level_40__r32c36", player),
-        And(And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire')), Has('L40 flag 12: wandlock@480,560 cleared'))
+        multiworld.get_entrance("level_40__r30c10 -> level_40__r26c13", player),
+        HasAny('Progressive Sword', 'Ghost Spear', 'Wand', 'Progressive Shield')
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_40__r26c13 -> level_40__r36c35", player),
-        And(And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire')), Has('L40 flag 12: wandlock@480,560 cleared'))
+        multiworld.get_entrance("level_40__r31c8 -> level_40__r30c10", player),
+        HasAny('Progressive Sword', 'Ghost Spear', 'Wand', 'Progressive Shield')
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_40__r26c13 -> level_40__r48c54", player),
-        And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire'))
+        multiworld.get_entrance("level_40__r31c8 -> level_40__r35c20", player),
+        Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand'))
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_40__r32c36 -> level_40__r26c13", player),
+        multiworld.get_entrance("level_40__r32c36 -> level_40__r35c20", player),
         And(And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire')), Has('L40 flag 12: wandlock@480,560 cleared'))
     )
 
@@ -653,8 +658,23 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_40__r36c35 -> level_40__r26c13", player),
-        And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire'))
+        multiworld.get_entrance("level_40__r35c20 -> level_40__r23c29", player),
+        Has('L40 flag 12: wandlock@480,560 cleared', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_40__r35c20 -> level_40__r32c36", player),
+        And(And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire')), Has('L40 flag 12: wandlock@480,560 cleared'))
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_40__r35c20 -> level_40__r36c35", player),
+        And(And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire')), Has('L40 flag 12: wandlock@480,560 cleared'))
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_40__r35c20 -> level_40__r48c46", player),
+        Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand'))
     )
 
     world.set_rule(
@@ -663,7 +683,32 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_40__r48c54 -> level_40__r26c13", player),
+        multiworld.get_entrance("level_40__r36c35 -> level_40__r35c20", player),
+        And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire'))
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_40__r48c46 -> level_40__r35c20", player),
+        HasAny('Progressive Sword', 'Ghost Spear', 'Wand', 'Progressive Shield')
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_40__r48c46 -> level_40__r51c46", player),
+        Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand'))
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_40__r48c54 -> level_40__r51c46", player),
+        And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire'))
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_40__r51c46 -> level_40__r48c46", player),
+        Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand'))
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_40__r51c46 -> level_40__r48c54", player),
         And(HasAny('Progressive Sword', 'Ghost Spear'), Has('Fire'))
     )
 
@@ -1443,6 +1488,11 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_54__r1c8 -> level_54__r20c6", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_54__r1c8 -> level_54__r8c11", player),
         Has('Progressive Swim', 1)
     )
@@ -1483,6 +1533,11 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_54__r8c11 -> level_54__r20c6", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_54__r8c11 -> level_54__r18c19", player),
         Has('Progressive Swim', 1)
     )
@@ -1514,6 +1569,11 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_54__r10c5 -> level_54__r1c8", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r10c5 -> level_54__r20c6", player),
         Has('Progressive Swim', 1)
     )
 
@@ -1553,6 +1613,11 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_54__r13c9 -> level_54__r20c6", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_54__r13c9 -> level_54__r8c11", player),
         Has('Progressive Swim', 1)
     )
@@ -1584,6 +1649,11 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_54__r16c8 -> level_54__r1c8", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r16c8 -> level_54__r20c6", player),
         Has('Progressive Swim', 1)
     )
 
@@ -1663,6 +1733,11 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_54__r18c19 -> level_54__r20c6", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_54__r18c19 -> level_54__r27c8", player),
         Has('Progressive Swim', 1)
     )
@@ -1703,7 +1778,57 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_54__r19c13 -> level_54__r20c6", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_54__r19c13 -> level_54__r8c11", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r10c5", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r13c9", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r16c8", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r18c19", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r19c13", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r1c8", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r18c15", player),
+        HasAny('Progressive Swim', 'Progressive Sword', 'Ghost Spear', 'Wand', 'Progressive Shield')
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r27c8", player),
+        And(HasAny('Progressive Sword', 'Ghost Spear', 'Wand', 'Progressive Shield'), Has('Progressive Swim'))
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r20c6 -> level_54__r8c11", player),
         Has('Progressive Swim', 1)
     )
 
@@ -1714,6 +1839,11 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_54__r27c8 -> level_54__r18c19", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_54__r27c8 -> level_54__r20c6", player),
         Has('Progressive Swim', 1)
     )
 
@@ -2164,7 +2294,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_72__r0c11 -> level_72__r6c17", player),
-        Has('Dark Suit', 1)
+        And(Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand')), Has('Dark Suit'))
     )
 
     world.set_rule(
@@ -2284,7 +2414,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_72__r6c17 -> level_72__r0c11", player),
-        Has('Dark Suit', 1)
+        And(Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand')), Has('Dark Suit'))
     )
 
     world.set_rule(
@@ -2699,12 +2829,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_73__r0c4 -> level_73__r4c4", player),
-        Or(And(Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand')), Has('Dark Suit')), HasAny('Progressive Sword', 'Ghost Spear'))
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_73__r0c4 -> level_73__r8c2", player),
-        And(Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand')), Has('Dark Suit'))
+        HasAny('Progressive Sword', 'Ghost Spear')
     )
 
     world.set_rule(
@@ -2769,7 +2894,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_73__r4c4 -> level_73__r0c4", player),
-        Or(And(Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand')), Has('Dark Suit')), HasAny('Progressive Sword', 'Ghost Spear'))
+        HasAny('Progressive Sword', 'Ghost Spear')
     )
 
     world.set_rule(
@@ -2809,12 +2934,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_73__r5c7 -> level_73__r8c2", player),
-        Or(Has('Progressive Shield', 2), HasAny('Dark Suit', 'Progressive Sword', 'Ghost Spear', 'Wand'))
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_73__r8c2 -> level_73__r0c4", player),
-        And(Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand')), Has('Dark Suit'))
+        Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand', 'Dark Suit'))
     )
 
     world.set_rule(
@@ -2829,7 +2949,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_73__r8c2 -> level_73__r5c7", player),
-        Or(Has('Progressive Shield', 2), HasAny('Dark Suit', 'Progressive Sword', 'Ghost Spear', 'Wand'))
+        Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand', 'Dark Suit'))
     )
 
     world.set_rule(
@@ -3813,21 +3933,6 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_87__r0c23 -> level_87__r1c3", player),
-        Has('Progressive Swim', 1)
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_87__r0c23 -> level_87__r7c10", player),
-        Has('Progressive Swim', 1)
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_87__r0c23 -> level_87__r7c13", player),
-        Has('Progressive Swim', 1)
-    )
-
-    world.set_rule(
         multiworld.get_entrance("level_87__r1c3 -> level_87__r0c23", player),
         Has('Progressive Swim', 1)
     )
@@ -3839,6 +3944,21 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_87__r1c3 -> level_87__r7c13", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_87__r0c23 -> level_87__r1c3", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_87__r0c23 -> level_87__r7c10", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_87__r0c23 -> level_87__r7c13", player),
         Has('Progressive Swim', 1)
     )
 
@@ -4113,12 +4233,17 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_98 -> level_99__r7c5", player),
+        multiworld.get_entrance("level_98__r2c4 -> level_98__r3c3", player),
+        HasAny('Progressive Sword', 'Ghost Spear', 'Wand', 'Progressive Shield')
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_98__r3c3 -> level_99__r7c5", player),
         Or(Has('Progressive Shield', 2), HasAny('Ghost Spear', 'Progressive Sword', 'Wand'))
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_98 -> level_93__r5c7", player),
+        multiworld.get_entrance("level_98__r3c3 -> level_93__r5c7", player),
         Has('Progressive Swim', 1)
     )
 

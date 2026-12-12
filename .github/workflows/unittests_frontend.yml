@@ -548,8 +548,9 @@ jobs:
   #
   # ⛔ The roster is a GLOB inside `ci-producer-checks.mjs` (`plan-seedling-*`,
   # the `regenerate-*-tapes` regenerators, `scripts/utils/regenerate-*-presets`,
-  # the procgen_topdown preset check, and `action-nodes-compile.mjs`, whose
-  # `--check` covers every committed ActionNodes preset), never typed here; a producer
+  # the procgen_topdown preset check, `action-nodes-compile.mjs`, whose
+  # `--check` covers every committed ActionNodes preset, and the
+  # `make-demo-*-pack.mjs` region-library pack makers), never typed here; a producer
   # that cannot run on a runner is named in its `EXCLUDED` table WITH its
   # reason and printed as `## PRODUCER-SKIPPED`. A stale exclusion, a file that
   # names neither `--check` nor `--write`, or a `--check` that moves the tree

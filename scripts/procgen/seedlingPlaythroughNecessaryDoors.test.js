@@ -35,7 +35,7 @@ describe('doors charged what every way onto them pays', () => {
 
     // L12's door to L83 and L82's arena door are reached the same way, but their rules already ask for all of it (a
     // condition the rule implies is never written twice).
-    it('the census: 13 departures, and the producer\'s permissive bound shrinks to the 1 it cannot cover', () => {
+    it('the census: 13 departures, and the producer\'s permissive bound is empty', () => {
         expect(necessaryDoorsCharged).toEqual([
             'level_0/out_teleporter_240_0', 'level_3/out_teleporter_0_64', 'level_49/out_teleporter_32_128',
             'level_51/out_teleporter_144_0', 'level_51/out_teleporter_256_256', 'level_54/out_teleporter_128_464',
@@ -44,7 +44,9 @@ describe('doors charged what every way onto them pays', () => {
             'level_91/out_teleporter_16_144',
         ]);
         // ⛓ RULES l89-feather: L89's Feather leaves the bound (rebound to its cheapest way, `cheapestLocationBinding`).
-        expect(permissiveBindings).toEqual(['level_66/out_teleporter_72_64']);
+        // ⛓ tile-door-sink: 1 → 0. L66's out_teleporter_72_64 binding is whole now: its door tile is a sink, so the binding's
+        // ways are its own cell's ([[Yellow Key]]) where the unsunk grid priced no way onto manual cell (4,4) ([]); same rule.
+        expect(permissiveBindings).toEqual([]);
     });
 
     it('the committed rules carry it: level_3__r0c4 -> level_111 needs the Swim', () => {

@@ -147,7 +147,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs; re-recorded from the producers (71fd35e4 -> b22a7784).
         // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
         //   pinch rows; re-recorded from the producers (b22a7784 -> b5341b18).
-        expect(c.atlasId).toBe('seedling-b5341b18');
+        // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): b5341b18 -> b8b02b00, re-recorded from the producers.
+        expect(c.atlasId).toBe('seedling-b0493f5c');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -185,14 +186,20 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   dissolve). Swim rows unmoved.
         // ⛓ tile-t-every-trap: 260 -> 259 sub-regions, 505 -> 501 internal exits (L80: r8c4 and r13c3 dissolve into the gated
         //   discs, r16c1 -> r17c2; L108: r11c8 splits off r14c8). Swim rows unmoved.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 62, 259, 501, 208]);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 62 -> 63 with a subgraph (L98 splits: r2c4 + r3c3), 259 -> 267 sub-regions
+        //   (L40 7 -> 12: + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98 + 2), 501 -> 524 internal exits, Swim rows
+        //   208 -> 218 (all L54: 36 -> 46, r20c6's swim rows to its pool's sub-regions). Swim levels unmoved.
+        // ⛓ tile-door-sink (door sinks): 524 -> 522 internal exits — L73 r0c4 <-> r8c2 is gone (its only way ran over a door
+        //   tile, now an exit sink; r8c2 is still reached by its other rows). Sub-regions unmoved (stable ids).
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 267, 522, 218]);
         expect(c.swimLevels).toHaveLength(24);
         // ⛓ rules-k-pursuit-resume: the second most common internal rule is now K's lava crossing, the Dark Suit AND the
         //   kill-lock arm (75 rows: a leash cut over lava, mostly L72's and L75's), above Has(Swim, 2) (32, unmoved).
         // ⛓ rules-k-exempt-fix: 75 -> 106 (the new doorway members' rows on L72-L75, L77: the step off an exempt cell into the leash).
         expect(c.byRule.slice(0, 2)).toEqual([
             // ⛓ rules-ap-chest-solid, the LATCH: 167 -> 166, L11's way round its chest is Or(Swim, the latch) now
-            { rule: 'Has(Progressive Swim)', count: 166 },
+            // ⛓ tile-k-bprime-lure (measured at the tip): 166 -> 174, L54 r20c6's Swim rows (K-b′ cuts the jellyfish cell off r18c15).
+            { rule: 'Has(Progressive Swim)', count: 174 },
             // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): 106 -> 105. -4: L77 r2c0 -> r12c6 (the witnessed
             //   (4,11) sliver reel prices it the suit alone), L78 r0c2 -> r1c10 and r1c10 -> r8c10 (r1c10 absorbed), L80 r8c4 ->
             //   r6c5 (re-cut on the pixel disc); +2: L78 r5c6 <-> r6c9 (the new pull exits' pair).
@@ -204,7 +211,11 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             // ⛓ tile-k-arm-prime (ARM', ⚖ Robert 2026-12-06 "Build + witness in parallel"): 80 -> 71, the 9 And(Suit, arm) rows of
             //   Rule K's 16 two-body pinch rows lose the Wand (L72 r11c6 -> r5c4, L74 r2c11 -> r2c2, L78 r0c2 -> r6c9 / r8c10,
             //   r3c9 / r4c2 / r5c6 / r6c9 -> r8c10, r8c8 -> r6c9); they are And(Suit, Or(Sword, Spear, Shield x2)) now (9 rows).
-            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 71 },
+            // ⛓ tile-door-sink (door sinks): 71 -> 58. +1 L72 r0c11 <-> r6c17 (Dark Suit -> this rule: the door (11,0) is a
+            //   sink, so the row is priced from the landing (11,1)); -1 L73 r0c4 <-> r8c2 (gone, its only way ran over a door);
+            //   -13 SPELLING ONLY (L73 r2c3/r4c4 <-> r8c2, L75 ×9, L80 r0c2 <-> r6c5 and r14c2 <-> r9c5): the same And with its
+            //   children in the other order (the sinks change the crossing search order); each AP row is truth-table EQUAL.
+            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 58 },
         ]);
         expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(32);
     });

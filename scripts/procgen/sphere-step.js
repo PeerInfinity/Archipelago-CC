@@ -259,7 +259,6 @@ function buildConfig(args, contentSet = null) {
         regionSize: args.region,
         itemLib,
         regionParams,
-        hazardOpts: undefined,
         maxItemsPerRegion: args.maxItemsPerRegion,
         fillerCount: args.fillers,
         revisitRatio: args.revisit,

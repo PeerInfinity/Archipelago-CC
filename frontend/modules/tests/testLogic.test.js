@@ -139,16 +139,39 @@ describe('the in-app budget override (?autoStartTimeoutMs=)', () => {
   });
 
   it('an overridden budget expires the run and publishes it as timedOut with THAT budget', async () => {
-    // Rows take 30 ms; a 40 ms budget cuts the run inside row-b.
+    // A 40 ms budget cuts the run inside row-b. Row-b's completion is HELD
+    // until the asserts are done, so the run cannot finish before the budget
+    // fires however late CI's timers run (it did, three times: both 30 ms
+    // rows finished first and summary.timedOut was undefined).
+    // (If row-b only starts after the release — row-a itself ran past the
+    // budget — it completes at once instead of hanging.)
+    let releaseRowB = null;
+    let released = false;
+    testLogic.runTest.mockImplementation(async (id) => {
+      rowStarts.push(id);
+      const complete = () => bus.publish('tests:completed', { testId: id });
+      if (id !== 'row-b') setTimeout(complete, 30);
+      else if (released) setTimeout(complete, 0);
+      else releaseRowB = complete;
+    });
     window.location.search = '?autoStartTimeoutMs=40';
-    await testLogic.applyLoadedState(LOADED);
-    await testLogic.setEventBus(bus);
-    for (let i = 0; i < 100 && !window.__playwrightTestsComplete__; i += 1) await sleep(20);
-    const { summary } = window.__playwrightTestResults__;
-    expect(summary.timedOut).toBe(true);
-    expect(summary.timeoutMs).toBe(40);
-    expect(summary.error).toMatch(/^Auto-start timeout after/);
-    expect(summary.notRunIds).toContain('row-b');
+    try {
+      await testLogic.applyLoadedState(LOADED);
+      await testLogic.setEventBus(bus);
+      // Bounded well inside testTimeout: a budget that never fires is a
+      // clean assertion failure here, not a worker timeout.
+      for (let i = 0; i < 500 && !window.__playwrightTestsComplete__; i += 1) await sleep(20);
+      expect(window.__playwrightTestsComplete__, 'the budget never expired the run').toBe(true);
+      const { summary } = window.__playwrightTestResults__;
+      expect(summary.timedOut).toBe(true);
+      expect(summary.timeoutMs).toBe(40);
+      expect(summary.error).toMatch(/^Auto-start timeout after/);
+      expect(summary.notRunIds).toContain('row-b');
+    } finally {
+      // Let the held run drain, so nothing dangles into the next test.
+      released = true;
+      releaseRowB?.();
+    }
   });
 });
 

@@ -109,13 +109,42 @@ export function expectedFirstLoops({ record = [], paperLoops = new Map(), solved
     return { visits, facts: factLoop, observations: observationsOut };
 }
 
-/** Map(visit id → the loop of the first state, in the order sent, whose `papers` held it). */
-export function paperLoopsOf(states, visitIds) {
+/**
+ * A state the page would drop as another story's: the page's bridge takes a `mystery:state` only when its `story` is
+ * unset or its own (mystery-clue-game `ui/bridge.js`, the `eventName === 'mystery:state'` branch). AN-NOONBELL-1: a row
+ * that listens from before it frames its page can collect the previous case's states (Before the Poll's loop 3 held
+ * `yard`, an id The Noon Bell shares).
+ */
+const isForeign = (s, story) => story != null && s?.story != null && s.story !== story;
+/** The states of `states` the page of `story` would drop (see `isForeign`), for a log line. */
+export function foreignStates(states, story) {
+    return (states ?? []).filter((s) => isForeign(s, story));
+}
+
+/**
+ * Map(visit id → the loop of the first state, in the order sent, whose `papers` held it). With `story`, a state of
+ * another story is skipped, as the page skips it.
+ */
+export function paperLoopsOf(states, visitIds, { story = null } = {}) {
     const out = new Map();
     for (const s of states ?? []) {
+        if (isForeign(s, story)) continue;
         for (const id of s?.papers ?? []) if (visitIds.has(id) && !out.has(id) && Number.isInteger(s.loop)) out.set(id, s.loop);
     }
     return out;
+}
+
+/**
+ * AN-FIRSTLOOPS-RACE-1: the expected first loops from what the HOST holds now: its record, the `mystery:state`s it has
+ * sent so far (`states`, in order) and the questions' `solvedLoops`. Never anything read off the page. The typed rows
+ * call it again on every poll: a state (a paper) or a questionSolved that reaches the host after a one-shot reading
+ * moves the page on, and only an expected rebuilt from the same stream moves with it. A paper the host never sent
+ * stays out of it, so a page that shows one still fails.
+ * `caseData`: `{caseFiles, facts, presentFacts, observations}` (see `expectedFirstLoops`).
+ */
+export function firstLoopsFromBus({ caseData = {}, record = [], states = [], story = null, solvedLoops = new Map() }) {
+    const visitIds = new Set((caseData.caseFiles ?? []).filter((f) => f.visit).map((f) => f.id));
+    return expectedFirstLoops({ ...caseData, record, paperLoops: paperLoopsOf(states, visitIds, { story }), solvedLoops });
 }
 
 /**

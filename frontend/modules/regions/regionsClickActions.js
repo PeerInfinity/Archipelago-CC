@@ -13,6 +13,7 @@
  */
 import { BUILT_IN_IDS, REGIONS_OPEN_ID, PANEL_ACTION_IDS } from '../regionView/clickActions.js';
 import { showRegionInRegionsPanel } from '../regionView/regionActions.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 /** Tick / untick the Regions panel's "Show All Regions" box and fire its change, only on a change. */
 export function setShowAllRegionsBox(enabled, doc = (typeof document !== 'undefined' ? document : null)) {
@@ -56,7 +57,8 @@ export const REGIONS_SCROLL_TO_ACTION = Object.freeze({
     run: (h, ctx) => {
         if (!h.eventBus) return { ok: false, reason: 'no-event-bus' };
         h.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });
-        h.eventBus.publish('ui:navigateToLocation', { regionName: ctx.regionName, locationName: ctx.locationName });
+        // ⛓ S1: navigate once the panel exists (it may have been created).
+        afterPanelOpen('regionsPanel', () => h.eventBus.publish('ui:navigateToLocation', { regionName: ctx.regionName, locationName: ctx.locationName }));
         return { ok: true };
     },
 });

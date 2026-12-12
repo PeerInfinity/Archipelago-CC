@@ -51,6 +51,7 @@ centralRegistry.registerEventBusPublisher('core', 'uiHostRegistry:hostStatusChan
 centralRegistry.registerEventBusPublisher('core', 'ui:activatePanel');
 centralRegistry.registerEventBusPublisher('core', 'settings:changed');
 centralRegistry.registerEventBusPublisher('panelManager', 'ui:panelManuallyClosed');
+centralRegistry.registerEventBusPublisher('panelManager', 'ui:panelReady');
 
 // Import layout libraries
 import { GoldenLayout } from './libs/golden-layout/js/esm/golden-layout.js';

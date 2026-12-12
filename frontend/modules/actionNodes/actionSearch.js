@@ -25,6 +25,13 @@
  * differs on 5. The first-found entry wins a tie, and entries are appended in the order the plain walk finds them,
  * so a windowless graph would come out the same either way — the merge still runs only for a windowed graph.
  *
+ * ⛓ REGIONS AND THE STATE KEY (AN-REGIONS-1). In a graph with regions the state is the counts AND where the loop stands
+ * (`state.at`, the region of the last node performed): the way to a node costs time, so two plans to the same counts
+ * can stand in different regions and have spent different time on the road. The layered walk above then runs with
+ * the key `counts|at`, keeping per key the earliest clock (then the most mana): at one position and one count vector
+ * the stats, resources, knowledge and gains are the same, so the earlier clock can do everything the later one can —
+ * the windows' argument, with the position held equal. A graph without regions keys on the counts as before.
+ *
  * ⛓ KNOWLEDGE IN THE LATTICE. `itemCombinations` enumerates each boon from 0 to its `count`, then each knowledge flag
  * 0/1: a flag known from an earlier loop is one more item dimension (compiled as an event item). With no knowledge
  * the combinations are exactly what they were.
@@ -79,10 +86,12 @@ export function enumerateLoop(model, {
 } = {}) {
     const first = start ?? loopStartState(model, items);
     const entries = [{ state: first, parent: -1, via: -1 }];
-    const seen = new Set([stateKey(first)]);
+    // AN-REGIONS-1: where the loop stands is part of the state in a graph with regions.
+    const keyOf = model.regioned ? (s) => `${stateKey(s)}|${s.at ?? model.travelStart}` : stateKey;
+    const seen = new Set([keyOf(first)]);
     const refuse = () => new ActionSearchError(ACTION_SEARCH_REFUSALS.STATE_BUDGET,
         `one loop has more than ${budget} states; the exact search refuses this graph (a hand-set path is the fallback, not built yet)`);
-    if (model.windowed) {
+    if (model.windowed || model.regioned) {
         // Layer by layer; per count vector the earliest clock, then the most mana (see the header).
         let layer = [0];
         while (layer.length) {
@@ -93,7 +102,7 @@ export function enumerateLoop(model, {
                     if (allowed && !allowed[i]) continue;
                     if (whyNot(model, state, i, { costs, ignoreMana })) continue;
                     const next = perform(model, state, i, { costs });
-                    const key = stateKey(next);
+                    const key = keyOf(next);
                     if (seen.has(key)) continue;
                     const b = best.get(key);
                     if (!b || next.clock < b.state.clock - 1e-9

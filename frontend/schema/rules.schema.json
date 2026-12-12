@@ -740,9 +740,55 @@
                   "properties": { "day": { "type": "integer", "minimum": 1 } },
                   "required": ["day"],
                   "additionalProperties": false
+                },
+                "box": {
+                  "type": "object",
+                  "description": "AN-HOURS-1, only for a case whose export has a learnt box: what the box keeps back until a paper is held, by node id: `window` and `after`, each the boon whose paper tells it, null (told nowhere, so said) or false (never said). AN-REGIONS-2: The Last Tide is the first such preset.",
+                  "properties": {
+                    "kind": { "type": "string", "enum": ["learnt"] },
+                    "told": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": { "window": { "type": ["string", "null", "boolean"] }, "after": { "type": ["string", "null", "boolean"] } },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["kind", "told"],
+                  "additionalProperties": false
                 }
               },
               "required": ["present"],
+              "additionalProperties": false
+            },
+            "regions": {
+              "type": "object",
+              "description": "AN-REGIONS-1, only for a world with regions (the graph's `regions` and `travel`): region id -> {name}, the name the card, the Resources panel's place line and the Region Graph's boxes use. AN-REGIONS-2: The Last Tide is the first such preset.",
+              "additionalProperties": {
+                "type": "object",
+                "properties": { "name": { "type": "string" } },
+                "required": ["name"],
+                "additionalProperties": false
+              }
+            },
+            "travel": {
+              "type": "object",
+              "description": "AN-REGIONS-1, beside `regions`: the region a loop starts in (`start`), the default way between two regions in units (`cost`), and the pairs with their own (`between`, either order). An act in another region than the last act's pays the way first.",
+              "properties": {
+                "start": { "type": "string" },
+                "cost": { "type": "number", "minimum": 0 },
+                "between": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": { "a": { "type": "string" }, "b": { "type": "string" }, "cost": { "type": "number", "minimum": 0 } },
+                    "required": ["a", "b", "cost"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["start", "cost"],
               "additionalProperties": false
             }
           },

@@ -176,7 +176,8 @@ describe('the committed rules: the doors under a kill-lock', () => {
 
     it('L98 → L99 (the stairs under the lock) costs the room\'s kill', () => {
         // ⛓ rules-k-pursuit-resume: rule K cuts L99's lower floor at its lavarunners' leashes; the stairs now land in its member r7c5 (was r2c7)
-        const rule = items(exitTo('level_98', 'level_99__r7c5').access_rule);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): L98 splits; its stairs leave from r3c3 (the same rule).
+        const rule = items(exitTo('level_98__r3c3', 'level_99__r7c5').access_rule);
         for (const item of ['Progressive Sword', 'Ghost Spear', 'Wand']) expect(rule).toContain(item);
         expect(rule).toMatch(/Progressive Shield/);
     });

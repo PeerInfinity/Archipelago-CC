@@ -24,7 +24,7 @@
  * them. In any other view the layer is empty.
  */
 import {
-    isRegionGroupNode, badgeCentre, badgeText, BADGE_SIZE_PX, BADGE_HIT_PX,
+    isRegionGroupNode, isAlwaysBoxedNode, badgeCentre, badgeText, BADGE_SIZE_PX, BADGE_HIT_PX,
 } from './subRegionGroups.js';
 
 export const BADGE_LAYER_CLASS = 'region-graph-group-badges';
@@ -116,7 +116,7 @@ export class GroupBadgeLayer {
         const layer = this.layer();
         if (!layer) return;
         cy.nodes().forEach((node) => {
-            if (!isRegionGroupNode(node)) return;
+            if (!isRegionGroupNode(node) || isAlwaysBoxedNode(node)) return; // AN-REGIONS-1: an always-boxed box has none
             const open = isRegionGroupNode(node, 'box');
             const key = node.data('groupKey');
             const { glyph, title } = badgeText(key, open);

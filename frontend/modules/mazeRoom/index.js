@@ -46,8 +46,9 @@ let pendingLoadRegion = null;
 
 function handleLoadRegion(payload) {
     // Self-activate. No-op when the panel is already the active item
-    // in its stack; in any other case ui:activatePanel is what brings
-    // it (or causes it to be created) into focus.
+    // in its stack; otherwise ui:activatePanel brings its tab into focus.
+    // `ensure: false` (S1): a region load never reopens a tab the user
+    // closed — this is a background raise, not a request for the panel.
     //
     // Skip activation when the loops panel has "Keep this panel focused"
     // on AND the queue is currently driving (loops.isFocusLocked()).
@@ -55,7 +56,7 @@ function handleLoadRegion(payload) {
     // only the tab-switch is suppressed.
     const focusLocked = centralRegistry.getPublicFunction?.('loops', 'isFocusLocked')?.();
     if (!focusLocked && eventBus?.publish) {
-        eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel', ensure: false });
     }
     if (panelInstance && typeof panelInstance.applyLoadedRegion === 'function') {
         panelInstance.applyLoadedRegion(payload);

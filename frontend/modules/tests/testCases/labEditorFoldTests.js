@@ -119,6 +119,6 @@ registerTest({
     + 'height far below the line count; a click opens one; the document stays byte-equal to the loaded text and the '
     + 'service; CONTROL: a preset the row loads itself shows no fold.',
   testFunction: editorFoldsDocuments,
-  category: 'Seedling JS runtime',
+  category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

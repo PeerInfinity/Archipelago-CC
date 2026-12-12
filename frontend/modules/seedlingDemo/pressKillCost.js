@@ -315,12 +315,16 @@ export function sameValue(a, b) {
  * ⚖ PKB-OFF (user, 2026-10-26, *"Turn it back off"*): the default is OFF again. Measured on hammer-measure/pkb-off
  * against main 08aa042aa3: the whole-route sweep 835 = 835 done and the survey 0 / 70 movers; on the page leg 371
  * (`level_40__r0c53 <- in_L42_240_336`) solved 3 / 3 OFF (1,736–1,888 t, 0 deaths, 0 divergences, 5.5–12 s) against 1 / 3
- * ON (1,915 t, 17–19 s, two leg-budget timeouts). `SEEDLING_PRESS_KILL_BOMBS=1` or `withPressKillBombs(true, …)` opts in.
+ * ON (1,915 t, 17–19 s, two leg-budget timeouts).
+ *
+ * ⚖ WBA SPLIT FLIP (user, 2026-12-08, *"Add to WBA split flip (Recommended)"*, after the pkb-wba census: on the page PKB
+ * alone makes survey step 152 (L40 Totem 64,144) hitless, 2,388 t, game 0 hits; no other survey or L40 mover): ON by
+ * default again, with the WBA split flip's four. `SEEDLING_PRESS_KILL_BOMBS=0` or `withPressKillBombs(false, …)` opts out.
  */
 export const PRESS_KILL_BOMBS = {
-    enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_BOMBS === '1',
+    enabled: globalThis.process?.env?.SEEDLING_PRESS_KILL_BOMBS !== '0',
 };
-export const PRESS_KILL_BOMBS_DEFAULT = false;
+export const PRESS_KILL_BOMBS_DEFAULT = true;
 
 /** Run `fn` with `PRESS_KILL_BOMBS` set to `enabled`, restoring the previous value (`withPressKillCost`'s shape). */
 export function withPressKillBombs(enabled, fn) {

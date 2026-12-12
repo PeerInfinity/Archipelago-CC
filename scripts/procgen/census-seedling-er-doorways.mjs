@@ -129,6 +129,9 @@ export async function loadCensusInputs({ producer = true } = {}) {
         rockFireSides: { what: '(via rockFireRaw) landings INTO a level with an ordinary breakable rock (the flame-stance census: an isolated landing is floor)', landings: into(rockLevels) },
         doorwaysBesideLanding: { what: 'a rope level\'s OWN doors that a landing stands beside (the return-spawn pair of the landing\'s door; a TILE fact of the level: the gate rides the departure, whatever it connects to)', landings: besideDoors },
         RETURN_SPAWNS: { what: 'every door\'s return spawn (the reverse link\'s playerx/y)', landings: all },
+        // ⛓ tile-door-sink: the door sinks pair each `out_*` door with the landing its reverse link puts the player on (the
+        // map's return spawns), so a door is kept open where it is its landing's only cell. Every door's return spawn, as RETURN_SPAWNS.
+        doorSinkTilesFor: { what: 'every door\'s return spawn (door sinks: each door paired with the landing beside it)', landings: all },
         arrivalSpawnFor: { what: 'every arrival exit\'s return spawn', landings: all },
         playthroughLandingGates: { what: 'every arrival exit\'s return spawn, priced for lethal terrain', landings: all },
         pitChainsFor: { what: 'the links a fall lands on (descent census, the room\'s own links\' @to)', landings: ownLinks(chainLevels) },

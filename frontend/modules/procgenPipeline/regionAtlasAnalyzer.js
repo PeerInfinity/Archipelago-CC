@@ -142,6 +142,97 @@ export const componentId = (x, y) => `r${y}c${x}`;
 const isOpen = (cell) => cell?.kind === 'open';
 
 /**
+ * ⛓ tile-door-sink — A DOOR SINK: a `sink` cell labelled `door`. A caller that turns a door tile nobody can walk through
+ * into a sink (it fires the jump the first tick it is overlapped) labels it so; the analyzer prices it as any sink, and
+ * counts it OPEN only for NAMING (`stableComponentIds`), and only when it was open before it was sunk (`sunkFrom: 'open'`:
+ * a door on a gated or manual cell was never part of a component), so sinking a door never renames the piece it stood in.
+ */
+export const isDoorSink = (cell) => cell?.kind === 'sink' && Array.isArray(cell.labels) && cell.labels.includes('door');
+
+/**
+ * ⛓⛓ tile-door-sink (ii) — STABLE SUB-REGION IDS. A piece's id is a LABEL: the id (`r{y}c{x}` of the least tile) of the
+ * component it lies in on the same grid with its DOOR SINKS counted as they were (an open door open) — the component it was before the doors were
+ * sunk — not necessarily one of its own walkable tiles. When door sinks split one such component into several pieces,
+ * the LARGEST piece keeps the parent id (tie: the piece holding one of `grid.doorLandings`, the landing the game puts the
+ * player on beside a door; then the least tile). Every other piece takes its own least tile, skipping every id already
+ * issued ANYWHERE in the region (so no id is issued twice); one with none left takes the next free tile of its
+ * door-open component. A grid with no door sink names every piece by its own least
+ * tile, exactly as before. Both callers that name pieces — `findComponents` and the free-pair merge — go through here,
+ * and so does every analysis of the same grid (the rules producer's and the maze projection's recompute).
+ *
+ * @param {object} grid
+ * @param {Array<Array<[number, number]>>} pieces each a list of LOCAL tiles sorted by (y, x)
+ * @returns {string[]} one id per piece, in order
+ */
+export function stableComponentIds(grid, pieces) {
+    const ox = grid.origin?.x ?? 0;
+    const oy = grid.origin?.y ?? 0;
+    const own = (tiles) => componentId(tiles[0][0] + ox, tiles[0][1] + oy);
+    const { width, height, cells } = grid;
+    if (!cells.some(isDoorSink)) return pieces.map(own);
+    // the door-open flood: each cell -> the least tile (atlas id) of its door-open component
+    const openish = (c) => isOpen(c) || (isDoorSink(c) && c.sunkFrom === 'open');
+    const parentAt = new Array(width * height).fill(null);
+    const parentTiles = new Map(); // parent id -> its door-open component's local tiles
+    for (let start = 0; start < cells.length; start += 1) {
+        if (parentAt[start] !== null || !openish(cells[start])) continue;
+        const sx = start % width;
+        const id = componentId(sx + ox, (start - sx) / width + oy); // row-major: the first cell met is the least
+        parentAt[start] = id;
+        const members = [];
+        parentTiles.set(id, members);
+        const queue = [start];
+        while (queue.length > 0) {
+            const i = queue.pop();
+            const cx = i % width;
+            const cy = (i - cx) / width;
+            members.push([cx, cy]);
+            for (const dir of DIR_NAMES) {
+                const [dx, dy] = DIRS[dir];
+                const nx = cx + dx;
+                const ny = cy + dy;
+                if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+                const n = ny * width + nx;
+                if (parentAt[n] !== null || !openish(cells[n])) continue;
+                parentAt[n] = id;
+                queue.push(n);
+            }
+        }
+    }
+    // a piece's parent: the least parent id over its tiles (a merged piece may span several door-open components)
+    const cmp = (a, b) => {
+        const [, ay, ax] = a.match(/^r(\d+)c(\d+)$/).map(Number);
+        const [, by, bx] = b.match(/^r(\d+)c(\d+)$/).map(Number);
+        return (ay - by) || (ax - bx);
+    };
+    const parents = pieces.map((tiles) => tiles.map(([x, y]) => parentAt[y * width + x]).sort(cmp)[0]);
+    const landings = new Set((grid.doorLandings ?? []).map(([x, y]) => `${x - ox},${y - oy}`));
+    const holdsLanding = (tiles) => tiles.some(([x, y]) => landings.has(`${x},${y}`));
+    const ids = new Array(pieces.length).fill(null);
+    const issued = new Set();
+    const byParent = new Map();
+    pieces.forEach((_, i) => { if (!byParent.has(parents[i])) byParent.set(parents[i], []); byParent.get(parents[i]).push(i); });
+    for (const [parent, members] of byParent) {
+        const keeper = [...members].sort((a, b) => (pieces[b].length - pieces[a].length)
+            || (Number(holdsLanding(pieces[b])) - Number(holdsLanding(pieces[a])))
+            || cmp(own(pieces[a]), own(pieces[b])))[0];
+        ids[keeper] = parent;
+        issued.add(parent);
+    }
+    const rest = pieces.map((_, i) => i).filter((i) => ids[i] === null).sort((a, b) => cmp(own(pieces[a]), own(pieces[b])));
+    for (const i of rest) {
+        // its own tiles first; a piece whose every tile is an issued id (a one-tile piece beyond a door, whose tile IS the
+        // parent id) takes the next free tile of its door-open component — a label, as the parent id is
+        const parentOwn = [...parentTiles.get(parents[i])].sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
+        const tile = [...pieces[i], ...parentOwn].find(([x, y]) => !issued.has(componentId(x + ox, y + oy)));
+        if (!tile) throw new Error(`stableComponentIds: every tile of the piece at ${own(pieces[i])} and of its door-open component is an id already issued`);
+        ids[i] = componentId(tile[0] + ox, tile[1] + oy);
+        issued.add(ids[i]);
+    }
+    return ids;
+}
+
+/**
  * 4-connected flood over the freely-walkable cells.
  *
  * @returns {{ components, indexOf }} components sorted by their (y, x) anchor;
@@ -184,9 +275,10 @@ export function findComponents(grid) {
 
     const ox = grid.origin?.x ?? 0;
     const oy = grid.origin?.y ?? 0;
+    const ids = stableComponentIds(grid, found.map((c) => c.tiles));
     const components = found.map((c, i) => ({
         index: i,
-        id: componentId(c.tiles[0][0] + ox, c.tiles[0][1] + oy),
+        id: ids[i],
         anchor: [c.tiles[0][0] + ox, c.tiles[0][1] + oy],
         tiles: c.tiles,
         size: c.tiles.length,
@@ -535,15 +627,17 @@ function mergeFreeBidirectional(grid, componentsResult, crossings) {
     }
     const ox = grid.origin?.x ?? 0;
     const oy = grid.origin?.y ?? 0;
-    const rebuilt = [...groups.values()]
+    const rebuiltTiles = [...groups.values()]
         .map((tiles) => {
             tiles.sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
             return tiles;
         })
-        .sort((a, b) => (a[0][1] - b[0][1]) || (a[0][0] - b[0][0]))
+        .sort((a, b) => (a[0][1] - b[0][1]) || (a[0][0] - b[0][0]));
+    const ids = stableComponentIds(grid, rebuiltTiles);
+    const rebuilt = rebuiltTiles
         .map((tiles, index) => ({
             index,
-            id: componentId(tiles[0][0] + ox, tiles[0][1] + oy),
+            id: ids[index],
             anchor: [tiles[0][0] + ox, tiles[0][1] + oy],
             tiles,
             size: tiles.length,

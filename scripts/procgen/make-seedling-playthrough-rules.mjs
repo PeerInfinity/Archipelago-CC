@@ -95,7 +95,7 @@ const { levelSourceFromAtlas } = await imp('frontend/modules/seedlingDemo/atlasS
 // ⛓⛓ rules-axe-arc-build: the SpinningAxe spin-direction gates and the engine their certificate walks on.
 const AXE = await import('./seedlingAxeArcGates.js');
 const { createRunForStaging } = await imp('frontend/modules/seedlingDemo/tapeRunner.js');
-const { bootStaging } = await imp('frontend/modules/seedlingDemo/procgenOracle.js');
+const { bootStaging, GENERATED_BOOT_TIME } = await imp('frontend/modules/seedlingDemo/procgenOracle.js');
 const {
     deriveObstacleEvents, obstacleEventNames, deriveLockEvents, deriveButtonEvents, crossRoomButtonsOf, inRoomLatchButtonsOf, persistenceEffect, obstacleEventName, parseSolidId,
     deriveTalkEvents, crossRoomPrerequisitesOf,
@@ -622,6 +622,121 @@ const gridFor = (level, options = {}) => {
     return { ...base, cells: base.cells.map((c) => (c.kind === 'gated' && gateKeyOf(c) === gate ? { ...c, kind: 'open', conditions: [] } : c)) };
 };
 /**
+ * ⛓⛓ tile-door-sink (B1L; ⚖ Robert 2026-12-10 via rules-17, the door fix) — **A DOOR NOBODY LANDS ON IS AN EXIT SINK.**
+ * A tile under a transition primitive's box (an `out_*` entrance tile) that is not also an arrival tile (an `in_*`
+ * entrance tile) cannot be walked through in the game: the first tick the player's box overlaps it after not overlapping
+ * it fires the jump (`Teleporter.as:88-106`; Stairs share the class). An arrival tile is standable (the arrival overlap is
+ * latched, `Teleporter.as:66-72`, `Game.as:870-878`). So such a tile is the analyzer's `sink` (enterable from anywhere,
+ * leavable from nowhere), labelled `door` (`regionAtlasAnalyzer.isDoorSink`: counted OPEN for naming, so no sub-region is
+ * renamed by it, and the maze projection keeps its entrance on it). All of it is read off the quiet atlas; no level literal.
+ *
+ * ⛔ B1 — A DOOR THAT IS ITS BINDING'S ONLY CELL STAYS OPEN: a door whose own component, on the unsinked grid, is made only
+ * of door tiles. Sinking it would delete that component, and the binding charge that would replace its crossing price is
+ * weaker (measured in tile-arrival-strict: 3 composite LOOSER rows). Decided from `findComponents`, per level.
+ *
+ * ⛔ ONLY the ANALYZER's grid (`analysisGridFor`) carries the sinks, and every reader that must see the analysed grid: the
+ * partition and the maze (`playthroughGridFor`, `playthroughHandRuledGridFor`). The producer's own geometric floods (the
+ * button-event sides, the entry-gate floor premise, T/K, which already exempt doors) keep reading `gridFor`, unsinked: a
+ * door is still part of the side it stands in (stamping earlier broke the L55-waterfall entry-gate floor and 7 button-lock
+ * rows, tile-arrival-strict bugs 1 and 2).
+ *
+ * `grid.doorLandings`: each sunk door's own LANDING tile (the return-spawn pairing, `seedlingReturnSpawns`), which breaks a
+ * size tie in `stableComponentIds` and which `bindSinkDoorsToLanding` binds the door to.
+ */
+const analysisGridFor = (level, options = {}) => stampDoorSinks(level, gridFor(level, options), options.arrivals !== false);
+export const playthroughDoorsKeptOpen = new Map();
+export const playthroughDoorSinks = new Map();
+let doorSinkTilesByLevel = null;
+/** Per level: `[{exitId, tile, landing}]` for every `out_*` door that is not an arrival tile (`landing` may be null). */
+export function doorSinkTilesFor(levelNumber) {
+    if (!doorSinkTilesByLevel) {
+        const { atlas } = derivePlaythroughLayer(LEVELS, { quiet: true });
+        doorSinkTilesByLevel = new Map();
+        const k = (t) => `${t[0]},${t[1]}`;
+        for (const region of atlas.regions) {
+            const byId = new Map(region.exits.map((e) => [e.exit_id, e]));
+            const lands = new Set(region.exits.filter((e) => e.exit_id.startsWith('in_') && e.entrance_tile).map((e) => k(e.entrance_tile)));
+            const landingOf = new Map();
+            for (const e of (levelOf(region.map_ref)?.entities ?? []).filter((x) => LINK_TAGS.includes(x.type))) {
+                const via = RETURN_SPAWNS.get(returnKey(region.map_ref, Math.floor(e.x / TILE), Math.floor(e.y / TILE)))?.via;
+                const landing = via ? byId.get(inExitId(via.level, { x: via.x, y: via.y })) : null;
+                if (landing?.entrance_tile) landingOf.set(outExitId(e), { exitId: landing.exit_id, tile: landing.entrance_tile });
+            }
+            const doors = region.exits.filter((e) => e.exit_id.startsWith('out_') && e.entrance_tile && !lands.has(k(e.entrance_tile)))
+                .map((e) => ({ exitId: e.exit_id, tile: e.entrance_tile, landing: landingOf.get(e.exit_id) ?? null }));
+            if (!doorSinkTilesByLevel.has(region.map_ref)) doorSinkTilesByLevel.set(region.map_ref, []);
+            doorSinkTilesByLevel.get(region.map_ref).push(...doors);
+        }
+    }
+    return doorSinkTilesByLevel.get(levelNumber) ?? [];
+}
+function stampDoorSinks(level, grid, arrivals) {
+    // a kinds-only call (`arrivals: false`, the quiet atlas's own) gets none: the sinks read that atlas (as the arrival tiles do).
+    if (!arrivals) return grid;
+    const ox = grid.origin?.x ?? 0;
+    const oy = grid.origin?.y ?? 0;
+    const doors = doorSinkTilesFor(level.level);
+    const doorSet = new Set(doors.map(({ tile: [x, y] }) => `${x - ox},${y - oy}`));
+    const keepOpen = new Set();
+    for (const c of findComponents(grid).components) {
+        if (c.tiles.every(([x, y]) => doorSet.has(`${x},${y}`))) for (const [x, y] of c.tiles) keepOpen.add(`${x + ox},${y + oy}`);
+    }
+    if (keepOpen.size) playthroughDoorsKeptOpen.set(level.level, [...keepOpen].sort());
+    let cells = null;
+    const stamped = [];
+    const doorLandings = [];
+    for (const { exitId, tile: [x, y], landing } of doors) {
+        if (keepOpen.has(`${x},${y}`)) continue;
+        const gx = x - ox;
+        const gy = y - oy;
+        if (gx < 0 || gy < 0 || gx >= grid.width || gy >= grid.height) continue;
+        const i = gy * grid.width + gx;
+        const c = (cells ?? grid.cells)[i];
+        if (!c || c.kind === 'wall' || c.kind === 'sink') continue;
+        cells ??= [...grid.cells];
+        cells[i] = { ...c, kind: 'sink', sunkFrom: c.kind, labels: [...(c.labels ?? []), 'door'] };
+        stamped.push({ exitId, tile: [x, y], was: c.kind });
+        if (landing) doorLandings.push(landing.tile);
+    }
+    if (!cells) return grid;
+    playthroughDoorSinks.set(level.level, stamped);
+    return { ...grid, cells, doorLandings };
+}
+/**
+ * ⛓ tile-door-sink (landing-bind) — **A SINK DOOR IS WALKED INTO FROM ITS LANDING'S SIDE.** The game puts a player who
+ * comes back through a door on its LANDING (the return-spawn pairing), so that is the side the door is taken from. The
+ * analyzer binds a non-exact tile to the NEAREST piece; when a sink split a component that is the piece BEYOND the door
+ * (reachable only through it: L31's stairs up and L40's stairs down in tile-arrival-strict's census), which would strand
+ * a game-used exit. So the binding moves to the piece holding the door's own landing when that piece is one of the
+ * candidates that reach the door (its ways then price the step). A sink door whose landing piece is not a candidate is a
+ * REFUSAL, by name: nothing is left stranded silently. The maze compile follows the atlas's `sub_region` the same way
+ * (`make-seedling-playthrough-maze.mjs`, `rebindSinkDoorsToAtlas`).
+ */
+export const playthroughDoorRebinds = [];
+function bindSinkDoorsToLanding(level, region, analysis) {
+    const sunk = playthroughDoorSinks.get(level.level) ?? [];
+    if (!sunk.length) return;
+    const pieceOf = (exitId) => analysis.bindings.find((b) => b.kind === 'exit' && b.id === exitId)?.component?.id ?? null;
+    const landingOf = new Map(doorSinkTilesFor(level.level).map((d) => [d.exitId, d.landing]));
+    for (const { exitId } of sunk) {
+        const b = analysis.bindings.find((x) => x.kind === 'exit' && x.id === exitId);
+        const landing = landingOf.get(exitId);
+        if (!b?.component || b.exact || !landing) continue;
+        const target = pieceOf(landing.exitId);
+        if (!target || target === b.component.id) continue;
+        const alt = (b.alternatives ?? []).find((a) => a.component?.id === target);
+        if (!alt) {
+            throw new Error(`${region.region_id}: sink door ${exitId} binds to ${b.component.id}, but its landing ${landing.exitId} `
+                + `stands in ${target}, which does not reach the door — the door would be stranded (tile-door-sink landing-bind)`);
+        }
+        playthroughDoorRebinds.push({ level: level.level, door: exitId, from: b.component.id, to: target });
+        const prev = { component: b.component, free: b.free, manual: b.manual, depth: null, conditionSets: b.conditionSets };
+        Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
+            alternatives: [prev, ...(b.alternatives ?? []).filter((a) => a !== alt)],
+            reason: `${b.reason}; bound to the piece holding its landing ${landing.exitId} (tile-door-sink landing-bind)` });
+    }
+}
+/**
  * ⛓⛓ rules-axe-arc-build — THE SPINNING AXE'S SPIN DIRECTION (⚖ Robert 2026-11-28: the axe "is intended to block travel in
  * that direction"; "Dash counts"; `seedlingAxeArcGates.js` holds the rule, its terms and its citations). Per level, the
  * census runs IN-PROCESS on the grid K and T finished (`baseGridForUnaxed`'s default call): the sweep zone, the transits,
@@ -697,12 +812,100 @@ function stampChaserGuards(level, grid, onto) {
         if (trapCells.has(i)) ids.push(`trap@${x},${y}`);
         return ids.length ? ids : [`cell@${x},${y}`];
     };
-    const out = KG.stampChaserGuards({ grid, onto, tileTypes: HP.tileTypesOf(level, grid.width), bodies, centreOf, exempt, doorwayOf });
+    const out = KG.stampChaserGuards({ grid, onto, tileTypes: HP.tileTypesOf(level, grid.width), bodies, centreOf, exempt, doorwayOf,
+        standLure: chaserStandLure(level.level, centreOf), movingLure: chaserMovingLure(level.level),
+        clocksOf: () => KG.dstarClocksFor(level.entities ?? [], GENERATED_BOOT_TIME) });
     if (out.refused.length) throw new Error(`chaser guards: L${level.level}: ${out.refused.join('; ')}`);
     if (out.guards.length || out.dropped.length) {
         playthroughChaserGuards.set(level.level, { guards: out.guards, dropped: out.dropped, charged: out.charged });
     }
+    if (out.bottlenecks.length) playthroughChaserBottlenecks.set(level.level, out.bottlenecks);
     return out.grid;
+}
+/**
+ * ⛓⛓ tile-k-bprime-lure — K-b′, THE PIN TERM (`seedlingChaserPursuitGuard.js` § K-b′; ⚖ Robert 2026-12-07 "Build the moving
+ * lure"): a contact homer K keeps no cut for, spawned on a cut vertex of the open graph, gates the step into each of its
+ * resting cut cells from every side no lure frees. Both lures run on the production run (`createRunForStaging`: the chaser
+ * port `chasers.chaserStep`, `Bob.as:55-76`, `Puncher.as:62-73`; every body on the level live), staged as
+ * `chaserStandReach` stages (`bootStaging`, the tile's top-left pixel, the pins, rng seed 1). Memoized per call key, since
+ * `stampChaserGuards` runs once per grid variant. `playthroughChaserBottlenecks` records every body and side, per level.
+ */
+export const playthroughChaserBottlenecks = new Map();
+const lureMemo = new Map();
+const lureMemoOf = (k, f) => { if (!lureMemo.has(k)) lureMemo.set(k, f()); return lureMemo.get(k); };
+/** The STANDING lure (the census's resting cells): the player, holding nothing, stands on [x, y]; the body (matched by its
+ * spawn centre) ends `drown` (removed with no hit), `killed`, `reach` (its hit lands), `other-hit`, `left`, `refused` or
+ * `pin` (still for `KG.STAND_LURE.still` ticks, or at the end of `KG.STAND_LURE.ticks`). */
+function chaserStandLure(levelNo, centreOf) {
+    return (body, [cx, cy]) => lureMemoOf(`stand|${levelNo}|${body.tag}@${body.x},${body.y}|${cx},${cy}`, () => {
+        chaserStandSource ??= levelSourceFromAtlas(MAP);
+        const [bx, by] = centreOf(body);
+        const staging = bootStaging({ boot: { level: levelNo, x: cx * HP.T, y: cy * HP.T }, items: STAND_ITEMS, pins: [...PIN_NAMES] });
+        staging.rng = { ...staging.rng, seed: 1, split: true };
+        const run = createRunForStaging(staging, chaserStandSource);
+        const find = () => (run.entities('chasers') ?? []).filter((e) => e.tag === body.tag);
+        const first = find().sort((a, b) => Math.hypot(a.x - bx, a.y - by) - Math.hypot(b.x - bx, b.y - by))[0];
+        if (!first) return { outcome: 'absent' };
+        const id = first.id ?? null;
+        const me = () => find().find((e) => (id !== null ? e.id === id : true));
+        const cellOf = (e) => [Math.floor(e.x / HP.T), Math.floor(e.y / HP.T)];
+        let still = 0; let last = [first.x, first.y];
+        for (let t = 0; t < KG.STAND_LURE.ticks; t += 1) {
+            try { run.advance(new Set()); } catch { return { outcome: 'refused' }; }
+            if (run.level !== levelNo) return { outcome: 'left' };
+            const e = me();
+            if (!e || e.destroy) return { outcome: (e?.hits ?? 0) > 0 ? 'killed' : 'drown' };
+            if (run.playerHits.some((h) => String(h.id ?? '').includes(`${body.tag}@${body.x},${body.y}`))) return { outcome: 'reach', at: cellOf(e) };
+            if (run.playerHits.length) return { outcome: 'other-hit', at: cellOf(e) };
+            still = Math.hypot(e.x - last[0], e.y - last[1]) < 0.01 ? still + 1 : 0;
+            last = [e.x, e.y];
+            if (still > KG.STAND_LURE.still) return { outcome: 'pin', at: cellOf(e) };
+        }
+        return { outcome: 'pin', at: cellOf(me()) };
+    });
+}
+/** The MOVING lure: the player boots on `path[0]` holding only `flags`, stands `delay` ticks, then drives to each path cell's
+ * centre in turn (offset across the line of travel by `hug`), at most `KG.NAKED_WALK.perCell` ticks a cell and
+ * `KG.NAKED_WALK.maxTicks` in all, until it enters the last cell. `clean` = it entered it with no player hit of any source
+ * (and the model did not refuse). */
+export function chaserMovingLure(levelNo) {
+    return ({ path, flags = {}, delay = 0, hug = null, time = GENERATED_BOOT_TIME }) => lureMemoOf(
+        `move|${levelNo}|${path.map((c) => c.join(',')).join(';')}|${JSON.stringify(flags)}|${delay}|${hug ? `${hug.x},${hug.y}` : '-'}|${time}`,
+        () => chaserLureWalk(levelNo, path, { flags, delay, hug, time }));
+}
+export function chaserLureWalk(levelNo, path, { flags = {}, delay = 0, hug = null, time = GENERATED_BOOT_TIME } = {}) {
+    chaserStandSource ??= levelSourceFromAtlas(MAP);
+    const W = KG.NAKED_WALK;
+    const T16 = HP.T;
+    const [bx, by] = path[0];
+    const [gx, gy] = path[path.length - 1];
+    const staging = bootStaging({ boot: { level: levelNo, x: bx * T16, y: by * T16 }, items: { ...STAND_ITEMS, ...flags }, pins: [...PIN_NAMES], time });
+    staging.rng = { ...staging.rng, seed: 1, split: true };
+    const run = createRunForStaging(staging, chaserStandSource);
+    let t = 0;
+    const at = () => run.level === levelNo && Math.floor(run.state.x / T16) === gx && Math.floor(run.state.y / T16) === gy;
+    const step = (k) => { run.advance(new Set(k)); t += 1; };
+    try {
+        for (let i = 0; i < delay && !run.playerHits.length; i += 1) step([]);
+        for (let j = 1; j < path.length && !run.playerHits.length && !at(); j += 1) {
+            const [cx, cy] = path[j]; const [, py] = path[j - 1];
+            const horiz = cy === py;
+            const tx = cx * T16 + T16 / 2 + (hug && !horiz ? hug.x : 0);
+            const ty = cy * T16 + T16 / 2 + (hug && horiz ? hug.y : 0);
+            for (let i = 0; i < W.perCell && t < W.maxTicks; i += 1) {
+                const dx = tx - run.state.x; const dy = ty - run.state.y;
+                if (Math.abs(dx) <= W.tol && Math.abs(dy) <= W.tol) break;
+                const k = [];
+                if (Math.abs(dx) > W.tol) k.push(dx > 0 ? 'right' : 'left');
+                if (Math.abs(dy) > W.tol) k.push(dy > 0 ? 'down' : 'up');
+                step(k);
+                if (run.level !== levelNo || run.playerHits.length || at()) break;
+            }
+            if (run.level !== levelNo) break;
+        }
+    } catch (err) { return { clean: false, refused: String(err.message).slice(0, 120), t }; }
+    const hits = run.playerHits.length;
+    return { clean: hits === 0 && at(), hits, firstHit: hits ? `${run.playerHits[0].source}:${run.playerHits[0].id ?? ''}` : null, t };
 }
 /**
  * ⛓⛓ tile-k-arm-prime — ARM' (`seedlingChaserPursuitGuard.js` § ARM'; ⚖ Robert 2026-12-06 "Build + witness in parallel"):
@@ -1213,7 +1416,9 @@ function stampOffGridGatedSolids(level, grid) {
     return { ...grid, cells };
 }
 /** ⛓ SWIM T4 — the analyzer grid this generator builds for one level (the census's read). Additive. */
-export const playthroughGridFor = (level, options) => gridFor(level, options);
+export const playthroughGridFor = (level, options) => analysisGridFor(level, options); // ⛓ tile-door-sink: the analysed grid
+/** ⛓ tile-door-sink — the same grid WITHOUT the door sinks (the producer's own floods read it): the naming pins' baseline. */
+export const playthroughUnsunkGridFor = (level, options) => gridFor(level, options);
 /**
  * ⛓ L40's HAND RULING ON THE GRID (session tile-primitives-sphere-order-6, ⚖ 2026-10-28 "Static now, mechanism later") — the
  * grid a cell-level reader (the maze world) plays, with `OV.L40_EAST_RULE` applied as this generator applies it to the
@@ -1222,7 +1427,7 @@ export const playthroughGridFor = (level, options) => gridFor(level, options);
  * fire-pushed block and the grouped locks are not modelled. Every other level's grid is `playthroughGridFor`'s.
  */
 export const playthroughHandRuledGridFor = (level, options) => {
-    const grid = gridFor(level, options);
+    const grid = analysisGridFor(level, options); // ⛓ tile-door-sink: the maze plays the analysed grid (door sinks)
     if (level.level !== OV.L40_EAST_RULE.level) return grid;
     const ruled = resolveFull(OV.L40_EAST_RULE.condition);
     if (JSON.stringify(ruled) !== JSON.stringify({ rule: 'And', children: [FIRE_RULE, WEAPON_RULE] })) {
@@ -1517,7 +1722,8 @@ export function buildPlaythroughAtlas() {
         const regionId = region.region_id;
         const level = levelOf(region.map_ref);
         const levelOptions = playthroughAnalyzerOptionsFor(level);
-        const analysis = analyzeRegion(region, gridFor(level), levelOptions);
+        const analysis = analyzeRegion(region, analysisGridFor(level), levelOptions);
+        bindSinkDoorsToLanding(level, region, analysis);
         const floor = entryGateOf(level, baseGridFor(level));
         if (floor !== null) {
             note(`${regionId}: no binding reaches a dry component — FLOORED by its entry gate ${floor} `

@@ -481,6 +481,59 @@ def extract_locations(json_data: Dict[str, Any], player_id: str = '1') -> Tuple[
     return locations, original_placements, locked_placements, canonical_placement_advancements, pinned_placements
 
 
+def count_raw_exit_names(regions_data: Dict[str, Any]) -> Dict[str, int]:
+    """How many exits, over all of one player's regions, carry each raw exit name.
+
+    Exit names are region-scoped per the rules.json schema, but AP's
+    multiworld.get_entrance(name, player) is a global lookup: two regions
+    emitting the same name (e.g. procgen's `exit_1`) would silently overwrite
+    each other downstream. `built_exit_name` uses these counts to make them
+    unique.
+    """
+    counts: Dict[str, int] = {}
+    for region_info in (regions_data or {}).values():
+        for exit_info in region_info.get('exits', []) or []:
+            raw = exit_info.get('name', '')
+            counts[raw] = counts.get(raw, 0) + 1
+    return counts
+
+
+def built_exit_name(region_name: str, raw_name: str, raw_counts: Dict[str, int]) -> str:
+    """The name a generated package gives an exit (its Regions.py entrance name).
+
+    A raw name more than one exit carries becomes `<source_region>__<raw>`;
+    a unique name passes through unchanged, so existing world output is
+    undisturbed. The ONE rule: extract_regions (Regions.py), the generator's
+    exit-er table and the embedded rules document (_embedded_rules.py) all
+    name exits through it (name_built_exits), so the document a world sends matches the world.
+    """
+    return f"{region_name}__{raw_name}" if raw_counts.get(raw_name, 0) > 1 else raw_name
+
+
+def name_built_exits(doc: Dict[str, Any], player_id: str) -> Dict[str, Any]:
+    """Rename (in place) ``doc``'s exits of ``player_id`` to the names the built package gives them.
+
+    The generator writes the package's rules document (``_worldgen_rules.json``) from the SOURCE, whose
+    exit names are region-scoped; the built world's are global (``built_exit_name``). Without this the
+    document a world sends names exits the world does not have (sdc-worldgen-exit-names: procgen's
+    ``exit_1`` vs Regions.py's ``region_1_0__exit_1``). Only ``regions[p][r].exits[].name`` moves: a
+    sidecar's ``exitName`` / ``exit_id`` / ``targetExitId`` stay region-scoped, as the exporter's export
+    of the built world keeps them. Returns ``doc``.
+
+    It lives here, not in _embedded_rules.py, because that module is vendored dependency-free into
+    apworlds/upstream_rules_addon.apworld (scripts/build/pack_upstream_rules_addon.py).
+    """
+    regions = (doc.get('regions') or {}).get(str(player_id))
+    if not isinstance(regions, dict):
+        return doc
+    counts = count_raw_exit_names(regions)
+    for region_name, region in regions.items():
+        for exit_info in (region or {}).get('exits') or []:
+            if isinstance(exit_info, dict) and 'name' in exit_info:
+                exit_info['name'] = built_exit_name(region_name, exit_info['name'], counts)
+    return doc
+
+
 def extract_regions(json_data: Dict[str, Any], player_id: str = '1') -> Tuple[Dict[str, RegionData], Dict[str, ExitData]]:
     """
     Extract regions and exits from JSON.
@@ -503,18 +556,7 @@ def extract_regions(json_data: Dict[str, Any], player_id: str = '1') -> Tuple[Di
         'dynamically_added', 'shop', 'dungeon'
     }
 
-    # Pre-pass: count how many regions emit each raw exit name. Exit
-    # names are region-scoped per the rules.json schema, but AP's
-    # multiworld.get_entrance(name, player) is a global lookup — two
-    # regions emitting the same name (e.g. procgen's `exit_1`) would
-    # silently overwrite each other downstream. Names that collide
-    # globally get prefixed with `<source_region>__`; unique names
-    # pass through unchanged so existing world output is undisturbed.
-    raw_exit_name_counts: Dict[str, int] = {}
-    for region_info in regions_data.values():
-        for exit_info in region_info.get('exits', []):
-            raw = exit_info.get('name', '')
-            raw_exit_name_counts[raw] = raw_exit_name_counts.get(raw, 0) + 1
+    raw_exit_name_counts = count_raw_exit_names(regions_data)
 
     for region_name, region_info in regions_data.items():
         location_names = [loc.get('name', '') for loc in region_info.get('locations', [])]
@@ -549,11 +591,7 @@ def extract_regions(json_data: Dict[str, Any], player_id: str = '1') -> Tuple[Di
         # Extract exits
         for exit_info in region_info.get('exits', []):
             raw_name = exit_info.get('name', '')
-            unique_name = (
-                f"{region_name}__{raw_name}"
-                if raw_exit_name_counts.get(raw_name, 0) > 1
-                else raw_name
-            )
+            unique_name = built_exit_name(region_name, raw_name, raw_exit_name_counts)
             exits[unique_name] = ExitData(
                 name=unique_name,
                 source_region=region_name,

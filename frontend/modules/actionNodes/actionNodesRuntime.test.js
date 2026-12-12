@@ -15,6 +15,7 @@ import { GameState } from '../gameState/state.js';
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { ACT_ACTION as TABLE_ACT } from '../shared/procgen/loopCustomActions.js';
 import { substrateRegistryEntry } from './actionNodesLibrary.js';
+import { GOAL_ITEM } from '../procgenCore/goalItem.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PRESET = join(HERE, '../../presets/action_nodes_example/AP_1/AP_1_rules.json');
@@ -299,7 +300,8 @@ describe('the ActionNodes runtime on the committed example', () => {
 
     it('per-item starting mana: the block\'s boosts replace the flat term while the world is loaded', () => {
         const table = perItemManaTableOf(BLOCK);
-        expect(Object.keys(table).sort()).toEqual(Object.keys(BLOCK.boosts).sort());
+        // Every row of the block, plus the goal item at 0 (AN-GOALMANA-1: it has no row; actionEventMana.test.js).
+        expect(Object.keys(table).sort()).toEqual([...new Set([...Object.keys(BLOCK.boosts), GOAL_ITEM])].sort());
         const inv = Object.fromEntries(Object.keys(BLOCK.boosts).map((k) => [k, 1]));
         e.gs.recalculateMaxMana({ inventory: inv });
         const expected = e.gs.defaultMaxMana + Object.values(BLOCK.boosts).reduce((a, x) => a + x.mana, 0);

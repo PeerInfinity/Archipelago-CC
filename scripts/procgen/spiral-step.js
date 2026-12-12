@@ -418,7 +418,6 @@ function buildEnv(args) {
                 ...(omsiCfg ? { omsi: omsiCfg } : {}),
             } } : {}),
         },
-        hazardOpts: null,
         // X1 consumable tiles — null at defaults, so the maze content pass
         // never runs and the spiral stays byte-identical to pre-X1.
         consumableTileOpts,

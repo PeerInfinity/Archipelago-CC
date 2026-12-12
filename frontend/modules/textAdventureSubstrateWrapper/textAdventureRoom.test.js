@@ -498,7 +498,6 @@ describe('through the engine — top-down, the rebuild path, the spiral', () => 
             seed: 'tasw-test-1',
             regionParams: {},
             growthParams: { substrateQuotas: { text_adventure: 6, maze: 3 }, maxItemsPerRegion: 2, startSubstrate: 'text_adventure' },
-            hazardOpts: {},
         });
         const spiral = buildRulesJson(result.grid, { startCell: result.startCell, seed: 'tasw-test-1', completionConditionItem: 'victory' });
         const rooms = Object.entries(spiral.preset_sidecars['1']).filter(([, sc]) => sc.substrate === 'text_adventure');

@@ -320,6 +320,8 @@ import {
     playerBoxAt,
     step as stepV2,
 } from './playerPhysicsV2.js';
+// ⛓ hammer-phase MODEL-LIMIT REFUSAL: the class of the WandShot family's honest "cannot place / cannot model" throws.
+import { ModelLimit } from './modelLimit.js';
 
 /**
  * The inventory a fresh boot starts from — every boolean false, `hitsMax`
@@ -2940,12 +2942,12 @@ export function createLevelRun({
         for (const s of w.solids) {
             // ⛓ bosskills D2: with the fight stepped the shot is given its own list (`stepWandShotsNow`).
             if (s.cls && s.cls.type === 'LavaBoss' && lavaBossFightFor(n) === null) {
-                throw new Error(`levelRun: level ${n} holds a LavaBoss-typed entity `
+                throw new ModelLimit(`levelRun: level ${n} holds a LavaBoss-typed entity `
                     + `("${s.tag}"), which is in the PLAYER's solids list and NOT in `
                     + '`WandShot`\'s (`Mobile.as:17` + `WandShot.as:69` vs '
                     + '`Player.as:377`). `world.collidesSolid` would stop a shot the '
                     + 'game lets fly straight through. Give the shot its own list '
-                    + 'before firing one in this room.');
+                    + 'before firing one in this room.', { limit: 'wandshot-lavaboss-solid', level: n, bodies: [s.tag] });
             }
         }
         // Every Enemy-typed body the press census names must have a roster
@@ -2970,20 +2972,22 @@ export function createLevelRun({
             && !(enemyIds && enemyIds.has(`${e.tag}@${e.x},${e.y}`)));
         if (unboxed.length > 0) {
             const names = unboxed.map((e) => `${e.tag}@${e.x},${e.y}`).join(', ');
-            throw new Error(`levelRun: a WandShot in level ${n} would collide with `
+            throw new ModelLimit(`levelRun: a WandShot in level ${n} would collide with `
                 + `${unboxed.length} Enemy-typed bod(ies) this run cannot place: ${names}. `
                 + '`WandShot`\'s ctor pushes "Enemy" onto its own solids, so a live enemy '
                 + 'STOPS a shot — and a live enemy is invisible to `collidesSolid`, which '
                 + 'only sees the ones something has flipped to "Solid". Reporting rather '
                 + 'than flying through: a shot that passed through a body would report a '
-                + 'clean corridor that does not exist.');
+                + 'clean corridor that does not exist.', { limit: 'wandshot-unboxed-bodies', level: n,
+                bodies: unboxed.map((e) => `${e.tag}@${e.x},${e.y}`) });
         }
         if ((w.iceTurrets ?? []).length > 0) {
-            throw new Error(`levelRun: level ${n} holds an IceTurret and a WandShot at `
+            throw new ModelLimit(`levelRun: level ${n} holds an IceTurret and a WandShot at `
                 + 'once. Both projectile families are added at RUN TIME and '
                 + '`World.addUpdate` prepends, so their relative update order is the '
                 + 'ADD order — which this file models as "wand shots first" on the '
-                + 'grounds that no room has both. This room does.');
+                + 'grounds that no room has both. This room does.', { limit: 'wandshot-iceturret-order', level: n,
+                bodies: w.iceTurrets.map((t) => `iceturret@${t.x},${t.y}`) });
         }
     }
     /**
@@ -3057,10 +3061,10 @@ export function createLevelRun({
                 const trapBody = CONTACT_FIDELITY.wandShotTrapBodies ? wandTrapBodyAt(box) : null;
                 if (trapBody) all.push(trapBody.id);
                 if (all.length > 1) {
-                    throw new Error(`levelRun: a wand shot at (${x}, ${y}) in level ${level} overlaps ${all.length} "Enemy" `
+                    throw new ModelLimit(`levelRun: a wand shot at (${x}, ${y}) in level ${level} overlaps ${all.length} "Enemy" `
                         + `bodies on the same step [${all.join(', ')}]. \`collideTypes\` returns the first "Enemy" in the `
                         + 'type list, and this run does not hold that order; their `hit`s differ. Refused by name '
-                        + '(WANDENEMYBODIES).');
+                        + '(WANDENEMYBODIES).', { limit: 'wandshot-enemy-order', level, bodies: all });
                 }
                 return { kind: 'enemy', id: mine[0].id, enemyBody: mine[0].as3 };
             }
@@ -3078,9 +3082,10 @@ export function createLevelRun({
         const trap = CONTACT_FIDELITY.wandShotTrapBodies ? wandTrapBodyAt(box) : null;
         const only = (hit) => {
             if (trap === null) return hit;
-            throw new Error(`levelRun: a wand shot at (${x}, ${y}) in level ${level} overlaps ${trap.id} AND `
+            throw new ModelLimit(`levelRun: a wand shot at (${x}, ${y}) in level ${level} overlaps ${trap.id} AND `
                 + `${hit.id} on the same step. \`collideTypes\` returns the first "Enemy" in the type list, and this `
-                + 'run does not hold that order; the two `hit`s differ. Refused by name (WANDTRAPBODIES).');
+                + 'run does not hold that order; the two `hit`s differ. Refused by name (WANDTRAPBODIES).',
+            { limit: 'wandshot-trap-order', level, bodies: [trap.id, hit.id] });
         };
         for (const b of (bossRectsNow() ?? new Map()).values()) {
             if (b.activated && b.bodyRect && rectsOverlap(box, b.bodyRect)) {
@@ -3285,8 +3290,9 @@ export function createLevelRun({
                 : as3 === 'IceTrap' ? { as3, ...ENEMY_DAMAGE_DEFAULTS, canHit: false }
                     : staticBodyStateFor(level).get(id);
             if (!row) {
-                throw new Error(`levelRun: a wand shot (${s.id}) met ${id} at tick ${ticksCompleted} in level ${level}, `
-                    + 'which has no damage row in this run. Refused by name (WANDENEMYBODIES).');
+                throw new ModelLimit(`levelRun: a wand shot (${s.id}) met ${id} at tick ${ticksCompleted} in level ${level}, `
+                    + 'which has no damage row in this run. Refused by name (WANDENEMYBODIES).',
+                { limit: 'wandshot-no-damage-row', level, bodies: [id] });
             }
             const r = enemyHit(row, opts);
             v = { landed: r.landed, killed: r.killed, refusedAt: r.refusedAt, hits: row.hits, hitsTimer: row.hitsTimer };
@@ -3294,8 +3300,9 @@ export function createLevelRun({
             const st = wallFlyerStateFor(level);
             const w = st.get(id);
             if (!w.checked) {
-                throw new Error(`levelRun: a wand shot met ${id} at tick ${ticksCompleted} in level ${level} before its `
-                    + '`check()` set its settle velocity. Refused by name (WANDENEMYBODIES).');
+                throw new ModelLimit(`levelRun: a wand shot met ${id} at tick ${ticksCompleted} in level ${level} before its `
+                    + '`check()` set its settle velocity. Refused by name (WANDENEMYBODIES).',
+                { limit: 'wandshot-wallflyer-unchecked', level, bodies: [id] });
             }
             const r = hitWallFlyer(w, { damage: opts.d, t: 'Wand', frozen });
             st.set(id, r.w);
@@ -3319,8 +3326,9 @@ export function createLevelRun({
                 : `\`${as3}.startDeath\` calls \`dieEffects("Wand")\`, which adds an \`Explosion(x, y, ["Player", `
                     + '"Enemy"], max(width, height), 1)` (its radius ×0.65, a `Rng.cos()` draw for its angle) that hits '
                     + 'the player and every Enemy inside it — not placed by this run for this class';
-            throw new Error(`levelRun: a wand shot (${s.id}) KILLS ${id} at tick ${ticksCompleted} in level ${level} `
-                + `(hits ${v.hits} reach hitsMax): ${why}. Refused by name (WANDENEMYBODIES).`);
+            throw new ModelLimit(`levelRun: a wand shot (${s.id}) KILLS ${id} at tick ${ticksCompleted} in level ${level} `
+                + `(hits ${v.hits} reach hitsMax): ${why}. Refused by name (WANDENEMYBODIES).`,
+            { limit: 'wandshot-kill-unplaced', level, bodies: [id] });
         }
         event.enemyBody = as3;
         event.landed = v.landed;

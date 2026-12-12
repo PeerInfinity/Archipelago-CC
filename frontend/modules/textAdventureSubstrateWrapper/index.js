@@ -282,7 +282,7 @@ export async function initialize(_moduleId, _priorityIndex, initializationApi) {
         // protocol subscription; only the tab-switch is suppressed.
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
         if (isFocusLocked?.()) return;
-        eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel' });
+        eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel', ensure: false });
     });
 
     // Procgen mode detection: when rules load with a preset_sidecars

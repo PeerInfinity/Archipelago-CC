@@ -147,7 +147,7 @@ Bounce reuses `flashSubstrate` code, not its instances: the panel class comes fr
 | `scripts/procgen/dump-bounce-region.js` | Region report for a gated braid, verified vs authored. |
 | `scripts/procgen/check-bounce-embed.mjs` | Playwright: a bounce world through the real frontend, first check to Victory. |
 | `scripts/procgen/check-bounce-touch.mjs` | Playwright: the standalone page's touch controls. |
-| `scripts/procgen/make-demo-bounce-pack.mjs` | Generates the committed demo bounce region-library pack. |
+| `scripts/procgen/make-demo-bounce-pack.mjs` | Generates the committed demo bounce region-library pack and its index row. `--check` rebuilds both in memory, writes nothing, and exits 1 naming each file that differs; CI's `Producer --checks` job runs it. |
 
 See [scripts/procgen/README.md](../../../../scripts/procgen/README.md).
 

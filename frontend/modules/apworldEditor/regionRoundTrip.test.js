@@ -217,8 +217,47 @@ describe('inspectRegionRoom — what the Edit button knows before it is pressed'
         expect(r.unedited.playable_payload.params.sidePortals.N).toBe('exit_up');
     });
 
-    it('⛔ an atlas-derived maze room IS still refused by name — check (1) lives', async () => {
+    /**
+     * ⛓ F1 lab-maze-interior-exits (⚖ design-13 STOP B / b1; Phase 0 § 4 surface 1): an atlas-derived maze room has only
+     * INTERIOR exits, so it opens VIEW-ONLY, and the maze round trip's view-only save hands back the ORIGINAL payload for
+     * an unedited close — check (1) now PASSES on it (base: refused, the capture added `itemLib` /
+     * `longestShortestPath`). Any edit is refused by the round trip by name (`mazeRegionRoundTrip.test.js`).
+     */
+    it('⛓ an atlas-derived maze room opens (view-only): its unedited baseline is the ORIGINAL payload, byte for byte', async () => {
         const atlas = read(ATLAS_MAZE);
+        const r = await inspectRegionRoom(atlas, '1', 'starting_house');
+        expect(r.ok, r.why).toBe(true);
+        const saved = await r.rt.save(r.unedited, r.ctx);
+        expect(JSON.stringify(saved.payload))
+            .toBe(JSON.stringify(sidecarOf(atlas, '1', 'starting_house').playable_payload));
+        // ⛓ and every endpoint maps (checks (2)/(3) run on the room's own derived rules, as for any room)
+        expect([...r.movableExits]).toEqual(['starting_house -> overworld_start__r8c0']);
+        expect([...r.movableLocations]).toEqual(['Starting House - Chest']);
+        expect(r.frozen).toEqual([]);
+    });
+
+    /**
+     * ⛓⛓ ⚖ design-13 b1 — on the hub surface a view-only close returns the ORIGINAL payload, never a re-serialisation
+     * of the capture (which drops `shared_world`, `entry_gates`, `traps`, `level`, …). Pinned on the shared_world rooms.
+     * MUTANT: the round trip's view-only save dropped → check (1) refuses each again (the capture adds `itemLib`).
+     */
+    it.each(['level_4', 'level_8', 'level_57', 'level_62'])('⛓ %s (shared_world): opens, and an unedited save IS the room', async (region) => {
+        const doc = read(join(PRESETS, 'seedling_playthrough_maze', 'AP_1', 'AP_1_rules.json'));
+        const payload = sidecarOf(doc, '1', region).playable_payload;
+        expect(payload.shared_world, 'premise: a shared_world room').toBeTruthy();
+        const r = await inspectRegionRoom(doc, '1', region);
+        expect(r.ok, r.why).toBe(true);
+        const saved = await r.rt.save(r.unedited, r.ctx);
+        expect(JSON.stringify(saved.payload)).toBe(JSON.stringify(payload));
+        expect(saved.payload).not.toBe(payload); // a copy: the document is never aliased
+    });
+
+    /** ⛔ check (1) lives: the SAME room with its exits given an edge side is no longer view-only, and its capture
+     *  rewrites the payload — refused by name, as every derived room was before F1. */
+    it('⛔ the same room with SIDED exits IS refused by name — check (1) lives', async () => {
+        const atlas = read(ATLAS_MAZE);
+        const payload = sidecarOf(atlas, '1', 'starting_house').playable_payload;
+        payload.exits = payload.exits.map((x) => ({ ...x, side: 'N' }));
         const r = await inspectRegionRoom(atlas, '1', 'starting_house');
         expect(r.ok).toBe(false);
         expect(r.why).toContain('UNCHANGED would already rewrite');

@@ -43,7 +43,7 @@
  *
  * Prereq: dev server on :8000, or `--host=<origin>` (python -m http.server 8000).
  * Run: node scripts/procgen/check-rule-gated-portals.mjs
- * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default and it reads `--host=` by hand, not in the roster's one flag spelling, so the roster cannot point it elsewhere.
+ * @ci-box V3b adopted this script's NAME, not its RUN: it drives a repo-root dev server at `localhost:8000` by default, and `--host=` points it elsewhere.
  *   ⇒ deleting this one line is how a later slice adopts it into CI.
  */
 import { chromium } from 'playwright';
@@ -68,6 +68,7 @@ import { findPanelTab, PROCGEN_PIPELINE_PANEL } from './seedlingRoomPlay.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { checkLine, failOnCrash, totalLine } from './gateTotal.js';
 import { preloadScriptContent } from './preloadContent.js';
 
@@ -83,8 +84,7 @@ takeBoxLockOrExit({ name: 'check-rule-gated-portals.mjs', kind: 'browser' });
  * behaves as before, and a worktree serving its own port can run this gate
  * against ITS OWN tree (:8000 serves the primary, trap 1003).
  */
-const HOST = (process.argv.find((a) => a.startsWith('--host=')) ?? '--host=http://localhost:8000')
-    .slice('--host='.length).replace(/\/+$/, '');
+const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 
 /**
  * ⛓⛓ TWO ARROWS, AND THAT IS THE PANEL'S ARITHMETIC, NOT A TASTE. Bounce's

@@ -87,7 +87,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe('flash:loadRegion', () => {
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
         if (isFocusLocked?.()) return;
-        eventBus.publish('ui:activatePanel', { panelId: 'flashSubstratePanel' });
+        eventBus.publish('ui:activatePanel', { panelId: 'flashSubstratePanel', ensure: false });
     });
 }
 

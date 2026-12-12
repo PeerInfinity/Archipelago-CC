@@ -108,8 +108,21 @@ const HEADLESS_IMPORT_RE = /from '\.\/headlessChromium\.js'/;
  */
 const SIBLING_RE = /['"`]\.\/([a-z][a-zA-Z0-9-]*\.mjs)['"`]/g;
 
-/** ⛓ How a flag is READ, in this directory's one spelling: `arg('host', …)`. */
-const readsFlag = (text, name) => new RegExp(`\\barg\\(\\s*'${name}'`).test(text);
+/**
+ * ⛓ How a flag is READ, in this directory's one spelling: `arg('host', …)`.
+ *
+ * ⛔⛔ HOSTFLAG-1 — **A MENTION IS NOT A READ.** Until this slice the test ran
+ * over the WHOLE file, and five browser gates (region-marking-tool,
+ * seedling-atlas-play, seedling-wasm-bridge, sphere-steps-ui, topdown-steps-ui)
+ * parsed `--host=` BY HAND while their `@ci-box` line said so "rather than via
+ * `arg('host')`" — the sentence explaining why the roster could not see the
+ * flag was what made the roster see it. So a flag is read off CODE lines only:
+ * a line whose first non-blank characters open or continue a comment (`*`,
+ * `/*`, `//`) is not code, the same anchoring the `@`-declarations use.
+ */
+const COMMENT_LINE_RE = /^[ \t]*(?:\/\*|\*|\/\/).*$/gm;
+export const codeLinesOf = (text) => text.replace(COMMENT_LINE_RE, '');
+export const readsFlag = (text, name) => new RegExp(`\\barg\\(\\s*'${name}'`).test(codeLinesOf(text));
 
 /**
  * ⛓⛓⛓ A SECOND ARM OF THE SAME GATE, DECLARED BY THE GATE ITSELF.
@@ -275,6 +288,21 @@ const CI_ARGV_LINE_RE = /^[ \t]*\*[ \t]*@ci-argv\b(.*)$/gm;
  * the shard plan moving is then a DECISION somebody made, visible in a diff.
  */
 const CI_BOX_LINE_RE = /^[ \t]*\*[ \t]*@ci-box\b(.*)$/gm;
+
+/**
+ * ⛓⛓ HOSTFLAG-1 (⚖ planner R2, 2026-12-10) — **A BROWSER GATE THAT BRINGS ITS
+ * OWN SERVER, AND SAYS SO ITSELF.**
+ *
+ *     * @own-server <why this gate does not take a caller's --host=>
+ *
+ * Every browser gate reads `--host=` or `--root=` (`gateHostFlag.test.js`)
+ * so the roster can point it at a worktree's server — except one whose
+ * DEFAULT is a server it starts itself, where a `--host=` from `argvFor`
+ * would silently swap its own server for the caller's in its CI arm and
+ * standing row. Such a gate declares it here, with its reason; there is no
+ * list of them anywhere else. ⛔ A declaration with no reason is refused.
+ */
+const OWN_SERVER_LINE_RE = /^[ \t]*\*[ \t]*@own-server\b(.*)$/gm;
 
 /**
  * ⛓⛓ F2 task 7 — **A GATE THAT WRITES TRACKED FILES WHILE IT RUNS, AND SAYS
@@ -492,6 +520,26 @@ export function ciBoxIn(text, { file = '(text)' } = {}) {
  * NAME: a declaration nobody parsed would put the gate's unbounded default arm
  * back into the writer's roster in silence — the exact hazard it exists for.
  */
+/**
+ * The `@own-server` reason a gate declares, or `null` (HOSTFLAG-1).
+ * @returns {{reason: string}|null}
+ */
+export function ownServerIn(text, { file = '(text)' } = {}) {
+    const hits = [...text.matchAll(OWN_SERVER_LINE_RE)];
+    if (!hits.length) return null;
+    if (hits.length > 1) {
+        throw new Error(`gateRoster: ${file} declares ${hits.length} @own-server lines — one `
+            + 'gate, one server, one reason');
+    }
+    const reason = hits[0][1].trim();
+    if (!reason) {
+        throw new Error(`gateRoster: ${file} has a malformed @own-server line — expected `
+            + '`@own-server <why this gate does not take a caller\'s --host=>`, got '
+            + `${JSON.stringify(hits[0][0].trim())}`);
+    }
+    return { reason };
+}
+
 export function standingRowIn(text, { file = '(text)' } = {}) {
     const hits = [...text.matchAll(STANDING_ROW_LINE_RE)];
     if (!hits.length) return null;
@@ -725,6 +773,9 @@ export function gateRoster({ repo = REPO } = {}) {
             /** ⛓ …and the BOX-ONLY refusal it declares, or `null` (V3b) —
              *  `ciRunnable` reads this, so a gate with one gets no CI arm. */
             ciBox,
+            /** ⛓ …and the OWN-SERVER exemption it declares, or `null`
+             *  (HOSTFLAG-1) — the one reason a browser gate reads no host. */
+            ownServer: ownServerIn(text, { file }),
             /** ⛓ …and the PATH FILTER it declares, or `null` (ci-manual-moves) —
              *  CI runs its arm only on a push that moves what it reads. */
             ciPaths,

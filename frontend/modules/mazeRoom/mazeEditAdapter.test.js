@@ -56,6 +56,23 @@ const SAMPLE_OPS = {
     // ⛓ CONTENT SETS TILE-3 — a pack-declared tile kind; it is checked against the loaded packs' declared kinds,
     //   which the op's row hands both paths (`SAMPLE_OPTS`).
     setTileKind: { op: 'setTileKind', x: 3, y: 3, kind: 'fixture:object/lantern' },
+    // ⛓ F3 lab-maze-exits-entry-gates — interior exits and entry gates; the two clears run on a room their setter
+    //   prepared (`SAMPLE_SETUP`), since the generated room holds neither.
+    setExit: { op: 'setExit', x: 3, y: 3, exit_id: null },
+    clearExit: { op: 'clearExit', x: 3, y: 3 },
+    setEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: 'door_green' },
+    clearEntryGate: { op: 'clearEntryGate', x: 3, y: 3, dir: 'N' },
+};
+
+/** ⛓ F3 — the op a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
+const SAMPLE_SETUP = {
+    clearExit: { op: 'setExit', x: 3, y: 3, exit_id: null },
+    clearEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: null },
+};
+const sampleWorld = (name) => {
+    const w = world();
+    if (SAMPLE_SETUP[name]) expect(applyEditOp(w, SAMPLE_SETUP[name]).ok).toBe(true);
+    return w;
 };
 
 /** ⛓ TILE-3 — the options an op needs beyond the op itself, given to the direct call AND the adapter alike. */
@@ -80,7 +97,7 @@ describe('⛓ the adapter speaks the editor\'s OWN vocabulary', () => {
      */
     it.each(EDIT_OPS)('a session apply of `%s` equals a direct applyEditOp', (name) => {
         const op = SAMPLE_OPS[name];
-        const base = world();
+        const base = sampleWorld(name);
         const direct = cloneWorld(base);
         const ref = applyEditOp(direct, op, SAMPLE_OPTS[name]);
         expect(ref.ok).toBe(true);
@@ -91,7 +108,7 @@ describe('⛓ the adapter speaks the editor\'s OWN vocabulary', () => {
         expect(res.op).toEqual(ref.op);
         expect(worldsEqual(s.record(), direct)).toBe(true);
         // ⛔ and the BASE the session was opened on never moved
-        expect(worldsEqual(base, world())).toBe(true);
+        expect(worldsEqual(base, sampleWorld(name))).toBe(true);
     });
 
     /**

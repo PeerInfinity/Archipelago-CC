@@ -83,7 +83,9 @@
     border-radius: 50%;
     flex: none;
 }
-.ql-dot.ql-on { background: #4caf50; }
+.ql-dot.ql-open { background: #4caf50; }
+/* On, but no tab (closed with its ×): a ring in the same green. */
+.ql-dot.ql-running { width: 6px; height: 6px; background: transparent; border: 2px solid #4caf50; }
 .ql-dot.ql-off { background: transparent; border: 1px solid #6a6a78; }
 
 .ql-doc a,

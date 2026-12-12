@@ -95,6 +95,8 @@
  * `--win`"*; M1 did not, and read a three-frame observation window as a dead
  * world. `--win-port=` names the repo-root static server Windows can reach —
  * ⛔ NOT :8000, which serves the PRIMARY tree.
+ *
+ * @own-server it serves THIS worktree itself (`serveRepoRoot()` on 127.0.0.1, a free port) and reads its rules and tables from the same tree, so a caller's `--host=` would pair this tree's expectations with another tree's page; `--win` names its Windows-reachable server with `--win-port=`.
  */
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';

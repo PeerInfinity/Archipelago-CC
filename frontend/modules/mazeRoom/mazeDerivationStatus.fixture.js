@@ -250,7 +250,7 @@ export const ROOMS = [
   { name: 'pulser shoves a block off a button', prim: 'pulser (pulse, armed reach)', sc: room(['#########', '#P.B.b.A#', '####Q###X', '#########'], { Q: { wall: true }, b: { button: 'button_Q' }, A: { obstacle: 'door_Q' } }, { buttonLib: { button_Q: { kind: 'button', holds: 'sw_Q' } }, obstacleLib: { door_Q: { kind: 'door', clear_set: [['sw_Q']] } }, pulsers: [{ x: 4, y: 2, token: 'sw_Q', reach: [{ x: 4, y: 1 }] }] }) },
   // --- base / N/A
   { name: 'plain floor + location', prim: 'floor/wall (base)', sc: room(['P.L.X', '#####']) },
-  { name: 'hazard (moving, cyclic)', prim: 'hazard (cyclic)', sc: room(['P.L.X', '#####'], {}, { hazards: [{ shape: 'line', length: 1, tiles: [{ x: 1, y: 0 }], cycleLength: 2 }] }) },
+  { name: 'hazard (moving, cyclic)', prim: 'hazard (cyclic)', sc: room(['P.L.X', '#####'], {}, { hazards: [{ shape: 'linear', length: 2, tiles: [{ x: 1, y: 0 }, { x: 2, y: 0 }], cycleLength: 2 }] }) },
   { name: 'consumable + mana tiles', prim: 'consumable/mana tile', sc: room(['P.L.X', '#####'], {}, { consumableTiles: [{ x: 1, y: 0, substrate: 'x', type: 't', count: 1 }], manaTiles: [{ x: 3, y: 0, amount: 1 }] }) },
 ];
 

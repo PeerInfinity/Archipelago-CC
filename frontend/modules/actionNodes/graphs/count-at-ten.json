@@ -1,0 +1,440 @@
+{
+  "kind": "action-graph",
+  "schema_version": 1,
+  "graph_id": "count-at-ten",
+  "name": "Count at Ten",
+  "provenance": {
+    "sources": {
+      "case": {
+        "type": "game",
+        "name": "Count at Ten (mystery-clue-game miniature)",
+        "repo": "PeerInfinity/mystery-clue-game",
+        "commit": "9150ebe",
+        "files": [
+          "cases/miniatures/count-at-ten/visits.json"
+        ],
+        "note": "the 10 visits (labels, costs in half hours, the `after` set and the effects it is crossed with, the `needs.read` gates, the `shuts`, the windows), the 10 paper titles, the day of 8 half hours and its first time (\"Friday, six o'clock\"), and the three questions (q.when; q.who; q.where, the goal, which requires q.who), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text, no effect labels"
+      },
+      "an-countten1": {
+        "type": "model",
+        "model": "claude-opus-5-5",
+        "date": "2026-12-08",
+        "session": "actionnodes-countten1",
+        "note": "The case as a timed, typed ActionNodes world without regions (slice AN-COUNTTEN-1), in The Last Tide's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the ten papers are the items, shuffled across the ten visits and the two questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `after` and `shuts` are the case's links (`visitLinksOf`: an empty `after` is the start, crossed with each `needs.caused` effect's causers); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'). The export has no travel, so the world has no regions. One unit is half an hour; the clock starts at six (the case's first time, read by hand). Visits that share a label are numbered \" (n)\" in the case's file order. Region XP off (a timed world).",
+        "approved": {
+          "by": "planner concept-library-content-planning-12 (Robert's rulings 'Host Count at Ten (Recommended)' 2026-12-07, and 2026-12-08 'Yes, use them (Recommended)', which OKs its names, and 'Yes, numbered (Recommended)', the shared labels)",
+          "date": "2026-12-08",
+          "ruling": "count-at-ten hosted as a typed ActionNodes world"
+        }
+      }
+    },
+    "default": "an-countten1"
+  },
+  "mystery": {
+    "story": "count-at-ten",
+    "version": "1ea54b9b3020",
+    "case": "cases/miniatures/count-at-ten",
+    "present": true,
+    "questions": {
+      "q.when": {
+        "name": "When did the notes go?"
+      },
+      "q.who": {
+        "name": "Who took the notes?"
+      },
+      "q.where": {
+        "name": "Where are the notes now?"
+      }
+    },
+    "goal": "q.where",
+    "papers": {
+      "paper-count_seven": "count_seven",
+      "paper-ask_bell": "ask_bell",
+      "paper-count_again": "count_again",
+      "paper-watch_safe": "watch_safe",
+      "paper-watch_warned": "watch_warned",
+      "paper-watch": "watch",
+      "paper-found": "found",
+      "paper-found_locked": "found_locked",
+      "paper-ruth_no": "ruth_no",
+      "paper-hattie": "hattie"
+    }
+  },
+  "clock": {
+    "start": "18:00",
+    "minutesPerUnit": 30
+  },
+  "pool": {
+    "name": "Time",
+    "unit": "h"
+  },
+  "loop": {
+    "mana": 8
+  },
+  "stats": {
+    "count_seven": {
+      "name": "Read: The box office, at seven",
+      "src": "case"
+    },
+    "ask_bell": {
+      "name": "Read: The lighting box, before the show",
+      "src": "case"
+    },
+    "count_again": {
+      "name": "Read: The office, at eight",
+      "src": "case"
+    },
+    "watch_safe": {
+      "name": "Read: Behind the coat rail, the tin in the safe",
+      "src": "case"
+    },
+    "watch_warned": {
+      "name": "Read: Behind the coat rail, after asking",
+      "src": "case"
+    },
+    "watch": {
+      "name": "Read: Behind the coat rail",
+      "src": "case"
+    },
+    "found": {
+      "name": "Read: The lighting box, unlocked",
+      "src": "case"
+    },
+    "found_locked": {
+      "name": "Read: The lighting box door",
+      "src": "case"
+    },
+    "ruth_no": {
+      "name": "Read: The office door",
+      "src": "case"
+    },
+    "hattie": {
+      "name": "Read: The prompt corner",
+      "src": "case"
+    }
+  },
+  "resources": {},
+  "boons": {
+    "paper-count_seven": {
+      "name": "The box office, at seven",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "count_seven": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-ask_bell": {
+      "name": "The lighting box, before the show",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "ask_bell": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-count_again": {
+      "name": "The office, at eight",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "count_again": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-watch_safe": {
+      "name": "Behind the coat rail, the tin in the safe",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "watch_safe": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-watch_warned": {
+      "name": "Behind the coat rail, after asking",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "watch_warned": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-watch": {
+      "name": "Behind the coat rail",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "watch": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-found": {
+      "name": "The lighting box, unlocked",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "found": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-found_locked": {
+      "name": "The lighting box door",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "found_locked": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-ruth_no": {
+      "name": "The office door",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "ruth_no": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "paper-hattie": {
+      "name": "The prompt corner",
+      "count": 1,
+      "gives": {
+        "stats": {
+          "hattie": 1
+        },
+        "mana": 0
+      },
+      "src": "case"
+    },
+    "loose-note": {
+      "name": "A loose note",
+      "count": 1,
+      "gives": {
+        "mana": 0
+      }
+    }
+  },
+  "filler": "loose-note",
+  "start": "six",
+  "nodes": {
+    "six": {
+      "name": "Friday, six o'clock",
+      "kind": "start",
+      "time": 0,
+      "limit": 1
+    },
+    "count_seven": {
+      "name": "Ask Ruth Adeyemi to count the tin when she comes in",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "six"
+        ]
+      ],
+      "window": {
+        "from": 2,
+        "until": 2
+      },
+      "src": "case"
+    },
+    "ask_bell": {
+      "name": "Ask Marcus Bell what he knows about the tin",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "six"
+        ]
+      ],
+      "window": {
+        "from": 0,
+        "until": 2
+      },
+      "shuts": [
+        "watch"
+      ],
+      "src": "case"
+    },
+    "count_again": {
+      "name": "Ask Ruth Adeyemi to count the tin again, at eight",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "count_seven"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "count_seven": 1
+        }
+      },
+      "window": {
+        "from": 4,
+        "until": 4
+      },
+      "shuts": [
+        "watch"
+      ],
+      "src": "case"
+    },
+    "watch_safe": {
+      "name": "Watch the box office at the interval, from behind the coat rail (1)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "count_again"
+        ]
+      ],
+      "window": {
+        "from": 5,
+        "until": 5
+      },
+      "src": "case"
+    },
+    "watch_warned": {
+      "name": "Watch the box office at the interval, from behind the coat rail (2)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "ask_bell"
+        ]
+      ],
+      "window": {
+        "from": 5,
+        "until": 5
+      },
+      "src": "case"
+    },
+    "watch": {
+      "name": "Watch the box office at the interval, from behind the coat rail (3)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "six"
+        ]
+      ],
+      "window": {
+        "from": 5,
+        "until": 5
+      },
+      "src": "case"
+    },
+    "found": {
+      "name": "Bring Ruth Adeyemi to the lighting box (1)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "count_seven",
+          "hattie",
+          "watch"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "watch": 1
+        }
+      },
+      "window": {
+        "from": 6,
+        "until": 7
+      },
+      "src": "case"
+    },
+    "found_locked": {
+      "name": "Bring Ruth Adeyemi to the lighting box (2)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "count_seven",
+          "watch"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "watch": 1
+        }
+      },
+      "window": {
+        "from": 6,
+        "until": 7
+      },
+      "src": "case"
+    },
+    "ruth_no": {
+      "name": "Bring Ruth Adeyemi to the lighting box (3)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "six"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "watch": 1
+        }
+      },
+      "window": {
+        "from": 6,
+        "until": 7
+      },
+      "src": "case"
+    },
+    "hattie": {
+      "name": "Ask Hattie Lund for the spare key to the lighting box",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "after": [
+        [
+          "six"
+        ]
+      ],
+      "requires": {
+        "stats": {
+          "found_locked": 1
+        }
+      },
+      "window": {
+        "from": 0,
+        "until": 1
+      },
+      "src": "case"
+    }
+  }
+}

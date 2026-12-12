@@ -120,7 +120,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): roomless 198 -> 197 (L61 +2, L71 +1, L75 -4).
         // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): roomless 197 -> 196 (L80 -2: r8c4 and r13c3
         //   dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
-        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 196 });
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): roomless 196 -> 203 — +7 sidecars, all room-less regions of a shared level world: L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98's one room `level_98` -> level_98__r2c4 (the room) + level_98__r3c3.
+        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 203 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {

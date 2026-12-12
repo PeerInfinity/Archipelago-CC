@@ -32,6 +32,7 @@
 
 import { registerTest } from '../testRegistry.js';
 import stateManagerProxySingleton from '../../stateManager/stateManagerProxySingleton.js';
+import { getLastRawJsonData } from '../../stateManager/index.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import panelManager from '../../../app/core/panelManager.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
@@ -50,7 +51,11 @@ import { FIXTURE_GOAL_ID, failingGoalCase, pageQuestionCase } from '../../action
 import { LOOP_RUN_FAILED_EVENT } from '../../playbackBot/loopModeRunner.js';
 import { planHasNothingToEarn } from '../../actionNodes/actionNodesLibrary.js';
 import { ACTION_COMPLETED_EVENT, ACT_ACTION, WAIT_ACTION } from '../../shared/procgen/loopCustomActions.js';
-import { expectedFirstLoops, firstLoopMismatches, paperLoopsOf } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
+import { firstLoopMismatches, firstLoopsFromBus, foreignStates } from '../../actionNodes/fixtures/mysteryFirstLoops.js';
+import { travelUnits } from '../../actionNodes/fixtures/travelUnits.js';
+import { skippedVisitsVerdict } from '../../actionNodes/fixtures/skippedVisits.js';
+import { travelCardText, whereYouAreText } from '../../actionNodes/regionWords.js';
+import { unitAmountOf } from '../../actionNodes/actionModel.js';
 
 
 const RULES = './presets/action_nodes_same_monday/AP_1/AP_1_rules.json';
@@ -108,7 +113,7 @@ function freshQueue() {
  * Point the page address, enable the module, load the preset; resolve to `{rules, block, mystery, panel}` or null
  * (a failed condition is already reported). `seen` collects the bus's mystery events.
  */
-async function openOnSameMonday(tc, pageUrl, { fixtureRules = null, rulesPath = RULES } = {}) {
+async function openOnSameMonday(tc, pageUrl, { fixtureRules = null, rulesPath = RULES, asThePicker = false } = {}) {
     const rules = fixtureRules ?? await (await fetch(rulesPath, { cache: 'no-store' })).json();
     const block = rules.action_nodes[P];
     clearHistory(block.graph_id);
@@ -123,6 +128,15 @@ async function openOnSameMonday(tc, pageUrl, { fixtureRules = null, rulesPath = 
         const loadedEvt = tc.waitForEvent('stateManager:rulesLoaded', 10000);
         tc.eventBus.publish('files:jsonLoaded', { jsonData: fixtureRules, selectedPlayerId: P, sourceName: `an-mystery-fixture-${block.graph_id}` }, 'tests');
         await loadedEvt;
+    } else if (asThePicker) {
+        // AN-REGIONS-2: a committed preset loaded as the preset picker loads it (`files:jsonLoaded`), so the raw rules
+        // every raw-only reader takes (`getLastRawJsonData`: the sidecars the Region Graph boxes regions by) are this
+        // world's; `loadRulesFromFile` moves the static data only, leaving them the boot world's.
+        const loadedEvt = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: P, sourceName: rulesPath }, 'presets');
+        await loadedEvt;
+        tc.reportCondition(`the raw rules are this world's (getLastRawJsonData: ${getLastRawJsonData()?.rawJsonData?.action_nodes?.[P]?.graph_id})`,
+            getLastRawJsonData()?.rawJsonData === rules);
     } else {
         await tc.loadRulesFromFile(rulesPath);
     }
@@ -145,6 +159,23 @@ async function closeUp(panelWasOpen, pageBefore, graphId) {
     await settingsManager.updateSetting(PAGE_URL_SETTING, pageBefore, { persist: false });
     if (!panelWasOpen) await panelManager.destroyPanelByComponentType(PANEL_COMPONENT);
     if (graphId) clearHistory(graphId);
+}
+
+/**
+ * AN-NOONBELL-1: the page of `story` asked, and the last state went back about it. A row subscribes before it frames its
+ * page, so `seen` can also hold the previous case's requests and states (the page drops another story's state:
+ * mystery-clue-game ui/bridge.js); a bare "anything arrived" gate is met by those.
+ */
+const askedAbout = (seen, story) => seen.requests.some((r) => r?.story === story)
+    && seen.states.length > 0 && foreignStates([last(seen.states)], story).length === 0;
+
+/** A NON-failing log line naming the states of another story that `seen` collected (dropped by the page and the pin). */
+function logForeignStates(t, seen, story, where) {
+    const foreign = foreignStates(seen.states, story);
+    if (foreign.length) {
+        t.log(`${where}: ${foreign.length} state(s) of another story dropped (the page drops them too): ${
+            foreign.map((x) => `${x.story} L${x.loop} papers [${(x.papers ?? []).join(',')}]`).join('; ')}`);
+    }
 }
 
 function subscribeMystery(tc) {
@@ -173,12 +204,13 @@ async function papersAndLoop(tc) {
         if (!opened) return tc.getOverallResult();
         const { rules, block, mystery } = opened;
         graphId = block.graph_id;
-        const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
-            'the game\'s page asked and a state went back', TIMEOUT_MS, POLL_MS);
+        const asked = await tc.pollForCondition(() => askedAbout(seen, mystery.story),
+            `the game's page asked about ${mystery.story} and a state of it went back`, TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the game\'s page asked for the state and was answered', asked);
         if (!asked) return tc.getOverallResult();
-        tc.assertEqual('the page asked for the world\'s story', mystery.story, seen.requests[0].story);
-        tc.assertEqual('the page\'s version of the case is the world\'s (the pin holds)', mystery.version, seen.requests[0].version);
+        logForeignStates(tc, seen, mystery.story, 'papers and loop');
+        tc.assertEqual('the page asked for the world\'s story', mystery.story, last(seen.requests).story);
+        tc.assertEqual('the page\'s version of the case is the world\'s (the pin holds)', mystery.version, last(seen.requests).version);
         tc.assertEqual('nothing was refused', 0, seen.refusals.length);
         tc.assertEqual('the first state is loop 1', 1, last(seen.states).loop);
         tc.assertEqual('no paper is held at the start', '[]', JSON.stringify(last(seen.states).papers));
@@ -256,8 +288,8 @@ async function goalByPage(tc) {
         graphId = block.graph_id;
         const [goalLocation] = Object.entries(mystery.locations).find(([, q]) => q === mystery.goal) ?? [];
         tc.reportCondition(`the world names the goal question's location (${goalLocation})`, !!goalLocation);
-        const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
-            'the game\'s page asked and a state went back', TIMEOUT_MS, POLL_MS);
+        const asked = await tc.pollForCondition(() => askedAbout(seen, mystery.story),
+            `the game's page asked about ${mystery.story} and a state of it went back`, TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the game\'s page asked for the state and was answered', asked);
         if (!asked || !goalLocation) return tc.getOverallResult();
         tc.assertEqual(`the goal (${goalLocation}) is unchecked at the start`, false, checkedNow().has(goalLocation));
@@ -369,11 +401,11 @@ async function botPlaysFixture(tc, make, check) {
         const preset = typeof make === 'object' && make?.preset ? make.preset : null;
         const { rules } = preset ? { rules: await (await fetch(preset, { cache: 'no-store' })).json() } : await compileFixture(make);
         graphId = rules.action_nodes[P].graph_id;
-        const opened = await openOnSameMonday(tc, DEFAULT_PAGE_URL, preset ? { rulesPath: preset } : { fixtureRules: rules });
+        const opened = await openOnSameMonday(tc, DEFAULT_PAGE_URL, preset ? { rulesPath: preset, asThePicker: !!make.asThePicker } : { fixtureRules: rules });
         if (!opened) return tc.getOverallResult();
         const { mystery } = opened;
-        const asked = await tc.pollForCondition(() => seen.requests.length > 0 && seen.states.length > 0,
-            'the game\'s page asked and a state went back', TIMEOUT_MS, POLL_MS);
+        const asked = await tc.pollForCondition(() => askedAbout(seen, mystery.story),
+            `the game's page asked about ${mystery.story} and a state of it went back`, TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the game\'s page asked for the state and was answered', asked);
         if (!asked) return tc.getOverallResult();
         // ⛔ A question's location may be checked ONLY after the page's questionSolved for it: watch every snapshot.
@@ -575,6 +607,10 @@ async function pollByPage(tc) {
 const NOON_BELL_RULES = './presets/action_nodes_noon_bell/AP_1/AP_1_rules.json';
 // AN-REC-5: the second typed world, the same row over its own preset.
 const CLOSING_FILM_RULES = './presets/action_nodes_closing_film/AP_1/AP_1_rules.json';
+// AN-REGIONS-2: the third, the first with regions.
+const LAST_TIDE_RULES = './presets/action_nodes_last_tide/AP_1/AP_1_rules.json';
+// AN-COUNTTEN-1: the fourth, timed in half hours, with effects and a learnt box, and no regions.
+const COUNT_AT_TEN_RULES = './presets/action_nodes_count_at_ten/AP_1/AP_1_rules.json';
 const RESET_EVENTS = ['gameState:loopReset', 'loopState:loopReset'];
 const pageWindow = () => {
     for (const frame of document.querySelectorAll('.mystery-panel-container iframe')) {
@@ -618,18 +654,83 @@ function watchLoops(tc) {
     };
 }
 
-/** The record the world says those loops make: `[{loop, actions: [{visit, at}]}]`, from the nodes' `time`. */
-function expectedRecordOf(loops, payloadOf) {
+/**
+ * The record the world says those loops make: `[{loop, actions: [{visit, at}]}]`, from the nodes' `time` and
+ * (AN-REGIONS-2) the world's `travel`: an act in another region than the last act's (the loop starts at
+ * `travel.start`) pays the way there before it begins (`fixtures/travelUnits.js`, the game's rule). No travel: as before.
+ */
+function expectedRecordOf(loops, payloadOf, travel = undefined) {
     return loops.map((steps, i) => {
         let spent = 0;
+        let at = travel?.start;
         const actions = [];
         for (const st of steps) {
             if (st.wait !== undefined) { spent += st.wait; continue; }
+            const region = payloadOf.get(st.act)?.region;
+            spent += travelUnits(travel, at, region);
+            if (region !== undefined) at = region;
             actions.push({ visit: st.act, at: spent });
             spent += payloadOf.get(st.act)?.time ?? NaN;
         }
         return { loop: i + 1, actions };
     });
+}
+
+/**
+ * AN-REGIONS-2: what AN-REGIONS-1 built, on a hosted world with regions, after the run: the Resources panel says where
+ * the loop stands (the region of the present loop's last act, else `travel.start`); a node's card in another region
+ * gives the way there; and the Region Graph draws each AN region as a box holding its nodes (per group). Every word
+ * is regionWords.js's, every name and count the world's.
+ */
+async function regionsOnThePage(t, { block, payloadOf, record }) {
+    const regionName = (id) => block.regions?.[id]?.name;
+    const present = last(record ?? [])?.actions ?? [];
+    const here = present.length ? payloadOf.get(last(present).visit)?.region : block.travel.start;
+    t.reportCondition(`the world has regions (${Object.keys(block.regions).length}) and the loop stands in one (${here})`, !!regionName(here));
+
+    // Resources: "You are at …". The panel is opened for the check when the layout has none, and closed again.
+    const RESOURCES = 'resourcesPanel';
+    const madeResources = !panelManager.getPanelByComponentType?.(RESOURCES);
+    if (madeResources) await panelManager.createPanelForComponent(RESOURCES, 'Resources', 1);
+    else t.eventBus.publish('ui:activatePanel', { panelId: RESOURCES });
+    const wantPlace = whereYouAreText(regionName(here));
+    const placeText = () => document.querySelector('[data-testid="resources-place"]')?.textContent ?? null;
+    try {
+        await t.pollForCondition(() => placeText() === wantPlace, 'the Resources panel says where the loop stands', TIMEOUT_MS, POLL_MS);
+        t.reportCondition(`Resources: "${placeText() ?? '(no line)'}" is "${wantPlace}"`, placeText() === wantPlace);
+    } finally {
+        if (madeResources) await panelManager.destroyPanelByComponentType(RESOURCES);
+    }
+
+    // The Region Graph: one box per AN region, holding exactly its nodes.
+    t.eventBus.publish('ui:activatePanel', { panelId: 'regionGraphPanel' });
+    const cy = await t.pollForValue(() => document.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null,
+        'the Region Graph panel and its graph', TIMEOUT_MS, POLL_MS);
+    const wantBoxes = new Map();
+    for (const pl of payloadOf.values()) {
+        if (pl.region_name === undefined) continue;
+        if (!wantBoxes.has(pl.region_name)) wantBoxes.set(pl.region_name, []);
+        wantBoxes.get(pl.region_name).push(pl.node_id);
+    }
+    const boxesNow = () => (cy ? cy.nodes().filter((n) => n.data('alwaysBoxed') === true).map((n) => ({
+        label: n.data('label'), id: n.id(),
+        members: cy.nodes().filter((m) => m.data('parent') === n.id()).map((m) => m.id()).sort(),
+    })) : []);
+    const same = (boxes) => boxes.length === wantBoxes.size && boxes.every((b) => JSON.stringify(b.members) === JSON.stringify([...(wantBoxes.get(b.label) ?? [])].sort()));
+    await t.pollForCondition(() => same(boxesNow()), 'the Region Graph boxes the AN regions', TIMEOUT_MS, POLL_MS);
+    const boxes = boxesNow();
+    t.reportCondition(`Region Graph: ${boxes.length} AN region box(es) for ${wantBoxes.size} region(s) of the world, each holding its nodes (${
+        boxes.map((b) => `${b.label}: ${b.members.join(', ')}`).join('; ')})`, wantBoxes.size === Object.keys(block.regions).length && same(boxes));
+
+    // A card in another region: "+<way> to get to <region>". The way is the world's, from where the loop stands.
+    const elsewhere = [...payloadOf.values()].find((pl) => pl.kind !== 'start' && pl.region !== undefined && pl.region !== here);
+    t.reportCondition(`some node is in another region than ${here} (${elsewhere?.node_id})`, !!elsewhere);
+    if (!elsewhere) return;
+    const wantTravel = travelCardText(unitAmountOf(block, travelUnits(block.travel, here, elsewhere.region)), regionName(elsewhere.region));
+    const cardTravel = () => [...document.querySelectorAll('.region-graph-overlay-container .an-node-card')]
+        .find((c) => c.dataset.nodeId === elsewhere.node_id)?.querySelector('.an-card__travel')?.textContent ?? null;
+    await t.pollForCondition(() => cardTravel() === wantTravel, `${elsewhere.node_id}'s card gives the way there`, TIMEOUT_MS, POLL_MS);
+    t.reportCondition(`the card of ${elsewhere.node_id} says "${cardTravel() ?? '(no travel line)'}" (want "${wantTravel}")`, cardTravel() === wantTravel);
 }
 
 /**
@@ -669,21 +770,37 @@ async function caseDataOf(mystery) {
  * AN-REC-6: the page's `__loops.visit(id)` for every visit the case has, and `__loops.observations()` for every
  * observation, are the loops derived from the host's record (`expectedFirstLoops`, the game's rule). Waits for the page
  * to hold the host's record; a mismatch names the id, the loop wanted, the page's and where the wanted one came from.
- * Returns the expected values.
+ * Returns the expected values it judged against.
+ *
+ * AN-FIRSTLOOPS-RACE-1: `seen` (subscribeMystery) and `watch` (watchLoops) are LIVE, and the expected is rebuilt on every
+ * poll from what the host holds then: its record, the states it has sent (`seen.states`), the questions asked and solved
+ * (`watch`). A state or a questionSolved that reaches the host after the poll began moves the page on, and a one-shot
+ * expected never did (count-at-ten, run 48557156191: STUCK on `found` and `q.who`, both on the host 14 ms too late).
+ * Nothing here is read from the page but the answers judged, so a paper or a solve the host never sent still fails.
  */
-async function pinFirstLoops(t, label, { caseData, states, solvedLoops }) {
-    const record = runtime().mysteryRecord();
-    const visitIds = new Set(caseData.caseFiles.filter((f) => f.visit).map((f) => f.id));
-    const expected = expectedFirstLoops({ ...caseData, record, paperLoops: paperLoopsOf(states, visitIds), solvedLoops });
+async function pinFirstLoops(t, label, { caseData, seen, watch, story }) {
+    const fromHost = () => {
+        const record = runtime().mysteryRecord();
+        const solvedLoops = solvedBrackets(watch);
+        return { record, solvedLoops, states: seen.states.length,
+            expected: firstLoopsFromBus({ caseData, record, states: seen.states, story, solvedLoops }) };
+    };
+    let judged = fromHost();
     const read = () => {
+        judged = fromHost();
         const w = pageWindow();
-        if (!w?.__loops || JSON.stringify(w.__loops.record?.()) !== JSON.stringify(record)) return null;
-        return firstLoopMismatches(expected, { visit: (id) => w.__loops.visit(id), observations: w.__loops.observations?.() ?? {} });
+        if (!w?.__loops || JSON.stringify(w.__loops.record?.()) !== JSON.stringify(judged.record)) return null;
+        return firstLoopMismatches(judged.expected, { visit: (id) => w.__loops.visit(id), observations: w.__loops.observations?.() ?? {} });
     };
     await t.pollForCondition(() => read()?.length === 0, `${label}: the page's first loops are the record's`, TIMEOUT_MS, POLL_MS);
     const bad = read();
+    // AN-NOONBELL-1: only this story's states, as the page reads them (the previous row's case can share a visit id).
+    logForeignStates(t, seen, story, label);
+    const { expected, record, solvedLoops, states } = judged;
+    const brackets = [...solvedLoops].map(([q, b]) => `${q} L${b.from}..L${b.to}${b.pending ? ' pending' : ''}`).join(', ') || 'none';
     t.reportCondition(`⛔ ${label}: the page's first loop of each of ${expected.visits.size} visits and ${expected.observations.size} observations is the one derived from the record${
-        bad == null ? ': the page never held the host\'s record' : bad.length ? `: ${bad.join('; ')}` : ''}`, bad?.length === 0);
+        bad == null ? ': the page never held the host\'s record' : bad.length ? `: ${bad.join('; ')}` : ''} (judged against the host's ${
+        record?.length ?? 0}-loop record, ${states} state(s) sent, solved ${brackets})`, bad?.length === 0);
     t.log(`${label}: ${[...expected.visits].map(([id, v]) => `${id}@${v.loop}`).join(' ')} | ${[...expected.observations].map(([id, v]) => `${id}@${v.loop}`).join(' ')}`);
     return expected;
 }
@@ -696,7 +813,7 @@ async function pinFirstLoops(t, label, { caseData, states, solvedLoops }) {
  * each observation it can place has its first loop. Everything checked comes from the world data and the bus, none of
  * it from literals.
  */
-async function typedRecordByPage(tc, preset) {
+async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
     const watch = watchLoops(tc);
     let caseData = null;
     // AN-REC-6, the null case: after ONE loop (the bot stopped, no loop can move) a visit not made in it, whose paper is
@@ -704,7 +821,7 @@ async function typedRecordByPage(tc, preset) {
     const afterOneLoop = async ({ tc: t, mystery, seen }) => {
         caseData = await caseDataOf(mystery);
         t.assertEqual('one loop played before the null pin', 1, runtime().loopNumber);
-        const want = await pinFirstLoops(t, 'after loop 1', { caseData, states: seen.states, solvedLoops: solvedBrackets(watch) });
+        const want = await pinFirstLoops(t, 'after loop 1', { caseData, seen, watch, story: mystery.story });
         t.log(`after loop 1, solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to}${b.pending ? ' (pending: null allowed)' : ''}`).join('; ') || 'none'}`);
         const nullVisits = [...want.visits].filter(([, v]) => v.loop == null).map(([id]) => id);
         const nullObs = [...want.observations].filter(([, v]) => v.loop == null).map(([id]) => id);
@@ -712,7 +829,7 @@ async function typedRecordByPage(tc, preset) {
             nullVisits.length > 0 && nullObs.length > 0);
     };
     try {
-        return await botPlaysFixture(tc, { preset, afterOneLoop }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
+        return await botPlaysFixture(tc, { preset, afterOneLoop, asThePicker }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
             const block = rules.action_nodes[P];
             const payloadOf = new Map(Object.values(rules.preset_sidecars[P]).map((sc) => sc.playable_payload)
                 .filter((pl) => pl?.node_id).map((pl) => [pl.node_id, pl]));
@@ -725,7 +842,7 @@ async function typedRecordByPage(tc, preset) {
             // The record: every loop played, 1..present, ascending, each act at its start.
             const rt = runtime();
             const record = rt.mysteryRecord();
-            const want = expectedRecordOf(watch.loops, payloadOf);
+            const want = expectedRecordOf(watch.loops, payloadOf, block.travel);
             t.reportCondition(`at least two loops were played (${rt.loopNumber})`, rt.loopNumber >= 2);
             t.reportCondition(`the runtime's record has every loop, 1..${rt.loopNumber}, in order (${JSON.stringify(record?.map((r) => r.loop))})`,
                 Array.isArray(record) && record.length === rt.loopNumber && record.every((r, i) => r.loop === i + 1));
@@ -747,6 +864,19 @@ async function typedRecordByPage(tc, preset) {
             // waits only when it must; a wait is pinned in actionNoonBell.test.js).
             t.reportCondition(`some act began after the first unit (waits seen: ${JSON.stringify(watch.loops.flat().filter((st) => st.wait))})`,
                 (record ?? []).some((r) => r.actions.some((a) => a.at > 0)));
+            // AN-REGIONS-2, not vacuous: in a world with travel, some act paid a way to another region first.
+            if (block.travel) {
+                const paid = (record ?? []).flatMap((r) => {
+                    let at = block.travel.start;
+                    return r.actions.filter((a) => {
+                        const region = payloadOf.get(a.visit)?.region;
+                        const way = travelUnits(block.travel, at, region);
+                        if (region !== undefined) at = region;
+                        return way > 0;
+                    }).map((a) => `L${r.loop} ${a.visit}@${a.at}`);
+                });
+                t.reportCondition(`some act paid a way to another region first (${paid.join(', ') || 'none'})`, paid.length > 0);
+            }
             const sent = last(seen.states)?.record;
             t.assertEqual('the last state sent the page that record', JSON.stringify(record), JSON.stringify(sent));
 
@@ -785,18 +915,22 @@ async function typedRecordByPage(tc, preset) {
             const unasked = [...watch.solvedIn.keys()].filter((q) => !watch.askedIn.has(q));
             t.reportCondition(`every question the page solved was asked first (${[...watch.solvedIn].map(([q, l]) => `${q}: asked L${watch.askedIn.get(q)}, questionSolved L${l}`).join('; ')})`,
                 watch.solvedIn.size > 0 && unasked.length === 0);
-            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), states: seen.states, solvedLoops: solvedBrackets(watch) });
+            const pinned = await pinFirstLoops(t, 'at the end', { caseData: caseData ?? await caseDataOf(mystery), seen, watch, story: mystery.story });
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
             t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);
+            // AN-COUNTTEN-1 (Robert 20abbdf8): a visit not made is allowed only when the case was won in the last loop
+            // played (the goal's questionSolved, the run's own won-at loop); fixtures/skippedVisits.js.
             const byPaper = [...pinned.visits].filter(([, v]) => v.byPaper).map(([id]) => id);
-            t.reportCondition(`a full run made every visit, so every first loop is the record's (by paper only: ${byPaper.join(', ') || 'none'})`, byPaper.length === 0);
+            const skipped = skippedVisitsVerdict({ notMade: byPaper, wonLoop: watch.solvedIn.get(mystery.goal), lastLoop: rt.loopNumber });
+            t.reportCondition(`every visit the run made is the record's, and a visit not made waits on the win (${skipped.why})`, skipped.ok);
             const hourOf = (at) => {
                 const [h, m] = String(block.clock?.start ?? '00:00').split(':').map(Number);
                 const mins = h * 60 + m + at * (block.clock?.minutesPerUnit ?? 60);
                 return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
             };
             t.log(`record: ${(record ?? []).map((r) => `L${r.loop}[${r.actions.map((a) => `${a.visit}@${hourOf(a.at)}`).join(' ')}]`).join(' ')}; tabs ${JSON.stringify(kept)}; story ${mystery.story}`);
+            if (block.regions) await regionsOnThePage(t, { block, payloadOf, record });
         });
     } finally {
         watch.stop();
@@ -805,6 +939,9 @@ async function typedRecordByPage(tc, preset) {
 // One named function per row: the registry keys consumers by function name (getAllTestFunctions).
 const noonBellRecordByPage = (tc) => typedRecordByPage(tc, NOON_BELL_RULES);
 const closingFilmRecordByPage = (tc) => typedRecordByPage(tc, CLOSING_FILM_RULES);
+// AN-REGIONS-2: loaded as the preset picker loads it, so the Region Graph reads this world's raw rules (its boxes).
+const lastTideRecordByPage = (tc) => typedRecordByPage(tc, LAST_TIDE_RULES, { asThePicker: true });
+const countAtTenRecordByPage = (tc) => typedRecordByPage(tc, COUNT_AT_TEN_RULES);
 
 registerTest({
     id: 'an-mystery-bridge-papers-loop',
@@ -894,6 +1031,36 @@ registerTest({
         + 'is that record; its loop tabs follow from it; and every observation the case declares (its world/observations.json) '
         + 'is placed, in 1..present. AN-REC-6: each first loop is the one derived from the record, as for The Noon Bell.',
     testFunction: closingFilmRecordByPage,
+    category: 'Playback Bot',
+    enabled: false,
+});
+
+registerTest({
+    id: 'an-mystery-last-tide-record',
+    name: 'ActionNodes mystery record: the Playback Bot plays The Last Tide (regions), and the page holds the record of every loop',
+    description: 'AN-REGIONS-2: the committed The Last Tide preset, the third case with a typed present (mystery.present) and '
+        + 'the first with regions, played as an-mystery-closing-film-record plays The Closing Film. With the real Mystery Game '
+        + 'page framed, the Playback Bot plays it in Loop mode to Victory (botSolvePace instant). The record the host sends '
+        + 'holds every loop played, in order; each act\'s `at` is the time spent before it that loop, the way to its region '
+        + 'included, and lies in its window; some act paid a way; the page\'s __loops.record() is that record; and every '
+        + 'observation the case declares is placed, in 1..present. Then what AN-REGIONS-1 built, on this world: the Resources '
+        + 'panel\'s "You are at …", a card\'s way to another region, and the Region Graph\'s AN region boxes (per group).',
+    testFunction: lastTideRecordByPage,
+    category: 'Playback Bot',
+    enabled: false,
+});
+
+registerTest({
+    id: 'an-mystery-count-at-ten-record',
+    name: 'ActionNodes mystery record: the Playback Bot plays Count at Ten, and the page holds the record of every loop',
+    description: 'AN-COUNTTEN-1: the committed Count at Ten preset, the fourth case with a typed present (mystery.present), '
+        + 'counted in half hours, with effects (causes, needs.caused, shuts) and a learnt box, and no regions, played as '
+        + 'an-mystery-closing-film-record plays The Closing Film. With the real Mystery Game page framed, the Playback Bot '
+        + 'plays it in Loop mode to Victory (botSolvePace instant). The record the host sends holds every loop played, in '
+        + 'order; each act\'s `at` is the time spent before it that loop and lies in its window; the page\'s __loops.record() '
+        + 'is that record; its loop tabs follow from it; and every observation the case declares (its world/observations.json) '
+        + 'is placed, in 1..present. AN-REC-6: each first loop is the one derived from the record, as for The Noon Bell.',
+    testFunction: countAtTenRecordByPage,
     category: 'Playback Bot',
     enabled: false,
 });

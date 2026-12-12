@@ -318,7 +318,8 @@ describe('no drift: the generator and presets never see the stamp', () => {
             ids[lib.library_id] = deriveAtlasOf(setRecord(lib, emptyMazeOverlay())).atlas.atlas_id;
         }
         // ⛓ measured at origin/main 10bab178cf: the library's NAME (`game`), unstamped
-        expect(ids).toEqual({ 'demo-maze-pack-3dd25239': 'Demo Maze Pack' });
+        // ⛓ tile-d3-exit-pocket: the pack's exit pockets repaired → re-stamped 3dd25239 → a5a4a62d (the name is unchanged)
+        expect(ids).toEqual({ 'demo-maze-pack-a5a4a62d': 'Demo Maze Pack' });
     });
 });
 
@@ -444,9 +445,12 @@ describe('the all-maze rules.json names the maze lab\'s atlas', () => {
     it('the raw-compile paths are byte-equal to before (design-10 condition 4: measured at origin/main 06ff24b174)', () => {
         const raw = allMaze(w4Record(), { door: false });
         expect(raw.id).toBe('world-of-seed+mz');
-        expect(md5(bytesOf(raw.rules))).toBe('0998442f42fce86302328167daaab1ab');
+        // ⛓ tile-d3-exit-pocket re-pin 0998442f… → b2e8b8de…: the W4 world holds the pack's mz_cross and mz_hub, whose
+        //   exit pockets the repair carved open (slot_0 / exit_0 / exit_3 no longer False_; longestShortestPath moves)
+        expect(md5(bytesOf(raw.rules))).toBe('b2e8b8de090381cfa37c0a8a20554592');
         const flash = raw.arm.bindings.adapterFns.rulesJsonOf(raw.arm.session, raw.arm.deps, { compileRegionAtlas });
         expect(flash.rules.region_atlas['1'].atlas_id).toBe('world-of-seed+mz');
-        expect(md5(bytesOf(flash.rules))).toBe('0c504956b0d5272d4c7fd5fe80b7bc8c');
+        // ⛓ tile-d3-exit-pocket re-pin 0c504956… → 0414c8ad…: the same two repaired rooms, through the flash path
+        expect(md5(bytesOf(flash.rules))).toBe('0414c8ad4c80e3b6c214f293e603356b');
     });
 });

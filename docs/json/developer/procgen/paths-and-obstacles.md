@@ -20,7 +20,7 @@ The shape:
 Two rules are built into the library:
 
 - **Items are permanent.** Archipelago's `has()` never becomes false again, so a picked-up key keeps its doors open for the rest of the game.
-- **`victory` is special.** When the pool holds a `victory` item, drivers wire a `state.has(victory)` completion condition instead of the constant-true placeholder, and the scenario pool places it last, so it lands in a leaf region gated on the rest of the inventory.
+- **`victory` is special.** When the pool holds a `victory` item, drivers wire a `state.has(victory)` completion condition instead of the constant-true placeholder, and the scenario pool places it last, so it lands in a leaf region gated on the rest of the inventory. A top-down compile has no scenario pool: it completes on its source's own goal item when the layout holds it (see the architecture page).
 
 Substrates add items through `libraryItems` on their registry entries, which the pipeline merges with the defaults. Obstacles travel per region instead: a zone substrate's physics gates (bounce's `bounce_gate_<ability>`) arrive as the region's own `obstacle_defs`, which `compileRegionGraph` merges over the shared library when it compiles that region.
 

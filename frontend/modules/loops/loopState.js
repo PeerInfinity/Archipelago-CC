@@ -1742,7 +1742,7 @@ export class LoopState {
 
     const componentType = this._lookupSubstrateComponentType(action.sourceRegion);
     if (componentType && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
 
     this.stopProcessing();
@@ -2133,7 +2133,7 @@ export class LoopState {
     const componentType = this._lookupSubstrateComponentType(region);
     const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
     if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
     this.stopProcessing();
 
@@ -2216,7 +2216,7 @@ export class LoopState {
     const componentType = this._lookupSubstrateComponentType(region);
     const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
     if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
     this.stopProcessing();
 
@@ -2869,7 +2869,7 @@ export class LoopState {
 
     const componentType = this._lookupSubstrateComponentType(regionName);
     if (componentType && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
 
     this.stopProcessing();
@@ -3014,7 +3014,7 @@ export class LoopState {
     const componentType = this._lookupSubstrateComponentType(action.sourceRegion);
     const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
     if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType });
+      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
     }
     this.stopProcessing();
 

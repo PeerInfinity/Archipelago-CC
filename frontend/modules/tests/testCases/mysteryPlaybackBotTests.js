@@ -269,7 +269,6 @@ async function spiralOfficePlayed(testController, seen) {
             seed,
             regionParams: {},
             growthParams: { substrateQuotas: { maze: 3, mystery: 1 }, maxItemsPerRegion: 2, startSubstrate: 'maze', substrateConfig: { mystery: cfg } },
-            hazardOpts: {},
         });
         const rulesJson = buildRulesJson(grid, {
             startCell, seed, completionConditionItem: 'Victory',

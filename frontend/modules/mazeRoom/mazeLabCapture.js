@@ -33,6 +33,7 @@
 
 import { extractPathsAndObstacles, hasItemActions, serializeMazeEntities } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
+import { interiorExitCount } from './mazeLibraryEntry.js';
 
 const ACTION_LIB = 'action_lib';
 
@@ -109,12 +110,138 @@ function struckFromActions(obstacleLib) {
     return ids;
 }
 
-/** ⛓ (2) The capture's serializer: today's, plus the world's `action_lib` where a carried `struck_from` names one. */
-export function captureSerialize(world, extracted, ...rest) {
+/**
+ * ⛓⛓ (3) F2 lab-maze-derived-view-copy — **A ROOM WITH INTERIOR EXITS KEEPS ITS FEATURES** (⚖ Robert R5 "derived rooms
+ * stay derived … Make an editable copy"; ⚖ js-35 Q1/Q4, design-13 D13-4, 2026-12-07).
+ *
+ * `serializeMazeWorld` writes none of a level world's fields, so the capture of a Seedling-derived room dropped its
+ * shared_world, entry gates, traps, buttons, blocks, block sinks, pulls, … — the lab could not DRAW them, and a copy's
+ * edit-close (which re-captures the world) would lose them. For a room with interior exits (today exactly the 126
+ * Seedling-derived rooms and their editable copies) the capture also writes, each only when the world has it:
+ *   · the engine's own emitter, `serializeMazeEntities` (blocks, block_lib, buttons, buttonLib, action_lib, traps,
+ *     trapLib, entry_gates, block_sinks, pulls, pulsers);
+ *   · `shared_world`, re-emitted from the engine's checked `world.sharedWorld`;
+ *   · `level` / `tile_size` / `origin`, from `world.atlas` (the engine's drawing provenance; present only on a derived
+ *     room — a copy has no `level`, so it has none).
+ * MEASURED over the committed corpus: byte-equal to the payload on all 126 derived rooms for every field written, except
+ * 3 rooms' pull `passes`, which the engine holds as a Set and emits in canonical order (⚖ design-13 Q2: set-equal).
+ * ⛔ GATED ON INTERIOR EXITS: every other room captures exactly as before, byte for byte
+ * (`mazeLoadedRoomDoor.slow`'s `captureMoves` sweep).
+ * ⚠ `action_lib`: the engine's emitter writes the world's WHOLE `action_lib` whenever the world has item actions, so on
+ * a room with interior exits it is written even where no `struck_from` names an action ((2) wrote it only then); where
+ * (2) already wrote it, the value is the same whole table. With `mazeRegionRoundTrip`'s `depsFor`, the APWorld hub's and
+ * the pipeline's open of a derived room now carry it too (the hub's own triple carried none): a byte change on that
+ * surface for every derived room with item actions, beyond "features drawn" (pinned on level_62).
+ */
+export function levelWorldFields(world) {
+    if (interiorExitCount(world.exits?.values?.() ?? []) === 0) return null;
+    const sw = world.sharedWorld;
+    const at = world.atlas;
+    return {
+        ...serializeMazeEntities(world),
+        ...(sw ? {
+            shared_world: { key: sw.key, regions: sw.regions, rows: sw.rows, entrances: sw.entrances, links: sw.links },
+        } : {}),
+        ...(at ? {
+            level: at.level,
+            ...(at.tileSize != null ? { tile_size: at.tileSize } : {}),
+            ...(at.origin ? { origin: { x: at.origin.x, y: at.origin.y } } : {}),
+        } : {}),
+    };
+}
+
+/**
+ * ⛓ (2) The capture's serializer BEFORE F2: today's, plus the world's `action_lib` where a carried `struck_from` names
+ * one. Kept as its own function so the corpus pins on (1)/(2) (`mazeLoadedRoomDoor.slow`'s `captureMoves`,
+ * `gainsActionLib`) keep their exact subject, and (3) is pinned on its own.
+ */
+export function captureSerializeCore(world, extracted, ...rest) {
     const payload = serializeMazeWorld(world, extracted, ...rest);
     if (hasItemActions(world) && struckFromActions(payload.obstacleLib).size > 0) {
         payload[ACTION_LIB] = serializeMazeEntities(world)[ACTION_LIB];
     }
+    return payload;
+}
+
+/**
+ * ⛓⛓ (4) F3 lab-maze-exits-entry-gates — **AN AUTHORED ENTRY GATE IS KEPT** (⚖ js-37 / lab-16, Phase 0 § 2.1). A room
+ * without interior exits wrote no `entry_gates` unless its placed tile kinds own them (`serializeMazeWorld`, PASS-3), so a
+ * gate the lab's Entry gate tool placed was DROPPED at close, and the room exported LOOSER (`True_` where the same payload
+ * from a file exports the gate's rule). Written in the engine's own spelling (`serializeMazeEntities`), only when the
+ * world holds a gate and nothing above wrote the field: no committed room without interior exits holds one except the
+ * five tile-kind rooms the serializer already writes, so every committed capture is byte-identical
+ * (`mazeLoadedRoomDoor.slow`'s `captureMoves`).
+ */
+export function authoredEntryGates(world, payload) {
+    if (payload.entry_gates !== undefined || !(world.entryGates?.size > 0)) return null;
+    return serializeMazeEntities(world).entry_gates ?? null;
+}
+
+/**
+ * ⛓⛓ (5) lab-maze-capture-complete — **A ROOM'S BLOCKS, BUTTONS, BUTTON ACTIONS AND TRAPS ARE KEPT** (⚖ Robert 02b836f8
+ * "Capture fix first"; traps, sinks, pulls and pulsers folded in by ⚖ Robert b397e2bd "Yes, in this slice"). A room
+ * without interior exits wrote none of `blocks`, `block_lib`, `buttons`, `buttonLib`, `action_lib`, `traps`, `trapLib`,
+ * `block_sinks`, `pulls`, `pulsers` ((2) wrote `action_lib` only where a carried `struck_from` names an action), so every
+ * capture of such a room — each edit-close, each Lab sets save — DROPPED them, and the room could export LOOSER than
+ * itself (a spear block gone from a corridor: `Has Spear` became `True_`; an always-armed arrow trap gone: a refused
+ * crossing became `True_`). Each is written from the CAPTURED world, in the engine's own spelling
+ * (`serializeMazeEntities`, the emitter (3) uses), only when the world holds it and nothing above wrote the field:
+ *   · from the WORLD, never a stale original — the lab's BRUSH and CLEAR place and erase blocks and buttons today;
+ *   · `action_lib` is the world's WHOLE table, which IS the payload's own (`checkActionLib` copies it verbatim); where
+ *     (2) already wrote it, that is the same table and nothing is written twice.
+ * MEASURED: no committed room without interior exits carries any of these, so every committed capture is
+ * byte-identical (`mazeLoadedRoomDoor.slow`'s `captureMoves`). ⛔ These only: `shared_world` and `level` stay (3)'s, on
+ * a room with interior exits; `entry_gates` stays (4)'s.
+ */
+export const ROOM_ENTITY_FIELDS = Object.freeze([
+    'blocks', 'block_lib', 'buttons', 'buttonLib', 'action_lib', 'traps', 'trapLib', 'block_sinks', 'pulls', 'pulsers',
+]);
+
+/** ⛓ (5) The fields above the world holds and the payload lacks, in the emitter's order. `null` when there are none. */
+export function roomEntityFields(world, payload) {
+    const emitted = serializeMazeEntities(world);
+    const out = {};
+    for (const key of ROOM_ENTITY_FIELDS) {
+        if (payload[key] === undefined && emitted[key] !== undefined) out[key] = emitted[key];
+    }
+    return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * ⛓⛓ (6) lab-maze-capture-complete — **AN EXIT'S LANDING TILE IS KEPT** (⚖ Robert b773b462 "Yes, keep landing tiles").
+ * The engine reads an exit's `arrivalTile` (tile-arrival-fix: where the GAME lands that crossing in its target) into the
+ * world, but the plain serializer does not write it back (the arrival fix kept `serializeMazeWorld`'s bytes), so every
+ * capture DROPPED it: 326 exits on 119 committed rooms, all with interior exits. Each written exit whose world exit holds
+ * one gets it, from the CAPTURED world, as the last key (where every committed payload has it); an exit the payload
+ * already spells with one is left as it is. Returns how many exits gained one.
+ */
+export function carryArrivalTiles(world, payload) {
+    let carried = 0;
+    for (const out of payload.exits ?? []) {
+        const tile = world.exits?.get?.(out.exit_id)?.arrivalTile;
+        if (!tile || out.arrivalTile !== undefined) continue;
+        out.arrivalTile = { x: tile.x, y: tile.y };
+        carried++;
+    }
+    return carried;
+}
+
+/**
+ * ⛓ The capture's serializer: (2), plus (3) a room with interior exits' level-world fields, else (5) its blocks, buttons,
+ * button actions and traps and (4) its authored gates; then (6) every exit's landing tile.
+ */
+export function captureSerialize(world, extracted, ...rest) {
+    const payload = captureSerializeCore(world, extracted, ...rest);
+    const levelWorld = levelWorldFields(world);
+    if (levelWorld) {
+        Object.assign(payload, levelWorld);
+    } else {
+        const entities = roomEntityFields(world, payload);
+        if (entities) Object.assign(payload, entities);
+        const gates = authoredEntryGates(world, payload);
+        if (gates) payload.entry_gates = gates;
+    }
+    carryArrivalTiles(world, payload);
     return payload;
 }
 

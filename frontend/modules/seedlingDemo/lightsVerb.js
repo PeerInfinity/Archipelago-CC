@@ -34,6 +34,8 @@ import {
 import { lightsShieldBump } from './solverView.js';
 // ⛓ seedling-fidelity-slowfix D-A: the sortie portfolio's switch (through the door).
 import { CONTACT_FIDELITY } from './solverView.js';
+// ⛓ hammer-phase L69 LIGHTS COST: the portfolio's shared forecast (a family file, OFF).
+import { LIGHTS_ROLLOUT_SHARE, LIGHTS_ROLLOUT_SHARE_COUNTS } from './lightsRolloutShare.js';
 
 /** The planner's numbers. Each is a search bound or a safety margin, not a game constant. */
 export const LIGHTS_VERB = Object.freeze({
@@ -297,6 +299,133 @@ export function rolloutLightsFight(s0, env, bound) {
 }
 
 /**
+ * ⛓ hammer-phase L69 LIGHTS COST (`LIGHTS_ROLLOUT_SHARE` ON only) — `forecastPlan` resumed from `sp`, a state that has
+ * already stepped `plan[0 … k0-1]` (cloned here, `sp` is left as it is). The skipped prefix must land and kill nothing
+ * (no pending test, no press), which `planLightsSortieOrders` guarantees.
+ */
+function forecastPlanFrom(sp, k0, plan, tail, env, landBy) {
+    const s = cloneForecast(sp);
+    let landed = 0;
+    let killed = 0;
+    const n = plan.length + tail;
+    for (let k = k0; k < n; k += 1) {
+        LIGHTS_ROLLOUT_SHARE_COUNTS.forecastTicks += 1;
+        const r = forecastTick(s, k < plan.length ? plan[k] : IDLE, env);
+        landed += r.landed;
+        killed += r.killed;
+        if (r.damaged) return { damaged: k, landed, killed, end: null };
+        if (landBy !== null && k === landBy && landed === 0) return { damaged: null, landed, killed, end: null };
+        if (k === plan.length - 1) s.atPlanEnd = fightDigest(s);
+    }
+    return { damaged: null, landed, killed, end: s.atPlanEnd ?? fightDigest(s) };
+}
+
+/**
+ * ⛓ hammer-phase L69 LIGHTS COST (`LIGHTS_ROLLOUT_SHARE` ON only) — `planLightsSortie` for several tie orders in ONE
+ * sweep: entry k is exactly what `planLightsSortie(s0, {...env, tieOrder: orders[k]})` returns. Every candidate is
+ * forecast once (each order then applies its own update sequence to the same results), and each (wait, direction)'s
+ * held-direction prefix is stepped once and shared by its legs.
+ */
+export function planLightsSortieOrders(s0, env, orders) {
+    const V = LIGHTS_VERB;
+    const snaps = [];
+    const s = cloneForecast(s0);
+    for (let w = 0; w <= V.waitMax; w += 1) {
+        if (w % V.waitStep === 0) snaps.push({ w, s: cloneForecast(s) });
+        LIGHTS_ROLLOUT_SHARE_COUNTS.forecastTicks += 1;
+        if (forecastTick(s, IDLE, env).damaged) break;
+    }
+    const best = orders.map(() => null);
+    for (const { w, s: sw } of snaps) {
+        // `planLightsSortie` skips every leg of a snapshot with a pending test
+        if (sw.tests.length > 0) continue;
+        for (const d of DIRS) {
+            const prefix = cloneForecast(sw);
+            for (let n = 1; n <= V.legMax; n += 1) {
+                // the n-th tick of the held direction: shared by every leg >= n; a hit here is a hit inside each of them
+                LIGHTS_ROLLOUT_SHARE_COUNTS.forecastTicks += 1;
+                if (forecastTick(prefix, new Set([d]), env).damaged) break;
+                if (sw.slashTimer - n > 0) continue;
+                const results = new Map();
+                for (const back of [true, false]) {
+                    const plan = [];
+                    for (let i = 0; i < n; i += 1) plan.push(new Set([d]));
+                    plan.push(new Set(['primary']));
+                    if (back) for (let i = 0; i < n; i += 1) plan.push(new Set([OPP[d]]));
+                    while (plan.length < n + 1 + V.swingTests) plan.push(IDLE);
+                    const r = forecastPlanFrom(prefix, n, plan, V.safeTail, env, env.exactPrune ? n + V.swingTests : null);
+                    results.set(back, { plan, r });
+                }
+                for (let k = 0; k < orders.length; k += 1) {
+                    for (const back of orders[k]) {
+                        const { plan, r } = results.get(back);
+                        if (r.damaged !== null || r.landed === 0) continue;
+                        const cost = w + plan.length;
+                        const b = best[k];
+                        if (!b || r.landed > b.landed || (r.landed === b.landed && cost < b.cost)) {
+                            const keys = [...Array(w).fill(IDLE), ...plan];
+                            best[k] = { keys, landed: r.landed, killed: r.killed, w, d, n, back, cost, end: r.end };
+                        }
+                    }
+                }
+            }
+        }
+        // as `planLightsSortie`: the first wait with a candidate is enough (every order has one there, or none does)
+        if (best[0]) break;
+    }
+    return best;
+}
+
+/**
+ * ⛓ hammer-phase L69 LIGHTS COST (`LIGHTS_ROLLOUT_SHARE` ON only) — `rolloutLightsFight` under every tie order of
+ * `orders` at once: entry k is exactly what `rolloutLightsFight(s0, {...env, tieOrder: orders[k]}, bound)` returns. The
+ * orders ride one trunk while their picks agree; at the first decision where they differ the trunk forks (a clone per
+ * distinct pick) and each branch goes on alone.
+ */
+export function rolloutLightsFightShared(s0, env, bound, orders) {
+    LIGHTS_ROLLOUT_SHARE_COUNTS.portfolios += 1;
+    const out = orders.map(() => null);
+    const trunk = (s, plans, ticks, idx) => {
+        while (!s.fight.totemDie) {
+            if (ticks > bound) return;
+            if (!s.fight.madeFliers) {
+                if (forecastTick(s, IDLE, env).damaged) return;
+                plans.push({ keys: [IDLE], idle: true });
+                ticks += 1;
+                continue;
+            }
+            LIGHTS_ROLLOUT_SHARE_COUNTS.decisions += 1;
+            const picks = planLightsSortieOrders(s, env, idx.map((k) => orders[k]));
+            if (picks[0]) {
+                const groups = [];
+                for (let j = 0; j < idx.length; j += 1) {
+                    const p = picks[j];
+                    const g = groups.find((x) => x.pick.w === p.w && x.pick.d === p.d && x.pick.n === p.n && x.pick.back === p.back);
+                    if (g) g.idx.push(idx[j]);
+                    else groups.push({ pick: p, idx: [idx[j]] });
+                }
+                if (groups.length > 1) {
+                    LIGHTS_ROLLOUT_SHARE_COUNTS.forks += 1;
+                    for (const g of groups) trunk(cloneForecast(s), [...plans], ticks, g.idx);
+                    return;
+                }
+            }
+            const sortie = picks[0];
+            const plan = sortie ?? planLightsDodge(s, env);
+            if (!plan) return;
+            for (const k of plan.keys) if (forecastTick(s, k, env).damaged) return;
+            s.tests = [];
+            s.prevPrimary = false;
+            plans.push({ keys: plan.keys, sortie, end: fightDigest(s) });
+            ticks += plan.keys.length;
+        }
+        for (const k of idx) out[k] = { plans: [...plans], ticks };
+    };
+    trunk(cloneForecast(s0), [], 0, orders.map((_, k) => k));
+    return out;
+}
+
+/**
  * The verb. `ctx.refuse(reason, why)` is `execClearTag`'s own (`obstacle.kind: 'clear-tag'`); `ctx.walkTo` its walk.
  * @returns {object} the record `execClearTag` banks
  */
@@ -370,8 +499,10 @@ export function execLights(run, perTick, resolved, ctx) {
     let queue = null;
     if (CONTACT_FIDELITY.lightsSortiePortfolio) {
         const s0 = lightsForecastState(run, { weapon });
-        portfolio = LIGHTS_VERB.tieOrders.map((order) => {
-            const r = rolloutLightsFight(s0, { ...env, tieOrder: order }, bound);
+        // ⛓ hammer-phase L69 LIGHTS COST (`LIGHTS_ROLLOUT_SHARE`, OFF): the same rollouts, their shared work done once
+        const shared = LIGHTS_ROLLOUT_SHARE.enabled ? rolloutLightsFightShared(s0, env, bound, LIGHTS_VERB.tieOrders) : null;
+        portfolio = LIGHTS_VERB.tieOrders.map((order, k) => {
+            const r = shared ? shared[k] : rolloutLightsFight(s0, { ...env, tieOrder: order }, bound);
             return { order: order.map((b) => (b ? 'back' : 'stay')).join('-'), ticks: r ? r.ticks : null, plans: r?.plans ?? null };
         });
         const best = portfolio.reduce((a, p) => (p.plans && (!a || p.ticks < a.ticks) ? p : a), null);

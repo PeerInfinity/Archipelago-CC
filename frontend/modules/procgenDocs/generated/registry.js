@@ -24,7 +24,7 @@ export const REGISTRY = frz({
     "columnOrder": "`getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them",
     "columns": [
         {
-            "fields": 16,
+            "fields": 17,
             "id": "action_nodes",
             "label": "Action Nodes",
             "registeredBy": "frontend/modules/actionNodes/actionNodesLibrary.js"
@@ -130,6 +130,7 @@ export const REGISTRY = frz({
         {
             "rows": [
                 "compositeMap",
+                "compositeMap.alwaysBoxed",
                 "compositeMap.artwork",
                 "compositeMap.displayRegionOf",
                 "compositeMap.drawRegion",
@@ -154,6 +155,7 @@ export const REGISTRY = frz({
                 "loopSupport.executeVia",
                 "loopSupport.instant",
                 "loopSupport.manual",
+                "loopSupport.placeLine",
                 "loopSupport.playClock",
                 "loopSupport.playback",
                 "loopSupport.pool",
@@ -1474,6 +1476,7 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "maze",
@@ -1482,10 +1485,13 @@ export const REGISTRY = frz({
             "cells": [
                 {
                     "id": "action_nodes",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
+                    "present": true,
+                    "short": "{alwaysBoxed, displayRegionOf}",
+                    "type": "object",
+                    "value": [
+                        "alwaysBoxed",
+                        "displayRegionOf"
+                    ]
                 },
                 {
                     "id": "bounce",
@@ -1592,6 +1598,93 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Composite map",
+            "name": "compositeMap.alwaysBoxed"
+        },
+        {
+            "carriedBy": [
                 "flash_seedling",
                 "flash_seedling_gen"
             ],
@@ -1680,6 +1773,7 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "action_nodes",
                 "flash_seedling",
                 "flash_seedling_gen",
                 "maze"
@@ -1687,9 +1781,9 @@ export const REGISTRY = frz({
             "cells": [
                 {
                     "id": "action_nodes",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
                     "value": null
                 },
                 {
@@ -6435,13 +6529,14 @@ export const REGISTRY = frz({
                 {
                     "id": "action_nodes",
                     "present": true,
-                    "short": "7 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
                         "actionGate",
                         "authoredCosts",
                         "clockLine",
                         "manual",
+                        "placeLine",
                         "pool",
                         "queueActions",
                         "strictQueueActions"
@@ -7336,6 +7431,93 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Loop mode",
             "name": "loopSupport.manual"
+        },
+        {
+            "carriedBy": [
+                "action_nodes"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.placeLine"
         },
         {
             "carriedBy": [
@@ -10974,7 +11156,7 @@ export const REGISTRY = frz({
                 {
                     "id": "action_nodes",
                     "present": true,
-                    "short": "14 keys",
+                    "short": "17 keys",
                     "type": "object",
                     "value": [
                         "after",
@@ -10986,8 +11168,11 @@ export const REGISTRY = frz({
                         "node_id",
                         "position",
                         "questions",
+                        "region",
+                        "region_name",
                         "requires",
                         "results",
+                        "shuts",
                         "story",
                         "time",
                         "window"

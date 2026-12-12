@@ -509,7 +509,6 @@ describe('⛓ spiral (the jta/omsi path): a world with the declaration MASKED is
                 regionSize: { width: 8, height: 6 }, itemPool: { ...p.items }, obstaclePool: {},
                 seed: p.seed, regionParams: {},
                 growthParams: { substrateQuotas: p.quotas, startSubstrate: 'maze' },
-                hazardOpts: null,
             });
             return {
                 grid: dumpGrid(grid),

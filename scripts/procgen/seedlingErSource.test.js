@@ -175,7 +175,10 @@ describe('the maze producer over the shuffled atlas (buildPlaythroughMaze({sourc
     it('the permissive bound is read off the compile\'s own layer and equals vanilla\'s (the bindings are the rooms build\'s)', () => {
         const er = MAZE.playthroughPermissiveLocations({ source: { atlas, roomsAtlas: env.pool.atlas } });
         const vanilla = MAZE.playthroughPermissiveLocations();
-        expect(er.length).toBeGreaterThan(0);
+        // ⛓ tile-door-sink: the bound is EMPTY in both since L66's binding is whole (was the one row, L66's Yellow Key door), so
+        // this equality is vacuous until a permissive binding comes back; `playthroughPermissiveLocations()`'s own pin is
+        // certifyInternalOnly's.
+        expect(vanilla).toEqual([]);
         expect(er).toEqual(vanilla);
     }, 300_000);
     it('the CLI never writes the vanilla preset from a --source run', () => {

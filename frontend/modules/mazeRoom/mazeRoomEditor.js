@@ -54,6 +54,7 @@ import {
     getObstacle,
     getBlock,
     getButton,
+    getExitAt,
     isExit,
 } from './mazeRoomEngine.js';
 /**
@@ -161,6 +162,9 @@ export const EDIT_OPS = Object.freeze([
     'clearEntity',
     // ⛓ CONTENT SETS TILE-3 — place a pack-declared tile kind (`mazeTileKinds.js`); `clearEntity` removes it.
     'setTileKind',
+    // ⛓ F3 lab-maze-exits-entry-gates — interior exits (place / move by id, delete) and entry gates (set, clear). Only
+    //   the lab's own palette (`mazeLabFeatureTools.js`) issues them; a replay goes through this same table.
+    'setExit', 'clearExit', 'setEntryGate', 'clearEntryGate',
 ]);
 
 export const TILE_NAMES = Object.freeze({ floor: TILE_FLOOR, wall: TILE_WALL });
@@ -255,6 +259,10 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         case 'setButton': return ed._setButton(world, x, y, op.index ?? null);
         case 'setFlag': return ed._setFlag(world, x, y, op.index ?? null);
         case 'setTileKind': return ed._setTileKind(world, x, y, op.kind, tileKinds, op.dirs);
+        case 'setExit': return setInteriorExit(world, x, y, op.exit_id ?? null);
+        case 'clearExit': return clearInteriorExit(world, x, y);
+        case 'setEntryGate': return setEntryGateAt(world, x, y, op.dir, op.gate);
+        case 'clearEntryGate': return clearEntryGateAt(world, x, y, op.dir);
         default: return ed._eraseEntity(world, x, y);
     }
 }
@@ -684,6 +692,103 @@ function withoutOwnedGate(world, x, y) {
     const key = `${x},${y}`;
     if (world.obstacles?.get(key) !== tileKindGateId(x, y) || !world.tileKinds?.has(key)) return world;
     return { ...world, obstacles: new Map([...world.obstacles].filter(([k]) => k !== key)) };
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓⛓ F3 lab-maze-exits-entry-gates — INTERIOR EXITS AND ENTRY GATES (⚖ Robert dabab599 Q4: sentences #1–#7)
+ * ══════════════════════════════════════════════════════════════════════
+ * ⛔ KIND: no op here writes a `side` other than `null`, and an EDGE exit is refused by name — the tool places, moves
+ *   and deletes INTERIOR exits only (D13-3). A deleted exit's id may be re-used by a later place, always side-null.
+ * ⛔ COPY-ON-WRITE: `world.exits` and `world.entryGates` are REPLACED, never mutated — `cloneWorld` shares
+ *   `entryGates` by reference, and `getExitAt`'s position cache keys on the exits' COUNT, so a move (same count) would
+ *   answer from the old position; the cache is dropped with the map.
+ * ⛔ NO SILENT CLAMP: every op applies exactly or refuses. The resolved op carries the `exit_id` it used, so a replay
+ *   places the same exit.
+ */
+const GATE_DIRS = Object.freeze(['N', 'E', 'S', 'W']);
+const ONE_WAY_LABEL = 'one-way (no entry)';
+
+export const EXIT_GATE_REFUSALS = Object.freeze({
+    notFloor: () => 'An exit must be on a floor tile.',
+    occupied: () => 'Tile already holds an exit, the entrance or an entity; erase it first.',
+    edgeExit: (id, side) => `Exit "${id}" is an edge exit (side ${side}): the exit tool places, moves and deletes `
+        + "interior exits only, and no tool changes an exit's kind.",
+    noInteriorExit: (x, y) => `No interior exit at (${x},${y}).`,
+    badDir: () => "An entry gate's direction must be N, E, S or W.",
+    unknownGate: (id) => `Gate "${id}" is not an obstacle this room declares; pick a gate or "${ONE_WAY_LABEL}".`,
+    noEntryGate: (x, y, dir) => `No entry gate at (${x},${y}) for entering moving ${dir}.`,
+});
+
+/** The next free `exit_N`, scanned off the world's exit ids (as `nextFreeIndex` scans guards). */
+export function nextFreeExitId(world) {
+    const taken = new Set(world.exits.keys());
+    for (let n = 0; ; n += 1) if (!taken.has(`exit_${n}`)) return `exit_${n}`;
+}
+
+function replaceExits(world, entries) {
+    world.exits = new Map(entries);
+    delete world._exitsByPos;
+}
+
+function setInteriorExit(world, x, y, exitId) {
+    if (exitId !== null && (typeof exitId !== 'string' || exitId === '')) {
+        return notOk('bad-exit-id', `setExit names exit ${JSON.stringify(exitId)}, which is not an exit id.`);
+    }
+    const existing = exitId === null ? undefined : world.exits.get(exitId);
+    if (existing && existing.side !== null) return notOk('edge-exit', EXIT_GATE_REFUSALS.edgeExit(existing.exit_id, existing.side));
+    const id = exitId ?? nextFreeExitId(world);
+    const op = { op: 'setExit', x, y, exit_id: id };
+    if (existing && existing.x === x && existing.y === y) return ok('exit', `Exit ${id} already at (${x},${y}).`, op);
+    if (getTile(world, x, y) === TILE_WALL) return notOk('wall-tile', EXIT_GATE_REFUSALS.notFloor());
+    if (isExit(world, x, y) || (world.entrance.x === x && world.entrance.y === y)
+        || getItem(world, x, y) || getObstacle(world, x, y) || getBlock(world, x, y) || getButton(world, x, y)) {
+        return notOk('occupied', EXIT_GATE_REFUSALS.occupied());
+    }
+    if (existing) {
+        replaceExits(world, [...world.exits].map(([k, e]) => [k, k === id ? { ...e, x, y } : e]));
+        return ok('exit', `Moved exit ${id} to (${x},${y}) (was (${existing.x},${existing.y})).`, op);
+    }
+    replaceExits(world, [...world.exits, [id, {
+        exit_id: id, x, y, side: null, exitName: null, targetRegion: null, targetExitId: null,
+        isBackExit: false, isTeleporter: false,
+    }]]);
+    return ok('exit', `Placed interior exit ${id} at (${x},${y}).`, op);
+}
+
+function clearInteriorExit(world, x, y) {
+    const at = getExitAt(world, x, y);
+    if (!at) return notOk('no-exit', EXIT_GATE_REFUSALS.noInteriorExit(x, y));
+    if (at.side !== null) return notOk('edge-exit', EXIT_GATE_REFUSALS.edgeExit(at.exit_id, at.side));
+    replaceExits(world, [...world.exits].filter(([k]) => k !== at.exit_id));
+    return ok('exit', `Deleted interior exit ${at.exit_id} at (${x},${y}).`, { op: 'clearExit', x, y });
+}
+
+const gateLabel = (gate) => (gate === null ? ONE_WAY_LABEL : gate);
+
+function setEntryGateAt(world, x, y, dir, gate) {
+    if (!GATE_DIRS.includes(dir)) return notOk('bad-dir', EXIT_GATE_REFUSALS.badDir());
+    if (gate !== null && (typeof gate !== 'string' || !Object.hasOwn(world.obstacleLib ?? {}, gate))) {
+        return notOk('unknown-gate', EXIT_GATE_REFUSALS.unknownGate(gate));
+    }
+    const key = `${x},${y},${dir}`;
+    const op = { op: 'setEntryGate', x, y, dir, gate };
+    if (world.entryGates?.has(key) && world.entryGates.get(key) === gate) {
+        return ok('entry-gate', `Entry gate at (${x},${y}) entering moving ${dir} already ${gateLabel(gate)}.`, op);
+    }
+    const gates = new Map(world.entryGates ?? []);
+    gates.set(key, gate);
+    world.entryGates = gates;
+    return ok('entry-gate', `Set entry gate at (${x},${y}) entering moving ${dir}: ${gateLabel(gate)}.`, op);
+}
+
+function clearEntryGateAt(world, x, y, dir) {
+    if (!GATE_DIRS.includes(dir)) return notOk('bad-dir', EXIT_GATE_REFUSALS.badDir());
+    const key = `${x},${y},${dir}`;
+    if (!world.entryGates?.has(key)) return notOk('no-entry-gate', EXIT_GATE_REFUSALS.noEntryGate(x, y, dir));
+    const gates = new Map(world.entryGates);
+    gates.delete(key);
+    if (gates.size) world.entryGates = gates; else delete world.entryGates;
+    return ok('entry-gate', `Removed entry gate at (${x},${y}) entering moving ${dir}.`, { op: 'clearEntryGate', x, y, dir });
 }
 
 function withinBounds(world, x, y) {

@@ -9,13 +9,18 @@
  *   - a sentinel in a HAND term (L82's CHARGED_DOORS row, L19 Shieldspire's LOCATION_GUARDS row) MUST reach one.
  * Expectations are the overlay's own tables (counted from them, never from this code). Default tier, on purpose
  * (rules-4): a later rules slice that composes onto a guarded location is caught here.
+ * ⛓ tile-k-bprime-main (⚖ rules-17, a named companion): moved to the SLOW tier, which also runs on every push
+ * (`JavaScript Unit Tests (slow Vitest)`), so rules-4's reason holds. Its first compile pays the producer's per-process
+ * whole-atlas build (the staleness guard in `wholeEventLayer`), 83% of the row's 60 s on main and over it under K-b′'s
+ * lure walks; run serially, it has the CPU to itself. The 60 s limit is kept (the slow tier's default is 120 s).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { buildPlaythroughMaze, handInputsFor, LEVELS, plainLevelWorldFits } from './make-seedling-playthrough-maze.mjs';
 import { plantEchoSentinels, findEchoes } from './seedlingEchoSentinels.js';
 import * as OV from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 
+vi.setConfig({ testTimeout: 60_000 }); // ⛓ the default tier's limit, kept: the move is not a timeout raise
 const ATLAS = JSON.parse(readFileSync(new URL('../../frontend/modules/flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
 const compile = (levels, opts = {}) => JSON.parse(buildPlaythroughMaze({ levels, embedSphereLog: false, ...opts }).text);
 const echoesOf = (levels) => findEchoes(compile(levels, { plant: plantEchoSentinels }), compile(levels));
@@ -99,7 +104,8 @@ describe('which plain levels become level worlds: the item-axis test, not a list
         // ⛓ rules-axe-arc-build: 19 -> 18. L61 is still ONE level world, but no longer a PLAIN one: its axe-arc pocket rows
         // (r0c7 -> r6c12 at [8,6], r5c10 <-> r6c12) share exit tiles, so it is projected by the colliding-crossings arm.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 19 -> 18 on main's count.
-        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(18);
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 18 -> 19, L98 (split at its jellyfish's K-b′ gate into r2c4 + r3c3) is a plain level world.
+        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(19);
         expect(report.maze_notes.some((n) => n.kind === 'colliding_crossings' && n.region_id === 'level_61')).toBe(true);
         expect([...levelWorlds.values()].filter((v) => v !== true)).toEqual([]);
     });

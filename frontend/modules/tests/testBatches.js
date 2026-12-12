@@ -68,6 +68,25 @@ export const TEST_BATCHES = Object.freeze({
         categories: Object.freeze(['Seedling JS solver']),
         // No WebGPU, like seedling-js: the JS page draws none.
     }),
+    'seedling-lab': Object.freeze({
+        description:
+            'The Seedling Lab rows on the JS runtime: lab sets handed over the '
+            + 'APWorld door, played from the document library and the Lab sets '
+            + 'list, a lab rules.json alone, the editor\'s folds, Edit ▸ / Play it '
+            + 'and the version lineage, and the lab\'s leave warning. Split from '
+            + 'seedling-js on 2026-12-08 (⚖ Robert, "Split into two batches"), when '
+            + 'that batch read 69 % of its budget (416.3 s of 600 s; '
+            + 'HEADROOM_WARN_FRACTION is 0.7); these 11 rows were 129.1 s of it. '
+            + 'On push.',
+        // The category is set on BOTH sides of each row, as for seedling-js-solver:
+        // its registerTest() in testCases/lab*.js and its row in the substrates
+        // config. Most are factory-built (one registerTest per runtime), which the
+        // literal-registration pin cannot read, so testBatches.test.js also holds
+        // the lab*.js files free of 'Seedling JS runtime'. The wasm twins stay
+        // 'Seedling wasm runtime' (seedling-wasm).
+        categories: Object.freeze(['Seedling JS lab']),
+        // No WebGPU, like seedling-js: the JS page draws none.
+    }),
     'seedling-wasm': Object.freeze({
         description:
             'The Seedling wasm (and Flash) runtime rows: the recompiled game '

@@ -18,11 +18,13 @@
  * (`LINK_ONE_WAY_DEFAULT`). Over the committed `demo-maze-pack` every exit names a side and sits on that edge;
  * over the generated maze presets (`procgen_maze`, `procgen_topdown`) every exit does too, and the arrival is on
  * the opposite edge of the target for every two-way pair in `procgen_maze` and for 472 of 504 matched exits in
- * `procgen_topdown/AP_7`. Seedling-derived mazes (`seedling_playthrough_maze`) carry no `side`; their tiles are
- * on an edge for 252 of 326 exits by Seedling's 20% rule.
+ * `procgen_topdown/AP_7`. Seedling-derived mazes (`seedling_playthrough_maze`) carry `side: null` on every exit: they
+ * are INTERIOR exits (F1), and although 252 of their 326 teleporter tiles sit on an edge by Seedling's 20% rule, the
+ * map reads no side from them.
  *
- * ⇒ `dirOfMazeExit`: the exit's own `side`; else the edge its tile is on (`edgeOf`, `EDGE_FRACTION`); else the
- * arrival's side (or edge) in the target, reversed; else `null`.
+ * ⇒ `dirOfMazeExit`: the exit's own `side`; an INTERIOR exit (`side: null`, F1) → `null`, never inferred; else (no
+ * `side` key) the edge its tile is on (`edgeOf`, `EDGE_FRACTION`); else the arrival's side (or edge) in the target,
+ * reversed; else `null`. ⛔ An interior ARRIVAL gives no side either.
  *
  * ⇒ the links (`mazeMapLinksOf`), in a stable order that is a function of the DOOR GRAPH and not of the overlay's
  * list order: each room's exits by ordinal, and for each exit every overlay link it leaves through — the `from`
@@ -54,9 +56,15 @@ export function mazeRoomSize(entry) {
         ? Object.freeze({ w: p.width, h: p.height }) : null;
 }
 
-/** The side an exit is on: its own `side`, else the edge its tile is on (tile centre, `EDGE_FRACTION`), else `null`. */
+/**
+ * The side an exit is on: its own `side`, else the edge its tile is on (tile centre, `EDGE_FRACTION`), else `null`.
+ * ⛔ F1 lab-maze-interior-exits (⚖ design-11/13 condition 2): an exit whose `side` is `null` is INTERIOR (a teleporter,
+ * door or seam) — it is on no edge, whatever its tile, and NO side is inferred for it (`from: 'interior'`). The tile
+ * fallback is for an exit that carries no `side` key at all.
+ */
 export function sideOfMazeExit(exit, size) {
     if (SIDES.includes(exit?.side)) return { side: exit.side, from: 'side' };
+    if (exit?.side === null) return { side: null, from: 'interior' };
     if (Number.isFinite(exit?.x) && Number.isFinite(exit?.y)) {
         const e = edgeOf({ x: exit.x + 0.5, y: exit.y + 0.5 }, size);
         if (e) return { side: e, from: 'tile' };
@@ -71,6 +79,8 @@ export function sideOfMazeExit(exit, size) {
 export function dirOfMazeExit(exit, sourceSize, arrival, targetSize) {
     const own = sideOfMazeExit(exit, sourceSize);
     if (own.side) return { dir: own.side, from: own.from };
+    // ⛔ F1 — an INTERIOR exit leads in no direction: its link draws undirected (`dir: null`), never from its arrival.
+    if (own.from === 'interior') return { dir: null, from: 'interior' };
     const far = arrival ? sideOfMazeExit(arrival, targetSize) : { side: null };
     if (far.side) return { dir: OPPOSITE[far.side], from: 'arrival' };
     return { dir: null, from: null };

@@ -1,0 +1,852 @@
+{
+ "schema_version": 3,
+ "game_name": "Action Nodes",
+ "game_directory": "action_nodes",
+ "archipelago_version": "0.6.7",
+ "generation_seed": 1,
+ "seed_name": "",
+ "player_names": {
+  "1": "Player1"
+ },
+ "regions": {
+  "1": {
+   "Menu": {
+    "name": "Menu",
+    "exits": [
+     {
+      "name": "Menu -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": []
+   },
+   "square": {
+    "name": "square",
+    "exits": [
+     {
+      "name": "square -> notice",
+      "connected_region": "notice",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "square -> letter",
+      "connected_region": "letter",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "square -> ferry",
+      "connected_region": "ferry",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": []
+   },
+   "notice": {
+    "name": "notice",
+    "exits": [
+     {
+      "name": "notice -> boathouse",
+      "connected_region": "boathouse",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "notice -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Read the Notice on the Quay",
+      "id": 40000003,
+      "access_rule": {
+       "rule": "True_"
+      },
+      "item": {
+       "name": "A Cup of Tea",
+       "player": 1,
+       "advancement": false,
+       "type": "useful"
+      }
+     }
+    ]
+   },
+   "letter": {
+    "name": "letter",
+    "exits": [
+     {
+      "name": "letter -> boathouse",
+      "connected_region": "boathouse",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "letter -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Post the Letter",
+      "id": 40000002,
+      "access_rule": {
+       "rule": "True_"
+      },
+      "item": {
+       "name": "An Extra Hour",
+       "player": 1,
+       "advancement": true,
+       "type": "progression"
+      }
+     }
+    ]
+   },
+   "ferry": {
+    "name": "ferry",
+    "exits": [
+     {
+      "name": "ferry -> boathouse",
+      "connected_region": "boathouse",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "ferry -> square",
+      "connected_region": "square",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Meet the Ferry",
+      "id": 40000000,
+      "access_rule": {
+       "rule": "True_"
+      },
+      "item": {
+       "name": "A Cup of Tea",
+       "player": 1,
+       "advancement": false,
+       "type": "useful"
+      }
+     }
+    ]
+   },
+   "boathouse": {
+    "name": "boathouse",
+    "exits": [
+     {
+      "name": "boathouse -> notice",
+      "connected_region": "notice",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "boathouse -> letter",
+      "connected_region": "letter",
+      "access_rule": {
+       "rule": "True_"
+      }
+     },
+     {
+      "name": "boathouse -> ferry",
+      "connected_region": "ferry",
+      "access_rule": {
+       "rule": "True_"
+      }
+     }
+    ],
+    "locations": [
+     {
+      "name": "Open the Boathouse",
+      "id": 40000001,
+      "access_rule": {
+       "rule": "Has",
+       "args": {
+        "item_name": "An Extra Hour"
+       }
+      },
+      "item": {
+       "name": "Victory",
+       "player": 1,
+       "advancement": true,
+       "type": "progression"
+      },
+      "locked": true
+     }
+    ]
+   }
+  }
+ },
+ "start_regions": {
+  "1": {
+   "default": [
+    "Menu"
+   ],
+   "available": []
+  }
+ },
+ "items": {
+  "1": {
+   "An Extra Hour": {
+    "name": "An Extra Hour",
+    "id": 40000001,
+    "groups": [],
+    "classification": "progression",
+    "type": null,
+    "max_count": 1
+   },
+   "A Cup of Tea": {
+    "name": "A Cup of Tea",
+    "id": 40000000,
+    "groups": [],
+    "classification": "filler",
+    "type": null,
+    "max_count": 2
+   },
+   "Victory": {
+    "name": "Victory",
+    "id": 40000002,
+    "groups": [],
+    "classification": "progression",
+    "type": null,
+    "max_count": 1
+   }
+  }
+ },
+ "item_groups": {
+  "1": []
+ },
+ "itempool_counts": {
+  "1": {
+   "An Extra Hour": 1,
+   "A Cup of Tea": 2,
+   "Victory": 1
+  }
+ },
+ "world": {
+  "1": {
+   "game": "Action Nodes",
+   "world_class_name": "ActionNodesWorld",
+   "options": {},
+   "world_directory": "action_nodes"
+  }
+ },
+ "game_info": {
+  "1": {
+   "completion_condition": {
+    "type": "item_check",
+    "item": "Victory"
+   }
+  }
+ },
+ "helpers": {},
+ "exporter": {
+  "1": {
+   "assume_bidirectional_exits": false
+  }
+ },
+ "canonical_placements": {
+  "1": {}
+ },
+ "progression_mapping": {
+  "1": {}
+ },
+ "starting_items": {
+  "1": []
+ },
+ "preset_sidecars": {
+  "1": {
+   "square": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "square",
+     "name": "The Market Square",
+     "kind": "start",
+     "time": 0,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [],
+     "exits": [
+      {
+       "exit_id": "notice",
+       "exitName": "square -> notice",
+       "targetRegion": "notice"
+      },
+      {
+       "exit_id": "letter",
+       "exitName": "square -> letter",
+       "targetRegion": "letter"
+      },
+      {
+       "exit_id": "ferry",
+       "exitName": "square -> ferry",
+       "targetRegion": "ferry"
+      }
+     ],
+     "region": "town",
+     "region_name": "the town"
+    }
+   },
+   "notice": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "notice",
+     "name": "Read the Notice on the Quay",
+     "kind": "check",
+     "time": 1,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [
+      [
+       "square"
+      ]
+     ],
+     "exits": [
+      {
+       "exit_id": "boathouse",
+       "exitName": "notice -> boathouse",
+       "targetRegion": "boathouse"
+      },
+      {
+       "exit_id": "square",
+       "exitName": "notice -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ],
+     "location": "Read the Notice on the Quay",
+     "region": "quay",
+     "region_name": "the quay"
+    }
+   },
+   "letter": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "letter",
+     "name": "Post the Letter",
+     "kind": "check",
+     "time": 1,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [
+      [
+       "square"
+      ]
+     ],
+     "exits": [
+      {
+       "exit_id": "boathouse",
+       "exitName": "letter -> boathouse",
+       "targetRegion": "boathouse"
+      },
+      {
+       "exit_id": "square",
+       "exitName": "letter -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ],
+     "location": "Post the Letter",
+     "region": "town",
+     "region_name": "the town"
+    }
+   },
+   "ferry": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "ferry",
+     "name": "Meet the Ferry",
+     "kind": "check",
+     "time": 1,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [
+      [
+       "square"
+      ]
+     ],
+     "exits": [
+      {
+       "exit_id": "boathouse",
+       "exitName": "ferry -> boathouse",
+       "targetRegion": "boathouse"
+      },
+      {
+       "exit_id": "square",
+       "exitName": "ferry -> square",
+       "targetRegion": "square",
+       "reverse": true
+      }
+     ],
+     "window": {
+      "from": 3,
+      "until": 3
+     },
+     "location": "Meet the Ferry",
+     "region": "quay",
+     "region_name": "the quay"
+    }
+   },
+   "boathouse": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+     "node_id": "boathouse",
+     "name": "Open the Boathouse",
+     "kind": "goal",
+     "time": 1,
+     "limit": 1,
+     "requires": {
+      "stats": {},
+      "resources": {}
+     },
+     "results": {
+      "stats": {},
+      "resources": {},
+      "mana": 0
+     },
+     "after": [
+      [
+       "notice",
+       "letter",
+       "ferry"
+      ]
+     ],
+     "exits": [
+      {
+       "exit_id": "notice",
+       "exitName": "boathouse -> notice",
+       "targetRegion": "notice",
+       "reverse": true
+      },
+      {
+       "exit_id": "letter",
+       "exitName": "boathouse -> letter",
+       "targetRegion": "letter",
+       "reverse": true
+      },
+      {
+       "exit_id": "ferry",
+       "exitName": "boathouse -> ferry",
+       "targetRegion": "ferry",
+       "reverse": true
+      }
+     ],
+     "location": "Open the Boathouse",
+     "region": "yard",
+     "region_name": "the yard"
+    }
+   }
+  }
+ },
+ "action_nodes": {
+  "1": {
+   "schema_version": 1,
+   "graph_id": "regions-toy",
+   "name": "The Three Quarters",
+   "loop": {
+    "mana": 6
+   },
+   "stats": {},
+   "resources": {},
+   "boosts": {
+    "An Extra Hour": {
+     "boon_id": "extra-hour",
+     "stats": {},
+     "resources": {},
+     "mana": 1
+    },
+    "A Cup of Tea": {
+     "boon_id": "cup-of-tea",
+     "stats": {},
+     "resources": {},
+     "mana": 0
+    }
+   },
+   "mana_per_item_default": 10,
+   "start": "square",
+   "goal": "boathouse",
+   "action": "act",
+   "settings": {
+    "xpGainScale": 1,
+    "xpEffect": "none"
+   },
+   "clock": {
+    "start": "12:00",
+    "minutesPerUnit": 30
+   },
+   "pool": {
+    "name": "Time",
+    "unit": "h"
+   },
+   "regions": {
+    "town": {
+     "name": "the town"
+    },
+    "quay": {
+     "name": "the quay"
+    },
+    "yard": {
+     "name": "the yard"
+    }
+   },
+   "travel": {
+    "start": "town",
+    "cost": 1,
+    "between": [
+     {
+      "a": "quay",
+      "b": "yard",
+      "cost": 2
+     },
+     {
+      "a": "town",
+      "b": "yard",
+      "cost": 3
+     }
+    ]
+   }
+  }
+ },
+ "sphere_log": [
+  {
+   "type": "metadata",
+   "seed": 1,
+   "seed_name": "",
+   "event_locations": {},
+   "event_items": {}
+  },
+  {
+   "type": "state_update",
+   "sphere_index": "0",
+   "player_data": {
+    "1": {
+     "new_inventory_details": {
+      "base_items": {},
+      "resolved_items": {}
+     },
+     "new_accessible_locations": [
+      "Meet the Ferry",
+      "Post the Letter",
+      "Read the Notice on the Quay"
+     ],
+     "new_accessible_regions": [
+      "boathouse",
+      "ferry",
+      "letter",
+      "Menu",
+      "notice",
+      "square"
+     ],
+     "sphere_locations": []
+    }
+   }
+  },
+  {
+   "type": "state_update",
+   "sphere_index": "0.1",
+   "player_data": {
+    "1": {
+     "new_inventory_details": {
+      "base_items": {
+       "An Extra Hour": 1
+      },
+      "resolved_items": {
+       "An Extra Hour": 1
+      }
+     },
+     "new_accessible_locations": [
+      "Open the Boathouse"
+     ],
+     "new_accessible_regions": [],
+     "sphere_locations": [
+      "Post the Letter"
+     ]
+    }
+   }
+  },
+  {
+   "type": "state_update",
+   "sphere_index": "1.1",
+   "player_data": {
+    "1": {
+     "new_inventory_details": {
+      "base_items": {
+       "Victory": 1
+      },
+      "resolved_items": {
+       "Victory": 1
+      }
+     },
+     "new_accessible_locations": [],
+     "new_accessible_regions": [],
+     "sphere_locations": [
+      "Open the Boathouse"
+     ]
+    }
+   }
+  }
+ ],
+ "procgen_metadata": {
+  "1": {
+   "driver": "action-graph-compiler",
+   "graph_id": "regions-toy",
+   "region_count": 6,
+   "action_logic": {
+    "search": {
+     "item_combinations": 4,
+     "max_states_per_combination": 12,
+     "state_budget": 200000
+    },
+    "targets": {
+     "Read the Notice on the Quay": {
+      "node": "notice",
+      "kind": "check",
+      "rule": "True",
+      "witnesses": [
+       {
+        "items": {},
+        "plan": "Read the Notice on the Quay",
+        "steps": [
+         "notice"
+        ],
+        "mana_left": 4
+       }
+      ]
+     },
+     "Post the Letter": {
+      "node": "letter",
+      "kind": "check",
+      "rule": "True",
+      "witnesses": [
+       {
+        "items": {},
+        "plan": "Post the Letter",
+        "steps": [
+         "letter"
+        ],
+        "mana_left": 5
+       }
+      ]
+     },
+     "Meet the Ferry": {
+      "node": "ferry",
+      "kind": "check",
+      "rule": "True",
+      "witnesses": [
+       {
+        "items": {},
+        "plan": "Meet the Ferry",
+        "steps": [
+         "ferry"
+        ],
+        "mana_left": 2
+       }
+      ]
+     },
+     "Open the Boathouse": {
+      "node": "boathouse",
+      "kind": "goal",
+      "rule": "Has(An Extra Hour)",
+      "witnesses": [
+       {
+        "items": {
+         "An Extra Hour": 1
+        },
+        "plan": "Post the Letter → Read the Notice on the Quay → Meet the Ferry → Open the Boathouse",
+        "steps": [
+         "letter",
+         "notice",
+         "ferry",
+         "boathouse"
+        ],
+        "mana_left": 0
+       }
+      ]
+     }
+    },
+    "exits": {
+     "square -> notice": "True",
+     "square -> letter": "True",
+     "square -> ferry": "True",
+     "notice -> boathouse": "True",
+     "letter -> boathouse": "True",
+     "ferry -> boathouse": "True"
+    },
+    "placements": {
+     "Post the Letter": "An Extra Hour",
+     "Meet the Ferry": "A Cup of Tea",
+     "Read the Notice on the Quay": "A Cup of Tea"
+    },
+    "progression_items": [
+     "An Extra Hour"
+    ],
+    "a6": {
+     "every_check_earnable": true,
+     "sphere_log_reaches_goal": true,
+     "sphere_log_advancement_picks": [
+      "Post the Letter",
+      "Open the Boathouse"
+     ],
+     "spheres": [
+      {
+       "sphere": 0,
+       "open_at_once": 3,
+       "checks": [
+        "Read the Notice on the Quay",
+        "Post the Letter",
+        "Meet the Ferry"
+       ]
+      },
+      {
+       "sphere": 1,
+       "open_at_once": 1,
+       "checks": [
+        "Open the Boathouse"
+       ]
+      }
+     ],
+     "statement": "A check is in logic exactly when a one-loop plan earns it with the items held; the fill places an unchecked in-logic check whenever the game is not waiting on another world, so every loop not waiting can earn one."
+    }
+   }
+  }
+ },
+ "provenance": {
+  "1": {
+   "generator": "frontend/modules/actionNodes/actionGraphCompiler.js",
+   "graph_id": "regions-toy",
+   "graph_provenance": {
+    "sources": {
+     "an-regions": {
+      "type": "model",
+      "model": "claude-opus-5-5",
+      "date": "2026-12-07",
+      "session": "actionnodes-regions1",
+      "note": "Original test content for regions and travel (slice AN-REGIONS-1). A test fixture, not a preset."
+     }
+    },
+    "default": "an-regions"
+   }
+  }
+ },
+ "loop_costs": {
+  "1": {
+   "version": "1.0",
+   "generatedFrom": "action-graph:regions-toy",
+   "regions": {
+    "Menu": {
+     "moveCost": 0,
+     "xpEffect": "none"
+    },
+    "square": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 0
+     }
+    },
+    "notice": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 1
+     }
+    },
+    "letter": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 1
+     }
+    },
+    "ferry": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 1
+     }
+    },
+    "boathouse": {
+     "moveCost": 0,
+     "xpEffect": "none",
+     "xpGainScale": 1,
+     "actions": {
+      "act": 1
+     }
+    }
+   },
+   "locations": {},
+   "defaultRegionCost": 0,
+   "defaultLocationCost": 10,
+   "defaultRegionXpEffect": "none"
+  }
+ },
+ "discovery_mode": {
+  "1": {
+   "enabled": true,
+   "bundle": "actionNodes"
+  }
+ }
+}

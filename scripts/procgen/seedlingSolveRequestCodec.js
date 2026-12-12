@@ -7,11 +7,14 @@
  * rebuilds it from `source.records`), and TAGS what JSON would lose: a Map (`{__map}`), a Set (`{__set}`), a non-finite
  * number (`{__num}`), `undefined` in an array (`{__undef}`). `restoreRequest` is its inverse.
  */
+const isTagged = (v, tag) => v !== null && typeof v === 'object' && Object.prototype.toString.call(v) === `[object ${tag}]`;
+
 export function captureRequest(request) {
     const { levelSource, ...tape } = request ?? {};
     return JSON.parse(JSON.stringify(tape, function tag(k, v) {
-        if (v instanceof Map) return { __map: [...v] };
-        if (v instanceof Set) return { __set: [...v] };
+        // Realm-agnostic: the JS runtime page's request is built in its iframe, whose Map/Set are not this realm's.
+        if (v instanceof Map || isTagged(v, 'Map')) return { __map: [...v] };
+        if (v instanceof Set || isTagged(v, 'Set')) return { __set: [...v] };
         if (typeof v === 'number' && !Number.isFinite(v)) return { __num: String(v) };
         if (v === undefined && Array.isArray(this)) return { __undef: true };
         return v;

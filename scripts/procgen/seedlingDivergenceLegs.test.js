@@ -316,23 +316,28 @@ describe('the committed playthrough\'s leg list', () => {
         //   legs by key, ids shifted by -4 from 504 and -11 from 595 — the spin-direction gates split L61 at its L63 door (r6c12)
         //   and L71 at its L72 door (r6c16): 13 door legs go and 2 come (fixtures/divergence-door-leg-keys.json, 819 -> 808, by
         //   its `rerecord` recipe). No leg gained or lost a goal event.
+        // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates split L40 and L98): the SAME goal-event legs by key, every
+        //   id from L40's on shifted by -26 (measured at the tip) — L39's and L43's arrivals now land in level_40__r35c20, so no
+        //   door enters r26c13: its 12 pits and the Chest (x 2 arrivals) become link legs (~> r35c20), 26 door legs go; the
+        //   stair, teleporter and Totem 160,640 legs and L98's six re-key (r26c13 -> r35c20, level_98 -> level_98__r3c3).
+        //   No leg gained or lost a goal event.
         expect(by).toEqual({
             'flag:L0:4': [45], 'flag:L0:1': [95, 106, 117, 128, 139, 150, 161], 'flag:L24:0': [178],
             'flag:L16:0': [204, 206, 208, 210, 212, 214, 216],
-            'flag:L62:0': [504, 509, 514, 519, 524, 555], 'flag:L63:1': [506, 511, 516, 521, 526, 530, 535, 540, 545],
-            'flag:L63:6': [558, 560], 'flag:L63:7': [561],
-            'flag:L71:2': [595, 597], 'flag:L12:7+flag:L12:12': [613], 'flag:L101:0': [721],
-            'flag:L112:1': [765, 766, 772, 773, 779, 780, 786, 787, 793, 794],
-            'flag:L114:0': [767, 768, 769, 774, 775, 776, 781, 782, 783, 788, 789, 795, 796],
-            'flag:L113:0': [804, 805, 806, 807],
+            'flag:L62:0': [478, 483, 488, 493, 498, 529], 'flag:L63:1': [480, 485, 490, 495, 500, 504, 509, 514, 519],
+            'flag:L63:6': [532, 534], 'flag:L63:7': [535],
+            'flag:L71:2': [569, 571], 'flag:L12:7+flag:L12:12': [587], 'flag:L101:0': [695],
+            'flag:L112:1': [739, 740, 746, 747, 753, 754, 760, 761, 767, 768],
+            'flag:L114:0': [741, 742, 743, 748, 749, 750, 755, 756, 757, 762, 763, 769, 770],
+            'flag:L113:0': [778, 779, 780, 781],
         });
         // staged through the arrival's own channel: every goal event is in stagedEvents, after the arrival's
         for (const l of goal) expect(l.stagedEvents.slice(-l.goalEvents.length).map((e) => e.eventId), l.key).toEqual(l.goalEvents);
         // the Watcher's talk (`flag:L114:0`) is in another level than the FinalDoor's L113: otherLevel
-        expect(legs[783].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
+        expect(legs[757].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
         // the Or: no Ghost Spear at sphere 5.x, so the lit pole stages; L63's pole for an L62 exit is otherLevel
-        expect(legs[504].sphere.inventory).not.toContain('Ghost Spear');
-        expect(legs[506].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
+        expect(legs[478].sphere.inventory).not.toContain('Ghost Spear');
+        expect(legs[480].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
         // a goal that needs no event keeps no goalEvents key at all (its row is byte-identical)
         expect(legs.filter((l) => !l.goalEvents).every((l) => !('goalEvents' in l))).toBe(true);
     });

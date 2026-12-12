@@ -71,7 +71,6 @@ function preset({
             ...(start ? { startSubstrate: start } : {}),
             ...(substrateConfig ? { substrateConfig } : {}),
         },
-        hazardOpts: null,
     };
     // The completion item is the goal ③ realises (both paths read it off the
     // realisation), so compileIn names none.

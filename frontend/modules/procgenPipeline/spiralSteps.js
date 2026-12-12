@@ -63,6 +63,8 @@ import {
     envelopeSchema,
 } from './steppedPipeline.js';
 import { recordedContentOf } from './worldContent.js';
+import { makeRulesDocReach, eventItemsOf, allStateInventory } from './entranceRandomizationReach.js';
+import { itemNamesInDocument } from '../procgenCore/ruleItemNames.js';
 
 /** Step names in run order; index === the `completed` value the step yields. */
 export const SPIRAL_STEPS = Object.freeze(['arrange', 'content', 'regions', 'compile']);
@@ -244,9 +246,53 @@ function stepCompile(env) {
         throw new Error(`shuffled spiral: ${unplaced}. No region of it can hold the goal — add a region of a substrate that `
             + `holds pool items (${holders.join(', ')}); ${gaps.join(', ')} do not hold them`);
     }
+    const unreachable = unreachableSentence(rulesJson);
+    if (unreachable) {
+        const fromLibrary = Object.keys(env.config?.growthParams?.substrateQuotas ?? {}).some(isLibrarySourceId);
+        throw new Error(`shuffled spiral: ${unreachable}. Every item a rule gates on must be in the pool`
+            + (fromLibrary ? ' — a library entry keeps its captured items in a spiral, so its pack must carry every '
+                + 'item its rules gate on' : ''));
+    }
     env.compile = { rulesJson };
     env.completed = 3;
     return env;
+}
+
+/** How many names a refusal sentence lists before it says "and N more". */
+const REFUSAL_NAME_CAP = 8;
+const listNames = (names) => (names.length <= REFUSAL_NAME_CAP ? names.join(', ')
+    : `${names.slice(0, REFUSAL_NAME_CAP).join(', ')} and ${names.length - REFUSAL_NAME_CAP} more`);
+
+/**
+ * ⛓ BOUNCE-1 — **A SPIRAL WORLD NOBODY CAN FINISH IS REFUSED AT COMPILE** (⚖ Robert 2026-12-07). The all-state
+ * reach (`makeRulesDocReach`: every pool and starting item held, events swept — Generate.py's full-accessibility
+ * check, measured equal to its `Missing` list) over the compiled document, with no shufflable exits. `null` when
+ * every location is reachable; otherwise one sentence naming the unreachable locations, the items the rules gate
+ * on that neither the pool, the starting items nor an event supplies, and any endpoint the evaluator could not
+ * decide (named, never counted as reached). The spiral keeps a library entry's CAPTURED items as its pool, so a
+ * pack that omits a gate item builds a world like this (the demo bounce pack before bn_stack); so does a room whose
+ * rules gate on an item the scenario does not put in the pool.
+ *
+ * @param {object} rulesJson  the compiled document
+ * @param {string} [playerId]
+ * @returns {string|null}
+ */
+export function unreachableSentence(rulesJson, playerId = '1') {
+    const p = String(playerId);
+    const undecided = new Map();
+    const { locations } = makeRulesDocReach(rulesJson, { shuffled: [], playerId: p, undecided })([]);
+    const missing = [];
+    for (const region of Object.values(rulesJson.regions?.[p] ?? {})) {
+        for (const loc of region.locations ?? []) if (!locations.has(loc.name)) missing.push(loc.name);
+    }
+    if (missing.length === 0) return null;
+    const supplied = new Set([...allStateInventory(rulesJson, p).keys(), ...eventItemsOf(rulesJson, p).values()]);
+    const absent = itemNamesInDocument(rulesJson, p).filter((name) => !supplied.has(name));
+    const undecidedNames = [...undecided.keys()].map(String);
+    return `${missing.length} location(s) can never be reached, even holding every item of the pool `
+        + `(${listNames(missing)})`
+        + (absent.length ? `; the rules gate on item(s) no region of the world carries: ${listNames(absent)}` : '')
+        + (undecidedNames.length ? `; the rule evaluator could not decide ${listNames(undecidedNames)}` : '');
 }
 
 const RUNNERS = {

@@ -7,7 +7,7 @@
  * (so a builder that silently drops an input goes red — the plan's mutants A
  * and B: the sphere builder dropping an input, the spiral builder dropping a
  * library quota), and hold the sparse-params merge to `applyPresetState`'s.
- * ⛓ CONTENT SETS HAZ-2: no builder hands the engine `hazardOpts` any more (the old
+ * ⛓ CONTENT SETS HAZ-2: no builder hands the engine a hazard option any more (the old
  * `enableHazards` path is gone, ⚖ Robert 2026-12-05 Q2); a world's hazards come from
  * the hazards pack under "what exists", on `regionParams`.
  *
@@ -412,7 +412,7 @@ describe('the normalisation and the shared helpers', () => {
             .toThrow(/the bundle's mode "nope" is not one of gridGrowth, sphereGrowth, shuffledSpiral, topDown/);
     });
 
-    it('⛓ HAZ-2 — no builder hands the engine hazardOpts, and a stale `enableHazards: true` changes no run (⚖ Q2: not read)', () => {
+    it('⛓ HAZ-2 — a stale `enableHazards: true` changes no run (⚖ Q2: not read)', () => {
         const SOURCE = Object.freeze({ game_name: 'Probe', regions: { 1: {} } });
         const STATES = [
             { mode: 'shuffledSpiral', params: { seed: 3, startSubstrate: 'maze' }, substrateQuotas: { maze: 2 } },
@@ -424,7 +424,6 @@ describe('the normalisation and the shared helpers', () => {
             const state = { scenario: { items: { victory: 1 }, obstacles: {} }, substrateMix: {}, substrateMode: 'quotas', ...st };
             const stale = { ...state, params: { ...state.params, enableHazards: true, hazardCount: 3, hazardWallOverlapAllowed: true } };
             const plain = JSON.stringify(buildRunFromState(state, { topDownSource: SOURCE }).run);
-            expect(plain, st.mode).not.toContain('hazardOpts');
             expect(JSON.stringify(buildRunFromState(stale, { topDownSource: SOURCE }).run), st.mode).toBe(plain);
         }
     });

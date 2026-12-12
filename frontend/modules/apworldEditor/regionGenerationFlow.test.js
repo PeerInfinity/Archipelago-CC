@@ -221,7 +221,7 @@ describe('the free-item clause follows hostsSurplusExitsNatively (§7.7 ⚖ #5, 
 });
 
 describe('regenerationAnswer / regenerationProvenance', () => {
-    const args = { region: 'C', substrate: 'z', seed: 5, regionParams: { a: 1 }, hazardOpts: null, freeItems: ['F'] };
+    const args = { region: 'C', substrate: 'z', seed: 5, regionParams: { a: 1 }, freeItems: ['F'] };
 
     it('⛓ each outcome answers in the op\'s or the worker\'s own words; only a result lands', () => {
         expect(regenerationAnswer(args, { ok: false, timedOut: true }, 9))
@@ -238,7 +238,7 @@ describe('regenerationAnswer / regenerationProvenance', () => {
     it('⛓ the provenance is the pure op\'s arguments + the realiser\'s ms, and names the op', () => {
         expect(regenerationProvenance(args, { ms: 1234.6 })).toEqual({
             op: 'regenerate-region-sidecar', substrate: 'z', seed: 5, regionParams: { a: 1 },
-            hazardOpts: null, freeItems: ['F'], ms: 1235,
+            freeItems: ['F'], ms: 1235,
         });
         expect(regenerationProvenance({ ...args, size: { width: 3, height: 4 } }, { ms: 1 }).size)
             .toEqual({ width: 3, height: 4 });

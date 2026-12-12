@@ -23,6 +23,12 @@
  *                game's own report, so a connected client sends them and a local one applies them, and the items they
  *                hold reach the game through the adapter's inventory queue — the path every delivery takes, no grant);
  *                event locations through the glue's local event check. Waited on: the snapshot holds every one.
+ *                IN PASSES, until settled (⚖ Robert 2026-12-07, "Retry until settled"): the record's `checked` is
+ *                SORTED, not an accessible order, so a check whose gating event/item sorts later is rejected
+ *                `not_accessible` on a fresh page. Each pass sends the names still missing from the snapshot (never one
+ *                already checked), pings the worker, and waits until a new name lands or all have (ceiling
+ *                `settleMs`); the passes stop at a pass that lands none new, or after checks + 1 passes. Order-free,
+ *                no record change: old saves resume too. Only a refusal's final pass costs the full `settleMs`.
  *   3. items   — the page's item flags, keys and totems equal the checkpoint's, the adapter's invoke queue is empty
  *                and the page has drained at least once since (two ticks). ⛔ Before the boot: a delivery that landed
  *                after `restoreCheckpoint` would be a live delivery into the restored run (its request would differ).
@@ -241,23 +247,38 @@ export async function resumeSeedlingCheckpoint(panel, record, deps = {}) {
 
     // ── 2. the AP state ──────────────────────────────────────────────────────────
     const cp = record.cp;
-    const have = checkedOf(snapshot());
     const events = new Set(record.ap.events);
-    const missing = record.ap.checked.filter((n) => !have.has(n));
-    for (const name of missing) {
-        if (events.has(name)) {
-            try { await glue.collectEvent?.(name); } catch { /* the settle below names it */ }
-        } else {
-            dispatcher.publish('user:locationCheck', {
-                locationName: name, originator: 'FlashPanel', originalDOMEvent: false, reportedByGame: true,
-            }, { initialTarget: 'bottom' });
+    const sendChecks = async (names) => {
+        for (const name of names) {
+            if (events.has(name)) {
+                try { await glue.collectEvent?.(name); } catch { /* the settle below names it */ }
+            } else {
+                dispatcher.publish('user:locationCheck', {
+                    locationName: name, originator: 'FlashPanel', originalDOMEvent: false, reportedByGame: true,
+                }, { initialTarget: 'bottom' });
+            }
         }
+    };
+    const missingNow = () => {
+        const have = checkedOf(snapshot());
+        return record.ap.checked.filter((n) => !have.has(n));
+    };
+    // Passes until a fixed point: a pass that lands no new name (or every name landed). Bounded: each pass that
+    // continues lands at least one name, so checks + 1 passes is a backstop that never cuts a progressing resume.
+    const maxPasses = record.ap.checked.length + 1;
+    let apSettled = false;
+    for (let pass = 0; pass < maxPasses; pass += 1) {
+        const missing = missingNow();
+        if (!missing.length) { apSettled = true; break; }
+        // eslint-disable-next-line no-await-in-loop
+        await sendChecks(missing);
+        // eslint-disable-next-line no-await-in-loop
+        try { await sm?.pingWorker?.('checkpoint-resume', 5000); } catch { /* the settle below waits */ }
+        // eslint-disable-next-line no-await-in-loop
+        const progressed = await settle(() => missingNow().length < missing.length, settleMs, now);
+        if (!progressed) break;
     }
-    try { await sm?.pingWorker?.('checkpoint-resume', 5000); } catch { /* the settle below waits */ }
-    const apSettled = await settle(() => {
-        const now2 = checkedOf(snapshot());
-        return record.ap.checked.every((n) => now2.has(n));
-    }, settleMs, now);
+    if (!apSettled) apSettled = missingNow().length === 0;
     if (!apSettled) {
         const now2 = checkedOf(snapshot());
         return refuse(`the AP state did not settle: ${record.ap.checked.filter((n) => !now2.has(n)).join(', ')} still unchecked `

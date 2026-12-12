@@ -184,6 +184,28 @@ describe('labRoomEditor — document in, ONE room, folded document out', () => {
         expect(JSON.stringify(LIBRARY)).toBe(before);
     });
 
+    /**
+     * ⛓ F2 lab-maze-derived-view-copy (⚖ js-35 (a)) — a VIEW-ONLY room's `original` travels beside the document the same
+     * way, only when given (with or without `library`); the document is untouched. MUTANT: always pass it (or never).
+     */
+    it('⛓ F2: `original` reaches panel.load beside the document only when given', () => {
+        const original = { region_id: 'level_4', playable_payload: { level: 4 } };
+        const p1 = fakePanel();
+        mod.registerLabPanelInstance(p1);
+        const before = JSON.stringify(LIBRARY);
+        expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {}, original }).ok)
+            .toBe(true);
+        expect(p1.loadArgs).toEqual([[LIBRARY, { original }]]);
+        mod.clearLabPanelInstances();
+        const p2 = fakePanel();
+        mod.registerLabPanelInstance(p2);
+        const library = { lineageId: 'L', parent: 'E' };
+        expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {}, library, original })
+            .ok).toBe(true);
+        expect(p2.loadArgs).toEqual([[LIBRARY, { library, original }]]);
+        expect(JSON.stringify(LIBRARY)).toBe(before);
+    });
+
     it('⛓⛓⛓ loads the document, navigates to the room, and calls onSave ONCE on the '
         + 'room → null transition', () => {
         const panel = fakePanel();

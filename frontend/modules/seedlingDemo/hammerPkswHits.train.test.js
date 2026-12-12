@@ -15,12 +15,13 @@ import { describe, expect, it } from 'vitest';
 
 import { TOTEM64_SEAM, solveCapturedTotem64 } from './hammerPkswHitsRows.js';
 import { PRESS_KILL_REFUGE_BOMBS_COUNTS, withPressKillRefugeBombs, withPressKillStartWait } from './solverBot.js';
+import { withWbaFlip } from './wbaFlipSet.js'; // ⛓ WBA SPLIT FLIP: BEFORE pins recorded without the flip set
 
-const solve = ({ pksw, refuge, seam }) => withPressKillStartWait(pksw, () => withPressKillRefugeBombs(refuge, () => {
+const solve = ({ pksw, refuge, seam }) => withWbaFlip(false, () => withPressKillStartWait(pksw, () => withPressKillRefugeBombs(refuge, () => {
     PRESS_KILL_REFUGE_BOMBS_COUNTS.asked = 0;
     PRESS_KILL_REFUGE_BOMBS_COUNTS.refused = 0;
     return solveCapturedTotem64(seam);
-}));
+})));
 
 describe('PRESS_KILL_REFUGE_BOMBS — re-measure-8 A1 32:10 (L40 Totem 64,144)', () => {
     it('PKSW alone: solved, and the plan ships the refuge\'s bomb hit', () => {

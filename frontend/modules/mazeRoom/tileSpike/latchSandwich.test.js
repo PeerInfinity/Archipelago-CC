@@ -101,6 +101,33 @@ describe('latch sandwich — gadget rooms: prune on ≡ prune off, and it skips'
     }
 });
 
+describe('latch sandwich — a COUNTED point is probed as a multiset (tile-k-bprime-lure, ⚖ design-13 2026-12-07)', () => {
+    // The goal is behind door c, which needs TWO of S (`Has(S, count 2)`); the latch opens a dead-end pocket. The old probe
+    // `[...new Set([...set, ...E])]` collapsed [S, S] to [S] + EV: that probe cannot open c, so [S, S] was skipped as
+    // "takes nothing new" and the goal lost its only minimal set. MUTANT (measured red): restore that line — on ≠ off and
+    // the goal's minimal is []. In the shipped worlds L40 is the only one with both a latch and a ×2 gate (K-b′'s Shield×2).
+    const COUNTED = ['##########', '#P.L.c.G##', '###D######', '###.######', '##########'];
+    const countedRoom = () => {
+        const r = room(COUNTED);
+        const c = [];
+        COUNTED.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'c') c.push({ x, y, id: 'door_c' }); }));
+        r.obstacles.push(...c);
+        r.obstacleLib.door_c = { id: 'door_c', name: 'door c', clear_set_type: 'rule',
+            clear_rule: { rule: 'Has', args: { item_name: 'S', count: 2 } } };
+        return deserializeMazeWorld(r);
+    };
+    for (const native of [true, false]) {
+        it(`${native ? 'native' : 'scripted'}: on ≡ off byte for byte, and the goal's minimal is [S, S]`, () => {
+            const w = countedRoom();
+            const on = derive(w, { native });
+            const off = derive(w, { native, latchSandwich: false });
+            expect(on.out).toBe(off.out);
+            const goal = JSON.parse(on.out).targets.find((t) => !t.event);
+            expect(goal.minimal).toEqual([['S', 'S']]);
+        });
+    }
+});
+
 describe("latch sandwich — a latch's OWN event target is probed without its event", () => {
     // Called directly: through the derive the branch is unreachable today (the docblock of `latchSandwich` says why).
     // MUTANT (measured red here): drop the own-event exclusion — the probe U = [] ∪ {EV} holds the press's own event, where
