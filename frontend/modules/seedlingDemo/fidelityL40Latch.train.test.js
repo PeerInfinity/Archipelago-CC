@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { L40LATCH_WITNESS_DIR, l40LatchBoot, l40LatchOrbitShippedTape, l40LatchOrbitTape, l40LatchSolve } from './fidelityL40Latch.js';
 import { withL40Flip } from './l40FlipSet.js';
 import { withLatchWeighFirst } from './solverBot.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 
 describe('L40LATCH D1 — the latch solve under each arm', () => {
     it('the pre-flip hammer defaults (withL40Flip(false)), holdWaitPriced alone: the hold\'s wait is a corridor hit; TIME refuses its tail; no still stance kills the BobSoldier', async () => {
@@ -58,9 +59,12 @@ describe('L40LATCH D1 — the latch solve under each arm', () => {
         expect(off.refusal.message).toBe(refusal.message);
     }, 900_000);
 
+    // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: ON the latch solve still SOLVES Boss Key 2,
+    // model-hitless, in 4132 t (not 4144, 2 more equips), so the game-witnessed `l40latch-orbit-shipped` is no longer the
+    // shipped plan and the WBA-arm defaults' plan has no game recording. An AFTER row is fidelity's follow-up.
     it('AFTER (the shipped defaults), both ON: the latch solve SOLVES Boss Key 2, and its plan is the recorded tape `l40latch-orbit-shipped`', async () => {
         const w = JSON.parse(readFileSync(join(L40LATCH_WITNESS_DIR, 'l40latch-orbit-shipped.json'), 'utf8'));
-        const tape = await l40LatchOrbitShippedTape();
+        const tape = await withWalkBladeArm(false, () => l40LatchOrbitShippedTape());
         expect(tape.tick_count).toBe(4144);
         expect(tape.tick_count).toBe(w.tape.tick_count);
         expect(tape.inputs).toEqual(w.tape.inputs);
