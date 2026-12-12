@@ -1,5 +1,5 @@
 /**
- * ⛓ ALWAYS BOXED (AN-REGIONS-1; ⚖ Robert 2026-12-07: "in worlds that mix Action Nodes with other substrates, I want
+ * ⛓ ALWAYS BOXED (AN-REGIONS-1; ⚖ the maintainer 2026-12-07: "in worlds that mix Action Nodes with other substrates, I want
  * just the Action Nodes regions to be displayed as boxes"; cc-23's binding notes A–D, each pinned here). Through the
  * panel's own builder on a headless Cytoscape, with the REAL ActionNodes registry entry (`compositeMap.alwaysBoxed`):
  *   · an ActionNodes world with regions: one labelled box per region in EVERY view (a one-node region too);

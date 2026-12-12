@@ -5,7 +5,7 @@
     "canonical_seed). The freshness check (scripts/test/check-worldgen-package-freshness.py, pinned by",
     "test/test_worldgen_package_freshness.py) regenerates each into a temp dir and fails on any byte difference.",
     "procgen_maze_worldgen is the one package built WITHOUT --canonical-seed (measured 2026-10-15: with it, __init__.py differs).",
-    "\"victory_location\": true (the 8 event-goal packages, design-victory-location, Robert 2026-11-11): the event goal becomes a pinned, ID-bearing Victory location (world_generator/_victory_location.py)."
+    "\"victory_location\": true (the 8 event-goal packages, design-victory-location, the maintainer 2026-11-11): the event goal becomes a pinned, ID-bearing Victory location (world_generator/_victory_location.py)."
   ],
   "packages": {
     "alttp_vanilla_worldgen": {

@@ -1,6 +1,6 @@
 /**
  * nesRom/packedStepper — THE C ENGINE'S ALGORITHM, IN JS, OVER THE PACKED
- * TABLES (plan §5 leg 2; approved by Robert, 2026-12-07, Q7).
+ * TABLES (plan §5 leg 2; approved by the maintainer, 2026-12-07, Q7).
  *
  * This is the executable spec the C engine is transcribed from, so it is
  * written C-shaped on purpose: integers, typed arrays, fixed loops; no Map, no

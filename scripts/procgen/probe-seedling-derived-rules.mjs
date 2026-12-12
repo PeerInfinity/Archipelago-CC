@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MEASUREMENT (slice tile-rules-automation-r-a1, ⚖ Robert 2026-11-02: "Route A, R-A1 first (Recommended)"): the
+ * MEASUREMENT (slice tile-rules-automation-r-a1, ⚖ the maintainer 2026-11-02: "Route A, R-A1 first (Recommended)"): the
  * DERIVED-RULES TABLE. The whole game is compiled (`buildPlaythroughMaze({levels: all})`) and certified natively in N
  * worker shards with `rows: true`, so the certifier RETURNS every row it compares — its maze-derived rule, the
  * seedling_playthrough rule, its arrival and its verdict. A second compile plants a sentinel item in every rule
@@ -46,12 +46,12 @@ export const EXPLAINED_PROBLEMS = Object.freeze([
     {
         label: 'level_77__r18c6 → level_77__r15c6',
         as: 'path-vs-edge',
-        why: 'tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L77 r15c6 -> r18c6, both directions GAME NO for the Wand).',
+        why: 'tile-k-arm-prime (⚖ the maintainer 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L77 r15c6 -> r18c6, both directions GAME NO for the Wand).',
     },
     {
         label: 'level_78__r0c16 → level_78__r8c8',
         as: 'path-vs-edge',
-        why: 'tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L78 r5c12 / r6c11 / r8c10 -> r8c8, GAME NO for the Wand).',
+        why: 'tile-k-arm-prime (⚖ the maintainer 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L78 r5c12 / r6c11 / r8c10 -> r8c8, GAME NO for the Wand).',
     },
 ]);
 

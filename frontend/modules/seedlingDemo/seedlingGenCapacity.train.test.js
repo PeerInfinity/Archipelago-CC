@@ -1,4 +1,4 @@
-// ⚖ Robert 2026-11-02 CI manual-only P2: TRAIN tier (was `seedlingGenCapacity.slow.test.js`). Runs on js-land/** train pushes and
+// ⚖ the maintainer 2026-11-02 CI manual-only P2: TRAIN tier (was `seedlingGenCapacity.slow.test.js`). Runs on js-land/** train pushes and
 // on dispatch (`-f train=true`), NOT on a slice push — generator-capacity drift reds at the train. The cheap
 // seedlingGen{Biomes,NewBiomes,Terrains}.slow pins stay on push. `npm run test:unit:train`.
 /**

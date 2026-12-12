@@ -92,7 +92,7 @@ describe('buildSummary', () => {
     });
 });
 
-describe('the Seedling train checks job (⚖ Robert 2026-11-17, "Train tier + nightly")', () => {
+describe('the Seedling train checks job (⚖ the maintainer 2026-11-17, "Train tier + nightly")', () => {
     it('a red checks job makes the nightly red with every batch green, and the markdown names it', () => {
         put('noiz2sa', 'test-results-2026-11-12T10-50-00.json', results('noiz2sa', [row('a', 'passed', 0, 10)]));
         const s = buildSummary({ batches: ['noiz2sa'], artifactsDir: dir, jobs: jobs([['noiz2sa', 'success']], 'failure'), budgetFallbackMs: BUDGET });

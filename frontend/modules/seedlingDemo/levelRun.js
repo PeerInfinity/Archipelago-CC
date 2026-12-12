@@ -4878,7 +4878,7 @@ export function createLevelRun({
      * tagged chest on the first `Game.update` and `update`'s own `checkBySeal()` an untagged one, both before any frame
      * the player moves in. A derivation of the save, so it holds from the build — no state, no tick needed. OFF: false.
      *
-     * ⛓ THE LIVE HALF (seedling-js-item-live-delivery, ⚖ Robert 2026-11-18 "Live apply, no rebuild"): the sixteenth
+     * ⛓ THE LIVE HALF (seedling-js-item-live-delivery, ⚖ the maintainer 2026-11-18 "Live apply, no rebuild"): the sixteenth
      * seal can also ARRIVE mid-visit (`deliver`, a host's `Main.hasSealPartSet`). The game's `Chest.update` then runs
      * `checkBySeal()` on the next frame, in the chest's update slot (before the Player's: `World.addUpdate` prepends):
      * the flag is written at once (banked here through `pendingEarnedClears`, `open()`'s path) and `FP.world.remove`
@@ -6510,7 +6510,7 @@ export function createLevelRun({
     applyGrantsFor(level);
 
     /**
-     * ⛓⛓⛓ seedling-js-item-live-delivery — **A HOST DELIVERY, APPLIED TO THE LIVE RUN** (⚖ Robert 2026-11-18T01:41Z,
+     * ⛓⛓⛓ seedling-js-item-live-delivery — **A HOST DELIVERY, APPLIED TO THE LIVE RUN** (⚖ the maintainer 2026-11-18T01:41Z,
      * "Live apply, no rebuild"; the cure A of `CC/docs/cloud-reports/seedling-js-item-reboot-diagnosis.md` §5).
      *
      * The game's item setters write the SAVE and nothing else (`Main.as:187-212`); every reader is live. So the JS page
@@ -6537,7 +6537,7 @@ export function createLevelRun({
      * frame t and t+1 is what t+1's Player step reads, and t+1's tail appends its slot; the JS core calls this from
      * its queue drain at the top of a tick (`jsRuntimeCore.applyDeliveries`), which is that boundary.
      *
-     * ⚖ INTERIM — THE CEREMONY GATE (per Robert's 2026-10-12 ruling: model the interaction, do not avoid it). The core
+     * ⚖ INTERIM — THE CEREMONY GATE (per the maintainer's 2026-10-12 ruling: model the interaction, do not avoid it). The core
      * does not call this while a ceremony runs (`applyDeliveries`' `session.run.inCeremony` gate), so the model holds a
      * delivery to the first tick after the ceremony. The game does not: BridgeGeneric writes on its own `ENTER_FRAME`,
      * during the ceremony's dead frames and under `blackCover`, so the save already holds the item while the ceremony
@@ -11958,7 +11958,7 @@ export function createLevelRun({
      * on its cleared tag. The turn-off's `Game.setPersistence(tag, false)` is the flag the arm already wrote
      * (`setPersistence(tag + 1, false)`, the same `(112, 1)`), so it books nothing new.
      *
-     * Ungated (the p4h harvest lifted the interim `bossDraws` gate, ⚖ Robert "Lift both at harvest"): the AS3 is the
+     * Ungated (the p4h harvest lifted the interim `bossDraws` gate, ⚖ the maintainer "Lift both at harvest"): the AS3 is the
      * same on p4g and p4h, so the arm runs on every build. No p4g tape walks the exit column after a kill.
      */
     function armRockLocksForGroup(group) {
@@ -26024,7 +26024,7 @@ export function createLevelRun({
             // that skips it dropped one frame of the channel the reboot carries — measured on the p4h witnesses
             // (`tb-solve-s2` t406 and three more: the stroke boost, `moveSpeeds[state] + 0.25 * (Swim position < 0.1)`
             // (`Player.as:548`), one tick late after the rebuild). The frame is owed on p4g too, so it runs on every
-            // build (the interim `bossDraws` gate came off at the p4h harvest, ⚖ Robert "Lift both at harvest").
+            // build (the interim `bossDraws` gate came off at the p4h harvest, ⚖ the maintainer "Lift both at harvest").
             let next = pendingDeath
                 ? (state.swim ? { ...state, swim: stepChannel({ ...state.swim }) } : state)
                 : stepV2(state, acting, stepOpts);

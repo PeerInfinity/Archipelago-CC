@@ -7,7 +7,7 @@
  *
  *   - **The start gate** (`gate(action)`, the registry entry's `loopSupport.actionGate`): an `act` entry may start
  *     when its node is reached this loop, its limit is not used up and every requirement is met. A `regionMove`
- *     (⚖ Robert 2026-11-16T17:41:55Z: "once a node becomes reachable in a loop, it stays reachable for the rest of the
+ *     (⚖ the maintainer 2026-11-16T17:41:55Z: "once a node becomes reachable in a loop, it stays reachable for the rest of the
  *     loop, and moving between nodes is free. Reachability resets when the loop resets"): ⛓ THE MULTI-ENTRY RULE
  *     (planner ruling, AN-3a): EVERY exit, forward or reverse, is open iff its TARGET is reached this loop (the start,
  *     or a node one of whose `after` sets is fully cleared). On a one-member set that is "the source is cleared"
@@ -41,10 +41,10 @@
  *   carries `event_kind: 'substrate_state'`, so the state manager never collects it on reach; `perform` collects it
  *   (`env.collectEvent`, a forced local check), and a snapshot that holds a flag's event item adds it here (a reload,
  *   a /sync reset).
- * ⛓ COMPLETED BEFORE (AN-TIME-2, ⚖ Robert's Q6, minimal form). Each node performed at least once is kept with the loop
+ * ⛓ COMPLETED BEFORE (AN-TIME-2, ⚖ the maintainer's Q6, minimal form). Each node performed at least once is kept with the loop
  *   it was FIRST performed in (`completedLoops`, node id → loop number; loop 1 is the load's). The card's marker and
  *   the panel show it for a node first performed in an EARLIER loop. Kept per world through `env.historyStore`.
- * ⛓ WHAT LED TO IT (AN-TIME-3, ⚖ Robert 2026-11-25, "the next step up"). The runtime logs each loop's steps as they
+ * ⛓ WHAT LED TO IT (AN-TIME-3, ⚖ the maintainer 2026-11-25, "the next step up"). The runtime logs each loop's steps as they
  *   HAPPEN (a performance, a wait; inside or outside Loop mode; never the queue's plan), and each node keeps where it
  *   was FIRST and most RECENTLY completed (`loopRecord.js`: a reference into a loop's log; the prefix up to it is what
  *   led to it). `loopRecordOf(nodeId)` reads it; it is saved with the set (v2 key; a v1 save still loads).
@@ -213,7 +213,7 @@ export function runtimeModelOf(block, payloads) {
 /**
  * The per-item starting-mana table of a block: item name → mana.
  *
- * ⛓ THE GOAL ITEM GIVES 0 (AN-GOALMANA-1, ⚖ Robert 2026-12-08: "Victory gives 0 mana"). The block has no `boosts`
+ * ⛓ THE GOAL ITEM GIVES 0 (AN-GOALMANA-1, ⚖ the maintainer 2026-12-08: "Victory gives 0 mana"). The block has no `boosts`
  * row for the goal item (`actionNodesBlockOf`), so the table once gave it `mana_per_item_default` (10): a world won
  * while visits remained (the goal's paper on a question slot) stretched the loop's day by ten (8 → 18). The table, not
  * the block, says 0, so no preset moves and `model.boons` (one Resources-panel row each) gains no Victory row.
@@ -403,7 +403,7 @@ export class ActionNodesRuntime {
     }
 
     /**
-     * AN-REC-1 (⚖ Robert 2026-12-03: every loop kept): the record a typed mystery page takes,
+     * AN-REC-1 (⚖ the maintainer 2026-12-03: every loop kept): the record a typed mystery page takes,
      * `[{loop, actions: [{visit, at}]}]` for EVERY loop from 1 to the present one (`loopRecord.mysteryRecordOf`).
      * Null for any world whose graph has no `mystery.present`, and when no world is loaded: the page adds loop tabs
      * for any case with visits, so an untyped case must get none. Pulled by the mystery bridge (mysteryArchipelago).
@@ -778,7 +778,7 @@ export class ActionNodesRuntime {
             return { ok: true };
         }
         if (action?.type === 'customAction') {
-            // ⚖ D6 (Robert 2026-11-16T19:59:48Z): no explore — or any other custom action — in ActionNodes. The entry's
+            // ⚖ D6 (the maintainer 2026-11-16T19:59:48Z): no explore — or any other custom action — in ActionNodes. The entry's
             // own `queueActions` is the list (`strictQueueActions`); refused by name, as at queue time.
             const entry = substrateRegistry.get(ACTION_NODES_SUBSTRATE_ID);
             const refusal = strictQueueRefusal(entry?.loopSupport ?? { strictQueueActions: true, queueActions: [ACT_ACTION] },

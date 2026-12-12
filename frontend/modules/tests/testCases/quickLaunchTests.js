@@ -145,7 +145,7 @@ function dotShows(root, componentType, state) {
 }
 
 /**
- * ⚖ Robert 2026-12-09 (Q1 "Three states", uuid 4fd6bb0a): the dot walks all
+ * ⚖ the maintainer 2026-12-09 (Q1 "Three states", uuid 4fd6bb0a): the dot walks all
  * three. open → (× close) running (no tab), module still on (S2) → (click) open →
  * (Modules checkbox off) off → (click) open again.
  */
@@ -218,7 +218,7 @@ function closeControls(item) {
 }
 
 /**
- * ⚖ Robert 2026-12-09 (Q3, uuid de1838e2): "prevent the quick launch panel from
+ * ⚖ the maintainer 2026-12-09 (Q3, uuid de1838e2): "prevent the quick launch panel from
  * closing". Its tab has no ×, a middle-click on it does nothing, and its stack
  * has no × either (Golden Layout hides a stack's × while any tab in it is unclosable).
  */
@@ -251,7 +251,7 @@ async function quickLaunchHasNoCloseControl(testController) {
 }
 
 /**
- * ⚖ Robert 2026-12-09 (Q4 "Lock it", uuid 1d16b061; 512327e7 "when the quick
+ * ⚖ the maintainer 2026-12-09 (Q4 "Lock it", uuid 1d16b061; 512327e7 "when the quick
  * launch panel is open"): while Quick Launch is on, its Enabled box in the Modules
  * panel is greyed like Modules' own, so unticking cannot switch it off.
  */
@@ -285,7 +285,7 @@ async function quickLaunchModulesCheckboxLocked(testController) {
 }
 
 /**
- * ⚖ Robert 2026-12-09 (Q3, uuid de1838e2): the Modules panel "can be active with
+ * ⚖ the maintainer 2026-12-09 (Q3, uuid de1838e2): the Modules panel "can be active with
  * the panel closed, and it can be reopened from quick launch". Its tab keeps its
  * ×; closing it leaves the module on (S2); Quick Launch's Modules button brings it back.
  */

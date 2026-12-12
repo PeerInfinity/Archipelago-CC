@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * nightly-manual-summary.js — the morning read of the NIGHTLY manual-batch run
- * (.github/workflows/test-substrates-nightly.yml; ⚖ Robert 2026-11-11, option C:
+ * (.github/workflows/test-substrates-nightly.yml; ⚖ the maintainer 2026-11-11, option C:
  * "one nightly test-substrates-manual run with batch all at main … a SIGNAL only,
  * never landing evidence").
  *
@@ -19,7 +19,7 @@
  *   - nightly-manual-summary.json, the machine-readable form a planner reads
  *     in the morning: { runId, sha, ref, red, batches: { <batch>: {...} } }.
  *
- * It also folds in the `seedling-checks` job (⚖ Robert 2026-11-17, "Train tier +
+ * It also folds in the `seedling-checks` job (⚖ the maintainer 2026-11-17, "Train tier +
  * nightly": the wallflyer no-hit cross-check and the Seedling map extractor's
  * --check, run as their *.train.test.js files) off the same jobs.json: its
  * conclusion becomes `checks` in the JSON and one line under the table.

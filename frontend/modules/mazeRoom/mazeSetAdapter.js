@@ -108,7 +108,7 @@ const DERIVED_ENTRY_FIELDS = Object.freeze([
 /**
  * ⛓⛓ F1 lab-maze-interior-exits — **A SEEDLING-DERIVED ROOM IS VIEW-ONLY** (⚖ design-13 STOP B, 2026-12-06; F2
  * lab-maze-derived-view-copy, ⚖ design-13 D13-5). The key and the sentence are `mazeDerivedCopy`'s (`viewOnlyKindOf`,
- * `viewOnlySentence`, ⚖ Robert Q1 2026-12-07): a payload that names its Seedling level, or interior exits on an entry
+ * `viewOnlySentence`, ⚖ the maintainer Q1 2026-12-07): a payload that names its Seedling level, or interior exits on an entry
  * that is not an editable copy (`converted_from` at ENTRY level). The same 126 committed rooms are view-only; a copy is
  * editable; every other room as before.
  * ⛓ Overlay wiring (links, locations, rules) to and from such a room stays allowed: it is the SET's, not the room's.
@@ -133,7 +133,7 @@ function exitKindChange(before, after) {
             return isInteriorExit(old)
                 ? `its exit ${ex.exit_id} was an interior exit (no side) and the edit returns it on side `
                     + `${JSON.stringify(ex.side)}`
-                // ⛓ F3 (⚖ Robert Q5 4fd6bb0a "Drop that clause"): the "no tool makes an interior exit until F3" clause is gone
+                // ⛓ F3 (⚖ the maintainer Q5 4fd6bb0a "Drop that clause"): the "no tool makes an interior exit until F3" clause is gone
                 : `its exit ${ex.exit_id} was an edge exit (side ${old.side}) and the edit returns it with no side`;
         }
     }

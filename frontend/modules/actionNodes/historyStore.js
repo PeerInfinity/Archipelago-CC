@@ -1,5 +1,5 @@
 /**
- * actionNodes/historyStore — **THE PER-WORLD "COMPLETED BEFORE" SAVE** (AN-TIME-2, ⚖ Robert's Q6; v2 AN-TIME-3).
+ * actionNodes/historyStore — **THE PER-WORLD "COMPLETED BEFORE" SAVE** (AN-TIME-2, ⚖ the maintainer's Q6; v2 AN-TIME-3).
  *
  * The runtime keeps, per world, the loop each node was first performed in, the current loop number and (v2,
  * AN-TIME-3) what led to each completion (`loopRecord.js`: `{records, logs}`), saved by

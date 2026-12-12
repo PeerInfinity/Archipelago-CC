@@ -1,7 +1,7 @@
 /**
  * nesRom/chr — the world's LOOKS as NES art: metatiles, CHR tiles and palettes (slice S3c).
  *
- * ⚖ Q6 (Robert 2026-12-08, uuid 1697a82c…, "Art key, else colour + letter"): a look whose art key the
+ * ⚖ Q6 (the maintainer 2026-12-08, uuid 1697a82c…, "Art key, else colour + letter"): a look whose art key the
  * world's content stack draws from a PNG frame becomes that frame (16×16, quantised to the NES palette);
  * every other look is a square in the row's colour carrying the first letter of its symbol, from
  * `SeedlingFont.png`. ⚖ Q7: no pixel here is drawn by hand: each one comes from a frame, from the font, or

@@ -1,5 +1,5 @@
 /**
- * Frontend first load S4 (⚖ Robert 2026-12-08, liaison-12 uuid d25ebfe1, "All in order, tests full"): the `default`
+ * Frontend first load S4 (⚖ the maintainer 2026-12-08, liaison-12 uuid d25ebfe1, "All in order, tests full"): the `default`
  * layout preset opens 11 panels; test modes keep the full layout (`full` = the old `default` list, unchanged).
  *
  * Pinned here: the two presets' contents, that every listed panel type is a real one and survives the boot's layout
@@ -235,7 +235,7 @@ describe('S4 the preset each boot resolves', () => {
     });
 });
 
-// ⚖ Robert 2026-12-10 (relayed by js-38): "Check each individually. Give them the 11 plus whatever else they need".
+// ⚖ the maintainer 2026-12-10 (relayed by js-38): "Check each individually. Give them the 11 plus whatever else they need".
 // Measured per mode (the land ask carries the table): loops needs Loops (loop mode is entered only from the Loops
 // panel's UI, loopUI.js; ?mode=loops on the plain set never entered it), Menu (the start region's substrate) and Loop
 // Stats; flash needs Flash Panel, Tile Map Analyzer and Region Marking Tool (the last two are enabled only there);

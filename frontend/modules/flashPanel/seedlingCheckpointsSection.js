@@ -1,15 +1,15 @@
 /**
- * ⛓⛓ seedling-checkpoints-panel (S3 of the Seedling checkpoints plan; ⚖ Robert 2026-12-04: "New Flash Panel section",
+ * ⛓⛓ seedling-checkpoints-panel (S3 of the Seedling checkpoints plan; ⚖ the maintainer 2026-12-04: "New Flash Panel section",
  * "Checkbox, default: play on") — **THE FLASH PANEL'S CHECKPOINTS SECTION**: the table of the room's checkpoints, Resume
  * (+ "then press Play in the Playback Bot", ticked by default), Export… / Import… / Clear checkpoints, and the match
  * readout after a resume. DOM only; the panel (`flashPanelUI`) owns the recorder and the resume.
  *
  * Seedling only (the panel hides the section for another game). On the wasm runtime it reads "JS runtime only" and its
  * buttons are disabled (⚖ "JS now, wasm later").
- * ⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08 Q1 "Keep both"): the table lists the room's RUNS newest first, each
+ * ⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08 Q1 "Keep both"): the table lists the room's RUNS newest first, each
  * under a header row (started at, n arrivals), with a Resume button on every checkpoint row. The picker chooses the run
  * Export… writes (one run per file, the S3 file format).
- * ⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10: "the checkpoint list for each run to be its own collapsible
+ * ⛓ seedling-checkpoints-limits (⚖ the maintainer 2026-12-10: "the checkpoint list for each run to be its own collapsible
  * section, collapsed by default"): a run's header row ("▸ Run started … · n arrivals") opens and closes its rows. Every
  * run starts COLLAPSED, the one being recorded or played too; the open ones are remembered by run id while the panel
  * lives (not stored). The message line also carries the limits' note ("2 older runs deleted (limit 3)").

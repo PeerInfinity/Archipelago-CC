@@ -1,5 +1,5 @@
 /**
- * procgenPipeline — P5d (⚖ Robert 2026-11-05: *"Only what was used"*, scope *"Both"*):
+ * procgenPipeline — P5d (⚖ the maintainer 2026-11-05: *"Only what was used"*, scope *"Both"*):
  * **A TOP-DOWN GRANT IS NARROWED TO WHAT THE BUILT ROOMS LEAN ON.**
  *
  * `grantedLibraryItems` stays the CANDIDATE list (what the realiser is handed free);

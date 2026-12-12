@@ -3,7 +3,7 @@
  *
  * These 43 files were session evidence under `CC/docs/cloud-reports/` that code reads at run time, so they stayed
  * tracked there when the reports moved to PeerInfinity/Archipelago-CC-history (the retired `STAYS_FOR_READERS` list
- * in `scripts/test/noHistoryInMain.test.js`). On 2026-12-02 (⚖ Robert) they moved BYTE-IDENTICAL into this module's
+ * in `scripts/test/noHistoryInMain.test.js`). On 2026-12-02 (⚖ the maintainer) they moved BYTE-IDENTICAL into this module's
  * `fixtures/`, and their readers (fourteen test files and `probe-seedling-l107-lane.mjs`'s default `--capture`) were
  * repointed. The history repo keeps its copy at the old relative path.
  *

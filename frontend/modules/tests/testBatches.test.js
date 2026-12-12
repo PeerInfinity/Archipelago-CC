@@ -124,8 +124,8 @@ describe('testBatches', () => {
         expect(categoryInBatch('Seedling JS runtime', 'seedling-lab')).toBe(false);
         expect(listOnPushBatches()).toContain('seedling-lab');
         expect(batchNeedsWebgpu('seedling-lab')).toBe(false);
-        // The 11 rows moved (⚖ Robert 2026-12-08), by name, and only they — plus the rows added to the category
-        // since: lab-edit-level-picker's (⚖ Robert 2026-12-10 f9883018).
+        // The 11 rows moved (⚖ the maintainer 2026-12-08), by name, and only they — plus the rows added to the category
+        // since: lab-edit-level-picker's (⚖ the maintainer 2026-12-10 f9883018).
         const rows = substrateRows();
         expect(rows.filter((r) => testInBatch(r, 'seedling-lab')).map((r) => r.id).sort()).toEqual([
             'seedling-js-runtime-lab-apworld-door-after-bundle-measured',
@@ -165,7 +165,7 @@ describe('testBatches', () => {
             .toEqual(rows.filter((r) => jsCategories.has(r.category)).map((r) => r.id).sort());
     });
 
-    it('tutorials-seedling-whole-game is BY NAME ONLY: out of the CI manual list (`all`, the nightly), still manual (⚖ Robert 2026-12-03, Q3)', () => {
+    it('tutorials-seedling-whole-game is BY NAME ONLY: out of the CI manual list (`all`, the nightly), still manual (⚖ the maintainer 2026-12-03, Q3)', () => {
         expect(listManualBatches()).toContain('tutorials-seedling-whole-game');
         expect(listCiManualBatches()).not.toContain('tutorials-seedling-whole-game');
         expect(listByNameOnlyBatches()).toEqual(['tutorials-seedling-whole-game']);
@@ -175,7 +175,7 @@ describe('testBatches', () => {
             .toEqual(['tutorial-walk-seedling-whole-game']);
     });
 
-    it('seedling-wasm-solve-ahead claims the two wasm solve-ahead rows, MANUAL + WebGPU, in the CI manual list (⚖ Robert 2026-12-02, nightly)', () => {
+    it('seedling-wasm-solve-ahead claims the two wasm solve-ahead rows, MANUAL + WebGPU, in the CI manual list (⚖ the maintainer 2026-12-02, nightly)', () => {
         expect(categoryInBatch('Seedling wasm solve ahead', 'seedling-wasm-solve-ahead')).toBe(true);
         expect(categoryInBatch('Seedling wasm solve ahead', 'seedling-wasm')).toBe(false);
         expect(categoryInBatch('Seedling wasm solve ahead', 'fast')).toBe(false);

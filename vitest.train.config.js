@@ -1,6 +1,6 @@
 import { defineConfig, configDefaults } from 'vitest/config';
 
-// TRAIN tier (⚖ Robert 2026-11-02, CI manual-only review: P1, P2, P3, P5).
+// TRAIN tier (⚖ the maintainer 2026-11-02, CI manual-only review: P1, P2, P3, P5).
 //
 // Home for the heavy pins that do not need to run on every slice push but must
 // run before main: the Seedling solver behaviour pins (hammer / fidelity), the
@@ -8,7 +8,7 @@ import { defineConfig, configDefaults } from 'vitest/config';
 // default-tier hammer pins. They were the slow tier's critical path.
 //
 // WHERE IT RUNS — the `Train-tier Vitest (shard k/N)` jobs in unittests_frontend.yml
-// (⚖ Robert 2026-11-08: planned shards, scripts/test/trainShardPlan.js; each serial):
+// (⚖ the maintainer 2026-11-08: planned shards, scripts/test/trainShardPlan.js; each serial):
 //   - on every push to js-land/** (the landing train), so main never takes a
 //     head this tier has not passed;
 //   - on `workflow_dispatch` with `-f train_only=true` (the train shards alone,
@@ -27,7 +27,7 @@ import { defineConfig, configDefaults } from 'vitest/config';
 // STACK_TRACE_ERROR rather than a clean timeout.
 export default defineConfig({
   test: {
-    // scripts/procgen: the CLI checks wrapped beside their scripts (⚖ Robert 2026-11-17, "Train tier +
+    // scripts/procgen: the CLI checks wrapped beside their scripts (⚖ the maintainer 2026-11-17, "Train tier +
     // nightly": the wallflyer no-hit cross-check and the Seedling map extractor's --check; the nightly
     // runs the same files).
     include: ['frontend/**/*.train.test.js', 'scripts/procgen/**/*.train.test.js'],

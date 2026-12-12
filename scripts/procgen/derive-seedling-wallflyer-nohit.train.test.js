@@ -1,7 +1,7 @@
 /**
  * TRAIN TIER — the wallflyer no-hit cross-check: `derive-seedling-wallflyer-nohit.mjs --check --quick`, spawned.
  *
- * ⚖ Robert 2026-11-17 ("Train tier + nightly"): it runs on the train (js-land/** and main pushes, `train_only` /
+ * ⚖ the maintainer 2026-11-17 ("Train tier + nightly"): it runs on the train (js-land/** and main pushes, `train_only` /
  * `train` dispatches) and in the nightly (test-substrates-nightly.yml's `seedling-checks` job runs THIS file),
  * NEVER on an ordinary slice push (vitest.config.js excludes *.train.test.js).
  *

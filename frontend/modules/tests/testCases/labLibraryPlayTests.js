@@ -1,4 +1,4 @@
-// Document library B5 (⚖ Robert 2026-11-23, Q1 "B5: app plays from library") — in-app rows for THE APP PLAYING FROM THE
+// Document library B5 (⚖ the maintainer 2026-11-23, Q1 "B5: app plays from library") — in-app rows for THE APP PLAYING FROM THE
 // LIBRARY: the Seedling lab's own writer (`watchLibraryEngine`, the code its worker runs) saves versions into a
 // PER-ROW database; door A then hands over a version's rules WITHOUT its set (the front, `levelSetCache`, is empty), and
 // the Flash panel fills the front from the library by fingerprint and plays that exact version, on both runtimes.
@@ -9,7 +9,7 @@
 //   · `…-lab-library-running-version-held` (J2 retired, and js-23 (d) "never swapped without a press"): while the game
 //     runs, a NEW version saved in the lab changes nothing in it; four other puts do not push its set out; Edit ▸ and a
 //     re-load still answer `held`; the holder heartbeats.
-//   · `seedling-lab-library-leave-warning-navigation` (js-23 M3, ⚖ Robert Q2): the hosted lab with a draft pending
+//   · `seedling-lab-library-leave-warning-navigation` (js-23 M3, ⚖ the maintainer Q2): the hosted lab with a draft pending
 //     arms its "Leave site?" handler, and a navigation of the frame still completes — the harness does not hang; a
 //     committed draft disarms it. Also reads what `persist()` answered under the driver (⚖ Q3).
 //
@@ -583,7 +583,7 @@ registerTest({
 registerTest({
   id: 'seedling-lab-library-leave-warning-navigation',
   name: 'Seedling lab: "Leave site?" is armed only while unsaved, and never blocks a navigation in the harness',
-  description: 'document library B5 (⚖ Robert Q2; js-23 M3): in the hosted lab on the row\'s own database, a clean '
+  description: 'document library B5 (⚖ the maintainer Q2; js-23 M3): in the hosted lab on the row\'s own database, a clean '
     + 'tab has no beforeunload handler, a pending draft arms it, the committed draft disarms it, and a navigation of '
     + 'the frame with it armed completes. Also logs what persist() answered at the first save (⚖ Q3).',
   testFunction: testLabLeaveWarningNavigation,

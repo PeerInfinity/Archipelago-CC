@@ -3,7 +3,7 @@
 Slice `ruffle-save-toggle-clear`. Launched and reviewed by `seedling-js-planning-21` (js-21). It follows train 168
 (`js-save-toggle-clear`, `CC/docs/seedling-js-save-toggle-clear.md`), which did the same for the JS runtime's save.
 
-## Summary for Robert
+## Summary for the maintainer
 
 - **The checkbox: "Use the save", for the Flash runtime.** The Flash (Ruffle) game's own save, `…/shrumsave`, is now
   behind a checkbox, **off by default**. Off: the game starts with no save, and nothing it saves is seen by a later
@@ -211,7 +211,7 @@ that row now does in addition: the panel's boot writes an aside marker `{saved:n
 
 ## Gates
 
-- Worktree `/home/robert/CC/Archipelago-CC-wt-ruffle-save-toggle-clear` (`new-worktree.sh ruffle-save-toggle-clear
+- Worktree `~/CC/Archipelago-CC-wt-ruffle-save-toggle-clear` (`new-worktree.sh ruffle-save-toggle-clear
   --with-wasm`), branch `ruffle-save-toggle-clear`. Base: `git merge-base HEAD origin/main` =
   `03872f77c017f9d89703200d9305ba7142f88864`. At packet time `git merge origin/main` said "Already up to date", so the
   gate SHA is the tip.

@@ -624,7 +624,7 @@ export class MazeRoomEditor {
             const why = needsRealisationRefusal(world, kind, d.needs);
             if (why) return notOk('unrealisable-needs-tile-kind', why);
         }
-        // ⛓ LEDGE-1 — WHICH TURN (⚖ Robert 2026-12-01, Q2: re-placing or pasting keeps the generated direction). An
+        // ⛓ LEDGE-1 — WHICH TURN (⚖ the maintainer 2026-12-01, Q2: re-placing or pasting keeps the generated direction). An
         //   op's own `dirs` must be one of the kind's allowed turns (refused by name otherwise); with none, a cell that
         //   already holds this kind at an allowed turn keeps it; else the declared base.
         let turning = null;
@@ -695,7 +695,7 @@ function withoutOwnedGate(world, x, y) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ F3 lab-maze-exits-entry-gates — INTERIOR EXITS AND ENTRY GATES (⚖ Robert dabab599 Q4: sentences #1–#7)
+ * ⛓⛓ F3 lab-maze-exits-entry-gates — INTERIOR EXITS AND ENTRY GATES (⚖ the maintainer dabab599 Q4: sentences #1–#7)
  * ══════════════════════════════════════════════════════════════════════
  * ⛔ KIND: no op here writes a `side` other than `null`, and an EDGE exit is refused by name — the tool places, moves
  *   and deletes INTERIOR exits only (D13-3). A deleted exit's id may be re-used by a later place, always side-null.

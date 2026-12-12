@@ -484,7 +484,7 @@ describe('suiteJobs — the suite family, and every way it can be partial', () =
     });
 
     /**
-     * ⚖ Robert 2026-11-02 CI manual-only — the `Train-tier Vitest` job runs on train pushes, main and a
+     * ⚖ the maintainer 2026-11-02 CI manual-only — the `Train-tier Vitest` job runs on train pushes, main and a
      * `-f train=true` dispatch, and SKIPS on a slice push. ⛔ It is not a member of the suite: in any
      * conclusion it must leave the suite's answer exactly as the shards and the slow job give it.
      */
@@ -546,7 +546,7 @@ describe('pickSuiteRun — the split family', () => {
 });
 
 /**
- * ⚖ Robert 2026-11-08 — THE GUARD COUNTS ONLY RUNS WHOSE SUITE RAN AND PASSED. The job
+ * ⚖ the maintainer 2026-11-08 — THE GUARD COUNTS ONLY RUNS WHOSE SUITE RAN AND PASSED. The job
  * lists are the workflow's real shapes: a skipped matrix is ONE job under its UNEXPANDED
  * name (run 39083220867), and a `train_only` dispatch concludes `success` with every
  * suite and gate job skipped.

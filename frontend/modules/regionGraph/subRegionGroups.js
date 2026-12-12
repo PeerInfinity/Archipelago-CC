@@ -24,7 +24,7 @@
  *     session-only (`openGroupKeys`). An open group's members keep their own edges; the closed groups merge
  *     (`collapsibleGroups` → `mergeGroupEdges` with the closed groups' `nodeOf` only).
  *   The setting switching between the four values IS option D.
- *   · ALWAYS BOXED (AN-REGIONS-1; ⚖ Robert 2026-12-07: "in worlds that mix Action Nodes with other substrates, I want
+ *   · ALWAYS BOXED (AN-REGIONS-1; ⚖ the maintainer 2026-12-07: "in worlds that mix Action Nodes with other substrates, I want
  *     just the Action Nodes regions to be displayed as boxes"). A group whose every member's substrate declares
  *     `compositeMap.alwaysBoxed: true` draws as A's box in EVERY view, a group of one too when it folds under a
  *     key that is not its member (`boxedGroupsOf`); the other groups follow the setting as before. Its box carries

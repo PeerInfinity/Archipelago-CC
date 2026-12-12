@@ -3,7 +3,7 @@
  *
  * Pure, synchronous and browser-safe (no fs, no Buffer, no node:crypto), so a world
  * built in the app converts exactly as a committed preset does: the caller supplies
- * the world as a rules.json OBJECT, never a path (⚖ Robert 2026-12-08, "a system that
+ * the world as a rules.json OBJECT, never a path (⚖ the maintainer 2026-12-08, "a system that
  * doesn't require the game data to come from a preset").
  *
  *   const { bytes } = buildRomImage({ engine, layout, rules, art });

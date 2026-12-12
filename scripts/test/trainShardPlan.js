@@ -2,7 +2,7 @@
  * trainShardPlan — which train-tier file runs in which `Train-tier Vitest` job.
  *
  * The train tier (`*.train.test.js`, vitest.train.config.js) runs as a matrix of
- * serial jobs (⚖ Robert 2026-11-08, "3 jobs, planned"). There is no plan job: each
+ * serial jobs (⚖ the maintainer 2026-11-08, "3 jobs, planned"). There is no plan job: each
  * shard recomputes the same partition from the same tree and the committed cost
  * table (train-shard-costs.json), the way `ciGatePlan.planFixedShards` does for the
  * headless gates. N is the workflow's matrix length, passed in as `--shard=k/N`.

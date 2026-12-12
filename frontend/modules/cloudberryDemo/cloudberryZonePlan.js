@@ -275,7 +275,7 @@ export function planCloudberryLevel(specs, ctx = {}) {
         seen.add(s.side);
         const { physics, authored } = splitCloudberryRequirement(s.requirement, s.counts);
         const back = s.side === backSide;
-        // ⛓ P5d (⚖ Robert 2026-11-05, "lock as fallback") — the way back is the start
+        // ⛓ P5d (⚖ the maintainer 2026-11-05, "lock as fallback") — the way back is the start
         //   door, which has no pieces: a back exit that still needs platform items (a
         //   caller could not show every player inside holds them) is an AUTHORED lock
         //   on that door, like Jetpack in an exit gate (R15): the page greys it until

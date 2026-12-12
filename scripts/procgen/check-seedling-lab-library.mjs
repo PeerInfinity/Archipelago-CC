@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * check-seedling-lab-library — DOCUMENT LIBRARY B3: the Seedling lab saves into the document library by itself.
- * "Save points make versions; reload opens clean." (⚖ Robert Q1 "Save points", Q2 "Draft, marked won't play".)
+ * "Save points make versions; reload opens clean." (⚖ the maintainer Q1 "Save points", Q2 "Draft, marked won't play".)
  *
  * ── WHY A STANDALONE CHECK AND NOT AN IN-APP ROW ──────────────────────
  * The claims need a RELOAD (a fresh lab restores nothing), TWO tabs on one library (they fork and never overwrite),
@@ -31,7 +31,7 @@
  *      says "saved as a new set: the old one was cleared".
  *   7  HIDE (js-22 L4): an edit, the page hidden inside the debounce window, a reload → "Recent sets" has a draft
  *      with that edit. (Measured and NOT pinned, by ruling: closing the tab inside the window loses that draft.)
- *   8  THE SAVE LINE ON A NEW SET (⚖ Robert 2026-12-03 Q2, 2026-12-04 "Every new set"; HOSTED, run before part 2's app
+ *   8  THE SAVE LINE ON A NEW SET (⚖ the maintainer 2026-12-03 Q2, 2026-12-04 "Every new set"; HOSTED, run before part 2's app
  *      page closes): after a save, each load that starts a new set — the LOAD box, LOAD a FILE, the VANILLA button,
  *      Recent sets ▸ Open, a hand-over naming no lab set and its `?room=` re-mount — CLEARS "Saved: version N of …"
  *      to '', and the next save writes it again. NOT cleared: an arm switch with no load (the line stays), and a

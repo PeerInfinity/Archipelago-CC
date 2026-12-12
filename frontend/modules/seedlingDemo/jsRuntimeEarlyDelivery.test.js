@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ seedling-early-delivery — AN ITEM THE SERVER SENDS BEFORE THE PAGE HAS FINISHED LOADING IS APPLIED ONCE LOADING
- * FINISHES, EXACTLY ONCE (⚖ Robert 2026-11-18T15:36:30Z: *"Measure both wasm and js. I don't want either to drop
+ * FINISHES, EXACTLY ONCE (⚖ the maintainer 2026-11-18T15:36:30Z: *"Measure both wasm and js. I don't want either to drop
  * items that arrive from the server early."*). The report: `CC/docs/cloud-reports/seedling-early-delivery.md`.
  *
  * The rows drive the REAL panel adapter (`FlashBridgeAdapter` over the shipped `games/seedling.json`) wired to the

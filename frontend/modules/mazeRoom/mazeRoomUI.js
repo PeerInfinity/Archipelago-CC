@@ -626,7 +626,7 @@ export class MazeRoomUI {
 
     /**
      * "Whole world: Playback Bot ▸" — bring the Playback Bot forward, reopening
-     * it if its tab is closed (⚖ Robert 2026-12-04, "Reopen it").
+     * it if its tab is closed (⚖ the maintainer 2026-12-04, "Reopen it").
      *
      * Open tab: `ui:activatePanel` only, as before (the panel manager focuses it).
      * Closed tab or disabled module, desktop (a Golden Layout instance exists):

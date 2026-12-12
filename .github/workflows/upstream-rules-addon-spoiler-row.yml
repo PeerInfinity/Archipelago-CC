@@ -7,7 +7,7 @@
 name: upstream-rules-addon-spoiler-row
 
 on:
-  # MANUAL ONLY (Robert, 2026-11-16: "I don't want these tests run in every push"):
+  # MANUAL ONLY (the maintainer, 2026-11-16: "I don't want these tests run in every push"):
   # gh workflow run upstream-rules-addon-spoiler-row.yml -R PeerInfinity/Archipelago-CC --ref <branch>
   workflow_dispatch:
 

@@ -1138,7 +1138,7 @@ export function expiryAction({ provisional = null, retries = 0, unanswered = tru
  * ⛓ O2 → DETERMINISTIC BUDGET — the named failure of a solve that ran out of
  * every work budget. A pass that DECLINED (a refusal its deadline did not cut)
  * is the solver's word and leads: its reason, then the budgets spent.
- * ⛓ FULL REASONS (⚖ Robert 2026-11-20, "Show the full reasons") — the refusal's
+ * ⛓ FULL REASONS (⚖ the maintainer 2026-11-20, "Show the full reasons") — the refusal's
  * WHOLE text is carried: its first line where it always stood (line 1 of the
  * failure is unchanged), and every further line (a ladder-EXHAUSTED refusal's
  * `  rung: why` lines) after it, so the bot's status and the walk instrument's

@@ -1412,7 +1412,7 @@ try {
         if (shotsDir) await page.screenshot({ path: join(shotsDir, `4b-pasted-bare-sidecar-reason-${roomKey}.png`), fullPage: true });
 
         /**
-         * ⛓⛓ MAZE PASTED ROOM LINK (⚖ Robert 2026-11-16) — the maze lab's OWN save box, copied from the link boot above
+         * ⛓⛓ MAZE PASTED ROOM LINK (⚖ the maintainer 2026-11-16) — the maze lab's OWN save box, copied from the link boot above
          * and pasted into LOAD, names its map (`converted_from`, the map the rules declared), so it links to the same
          * level. The map is read off the committed rules here, never asked of the page.
          */
@@ -3816,7 +3816,7 @@ try {
         `${json(bundle.kinds)} · ${bundle.bytes} B`);
 
     /**
-     * ⛓⛓⛓ lab-stale-handover (⚖ Robert 2026-11-20, *"Fix stale hand-over"*) — **REPORT, EDIT, TAKE THE DOOR: THE
+     * ⛓⛓⛓ lab-stale-handover (⚖ the maintainer 2026-11-20, *"Fix stale hand-over"*) — **REPORT, EDIT, TAKE THE DOOR: THE
      * rules.json CARRIES THE EDIT.** The ring was just REPORTed and downloaded. One exit of room 0 gains a rule
      * through the page's own rule form (a set op), and `rules.json` is pressed WITHOUT pressing REPORT. Before this
      * slice the door read the never-invalidated last REPORT and wrote the pre-edit bytes again.

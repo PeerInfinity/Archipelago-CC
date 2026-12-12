@@ -1,5 +1,5 @@
 /**
- * actionNodes/loopRecord — **WHAT LED TO EACH COMPLETION** (AN-TIME-3, ⚖ Robert 2026-11-25: "for each completed action,
+ * actionNodes/loopRecord — **WHAT LED TO EACH COMPLETION** (AN-TIME-3, ⚖ the maintainer 2026-11-25: "for each completed action,
  * store the actions that were performed in the loop where that action was first completed … optionally, also … where
  * the action was most recently completed").
  *
@@ -145,7 +145,7 @@ export function prefixLines(prefix, { nameOf, clock, amount }) {
 // ── The mystery record (AN-REC-1) ────────────────────────────────────────
 
 /**
- * ⚖ Robert 2026-12-03 (Q2): **EVERY LOOP IS KEPT** for a world whose case has a typed present (`mystery.present`):
+ * ⚖ the maintainer 2026-12-03 (Q2): **EVERY LOOP IS KEPT** for a world whose case has a typed present (`mystery.present`):
  * the visits of each loop played, as `{<loop>: [[visit, at], …]}` (a visit is a node id, which is the case's visit id;
  * `at` the step's `start`, the unit of the day it began at). Separate from the step logs above, which keep their prune
  * and cap: nothing here is pruned. The agreed later pruning, if the list's growth becomes a problem, is the design's

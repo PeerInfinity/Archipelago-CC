@@ -7,7 +7,7 @@ import panelManager, { announcePanelReady } from './panelManager.js';
 import { isSmallPreset } from '../layout/layoutPresetChoice.js';
 
 /**
- * ⛓ frontend-mobile-basics (⚖ Robert 2026-12-10, liaison-12 uuids cbab8746, fb863981, 457ffd2f): the close control on
+ * ⛓ frontend-mobile-basics (⚖ the maintainer 2026-12-10, liaison-12 uuids cbab8746, fb863981, 457ffd2f): the close control on
  * every mobile tab. Shown always in this slice; a later option in the Mobile Layout panel may hide it.
  */
 export const MOBILE_TAB_CLOSE_CLASS = 'mobile-tab-close';
@@ -84,7 +84,7 @@ class MobileLayoutManager {
     this.container = container;
     this.layoutPresets = layoutPresets;
     this.activeLayoutId = activeLayoutId;
-    // ⛓ frontend-mobile-basics (⚖ Robert fb863981 Q1): a small preset (`default`, `default+<mode>`) opens only its own
+    // ⛓ frontend-mobile-basics (⚖ the maintainer fb863981 Q1): a small preset (`default`, `default+<mode>`) opens only its own
     // panels; every other panel opens on demand (addPanel). Any other preset (`full` — tests, automation — or a
     // named one) opens every registered panel, as before.
     this.startsSmall = isSmallPreset(activeLayoutId);
@@ -570,7 +570,7 @@ class MobileLayoutManager {
       this.showPanel(componentType);
     });
 
-    // ⛓ frontend-mobile-basics (⚖ Robert 457ffd2f "Shown by default"): the close control.
+    // ⛓ frontend-mobile-basics (⚖ the maintainer 457ffd2f "Shown by default"): the close control.
     const close = document.createElement('button');
     close.type = 'button';
     close.className = MOBILE_TAB_CLOSE_CLASS;

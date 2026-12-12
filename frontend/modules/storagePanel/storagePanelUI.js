@@ -12,7 +12,7 @@
  * than DRAFT_MAX_AGE_MS go), but only when the database already exists: the
  * panel never creates it.
  *
- * ⛓⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "add indexed db to the storage panel") — EVERY OTHER DATABASE:
+ * ⛓⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08: "add indexed db to the storage panel") — EVERY OTHER DATABASE:
  * a declared database with no dedicated reader is drawn in its owner's group (its name; the Seedling checkpoint
  * database also its rooms/runs/checkpoints/bytes, read by its own module), and a database the site holds that no
  * module declares is drawn under Unknown ("No owner declared"). Each has a Clear (the panel's confirm, then

@@ -25,7 +25,7 @@
 import { registerTest as registerRow } from '../testRegistry.js';
 // ⛓ RE2 — every row here starts with no Seedling JS save and leaves the saves as it found them (`jsSaveIsolation.js`).
 import { isolatesJsSaves } from '../jsSaveIsolation.js';
-// ⚖ Q1 (Robert 2026-12-03) as ruled by js-31 after W0: two solver rows play at 4× (`seedlingJsTestSpeed.js`); `atTestSpeed` marks them.
+// ⚖ Q1 (the maintainer 2026-12-03) as ruled by js-31 after W0: two solver rows play at 4× (`seedlingJsTestSpeed.js`); `atTestSpeed` marks them.
 import { atSeedlingJsTestSpeed } from '../seedlingJsTestSpeed.js';
 
 const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSaves(def.testFunction) });
@@ -1291,7 +1291,7 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-/* ⛓ b2 (⚖ Robert 2026-12-03, "Merge the atlas walks"): `seedling-js-runtime-bot-walks-atlas-rooms` was MERGED into
+/* ⛓ b2 (⚖ the maintainer 2026-12-03, "Merge the atlas walks"): `seedling-js-runtime-bot-walks-atlas-rooms` was MERGED into
  * `seedling-js-runtime-graphics-one-fade-per-crossing`, which walks the same route (the chest through the house door,
  * then the tile target in dungeon1_room1__r0c4); its gameState-path and exit-type assertions moved there. */
 
@@ -2453,7 +2453,7 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-// ── ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`, ⚖ Robert 2026-12-04 "Show the hold"): while a room is held for
+// ── ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`, ⚖ the maintainer 2026-12-04 "Show the hold"): while a room is held for
 // a solve, the Playback Bot's status reads `solving… m:ss · limit m:ss · budget N work units`, the elapsed time ticking
 // once a second on the page's clock, with a Stop beside it that is the panel's Stop (`controller.stopSolve`).
 
@@ -3950,7 +3950,7 @@ registerTest({
     name: solveAheadName('wasm', false),
     description: solveAheadDescription('wasm', false),
     testFunction: seedlingSolveAheadRow('wasm', { forceMismatch: false }),
-    category: 'Seedling wasm solve ahead', // manual batch seedling-wasm-solve-ahead (⚖ Robert 2026-12-02: nightly)
+    category: 'Seedling wasm solve ahead', // manual batch seedling-wasm-solve-ahead (⚖ the maintainer 2026-12-02: nightly)
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 registerTest({
@@ -3958,7 +3958,7 @@ registerTest({
     name: solveAheadName('wasm', true),
     description: solveAheadDescription('wasm', true),
     testFunction: seedlingSolveAheadRow('wasm', { forceMismatch: true }),
-    category: 'Seedling wasm solve ahead', // manual batch seedling-wasm-solve-ahead (⚖ Robert 2026-12-02: nightly)
+    category: 'Seedling wasm solve ahead', // manual batch seedling-wasm-solve-ahead (⚖ the maintainer 2026-12-02: nightly)
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
@@ -5010,7 +5010,7 @@ const touchControlsRow = (runtime) => async (tc) => {
             try {
                 // a press and hold on the d-pad moves the player; its release stops it
                 let moved = null;
-                // ⚖ Q2 (Robert 2026-12-03): DOWN first. The spawn (136, 40) stands in a one-tile-wide vertical shaft of
+                // ⚖ Q2 (the maintainer 2026-12-03): DOWN first. The spawn (136, 40) stands in a one-tile-wide vertical shaft of
                 // region_0_0 (column 8, open from row 1 to row 6), so `right` and `left` each stop at 5.5 px, under the
                 // 8 px bar: `right` first waited out its whole poll on every run (CI 47180060775, js and wasm alike), and
                 // so did `left` first (measured locally). The rest stay as the fallback.
@@ -6120,7 +6120,7 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-// ── SAME-WIRING RE-MOUNT (⚖ Robert, 2026-11-02 — "Fix it": a same-wiring Seedling preset switch while the game runs
+// ── SAME-WIRING RE-MOUNT (⚖ the maintainer, 2026-11-02 — "Fix it": a same-wiring Seedling preset switch while the game runs
 // loads the NEW preset's rooms; a visible restart accepted) ─────────────────────────────────────────────────────────
 // seedling_atlas_location and seedling_atlas wire the SAME flash_panel, so the switch re-mounted nothing and the
 // running game kept the previous preset's rooms: the atlas map the AP load bound at bridge ready was the house's, and
@@ -6191,7 +6191,7 @@ for (const [id, fn, rt] of [
     });
 }
 
-// ── ⛓⛓ SLICE G: a custom set starts NO game and says why (⚖ Robert 2026-11-20, Q3 "Stay empty, say why") ──────
+// ── ⛓⛓ SLICE G: a custom set starts NO game and says why (⚖ the maintainer 2026-11-20, Q3 "Stay empty, say why") ──────
 
 /** The shape the Seedling lab's S1 stamps (`stampAtlasIdentity(copy, 'seedling-lab')`): served by no index. */
 const CUSTOM_ATLAS_ID = 'seedling-lab-2730489e';
@@ -6272,7 +6272,7 @@ for (const [id, withFlashPanel] of [
 }
 
 // ── ⛓⛓ S4 (seedling-custom-set-arm): a HELD custom set plays ITS OWN rooms, and Edit ▸ opens one back in the lab ──
-// (⚖ Robert 2026-11-20, "Make lab sets playable"). The inverse of the study's probe p5, in the app: the watch page's
+// (⚖ the maintainer 2026-11-20, "Make lab sets playable"). The inverse of the study's probe p5, in the app: the watch page's
 // own compile over the vanilla 116 with ONE tree added to room 10, written as a bundle with its `level-set` and
 // `region-atlas` members, loaded through the Presets panel's file door (`loadDocumentFile` holds both). The game the
 // panel boots is delivered THAT set: room 10 has the tree.
@@ -6484,7 +6484,7 @@ for (const [id, fn, rt, what] of [
 // ── seedling-p4h-beside: THE p4h BUILD (the DEFAULT since P2), SMOKED BESIDE p4g ─────────────────────────────────────────────
 
 /**
- * ⛓ seedling-p4h-beside (P1, ⚖ Robert 2026-11-22) pinned the p4h build as a non-default `candidate` beside p4g.
+ * ⛓ seedling-p4h-beside (P1, ⚖ the maintainer 2026-11-22) pinned the p4h build as a non-default `candidate` beside p4g.
  * ⛓ P2 (the p4g → p4h default move, 2026-11-29): p4h IS the manifest's `role: "default"` and p4g is a `control`.
  * This row keeps its id and drives both: the p4h standalone page boots, `botStatus` reads, `botActivators()` answers
  * its shape, and ONE committed tape outside L57/L112 (the boss draws are p4h's only gameplay change there) drains
@@ -7165,7 +7165,7 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
 
 // ── ⛓⛓ seedling-checkpoint-resume (S2 of the Seedling checkpoints plan): RESUME A JS CHECKPOINT ─────────────────────
 //
-// ⚖ Robert 2026-12-04 ("Recorded first", "JS now, wasm later"; the S1–S4 launch). On seedling_atlas, JS runtime, the
+// ⚖ the maintainer 2026-12-04 ("Recorded first", "JS now, wasm later"; the S1–S4 launch). On seedling_atlas, JS runtime, the
 // solver mode on. RECORD: a real walk — the Playback Bot takes the Starting House chest (into the house and the check),
 // then the bot walks out of the house (an arrival in the start region) and down the owl's nest stairs (an arrival in
 // owls_nest_entrance). At that arrival, AFTER the glue's arrival boot (S1 as-built: not on regionMove), the row takes
@@ -7437,12 +7437,12 @@ registerTest({
 
 // ── ⛓⛓ seedling-checkpoints-panel (S3 of the Seedling checkpoints plan): THE RECORDER AND THE CHECKPOINTS SECTION ─────
 //
-// ⚖ Robert 2026-12-04 ("New Flash Panel section", "Checkbox, default: play on", "On by default"; the S1–S4 launch). The
+// ⚖ the maintainer 2026-12-04 ("New Flash Panel section", "Checkbox, default: play on", "On by default"; the S1–S4 launch). The
 // recorder is the PANEL's (bound at each JS AP load); these rows drive the panel's own API — the one the section's
 // buttons call (`resumeCheckpoint`, `exportCheckpoints`, `importCheckpoints`, `clearCheckpoints`). Every row SETS its
 // state: the Record setting ON and the solver mode ON (session overrides, restored), and no stored runs
 // (`isolatesJsSaves` empties the checkpoint DATABASE for the row and puts the person's back after it).
-// ⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08): the runs live in IndexedDB (`seedlingCheckpointIdb.js`), one row
+// ⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08): the runs live in IndexedDB (`seedlingCheckpointIdb.js`), one row
 // per run; ⚖ Q1 "Keep both": a new walk or a resumed walk is a NEW run, nothing is erased until Clear.
 
 const CKPT_RECORD_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRecord';
@@ -7703,7 +7703,7 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-// ── ⛓⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10): the newest N runs per room; each run collapsed ─────────
+// ── ⛓⛓ seedling-checkpoints-limits (⚖ the maintainer 2026-12-10): the newest N runs per room; each run collapsed ─────────
 const CKPT_RUNS_KEPT_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRunsKept';
 const CKPT_ROOMS_KEPT_KEY = 'moduleSettings.flashPanel.seedlingCheckpointsRoomsKept';
 
@@ -7785,7 +7785,7 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-// ── ⛓⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "add indexed db to the storage panel"): THE STORAGE PANEL ──
+// ── ⛓⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08: "add indexed db to the storage panel"): THE STORAGE PANEL ──
 export async function seedlingJsRuntimeCheckpointsStoragePanelClear(tc) {
     return withCheckpointSettings(tc, async () => {
         const up = await ckptAtlasUp(tc, 'sp');
@@ -7847,7 +7847,7 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-// ── ⛓⛓ seedling-checkpoint-deep-resume (⚖ Robert 2026-12-07, "Retry until settled"): A DEEP CHECKPOINT, A FRESH PAGE ─
+// ── ⛓⛓ seedling-checkpoint-deep-resume (⚖ the maintainer 2026-12-07, "Retry until settled"): A DEEP CHECKPOINT, A FRESH PAGE ─
 //
 // The record is hammer-l69-s2's: taken on seedling_playthrough seed 1 (JS) at the level_70 → level_69 pit arrival, 64
 // checks (31 item locations, 33 events) at sphere 9.1. Its `ap.checked` is SORTED (`makeCheckpointRecord`), and four

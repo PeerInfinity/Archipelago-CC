@@ -4,7 +4,7 @@
  * MEASURED 2026-12-04 at ec4603435b: 38 presets, 1,192 maze payloads in their main rules files (+6 more in the
  * multiworld `_P*` per-player copies of the same rooms). S4's door opened 1,179 of the 1,192 and refused 13 BY NAME, all
  * in `seedling_playthrough_maze` — a count taken WITHOUT the hosted lab's load check. lab-maze-refused-rooms-fix
- * (⚖ Robert 2026-12-04; ⚖ lab-14 2026-12-05 refuse-by-name) fixed the 13's round trip and added the lab's own load check
+ * (⚖ the maintainer 2026-12-04; ⚖ lab-14 2026-12-05 refuse-by-name) fixed the 13's round trip and added the lab's own load check
  * (`labLoadRefusal`, the real `validateRegionLibrary`): the door opens **1,066** and refuses **126** BY NAME — every
  * Seedling-derived room (116 `seedling_playthrough_maze` + 10 `seedling_atlas_maze`), whose exits ALL have no boundary
  * side, which a region library cannot declare. Every row is the door's own `roomBaseline`: the lab's load check, then
@@ -17,7 +17,7 @@
  * accepts; and the capture serializer adds `action_lib` to EXACTLY the payloads whose carried `struck_from` names an
  * action — every other room's capture is byte-identical to `serializeMazeWorld`'s.
  *
- * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3 "Allow interior exits"; ⚖ design-13 STOP B): a region library declares
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ the maintainer R3 "Allow interior exits"; ⚖ design-13 STOP B): a region library declares
  * interior exits (`exit_sides` edge sides only, `interior_exits` counted), so the door opens **all 1,192** and refuses
  * **0** — the 126 VIEW-ONLY. The same sweep pins, through the REAL loader (`parseRegionLibrary` →
  * `validateRegionLibrary` with the registry's capability check): every Seedling-derived room in a one-entry library AND

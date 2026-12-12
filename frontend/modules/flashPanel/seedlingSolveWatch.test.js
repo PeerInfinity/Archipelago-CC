@@ -1,5 +1,5 @@
 /**
- * seedlingSolveWatch — ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ Robert 2026-11-11): the Solver section's
+ * seedlingSolveWatch — ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ the maintainer 2026-11-11): the Solver section's
  * default view, model and DOM. Streams are hand-built in the shape `seedling-solve-progress.md` §2/§7 documents, with
  * the numbers of the design's L12 demo (a 561-tick plain walk, then a 328-tick dashing route; window 85, budget 640).
  *

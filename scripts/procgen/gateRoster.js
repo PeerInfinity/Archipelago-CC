@@ -459,7 +459,7 @@ export function ciPathsIn(text, { file = '(text)' } = {}) {
             + 'take the gate off every push silently');
     }
     /**
-     * ⚖ Robert 2026-11-02 CI manual-only P4 — **`@ci-paths-slice declared`: ON A SLICE-BRANCH PUSH,
+     * ⚖ the maintainer 2026-11-02 CI manual-only P4 — **`@ci-paths-slice declared`: ON A SLICE-BRANCH PUSH,
      * ONLY THE DECLARED GLOBS (and the gate file itself) TRIGGER THE ARM.** The derived import closure
      * (`ciPathFilter.closureFilter`) still decides on every other run that path-filters; main and
      * js-land/** train pushes, PRs and dispatches run the arm outright (the plan job's `ALL`). Opt-in

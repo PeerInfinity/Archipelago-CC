@@ -423,7 +423,7 @@ export class SeedlingRegionGlue {
     }
 
     /**
-     * ⛓⛓ RE1 — RE-DERIVE THE GAME-STATE EVENTS AFTER A RESET (⚖ Robert 2026-11-14; design-reconnect-events.md §5).
+     * ⛓⛓ RE1 — RE-DERIVE THE GAME-STATE EVENTS AFTER A RESET (⚖ the maintainer 2026-11-14; design-reconnect-events.md §5).
      * Runs on `CONNECTED_STATE_APPLIED_EVENT` (a reconnect's `Connected` reset has been applied) and on
      * `RULES_RELOADED_IN_PLACE_EVENT` (the state manager was rebuilt, the game was not). Re-applies the game's flags ∪
      * what was collected ∪ what the state manager had checked (`SeedlingEventCollector.onRederive`), each through the

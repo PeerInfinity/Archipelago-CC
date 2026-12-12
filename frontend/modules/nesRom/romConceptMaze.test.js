@@ -1,6 +1,6 @@
 /**
  * nes-maze-rom S4: the maze-only concept world `concept_maze` AP_1 as a ROM, with ZERO engine commits (the S3d
- * engine release as it stands). The world (procgenPipeline `CONCEPT_MAZE_STATE`, ⚖ Robert 2026-12-10 Q8: a
+ * engine release as it stands). The world (procgenPipeline `CONCEPT_MAZE_STATE`, ⚖ the maintainer 2026-12-10 Q8: a
  * committed preset) has both concept gates in the maze, guardian (the sword's rule) and water (the swim's), and two
  * coloured keys behind plain rule gates. Built on demand in memory (ROMs are never committed, ⚖ 852cb36e).
  *

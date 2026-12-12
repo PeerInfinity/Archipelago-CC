@@ -1631,7 +1631,7 @@ export function createInPlaceSolveService({ clock = () => Date.now() } = {}) {
  *   RE-ARRIVAL: re-boot the room at its arrival, so the next solve is a FRESH one. true = queued. null (the default,
  *   every caller but `jsRuntimeCore`) = no fallback: a refused continuation is declined, as before.
  *
- * ⛓⛓ seedling-js-held-retry (⚖ Robert 2026-11-27: "Fix the retry only" → "Include the fallback") — the wasm page's
+ * ⛓⛓ seedling-js-held-retry (⚖ the maintainer 2026-11-27: "Fix the retry only" → "Include the fallback") — the wasm page's
  * two solve policies (`seedlingWasmPlayback.js` `pollSolve` / `retrySolve` / `fallback`), on the JS page:
  *  1. THE HELD RETRY — an answer CUT at its work budget (`budgetCut`) is handed to `wasmPlayback.expiryAction`:
  *     `provisional` (a plan) plays; `retry` (a refusal, a pass the cut left unanswered, `MAX_SOLVE_RETRIES` not

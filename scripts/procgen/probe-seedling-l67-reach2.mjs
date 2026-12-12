@@ -138,7 +138,7 @@ async function runTape(tape) {
         }
         const drained = await botJson('botDrain');
         const { writeFileSync } = await import('node:fs');
-        writeFileSync(join('/tmp/claude-1000/-home-robert-CC-Archipelago-CC/'
+        writeFileSync(join('/tmp/claude-1000/<project-memory-dir>/'
             + '46a1878c-7a4d-4116-991b-56046e7b05d5/scratchpad', `${tape.name}.drain.json`),
             JSON.stringify(drained));
         const finals = (drained.ticks ?? []).at(-1) ?? {};

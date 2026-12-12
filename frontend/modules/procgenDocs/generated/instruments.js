@@ -2387,7 +2387,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "nes-maze-rom S4: THE MAZE-ONLY CONCEPT WORLD, PLAYED — the committed `concept_maze` preset (`make-seedling-spiral-room-preset.mjs --state=concept-maze`, from `CONCEPT_MAZE_STATE`; ⚖ Robert 2026-12-10, Q8: committed as a new preset, playable from the preset list) played end to end in a headless page with real keys.",
+            "oneLiner": "nes-maze-rom S4: THE MAZE-ONLY CONCEPT WORLD, PLAYED — the committed `concept_maze` preset (`make-seedling-spiral-room-preset.mjs --state=concept-maze`, from `CONCEPT_MAZE_STATE`; ⚖ the maintainer 2026-12-10, Q8: committed as a new preset, playable from the preset list) played end to end in a headless page with real keys.",
             "path": "scripts/procgen/check-concept-maze-play.mjs"
         },
         {
@@ -5032,7 +5032,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "check-seedling-lab-library — DOCUMENT LIBRARY B3: the Seedling lab saves into the document library by itself. \"Save points make versions; reload opens clean.\" (⚖ Robert Q1 \"Save points\", Q2 \"Draft, marked won't play\".)",
+            "oneLiner": "check-seedling-lab-library — DOCUMENT LIBRARY B3: the Seedling lab saves into the document library by itself. \"Save points make versions; reload opens clean.\" (⚖ the maintainer Q1 \"Save points\", Q2 \"Draft, marked won't play\".)",
             "path": "scripts/procgen/check-seedling-lab-library.mjs"
         },
         {
@@ -6571,7 +6571,7 @@ export const INSTRUMENTS = frz({
                     "name": "help"
                 }
             ],
-            "oneLiner": "The wallflyer no-hit gates, DERIVED from the transcribed physics and CHECKED against the per-room table (slice rules-nohit-wand-crosscheck, ⚖ Robert 2026-11-15 \"Wand L22 + CI cross-check (Recommended)\"; the derivation itself is slice rules-nohit-derivation's, moved here from its evidence directory).",
+            "oneLiner": "The wallflyer no-hit gates, DERIVED from the transcribed physics and CHECKED against the per-room table (slice rules-nohit-wand-crosscheck, ⚖ the maintainer 2026-11-15 \"Wand L22 + CI cross-check (Recommended)\"; the derivation itself is slice rules-nohit-derivation's, moved here from its evidence directory).",
             "path": "scripts/procgen/derive-seedling-wallflyer-nohit.mjs"
         },
         {
@@ -13592,7 +13592,7 @@ export const INSTRUMENTS = frz({
                     "name": "help"
                 }
             ],
-            "oneLiner": "MEASUREMENT (slice tile-rules-automation-r-a1, ⚖ Robert 2026-11-02: \"Route A, R-A1 first (Recommended)\"): the DERIVED-RULES TABLE.",
+            "oneLiner": "MEASUREMENT (slice tile-rules-automation-r-a1, ⚖ the maintainer 2026-11-02: \"Route A, R-A1 first (Recommended)\"): the DERIVED-RULES TABLE.",
             "path": "scripts/procgen/probe-seedling-derived-rules.mjs"
         },
         {
@@ -16815,7 +16815,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "Seedling's L80 LAVATRAP ARMED ON A FRESH START, ON THE GAME (slice tile-l80-armed-start; landed as the WITNESS PIN by slice tile-l80-armed-start-witness, ⚖ Robert 2026-12-04 \"Close, land probe\"): does the game reel a player who starts at (4,8)'s centre and steps into (5,6)'s disc?",
+            "oneLiner": "Seedling's L80 LAVATRAP ARMED ON A FRESH START, ON THE GAME (slice tile-l80-armed-start; landed as the WITNESS PIN by slice tile-l80-armed-start-witness, ⚖ the maintainer 2026-12-04 \"Close, land probe\"): does the game reel a player who starts at (4,8)'s centre and steps into (5,6)'s disc?",
             "path": "scripts/procgen/probe-seedling-l80-armed-start.mjs"
         },
         {
@@ -22637,7 +22637,7 @@ export const INSTRUMENTS = frz({
                     "name": "help"
                 }
             ],
-            "oneLiner": "refresh-seedling-derived-rules — **THE DERIVED-RULE TABLE'S REFRESH, AS ONE COMMAND: DISPATCH → FETCH → COPY → CHAIN → COUNT CHECK** (slice rule-table-doc-command; ⚖ Robert 2026-11-17 \"Rule-table doc + command (Recommended)\").",
+            "oneLiner": "refresh-seedling-derived-rules — **THE DERIVED-RULE TABLE'S REFRESH, AS ONE COMMAND: DISPATCH → FETCH → COPY → CHAIN → COUNT CHECK** (slice rule-table-doc-command; ⚖ the maintainer 2026-11-17 \"Rule-table doc + command (Recommended)\").",
             "path": "scripts/procgen/refresh-seedling-derived-rules.mjs"
         },
         {
@@ -22695,7 +22695,7 @@ export const INSTRUMENTS = frz({
                     "name": "help"
                 }
             ],
-            "oneLiner": "regen-seedling — **THE SEEDLING PLAYTHROUGH PRODUCER CHAIN, IN ORDER, AS ONE COMMAND** (slice seedling-regen-chain; ⚖ Robert 2026-11-17 \"Regen-chain command (Recommended)\").",
+            "oneLiner": "regen-seedling — **THE SEEDLING PLAYTHROUGH PRODUCER CHAIN, IN ORDER, AS ONE COMMAND** (slice seedling-regen-chain; ⚖ the maintainer 2026-11-17 \"Regen-chain command (Recommended)\").",
             "path": "scripts/procgen/regen-seedling.mjs"
         },
         {

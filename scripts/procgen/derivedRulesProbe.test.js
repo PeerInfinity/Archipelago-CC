@@ -1,5 +1,5 @@
 /**
- * THE DERIVED-RULES PROBE's pieces on real compiles (session tile-rules-automation-r-a1, ⚖ Robert 2026-11-02 "Route A, R-A1
+ * THE DERIVED-RULES PROBE's pieces on real compiles (session tile-rules-automation-r-a1, ⚖ the maintainer 2026-11-02 "Route A, R-A1
  * first"). The whole game runs on CI (`probe-seedling-derived-rules.mjs`, ~70 s and a 6 GB heap per shard); here, the
  * smallest compiles that show each label's reason, with expectations taken from the W0 sizing's measurements — never
  * from this code:
@@ -136,7 +136,7 @@ describe('the explained problems (OPEN_L63 is path-vs-edge, block-state framing;
     it('OPEN_L63 is named by the certifier row the slow tier pins open, and labelled path-vs-edge', async () => {
         const { EXPLAINED_PROBLEMS } = await import('./probe-seedling-derived-rules.mjs');
         const OPEN_L63 = 'level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false';
-        // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): + the two Wand-only sub-region reaches the maze tiles
+        // ⛓ tile-k-arm-prime (⚖ the maintainer 2026-12-06 "Name them, keep going"): + the two Wand-only sub-region reaches the maze tiles
         //   still admit (K's tile cut holds the Wand; ARM' is a row term). Both labelled path-vs-edge (compare: looser).
         expect(EXPLAINED_PROBLEMS.map((x) => [x.label, x.as])).toEqual([
             ['level_63__r6c9 → level_63__r0c1', 'path-vs-edge'],

@@ -29,7 +29,7 @@ const matrixLength = () => JSON.parse(/^ {8}shard: (\[.*\])$/m.exec(trainJob())[
 const assignment = (shards) => Object.fromEntries(shards.flatMap((s) => s.files.map((f) => [f, s.shard])));
 
 // The roots of vitest.train.config.js's include globs (pinned below): frontend/, and scripts/procgen/ for the CLI
-// checks wrapped beside their scripts (⚖ Robert 2026-11-17, "Train tier + nightly").
+// checks wrapped beside their scripts (⚖ the maintainer 2026-11-17, "Train tier + nightly").
 const TRAIN_ROOTS = ['frontend', 'scripts/procgen'];
 
 describe('the committed train tier', () => {
@@ -49,7 +49,7 @@ describe('the committed train tier', () => {
         expect(shards.flatMap((s) => s.files).sort()).toEqual([...files].sort());
     });
 
-    // ⚖ Robert 2026-11-08: warn, never fail. Cost rows only balance the shards; the
+    // ⚖ the maintainer 2026-11-08: warn, never fail. Cost rows only balance the shards; the
     // partition check above is what keeps every file running.
     it('reports a cost row with no file and a file with no cost row, without failing', () => {
         for (const f of staleTrainCosts(files, costs)) console.log(`::warning title=train shard plan::cost row for a file that no longer exists: ${f}`);

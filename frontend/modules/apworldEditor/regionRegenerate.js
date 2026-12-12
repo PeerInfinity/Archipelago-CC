@@ -326,7 +326,7 @@ export function buildDocumentRegionSpec(doc, player, region, { size, substrate }
     };
 }
 
-/* ── P5d: the region's ENTRY GATE, recovered (⚖ Robert 2026-11-05) ────── */
+/* ── P5d: the region's ENTRY GATE, recovered (⚖ the maintainer 2026-11-05) ────── */
 
 /**
  * ⛓ The items every player inside `region` holds, among `candidates`: X is held
@@ -574,7 +574,7 @@ export function regenerateRegionEntry({
         const own = documentContentOf(doc, player);
         if (own.length) params[RECORDED_CONTENT_KEY] = own;
     }
-    // ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06, "Yes, keep them") — the same for the world's "what exists" packs:
+    // ⛓ CONTENT SETS HAZ-2 (⚖ the maintainer 2026-12-06, "Yes, keep them") — the same for the world's "what exists" packs:
     //   the document's recorded list when the caller's params name none (`existsForRebuild`), so a rebuilt room keeps
     //   them (an attached job) or is refused by name (a caller with no set). Nothing when the document records none.
     if (!(RECORDED_EXISTS_KEY in params)) {

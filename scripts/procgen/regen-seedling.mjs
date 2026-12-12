@@ -1,6 +1,6 @@
 /**
  * regen-seedling — **THE SEEDLING PLAYTHROUGH PRODUCER CHAIN, IN ORDER, AS ONE COMMAND** (slice seedling-regen-chain;
- * ⚖ Robert 2026-11-17 "Regen-chain command (Recommended)").
+ * ⚖ the maintainer 2026-11-17 "Regen-chain command (Recommended)").
  *
  * The playthrough's committed artifacts are made by ten steps that each read what the step before wrote. The order was
  * written down only in commit messages (`d416af4243`, the L99 kill-lock re-record) and its report; `STEPS` below is that

@@ -1,5 +1,5 @@
 /**
- * ⛓ THE RUNNING WASM BUILD'S `capabilities` REACH THE PLAYBACK (slice p4h-capabilities-restore; ⚖ Robert 2026-11-28,
+ * ⛓ THE RUNNING WASM BUILD'S `capabilities` REACH THE PLAYBACK (slice p4h-capabilities-restore; ⚖ the maintainer 2026-11-28,
  * "Fix train alone, before P2").
  *
  * seedling-p4h-beside put two lines in `flashPanelUI.js`: the AP load records what the running build DECLARES in

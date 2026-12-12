@@ -2,7 +2,7 @@
 /**
  * multiclient-sweep-summary.js — the morning read of the NIGHTLY multiclient sweep
  * (.github/workflows/test-multiclient-nightly.yml; slice sdc-multiclient-guard,
- * ⚖ Robert 2026-12-02, "On push + nightly": "a nightly run of the full multiclient
+ * ⚖ the maintainer 2026-12-02, "On push + nightly": "a nightly run of the full multiclient
  * sweep on main that pushes nothing, as a drift signal").
  *
  * Reads the shard results the nightly's summary job downloaded:

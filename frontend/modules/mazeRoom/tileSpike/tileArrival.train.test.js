@@ -1,6 +1,6 @@
 /**
- * ⛓ tile-arrival-fix — the TRAIN pins (⚖ Robert 2026-12-09 "Game's tile, 1 exception"; the exception dropped by
- * tile-door-sink, ⚖ Robert 2026-12-10).
+ * ⛓ tile-arrival-fix — the TRAIN pins (⚖ the maintainer 2026-12-09 "Game's tile, 1 exception"; the exception dropped by
+ * tile-door-sink, ⚖ the maintainer 2026-12-10).
  *
  * (b) PLAY SOUNDNESS, whole game: the certifier over every region, judged at maze PLAY's landings (`landings`,
  *     test-only), raises exactly the 3 named `EXPLAINED_PROBLEMS` — none of the 14 rows the first-exit pick raised.

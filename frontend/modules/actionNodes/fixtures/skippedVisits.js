@@ -1,6 +1,6 @@
 /**
  * actionNodes/fixtures/skippedVisits — **A VISIT THE RUN NEVER MADE, ALLOWED ONLY ONCE THE CASE WAS WON** (AN-COUNTTEN-1,
- * Robert's ruling 20abbdf8: "Allow it; fix the test"), for the typed record rows (`typedRecordByPage`).
+ * The maintainer's ruling 20abbdf8: "Allow it; fix the test"), for the typed record rows (`typedRecordByPage`).
  *
  * The record holds the visits the run made. A visit it never made (its first loop known only from its paper,
  * `byPaper` in `mysteryFirstLoops.js`) is allowed only when the case was won in the last loop played, so no loop was

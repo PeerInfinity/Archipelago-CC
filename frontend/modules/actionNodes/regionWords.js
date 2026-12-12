@@ -2,7 +2,7 @@
  * actionNodes/regionWords — **EVERY PLAYER-VISIBLE WORD OF REGIONS AND TRAVEL** (AN-REGIONS-1), in one place.
  *
  * The wording follows the mystery game's own box (`ui/world.js`: "You are at the quay.", "1 h to get to the
- * boatyard"). ⚑ Proposed to Robert through mpa-3 (Phase 0 §6); a ruling changes the words here and nowhere else.
+ * boatyard"). ⚑ Proposed to the maintainer through mpa-3 (Phase 0 §6); a ruling changes the words here and nowhere else.
  * A region's own name (`regions[id].name`, a mystery export's region `label`) is the world's, used verbatim.
  *
  * Pure: no registry, no DOM, no I/O.

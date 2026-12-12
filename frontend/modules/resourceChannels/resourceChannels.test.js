@@ -398,7 +398,7 @@ describe('channel event router (index.js)', () => {
         }]);
     });
 
-    // ⚖ Robert 2026-11-09, "Honour it everywhere": the JtA/omsi mirrored
+    // ⚖ the maintainer 2026-11-09, "Honour it everywhere": the JtA/omsi mirrored
     // drains honour noManaDepletionReset in both loop modes.
     describe.each([['off', false], ['on', true]])('noManaDepletionReset, loop mode %s', (_l, loopOn) => {
         it('flag on: a drain that empties the pool runs it negative, with no reset and no teleport', () => {

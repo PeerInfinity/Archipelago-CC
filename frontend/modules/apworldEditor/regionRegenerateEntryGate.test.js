@@ -1,5 +1,5 @@
 /**
- * apworldEditor — P5d (⚖ Robert 2026-11-05: "Recover it, lock as fallback"; "Save it"; "All,
+ * apworldEditor — P5d (⚖ the maintainer 2026-11-05: "Recover it, lock as fallback"; "Save it"; "All,
  * measured first"; "(a) Use the fallback"): **A REGENERATE REBUILDS A REGION WITH THE LOGIC
  * IT WAS GENERATED WITH.**
  *

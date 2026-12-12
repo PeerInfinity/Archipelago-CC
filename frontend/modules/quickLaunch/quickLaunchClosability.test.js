@@ -1,5 +1,5 @@
 /**
- * S2 (⚖ Robert 2026-12-09): Quick Launch's three-state dot (Q1 "Three states",
+ * S2 (⚖ the maintainer 2026-12-09): Quick Launch's three-state dot (Q1 "Three states",
  * uuid 4fd6bb0a), its missing close control (Q3, uuid de1838e2) and its greyed
  * Modules checkbox (Q4 "Lock it", uuid 1d16b061). The in-app rows
  * (quickLaunchTests.js) drive the live layout; these pin the pure parts.

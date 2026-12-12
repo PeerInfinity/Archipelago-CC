@@ -47,7 +47,7 @@
     },
     {
       "name": "Pokemon Emerald.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Celeste (Open World).yaml",
@@ -59,47 +59,47 @@
     },
     {
       "name": "SMZ3.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Bomb Rush Cyberfunk.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Jak and Daxter The Precursor Legacy.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Lingo.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Pokemon Red and Blue.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Secret of Evermore.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Starcraft 2.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Stardew Valley.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Super Metroid.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Yacht Dice.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Yu-Gi-Oh! 2006.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     }
   ],
   "ut_fuzz_exclude_list_comment": "Excluded from UT fuzz tests (bundled worlds) -- typically hangs or timeouts.",
@@ -141,51 +141,51 @@
     },
     {
       "name": "Jak and Daxter The Precursor Legacy.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Pokemon Emerald.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Pokemon Red and Blue.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Stardew Valley.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "SMZ3.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Yacht Dice.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Yu-Gi-Oh! 2006.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Bomb Rush Cyberfunk.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Lingo.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Secret of Evermore.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Starcraft 2.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Super Metroid.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     }
   ],
   "worldgen_test_exclude_list_comment": "Excluded from world-generator tests and worldgen preset generation.",
@@ -200,7 +200,7 @@
     },
     {
       "name": "Bomb Rush Cyberfunk.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Celeste (Open World).yaml",
@@ -220,7 +220,7 @@
     },
     {
       "name": "Lingo.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Raft.yaml",
@@ -228,19 +228,19 @@
     },
     {
       "name": "Secret of Evermore.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Starcraft 2.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Stardew Valley.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Super Metroid.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "The Witness.yaml",
@@ -252,7 +252,7 @@
     },
     {
       "name": "Yacht Dice.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "DOOM 1993.yaml",
@@ -292,23 +292,23 @@
     },
     {
       "name": "Pokemon Red and Blue.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Yu-Gi-Oh! 2006.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Jak and Daxter The Precursor Legacy.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "Pokemon Emerald.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     },
     {
       "name": "SMZ3.yaml",
-      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling)."
+      "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
     }
   ],
   "worldgen_generation_whitelist_comment": "WHITELIST (not an exclude list): the ONLY base templates for which scripts/utils/generate_all_templates.sh (run by generate-presets.yml) generates and commits a worlds/<x>_worldgen world and its frontend/presets/<x>_worldgen preset -- applied via list-template-files.py --include, AFTER the exclude lists. Everything else's worldgen variant is transient: test-world-generator.py builds and deletes it. bounce and the cloudberry worlds are hand-committed worldgen worlds, not produced by the script, and are preserved at release by scripts/release/preserved-dev-presets.txt.",

@@ -1,4 +1,4 @@
-// F3, slice lab-edit-version-lineage (⚖ Robert 2026-12-03 "Versions, then maze fix") — the in-app row for EDIT ▸ OF A
+// F3, slice lab-edit-version-lineage (⚖ the maintainer 2026-12-03 "Versions, then maze fix") — the in-app row for EDIT ▸ OF A
 // LAB SETS VERSION CONTINUES ITS LINEAGE. A lab set's v1 (the lab writer's, in the row's OWN database, asserted absent at
 // the start) is played through the Lab sets Load; Edit ▸ room 10 hands it to the hosted Seedling lab, which confirms
 // the named version in its own library and says so; ONE tile painted, CLOSE. The Flash panel offers "saved as version
@@ -231,7 +231,7 @@ async function editOfLabSetsVersionContinuesLineage(tc) {
     tc.assertEqual('a bundle\'s Edit ▸ names NO lineage', 'null', JSON.stringify(two.answer.lineage ?? null));
     tc.reportCondition(`…and says why in its log: "${two.answer.why}"`,
       / as a new lab set \(the game was not loaded from Lab sets\)$/.test(two.answer.why));
-    // ⚖ Robert Q2 2026-12-03 (status-line fix): a hand-over that names no lab set CLEARS the lab's save line, which
+    // ⚖ the maintainer Q2 2026-12-03 (status-line fix): a hand-over that names no lab set CLEARS the lab's save line, which
     //   would otherwise still name Lab sets version 2 (leg 1's close).
     tc.reportCondition(`the bundle's hand-over names no lab set, so the lab's save line is cleared: "${two.statusLine}"`,
       two.statusLine === '');
@@ -259,7 +259,7 @@ async function editOfLabSetsVersionContinuesLineage(tc) {
 registerTest({
   id: ROW_ID,
   name: 'Seedling JS runtime: Edit ▸ of a Lab sets version saves its close as the next version of that set; a bundle\'s starts a new set',
-  description: 'F3 (⚖ Robert 2026-12-03 "Versions, then maze fix"): a lab set\'s v1 plays through the Lab sets Load; Edit ▸ '
+  description: 'F3 (⚖ the maintainer 2026-12-03 "Versions, then maze fix"): a lab set\'s v1 plays through the Lab sets Load; Edit ▸ '
     + 'room 10 names that version, the hosted Seedling lab confirms it in its own library and says so; one PAINT click, '
     + 'CLOSE; the Flash panel says "saved as version 2 of …" and nothing swaps; Lab sets lists v1 and v2 under one '
     + 'lineage; Play it plays v2 with the edited tile, and the Presets module then names v2. Control: v1\'s members as '

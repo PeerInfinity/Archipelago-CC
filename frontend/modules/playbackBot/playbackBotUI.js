@@ -30,7 +30,7 @@ import { planDiscoveryGoal } from './discoveryPlanner.js';
 import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
 const DEFAULT_RATE_HZ = 4;
-// ⚖ (Robert 2026-12-04, 1e5b59ad / 9566248d) The bot's Step button: the shared bar's ⏯ read as play/pause, so the
+// ⚖ (the maintainer 2026-12-04, 1e5b59ad / 9566248d) The bot's Step button: the shared bar's ⏯ read as play/pause, so the
 // bot relabels its own button (the shared bar, and the Maze Room's, keep ⏯).
 export const BOT_STEP_GLYPH = '▶|';
 export const BOT_STEP_TITLE = 'Step: advance one move';
@@ -440,7 +440,7 @@ export class PlaybackBotUI {
     }
 
     /**
-     * ⚖ (Robert 2026-12-04, ed08264e) The ☑ Instant box is the ONLY thing that turns Instant on or off: while it is
+     * ⚖ (the maintainer 2026-12-04, ed08264e) The ☑ Instant box is the ONLY thing that turns Instant on or off: while it is
      * ticked, every leg runs at once, whether ▶ Play or ⏯ Step started it (sphere queue, discovery, direct play).
      * ▶, ⏯, ⏹, ↺ and the Speed never clear it. It has no effect under the timer source or in Loop mode, and it is not
      * saved (it starts off, like the Speed). Takes effect from the next leg.

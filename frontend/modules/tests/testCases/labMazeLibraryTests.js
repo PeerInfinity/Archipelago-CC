@@ -1,4 +1,4 @@
-// Document library B4 (⚖ Robert 2026-11-29, "Self-contained lab Seedling, then B4/B7") — the in-app row for THE MAZE
+// Document library B4 (⚖ the maintainer 2026-11-29, "Self-contained lab Seedling, then B4/B7") — the in-app row for THE MAZE
 // LAB'S WRITER: the hosted maze lab, on the row's OWN database (asserted absent at the start, so the library starts
 // EMPTY), saves v1 (the demo pack closed into a ring, REPORT) and v2 (one wall tile of room 0 opened, room CLOSE) in
 // ONE lineage; the app's "Lab sets" list (B6, no maze special case) shows both under that lineage; Load v2, then Load
@@ -318,7 +318,7 @@ registerTest({
  * absent, deleted at the end), so the lab writer's room-close save never reaches the reader's library.
  */
 const DOOR_ROW_ID = 'maze-loaded-room-lab-door';
-// ⛓ ⚖ Robert 2026-12-04 (A): the lab files the close, as at every lab door (a lone room: a won't-play draft, measured);
+// ⛓ ⚖ the maintainer 2026-12-04 (A): the lab files the close, as at every lab door (a lone room: a won't-play draft, measured);
 //   the row asserts it is, in the row's own database.
 const DOOR_PRESET = './presets/procgen_maze/AP_1/AP_1_rules.json';
 
@@ -435,7 +435,7 @@ async function testMazeLoadedRoomLabDoor(tc) {
     tc.reportCondition('the Verifier re-ran on the edited room',
       !!panel._verifierResult && panel._verifierResult !== verifierBefore && !panel._verifierResult.error);
 
-    // ── ⚖ Robert 2026-12-04 (A), "Yes, like every lab door": the lab's writer FILES the close, as at every lab door.
+    // ── ⚖ the maintainer 2026-12-04 (A), "Yes, like every lab door": the lab's writer FILES the close, as at every lab door.
     //    MEASURED: a lone room (a one-entry library, no links) derives no atlas, so the writer files it as a WON'T-PLAY
     //    DRAFT (savedBecause 'draft', why 'close'), exactly as it does for the APWorld door's maze room. ──
     const L = () => win()?.__labLibrary ?? null;
@@ -492,7 +492,7 @@ registerTest({
  * block-world search cannot count (`Has('Progressive Shield', count: 2)`) AND a fire rock whose `struck_from` names an
  * action S4's capture dropped — both causes the slice fixed in the round trip. The room is Seedling-derived: every exit
  * is INTERIOR (side null). S4's door answered ok and the lab never held it (a SILENT refusal); fix-13 refused it BY NAME.
- * F1 lab-maze-interior-exits (⚖ Robert R3; ⚖ design-13 STOP B): a region library declares interior exits, so the lab
+ * F1 lab-maze-interior-exits (⚖ the maintainer R3; ⚖ design-13 STOP B): a region library declares interior exits, so the lab
  * LOADS it and opens it VIEW-ONLY (F2: its sentence names its Seedling level and the copy) — it says so, lists every exit (interior), refuses a painted wall by name with
  * no op taken, and the close comes back unchanged; the panel's room, obstacles, actions and player are untouched and its
  * Verifier still refuses the count with the engine's sentence (parity). The frame runs on the row's OWN library database
@@ -559,7 +559,7 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
     tc.reportCondition('precondition: the panel\'s Verifier refuses the counted gate with the engine\'s sentence',
       /needs 2× 'Progressive Shield'/.test(panel._verifierResult?.error ?? ''));
 
-    // ── the door: F1 lab-maze-interior-exits (⚖ Robert R3; ⚖ design-13 STOP B) — a region library declares interior
+    // ── the door: F1 lab-maze-interior-exits (⚖ the maintainer R3; ⚖ design-13 STOP B) — a region library declares interior
     //    exits, so the hosted lab LOADS the Seedling room's document and opens it VIEW-ONLY. (fix-13: the
     //    door refused it by name, `exit_sides … no boundary side`; S4: ok, then the lab silently never held it.) ──
     const results = [];
@@ -571,7 +571,7 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
     tc.reportCondition(`the lab opened ${REFUSED_ROOM} in its SET arm (room 0 of the door's one-room library)`, !!opened);
     if (!opened) return tc.getOverallResult();
     const status = () => doc()?.getElementById('status')?.textContent ?? '';
-    // ⛓ F2 (⚖ Robert Q1, § 5.4 #4): the sentence names the Seedling level and the copy, no longer "until F2"
+    // ⛓ F2 (⚖ the maintainer Q1, § 5.4 #4): the sentence names the Seedling level and the copy, no longer "until F2"
     const VIEW_ONLY = /is derived from Seedling level 53: the lab opens it VIEW-ONLY \(edit the level in the Seedling editor, or press 'Make an editable copy'\)\. Nothing was changed\./;
     tc.reportCondition('the lab SAYS the room is open view-only, naming its Seedling level and the copy',
       /^OPENED room 0 \("level_53__r2c2"\) VIEW-ONLY — /.test(status()) && VIEW_ONLY.test(status()));
@@ -606,7 +606,7 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
     const back = await tc.pollForValue(() => (results.length ? results[0] : null), 'the door answered the close', WAIT, 50);
     tc.assertEqual('the close came back UNCHANGED', `true/false/${REFUSED_ROOM}`, `${back?.ok}/${back?.changed}/${back?.regionId}`);
     const L = () => win()?.__labLibrary ?? null;
-    // ⛓ ⚖ design-13 b1 / ⚖ Robert 920710cc: the writer never files a PLAYABLE version of a view-only room — the close
+    // ⛓ ⚖ design-13 b1 / ⚖ the maintainer 920710cc: the writer never files a PLAYABLE version of a view-only room — the close
     //   is filed as a WON'T-PLAY draft, as at every lab door whose set does not export (MEASURED: one save, draft)
     const filed = await tc.pollForValue(() => {
       const lib = L();
@@ -659,7 +659,7 @@ registerTest({
  * F2 lab-maze-derived-view-copy — APWorld editor → Edit ▸ → THE BANNER → "MAKE AN EDITABLE COPY" → A NEW LAB SET
  * ══════════════════════════════════════════════════════════════════════
  *
- * ⚖ Robert Q1 ("Refuse, point to preset"), Q2 ("New Lab set, say where"), Q4 ("Proposed wording"), 2026-12-07; ⚖ js-35
+ * ⚖ the maintainer Q1 ("Refuse, point to preset"), Q2 ("New Lab set, say where"), Q4 ("Proposed wording"), 2026-12-07; ⚖ js-35
  * (a)–(f): the APWorld editor holds seedling_playthrough_maze AP_1; its Edit ▸ on `level_4` (traps, buttons, blocks,
  * sinks, shared_world) opens the room in the HOSTED maze lab — reloaded on the row's OWN library database (asserted
  * absent) — VIEW-ONLY, with the room's ORIGINAL sent beside the document. The lab draws the banner (exact text), the
@@ -847,7 +847,7 @@ registerTest({
  * lab-maze-export-refuse-gates — A SET HOLDING A GATED ROOM IS REFUSED BY NAME, AND SAVES AS A WON'T-PLAY DRAFT
  * ══════════════════════════════════════════════════════════════════════
  *
- * ⚖ Robert 5c184d5c ("Refuse now"), 5be4aa6b ("Won't-play draft"), a96041c3 ("Name room + feature"). The hosted maze
+ * ⚖ the maintainer 5c184d5c ("Refuse now"), 5be4aa6b ("Won't-play draft"), a96041c3 ("Name room + feature"). The hosted maze
  * lab, reloaded on the row's OWN library database (asserted absent): the demo pack with ONE key door added to room 2
  * (a real lock the wall/open map cannot express), ringed, REPORT. MEASURED at base: the REPORT allowed rules.json, every
  * door FREE, and REPORT saved a version carrying those rules. Now the compile row names the room and the feature, the
@@ -859,7 +859,7 @@ const GATED_ROW_ID = 'maze-lab-set-gated-room-derived';
 const GATED_ROOM = 2;
 
 /**
- * lab-maze-export-derived-rules (step 2; ⚖ Robert 0a1abd90): the export CALLS the engine's own analysis. The row's
+ * lab-maze-export-derived-rules (step 2; ⚖ the maintainer 0a1abd90): the export CALLS the engine's own analysis. The row's
  * own document is the demo pack with room 2 given ONE feature on a free floor cell, ringed:
  *   1. a key door (C0: derives) — REPORT compiles, rules.json is enabled and the downloaded document carries the door's
  *      `key_red` gate, and the REPORT's save is a VERSION;
@@ -1000,7 +1000,7 @@ registerTest({
  * maze-lab-set-exit-pocket-opens — A POCKETED LIBRARY OPENS IN THE LAB, WON'T PLAY, AND CARVED SAVES A VERSION
  * ══════════════════════════════════════════════════════════════════════
  *
- * tile-d3-exit-pocket (⚖ Robert 2026-12-07 "Repair pack + validator", "Won't-play draft"; ⚖ design-13 ruling (C)). The
+ * tile-d3-exit-pocket (⚖ the maintainer 2026-12-07 "Repair pack + validator", "Won't-play draft"; ⚖ design-13 ruling (C)). The
  * hosted maze lab, on the row's OWN library database (asserted absent). A saved copy of the demo pack from BEFORE its
  * repair (demo-maze-pack-3dd25239, rebuilt here: every carve walled back, its identity re-stamped back to the old id)
  * is PASTED: the lab LOADS it (not "NOT LOADED") and its note names the 4 exit pockets and says it won't play; ringed,
@@ -1136,7 +1136,7 @@ registerTest({
  * F3 lab-maze-exits-entry-gates — AN AUTHORED INTERIOR EXIT AND ENTRY GATE, THROUGH THE LAB'S OWN TOOLS
  * ══════════════════════════════════════════════════════════════════════
  *
- * ⚖ Robert dabab599 (Q3 the export clause, Q4 the sentences and labels), de1838e2 (Q6 the success lines), 4fd6bb0a (Q5).
+ * ⚖ the maintainer dabab599 (Q3 the export clause, Q4 the sentences and labels), de1838e2 (Q6 the success lines), 4fd6bb0a (Q5).
  * The hosted maze lab, on the row's OWN library database (asserted absent).
  *  1. The demo pack, ringed. Room 0 opened; the Exit (interior) tool places an exit on a free floor cell (the status
  *     line says "Placed interior exit exit_4 at (x,y)."; the outline is drawn), and the Entry gate tool sets a one-way
@@ -1299,7 +1299,7 @@ async function testMazeLabAuthoredExitAndGate(tc) {
       pickSelect('gateDir', `entering this cell moving ${dir}`);
       clickCell(ex.x, ex.y);
       await tc.pollForCondition(() => S()?.openRoomOps === ops + 1, `the ${dir} gate was set`, WAIT, 50);
-      tc.reportCondition(`the gate landed on (${ex.x},${ex.y}) moving ${dir} (⚖ Robert Q6): ${status().slice(0, 80)}`,
+      tc.reportCondition(`the gate landed on (${ex.x},${ex.y}) moving ${dir} (⚖ the maintainer Q6): ${status().slice(0, 80)}`,
         status().startsWith(`Set entry gate at (${ex.x},${ex.y}) entering moving ${dir}: door_red.`));
     }
     tc.assertEqual('one gate op per approach', approaches.length, S()?.openRoomOps ?? null);
@@ -1316,7 +1316,7 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     const gateAt = freeFloor(p0, [[at.x, at.y]]);
     tc.reportCondition(`precondition: room 0 has two free floor cells (${json(at)}, ${json(gateAt)})`, !!at && !!gateAt);
     const labels = [...doc().querySelectorAll('#labSetFeatureTools button')].map((b) => b.textContent);
-    tc.assertEqual('the tool box: Exit (interior), Entry gate, Delete exit (⚖ Robert Q4 #8)',
+    tc.assertEqual('the tool box: Exit (interior), Entry gate, Delete exit (⚖ the maintainer Q4 #8)',
       json(['⊚ Exit (interior)', '⇥ Entry gate', 'Delete exit']), json(labels));
     tc.assertEqual('the palette box is still one button per PALETTE_ENTRIES row (10)', 10,
       doc().querySelectorAll('#labSetPalette button').length);
@@ -1326,7 +1326,7 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     tc.assertEqual('the click reaches ONE room tool (selectTile + the open room: 2 rect reads), not a closed room\'s too',
       2, clickCell(at.x, at.y));
     const placed = await tc.pollForCondition(() => S()?.openRoomOps === 1, 'the exit was placed (one room op)', WAIT, 50);
-    tc.assertEqual('the status line says the exit was placed (⚖ Robert Q6)', `Placed interior exit exit_4 at (${at.x},${at.y}).`,
+    tc.assertEqual('the status line says the exit was placed (⚖ the maintainer Q6)', `Placed interior exit exit_4 at (${at.x},${at.y}).`,
       placed ? status().slice(0, `Placed interior exit exit_4 at (${at.x},${at.y}).`.length) : status());
     tc.assertEqual('the placed exit is selected and outlined', 'exit/exit_4', `${S()?.featureTool?.armed}/${S()?.featureTool?.selectedExit}`);
     arm('gate');
@@ -1377,7 +1377,7 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     const rows = [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent);
     const refused = rows.find((t) => t.includes('compileRegionAtlas REFUSED')) ?? '';
     tc.log(`authored-exit compile row: ${refused}`);
-    tc.reportCondition('the REPORT refuses the compile by name, with Q3\'s clause (⚖ Robert dabab599)',
+    tc.reportCondition('the REPORT refuses the compile by name, with Q3\'s clause (⚖ the maintainer dabab599)',
       refused.includes('the room "mz_cross" ("Crossroads") cannot be exported: it carries interior exits (1 — teleporters / doors / seams). '
         + 'It is a Seedling-derived room, an editable copy of one, or a room with authored interior exits, and the lab cannot yet derive'));
     tc.assertEqual('the REPORT saved a won\'t-play DRAFT', true, draft?.draft ?? null);
@@ -1435,7 +1435,7 @@ async function testMazeLabAuthoredExitAndGate(tc) {
 registerTest({
   id: AUTHORED_ROW_ID,
   name: 'Maze lab: an interior exit and an entry gate authored with the lab\'s tools; refused at export by name, a gate alone exports as the file\'s',
-  description: 'F3 lab-maze-exits-entry-gates (⚖ Robert dabab599 Q3/Q4, de1838e2 Q6): the hosted maze lab on the row\'s own database '
+  description: 'F3 lab-maze-exits-entry-gates (⚖ the maintainer dabab599 Q3/Q4, de1838e2 Q6): the hosted maze lab on the row\'s own database '
     + '(asserted absent). The demo pack, ringed: room 0 takes an interior exit (Exit (interior) tool; "Placed interior exit…"; outlined) '
     + 'and a one-way gate (Entry gate tool); CLOSE marks it maze_native; the exit is linked to room 2; REPORT refuses the compile by '
     + 'name with Q3\'s clause and saves a won\'t-play draft holding the marked room, the side-null exit, the gate and the link. Then room '
@@ -1447,7 +1447,7 @@ registerTest({
 });
 
 /* ══════════════════════════════════════════════════════════════════════
- * lab-maze-capture-complete — A ROOM'S BLOCKS, BUTTONS AND BUTTON ACTIONS SURVIVE THE LAB (⚖ Robert 02b836f8)
+ * lab-maze-capture-complete — A ROOM'S BLOCKS, BUTTONS AND BUTTON ACTIONS SURVIVE THE LAB (⚖ the maintainer 02b836f8)
  * ══════════════════════════════════════════════════════════════════════
  *
  * The hosted maze lab, on the row's OWN library database (asserted absent). A one-room library: the demo pack's room 0
@@ -1607,7 +1607,7 @@ async function testMazeLabCaptureKeepsBlocksButtons(tc) {
 registerTest({
   id: CAPTURE_ROW_ID,
   name: 'Maze lab: a room\'s blocks, buttons and button actions survive close, Lab sets save and reload; the export is unchanged',
-  description: 'lab-maze-capture-complete (⚖ Robert 02b836f8): the hosted maze lab on the row\'s own database (asserted absent). '
+  description: 'lab-maze-capture-complete (⚖ the maintainer 02b836f8): the hosted maze lab on the row\'s own database (asserted absent). '
     + 'The demo pack\'s room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted '
     + 'as a one-room library; REPORT writes rules.json. Room 0 is opened and closed unedited (the capture runs); REPORT\'s rules.json '
     + 'equals the file\'s; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports '

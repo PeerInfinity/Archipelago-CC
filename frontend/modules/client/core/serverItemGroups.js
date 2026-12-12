@@ -3,7 +3,7 @@
 // The server's item groups for the connected slot's game. A server answers a
 // `Get` of the read-only data storage key `_read_item_name_groups_<game>` with
 // that game's `item_name_groups` ({group: [item names]}), so on connect they
-// are the record, not the rules file's copy (sdc-server-item-groups; ⚖ Robert
+// are the record, not the rules file's copy (sdc-server-item-groups; ⚖ the maintainer
 // 2026-11-15, rules-feature-inventory Q1: "Do it next").
 //
 // Measured (sdc-rules-feature-inventory, 2026-11-15, upstream AP 0.6.9, 8

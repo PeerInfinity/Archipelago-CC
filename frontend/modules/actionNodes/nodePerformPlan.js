@@ -1,7 +1,7 @@
 /**
  * actionNodes/nodePerformPlan — **WHAT A CLICK (OR THE "PERFORM ALL REMAINING" BUTTON) WOULD DO** (slice AN-3b).
  *
- * ⚖ Robert 2026-11-17T21:35:22Z: "I want to add a separate button on the repeatable nodes to perform all remaining.
+ * ⚖ the maintainer 2026-11-17T21:35:22Z: "I want to add a separate button on the repeatable nodes to perform all remaining.
  * The default click action should be to perform once. I don't want to add a right click action."
  *
  * One pure function, `planPerform(model, input, nodeId, {times})`, used by both:

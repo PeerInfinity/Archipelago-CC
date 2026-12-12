@@ -169,7 +169,7 @@ describe('LOOPS-I1 — Instant ends where normal speed ends', () => {
 });
 
 /**
- * LOOPS-I2 — ⚖ Ruling A (Robert, 2026-11-21): an action is priced ONCE, at
+ * LOOPS-I2 — ⚖ Ruling A (the maintainer, 2026-11-21): an action is priced ONCE, at
  * the region level it has when it starts, at every speed.
  *
  * The fixture explore costs 50 at level 0; from 80 XP the region levels up

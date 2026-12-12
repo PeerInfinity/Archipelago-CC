@@ -178,7 +178,7 @@ function open({ regionId, payload, mapDocument = null }, { captureDeps = null } 
 }
 
 /**
- * ⛓⛓ F2 lab-maze-derived-view-copy — **A VIEW-ONLY ROOM'S ORIGINAL TRAVELS BESIDE ITS DOCUMENT** (⚖ Robert Q2 "New Lab
+ * ⛓⛓ F2 lab-maze-derived-view-copy — **A VIEW-ONLY ROOM'S ORIGINAL TRAVELS BESIDE ITS DOCUMENT** (⚖ the maintainer Q2 "New Lab
  * set, say where", 2026-12-07; ⚖ js-35 (a)–(f)). The lab can copy a derived room only from the room ITSELF (D13-4), and
  * the document it is handed holds the lab's capture. So for a view-only room — and only for one — the session carries
  * `original` (`labProtocol`'s optional `load.original`): `{region_id, playable_payload, map_document?}`. Every host that
@@ -201,7 +201,7 @@ function originalBeside(entry, regionId, payload, mapDocument) {
 }
 
 /**
- * ⛓ F2 lab-maze-derived-view-copy (§ 5.4 #4, ⚖ Robert Q1 2026-12-07) — why the room is view-only, in the words of
+ * ⛓ F2 lab-maze-derived-view-copy (§ 5.4 #4, ⚖ the maintainer Q1 2026-12-07) — why the room is view-only, in the words of
  * `mazeDerivedCopy.viewOnlySentence`: F1's "until F2" clause is gone, and a room that names no Seedling level keeps an
  * interior-exit wording.
  */

@@ -1,6 +1,6 @@
 /**
  * ⛓ ACTIONNODES BOXES AS BLOCKS (an-boxes-tight; `floorGroups.js` `boxedDirectionLayout`, glue in
- * `layoutControlsManager.js`). ⚖ Robert, session 84c8ab35: 2026-12-07T05:59:10.491Z "Yes please." (check first whether
+ * `layoutControlsManager.js`). ⚖ the maintainer, session 84c8ab35: 2026-12-07T05:59:10.491Z "Yes please." (check first whether
  * existing code prevents the overlap) and 2026-12-07T18:16:22.149Z "Yes please." (plan the follow-up that treats each
  * ActionNodes box as one block so the boxes don't overlap). Through the panel's own builder on a headless Cytoscape:
  *   · the MIXED world (frozen seedling_playthrough + the ActionNodes regions toy, as `subRegionView.boxed.test.js`
@@ -160,7 +160,7 @@ describe('the mixed world: every ActionNodes box is one solid block', () => {
 });
 
 describe('⛓ an-boxes-followups (A): a box\'s UNLINKED members packed tight (the quay)', () => {
-    // ⚖ Robert, session 84c8ab35, 2026-12-08T00:25:50.612Z ("Yes, I want to do these follow ups.": keep a box's unlinked
+    // ⚖ the maintainer, session 84c8ab35, 2026-12-08T00:25:50.612Z ("Yes, I want to do these follow ups.": keep a box's unlinked
     // regions closer together). The quay (ferry, notice: no edge between them) measured with this file's harness: at the
     // base (9585939d35, the members' components shelf-packed 1.5 · Lref apart) 309 × 79, side by side.
     const BASE_QUAY = { w: 309, h: 79 };

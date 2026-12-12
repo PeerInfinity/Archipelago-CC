@@ -1,5 +1,5 @@
 /**
- * ⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10: "the checkpoint list for each run to be its own collapsible
+ * ⛓ seedling-checkpoints-limits (⚖ the maintainer 2026-12-10: "the checkpoint list for each run to be its own collapsible
  * section, collapsed by default") — the Checkpoints section's runs, over a minimal fake document (the suite runs in
  * node, with no DOM library): every run starts collapsed, a header click shows that run's rows, a Resume button inside
  * an open run calls `onResume` with its run and #, and the open state survives a re-render and the note.

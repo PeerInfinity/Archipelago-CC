@@ -970,7 +970,7 @@ substrate, seed, regionParams, size?, freeItems, ms}` — through
 `_saveRegionSidecar`'s own path (the op preview → the schema/placement veto →
 ONE op, one undo); the answer is the regenerate op's own description plus V0's
 count. (S1, ⚖ Q1b) The same op carries **`grants: {items: {name: def}, starting:
-[names]}`** when there is something to grant (P5d, ⚖ Robert 2026-11-05 *"Only what was
+[names]}`** when there is something to grant (P5d, ⚖ the maintainer 2026-11-05 *"Only what was
 used"*: only the candidates the built room LEANS ON — see *Grants: only what the rooms
 lean on* below): a def per granted name into
 `items[p]` (the pipeline's `grantedItemDef` shape, ids 999↓ past any id the slot
@@ -1001,7 +1001,7 @@ All Settings › apworldEditor). The worker was stopped; nothing was recorded."*
 worker is `terminate()`d on a timeout, on Cancel and after every answer, and a
 message that arrives after the outcome is ignored.
 
-**A generation the worker cannot wait on (P5c, ⚖ Robert R24, 2026-11-04).** Some
+**A generation the worker cannot wait on (P5c, ⚖ the maintainer R24, 2026-11-04).** Some
 realisers generate outside JS: cloudberry's levels are made by the Cloudberry game
 page, which only the PAGE has (a hidden same-origin frame). Such a realiser yields
 the promise of that work (an event with `await`, the pipeline's `yieldedWait`
@@ -1036,7 +1036,7 @@ as before (unit pin: the same answer object, the bytes equal to the bare op).
 
 Unit pins: `regionGenerationPending.test.js` (each pin names the mutant it kills).
 
-**Grants: only what the rooms lean on (P5d, ⚖ Robert 2026-11-05 *"Only what was used"*,
+**Grants: only what the rooms lean on (P5d, ⚖ the maintainer 2026-11-05 *"Only what was used"*,
 scope *"Both"*).** `topDownSteps.grantedLibraryItems` stays the CANDIDATE list, the
 items the realiser is handed free (so the geometry is unchanged). The grant keeps a
 candidate only when something leans on it (`topDownSteps.grantsUsedBy`):
@@ -1057,7 +1057,7 @@ moved: the top-down presets realise maze and text_adventure, which declare no li
 items. Unit pins: `procgenPipeline/grantsUsedBy.test.js`, the drift pin in
 `topDownBounce.slow.test.js`.
 
-**The entry gate, recovered (P5d, ⚖ Robert 2026-11-05).** Sphere growth hands a ZONE
+**The entry gate, recovered (P5d, ⚖ the maintainer 2026-11-05).** Sphere growth hands a ZONE
 region its entry gate (`entrance.requirement`, "what every player inside holds"), and
 the document did not carry it. So Regenerate refused a Cloudberry region whose way back
 the document writes as `Has Clouds`, and rebuilt a Double Jump region without its

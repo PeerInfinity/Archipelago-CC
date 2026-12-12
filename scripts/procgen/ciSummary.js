@@ -267,7 +267,7 @@ export function suitePassed(jobs) {
 }
 
 /**
- * ⚖ Robert 2026-11-08 — the train tier is a matrix of `Train-tier Vitest (shard k/N)`.
+ * ⚖ the maintainer 2026-11-08 — the train tier is a matrix of `Train-tier Vitest (shard k/N)`.
  * ⛔ Not VITEST_JOB's family. A skipped matrix is listed once under its UNEXPANDED
  * name, which this pattern does not match, so a skipped tier reads as not passed.
  */

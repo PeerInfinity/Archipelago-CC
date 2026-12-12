@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Seedling's L80 LAVATRAP ARMED ON A FRESH START, ON THE GAME (slice tile-l80-armed-start; landed as the WITNESS PIN by
- * slice tile-l80-armed-start-witness, ⚖ Robert 2026-12-04 "Close, land probe"): does the game reel a player who starts at
+ * slice tile-l80-armed-start-witness, ⚖ the maintainer 2026-12-04 "Close, land probe"): does the game reel a player who starts at
  * (4,8)'s centre and steps into (5,6)'s disc?
  *
  * A trap's `wait` starts TRUE (`LavaTrap.as:26`) and clears on the first frame the player is out of range (`:99-103`); the

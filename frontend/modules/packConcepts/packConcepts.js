@@ -52,7 +52,7 @@ export const PACK_CONCEPT_KINDS = Object.freeze(['character', 'place', 'object',
  * the concept row (Z.1): a tile-kind concept of kind `terrain` PRESENTS a terrain entry, and a concept that presents
  * none is `walkable`.
  *
- * ⛓ CONTENT SETS HAZ-1 (⚖ Robert 2026-12-05, Q1 "Hazard kinds in a pack"): `hazard`, a MOVING hazard's shape and
+ * ⛓ CONTENT SETS HAZ-1 (⚖ the maintainer 2026-12-05, Q1 "Hazard kinds in a pack"): `hazard`, a MOVING hazard's shape and
  * lengths (`packStructure`'s `hazard` entry). Its own kind, never a terrain pass (design-11): a terrain is static and
  * `step` reads it; a hazard moves and `step` never reads it.
  */

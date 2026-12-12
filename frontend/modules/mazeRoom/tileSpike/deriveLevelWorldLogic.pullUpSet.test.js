@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ NIT (B), FIXED (rules-engine-nit-b, ⚖ Robert 2026-11-21 "Engine nit (B) fix"): the up-set guard (`learnLattice.pullUpSet`,
+ * ⛓⛓ NIT (B), FIXED (rules-engine-nit-b, ⚖ the maintainer 2026-11-21 "Engine nit (B) fix"): the up-set guard (`learnLattice.pullUpSet`,
  * `deriveLevelWorldLogic`'s `upSetJudge`). A pull whose gate clears on an axis item makes reach NON-MONOTONE: holding the gate
  * (Seedling: the Dark Suit, never shed — `learnLattice.js` cites the AS3), a step into its disc from outside is reeled onto the
  * trap. AP rules are upward-closed, so a set may be granted only when EVERY superset reaches; the walks' `covered` skip used to

@@ -137,7 +137,7 @@ Tests: `procgenCore/levelSetCache.test.js`, `procgenCore/levelSetLibrary.test.js
 
 ### The rules carry the set and its atlas
 
-A lab-made rules.json carries what it needs to play, so the file alone plays (SC; ⚖ Robert 2026-11-29, "Self-contained lab Seedling", then "include it in the play slice"). Each slot the lab writes has, beside its references:
+A lab-made rules.json carries what it needs to play, so the file alone plays (SC; ⚖ the maintainer 2026-11-29, "Self-contained lab Seedling", then "include it in the play slice"). Each slot the lab writes has, beside its references:
 - **`region_atlas[p].level_set_document`** — the stamped level set itself. `level_set = {set_id, content_hash}` is unchanged and is its check. `levelSetReference.levelSetSlotFieldsOf(set)` writes both.
 - **`region_atlas[p].atlas_document`** — the stamped region atlas the rules were compiled from (the bundle's `region-atlas` member). `atlas_id` is its check.
 - **The writer.** The lab compile (`seedlingDemo/watchSetIdentity.js` `labSlotFieldsOf`) writes all three fields, so every door that takes the compile's rules carries them: the rules.json download, the bundle's `rules` member, the library's numbered version and *Open in APWorld Editor*. The Python round trip (world_generator → Generate.py) keeps them: the slot's `region_atlas` block is carried whole (`test/test_lab_carried_documents_roundtrip.py`).

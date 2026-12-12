@@ -276,7 +276,7 @@ export const emptyMazeOverlay = () => ({ ...emptyOverlay(), links: [] });
  * connected blobs of floor.
  *
  * ⛔⛔⛔ **AND IT REFUSES, BY NAME, A ROOM THAT GRID CANNOT EXPRESS**
- * (lab-maze-export-refuse-gates; ⚖ Robert 5c184d5c "Refuse now"). Wall-or-open
+ * (lab-maze-export-refuse-gates; ⚖ the maintainer 5c184d5c "Refuse now"). Wall-or-open
  * drops every lock, gate, rock, trap, pull and hazard, so the compile of such a
  * room is LOOSER than the room. Every compile of a maze payload that is NOT a
  * library set's export calls it (the world compiles and the all-maze download in
@@ -301,7 +301,7 @@ export function mazeGridFor(payload, { room = null } = {}) {
 
 /* ══════════════════════════════════════════════════════════════════════
  * ⛔⛔⛔ WHAT THE WALL/OPEN MAP CAN EXPRESS — AN ALLOWLIST, IN ONE PLACE
- * (lab-maze-export-refuse-gates; ⚖ Robert 2026-12-05 5c184d5c "Refuse now")
+ * (lab-maze-export-refuse-gates; ⚖ the maintainer 2026-12-05 5c184d5c "Refuse now")
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**
@@ -322,7 +322,7 @@ export function mazeGridFor(payload, { room = null } = {}) {
  *
  * ⛓ Refused today (the rest of the declared fields): `obstacles`, `entry_gates`,
  * `blocks`, `buttons`, `buttonLib`, `action_lib`, `block_lib`, `block_sinks`,
- * `traps`, `trapLib`, `pulls`, `pulsers`, `hazards` (⚖ Robert a96041c3 "Refuse
+ * `traps`, `trapLib`, `pulls`, `pulsers`, `hazards` (⚖ the maintainer a96041c3 "Refuse
  * until hazard-aware": the Maze Room panel's play loop blocks a move into one and
  * sends the player back to the entrance) and `shared_world` (the room crosses
  * into ANOTHER AP region mid-room, and the atlas exports it as one region).
@@ -444,7 +444,7 @@ export function inexpressibleFeaturesOf(payload) {
 
 /**
  * ⛓⛓ **THE ONE SENTENCE** — the REPORT's compile row, the all-maze download, a
- * world compile and the maze library's won't-play draft (⚖ Robert a96041c3
+ * world compile and the maze library's won't-play draft (⚖ the maintainer a96041c3
  * "Name room + feature") all print it. It names the room and EVERY feature,
  * each with its count, its first id and its first cell.
  */
@@ -464,7 +464,7 @@ export function exportRefusalSentence(room, features) {
 
 /* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ STEP 2 — THE ENGINE'S OWN ANALYSIS, CALLED (lab-maze-export-derived-rules;
- * ⚖ Robert 0a1abd90 "Yes, right after Refuse now")
+ * ⚖ the maintainer 0a1abd90 "Yes, right after Refuse now")
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**

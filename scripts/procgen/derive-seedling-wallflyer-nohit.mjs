@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The wallflyer no-hit gates, DERIVED from the transcribed physics and CHECKED against the per-room table (slice
- * rules-nohit-wand-crosscheck, ⚖ Robert 2026-11-15 "Wand L22 + CI cross-check (Recommended)"; the derivation itself is
+ * rules-nohit-wand-crosscheck, ⚖ the maintainer 2026-11-15 "Wand L22 + CI cross-check (Recommended)"; the derivation itself is
  * slice rules-nohit-derivation's, moved here from its evidence directory).
  *
  * ⛔ A CROSS-CHECK, NOT A RULE SOURCE (design-6). The rules read `seedlingNoHitDirectionalGates.json`, backed by game

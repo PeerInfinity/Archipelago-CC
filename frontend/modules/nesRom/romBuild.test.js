@@ -1,5 +1,5 @@
 /**
- * nes-maze-rom S3c: ROMs are built ON DEMAND, never committed (⚖ Robert 2026-12-09, "On demand, no hash":
+ * nes-maze-rom S3c: ROMs are built ON DEMAND, never committed (⚖ the maintainer 2026-12-09, "On demand, no hash":
  * Q5's committed + checked set was reversed). This pins that the on-demand build is a function of the
  * preset and the engine release alone. `scripts/nesrom/make-nes-maze-rom.mjs --out` is SPAWNED (a bare
  * node child) into a tmp dir:

@@ -961,7 +961,7 @@ export class SolveProgressView {
 /**
  * ⛓ PANEL LAYOUT (slice `seedling-panel-layout`, ⚖ the user 2026-10-24: "right below the canvas: the solver's
  * progress line") — ONE line under the game: a work bar and, ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`,
- * ⚖ Robert 2026-11-11), the Solver section's HEADLINE sentence and its sub-line (`seedlingSolveWatch.headlineOf`:
+ * ⚖ the maintainer 2026-11-11), the Solver section's HEADLINE sentence and its sub-line (`seedlingSolveWatch.headlineOf`:
  * `Planning a route on level 12 to the exit… · A route is already in hand (561 ticks). …`, `✓ Solved in 1.4 s · …`,
  * `✗ Gave up after 3.2 s · …`; `solver: no solve yet` before any), read from the same state the view holds
  * (`SolveProgressView`'s `onState`), drawn whether the Solver section is open or not. At most one render per animation frame (the view's `frame` idiom); the text is one clipped line

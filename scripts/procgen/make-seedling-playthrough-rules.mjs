@@ -218,7 +218,7 @@ const rockFireRaw = () => (rockFireRawMemo ??= buildRockFireSides(LEVELS, { buil
     arrivalTilesOf: (n) => doorLandingTiles(MAP.levels).get(n) ?? [],
 }));
 /**
- * ⛓⛓ tile-fire-breaks-rocks — THE FIRE ARM DOES NOT COUNT WHERE A PARKED HOLDER NEEDS A KILL. ⚖ Robert 2026-11-12, to
+ * ⛓⛓ tile-fire-breaks-rocks — THE FIRE ARM DOES NOT COUNT WHERE A PARKED HOLDER NEEDS A KILL. ⚖ the maintainer 2026-11-12, to
  * rules-6: "Narrow it generally (Recommended)" (option text: "In the Fire slice, a rock's Fire arm doesn't count where the
  * census says a parked holder needs a kill, derived from the census with no level literal. L16's crossing stays Spear |
  * Sword; the other kept Fire rows are unchanged."). The flame does no damage (`Player.as:178` `fireDamage = 0`; an
@@ -273,7 +273,7 @@ function narrowRockFireByHolders(raw) {
 }
 /**
  * ⛓⛓ rules-fire-arm-chaser-guard — THE FIRE ARM DOES NOT COUNT WHERE A BODY FIRE CANNOT STOP GUARDS THE CROSSING.
- * ⚖ Robert 2026-11-16: "Build the general fix (Recommended)". A rock loses its flame stances where a body in its room is
+ * ⚖ the maintainer 2026-11-16: "Build the general fix (Recommended)". A rock loses its flame stances where a body in its room is
  * (a) unstoppable by the Fire-only state (no Fire damage, no lethal tile on its border), (b) faster than the player on
  * its terrain and (c) a homer whose leash covers the crossing's corridor (`seedlingFireChaserGuard.chaserGuardVerdict`,
  * every term derived from the class constants, the patched map's bodies and the tiles; no level literal). ONE pass over
@@ -622,7 +622,7 @@ const gridFor = (level, options = {}) => {
     return { ...base, cells: base.cells.map((c) => (c.kind === 'gated' && gateKeyOf(c) === gate ? { ...c, kind: 'open', conditions: [] } : c)) };
 };
 /**
- * ⛓⛓ tile-door-sink (B1L; ⚖ Robert 2026-12-10 via rules-17, the door fix) — **A DOOR NOBODY LANDS ON IS AN EXIT SINK.**
+ * ⛓⛓ tile-door-sink (B1L; ⚖ the maintainer 2026-12-10 via rules-17, the door fix) — **A DOOR NOBODY LANDS ON IS AN EXIT SINK.**
  * A tile under a transition primitive's box (an `out_*` entrance tile) that is not also an arrival tile (an `in_*`
  * entrance tile) cannot be walked through in the game: the first tick the player's box overlaps it after not overlapping
  * it fires the jump (`Teleporter.as:88-106`; Stairs share the class). An arrival tile is standable (the arrival overlap is
@@ -737,7 +737,7 @@ function bindSinkDoorsToLanding(level, region, analysis) {
     }
 }
 /**
- * ⛓⛓ rules-axe-arc-build — THE SPINNING AXE'S SPIN DIRECTION (⚖ Robert 2026-11-28: the axe "is intended to block travel in
+ * ⛓⛓ rules-axe-arc-build — THE SPINNING AXE'S SPIN DIRECTION (⚖ the maintainer 2026-11-28: the axe "is intended to block travel in
  * that direction"; "Dash counts"; `seedlingAxeArcGates.js` holds the rule, its terms and its citations). Per level, the
  * census runs IN-PROCESS on the grid K and T finished (`baseGridForUnaxed`'s default call): the sweep zone, the transits,
  * the per-direction corridor closure, each corridor certified by the doorstep-stall walk on `levelRun` with the axe billed.
@@ -779,7 +779,7 @@ const baseGridForUnaxed = (level, { directionalLocks = DIRECTIONAL_LOCKS, arriva
 };
 /**
  * ⛓⛓ rules-k-pursuit-speed — RULE K with TERM (b) (`seedlingChaserPursuitGuard.js` holds the rule, its terms, the measured
- * speeds and their citations; ⚖ Robert 2026-11-18 "Wire (b) after T"): every cell on the leash cut of a contact chaser that
+ * speeds and their citations; ⚖ the maintainer 2026-11-18 "Wire (b) after T"): every cell on the leash cut of a contact chaser that
  * OUTRUNS the player on some tile of its own flood is a GATED cell costing that body's kill-lock arm, the kill-lock shape,
  * so the analyzer prices a route that cannot avoid the cut and leaves one that can. Stamped over T's grid with T's own
  * `stampOccupancy` (a cell holding the arm or a disjunct of it is left; a T cell gains the arm beside T's gate). Read off the
@@ -823,7 +823,7 @@ function stampChaserGuards(level, grid, onto) {
     return out.grid;
 }
 /**
- * ⛓⛓ tile-k-bprime-lure — K-b′, THE PIN TERM (`seedlingChaserPursuitGuard.js` § K-b′; ⚖ Robert 2026-12-07 "Build the moving
+ * ⛓⛓ tile-k-bprime-lure — K-b′, THE PIN TERM (`seedlingChaserPursuitGuard.js` § K-b′; ⚖ the maintainer 2026-12-07 "Build the moving
  * lure"): a contact homer K keeps no cut for, spawned on a cut vertex of the open graph, gates the step into each of its
  * resting cut cells from every side no lure frees. Both lures run on the production run (`createRunForStaging`: the chaser
  * port `chasers.chaserStep`, `Bob.as:55-76`, `Puncher.as:62-73`; every body on the level live), staged as
@@ -908,7 +908,7 @@ export function chaserLureWalk(levelNo, path, { flags = {}, delay = 0, hug = nul
     return { clean: hits === 0 && at(), hits, firstHit: hits ? `${run.playerHits[0].source}:${run.playerHits[0].id ?? ''}` : null, t };
 }
 /**
- * ⛓⛓ tile-k-arm-prime — ARM' (`seedlingChaserPursuitGuard.js` § ARM'; ⚖ Robert 2026-12-06 "Build + witness in parallel"):
+ * ⛓⛓ tile-k-arm-prime — ARM' (`seedlingChaserPursuitGuard.js` § ARM'; ⚖ the maintainer 2026-12-06 "Build + witness in parallel"):
  * on every analyzer row (internal exit) whose rule carries K's arm, the row's LANE (its crossing tiles and its two
  * sub-regions' tiles within `KG.PINCH_LANE_RADIUS`) is stood on (`chaserStandReach`); when 2 or more of the level's guard
  * bodies reach it inside `KG.PINCH_WINDOW` (`Enemy.hitsTimerMax`), every copy of the arm in the row's rule loses its
@@ -997,7 +997,7 @@ function chaserStandReach(levelNo, x, y, guardBodies) {
     return null;
 }
 /**
- * ⛓⛓ rules-lavatrap-neck — RULE T (`seedlingTrapTongueGuard.js` holds the rule, its terms and its citations; ⚖ Robert
+ * ⛓⛓ rules-lavatrap-neck — RULE T (`seedlingTrapTongueGuard.js` holds the rule, its terms and its citations; ⚖ the maintainer
  * 2026-11-17 "T wired + K measured, 2 parallel"): every cell in a killing trap's clear-line reach is a GATED cell costing
  * `Or(Dark Suit, <the arms that kill it from outside its reach>)`, the kill-lock shape, so the analyzer prices a route that
  * cannot avoid the reach and leaves one that can. Stamped last, over the finished grid (the encounter locks included), so a
@@ -1007,7 +1007,7 @@ function chaserStandReach(levelNo, x, y, guardBodies) {
  */
 export const playthroughTrapTongues = new Map();
 /**
- * ⛓⛓ rules-lavatrap-pull-line — ONE LavaTrap disc per level (⚖ Robert 2026-11-20 "Fix pull disc, then K"): `OV.lavaTrapPulls`
+ * ⛓⛓ rules-lavatrap-pull-line — ONE LavaTrap disc per level (⚖ the maintainer 2026-11-20 "Fix pull disc, then K"): `OV.lavaTrapPulls`
  * cut by the game's launch line (`LavaTrap.as:86-88` `!collideLine("Solid", trap, player)`), with this producer's analyzer
  * grid's `wall` cells standing for `"Solid"`: the tiles `Tile.as:24-27` types `"Solid"` and the scenery that sets `type =
  * "Solid"` (trees, rocks, statues, …) are the grid's walls; a pit, lava or water tile is `"Tile"` and never cuts (the tongue
@@ -1075,7 +1075,7 @@ function stampTrapTongues(level, grid) {
     const killArms = new Map(playthroughTrapKillArms(level, grid).map((r) => [r.id, r.arms]));
     // The seal test's anchors: the derived region's exits and locations (the atlas the analyzer prices, as `entryGateOf`
     // reads it) and the landings. A cell is passable WITHOUT the Dark Suit when every condition it holds is satisfied by
-    // every item but the suit. ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): the seal test is a
+    // every item but the suit. ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): the seal test is a
     // DIAGNOSTIC (`sealed`, recorded in `playthroughTrapTongues`); every live disc is stamped whatever it says, so L80 and
     // L108 are gated too (witness: cloud-report-rules-k-wand-rows-witness, § L80 r8c4 → r9c5).
     if (!derivedRegionsByLevel) {
@@ -1172,7 +1172,7 @@ const stampNoHitGates = (level, grid) => stampNoHitDirectionalGates(grid, playth
  *   - else the arms alone, as an `enter` gate (no side mints an event the side could wait for).
  * A cross-level lock is left alone, as before.
  *
- * ⛓⛓ RULES l99-sided-killlock — **A SIDE IS WHERE THE PLAYER CAN STAND, AND A CHASER WAKES ON A CENTRE.** (⚖ Robert
+ * ⛓⛓ RULES l99-sided-killlock — **A SIDE IS WHERE THE PLAYER CAN STAND, AND A CHASER WAKES ON A CENTRE.** (⚖ the maintainer
  * 2026-11-15, "Rule + ER regen slice (Recommended)"; the game witness `rules-l99-l6-witness`.) The tile flood above walks
  * every cell but wall and sink, so a tile a pixel mask covers in part (a `CliffSide`, `Scenery/CliffSide.as:33`) joins
  * what the player's own box cannot: L99's west plateau (the L100 landing) and its lower floor were ONE side, and the room

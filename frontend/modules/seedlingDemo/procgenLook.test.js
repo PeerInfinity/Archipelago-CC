@@ -134,7 +134,7 @@ describe('C2 — the four later item presets', () => {
         for (const name of NEW) expect(GEN_ROOM_BIOMES[name].items).not.toHaveProperty('hasDarkSword');
     });
 
-    // ⛓ seedling-gen-post-swim-fix (⚖ Robert 2026-11-02): was "post-swim is NOT corrected here".
+    // ⛓ seedling-gen-post-swim-fix (⚖ the maintainer 2026-11-02): was "post-swim is NOT corrected here".
     it('post-swim is CORRECTED: sword, shield, torch, fire, wand, conch — the census\'s order before D5', () => {
         expect(POST_SWIM_ITEMS).toEqual({
             hasSword: true, hasShield: true, hasTorch: true, hasFire: true, hasWand: true, canSwim: true,

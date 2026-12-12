@@ -1,5 +1,5 @@
 /**
- * P5b — the Hero Factory's physics as world settings (⚖ Robert 2026-11-04: the proposed ranges, per world + a
+ * P5b — the Hero Factory's physics as world settings (⚖ the maintainer 2026-11-04: the proposed ranges, per world + a
  * variation knob, on the ability levels too). The plan's request carries `heroCustom.phsx`; the document read checks
  * the game's hero matches it.
  */

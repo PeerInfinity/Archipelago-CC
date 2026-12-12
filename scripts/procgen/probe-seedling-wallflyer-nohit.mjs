@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Which item gives a NO-HIT line across a wallflyer's flight, PLAYED ON THE GAME (slice rules-no-hit-l22). The logic
- * never expects the player to tank a hit (⚖ Robert 2026-10-21, generalised 2026-11-11), and L22's crossing from L25's
+ * never expects the player to tank a hit (⚖ the maintainer 2026-10-21, generalised 2026-11-11), and L22's crossing from L25's
  * door to L29's door takes one with no item. This probe asks, per door pair and per item arm of the three wallflyer
  * rooms (L22, L25, L27): is there a walk that lands in the far room with ZERO hits taken?
  *
@@ -15,12 +15,12 @@
  * The model only chooses keys. The GAME is the judge: every check reads what the wasm did.
  * Staged: position, inventory and inputs. No flag, no removed body, no game value; `noDamage` and `noclip` are false.
  *
- * ⛓ THE WAND ROW IS A HAND PLAN (slice rules-nohit-wand-crosscheck, ⚖ Robert 2026-11-15 "Wand L22 + CI cross-check").
+ * ⛓ THE WAND ROW IS A HAND PLAN (slice rules-nohit-wand-crosscheck, ⚖ the maintainer 2026-11-15 "Wand L22 + CI cross-check").
  * The model refuses a WandShot in a room that holds a wallflyer (`MODEL_REFUSES`), so there is no search for it. The
  * plan `l22-25-21-wand` was authored by hand (its `hand` field says by what) and is played on the GAME only: its model
  * leg is skipped and says so. Its CONTROL (the plans file's `controls`: the same keys with `primary` dropped, held with
  * no item) is played too, and the game must NOT cross cleanly on it, so the Wand is what clears the line. L25 east's
- * Wand row `l25-26-22-wand` is a hand plan of the same kind, with its control (slice rules-l25-wand-witness; ⚖ Robert
+ * Wand row `l25-26-22-wand` is a hand plan of the same kind, with its control (slice rules-l25-wand-witness; ⚖ the maintainer
  * 2026-11-21 "Wire it", slice rules-l25-wand-arm): a row-5 line that stuns one Bob and parks the struck flyers on both.
  *
  * And the DERIVATION the rule would stand on (`BAND` rows): every wallflyer's flight band, from the class's own

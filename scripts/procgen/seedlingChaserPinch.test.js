@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ tile-k-arm-prime — ARM', RULE K's PINCH TERM (`seedlingChaserPursuitGuard.js` § ARM'; the producer's
- * `applyChaserPinch`). ⚖ Robert 2026-12-06: "Build + witness in parallel (Recommended)".
+ * `applyChaserPinch`). ⚖ the maintainer 2026-12-06: "Build + witness in parallel (Recommended)".
  *
  * Unit rows on the pure half (each with a mutant that reds it), then the delivered set through the producer: exactly the 16
  * rows the report slices rules-k-wand-rows-witness / rules-k-arms-witness priced as C2 (≥ 2 LavaRunners reach the lane

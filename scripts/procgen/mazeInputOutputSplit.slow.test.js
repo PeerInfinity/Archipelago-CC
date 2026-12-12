@@ -1,5 +1,5 @@
 /**
- * THE INPUT/OUTPUT SPLIT, red-first (session tile-rules-automation-r-a2, ⚖ Robert 2026-11-03 "3: Both at once"; the
+ * THE INPUT/OUTPUT SPLIT, red-first (session tile-rules-automation-r-a2, ⚖ the maintainer 2026-11-03 "3: Both at once"; the
  * designer's GO, condition 5; rules-4's review). The maze worlds copy ONLY the overlay's hand terms
  * (`handInputsFor` = `OV.handExitTerms` + `OV.handLocationTerms`); a charge the rules producer COMPOSED from the grid is
  * derived by walking the grid. Three plants, each read back with the echo method (`seedlingEchoSentinels.js`):
@@ -87,12 +87,12 @@ describe('which plain levels become level worlds: the item-axis test, not a list
         const { report, levelWorlds } = buildPlaythroughMaze({ levels: LEVELS, embedSphereLog: false });
         const kept = Object.fromEntries(report.maze_notes.filter((n) => n.kind === 'plain_kept_per_sub_region').map((n) => [n.region_id, n.message]));
         expect(Object.keys(kept).sort()).toEqual(['level_94']);
-        // ⛓ L20 (session tile-rules-automation-r-a4b, ⚖ Robert 2026-11-08 "A: R-A4b sided openers (Recommended)"): its ButtonRoom latches
+        // ⛓ L20 (session tile-rules-automation-r-a4b, ⚖ the maintainer 2026-11-08 "A: R-A4b sided openers (Recommended)"): its ButtonRoom latches
         // lock@32,80 and stands behind a ShieldLock; with the sided-opener primitive the press is laid and L20 is ONE level world.
         expect(report.maze_notes.some((n) => n.kind === 'level_world' && n.region_id === 'level_20')).toBe(true);
         // L94: r2c16 <-> r3c4 crosses TreeLarge's per-pixel mask; the physics model prices it, the grid cannot.
         expect(kept.level_94).toContain('r2c16 <-> r3c4 goes through material only the physics model walks');
-        // ⛓ L12 (session tile-l12-one-world, ⚖ Robert 2026-11-04 "A: Build after R-A3 (Recommended)"): 15 items, 32,768 lattice
+        // ⛓ L12 (session tile-l12-one-world, ⚖ the maintainer 2026-11-04 "A: Build after R-A3 (Recommended)"): 15 items, 32,768 lattice
         // points, inside the learner's memory bound (`LEVEL_WORLD_MAX_POINTS`) — the ONE level that bound admits past the rank
         // walk's 2^12; until then it was kept per sub-region "over the lattice cap 12".
         expect(levelWorlds.get('level_12')).toBe(true);

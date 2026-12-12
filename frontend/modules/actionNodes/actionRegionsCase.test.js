@@ -1,5 +1,5 @@
 /**
- * AN-REGIONS-1: the mystery export's regions, mapped (⚖ Robert 2026-12-07, "General feature": the export's `travel`
+ * AN-REGIONS-1: the mystery export's regions, mapped (⚖ the maintainer 2026-12-07, "General feature": the export's `travel`
  * maps onto the graph's regions), and a case with regions compiled and WON headlessly — the game's Last Tide (finding
  * 206: its last loop turns on regions). Test-only: no preset, no world, no in-app row (hosting it is AN-REGIONS-2).
  *

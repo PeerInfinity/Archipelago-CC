@@ -3,7 +3,7 @@
  * build bar above the game, and the picker over it — shown whenever no build is loaded, and on
  * "Change build…". It renders `buildController.js` state and calls its actions; it owns nothing else.
  *
- * ⚖ Robert 2026-12-01: drop a compiled ZIP (or pick its unzipped folder), or give a URL, or a path on
+ * ⚖ the maintainer 2026-12-01: drop a compiled ZIP (or pick its unzipped folder), or give a URL, or a path on
  * this server; an opt-in "remember" toggle; a way to forget the stored build; how to build one.
  * Tests find the pieces by `data-cbk` attributes.
  */

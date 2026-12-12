@@ -136,7 +136,7 @@
 
 import { createManualSession } from './watchManual.js';
 import { canonicalDigestText, digestOfText } from './levelRun.js';
-// ⛓ P2 JS-RUNTIME PIN — the build the JS runtime models (⚖ Robert: "Pin p4g in P2 (Recommended)").
+// ⛓ P2 JS-RUNTIME PIN — the build the JS runtime models (⚖ the maintainer: "Pin p4g in P2 (Recommended)").
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { TOGGLE_KEYS, createInventoryMenu, inventoryMenuFrame } from './inventoryMenu.js';
 import { bootStaging } from './procgenOracle.js';
@@ -184,7 +184,7 @@ export function encounterCheckAddress(goal) {
 export const JS_RUNTIME_PINS = Object.freeze(['dead_frames', 'sound']);
 
 /**
- * ⛓⛓ seedling-js-boot-rng-clock — **THE JS ROOM BOOT'S DECLARED RANDOM STREAM** (⚖ Robert 2026-11-28T02:08:21Z: *"Random
+ * ⛓⛓ seedling-js-boot-rng-clock — **THE JS ROOM BOOT'S DECLARED RANDOM STREAM** (⚖ the maintainer 2026-11-28T02:08:21Z: *"Random
  * stream + clock together"*). Until this slice every non-tape boot staged `bootStaging`'s `rng {seed: 0, split: false,
  * fp: …}`, a TAPE's "inherit the page's stream" — an origin no model has — so every model gate that needs the stream
  * refused in a JS room: L57's Tentacled Beast (*"the run's stream has no declared seed for this room"*), L112's Owl
@@ -194,7 +194,7 @@ export const JS_RUNTIME_PINS = Object.freeze(['dead_frames', 'sound']);
  *   seed      the page's gameplay stream (`createJsRuntime`'s `gameplayRng`) at the boot — never 0, never wasm's number;
  *   split     true, as the shipped game runs (`SHIPPED_RNG.split`; `jsRuntimeBootRngClock.test.js` holds them equal — the
  *             two cannot share one constant, `wasmArrival` imports this module);
- *   cosmetic  0, `SHIPPED_RNG.cosmetic`: declared, never simulated (⚖ Robert 2026-10-10 / 10-25: no model of its draws);
+ *   cosmetic  0, `SHIPPED_RNG.cosmetic`: declared, never simulated (⚖ the maintainer 2026-10-10 / 10-25: no model of its draws);
  *   fp        not staged: FlashPunk's LCG drives only the waterfall spray, no model reads it, and the JS frame has no
  *             such generator (the wasm arrival leaves it out for the first reason).
  * ⚠ WHERE THE JS FRAME DIFFERS FROM WASM, BY NAME: the wasm seed is the game's stream after every draw since load (each
@@ -366,7 +366,7 @@ export function apItemsOf(record) {
 }
 
 /**
- * ⛓⛓ RE2 — **THE JS SAVE, PER ROOM** (seedling-js-save-localstorage; ⚖ Robert 2026-11-14: "Save; resume where you
+ * ⛓⛓ RE2 — **THE JS SAVE, PER ROOM** (seedling-js-save-localstorage; ⚖ the maintainer 2026-11-14: "Save; resume where you
  * were", then "Progress now, position next"; damage: "No, a fresh life"). `exportSave()` is the session's save as one
  * plain object, `restoreSave(save)` puts one back. The core touches no storage: the HOST keeps it, one localStorage
  * key per room (`flashPanel/seedlingJsSave.js`, keyed by the panel's `seedlingMountKey`), and is told of a change by
@@ -381,7 +381,7 @@ export function apItemsOf(record) {
  *   at        {level, x, y} | null   where the player stands, as constructor args — RECORDED, NOT USED YET (the AP
  *                                    start is the host's; resuming there is the follow-up slice)
  *   set       the mounted set's id, or null (a restore onto another set is refused by name)
- *   time      number | null      ⛓ (version 2, sdc-js-save-day-clock; ⚖ Robert 2026-11-22: "Keep it, and make JS match")
+ *   time      number | null      ⛓ (version 2, sdc-js-save-day-clock; ⚖ the maintainer 2026-11-22: "Keep it, and make JS match")
  *                                the day clock, `Main.time` (`Main.as:178`, `SAVE_FILE.data.time`; `Game.time` reads
  *                                it): the run's `gameTime` when it counts, else null. A restore stages it as the next
  *                                boot's `save.time`, the value a fresh page declares `PAGE_BOOT_TIME` for — so the
@@ -397,7 +397,7 @@ export const JS_SAVE_VERSION = 2;
 export const JS_SAVE_VERSIONS_READ = Object.freeze([1, JS_SAVE_VERSION]);
 
 /**
- * ⛓⛓ seedling-checkpoint-core (S1 of the Seedling checkpoints plan; ⚖ Robert 2026-12-04: "Recorded first", "JS now,
+ * ⛓⛓ seedling-checkpoint-core (S1 of the Seedling checkpoints plan; ⚖ the maintainer 2026-12-04: "Recorded first", "JS now,
  * wasm later") — A CHECKPOINT AT A ROOM ARRIVAL, DORMANT: nothing in the app calls it yet (the resume and the recorder
  * are later slices). In the app every crossing on the JS page is followed by the region glue's arrival re-boot (`new
  * Game(level, x, y)`; `solveAheadPredict.js`'s "THE JS PAGE UNDER A HOST THAT RE-BOOTS EVERY ARRIVAL"), so an arrival
@@ -578,7 +578,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     const sealSlots = Array.from({ length: SAVE_SLOTS.seal_parts }, () => -1);
     const heldTotems = new Set();
     /**
-     * ⛓⛓ seedling-early-delivery — WHAT THE HOST ITSELF WROTE (⚖ Robert 2026-11-18T15:36:30Z: *"I don't want either to
+     * ⛓⛓ seedling-early-delivery — WHAT THE HOST ITSELF WROTE (⚖ the maintainer 2026-11-18T15:36:30Z: *"I don't want either to
      * drop items that arrive from the server early"*): the keys, totem parts and seal identities its method calls
      * set, and the last value it wrote to each item flag. The ledgers above MERGE these with what a run earned; this
      * keeps the host's half apart, so the two resets that wipe the ledgers do not wipe the AP inventory with them:
@@ -903,7 +903,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             // GAME-VISIBLE projection (`gameVisibleTape` drops v9's kill-lock `at` rows — what the game does on its
             // own), so, like the game, the frame must compute those clears itself. Off, 14 committed kill-lock tapes
             // halted by name ("OPENS 1 kill lock … DECLARES no clear"); on, all 202 that load agree with `runTape`.
-            // ⛓ P2 JS-RUNTIME PIN (⚖ Robert: "Pin p4g in P2 (Recommended)") — the JS runtime models p4g BY NAME, not
+            // ⛓ P2 JS-RUNTIME PIN (⚖ the maintainer: "Pin p4g in P2 (Recommended)") — the JS runtime models p4g BY NAME, not
             // the default build (p4h since P2), so the JS substrate stays byte-identical across the flip. The session
             // carries it, and every solve request this runtime makes stamps it (`createRuntimeSolver.start`), so the
             // worker's shadow and forks model p4g too. ⛓ COUPLED: `scripts/procgen/probe-seedling-js-vs-wasm-tape.mjs`
@@ -1399,7 +1399,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
         // The player's tick-0 state is the ctor args plus the half tile.
         const half = 8;
         const keep = arrival;
-        // ⛓ RE2 — the restore's reboot is a fresh life (⚖ Robert: "No, a fresh life"): no damage carried.
+        // ⛓ RE2 — the restore's reboot is a fresh life (⚖ the maintainer: "No, a fresh life"): no damage carried.
         const fresh = restoreBoot;
         restoreBoot = false;
         const ctor = { x: Math.trunc(run.state.x - half), y: Math.trunc(run.state.y - half) };
@@ -1411,7 +1411,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     }
 
     /**
-     * ⛓⛓ seedling-js-item-live-delivery — HAND THE LIVE RUN WHAT THE HOST DELIVERED (⚖ Robert 2026-11-18, "Live
+     * ⛓⛓ seedling-js-item-live-delivery — HAND THE LIVE RUN WHAT THE HOST DELIVERED (⚖ the maintainer 2026-11-18, "Live
      * apply, no rebuild"). Called at a TICK BOUNDARY only — the end of the queue drain and the top of `tickOnce`, both
      * before the tick's `session.step` — the boundary the wasm game's BridgeGeneric write lands on (its own
      * `ENTER_FRAME`, between two `Game.update()`s; `levelRun.deliver` has the citation). It waits, as the reboot it

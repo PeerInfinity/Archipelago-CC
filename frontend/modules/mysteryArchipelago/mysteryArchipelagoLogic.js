@@ -31,7 +31,7 @@
 // `record` is every loop played, `[{loop, actions: [{visit, at}]}]` (each visit the looper made, by its visits.json
 // id, and the whole unit of the day it began at; ascending, the present loop last, an empty one as `actions: []`):
 // present only for a world whose case has a typed present (the ActionNodes runtime's `mysteryRecord()`, null for any
-// other world), whole every time like the rest. Every loop is kept, none pruned (⚖ Robert 2026-12-03: "For now, let's
+// other world), whole every time like the rest. Every loop is kept, none pruned (⚖ the maintainer 2026-12-03: "For now, let's
 // just keep every loop"). The page draws the looper's visits on its timeline from it.
 //
 // `mystery:state` always carries the WHOLE set of papers held and questions checked, so the page

@@ -1,5 +1,5 @@
 /**
- * AN-UNITS-1 (⚖ Robert 2026-12-07, "Real time: h and min"): a clocked world prints an amount of its pool as clock
+ * AN-UNITS-1 (⚖ the maintainer 2026-12-07, "Real time: h and min"): a clocked world prints an amount of its pool as clock
  * time — "+30 min to get to the quay", "+1 h", "You would wait 1 h 30 min" — through ONE printer, `formatPoolTime`.
  *
  * Four pins:
@@ -130,7 +130,7 @@ describe('(3) the printer', () => {
     });
 });
 
-describe('(4) AN-PROGRESS-1: the queue row\'s "Progress:" reads both numbers as time (⚖ Robert 2026-12-07, "Both as time")', () => {
+describe('(4) AN-PROGRESS-1: the queue row\'s "Progress:" reads both numbers as time (⚖ the maintainer 2026-12-07, "Both as time")', () => {
     // The row's own printer (loopUI calls it with the action's raw amounts done and cost), on each world's real pool hook.
     const progressOf = (rulesFile, pairs) => {
         const pool = loadedWorldPool(rulesFile);
@@ -138,7 +138,7 @@ describe('(4) AN-PROGRESS-1: the queue row\'s "Progress:" reads both numbers as 
     };
     const presetOf = (graph) => join(REPO, committedActionPresets().find((r) => r.graph.endsWith(`/${graph}`)).out);
 
-    // AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"; "'0 min' on all clock
+    // AN-FRACPROGRESS-1 (⚖ the maintainer 2026-12-09, "Every Loops world, no switch"; "Every minute"; "'0 min' on all clock
     // worlds"): the done amount floors to the MINUTE in a clocked world (was a whole unit: "30 min" for 1.9 of 2 half
     // hours, "1 h" for 1.5 of 2 hours), to a TENTH in a mana world (was the whole count), and nothing done reads "0 min".
     it('a world counted in half hours: "Progress: 57 min of 1 h" (the done amount floors to the minute)', () => {

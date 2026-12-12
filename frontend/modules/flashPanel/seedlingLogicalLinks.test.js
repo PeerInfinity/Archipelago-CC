@@ -490,4 +490,4 @@ describe('the controller hands a route\'s link to the binding (wasm and JS alike
     });
 });
 
-// the rebuild check runs in the slow tier: seedlingLogicalLinks.slow.test.js, ⚖ Robert 2026-12-04
+// the rebuild check runs in the slow tier: seedlingLogicalLinks.slow.test.js, ⚖ the maintainer 2026-12-04

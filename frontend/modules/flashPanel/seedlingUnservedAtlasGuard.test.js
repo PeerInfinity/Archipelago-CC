@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ SLICE G — **A SET WHOSE REGION ATLAS THIS PAGE DOES NOT SERVE IS REFUSED BY NAME**, and is never played as the
- * original game (⚖ Robert 2026-11-20, Q1 "G + S1", Q3 "Stay empty, say why").
+ * original game (⚖ the maintainer 2026-11-20, Q1 "G + S1", Q3 "Stay empty, say why").
  *
  * ⛔ THE HAZARD IS REBUILT HERE THROUGH THE LAB'S OWN COMPILE, not typed by hand: the vanilla set with ONE tree added
  * to room 10, made into rules by `rulesJsonOf` + `compileRegionAtlas` under `atlas: {game: 'seedling',

@@ -10,13 +10,13 @@
  * - `an-mystery-bridge-papers-loop` frames the REAL page (this app's copy of the game): it asks with the world's
  *   version (the pin holds in the running app), and each state carries `loop` (the runtime's loop number) and the
  *   papers held (a visit's item, by `items`).
- * - `an-mystery-goal-by-page` (AN-MYST-2; renamed from AN-MYST-1's `an-mystery-goal-pending`; ⚖ Robert 2026-11-26
+ * - `an-mystery-goal-by-page` (AN-MYST-2; renamed from AN-MYST-1's `an-mystery-goal-pending`; ⚖ the maintainer 2026-11-26
  *   Q1 "Page questions only", Q2 the bot uses the page's own solver) frames the REAL page and lets the Playback Bot
  *   play the world in Loop mode: the bot's glue asks the page's careful reader for the goal question once its papers
  *   are held (`botSolvePace` instant, set and restored by the row), the page solves it in its own save, its
  *   `questionSolved` checks the goal question's location, and Victory is reached ONLY through it — the goal location is
  *   never checked before the page's questionSolved.
- * - `an-mystery-question-by-page` and `an-mystery-solve-failed-ends-run` (AN-MYST-3; ⚖ Robert 2026-11-28, the pool
+ * - `an-mystery-question-by-page` and `an-mystery-solve-failed-ends-run` (AN-MYST-3; ⚖ the maintainer 2026-11-28, the pool
  *   decision "Real item + hidden marker" and "a real 'failed' state when the page's solve fails") load a FIXTURE world
  *   compiled in the page (actionNodes/fixtures/mysteryQuestionCases.js; no committed visits case has a second
  *   question): The Same Monday's graph, with the case's real question declared as a question OTHER than the goal, and
@@ -914,7 +914,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
                 placed.length > 0 && placed.every(([, l]) => Number.isInteger(l) && l >= 1 && l <= rt.loopNumber));
             // AN-REC-4: EVERY observation the case declares is placed once the run is over (the count is the case's
             // world/observations.json, read apart from the page by caseDataOf and taken into the host's ids; a doubted
-            // statement's observation takes the loop the statement was heard in — game pin ≥ 94bbfca, Robert's finding
+            // statement's observation takes the loop the statement was heard in — game pin ≥ 94bbfca, the maintainer's finding
             // 185: trust decisions carry no loop).
             const declared = (caseData?.observations ?? []).map((o) => o.id);
             t.reportCondition(`the case declares observations (${declared.length} in ${mystery?.case}/world/observations.json)`, declared.length > 0);
@@ -930,7 +930,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             // Not vacuous: how wide each {solved} bracket is in this run (1 = exact).
             t.log(`solved brackets: ${[...solvedBrackets(watch)].map(([q, b]) => `${q} L${b.from}..L${b.to} (width ${b.to - b.from + 1}${b.pending ? ', pending' : ''})`).join('; ')}; `
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);
-            // AN-COUNTTEN-1 (Robert 20abbdf8): a visit not made is allowed only when the case was won in the last loop
+            // AN-COUNTTEN-1 (the maintainer 20abbdf8): a visit not made is allowed only when the case was won in the last loop
             // played (the goal's questionSolved, the run's own won-at loop); fixtures/skippedVisits.js.
             const byPaper = [...pinned.visits].filter(([, v]) => v.byPaper).map(([id]) => id);
             const skipped = skippedVisitsVerdict({ notMade: byPaper, wonLoop: watch.solvedIn.get(mystery.goal), lastLoop: rt.loopNumber });

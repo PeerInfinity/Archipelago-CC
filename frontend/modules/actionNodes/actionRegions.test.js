@@ -1,5 +1,5 @@
 /**
- * AN-REGIONS-1: regions and travel in ActionNodes, as a general feature (⚖ Robert 2026-12-07: "General feature",
+ * AN-REGIONS-1: regions and travel in ActionNodes, as a general feature (⚖ the maintainer 2026-12-07: "General feature",
  * "Added to the visit's price … as ONE action", "Travel on the card", "Where you are", "Group nodes by region").
  *
  * The world is the fixture `fixtures/regions-toy.json` (three regions, the town–quay–yard table of the game's Last

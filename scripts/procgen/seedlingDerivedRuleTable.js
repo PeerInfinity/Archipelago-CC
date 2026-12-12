@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ THE DERIVED-RULE OVERRIDE (session tile-rules-automation-r-a3; ⚖ Robert 2026-11-02 "Route A, R-A1 first (Recommended)",
+ * ⛓⛓ THE DERIVED-RULE OVERRIDE (session tile-rules-automation-r-a3; ⚖ the maintainer 2026-11-02 "Route A, R-A1 first (Recommended)",
  * 2026-11-04 "A + B now, C after B (Recommended)"; designer tile-primitives-design-3 GO; rules-4 PASS).
  *
  * The committed table (`TABLE_FILE`, emitted by `probe-seedling-derived-rules.mjs` on CI from the maze worlds' derived logic,

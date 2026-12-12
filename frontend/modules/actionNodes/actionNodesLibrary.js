@@ -218,7 +218,7 @@ export function getMysteryPageGlue() { return mysteryPageGlue; }
 
 /**
  * A loop plan with the page glue's word on it: the page is asked for every open question, and a question it FAILED
- * turns a waiting plan into the runner's terminal `failed` kind, carrying the named failure (AN-MYST-3, ⚖ Robert
+ * turns a waiting plan into the runner's terminal `failed` kind, carrying the named failure (AN-MYST-3, ⚖ the maintainer
  * 2026-11-28: "a real 'failed' state when the page's solve fails"). This is the ONLY producer of `failed`: a waiting
  * plan with no failure stays `unreachable`, which the runner retries (non-final), and a plan that still has work to do
  * plays it — the run ends only when waiting on the page is all that is left.
@@ -280,7 +280,7 @@ export const substrateRegistryEntry = Object.freeze({
     fillRules: Object.freeze(['P1', 'T1', 'L1', 'L2', 'W1', 'B1', 'R4', 'AN1', 'AN2', 'AN-flat']),
     loopSupport: Object.freeze({
         queueActions: Object.freeze(['regionMove', ACT_ACTION, WAIT_ACTION]),
-        // ⚖ D6 (Robert 2026-11-16T19:59:48Z): no explore action in ActionNodes. The list above is ENFORCED: a custom
+        // ⚖ D6 (the maintainer 2026-11-16T19:59:48Z): no explore action in ActionNodes. The list above is ENFORCED: a custom
         // action it does not hold is refused at queue time and by the start gate (`loops/strictQueueActions.js`).
         strictQueueActions: true,
         manual: false,
@@ -304,10 +304,10 @@ export const substrateRegistryEntry = Object.freeze({
         // AN-REGIONS-1: the Resources panel's "where you are" line (null in a world without regions).
         placeLine: () => getActionNodesRuntime().placeLine(),
     }),
-    // ⛓ AN-REGIONS-1 (⚖ Robert 2026-12-07: "nodes are sub-regions, grouped into regions"; "Nested boxes for AN"). A node
+    // ⛓ AN-REGIONS-1 (⚖ the maintainer 2026-12-07: "nodes are sub-regions, grouped into regions"; "Nested boxes for AN"). A node
     // of a world with regions folds under its region's NAME (the payload's `region_name`, written only for such a
     // world), so the Region Graph's group box is labelled by it; any other node is its own group. Those groups draw as
-    // boxes in every Sub-regions view (`alwaysBoxed`; regionGraph/subRegionGroups.js `boxedGroupsOf`; ⚖ Robert
+    // boxes in every Sub-regions view (`alwaysBoxed`; regionGraph/subRegionGroups.js `boxedGroupsOf`; ⚖ the maintainer
     // 2026-12-07: "just the Action Nodes regions to be displayed as boxes"), other substrates' groups by the setting. A
     // world without regions forms no group (each node folds to itself), so nothing is boxed.
     compositeMap: Object.freeze({

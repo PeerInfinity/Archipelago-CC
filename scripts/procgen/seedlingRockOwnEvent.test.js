@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ tile-fire-breaks-rocks §4 — A ROCK'S OWN CLEARED EVENT, CREDITED WHERE IT IS MINTED. ⚖ Robert 2026-11-12, via the
+ * ⛓⛓ tile-fire-breaks-rocks §4 — A ROCK'S OWN CLEARED EVENT, CREDITED WHERE IT IS MINTED. ⚖ the maintainer 2026-11-12, via the
  * liaison: "Credit where created (Recommended)"; shape ruled by rules-6. A tagged rock whose flag is cleared is removed
  * (`BreakableRock.check`, `BreakableRock.as:47-54`), so its swing-only sides (`rockFireRuling`'s `enter`) also open on
  * its own cleared event, but only where the producer MINTS that event (`mintedObstacleEvents`: the names its own event

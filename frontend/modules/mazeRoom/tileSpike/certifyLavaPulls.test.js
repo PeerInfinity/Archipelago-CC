@@ -59,7 +59,7 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
     // ⛓ rules-k-pursuit-resume: rule K re-cuts L80 (its lavarunners' leash cuts are gated at the kill-lock arm), so the
     //   sub-regions re-key (r6c4 -> r6c5, r12c3 -> r12c4/r13c3, the trap (2,14)'s own tile r14c2) and every row that crosses a
     //   leash pays the arm beside the suit. The lift is still priced by the pull: r16c1 -> r14c2 holding the Dark Suit alone.
-    // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's discs, so the far teleporter
+    // ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): rule T gates L80's discs, so the far teleporter
     //   landing's sub-region re-keys r16c1 -> r17c2 ((1,16) and (2,16) are gated now) and r8c4 and r13c3 dissolve. Every line
     //   is the same under the new name.
     it('certifies clean (main: r16c1 → r12c3, r8c1 → r6c4 and r8c4 → r6c4 "not priced")', () => {
@@ -169,7 +169,7 @@ describe('L78: the step into two discs goes to the disc entered first', () => {
 
     it('certifies clean, natively and scripted alike; the crossing is priced as the atlas prices it', () => {
         const native = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions });
-        // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going (Recommended)"): Rule K's ARM' drops the Wand on the
+        // ⛓ tile-k-arm-prime (⚖ the maintainer 2026-12-06 "Name them, keep going (Recommended)"): Rule K's ARM' drops the Wand on the
         //   two-body pinch rows into r8c8 (a per-ROW term), while the tiles keep K's per-cell Wand: exactly this one problem,
         //   and it must stay an EXPLAINED one (the derived-rules probe's EXPLAINED_PROBLEMS), never an unchecked one.
         expect(native.problems).toEqual([L78_ARM_PRIME]);

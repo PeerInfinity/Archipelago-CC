@@ -77,7 +77,7 @@ describe('walk-seedling-whole-game summary', () => {
     });
 });
 
-/* ── ⛓ THE TWO WALK INSTRUMENTS, OFF BY DEFAULT (slice `js-smalls-1`, ⚖ Robert 2026-11-26: "Land them as
+/* ── ⛓ THE TWO WALK INSTRUMENTS, OFF BY DEFAULT (slice `js-smalls-1`, ⚖ the maintainer 2026-11-26: "Land them as
  * instruments") — TEST_MEASURE_CAPTURE_REQUESTS (--capture-requests=) and TEST_MEASURE_SOLVER_ENV (--solver-env=).
  * With neither set: the walk passes no new knob, app.spec.js adds no URL param, no binding and no worker listener,
  * and tutorialTests.js never starts the capture. The env side is measured (measureEnv); the page and spec sides are

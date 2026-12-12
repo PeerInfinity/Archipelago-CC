@@ -37,7 +37,7 @@
  *      fallbacks, no fallback on the start hop).
  *
  * A final Restart that B's budget cut off before any later move is exempt from B's walk-on jump count, and named
- * (`budgetCutRestart`, `judgeWalksOn`; ⚖ Robert 2026-12-03); every other Restart is still checked.
+ * (`budgetCutRestart`, `judgeWalksOn`; ⚖ the maintainer 2026-12-03); every other Restart is still checked.
  *
  * B also prints ONE `B ENDED: <refusal at <goal> | finished | budget exhausted> (…)` line: why its walk stopped (§5.128).
  *
@@ -714,7 +714,7 @@ async function main() {
             } else {
                 // The walk goes on from the start after each Restart: a move out of START that does not follow a move into
                 // it (the Restart's jump) — at least one per Restart taken, but a final Restart the budget cut off before
-                // any later move (`judgeWalksOn`; ⚖ Robert 2026-12-03), printed in the detail as `budgetCutRestart`.
+                // any later move (`judgeWalksOn`; ⚖ the maintainer 2026-12-03), printed in the detail as `budgetCutRestart`.
                 const timing = await page.evaluate(async () => {
                     const gl = (await import('./modules/flashPanel/index.js')).getSeedlingRegionGlue();
                     return { moveAts: window.__bMoveAts ?? null, t0: window.__bT0 ?? 0,

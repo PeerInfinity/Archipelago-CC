@@ -177,9 +177,9 @@ const SETTINGS_CONTROLS = Object.freeze([
   { prop: 'seedlingJsMusic', label: 'Music', when: 'js' },
   { prop: 'seedlingJsMusicVolume', label: 'Music volume', when: 'js' },
   // ⛓ USE THE SAVE (slice `js-save-toggle-clear`) — shown when the JS runtime is SELECTED (the setting), so it can be
-  // set before the game loads; the "Clear this room's save" button sits on the row under it. ⛓ RE3 (i) (⚖ Robert
+  // set before the game loads; the "Clear this room's save" button sits on the row under it. ⛓ RE3 (i) (⚖ the maintainer
   // 2026-11-22 "Same setting and Clear"): the wasm runtime's save rides the same switch and button.
-  // ⛓ SAVE HINT (slice `js-smalls-1`, ⚖ Robert 2026-11-26 "Leave it, note it in the UI"): neither switch rewinds a game
+  // ⛓ SAVE HINT (slice `js-smalls-1`, ⚖ the maintainer 2026-11-26 "Leave it, note it in the UI"): neither switch rewinds a game
   // that already read its save, so each says when it acts. `hint` = a muted line in the row, after the label.
   { prop: 'seedlingJsSave', label: 'Use the save', when: 'jsOrWasmSelected', hint: SAVE_SWITCH_HINT },
   // ⛓ USE THE SAVE (slice `ruffle-save-toggle-clear`) — the Flash (Ruffle) save, its own setting; shown when the Flash
@@ -616,13 +616,13 @@ export class FlashPanelUI {
   }
 
   /**
-   * ⛓⛓ WOULD THE AP LOAD MOUNT SOMETHING ELSE NOW? (⚖ Robert, 2026-11-02 — a same-wiring Seedling preset switch while
+   * ⛓⛓ WOULD THE AP LOAD MOUNT SOMETHING ELSE NOW? (⚖ the maintainer, 2026-11-02 — a same-wiring Seedling preset switch while
    * the game runs loads the NEW preset's rooms; a visible restart accepted.) `_apLoadKey` is the `seedlingMountKey`
    * of the rules `_startSeedlingRandomizer` read for THIS adapter; this compares it with the loaded rules'.
    *   · no key yet (no adapter, or the bridge is not ready) — the load has not read the rules: it will read these;
    *   · `_rulesIgnored` — the load refused on the wiring alone (transport / capability): no rules change can matter;
    *   · equal — the same rooms (a reload of the same document, a fresh object): nothing.
-   * ⚖ Robert, 2026-11-03 — an EDITOR's republish (the procgen pipeline's "Load into frontend", the APWorld editor's
+   * ⚖ the maintainer, 2026-11-03 — an EDITOR's republish (the procgen pipeline's "Load into frontend", the APWorld editor's
    * Apply, a JSON editor's Apply) is NOT exempt: when it changes the running game's rooms the game restarts on the
    * edited rooms, the same visible restart as a preset switch (on wasm it asks for ▶ Start again). Once per click:
    * no editor auto-save publishes a rules load.
@@ -1230,7 +1230,7 @@ export class FlashPanelUI {
       // ⛓ SHOW THE HOLD — the progress line's "last update N s ago" advances between the solver's checkpoints
       onTick: () => this._solveProgressLine.tick(),
     });
-    // ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ Robert 2026-11-11) — the section's default view: plain
+    // ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ the maintainer 2026-11-11) — the section's default view: plain
     // sentences, the pass stepper, the effort bar and the map over the room's tiles (the JS runtime page's world on
     // that level; none on the wasm path). The view above goes, unchanged, under its "Developer details".
     this._solveWatchView = new SolveWatchView({
@@ -2372,7 +2372,7 @@ export class FlashPanelUI {
 
   /**
    * ⛓⛓ RE2 — BIND THE JS PAGE TO ITS ROOM'S SAVE (`seedlingJsSave.js`). The room is `_apLoadKey`, the mount key this
-   * load read. A stored save is restored into the page's core (the player stays at the start: ⚖ Robert, "Progress now,
+   * load read. A stored save is restored into the page's core (the player stays at the start: ⚖ the maintainer, "Progress now,
    * position next"), and the glue's event load read runs again at once, so the restored clears collect their events.
    * The binding writes on every change the core announces, and is flushed and dropped with the adapter.
    * ⛓ USE THE SAVE — only when `flashPanel.seedlingJsSave` is on (default OFF): off binds nothing (no read, no write)
@@ -2910,7 +2910,7 @@ export class FlashPanelUI {
         }
       }
 
-      // ⛓⛓ SLICE G — A CUSTOM SET STARTS NO GAME (⚖ Robert 2026-11-20, Q3 "Stay empty, say why"). Asked
+      // ⛓⛓ SLICE G — A CUSTOM SET STARTS NO GAME (⚖ the maintainer 2026-11-20, Q3 "Stay empty, say why"). Asked
       // BEFORE any transport is chosen, so neither the original game nor a JS/wasm page is started — with a
       // `flash_panel` block or without one (the lab's sets are compiled without).
       const customSet = await this._customSetRefusal();
@@ -3005,7 +3005,7 @@ export class FlashPanelUI {
   _levelSetHolder() { return holderOfLevelSets(); }
 
   /**
-   * ⛓⛓ S4 — **EDIT ▸ IS OFFERED FOR A HELD SET ONLY** (⚖ Robert Q4 "Open back in the lab"). `ref` is the
+   * ⛓⛓ S4 — **EDIT ▸ IS OFFERED FOR A HELD SET ONLY** (⚖ the maintainer Q4 "Open back in the lab"). `ref` is the
    * `{set_id, content_hash}` the loaded rules name and the AP load delivered from the host's `levelSetCache`
    * (`loaded.assets.recordSet.held`); null hides it. ⛔ A served preset (the original game's rooms) never sets it:
    * those rooms are read-only in a world (⚖ region-editor-launch Q4), and this panel offered no Edit ▸ for them.
@@ -3106,7 +3106,7 @@ export class FlashPanelUI {
   _labOriginReader() { return centralRegistry.getPublicFunction('presets', 'labOriginOf'); }
 
   /**
-   * ⛓⛓ F3 — **THE LINEAGE AN EDIT ▸ CONTINUES** (⚖ Robert 2026-12-03 "Versions, then maze fix"): `{lineage:
+   * ⛓⛓ F3 — **THE LINEAGE AN EDIT ▸ CONTINUES** (⚖ the maintainer 2026-12-03 "Versions, then maze fix"): `{lineage:
    * {lineageId, parent}, why: null}` when the held set is the Lab sets version these very rules came from (the
    * Presets module's record, judged by the rules OBJECT, so any other load, even a same-content bundle, is not),
    * else `{lineage: null, why}`. Synchronous, no DOM; the lab checks the entry in its own library before using it.
@@ -3153,7 +3153,7 @@ export class FlashPanelUI {
   }
 
   /**
-   * ⛓⛓ B7 — **THE OFFER: "saved as version N — Play it"** (⚖ Robert 2026-12-02 "Just the 'Play it' button").
+   * ⛓⛓ B7 — **THE OFFER: "saved as version N — Play it"** (⚖ the maintainer 2026-12-02 "Just the 'Play it' button").
    *
    * Called by Edit ▸'s `onSave(record)` when the lab closes the room. The lab's writer files that close as a
    * numbered library version a moment LATER (in its worker), so the version is found BY CONTENT: the edited set's

@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ F3 lab-maze-exits-entry-gates — **THE LAB'S EXIT AND ENTRY-GATE TOOLS** (⚖ Robert dabab599 Q4: the labels #8).
+ * ⛓⛓ F3 lab-maze-exits-entry-gates — **THE LAB'S EXIT AND ENTRY-GATE TOOLS** (⚖ the maintainer dabab599 Q4: the labels #8).
  *
  * Two tools beside the room palette, in the lab only (`mazeLabView` mounts them in their OWN box: the browser rows
  * enumerate `#labPalette` one button per `PALETTE_ENTRIES` row, and the Maze Room panel's editor is not this page's):
@@ -21,7 +21,7 @@ import { EDIT_OPS, nextFreeExitId } from './mazeRoomEditor.js';
 import { getExitAt } from './mazeRoomEngine.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
 
-/** ⛓ The labels (⚖ Robert dabab599 Q4, § 6 #8), pinned by exact text. */
+/** ⛓ The labels (⚖ the maintainer dabab599 Q4, § 6 #8), pinned by exact text. */
 export const FEATURE_TOOL_LABELS = Object.freeze({
     exit: 'Exit (interior)',
     gate: 'Entry gate',

@@ -148,7 +148,7 @@ export function validateRegionLibrary(library, opts = {}) {
         } else {
             substrateCounts[entry.substrate] = (substrateCounts[entry.substrate] ?? 0) + 1;
         }
-        // interior_exits (F1, ⚖ Robert R3) — how many INTERIOR exits (side null: teleporter, door, seam) the payload
+        // interior_exits (F1, ⚖ the maintainer R3) — how many INTERIOR exits (side null: teleporter, door, seam) the payload
         // holds. Optional; when present a positive integer, and only on a procedural (tile) substrate, whose
         // capability check counts them in the payload. A content substrate's exits are its portals' sides.
         const interior = entry.interior_exits;
@@ -207,7 +207,7 @@ export function validateRegionLibrary(library, opts = {}) {
         }
     });
 
-    // ⛓ BOUNCE-1 (⚖ Robert 2026-12-07) — a WARNING, never an error: sphere growth reassigns every captured item,
+    // ⛓ BOUNCE-1 (⚖ the maintainer 2026-12-07) — a WARNING, never an error: sphere growth reassigns every captured item,
     // so a pack that carries only some of its gate items is fine there; a shuffled spiral keeps them, and cannot
     // be finished (its compile refuses it — spiralSteps `unreachableSentence`).
     for (const { entry_id, items } of uncarriedGateItems(library)) {

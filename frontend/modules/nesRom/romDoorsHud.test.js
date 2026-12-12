@@ -1,7 +1,7 @@
 /**
  * nes-maze-rom S3d acceptance 1 and 2: an opened door looks open, and the held items show in the hud.
  *
- * ROMs are built on demand in memory (buildRomImage over the engine release; never committed, ⚖ Robert
+ * ROMs are built on demand in memory (buildRomImage over the engine release; never committed, ⚖ the maintainer
  * 2026-12-09) and run in headless jsnes, attached by the host (apnesHost, through nesMazeDiff's rig, so
  * the engine model checks the ROM after every grant and input). What each pixel must be is decoded
  * INDEPENDENTLY from the ROM file's bytes (romScreen.testkit.js: header offsets, palettes, metatiles, item

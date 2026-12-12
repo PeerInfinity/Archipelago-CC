@@ -1,5 +1,5 @@
 /**
- * frontend-mobile-basics (⚖ Robert 2026-12-10, liaison-12 uuids cbab8746, fb863981, 457ffd2f; js-39 rulings): the
+ * frontend-mobile-basics (⚖ the maintainer 2026-12-10, liaison-12 uuids cbab8746, fb863981, 457ffd2f; js-39 rulings): the
  * mobile layout starts with the small preset's panels, opens the rest on demand, closes a tab with its ×, and the
  * Modules checkbox takes a panel away and brings it back.
  *

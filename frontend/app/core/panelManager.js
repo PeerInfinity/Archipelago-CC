@@ -31,7 +31,7 @@ export const PANEL_READY_EVENT = 'ui:panelReady';
 export const PANEL_READY_TIMEOUT_MS = 10000;
 
 /**
- * Why `ensurePanel` would not open a panel. ⚖ Robert 2026-12-08 (S1): a module
+ * Why `ensurePanel` would not open a panel. ⚖ the maintainer 2026-12-08 (S1): a module
  * switched off in the Modules panel stays off when another panel asks for it;
  * on-demand opening applies to closed tabs and never-opened panels only.
  */

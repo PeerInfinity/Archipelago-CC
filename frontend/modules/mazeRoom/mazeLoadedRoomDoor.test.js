@@ -151,9 +151,9 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
     });
 
     /**
-     * ⛓⛓ THE 13 ROOMS S4 REFUSED (lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04): their ROUND TRIP is fixed — the
+     * ⛓⛓ THE 13 ROOMS S4 REFUSED (lab-maze-refused-rooms-fix, ⚖ the maintainer 2026-12-04): their ROUND TRIP is fixed — the
      * lab's capture, its close and the door's save give the committed payload back byte for byte. F1
-     * lab-maze-interior-exits (⚖ Robert R3; ⚖ design-13 STOP B): a region library now declares their interior exits, so
+     * lab-maze-interior-exits (⚖ the maintainer R3; ⚖ design-13 STOP B): a region library now declares their interior exits, so
      * the door OPENS them — VIEW-ONLY until F2: an unedited close is a no-op, and an edit is refused BY NAME (at the set
      * adapter's `replace-room`, and at the save). This tier keeps the cheap eleven; level_16__r1c1 and level_63__r0c1
      * (~30 s each) are in the slow file's corpus sweep.
