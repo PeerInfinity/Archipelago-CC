@@ -8,24 +8,31 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { expectedFirstLoops, firstLoopMismatches, firstLoopsFromBus, foreignStates, paperLoopsOf } from './fixtures/mysteryFirstLoops.js';
+import { caseDataForHost, expectedFirstLoops, firstLoopMismatches, firstLoopsFromBus, foreignStates, pageForHost, paperLoopsOf } from './fixtures/mysteryFirstLoops.js';
 import { presentEntries } from '../mystery-clue-game/engine/present.js';
+import { bridgeIds, hostPresent, makeExport } from '../mystery-clue-game/engine/export-ids.js';
 
-const WORLD = path.resolve(__dirname, '../mystery-clue-game/cases/miniatures/closing-film/world');
-const read = (f) => JSON.parse(fs.readFileSync(path.join(WORLD, f), 'utf8'));
-const header = read('case.json');
-const facts = read('facts.json').facts;
-const closingFilm = {
-    caseFiles: header.files,
-    facts,
-    presentFacts: presentEntries(header, facts).facts,
-    observations: read('observations.json').observations,
+/**
+ * AN-ROLES-1: a case's data as the host holds it, in its export ids. Its own files are read here, at test time, from
+ * the game (the rule is the game's and needs them), and every id is taken out through the case's export forms
+ * (`caseDataForHost`); nothing below writes a case's own id that carries a name.
+ */
+const caseForHost = (name) => {
+    const dir = path.resolve(__dirname, `../mystery-clue-game/cases/miniatures/${name}`);
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    const header = read('world/case.json');
+    const facts = read('world/facts.json').facts;
+    const X = makeExport(read('world/entities.json').entities, read('world/export-ids.json'));
+    const data = caseDataForHost({ caseFiles: header.files, facts, presentFacts: presentEntries(header, facts).facts, observations: read('world/observations.json').observations }, X, hostPresent);
+    return { data, X, exported: read('visits.json') };
 };
-// AN-REC-5's record (actionnodes-rec5.md § 10, verbatim): the same in every run.
+const CLOSING = caseForHost('closing-film');
+const closingFilm = CLOSING.data;
+// AN-REC-5's record (actionnodes-rec5.md § 10), in the host's ids since AN-ROLES-1: the same in every run.
 const REC5_RECORD = [
     { loop: 1, actions: [{ visit: 'booth', at: 0 }, { visit: 'roof', at: 1 }] },
-    { loop: 2, actions: [{ visit: 'pitches', at: 0 }, { visit: 'office', at: 1 }, { visit: 'taproom', at: 2 }, { visit: 'gridlock', at: 3 }, { visit: 'tomas', at: 4 }] },
-    { loop: 3, actions: [{ visit: 'watch', at: 0 }, { visit: 'joss', at: 2 }] },
+    { loop: 2, actions: [{ visit: 'pitches', at: 0 }, { visit: 'office', at: 1 }, { visit: 'taproom', at: 2 }, { visit: 'gridlock', at: 3 }, { visit: 'usher_desk', at: 4 }] },
+    { loop: 3, actions: [{ visit: 'watch', at: 0 }, { visit: 'flatmate_door', at: 2 }] },
     { loop: 4, actions: [{ visit: 'foyer', at: 0 }] },
     { loop: 5, actions: [{ visit: 'office', at: 0 }, { visit: 'pitches', at: 1 }, { visit: 'basement', at: 2 }] },
 ];
@@ -38,8 +45,25 @@ describe('AN-REC-6: the first loops, The Closing Film', () => {
         expect(want.observations.get('o.empty')).toEqual({ loop: 4, why: 'f.box_empty in foyer, first made L4' });
     });
 
+    it('the case\'s data is in the host\'s ids: its visits are the export\'s, and so are its observations', () => {
+        const visits = closingFilm.caseFiles.filter((f) => f.visit).map((f) => f.id).sort();
+        expect(visits).toEqual(CLOSING.exported.visits.map((v) => v.id).sort());
+        expect(closingFilm.observations.map((o) => o.id).sort()).toEqual(CLOSING.exported.observations.map((o) => o.id).sort());
+    });
+
+    it('the page\'s answers, in the case\'s own ids, are taken into the host\'s (pageForHost)', () => {
+        const own = (id) => CLOSING.X.back('papers', id);
+        const loops = { visit: (id) => (id === own('usher_desk') ? 2 : null), observations: () => ({ [CLOSING.X.back('observations', 'o.cafe_manager')]: 3 }),
+            record: () => [{ loop: 1, actions: [{ visit: own('flatmate_door'), at: 2 }] }] };
+        const page = pageForHost(loops, CLOSING.X, bridgeIds);
+        expect(own('usher_desk')).not.toBe('usher_desk');
+        expect(page.visit('usher_desk')).toBe(2);
+        expect(page.observations).toEqual({ 'o.cafe_manager': 3 });
+        expect(page.record()).toEqual([{ loop: 1, actions: [{ visit: 'flatmate_door', at: 2 }] }]);
+    });
+
     it('every visit of the case has the record\'s first loop', () => {
-        const visits = header.files.filter((f) => f.visit).map((f) => f.id);
+        const visits = closingFilm.caseFiles.filter((f) => f.visit).map((f) => f.id);
         expect([...want.visits.keys()].sort()).toEqual([...visits].sort());
         for (const id of visits) {
             const first = REC5_RECORD.find((r) => r.actions.some((a) => a.visit === id))?.loop;
@@ -54,8 +78,9 @@ describe('AN-REC-6: the first loops, The Closing Film', () => {
         // 185); a present entry the first loop its visit began at that unit.
         expect(want.observations.get('o.two_ways')).toEqual({ loop: 1, why: 'f.two_ways in the story, loop 1' });
         expect(want.observations.get('o.who_how')).toEqual({ loop: 3, why: 'q.how solved L3' });
-        expect(want.observations.get('o.claim')).toEqual({ loop: 2, why: 'doubted f.reyes_tells in tomas, first made L2' });
-        expect(want.observations.get('o.found')).toEqual({ loop: 3, why: 'met:watch:reyes@0: watch begun at 0 first in L3' });
+        const claimed = closingFilm.observations.find((o) => o.id === 'o.claim').from[0].doubted;
+        expect(want.observations.get('o.claim')).toEqual({ loop: 2, why: `doubted ${claimed} in usher_desk, first made L2` });
+        expect(want.observations.get('o.found')).toEqual({ loop: 3, why: 'met:watch:usher@0: watch begun at 0 first in L3' });
     });
 
     it('the null case: after loop 1 alone, a visit not made, its paper not held, and what rests on it read null', () => {
@@ -97,7 +122,8 @@ describe('AN-REC-6: the first loops, The Closing Film', () => {
     });
 
     // AN-REC-7 (game 9541b50): o.card's first entry is `{any: [f.card_there, f.spare_card]}`, either card entry, so the
-    // card on its hook comes from the office (Farida, at ten) or from the booth (Ruth: the spare hangs in the office).
+    // card on its hook comes from the office (the night cleaner, at ten) or from the booth (the manager: the spare hangs
+    // in the office).
     it('o.card follows its {any} entry: the earlier of f.card_there (office) and f.spare_card (booth)', () => {
         const first = closingFilm.observations.find((o) => o.id === 'o.card').from[0];
         expect(first).toEqual({ any: ['f.card_there', 'f.spare_card'] });
@@ -215,20 +241,11 @@ describe('AN-REC-6: the source kinds and the mismatch text', () => {
  * questionSolved reached the host 14 ms after a one-shot expected was taken, and the page (rightly) moved on.
  */
 describe('AN-FIRSTLOOPS-RACE-1: the expected follows the host\'s stream, and only it', () => {
-    const W = path.resolve(__dirname, '../mystery-clue-game/cases/miniatures/count-at-ten/world');
-    const get = (f) => JSON.parse(fs.readFileSync(path.join(W, f), 'utf8'));
-    const head = get('case.json');
-    const tenFacts = get('facts.json').facts;
-    const countAtTen = {
-        caseFiles: head.files,
-        facts: tenFacts,
-        presentFacts: presentEntries(head, tenFacts).facts,
-        observations: get('observations.json').observations,
-    };
+    const countAtTen = caseForHost('count-at-ten').data;
     const story = 'count-at-ten';
-    const L1 = [{ loop: 1, actions: [{ visit: 'ask_bell', at: 0 }, { visit: 'count_seven', at: 2 }, { visit: 'watch_warned', at: 5 }, { visit: 'ruth_no', at: 6 }] }];
-    const early = { story, loop: 1, papers: ['ask_bell', 'count_seven'] };
-    const paper = { story, loop: 1, papers: ['ask_bell', 'count_seven', 'found'] };
+    const L1 = [{ loop: 1, actions: [{ visit: 'ask_lighting_operator', at: 0 }, { visit: 'count_seven', at: 2 }, { visit: 'watch_warned', at: 5 }, { visit: 'treasurer_no', at: 6 }] }];
+    const early = { story, loop: 1, papers: ['ask_lighting_operator', 'count_seven'] };
+    const paper = { story, loop: 1, papers: ['ask_lighting_operator', 'count_seven', 'found'] };
     const asked = new Map([['q.who', { from: 1, to: 1, pending: true }]]);
     const solved = new Map([['q.who', { from: 1, to: 1 }]]);
     // What the page showed in the red run, once both had reached it.
@@ -237,7 +254,7 @@ describe('AN-FIRSTLOOPS-RACE-1: the expected follows the host\'s stream, and onl
     const at = (states, solvedLoops = new Map()) => firstLoopsFromBus({ caseData: countAtTen, record: L1, states, story, solvedLoops });
 
     it('is expectedFirstLoops over paperLoopsOf: the one rule, not a second copy of it', () => {
-        const visitIds = new Set(head.files.filter((f) => f.visit).map((f) => f.id));
+        const visitIds = new Set(countAtTen.caseFiles.filter((f) => f.visit).map((f) => f.id));
         const direct = expectedFirstLoops({ ...countAtTen, record: L1, paperLoops: paperLoopsOf([early, paper], visitIds, { story }), solvedLoops: solved });
         const viaBus = at([early, paper], solved);
         expect(loopsOf(viaBus.visits)).toEqual(loopsOf(direct.visits));

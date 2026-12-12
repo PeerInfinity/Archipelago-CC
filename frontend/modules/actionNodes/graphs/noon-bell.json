@@ -9,11 +9,11 @@
         "type": "game",
         "name": "The Noon Bell (mystery-clue-game miniature)",
         "repo": "PeerInfinity/mystery-clue-game",
-        "commit": "623de26dda",
+        "commit": "43b6fcc",
         "files": [
           "cases/miniatures/noon-bell/visits.json"
         ],
-        "note": "the ten visits (labels, costs in hours, the `after` set, the `needs.read` and `needs.solved` gates, the windows), the ten paper titles, the day of 4 hours and its first time (\"Saturday, eight o'clock\"), and the four questions (q.how; q.who, which requires q.how; q.where, the goal, which requires q.who; q.morning), named by the case's own `asks` (structure.json). Structure, labels, titles and question names only: no story text"
+        "note": "the ten visits (labels, costs in hours, the `after` set, the `needs.read` and `needs.solved` gates, the windows), the ten paper titles, the day of 4 hours and its first time (\"Saturday, eight o'clock\"), and the four questions (q.how; q.who, which requires q.how; q.where, the goal, which requires q.who; q.morning), named by each question's `ask` (visits.json). Structure, labels, titles and question names only: no story text"
       },
       "an-rec3": {
         "type": "model",
@@ -32,7 +32,7 @@
   },
   "mystery": {
     "story": "noon-bell",
-    "version": "6c2ede66fbc0",
+    "version": "0605f6349db2",
     "case": "cases/miniatures/noon-bell",
     "present": true,
     "questions": {
@@ -46,7 +46,7 @@
         "name": "Where is the wages box now?"
       },
       "q.morning": {
-        "name": "Was Amos Thrale in the weaving shed between eight and nine this morning?"
+        "name": "Was the overlooker in the weaving shed between eight and nine this morning?"
       }
     },
     "goal": "q.where",
@@ -57,8 +57,8 @@
       "paper-wheatsheaf": "wheatsheaf",
       "paper-row": "row",
       "paper-looms": "looms",
-      "paper-thrale": "thrale",
-      "paper-dace": "dace",
+      "paper-overlooker_desk": "overlooker_desk",
+      "paper-landlady_door": "landlady_door",
       "paper-market": "market",
       "paper-yard": "yard"
     }
@@ -99,12 +99,12 @@
       "name": "Read: The weaving shed",
       "src": "case"
     },
-    "thrale": {
-      "name": "Read: Thrale's desk",
+    "overlooker_desk": {
+      "name": "Read: The overlooker's desk",
       "src": "case"
     },
-    "dace": {
-      "name": "Read: Mrs. Dace's door",
+    "landlady_door": {
+      "name": "Read: The landlady's door",
       "src": "case"
     },
     "market": {
@@ -112,7 +112,7 @@
       "src": "case"
     },
     "yard": {
-      "name": "Read: Mrs. Dace's yard",
+      "name": "Read: The landlady's yard",
       "src": "case"
     }
   },
@@ -184,23 +184,23 @@
       },
       "src": "case"
     },
-    "paper-thrale": {
-      "name": "Thrale's desk",
+    "paper-overlooker_desk": {
+      "name": "The overlooker's desk",
       "count": 1,
       "gives": {
         "stats": {
-          "thrale": 1
+          "overlooker_desk": 1
         },
         "mana": 0
       },
       "src": "case"
     },
-    "paper-dace": {
-      "name": "Mrs. Dace's door",
+    "paper-landlady_door": {
+      "name": "The landlady's door",
       "count": 1,
       "gives": {
         "stats": {
-          "dace": 1
+          "landlady_door": 1
         },
         "mana": 0
       },
@@ -218,7 +218,7 @@
       "src": "case"
     },
     "paper-yard": {
-      "name": "Mrs. Dace's yard",
+      "name": "The landlady's yard",
       "count": 1,
       "gives": {
         "stats": {
@@ -258,7 +258,7 @@
       "src": "case"
     },
     "lodge": {
-      "name": "Ask Tobias Wren at the gate lodge about the second keys",
+      "name": "Ask the night porter at the gate lodge about the second keys",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -279,7 +279,7 @@
       "src": "case"
     },
     "engine": {
-      "name": "Ask Job Harle at the engine-house",
+      "name": "Ask the stoker at the engine-house",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -296,7 +296,7 @@
       "src": "case"
     },
     "wheatsheaf": {
-      "name": "Ask Mrs. Orme at the Wheatsheaf",
+      "name": "Ask the innkeeper at the Wheatsheaf",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -313,7 +313,7 @@
       "src": "case"
     },
     "row": {
-      "name": "Watch Mrs. Dace's yard door from the corner of Tanner's Row",
+      "name": "Watch the landlady's yard door from the corner of Tanner's Row",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -334,7 +334,7 @@
       "src": "case"
     },
     "looms": {
-      "name": "Look for Amos Thrale in the weaving shed",
+      "name": "Look for the overlooker in the weaving shed",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -354,8 +354,8 @@
       },
       "src": "case"
     },
-    "thrale": {
-      "name": "Ask Amos Thrale at his desk where he has been this morning",
+    "overlooker_desk": {
+      "name": "Ask the overlooker at his desk where he has been this morning",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -375,8 +375,8 @@
       },
       "src": "case"
     },
-    "dace": {
-      "name": "Call on Mrs. Dace, Thrale's landlady, in Tanner's Row",
+    "landlady_door": {
+      "name": "Call on the overlooker's landlady in Tanner's Row",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -397,7 +397,7 @@
       "src": "case"
     },
     "market": {
-      "name": "Find Mrs. Dace at the market, and tell her what waits on her mat",
+      "name": "Find the landlady at the market, and tell her what waits on her mat",
       "kind": "check",
       "time": 1,
       "limit": 1,
@@ -408,7 +408,7 @@
       ],
       "requires": {
         "stats": {
-          "dace": 1
+          "landlady_door": 1
         }
       },
       "window": {
@@ -418,7 +418,7 @@
       "src": "case"
     },
     "yard": {
-      "name": "Bring Mr. Aldous to Mrs. Dace's yard",
+      "name": "Bring the manager to the landlady's yard",
       "kind": "check",
       "time": 1,
       "limit": 1,

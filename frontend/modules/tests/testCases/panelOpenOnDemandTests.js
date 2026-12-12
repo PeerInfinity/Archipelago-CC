@@ -567,13 +567,13 @@ function restoreStorage(storage, snap) {
  * layout, run `check(childWindow)`, then remove the iframe, put both storages back and assert the host layout is
  * unchanged. Returns false when the child never booted.
  */
-async function withChildApp(tc, query, isBooted, check) {
+async function withChildApp(tc, query, isBooted, check, { width = 1400, height = 900, mobile = false } = {}) {
     const hostBefore = JSON.stringify(layoutShape(window.goldenLayoutInstance));
     const local = snapshotStorage(localStorage);
     const session = snapshotStorage(sessionStorage);
     const frame = document.createElement('iframe');
     frame.title = 'S4 layout probe';
-    frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:1400px;height:900px;border:0;';
+    frame.style.cssText = `position:fixed;left:-20000px;top:0;width:${width}px;height:${height}px;border:0;`;
     // The same boot flavour as the host (`npm test -- --bundled` drives ?bundled=true).
     const bundled = new URLSearchParams(window.location.search).get('bundled');
     frame.src = `./index.html?${query}${bundled ? `&bundled=${encodeURIComponent(bundled)}` : ''}`;
@@ -581,7 +581,9 @@ async function withChildApp(tc, query, isBooted, check) {
         document.body.appendChild(frame);
         const booted = await tc.pollForCondition(() => {
             const w = frame.contentWindow;
-            return Boolean(w?.G_layoutPresetChoice && w.goldenLayoutInstance && isBooted(w));
+            // The mobile layout has no Golden Layout: its panel manager's mobile layout stands in.
+            const layoutUp = mobile ? Boolean(w?.panelManager?.mobileLayout?.isInitialized) : Boolean(w?.goldenLayoutInstance);
+            return Boolean(w?.G_layoutPresetChoice && layoutUp && isBooted(w));
         }, `the iframe app (${query}) to boot its layout`, CHILD_BOOT_TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the iframe app booted', booted);
         if (booted) await check(frame.contentWindow);
@@ -663,6 +665,166 @@ async function loopsModeSmallLayoutBoot(tc) {
     return tc.getOverallResult();
 }
 
+
+// ---- frontend-mobile-basics: the mobile layout starts small and opens/closes panels on demand ---------------------
+// ⚖ Robert 2026-12-10 (liaison-12 uuids cbab8746, fb863981, 457ffd2f), js-39's rulings: a phone opens the small set
+// (plus a mode's extras); the rest open on demand; a × on every tab closes it (keep and hide: the module runs on, one
+// instance); the Modules checkbox switched off DESTROYS the panel and takes its tab away, and on brings a new one.
+// Each row boots a phone-sized mobile copy of the app in an off-screen iframe (?layout=mobile&layoutPreset=default:
+// the param, because the iframe is automation too) and puts both storages back, as the S4 rows do.
+
+const MOBILE_QUERY = 'layout=mobile&mode=default&reset=true&layoutPreset=default';
+const PHONE = { width: 390, height: 844, mobile: true };
+const mobileOf = (w) => w.panelManager?.mobileLayout ?? null;
+const mobileTabs = (w) => [...w.document.querySelectorAll('.mobile-tab-bar .mobile-tab')].map((t) => t.dataset.componentType);
+const mobileTab = (w, type) => w.document.querySelector(`.mobile-tab-bar .mobile-tab[data-component-type="${type}"]`);
+const qlPanelButton = (w, type) => w.document.querySelector(`.quick-launch-panel .ql-panel[data-component-type="${type}"]`);
+const qlDot = (w, type) => qlPanelButton(w, type)?.querySelector('.ql-dot')?.className ?? '';
+const childModuleOf = (w, type) => w.centralRegistry?.getAllPanelComponents?.()?.get(type)?.moduleId ?? null;
+const childEnabled = (w, moduleId) => w.moduleManagerApi?.getAllModuleStates?.()?.[moduleId]?.enabled === true;
+/** Every bus subscription named after `moduleId` (all events). */
+const moduleSubscribers = (w, moduleId) => Object.values(w.eventBus?.events ?? {})
+    .reduce((n, subs) => n + subs.filter((s) => s.moduleName === moduleId).length, 0);
+// The close/reopen/Modules row's panel: outside the small set, and its teardown unsubscribes everything it subscribed
+// (measured, frontend-mobile-basics: Modules off → on leaves its count as it was, on mobile and on the desktop alike;
+// many panels' counts grow on off → on on BOTH layouts, a pre-existing teardown gap this row does not test).
+const CLOSE_ROW_TYPE = 'pathAnalyzerPanel';
+
+/** hostIsFull for either host layout (a `--layout=mobile` run boots the host on the mobile layout: its panels count). */
+function hostIsFullAnyLayout(tc) {
+    const mobileHost = window.panelManager?.mobileLayout;
+    if (!mobileHost || window.goldenLayoutInstance) return hostIsFull(tc);
+    const hostChoice = window.G_layoutPresetChoice ?? null;
+    tc.reportCondition(`the host (a test mode) booted the full layout (${JSON.stringify(hostChoice)})`,
+        hostChoice?.id === 'full' && hostChoice?.reason === 'test-mode');
+    const open = [...mobileHost.panels.values()].filter((p) => p.open).length;
+    tc.log(`host (mobile): ${open} open panels`);
+    tc.reportCondition(`the mobile host opened more panels than the small default (${open} > 10)`, open > 10);
+}
+
+async function mobileSmallDefaultBoot(tc) {
+    hostIsFullAnyLayout(tc);
+    await withChildApp(tc, MOBILE_QUERY,
+        (w) => Boolean(mobileOf(w)?.activePanel && qlPanelButton(w, ON_DEMAND_TYPE)),
+        async (w) => {
+            const m = mobileOf(w);
+            tc.reportCondition(`the iframe is on the mobile layout and resolved ?layoutPreset=default (${JSON.stringify(w.G_layoutPresetChoice)})`,
+                w.document.body.classList.contains('mobile-layout-active') && w.G_layoutPresetChoice.id === 'default'
+                && w.G_layoutPresetChoice.mobile === true);
+            const columns = [...Array(m.columnCount).keys()].map((i) => m.openPanelsOf(i));
+            tc.log(`mobile open panels per column: ${JSON.stringify(columns)}`);
+            tc.reportCondition(`exactly the default panels have a tab, per column and in order (${columns.flat().length})`,
+                JSON.stringify(columns) === JSON.stringify(SMALL_DEFAULT_TYPES));
+            const created = [...m.panels.entries()].filter(([, p]) => p.instance).map(([t]) => t);
+            tc.reportCondition(`only those panels were created (${created.length} instances)`,
+                created.length === SMALL_DEFAULT_TYPES.flat().length && created.every((t) => SMALL_DEFAULT_TYPES.flat().includes(t)));
+            tc.reportCondition(`the first panel shown is the Console (${m.activePanel})`, m.activePanel === 'clientPanel');
+            const bar = mobileTabs(w);
+            tc.log(`tab bar: ${bar.join(', ')}`);
+            tc.reportCondition('the tab bar shows the middle column\'s three tabs',
+                JSON.stringify(bar) === JSON.stringify(SMALL_DEFAULT_TYPES[1]));
+            tc.reportCondition('every tab has its × ("Close <title>")', bar.every((t) => {
+                const x = mobileTab(w, t)?.querySelector('.mobile-tab-close');
+                return x?.textContent === '×' && x.title === `Close ${m.panels.get(t).title}` && x.getAttribute('aria-label') === x.title;
+            }));
+            tc.reportCondition(`${ON_DEMAND_TYPE} has no tab at boot`, !m.isPanelOpen(ON_DEMAND_TYPE));
+            tc.reportCondition(`${ON_DEMAND_TYPE} has no instance at boot`, !m.panels.get(ON_DEMAND_TYPE)?.instance);
+            const dotBoot = await tc.pollForCondition(() => qlDot(w, ON_DEMAND_TYPE).includes('ql-running'),
+                `Quick Launch's dot for ${ON_DEMAND_TYPE} to read "running (no tab)"`, ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition(`Quick Launch's dot reads "running (no tab)" at boot (${qlDot(w, ON_DEMAND_TYPE)})`, dotBoot);
+
+            const replaysBefore = w.eventBus.stickyReplays.length;
+            qlPanelButton(w, ON_DEMAND_TYPE).click();
+            const opened = await tc.pollForCondition(() => m.activePanel === ON_DEMAND_TYPE && m.isPanelOpen(ON_DEMAND_TYPE),
+                `Quick Launch to open ${ON_DEMAND_TYPE} on the mobile layout`, ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition(`Quick Launch opened ${ON_DEMAND_TYPE} and it is the panel showing`, opened);
+            const middle = Math.floor(m.columnCount / 2);
+            const tabsNow = mobileTabs(w);
+            tc.log(`tab bar after: ${tabsNow.join(', ')}`);
+            tc.reportCondition('its tab was built at the end of the middle group, once',
+                tabsNow.at(-1) === ON_DEMAND_TYPE && tabsNow.filter((t) => t === ON_DEMAND_TYPE).length === 1
+                && m.columnOf(ON_DEMAND_TYPE) === middle && mobileTab(w, ON_DEMAND_TYPE)?.classList.contains('active'));
+            const moduleId = childModuleOf(w, ON_DEMAND_TYPE);
+            const replays = w.eventBus.stickyReplays.slice(replaysBefore).filter((r) => r.moduleName === moduleId);
+            tc.log(`replays to ${moduleId}: ${JSON.stringify(replays)}`);
+            tc.reportCondition(`the late panel got the boot setup it missed, once (app:readyForUiDataLoad replayed to ${moduleId})`,
+                replays.filter((r) => r.event === 'app:readyForUiDataLoad').length === 1);
+            tc.reportCondition('the Events panel rendered its tables (its setup ran)',
+                (m.panels.get(ON_DEMAND_TYPE)?.element?.textContent ?? '').length > 200);
+            const dotOpen = await tc.pollForCondition(() => qlDot(w, ON_DEMAND_TYPE).includes('ql-open'),
+                'Quick Launch\'s dot to read "open"', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('Quick Launch\'s dot reads "open"', dotOpen);
+        }, PHONE);
+    return tc.getOverallResult();
+}
+
+async function mobileCloseReopenModulesOff(tc) {
+    hostIsFullAnyLayout(tc);
+    const type = CLOSE_ROW_TYPE;
+    await withChildApp(tc, MOBILE_QUERY,
+        (w) => Boolean(mobileOf(w)?.activePanel && qlPanelButton(w, type)),
+        async (w) => {
+            const m = mobileOf(w);
+            const moduleId = childModuleOf(w, type);
+            await w.panelManager.ensurePanel(type);
+            const first = m.panels.get(type)?.instance;
+            const subs = moduleSubscribers(w, moduleId);
+            tc.reportCondition(`${type} is open with one instance (${moduleId}: ${subs} bus subscription(s))`,
+                m.isPanelOpen(type) && Boolean(first));
+
+            // × : keep and hide.
+            const closed = [];
+            const unsub = w.eventBus.subscribe('ui:panelManuallyClosed', (p) => closed.push(p?.moduleId), 'tests');
+            try {
+                mobileTab(w, type).querySelector('.mobile-tab-close').click();
+                tc.reportCondition('× took the tab away and showed another panel',
+                    !mobileTab(w, type) && !m.isPanelOpen(type) && m.activePanel && m.activePanel !== type);
+                tc.reportCondition('× hid the panel; the instance and the module are kept (S2: close ≠ disable)',
+                    m.panels.get(type).instance === first && m.panels.get(type).element.style.display === 'none'
+                    && childEnabled(w, moduleId));
+                tc.reportCondition(`ui:panelManuallyClosed published once for ${moduleId} (${JSON.stringify(closed)})`,
+                    closed.length === 1 && closed[0] === moduleId);
+            } finally {
+                unsub?.();
+            }
+            const running = await tc.pollForCondition(() => qlDot(w, type).includes('ql-running'),
+                'Quick Launch\'s dot to read "running (no tab)"', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('Quick Launch\'s dot reads "running (no tab)"', running);
+
+            qlPanelButton(w, type).click();
+            const back = await tc.pollForCondition(() => m.isPanelOpen(type) && m.activePanel === type,
+                'Quick Launch to reopen the closed panel', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('Quick Launch reopened it: the SAME instance, its tab back, no extra subscription',
+                back && m.panels.get(type).instance === first && Boolean(mobileTab(w, type))
+                && moduleSubscribers(w, moduleId) === subs);
+
+            // The Modules checkbox: off destroys, on brings a new one.
+            await w.moduleManagerApi.disableModule(moduleId);
+            const gone = await tc.pollForCondition(() => !mobileTab(w, type) && !m.isPanelOpen(type) && !m.panels.get(type).instance,
+                'Modules off to take the tab and the instance away', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('Modules off removed the tab and destroyed the instance (its element left the page)',
+                gone && !first.getRootElement?.()?.isConnected && !childEnabled(w, moduleId));
+            tc.log(`after off: ${moduleSubscribers(w, moduleId)} bus subscription(s) for ${moduleId}`);
+            let refused = null;
+            try {
+                await w.panelManager.ensurePanel(type);
+            } catch (err) {
+                refused = err?.code ?? String(err);
+            }
+            tc.reportCondition(`a panel request that may not switch modules on is refused, as on the desktop (${refused})`,
+                refused === 'MODULE_DISABLED' && !m.isPanelOpen(type));
+
+            await w.moduleManagerApi.enableModule(moduleId);
+            const again = await tc.pollForCondition(() => m.isPanelOpen(type) && Boolean(m.panels.get(type).instance),
+                'Modules on to bring the panel back', ACTION_TIMEOUT_MS, POLL_MS);
+            const second = m.panels.get(type).instance;
+            tc.reportCondition('Modules on added a NEW instance with its tab', again && second && second !== first && Boolean(mobileTab(w, type)));
+            tc.reportCondition(`as many bus subscriptions after off → on as before, not more (${moduleSubscribers(w, moduleId)} vs ${subs})`,
+                moduleSubscribers(w, moduleId) === subs);
+        }, PHONE);
+    return tc.getOverallResult();
+}
+
 const TESTS = [
     ['panel-on-demand-reopens-closed-tab', 'Open on demand: ui:activatePanel reopens a closed tab',
         'Closes Events as its × does, publishes ui:activatePanel for it, and polls until it has a tab again: '
@@ -721,6 +883,19 @@ const TESTS = [
         'Boots ?mode=loops&layoutPreset=default+loops in an off-screen iframe: the small set plus Loop Stats (left), Loops '
         + 'and Menu (right), front tabs unchanged, and isLoopModeActive becomes true. Host layout and storages unchanged.',
         loopsModeSmallLayoutBoot],
+    ['mobile-small-default-boot', 'Mobile: the phone opens the default panels; Quick Launch adds one late',
+        'Boots ?layout=mobile&layoutPreset=default in a phone-sized off-screen iframe: exactly the default panels have a '
+        + 'tab (and an instance), per column and in order, the Console shows first, each tab has its ×. Quick Launch '
+        + 'opens Events: its tab at the end of the middle group, shown, its boot setup replayed once. Host layout and '
+        + 'storages unchanged.',
+        mobileSmallDefaultBoot],
+    ['mobile-close-reopen-modules-off', 'Mobile: × closes a tab, Quick Launch reopens it, Modules off takes it away',
+        'On a phone-sized mobile iframe: × on Path Analyzer hides it (same instance, module enabled, ui:panelManuallyClosed '
+        + 'once, Quick Launch dot "running (no tab)"); Quick Launch reopens the same instance; the Modules checkbox off '
+        + 'destroys it and removes the tab (a plain request is refused); on adds a new instance with as many bus '
+        + 'subscriptions as before. '
+        + 'Host layout and storages unchanged.',
+        mobileCloseReopenModulesOff],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

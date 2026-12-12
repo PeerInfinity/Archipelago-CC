@@ -56,7 +56,6 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
     const GRAPH = read(GRAPH_PATH);
     const CASE_DIR = join(GAME_SUBMODULE_PATH, GRAPH.mystery.case);
     const EXPORT = read(join(CASE_DIR, 'visits.json'));
-    const STRUCTURE = read(join(CASE_DIR, 'structure.json'));
     const PRESET = committedActionPresets().find((r) => r.graph === GRAPH_PATH);
 
     const FIRST_TIME_READ = firstTimeRead;
@@ -127,9 +126,9 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
         it('the case has windows to hold (the pin is not vacuous)', () => {
             expect(EXPORT.visits.filter((v) => v.window).length).toBeGreaterThan(0);
         });
-        it('the questions are the case\'s, named by its own `asks`; the goal is the case\'s', () => {
+        it('the questions are the case\'s, named by each one\'s `ask` in the export; the goal is the case\'s', () => {
             expect(Object.keys(GRAPH.mystery.questions).sort()).toEqual(EXPORT.questions.map((q) => q.id).sort());
-            const asks = Object.fromEntries(STRUCTURE.questions.map((q) => [q.id, q.asks]));
+            const asks = Object.fromEntries(EXPORT.questions.map((q) => [q.id, q.ask]));
             for (const [id, q] of Object.entries(GRAPH.mystery.questions)) expect(q.name, id).toBe(asks[id]);
             expect(GRAPH.mystery.goal).toBe(EXPORT.goal.question);
         });

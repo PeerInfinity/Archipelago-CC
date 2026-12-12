@@ -101,7 +101,7 @@ async function reportAsked(testController, seen, sphereLocations, rulesJson, { i
         return wanted.filter((q) => !done.has(q) && !stoppedByBot.has(q));
     };
     // The last check can finish the world before the page's done for it is heard: the bot says `finished` at the
-    // check, and that done follows a moment later (measured on CI: 2 of 8 loop-mode runs read q.garrick `running`
+    // check, and that done follows a moment later (measured on CI: 2 of 8 loop-mode runs read q.wine_merchant `running`
     // and nothing after). Give it a few seconds; a done still owed after that is a real miss.
     if (owedNow().length > 0) await testController.pollForCondition(() => owedNow().length === 0, 'the page\'s last done', 5000, 100);
     const owed = owedNow();
