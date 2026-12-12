@@ -19,6 +19,7 @@ import {
 } from './fidelityTurretCircle.js';
 import { CORPSEBUMP_D2_SWITCHES, CORPSEBUMP_WITNESS_DIR, l40PocketBootTape, l40PocketTail } from './fidelityCorpseBump.js';
 import { circleKillIceTurret } from './solverBot.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 import { parseTape } from './tapeFormat.js';
 import { atlasLevelSource } from './levelSource.js';
@@ -107,12 +108,15 @@ describe('TURRETCIRCLE D2 — the solver kills on the move with the Sword alone'
         expect(r.out.records.at(-1)).toMatchObject({ goal: 'reach-pit', to: 43 });
     }, 120000);
 
-    it('the Ghost Sword keeps CORPSEBUMP\'s standing kill: its recorded plan is unchanged with the key ON', async () => {
+    // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: the length compare is against
+    // CORPSEBUMP's game-witnessed tape, which the shipped solver no longer plans (ON: 449 t, not 462, still no circle,
+    // model-hitless into L43). An AFTER row is fidelity's follow-up.
+    it('the Ghost Sword keeps CORPSEBUMP\'s standing kill: its recorded plan is unchanged with the key ON', () => withWalkBladeArm(false, async () => {
         const L40 = JSON.parse(readFileSync(join(CORPSEBUMP_WITNESS_DIR, 'corpsebump-l40-t2-holder.json'), 'utf8'));
         const r = await l40PocketTail(await l40PocketBootTape(), { ...CORPSEBUMP_D2_SWITCHES, turretCircleKill: true });
         expect(r.out.records[0].corpse.kill.circle).toBeUndefined();
         expect(r.out.perTick.length).toBe(L40.tape.tick_count);
-    }, 120000);
+    }), 120000);
 
     it('no ring ⇒ refused by name: L98\'s turret sits against its walls', () => {
         const w = JSON.parse(readFileSync(join(TURRETCIRCLE_WITNESS_DIR, '..', 'killlock-witness', 'killlock-l98-turret.json'),
@@ -127,11 +131,14 @@ describe('TURRETCIRCLE D2 — the solver kills on the move with the Sword alone'
 describe('TURRETCIRCLE D3 — the solver\'s own Sword-only t2 holder on L40 (the game witness)', () => {
     const w = W['turretcircle-l40-t2-holder-sword'];
 
-    it('the recorded tape is the solver\'s plan, input for input', async () => {
+    // ⛓ BEFORE pin; recorded with WALK_BLADE_ARM OFF. COVERAGE LOST at defaults: the shipped solver's plan is no longer
+    // this game-witnessed tape (ON it selects the sword at t247 and back at t263: 515 t, not 518; model-hitless, into
+    // L43), so no game recording witnesses the plan the defaults ship. An AFTER row is fidelity's follow-up.
+    it('the recorded tape is the solver\'s plan, input for input', () => withWalkBladeArm(false, async () => {
         const tape = await l40SwordHolderTape();
         expect(tape.inputs).toEqual(w.tape.inputs);
         expect(tape.tick_count).toBe(518);
-    }, 120000);
+    }), 120000);
 
     it('ON, the model reproduces the game at 0 px on all 518 ticks', async () => {
         const model = await turretCircleModelSamples(w.tape, TURRETCIRCLE_D3_SWITCHES);
