@@ -10,7 +10,10 @@
  *   2. regions: `Menu` → the start node; one region per node; for each `after` edge A→B a FORWARD exit A→B (gated by
  *      "some one-loop plan reaches B") and a REVERSE exit B→A (ungated, `reverse: true` in the payload): movement
  *      between nodes reached this loop is free (⚖ Robert 2026-11-16T17:41:55Z; two-way edges, planner 21:09:12Z). There
- *      is no return-to-start exit: reaching the start is the `Menu → start` hop, as in every substrate;
+ *      is no return-to-start exit: reaching the start is the `Menu → start` hop, as in every substrate.
+ *      AN-EXITS-1: in a world with regions, one EXIT NODE region per `travel.exits` entry (`go_<from>_<to>`, no
+ *      location, payload kind `exit`), joined to the start node both ways by True: the free hop to it is Layer A, the
+ *      move itself an `act` priced the exit's cost in `loop_costs`. Never an Archipelago location;
  *   3. locations: one per check node (its name); the goal node holds the `Victory` event item;
  *   4. items: each boon `count` times, then the graph's `filler` boon to match the check count;
  *   5. access rules from `actionSearch.js` `deriveActionLogic`: a location's rule is "some one-loop plan performs the
@@ -303,6 +306,36 @@ export function assumedFill(model, logic, pool, progression, seed) {
     return placed;
 }
 
+/** The payload kind of an exit node (AN-EXITS-1): a move, never a check. */
+export const EXIT_PAYLOAD_KIND = 'exit';
+
+/**
+ * An exit node's `playable_payload` (AN-EXITS-1): its id (`go_<from>_<to>`), name (the label), kind `exit`, price
+ * (`time` = its cost), the regions it leaves and enters (`from` / `to`, with `region` / `region_name` = the one it
+ * leaves, so the Region Graph draws it in that box), and its one way back to the start node.
+ */
+function exitPayloadOf(model, x, { exitId, exitName }) {
+    const from = model.regions[x.from];
+    const to = model.regions[x.to];
+    return {
+        node_id: x.id,
+        name: x.label,
+        kind: EXIT_PAYLOAD_KIND,
+        time: x.cost,
+        // Not a node: the node fields every payload declares, empty (as the `case` payload's).
+        limit: 1,
+        requires: { stats: {}, resources: {} },
+        results: { stats: {}, resources: {}, mana: 0 },
+        after: [],
+        from: from.id,
+        to: to.id,
+        to_name: to.name,
+        region: from.id,
+        region_name: from.name,
+        exits: [{ exit_id: exitId, exitName, targetRegion: exitId, reverse: true }],
+    };
+}
+
 /** The node entry with names resolved — the `playable_payload` the runtime reads. */
 function payloadOf(graph, model, id, { locationName, exits }) {
     const n = graph.nodes[id];
@@ -453,11 +486,14 @@ export function compileActionGraph(graph, {
     const regions = { [MENU]: makeRegion(MENU, menuExits, []) };
     const sidecars = {};
     const performRules = {};
+    // AN-EXITS-1: each region exit is an exit NODE — an Archipelago region with no location, joined to the start node
+    // both ways by True (moving to it is free, as between any nodes; taking it is the `act` there, priced its cost).
+    const exitNodes = model.regioned ? model.exits : [];
     model.nodes.forEach((node, i) => {
         const id = node.id;
-        const edges = nodeExitsOf(graph, id);
-        const exitsOut = edges.map(({ to, reverse }) => makeExit(exitNameOf(id, to), to,
-            reverse ? makeTrueRule() : ruleOf(model, logic.reach[model.nodeIx.get(to)])));
+        const edges = [...nodeExitsOf(graph, id), ...(i === model.startIndex ? exitNodes.map((x) => ({ to: x.id, reverse: false, free: true })) : [])];
+        const exitsOut = edges.map(({ to, reverse, free }) => makeExit(exitNameOf(id, to), to,
+            reverse || free ? makeTrueRule() : ruleOf(model, logic.reach[model.nodeIx.get(to)])));
         const locations = [];
         let locationName = null;
         if (node.kind === 'check' || node.kind === 'goal') {
@@ -500,6 +536,16 @@ export function compileActionGraph(graph, {
             }),
         };
     });
+    for (const x of exitNodes) {
+        const start = graph.start;
+        const back = makeExit(exitNameOf(x.id, start), start, makeTrueRule());
+        regions[x.id] = makeRegion(x.id, [back], []);
+        sidecars[x.id] = {
+            substrate: ACTION_NODES_SUBSTRATE_ID,
+            render_hint: ACTION_NODES_SUBSTRATE_ID,
+            playable_payload: exitPayloadOf(model, x, { exitId: back.connected_region, exitName: back.name }),
+        };
+    }
     if (model.questions.length) {
         const { region, sidecar } = caseRegionOf(graph, model, { p, locationIds, placement, progression });
         regions[MYSTERY_CASE_REGION] = region;
@@ -735,7 +781,7 @@ export function actionNodesBlockOf(graph, model = buildActionModel(graph), { pre
         // AN-REGIONS-1: only when the graph declares regions (byte identity for every other graph).
         ...(graph.regions && graph.travel ? {
             regions: Object.fromEntries(Object.entries(graph.regions).map(([k, v]) => [k, { name: v.name }])),
-            travel: { start: graph.travel.start, cost: graph.travel.cost, ...(graph.travel.between ? { between: graph.travel.between.map((b) => ({ ...b })) } : {}) },
+            travel: { start: graph.travel.start, exits: graph.travel.exits.map((x) => ({ ...x })) },
         } : {}),
         ...(graph.knowledge ? { knowledge: Object.fromEntries(Object.entries(graph.knowledge).map(([k, v]) => [k, { name: v.name, item: knowledgeItemNameOf(v.name) }])) } : {}),
         // AN-REC-1: only for a case with a typed present (the runtime keeps every loop's visits and gives `record`).
@@ -755,6 +801,10 @@ function loopCostsOf(graph, model, settings) {
             xpGainScale: settings.xpGainScale,
             actions: { [ACT_ACTION]: node.time },
         };
+    }
+    // AN-EXITS-1: an exit node is entered for free; its `act` is the move, priced its cost.
+    for (const x of model.regioned ? model.exits : []) {
+        regions[x.id] = { moveCost: 0, xpEffect: settings.xpEffect, xpGainScale: settings.xpGainScale, actions: { [ACT_ACTION]: x.cost } };
     }
     // AN-MYST-2: the Case region is entered for free and has no action (its checks are the page's).
     if (model.questions?.length) regions[MYSTERY_CASE_REGION] = { moveCost: 0, xpEffect: settings.xpEffect, xpGainScale: settings.xpGainScale };

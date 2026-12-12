@@ -35,18 +35,24 @@
  * loop teaches. A model built by the runtime may carry no `knowledge`, `from`, `until`, `reqKnow` or `learns`: every
  * read below defaults them (no flags, an always-open window), so an older model behaves exactly as before.
  *
- * ⛓ REGIONS AND TRAVEL (AN-REGIONS-1; ⚖ Robert 2026-12-07, "Added to the visit's price"). A graph that declares
- * `regions` / `travel` (actionGraph.js) adds ONE thing to the state: `state.at`, the region of the last node performed
- * this loop (`travel.start` before any). Performing a node in another region first pays the way there
- * (`travelOf`), inside that one performance: the clock and the pool pay `travel + wait + price`, and a window's wait
- * is measured from the ARRIVAL (the game's rule: the way first, then any wait). Moving between nodes stays free and
- * does not change `at`. Movement is then no longer free of state, so the search keys on counts AND `at`
- * (actionSearch.js). A graph without regions has `regioned: false`, its states carry no `at`, and `travelOf` is 0.
+ * ⛓ REGIONS AND EXITS (AN-REGIONS-1; AN-EXITS-1, ⚖ Robert 2026-12-11: "a separate node for each valid and currently
+ * accessible region transition", "I don't want region transitions to happen automatically"). A graph that declares
+ * `regions` / `travel: {start, exits: [{from, to, cost, label?}]}` (actionGraph.js) adds ONE thing to the state:
+ * `state.at`, the region the loop stands in (`travel.start` at its start). A node can be performed only where the
+ * loop stands (`whyNot` → `elsewhere`); a MOVE (`moveBy`, one exit out of `at`) is an act of its own that costs its
+ * exit's `cost` and changes `at`. No node's price includes a way (there is no `travelOf` any more). Moving between
+ * nodes stays free and does not change `at`. Movement is then no longer free of state, so the search keys on counts
+ * AND `at` (actionSearch.js), and expands a successor as "the cheapest path to the node's region, then the node"
+ * (`routeThen`): exact while a move has no effect beyond time and place (the game's own `loops()` bound; a world whose
+ * exits could get cheaper within a loop, through region XP, is refused by the validator). The path is the game's
+ * (`engine/loop.js` `pathBetween`): the least cost, then the fewest moves, then the exits' order in the data. A graph
+ * without regions has `regioned: false` and its states carry no `at`.
  *
  * Pure: no registry, no DOM, no I/O.
  */
 
-import { assertActionGraph, resolvedBoostOf, mysterySolvedNameOf, nodeSolvedQuestionIdsOf, solvedFlagIdOf } from './actionGraph.js';
+import { assertActionGraph, resolvedBoostOf, mysterySolvedNameOf, nodeSolvedQuestionIdsOf, solvedFlagIdOf, exitIdOf } from './actionGraph.js';
+import { goToText, noOpenWayText, notWhereYouAreText } from './regionWords.js';
 
 /** Mana comparisons tolerate float dust from discounted prices. */
 const EPSILON = 1e-9;
@@ -142,31 +148,36 @@ export function buildActionModel(graph, { questions = null } = {}) {
 }
 
 /**
- * AN-REGIONS-1: a graph's (or a compiled block's) regions and travel as the model reads them. `regions` is
- * `{<id>: {name}}`, `travel` `{start, cost, between?}`, `regionOf(nodeId)` a node's region id (absent on the start).
- * Shared by `buildActionModel` and the runtime's `runtimeModelOf`. With no regions: `{regioned: false}`.
- * @returns {{regioned: boolean, regions?: object[], regionIx?: Map, travel?: number[][], travelStart?: number,
- *   metric?: boolean, nodeRegions?: number[]}}
+ * AN-REGIONS-1 / AN-EXITS-1: a graph's (or a compiled block's) regions and exits as the model reads them. `regions` is
+ * `{<id>: {name}}`, `travel` `{start, exits: [{from, to, cost, label?}]}`, `regionOf(nodeId)` a node's region id
+ * (absent on the start). Shared by `buildActionModel` and the runtime's `runtimeModelOf`. With no regions:
+ * `{regioned: false}`. `exits[e]` is `{id, from, to, cost, label}` (region indices; `id` the exit's Archipelago region,
+ * `exitIdOf`; `label` the data's or "Go to <region>"), in the data's order; `paths[a][b]` the cheapest path from region
+ * `a` to `b` (`{moves: [exit index], cost}`, null where there is no way; `pathBetween`).
+ * @returns {{regioned: boolean, regions?: object[], regionIx?: Map, exits?: object[], exitIx?: Map, paths?: Array,
+ *   travelStart?: number, nodeRegions?: number[]}}
  */
 export function travelPartOf(nodeIds, regions, travel, regionOf) {
     if (!regions || !travel) return { regioned: false };
     const regionIds = Object.keys(regions);
     const regionIx = new Map(regionIds.map((id, i) => [id, i]));
-    const matrix = regionIds.map((a) => regionIds.map((b) => (a === b ? 0 : travel.cost)));
-    for (const pair of travel.between ?? []) {
-        const a = regionIx.get(pair.a);
-        const b = regionIx.get(pair.b);
-        if (a === undefined || b === undefined || a === b) continue;
-        matrix[a][b] = pair.cost;
-        matrix[b][a] = pair.cost;
-    }
+    const nameOf = (id) => regions[id]?.name ?? id;
+    const exits = (travel.exits ?? []).map((x) => Object.freeze({
+        id: exitIdOf(x.from, x.to),
+        from: regionIx.get(x.from) ?? -1,
+        to: regionIx.get(x.to) ?? -1,
+        cost: x.cost,
+        label: typeof x.label === 'string' && x.label ? x.label : goToText(nameOf(x.to)),
+    }));
+    const paths = regionIds.map((_, a) => regionIds.map((__, b) => pathBetween(exits, a, b)));
     return {
         regioned: true,
-        regions: regionIds.map((id) => Object.freeze({ id, name: regions[id]?.name ?? id })),
+        regions: regionIds.map((id) => Object.freeze({ id, name: nameOf(id) })),
         regionIx,
-        travel: matrix.map((row) => Object.freeze(row)),
+        exits: Object.freeze(exits),
+        exitIx: new Map(exits.map((x, e) => [x.id, e])),
+        paths: paths.map((row) => Object.freeze(row)),
         travelStart: regionIx.get(travel.start) ?? 0,
-        metric: isMetric(matrix),
         nodeRegions: nodeIds.map((id) => regionIx.get(regionOf(id)) ?? -1),
     };
 }
@@ -178,33 +189,150 @@ export function travelModelOf(part) {
     return Object.freeze(rest);
 }
 
-/** Does no detour beat the direct way (t(a,c) ≤ t(a,b) + t(b,c) for all a, b, c)? */
-function isMetric(m) {
-    for (let a = 0; a < m.length; a += 1) {
-        for (let b = 0; b < m.length; b += 1) {
-            for (let c = 0; c < m.length; c += 1) if (m[a][c] > m[a][b] + m[b][c] + EPSILON) return false;
-        }
-    }
-    return true;
+/**
+ * The cheapest path from region `from` to region `to` over `exits` (region indices): `{moves: [exit index], cost}`,
+ * `{moves: [], cost: 0}` where the two are one, null where there is no way. The GAME's chain (engine/loop.js
+ * `pathBetween`), so that host and game agree on one path: the least total cost; of those the fewest moves; of those
+ * the one whose exits come first in the data (the first exit index that differs). Regions are few: every simple path
+ * is walked, a dearer prefix pruned.
+ */
+export function pathBetween(exits, from, to) {
+    if (from === to) return Object.freeze({ moves: Object.freeze([]), cost: 0 });
+    let best = null;
+    const better = (ix, cost) => {
+        if (!best || cost !== best.cost) return !best || cost < best.cost;
+        if (ix.length !== best.moves.length) return ix.length < best.moves.length;
+        for (let k = 0; k < ix.length; k += 1) if (ix[k] !== best.moves[k]) return ix[k] < best.moves[k];
+        return false;
+    };
+    const walk = (at, seen, ix, cost) => {
+        if (best && cost > best.cost) return;
+        if (at === to) { if (better(ix, cost)) best = { moves: ix, cost }; return; }
+        exits.forEach((x, e) => {
+            if (x.from === at && !seen.has(x.to)) walk(x.to, new Set(seen).add(x.to), [...ix, e], cost + x.cost);
+        });
+    };
+    walk(from, new Set([from]), [], 0);
+    return best && Object.freeze({ moves: Object.freeze(best.moves), cost: best.cost });
+}
+
+/** The region a node is in (its index), or -1: a graph without regions, or the start. */
+const regionOfNode = (model, i) => (model.regioned ? (model.nodes[i].region ?? -1) : -1);
+
+/** The region `state` stands in (its index), or -1 in a graph without regions. */
+export const standsIn = (model, state) => (model.regioned ? (state?.at ?? model.travelStart) : -1);
+
+/**
+ * AN-EXITS-1: the cheapest path from where `state` stands to node `i`'s region (`{moves, cost}`, no moves where it
+ * is there or has no region), or null where there is no way.
+ */
+export function routeOf(model, state, i) {
+    const to = regionOfNode(model, i);
+    const from = standsIn(model, state);
+    if (to < 0 || from < 0 || to === from) return { moves: [], cost: 0 };
+    return model.paths[from][to];
+}
+
+/** An exit's price: the live one (`exitCosts[e]`, the bot's XP discounts) or its `cost`. */
+export function exitPriceOf(model, e, exitCosts) {
+    return exitCosts?.[e] ?? model.exits[e].cost;
 }
 
 /**
- * The way to node `i` from where `state` stands (AN-REGIONS-1): 0 in a graph without regions, for a node with no
- * region (the start), or in the same region; else the travel table's cost from `state.at`.
+ * Why exit `e` cannot be taken from `state` now, or null. Refusals: `elsewhere` (it does not leave where the loop
+ * stands), `loop-over`, `mana` (the move would end after the day / the pool: "short by …").
  */
-export function travelOf(model, state, i) {
-    if (!model.regioned) return 0;
-    const to = model.nodes[i].region ?? -1;
-    const from = state.at ?? model.travelStart;
-    if (to < 0 || from < 0 || to === from) return 0;
-    return model.travel[from][to];
+export function whyNotMove(model, state, e, { exitCosts, ignoreMana = false } = {}) {
+    const x = model.exits?.[e];
+    if (!x) return { code: 'no-exit', text: `no exit ${e}` };
+    if (x.from !== standsIn(model, state)) return { code: 'elsewhere', text: notWhereYouAreText(model.regions[x.from].name), region: x.from };
+    if (!ignoreMana && state.mana <= EPSILON) return { code: 'loop-over', text: `no ${poolWordOf(model)} left: the loop is over` };
+    const price = exitPriceOf(model, e, exitCosts);
+    if (!ignoreMana && state.mana + EPSILON < price) {
+        return { code: 'mana', text: `short by ${poolAmountOf(model, price - state.mana)}`, short: price - state.mana };
+    }
+    return null;
 }
 
-/** The region a state stands in after performing node `i` (unchanged for a node with no region). */
-const regionAfter = (model, state, i) => {
-    const r = model.nodes[i].region ?? -1;
-    return r >= 0 ? r : state.at;
-};
+/** Take exit `e` (the caller has checked `whyNotMove`): the clock and the pool pay its price; the loop stands in its `to`. */
+export function moveBy(model, state, e, { exitCosts } = {}) {
+    const price = exitPriceOf(model, e, exitCosts);
+    return {
+        ...state, counts: state.counts.slice(), mana: state.mana - price, spent: state.spent + price,
+        clock: (state.clock ?? 0) + price, known: (state.known ?? []).slice(), at: model.exits[e].to,
+    };
+}
+
+/**
+ * The state once the loop has gone by the cheapest path to node `i`'s region (the state itself where it is there),
+ * each move checked (`whyNotMove`); null where there is no way or a move is refused. The search's and the planner's
+ * successor: `routeThen` + `perform` is "go there, then do it", each move an act of its own (`movesOf` lists them).
+ */
+export function routeThen(model, state, i, opts = {}) {
+    const route = routeOf(model, state, i);
+    if (!route) return null;
+    let s = state;
+    for (const e of route.moves) {
+        if (whyNotMove(model, s, e, opts)) return null;
+        s = moveBy(model, s, e, opts);
+    }
+    return s;
+}
+
+/**
+ * Why node `i` cannot be gone to and performed from `state` (`routeThen`, then `whyNot`), or null. The planner's and
+ * the bot's question, who take the moves themselves; `whyNot` alone is the question where the loop stands. With no way
+ * there: `no-way`; a move refused: that refusal.
+ */
+export function whyNotVia(model, state, i, opts = {}) {
+    const route = routeOf(model, state, i);
+    if (!route) return { code: 'no-way', text: noOpenWayText(model.regions[model.nodes[i].region].name) };
+    let s = state;
+    for (const e of route.moves) {
+        const why = whyNotMove(model, s, e, opts);
+        if (why) return why;
+        s = moveBy(model, s, e, opts);
+    }
+    return whyNot(model, s, i, opts);
+}
+
+/** Go to node `i`'s region by the cheapest path, then perform it (the caller has checked `whyNotVia`). */
+export function performVia(model, state, i, opts = {}) {
+    return perform(model, routeThen(model, state, i, opts), i, opts);
+}
+
+/** What going to node `i` and performing it takes from the pool at `state`: the moves, any wait, its price. */
+export function costVia(model, state, i, { costs, exitCosts } = {}) {
+    const there = routeThen(model, state, i, { exitCosts, ignoreMana: true });
+    if (!there) return Infinity;
+    return (there.clock ?? 0) - (state.clock ?? 0) + waitOf(model, there, i) + priceOf(model, i, costs);
+}
+
+/**
+ * A plan of node indices (the search's, the planner's) with its moves put back in: `[{exit: e} | {node: i}]`, each
+ * with `start` (the clock it begins at; a node's after any wait) and the state after it, played from `start`. The
+ * moves are each node's `routeOf` from where the previous step left the loop. Null at the first step that cannot be
+ * made (the plan does not fit from this start).
+ */
+export function stepsOf(model, start, plan, { costs, exitCosts, ignoreMana = false } = {}) {
+    const steps = [];
+    let s = start;
+    for (const i of plan) {
+        const route = routeOf(model, s, i);
+        if (!route) return null;
+        for (const e of route.moves) {
+            if (whyNotMove(model, s, e, { exitCosts, ignoreMana })) return null;
+            const begin = s.clock ?? 0;
+            s = moveBy(model, s, e, { exitCosts });
+            steps.push({ exit: e, start: begin, state: s });
+        }
+        if (whyNot(model, s, i, { costs, ignoreMana })) return null;
+        const begin = (s.clock ?? 0) + waitOf(model, s, i);
+        s = perform(model, s, i, { costs });
+        steps.push({ node: i, start: begin, state: s });
+    }
+    return steps;
+}
 
 /** The display name of the region `state` stands in, or null in a graph without regions. */
 export function regionNameOf(model, state) {
@@ -307,13 +435,10 @@ export function priceOf(model, i, costs) {
     return costs?.[i] ?? model.nodes[i].time;
 }
 
-/**
- * How long node `i` would wait from `state` before it may start (0 inside or past its window). AN-REGIONS-1: measured
- * from the ARRIVAL, after the way there (`travelOf`).
- */
+/** How long node `i` would wait from `state` before it may start (0 inside or past its window). */
 export function waitOf(model, state, i) {
     const from = model.nodes[i].from ?? -Infinity;
-    return Math.max(0, from - (state.clock ?? 0) - travelOf(model, state, i));
+    return Math.max(0, from - (state.clock ?? 0));
 }
 
 /** The pool's name when a world names none (design §4). */
@@ -447,6 +572,11 @@ export function whyNot(model, state, i, { costs, ignoreMana = false } = {}) {
     // AN-EFFECTS-1: a node another node performed this loop `shuts` is refused for the rest of the loop.
     const shutter = shutterOf(model, state, i);
     if (shutter >= 0) return shutWhyOf(model, shutter);
+    // AN-EXITS-1: a node is performed only where the loop stands; getting there is the player's own moves.
+    const region = regionOfNode(model, i);
+    if (region >= 0 && region !== standsIn(model, state)) {
+        return { code: 'elsewhere', text: notWhereYouAreText(model.regions[region].name), region };
+    }
     for (const [s, n] of node.reqStats) {
         if (state.stats[s] < n) {
             return { code: 'stat', text: `needs ${model.graph.stats[model.statIds[s]].name} ${n} (has ${state.stats[s]})` };
@@ -470,12 +600,11 @@ export function whyNot(model, state, i, { costs, ignoreMana = false } = {}) {
         }
     }
     const wait = waitOf(model, state, i);
-    const travel = travelOf(model, state, i);
     const until = node.until ?? Infinity;
-    if ((state.clock ?? 0) + travel + wait > until + EPSILON) {
+    if ((state.clock ?? 0) + wait > until + EPSILON) {
         return { code: 'too-late', text: `too late: after ${formatClock(model, until)} (it is ${formatClock(model, state.clock ?? 0)})` };
     }
-    const price = priceOf(model, i, costs) + travel + wait;
+    const price = priceOf(model, i, costs) + wait;
     if (!ignoreMana && state.mana + EPSILON < price) {
         const waits = wait > 0 ? ` (waits ${unitAmountOf(model, wait)}, opens ${formatClock(model, node.from)})` : '';
         return { code: 'mana', text: `short by ${poolAmountOf(model, price - state.mana)}${waits}`, short: price - state.mana };
@@ -497,7 +626,6 @@ export function perform(model, state, i, { costs } = {}) {
     const node = model.nodes[i];
     const price = priceOf(model, i, costs);
     const wait = waitOf(model, state, i);
-    const travel = travelOf(model, state, i);
     const counts = state.counts.slice();
     counts[i] += 1;
     const stats = state.stats.slice();
@@ -507,10 +635,10 @@ export function perform(model, state, i, { costs } = {}) {
     const known = (state.known ?? []).slice();
     for (const k of node.learns ?? []) known[k] = 1;
     const next = {
-        counts, mana: state.mana - travel - price - wait + node.addMana, stats, resources, spent: state.spent + travel + price,
-        clock: (state.clock ?? 0) + travel + wait + price, known,
+        counts, mana: state.mana - price - wait + node.addMana, stats, resources, spent: state.spent + price,
+        clock: (state.clock ?? 0) + wait + price, known,
     };
-    if (model.regioned) next.at = regionAfter(model, state, i);
+    if (model.regioned) next.at = regionOfNode(model, i) >= 0 ? regionOfNode(model, i) : standsIn(model, state);
     return next;
 }
 
