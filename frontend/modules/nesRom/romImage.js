@@ -50,7 +50,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.4.0 (S3d): the HUD (the held items' looks, from the data's off_item_looks, layout "hud")
     // and an open door drawn as the cell beneath it, redrawn when its gate opens or closes. Same
     // data format 2; the mirror gains hud_slots. A 0.3.0 release draws no HUD and is refused.
-    engine_version: ['0.4.0'],
+    // 0.5.0 (S4b): at most one ring slot applied a frame and one door cell repainted a frame, so a
+    // burst of items (a reconnect's refill) no longer overruns the frame and loses a press. Same data
+    // format and mirror. A 0.4.0 release overruns on a burst and is refused.
+    engine_version: ['0.5.0'],
     mapper: [4],
 });
 

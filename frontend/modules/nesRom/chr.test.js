@@ -154,6 +154,41 @@ describe('the looks (⚖ Q6: art key, else colour + letter)', () => {
         expect(doorColours.size).toBe(doorRows.size);
     });
 
+    it('a plain logic gate on an exit (COLORS.exitBlocked) or a location cell (COLORS.locationBlocked) has a flat blocked look, no letter; elsewhere none (S4b)', () => {
+        const flatHex = (c) => `#${parseCssColour(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+        const seen = { onExit: 0, onLocation: 0, elsewhere: 0, worldsWithOne: 0 };
+        for (const p of [...WORLDS, 'concept_maze/AP_1']) {
+            const { input, built, art } = artOf(load(p));
+            const byId = new Map(art.looks.map((l) => [l.id, l]));
+            const exits = new Set(built.exitTable.exits.map((e) => `${e.region}|${e.x},${e.y}`));
+            const locations = new Set([...built.locationCells.values()].map((c) => `${c.room}|${c.x},${c.y}`));
+            const flat = flatColourMap(art.looks.filter((l) => l.source === 'colour' && !l.hashed).map((l) => l.colour));
+            let here = 0;
+            for (const [room, list] of built.gatesByRoom) {
+                for (const g of list) {
+                    const row = input.rooms.get(room).obstacleLib?.[g.obstacleId];
+                    if (row?.clear_set_type !== 'rule' || row.concept) continue;
+                    const id = art.gateLook.get(`${room}|${g.x},${g.y}|${g.obstacleId}`);
+                    const where = `${p} ${room} (${g.x},${g.y}) ${g.obstacleId}`;
+                    const at = `${room}|${g.x},${g.y}`;
+                    const colour = exits.has(at) ? COLORS.exitBlocked : locations.has(at) ? COLORS.locationBlocked : null;
+                    if (!colour) { expect(id, where).toBe(0); seen.elsewhere += 1; continue; }
+                    const look = byId.get(id);
+                    expect([look?.layer, look?.source, look?.colour, look?.letter], where).toEqual(['bg', 'colour', colour, null]);
+                    expect([art.fixed.exit, art.fixed.floor], `${where}: not the exit's or the floor's own look`).not.toContain(id);
+                    // a flat fill of the quantised colour: every pixel, no cut-out
+                    expect(new Set(look.pixels), where).toEqual(new Set([flat.get(flatHex(colour))]));
+                    seen[exits.has(at) ? 'onExit' : 'onLocation'] += 1; here += 1;
+                }
+            }
+            if (here) seen.worldsWithOne += 1;
+        }
+        // both cases are exercised (topdown carries both, concept_maze exits); the counts are in the as-built
+        expect(seen.onExit).toBeGreaterThan(0);
+        expect(seen.onLocation).toBeGreaterThan(0);
+        expect(seen.worldsWithOne).toBeGreaterThan(1);
+    });
+
     it('an art frame is used for a look whose art key it is: 16×16, nearest-scaled, quantised; alpha < 128 is see-through', () => {
         const rules = load('procgen_maze/AP_1');
         const input = readMazeRules(rules, '1');
