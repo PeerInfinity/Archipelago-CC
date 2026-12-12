@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeHandRule — **HAND-ENTERED LOCK RULES FOR THE LAB'S EXPORT, CHECKED AGAINST THE ROOM** (lab slice F7,
- * `lab-maze-hand-rules`; ⚖ Robert R8 "Yes, as one slice F7", 0a1abd90 Q2 "Check it against the room", 60423bc0 "I want to
+ * `lab-maze-hand-rules`; ⚖ the maintainer R8 "Yes, as one slice F7", 0a1abd90 Q2 "Check it against the room", 60423bc0 "I want to
  * allow hand rules, but I want to track which rules haven't been automatically verified", 9696ab76 Q1–Q5).
  *
  * A HAND RULE is an annotated lock in a maze-native room's payload (`hand_rules`): *at cell `at`, crossing into it (from
@@ -32,8 +32,8 @@
  *   verified    every inventory checked, from every start, every start known, stranding checked — and no witness
  *   unverified  the check could not settle it: a bound (axis, inventories, states), the time budget, an unknown start
  *   looser      a witness was found
- * ⚖ Robert 9696ab76 Q1 (a) / Q2 (b): unverified AND looser hand rules both EXPORT, marked and tracked (the lab, the
- * report, the rules file's `provenance`). ⚠ So a proven-looser hand rule reaches the exported AP rules: a Robert-made
+ * ⚖ the maintainer 9696ab76 Q1 (a) / Q2 (b): unverified AND looser hand rules both EXPORT, marked and tracked (the lab, the
+ * report, the rules file's `provenance`). ⚠ So a proven-looser hand rule reaches the exported AP rules: a maintainer-made
  * exception to stricter-never-looser for HAND rules only. Derived rules are unchanged.
  *
  * Never looser when VERIFIED: the engine's reach depends only on the axis items (every item the room's gates, the hand
@@ -450,7 +450,7 @@ function strandingIn(graph, heldExits) {
  * state that takes ANY exit continues at its START, in a FRESH room: play rebuilds the room on every region load
  * (`mazeRoomUI` `this.state = createState(this.world)`, the v1 region-reset model; blocks back on `world.blocks`,
  * nothing broken, no latch held), so nothing pushed or pressed survives a leave and a re-entry (C1).
- * ⛓ (b) ⚖ Robert c0e00b94 + design-16's set tightening: the rules are charged with a stranding only for an exit the
+ * ⛓ (b) ⚖ the maintainer c0e00b94 + design-16's set tightening: the rules are charged with a stranding only for an exit the
  * real room loses that the room WITHOUT them (the projection, every token false) holds and does not lose — same
  * inventory, same start, its own reach. ⚠ Declared limit: an exit the room ALREADY loses on its own at that inventory
  * masks the covered feature losing that very same exit (a same-exit overlap only).
@@ -504,7 +504,7 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
         for (const [gi, g] of graphs.entries()) {
             const s = strandingIn(g, heldExits);
             if (s) {
-                // ⛓ (b) ⚖ Robert c0e00b94 "Only if the rule causes it" + design-16's SET tightening: the baseline is the
+                // ⛓ (b) ⚖ the maintainer c0e00b94 "Only if the rule causes it" + design-16's SET tightening: the baseline is the
                 //   room WITHOUT the rules — the projection with every token FALSE (each covered feature never
                 //   passable) — at the same inventory, from the same start, on its OWN reach. The rules are charged with
                 //   an exit the real room LOSES that the baseline HOLDS and does NOT lose; an exit the room loses on its
@@ -533,7 +533,7 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
 }
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ THE FULL-CHECK STAMP (⚖ Robert 9696ab76 Q5 (a); design-16 E-a)
+ * ⛓⛓ THE FULL-CHECK STAMP (⚖ the maintainer 9696ab76 Q5 (a); design-16 E-a)
  * ══════════════════════════════════════════════════════════════════════ */
 
 /** The payload with every hand rule's `checked` stamp removed (what a stamp's room hash is over). */
@@ -574,7 +574,7 @@ export function stampHandRules(payload, result) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ THE SENTENCES (⚖ Robert 9696ab76: S1–S16 as written, S7b for S7; 3ee37669: S15 two sentences, looser first)
+ * ⛓⛓ THE SENTENCES (⚖ the maintainer 9696ab76: S1–S16 as written, S7b for S7; 3ee37669: S15 two sentences, looser first)
  * ══════════════════════════════════════════════════════════════════════ */
 
 /** ⛓ S8's reasons. */

@@ -246,7 +246,7 @@ export function captureSerialize(world, extracted, ...rest) {
 }
 
 /**
- * ⛓⛓ (7) lab-maze-hand-rules F7 — **A ROOM'S HAND RULES ARE KEPT** (⚖ Robert R8; 9696ab76). `hand_rules` is the SET
+ * ⛓⛓ (7) lab-maze-hand-rules F7 — **A ROOM'S HAND RULES ARE KEPT** (⚖ the maintainer R8; 9696ab76). `hand_rules` is the SET
  * entry's data, not the world's: `deserializeMazeWorld` (the engine closure, read-only) never reads it, so every capture
  * from a world would DROP it. The two places a lab room's payload is re-captured carry it back from the payload they
  * replace, byte-equal, as the payload's LAST key, and the entry counts it (`hand_rules`, written only when > 0, like

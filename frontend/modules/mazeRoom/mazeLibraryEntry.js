@@ -539,7 +539,7 @@ export function validateTileGridLibraryEntry(entry, deps) {
             + '(side-null) exit(s)');
     }
     // ⛓ F7 (lab-maze-hand-rules): `hand_rules` counts the payload's hand rules (written only when > 0), and a
-    //   Seedling-derived payload (`level`) carries none (⚖ Robert 9696ab76, S6).
+    //   Seedling-derived payload (`level`) carries none (⚖ the maintainer 9696ab76, S6).
     const handRules = Array.isArray(entry.payload?.hand_rules) ? entry.payload.hand_rules.length : 0;
     if ((entry.hand_rules ?? 0) !== handRules) {
         errors.push(`hand_rules ${entry.hand_rules ?? 0} contradicts the payload's ${handRules} hand rule(s)`);

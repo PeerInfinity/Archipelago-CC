@@ -72,7 +72,7 @@ export const MAZE_BASE_PAYLOAD_FIELDS = freeze({
         claim({ field: 'obstacles', keys: ['x', 'y', 'id'] }),
         /* ⛓ shared by every library obstacle: its identity and colour, and the event that opens it (`opened_by`). */
         claim({ lib: 'obstacleLib', keys: ['id', 'name', 'color', 'opened_by'] }),
-        /* ⛓ lab-maze-hand-rules F7 (⚖ Robert R8, 9696ab76): a room's hand-entered lock rules — the room's own data, no
+        /* ⛓ lab-maze-hand-rules F7 (⚖ the maintainer R8, 9696ab76): a room's hand-entered lock rules — the room's own data, no
          * feature's. Top-level record keys only; the rest is `mazeHandRule.handRuleShapeErrors`'. */
         claim({ field: 'hand_rules', keys: ['id', 'at', 'opens_from', 'covers', 'rule', 'checked'] }),
     ]),

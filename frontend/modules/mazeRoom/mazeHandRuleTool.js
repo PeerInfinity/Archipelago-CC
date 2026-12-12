@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeHandRuleTool — **THE LAB'S HAND RULE TOOL, ITS LIST AND ITS WORKER CLIENT** (lab slice F7,
- * `lab-maze-hand-rules`; ⚖ Robert 9696ab76 S1–S16).
+ * `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 S1–S16).
  *
  * A hand rule is SET-entry data (`mazeHandRule`): it lives in a maze-native room's payload, is written by ONE
  * `replace-room` of the set session, and rides every capture (`mazeLabCapture.carryHandRules`). This file holds what the

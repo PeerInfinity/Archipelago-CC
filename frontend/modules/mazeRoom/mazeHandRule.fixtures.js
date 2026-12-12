@@ -161,7 +161,7 @@ const FIXTURES = {
     pull_true_verified: { payload: pullRoom({ rule: 'True_' }), expect: { verdict: 'verified' } },
     counted_priced_verified: { payload: countedPricedRoom(has('Progressive Shield', 2)), expect: { verdict: 'verified' } },
     counted_priced_looser: { payload: countedPricedRoom(has('Progressive Shield', 1)), expect: { verdict: 'looser', reason: 'reach' } },
-    /* ⛓ (b) ⚖ Robert c0e00b94: the room's OWN one-way pocket (not the covered trap's) strands with or without the rule */
+    /* ⛓ (b) ⚖ the maintainer c0e00b94: the room's OWN one-way pocket (not the covered trap's) strands with or without the rule */
     stranding_room_own_verified: { payload: strandingRoom(), expect: { verdict: 'verified' } },
     /* ⛓ (b): a block pushed shut strands the ROOM; the honest hand rule on a counted gate elsewhere is verified */
     block_room_own_verified: { payload: blockRoom(), expect: { verdict: 'verified' } },

@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeHandRule — **HAND-ENTERED LOCK RULES, CHECKED AGAINST THE ROOM** (lab slice F7, `lab-maze-hand-rules`;
- * ⚖ Robert R8, 0a1abd90 Q2, 60423bc0 "allow hand rules … track which rules haven't been automatically verified",
+ * ⚖ the maintainer R8, 0a1abd90 Q2, 60423bc0 "allow hand rules … track which rules haven't been automatically verified",
  * 9696ab76 Q1 (a) / Q2 (b) / Q3 (a) / Q5 (a) and S1–S16, 3ee37669 S15, 4cebe8b7 the interior-exit wording).
  *
  * Every row runs through the REAL loader (`rulesJsonOf` over a one-room region library) unless it names a unit. The
@@ -140,7 +140,7 @@ describe('⛓⛓⛓ each committed hand-rule room exports through the REAL loade
             'hand rule "trap_rule" is LOOSER than the room (exported, tracked): exit "exit_0" holds under {Progressive Shield} and the room does not reach it');
     });
 
-    it('S10: a stranding the rule CAUSES (no Reset Player) is LOOSER, with its own sentence (⚖ Robert c0e00b94 (b))', () => {
+    it('S10: a stranding the rule CAUSES (no Reset Player) is LOOSER, with its own sentence (⚖ the maintainer c0e00b94 (b))', () => {
         const out = exportOf('pull_pocket_looser', fixture('pull_pocket_looser'));
         expect(out.derivation.notes.find((n) => n.kind === 'hand_rule_looser').message).toBe(
             'hand rule "pull_rule": after reaching [3,3] under {} the room\'s exit "exit_0" can no longer be reached');
@@ -379,7 +379,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
 });
 
 /** ⛓ Re-recorded with a bump of HAND_RULE_VERIFIER_VERSION whenever the check's sources change. */
-const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '6e6890ca9fe2f3f1068c9adc792be207' });
+const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '8dd84d0ea8556a74d8a3dd6990582ecf' });
 
 describe('⛓ S15: the download note (⚖ 3ee37669: looser first, then unverified; each singular/plural; none at 0)', () => {
     const h = (...vs) => vs.map((verdict) => ({ verdict }));

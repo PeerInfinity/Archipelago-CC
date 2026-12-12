@@ -24,7 +24,7 @@ name: Substrate tests — nightly manual batches (+ Seedling train checks, maze 
 # homes. A sibling of the batch call, not a step of it: its red never blocks or
 # changes the batches, and the summary folds its job conclusion in.
 #
-# ⛓ PLUS the maze HAND-RULE check (lab slice F7 `lab-maze-hand-rules`; ⚖ Robert
+# ⛓ PLUS the maze HAND-RULE check (lab slice F7 `lab-maze-hand-rules`; ⚖ the maintainer
 # 9696ab76 Q5 (a): costly rules accuracy behind a flag, plus a check that runs it
 # on): the `hand-rules` job runs `verify-hand-rules.mjs --fixtures`, every
 # committed hand-rule room through the export's own path with no time budget.

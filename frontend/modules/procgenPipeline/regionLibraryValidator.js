@@ -158,7 +158,7 @@ export function validateRegionLibrary(library, opts = {}) {
         } else if (interior !== undefined && kind !== undefined && kind !== 'procedural') {
             err(`${where}.interior_exits is a tile (procedural) substrate's field; '${entry.substrate}' declares exits by side only`);
         }
-        // hand_rules (lab-maze-hand-rules F7, ⚖ Robert R8 / 9696ab76) — how many hand-entered lock rules the payload holds.
+        // hand_rules (lab-maze-hand-rules F7, ⚖ the maintainer R8 / 9696ab76) — how many hand-entered lock rules the payload holds.
         // Optional; when present a positive integer, and only on a procedural (tile) substrate, whose capability check
         // holds it equal to the payload.
         const hand = entry.hand_rules;

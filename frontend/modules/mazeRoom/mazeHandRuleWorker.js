@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeHandRuleWorker — **THE LAB'S HAND-RULE CHECK, OFF THE MAIN THREAD** (lab slice F7,
- * `lab-maze-hand-rules`; ⚖ Robert 9696ab76 Q5).
+ * `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5).
  *
  * The module worker the maze lab verifies hand rules in. It runs the EXPORT'S OWN PATH — `deriveExportAtlasOf` on the
  * whole set record — so a badge says what the export would say: with the default options on a save (the export's own

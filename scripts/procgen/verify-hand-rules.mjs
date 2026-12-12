@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TIME BUDGET** (lab slice F7
- * `lab-maze-hand-rules`; ⚖ Robert 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check
+ * `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check
  * that runs it on).
  *
  * The lab's export checks each hand rule against the real room under `DERIVATION_BUDGET_MS` and trusts a

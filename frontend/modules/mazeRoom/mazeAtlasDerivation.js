@@ -566,7 +566,7 @@ export function exportVerdictsOf(payload) {
 }
 
 /**
- * ⛓⛓ F7 (lab-maze-hand-rules; ⚖ Robert R8, 60423bc0, 9696ab76): the refusals a hand rule COVERS leave the list (the
+ * ⛓⛓ F7 (lab-maze-hand-rules; ⚖ the maintainer R8, 60423bc0, 9696ab76): the refusals a hand rule COVERS leave the list (the
  * export then derives the room through the hand rules, `deriveExportAtlas`). A hand rule is USED when it covers a
  * record of a refused feature, UNUSED otherwise: the feature derives, and the derived rule replaces it (S4).
  * `{refusals, hand: {used, unused}}`, both lists of hand-rule ids; a room without hand rules is unchanged.
@@ -780,7 +780,7 @@ export function deriveExportAtlas(atlas, entries, overlay, {
                 ...[...rules.locations].map(([k, r]) => [k, r, `location [${k}]`]),
             ];
             if (exported.some(([, r]) => hasToken(r))) fail(exportRefusalSentence(room, [{ derivation: true, feature: HAND_RULES_FIELD, count: 1, cell: null, detail: 'a hand rule\'s token survived its substitution' }]));
-            // ⛓ F7 Full check (⚖ Robert 9696ab76 Q5 (a)): the lab's worker and `verify-hand-rules.mjs` run THIS path with
+            // ⛓ F7 Full check (⚖ the maintainer 9696ab76 Q5 (a)): the lab's worker and `verify-hand-rules.mjs` run THIS path with
             //   `handBudgetMs: Infinity` and `ignoreStamps: true` — one code path, no second copy of the check.
             const stamped = ignoreStamps ? null : trustedStampOf(payload);
             let result;
@@ -1248,7 +1248,7 @@ export function rulesJsonOf(session, deps = {}, { compileRegionAtlas, gameName =
     const handRules = derived.derivation.handRules ?? [];
     const { rules, report } = compileRegionAtlas(derived.atlas, {
         gameName,
-        // ⛓ F7 (⚖ Robert 9696ab76 Q3 (a)): every hand rule's verdict rides the slot's OPAQUE `provenance`, read by no
+        // ⛓ F7 (⚖ the maintainer 9696ab76 Q3 (a)): every hand rule's verdict rides the slot's OPAQUE `provenance`, read by no
         //   game and no generator; sent ONLY when a hand rule was used, so every other export is byte-equal.
         ...(handRules.length > 0 ? { provenance: { hand_rules: handRules } } : {}),
         sidecarFlavor: 'maze',
