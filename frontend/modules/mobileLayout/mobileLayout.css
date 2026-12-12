@@ -80,3 +80,6 @@
     margin-right: 8px;
     min-height: 32px;
 }
+.mobile-layout-panel .mlp-open-mobile {
+    color: #6fb3ff;
+}
