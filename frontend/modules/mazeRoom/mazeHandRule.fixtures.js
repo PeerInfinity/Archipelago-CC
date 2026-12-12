@@ -99,6 +99,26 @@ const pullPocketRoom = () => {
 };
 
 /**
+ * ⛓ design-16's SET tightening: the room's OWN block strands exit A (push it onto A's only neighbour, (3,3)), and the
+ * covered pull at (6,1) reels the player off (6,2) into a one-way pocket (6,1)–(6,0) (a null entry gate on (6,2) from
+ * the north) from which exit B is lost. The room without the rule ((6,2) never passable) still reaches B by the bypass
+ * (5,2)–(5,3)–…–(7,2) and never loses it: B is charged to the rule, A is the room's.
+ */
+const blockAndPullRoom = () => {
+    const p = room(['######.###', '######.###', '#P.......B', '#.B.#....#', '###A######'], {}, {
+        obstacleLib: { pull_6_1: { id: 'pull_6_1', kind: 'pull', clear_set_type: 'rule', clear_rule: has('Dark Suit') } },
+        pulls: [{ x: 6, y: 1, from: [{ x: 6, y: 2 }], gate: 'pull_6_1' }],
+    });
+    p.blocks = [{ x: 2, y: 3 }];
+    p.exits = [{ exit_id: 'exit_A', x: 3, y: 4, side: 'S' }, { exit_id: 'exit_B', x: 9, y: 2, side: 'E' }];
+    p.tiles[4 * p.width + 3] = 0;
+    p.tiles[2 * p.width + 9] = 0;
+    p.entry_gates = [{ x: 6, y: 2, dir: 'S', gate: null }];
+    p.hand_rules = [{ id: 'pull_rule', at: { x: 6, y: 2 }, opens_from: null, covers: [{ field: 'pulls', x: 6, y: 1 }, { lib: 'obstacleLib', id: 'pull_6_1' }], rule: { rule: 'True_' } }];
+    return p;
+};
+
+/**
  * The covered trap room with a SECOND exit on the entrance tile, behind a `False_` rule gate — the shape of a procgen
  * topdown room's way back (11 corpus rooms). The start stands on that exit's cell; no move ever takes it.
  */
@@ -147,6 +167,8 @@ const FIXTURES = {
     block_room_own_verified: { payload: blockRoom(), expect: { verdict: 'verified' } },
     /* ⛓ (b): the covered pull reels into a one-way pocket — the crossing the rule claims strands: looser */
     pull_pocket_looser: { payload: pullPocketRoom(), expect: { verdict: 'looser', reason: 'stranding' } },
+    /* ⛓ design-16's SET tightening: the room loses A on its own, the rule's pull loses B — charged with B */
+    block_a_pull_b_looser: { payload: blockAndPullRoom(), expect: { verdict: 'looser', reason: 'stranding' } },
     /* ⛓ a way back ON the start tile behind a `False_` gate (procgen_topdown's shape): never taken, so never "lost" */
     start_exit_gated_verified: { payload: startExitRoom(), expect: { verdict: 'verified' } },
 };

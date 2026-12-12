@@ -430,6 +430,18 @@ describe('⛔ MUTANTS: each turns its row red', () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['const s = strandingIn(g, heldExits);', 'const s = null;']]);
         expect(verdictVia(mod, fixture('pull_pocket_looser')).verdict).toBe('verified');
     });
+    it('design-16\'s SET tightening: the room loses A on its own, the rule\'s pull loses B — charged with B; a BOOLEAN (b) misses it', async () => {
+        const out = exportOf('block_a_pull_b_looser', fixture('block_a_pull_b_looser'));
+        expect(out.derivation.notes.find((n) => n.kind === 'hand_rule_looser').message).toBe(
+            'hand rule "pull_rule": after reaching [6,1] under {} the room\'s exit "exit_B" can no longer be reached');
+        // the boolean version ("the baseline strands at all → not the rule's"): the baseline loses A, so B is missed —
+        // which also proves the room really does lose A on its own
+        const { mod } = await mutantOf('mazeHandRule.js', [[
+            'const charged = [...strandedExits(g, heldExits)].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));',
+            'const charged = baseLost.size > 0 ? null : [...strandedExits(g, heldExits)][0];',
+        ]]);
+        expect(verdictVia(mod, fixture('block_a_pull_b_looser')).verdict).toBe('verified');
+    });
     it('(b) OFF — a stranding counted whether or not the rule causes it — calls the room\'s own strandings looser', async () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
         expect(verdictVia(mod, fixture('block_room_own_verified'))).toMatchObject({ verdict: 'looser', reason: 'stranding' });
