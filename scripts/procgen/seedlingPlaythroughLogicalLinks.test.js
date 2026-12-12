@@ -18,6 +18,7 @@ import {
     buildPlaythroughAtlas, modelVerdicts, refuseUnboundMembers, modelFloodTiles, playthroughGridFor,
     playthroughAnalyzerOptions,
     playthroughNoHitGates, playthroughEntitySemantics, playthroughAxeArcCensus, playthroughChaserBottlenecks,
+    deadSubRegions, deadPruneInputs,
 } from './make-seedling-playthrough-rules.mjs';
 import { analyzeRegion } from '../../frontend/modules/procgenPipeline/regionAtlasAnalyzer.js';
 import { buildGroupOpeners } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
@@ -31,6 +32,8 @@ let atlas;
 beforeAll(() => { atlas = buildPlaythroughAtlas(); }, 120_000);
 
 const regionOf = (id) => atlas.regions.find((r) => r.region_id === id);
+/** tile-dead-prune: the names `pruneDeadSubRegions` dropped from this build (empty, and adding no path). */
+const pruned = () => deadSubRegions.map((d) => d.name);
 
 describe('a link the physics model cannot walk is NOT emitted as True_', () => {
     it('the model is asked only where a building\'s mask covers a tile in part: L93\'s two pools; L94\'s TreeLarge', () => {
@@ -52,8 +55,13 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
     it('the Sword\'s old link is gone, and nothing replaces it as a free row', () => {
         const rows = regionOf('level_0').subgraph.internal_exits;
         expect(rows.filter((e) => [e.from, e.to].includes('r1c6') && [e.from, e.to].includes('r7c6'))).toEqual([]);
-        // r1c6 is still a place: the Sword's breakable rock at (12,2) is its real way in.
-        expect(rows.find((e) => e.from === 'r1c6' && e.to === 'r2c13')).toBeTruthy();
+        // r1c6 is still a place in the analysed atlas: the Sword's breakable rock at (12,2) is its real way in.
+        // tile-dead-prune: r1c6 is a dead sub-region (empty, and it adds no path), so the shipped atlas drops it and its
+        // rows; the row is read off the PRE-prune atlas the prune decided on.
+        const preRows = deadPruneInputs.atlas.regions.find((r) => r.region_id === 'level_0').subgraph.internal_exits;
+        expect(preRows.find((e) => e.from === 'r1c6' && e.to === 'r2c13')).toBeTruthy();
+        expect(pruned()).toContain('level_0__r1c6');
+        expect(regionOf('level_0').subgraph.sub_regions).not.toContain('r1c6');
     });
 
     // ⛓ RULES re-closing locks: a ruleless row is now LEGITIMATE in exactly one shape — the free side of a
@@ -70,7 +78,9 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         // a free analyzer row, not a hand row; read off `modelVerdicts`, never typed.
         const modelFree = (x) => [x.row, x.row.split('->').reverse().join('->')]
             .some((row) => modelVerdicts.includes(`${x.region}/${row} WALKABLE [free]`));
-        expect(ruleless.filter((x) => modelFree(x)).map((x) => `${x.region} ${x.row}`)).toEqual(['level_94 r2c16->r3c4']);
+        // tile-dead-prune: was ['level_94 r2c16->r3c4']; L94 r3c4 is a dead sub-region (pruned) and its rows go with it.
+        expect(ruleless.filter((x) => modelFree(x)).map((x) => `${x.region} ${x.row}`)).toEqual([]);
+        expect(pruned()).toContain('level_94__r3c4');
         // ⛓ RULES l55-waterfall: and a FALL — one-way, its reverse a climb up the same waterfall that costs the
         // Feather (`dirs: {N: hasFeather}`, `Player.as:1557`). Read off the rows, never typed; only L52's floored pools
         // (probe-seedling-l55-waterfall's top-swim is the top -> middle fall, on the game).
@@ -105,8 +115,9 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         // ⛓ tile-k-bprime-lure (K-b′, ⚖ Robert 2026-12-07 "Build the moving lure"): and the FREE side of a K-b′ chaser gate —
         // one-way, its reverse the step into the chaser's resting cut cell that no lure frees, priced Or(arm, Shield×1).
         // Read off the producer's own record (`playthroughChaserBottlenecks`, filled by the grid build), never typed. L98's
-        // r3c3 -> r2c4 is this shape: r2c4 holds 0 locations and 0 exits (every L98 door and exit is on r3c3), and the
+        // r3c3 -> r2c4 was this shape: r2c4 holds 0 locations and 0 exits (every L98 door and exit is on r3c3), and the
         // reverse r2c4 -> r3c3 is the stricter Or(Sword, Ghost Spear, Wand, Shield×1). It is not a way through L98's chest.
+        // tile-dead-prune: so r2c4 is dead (empty, adds no path) and pruned with its rows, as is L54 r20c6.
         const lureLevels = new Set([...playthroughChaserBottlenecks]
             .filter(([, recs]) => recs.some((r) => (r.gates ?? []).some((g) => /^GATED/.test(g.verdict)))).map(([l]) => `level_${l}`));
         const lureFree = (x) => {
@@ -118,8 +129,9 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         expect(lureLevels.size).toBeGreaterThan(0);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && lureFree(x)).map((x) => `${x.region} ${x.row}`).sort())
             // measured at the tip: L40's and L54's free sides were passed by the re-closing-lock reading below; named here.
-            .toEqual(['level_40 r26c13->r30c10', 'level_40 r30c10->r31c8', 'level_40 r35c20->r31c8', 'level_54 r18c15->r20c6',
-                'level_98 r3c3->r2c4']);
+            // tile-dead-prune: 5 -> 3, 'level_54 r18c15->r20c6' and 'level_98 r3c3->r2c4' went with their pruned (dead) ends.
+            .toEqual(['level_40 r26c13->r30c10', 'level_40 r30c10->r31c8', 'level_40 r35c20->r31c8']);
+        expect(pruned()).toEqual(expect.arrayContaining(['level_54__r20c6', 'level_98__r2c4']));
         const throughOneSided = (x) => x.oneWay && oneSidedLevels.has(x.region) && !reclosingLevels.has(x.region) && !lureFree(x);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && throughOneSided(x)).map((x) => `${x.region} ${x.row}`))
             .toEqual(['level_11 r4c2->r0c2', 'level_25 r7c6->r2c7', 'level_38 r8c9->r0c9']);
@@ -136,7 +148,9 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         };
         expect(axeLevels.size).toBeGreaterThan(0);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && !lureFree(x) && !throughOneSided(x) && axeFree(x)).map((x) => `${x.region} ${x.row}`).sort())
-            .toEqual(['level_61 r0c7->r5c10', 'level_61 r0c7->r6c12', 'level_61 r5c10->r6c12', 'level_71 r0c6->r6c16']);
+            // tile-dead-prune: 4 -> 2, 'level_61 r0c7->r5c10' and 'level_61 r5c10->r6c12' went with their pruned (dead) end.
+            .toEqual(['level_61 r0c7->r6c12', 'level_71 r0c6->r6c16']);
+        expect(pruned()).toContain('level_61__r5c10');
         const rest = ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && !lureFree(x) && !throughOneSided(x) && !axeFree(x));
         expect(rest.filter((x) => !reclosingLevels.has(x.region))).toEqual([]);
         expect(rest.every((x) => x.oneWay)).toBe(true);

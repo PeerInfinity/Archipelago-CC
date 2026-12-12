@@ -96,10 +96,13 @@ describe('1. D2 — the level a region shows, from its sidecar alone', () => {
     });
 
     it('subRegionTiles: the partition\'s tiles of a sub-region, null for a whole level', () => {
-        const [, sc] = sidecars(PLAYTHROUGH).find(([, v]) => v.playable_payload.atlas_sub_region === 'r1c6'
-            && v.playable_payload.level === 0);
+        // tile-dead-prune: level_0__r1c6 was a dead sub-region (pruned); DERIVED now: the first sub-region of level 0 off
+        // the start hub — it has the same property, its name's tile (rRcC) is one of its own.
+        const [, sc] = sidecars(PLAYTHROUGH).find(([, v]) => v.playable_payload.atlas_sub_region
+            && v.playable_payload.atlas_sub_region !== 'r7c6' && v.playable_payload.level === 0);
+        const [, row, col] = sc.playable_payload.atlas_sub_region.match(/^r(\d+)c(\d+)$/).map(Number);
         const inside = subRegionTiles(seedlingLevelSourceOf(sc.playable_payload));
-        expect(inside(6, 1)).toBe(true);
+        expect(inside(col, row)).toBe(true);
         expect(inside(0, 0)).toBe(false);
         const whole = sidecars(PLAYTHROUGH).find(([, v]) => !v.playable_payload.atlas_sub_region)[1];
         expect(subRegionTiles(seedlingLevelSourceOf(whole.playable_payload))).toBe(null);
@@ -237,7 +240,9 @@ describe('3. the painter: a sync draw over an async, cached bake', () => {
     it('a sub-region cell is its WHOLE level with the rest dimmed; two sub-regions of one level share ONE bake', async () => {
         const s = seams();
         const pick = (lvl, sub) => ([, sc]) => sc.playable_payload.level === lvl && sc.playable_payload.atlas_sub_region === sub;
-        const a = cellOf(PLAYTHROUGH, pick(0, 'r1c6'));
+        // tile-dead-prune: r1c6 was a dead sub-region (pruned); DERIVED now: another sub-region of level 0 than r7c6.
+        const a = cellOf(PLAYTHROUGH, ([, sc]) => sc.playable_payload.level === 0 && sc.playable_payload.atlas_sub_region
+            && sc.playable_payload.atlas_sub_region !== 'r7c6');
         const b = cellOf(PLAYTHROUGH, pick(0, 'r7c6'));
         const geom = { offX: 0, offY: 0, regionSize: REGION_SIZE, tilePx: TILE_PX, colors: COLORS, source: srcOf(PLAYTHROUGH), requestRedraw: () => {} };
         s.painter.drawRegion(recorder().ctx, a, geom);
