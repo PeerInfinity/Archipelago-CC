@@ -5,7 +5,7 @@
  * The JS reference: mazeRoomRender drawWorld fills an exit cell that carries a CLOSED plain logic gate with
  * `COLORS.exitBlocked`, and draws the exit there once the gate is cleared. The converter gives such a gate the
  * exit-blocked look (chr.js `exitBlockedRecipe`: a flat fill of that colour, quantised with the world's other row
- * colours) as its overlay look (arg2); the engine (0.4.0, unchanged) draws a gate's look while the gate is closed
+ * colours) as its overlay look (arg2); the engine (since 0.4.0; 0.5.0 repaints one cell a frame) draws a gate's look while the gate is closed
  * and the cell beneath (the exit) once it is open, redrawn through the vblank buffer with no blank frame.
  *
  * ROMs are built on demand in memory and run in headless jsnes, attached by the host through nesMazeDiff's rig (the
