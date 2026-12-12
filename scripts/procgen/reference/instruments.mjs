@@ -251,11 +251,15 @@ export function buildInstruments() {
         });
     }
 
-    const categories = [...new Set(rows.map((r) => r.category))].sort().map((id) => ({
-        id,
-        count: rows.filter((r) => r.category === id).length,
-        browser: rows.filter((r) => r.category === id && r.browser).length,
-    }));
+    /**
+     * ⛔ NO COUNTS (slice generated-files-volatile-numbers, ⚖ Robert 2026-12-12:
+     * "Remove them too, same slice"). `counts` and each category's
+     * `count`/`browser` moved whenever ANY instrument was added, so two slices
+     * that each added a different script both rewrote the same totals in this
+     * module and in `architecture.md`'s header. The rows say everything those
+     * totals did; the reference page and `--help` read the rows.
+     */
+    const categories = [...new Set(rows.map((r) => r.category))].sort().map((id) => ({ id }));
 
     return {
         terms: [...INSTRUMENT_TERMS].sort(),
@@ -267,15 +271,6 @@ export function buildInstruments() {
          *  published so the marker cannot quietly retire a real dead citation. */
         unresolvedByDesign: [...markedNeverWritten].sort()
             .map(([name, where]) => ({ name, citedBy: where.sort() })),
-        counts: {
-            files: rows.length,
-            withDocblock: rows.filter((r) => r.oneLiner).length,
-            blockStyle: rows.filter((r) => r.docblockStyle === 'block').length,
-            lineStyle: rows.filter((r) => r.docblockStyle === 'line').length,
-            browser: rows.filter((r) => r.browser).length,
-            withFlags: rows.filter((r) => r.flags.length).length,
-            cited: rows.filter((r) => r.citedBy.length).length,
-        },
         patterns: {
             flags: FLAG_PATTERNS.map((p) => `${p.id}: ${String(p.re)}`),
             helperDecl: `${String(HELPER_DECL_RE)} — then \`<helper>('x')\`, within `
@@ -305,50 +300,44 @@ export function buildInstruments() {
  * ══════════════════════════════════════════════════════════════════════
  *
  * ⛓ A PARAGRAPH, NOT THE TABLE. 221 rows do not belong in a narrative
- * document: what belongs there is HOW MANY there are, of what kinds, and where
- * the full index is. The table itself is on the reference page, which can
+ * document: what belongs there is what KINDS there are and where the full
+ * index is (since slice generated-files-volatile-numbers, not how many). The table itself is on the reference page, which can
  * filter it.
  */
 
-/** ⛓ The inherited flags, tallied off the rows — `[flag, parse site, count]`,
- *  commonest first. Nothing here is typed. */
-function inheritedTally(v) {
-    const tally = new Map();
+/** ⛓ The inherited flags off the rows — `[flag, parse site]`, by flag name.
+ *  ⛔ No per-flag count: it moved with every instrument added. */
+function inheritedFlags(v) {
+    const seen = new Map();
     for (const r of v.rows) {
-        for (const f of r.inheritedFlags ?? []) {
-            const k = `${f.name}\u0000${f.from}`;
-            tally.set(k, (tally.get(k) ?? 0) + 1);
-        }
+        for (const f of r.inheritedFlags ?? []) seen.set(`${f.name}\u0000${f.from}`, [f.name, f.from]);
     }
-    return [...tally].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .map(([k, n]) => [...k.split('\u0000'), n]);
+    return [...seen.values()].sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
 }
 
 export function instrumentsMarkdown(v) {
-    const cats = v.categories.slice()
-        .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id))
-        .map((c) => `${c.id === NO_PREFIX ? c.id : `\`${c.id}-\``} ${c.count}`
-            + `${c.browser ? ` (${c.browser} browser)` : ''}`);
+    const cats = v.categories.map((c) => (c.id === NO_PREFIX ? c.id : `\`${c.id}-\``));
     return [
-        `**${v.counts.files} instruments** live in \`${v.dir}/\`, by prefix: ${cats.join(' · ')}.`,
-        '',
-        `${v.counts.browser} of them drive a real browser; ${v.counts.withFlags} accept at `
-        + `least one \`--flag\` OF THEIR OWN; ${v.counts.cited} are cited by one of these `
-        + 'documents; and '
-        + `${v.counts.files - v.counts.withDocblock} `
-        + `open${v.counts.files - v.counts.withDocblock === 1 ? 's' : ''} with no comment at `
-        + 'all.',
+        /**
+         * ⛔⛔ NO TOTALS (slice generated-files-volatile-numbers, ⚖ Robert
+         * 2026-12-12). This paragraph opened `**N instruments** … \`probe-\` N
+         * (N browser) …` and went on to how many drive a browser, take a flag,
+         * are cited and have no comment. Every one of those moved when any
+         * instrument was added, which made this region a merge conflict between
+         * slices that touched different scripts. The prefixes and the inherited
+         * flags are LISTS, and stay; the rows themselves are on the reference page.
+         */
+        `The instruments live in \`${v.dir}/\`, one per file, grouped by prefix: ${cats.join(' · ')}.`,
         '',
         /**
          * ⛓⛓ R9 SLICE P4a — **AND THE INHERITED FLAGS, WITH THEIR PARSE SITE**
          * (§48.13 item 2 / §50.11 item 2). "Where a flag is parsed" and "what a
          * file accepts" are two different true statements; the table used to
          * carry only the first, so ninety-six instruments accepted
-         * `--wait-for-box=` and the index said none of them did. Every number
-         * in this sentence is counted off the rows.
+         * `--wait-for-box=` and the index said none of them did.
          */
-        `Each also accepts what a module it IMPORTS parses: ${inheritedTally(v)
-            .map(([flag, from, n]) => `\`--${flag}\` (${n}, in \`${from}\`)`).join(' · ')}. `
+        `Each also accepts what a module it IMPORTS parses: ${inheritedFlags(v)
+            .map(([flag, from]) => `\`--${flag}\` (in \`${from}\`)`).join(' · ')}. `
         + 'Those are listed per row with the parse site named, so the table says what a file '
         + 'ACCEPTS without losing where the parse lives.',
         '',

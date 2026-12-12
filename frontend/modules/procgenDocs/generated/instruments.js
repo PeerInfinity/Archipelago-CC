@@ -23,250 +23,147 @@ const frz = (v) => {
 export const INSTRUMENTS = frz({
     "categories": [
         {
-            "browser": 0,
-            "count": 2,
             "id": "action"
         },
         {
-            "browser": 0,
-            "count": 2,
             "id": "attribute"
         },
         {
-            "browser": 0,
-            "count": 2,
             "id": "audit"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "batch"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "build"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "can"
         },
         {
-            "browser": 0,
-            "count": 25,
             "id": "census"
         },
         {
-            "browser": 67,
-            "count": 107,
             "id": "check"
         },
         {
-            "browser": 0,
-            "count": 5,
             "id": "ci"
         },
         {
-            "browser": 0,
-            "count": 2,
             "id": "derive"
         },
         {
-            "browser": 0,
-            "count": 6,
             "id": "dump"
         },
         {
-            "browser": 1,
-            "count": 2,
             "id": "export"
         },
         {
-            "browser": 0,
-            "count": 6,
             "id": "extract"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "find"
         },
         {
-            "browser": 0,
-            "count": 5,
             "id": "generate"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "harvest"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "inventory"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "lint"
         },
         {
-            "browser": 1,
-            "count": 12,
             "id": "make"
         },
         {
-            "browser": 1,
-            "count": 8,
             "id": "measure"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "migrate"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "mine"
         },
         {
-            "browser": 0,
-            "count": 8,
             "id": "no prefix"
         },
         {
-            "browser": 1,
-            "count": 96,
             "id": "plan"
         },
         {
-            "browser": 164,
-            "count": 216,
             "id": "probe"
         },
         {
-            "browser": 0,
-            "count": 3,
             "id": "profile"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "prove"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "reach"
         },
         {
-            "browser": 0,
-            "count": 5,
             "id": "recon"
         },
         {
-            "browser": 0,
-            "count": 2,
             "id": "record"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "refresh"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "regen"
         },
         {
-            "browser": 0,
-            "count": 5,
             "id": "region"
         },
         {
-            "browser": 0,
-            "count": 2,
             "id": "replay"
         },
         {
-            "browser": 0,
-            "count": 2,
             "id": "report"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "rerecord"
         },
         {
-            "browser": 0,
-            "count": 2,
             "id": "run"
         },
         {
-            "browser": 0,
-            "count": 6,
             "id": "seedling"
         },
         {
-            "browser": 1,
-            "count": 1,
             "id": "shot"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "show"
         },
         {
-            "browser": 0,
-            "count": 7,
             "id": "solve"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "stamp"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "standing"
         },
         {
-            "browser": 0,
-            "count": 2,
             "id": "survey"
         },
         {
-            "browser": 0,
-            "count": 7,
             "id": "sweep"
         },
         {
-            "browser": 0,
-            "count": 1,
             "id": "walk"
         },
         {
-            "browser": 0,
-            "count": 3,
             "id": "witness"
         }
     ],
-    "counts": {
-        "blockStyle": 547,
-        "browser": 236,
-        "cited": 299,
-        "files": 569,
-        "lineStyle": 22,
-        "withDocblock": 569,
-        "withFlags": 494
-    },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
     "findings": [],
@@ -1228,7 +1125,9 @@ export const INSTRUMENTS = frz({
             "path": "scripts/procgen/census-seedling-committed-rooms.mjs"
         },
         {
-            "argvHelpers": [],
+            "argvHelpers": [
+                "arg"
+            ],
             "browser": false,
             "category": "census",
             "citedBy": [
@@ -1238,6 +1137,7 @@ export const INSTRUMENTS = frz({
             "documentedFlags": [
                 "check",
                 "profile-rows",
+                "where",
                 "write"
             ],
             "file": "census-seedling-constants.mjs",
@@ -1253,6 +1153,12 @@ export const INSTRUMENTS = frz({
                         "includes"
                     ],
                     "name": "profile-rows"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "where"
                 },
                 {
                     "how": [
@@ -1827,6 +1733,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg",
                 "rendered"
             ],
             "browser": false,
@@ -1838,6 +1745,7 @@ export const INSTRUMENTS = frz({
             "documentedFlags": [
                 "check",
                 "json",
+                "where",
                 "write"
             ],
             "file": "census-seedling-solver-surface.mjs",
@@ -1853,6 +1761,12 @@ export const INSTRUMENTS = frz({
                         "includes"
                     ],
                     "name": "json"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "where"
                 },
                 {
                     "how": [

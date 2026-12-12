@@ -143,7 +143,7 @@ The table has one row per reached member or imported symbol. Its columns are:
 |---|---|
 | `surface` | `run`, `world`, `state` or `import` |
 | `name` | the member or symbol name |
-| `module`, `line` | where the member or symbol is defined (`line` is informational) |
+| `module` | the file where the member or symbol is defined. No line is stored (it moved on every edit above the definition); `node scripts/procgen/census-seedling-solver-surface.mjs --where=<surface:name>` prints the definition's `file:line` and every family site that reads it, from a fresh census |
 | `class` | `physics` if any engine would expose it, `seedling` if it belongs in Seedling's game module |
 | `form` | `live-state`, `event-ledger`, `forecast`, `stepper`, `geometry-query`, `constant` or `function` |
 | `files`, `sites` | which family files reach it, and how often (static) |

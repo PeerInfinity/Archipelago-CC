@@ -24,9 +24,8 @@ import { describe, expect, it } from 'vitest';
 
 import { REPO_URL } from './demos.js';
 import { DOC_DIR, DOC_FILES, linksIn, resolveDocLink } from './docLinks.js';
-import { DOCS_INDEX } from './generated/docsIndex.js';
 import { ghSlug, headingsOf } from './ghSlug.js';
-import { renderDoc } from './docsRender.js';
+import { renderDoc, wordCount, wordsLabel } from './docsRender.js';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const read = (f) => readFileSync(join(ROOT, DOC_DIR, f), 'utf8');
@@ -154,24 +153,18 @@ describe('⛓⛓ the anchors — two readers, one answer (the count is in the pi
         //   § is written as one continuous argument per item rather than as
         //   sub-sections, so there is nothing to subdivide.
         //   A re-pin, not a widening.
-        // ⛓⛓⛓ **NO FURTHER RE-PINS: THE VALUE IS READ FROM THE REFERENCE**
-        //   (R9 slice 12e). The ledger above stays as HISTORY — it is the
-        //   record of eleven slices' worth of headings and it says which § put
-        //   each one there. What it stops being is a maintenance cost: ⚖ ruling
-        //   22 already requires `generated/docsIndex.js` regenerated in the
-        //   SAME commit as any doc edit, so the number below is a fact the
-        //   reference already holds, and the claim this row makes is the one it
-        //   always meant — **the rendered corpus agrees with the generated
-        //   reference**, i.e. nobody edited a document without regenerating.
-        // ⛔ IT IS NOT A FIXED POINT (trap 250). The two sides are computed at
-        //   different TIMES by different PROCESSES: `total` here, now, from the
-        //   files on disk; `counts.headings` when the generator last ran. Edit a
-        //   heading and skip the regeneration and this row goes RED by name —
-        //   which is the staleness a literal could only catch by accident.
-        // ⚠ the heading total spans every file in `DOC_FILES` (README included,
-        //   because the page renders it), while `counts.docs` counts the rows. The reference
-        //   carries both and says why.
-        expect(total).toBe(DOCS_INDEX.counts.headings);
+        // ⛓⛓⛓ **NO FURTHER RE-PINS** (R9 slice 12e). The ledger above stays as
+        //   HISTORY: eleven slices' worth of headings, and which § put each one there.
+        // ⛓ slice generated-files-volatile-numbers (⚖ Robert 2026-12-12, Q1):
+        //   12e read this total from `generated/docsIndex.js`'s
+        //   `counts.headings`. The generated index no longer stores counts (they
+        //   were the merge conflict of almost every train), so both sides are now
+        //   LIVE: ghSlug's reader over the source (`total`) and the page's
+        //   renderer over the same text. The claim is that the two agree over
+        //   the whole corpus, and that the corpus is not empty.
+        const rendered = [...RENDERS.values()].reduce((a, r) => a + r.headings.length, 0);
+        expect(total).toBeGreaterThan(0);
+        expect(total).toBe(rendered);
     });
 
     it('⛔ uses OUR rule, not marked\'s slugger — they differ, and here is where', () => {
@@ -443,6 +436,31 @@ describe('⛓ the constructs the corpus is actually made of', () => {
     });
 });
 
+describe('⛓⛓ the live word count (slice generated-files-volatile-numbers, ⚖ Robert 2026-12-12 Q1)', () => {
+    it('counts whitespace-separated tokens, and nothing else', () => {
+        expect(wordCount('')).toBe(0);
+        expect(wordCount('  one\ttwo\n\nthree  ')).toBe(3);
+        expect(wordCount('# Title\n\n| a | b |')).toBe(7);
+    });
+
+    it('⛔ each render carries the count of ITS OWN markdown — never another document\'s', () => {
+        const counts = new Map();
+        for (const f of DOC_FILES) {
+            expect(RENDERS.get(f).words, f).toBe(wordCount(read(f)));
+            counts.set(f, RENDERS.get(f).words);
+        }
+        /* ⛓ non-vacuity: the documents really differ, so a count that read the
+         *  wrong document would be caught by the row above. */
+        expect(new Set(counts.values()).size).toBeGreaterThan(DOC_FILES.length / 2);
+        expect(renderDoc('one two three', { doc: 'x.md' }).words).toBe(3);
+    });
+
+    it('spells the count one way: en-US grouping, then "words"', () => {
+        expect(wordsLabel(52318)).toBe('52,318 words');
+        expect(wordsLabel(7)).toBe('7 words');
+    });
+});
+
 describe('⛓ the biggest document — the one the budget is about', () => {
     /**
      * ⛔ THE NAME NO LONGER CARRIES A COUNT (R9 slice 13). It read *"renders 442
@@ -517,10 +535,11 @@ describe('⛓ the biggest document — the one the budget is about', () => {
         // ⛓ 481 → 482: R9 slice 13's § — ONE heading (the watch-page five), with
         //   no `####` under it: five USER ITEMS written as one continuous
         //   argument each, so there is nothing to subdivide.
-        // ⛓⛓⛓ **NO FURTHER RE-PINS: THE VALUE IS READ FROM THE REFERENCE**
-        //   (R9 slice 12e) — the same staleness claim as the corpus total, one
-        //   document narrower. The ledger above stays as history.
-        const want = DOCS_INDEX.docs.find((d) => d.file === 'seedling-bot-log.md').headings;
+        // ⛓⛓⛓ **NO FURTHER RE-PINS** (R9 slice 12e). The ledger above stays as
+        //   history. ⛓ slice generated-files-volatile-numbers: the want is read
+        //   LIVE off the source by ghSlug's reader, since the generated index no
+        //   longer stores a heading count.
+        const want = headingsOf(read('seedling-bot-log.md')).length;
         const ids = idsOf(RENDERS.get('seedling-bot-log.md').html);
         expect(ids).toHaveLength(want);
         expect(new Set(ids).size).toBe(want);

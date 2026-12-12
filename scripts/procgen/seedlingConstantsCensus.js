@@ -31,8 +31,11 @@
  * an `if`'s body moves no key in its test), or — in a table — its innermost
  * `key: value` property prefixed by the property path from the table's name.
  * `ordinal` numbers the rows that agree on everything before it, in source
- * order. The LINE is a column, never part of the key: an edit that shifts lines
- * moves no key. A VALUE never selects a class on its own — the same 16 is a
+ * order. The LINE is never part of the key, and since slice
+ * generated-files-volatile-numbers (⚖ Robert 2026-12-12, Q2) it is not a
+ * committed column either: an edit that shifts lines moves no key and no byte
+ * of the census. `census-seedling-constants.mjs --where=<key>` looks a row's
+ * line up on demand. A VALUE never selects a class on its own — the same 16 is a
  * tile size in one statement and a frame count in another — which is why the
  * key carries the statement.
  */
@@ -68,7 +71,15 @@ export const GUARDED = new Set(['physics', 'rule']);
 
 export const SCALAR_NAME = /^[A-Z][A-Z0-9_]*$/;
 
-export const CENSUS_COLUMNS = ['key', 'file', 'line', 'function', 'position', 'enclosing',
+/**
+ * ⛔ No `line` column (slice generated-files-volatile-numbers, ⚖ Robert
+ * 2026-12-12, Q2 "Remove; look up on demand"). A source line number moved
+ * whenever anyone edited code above it, so the committed CSV churned and
+ * conflicted on edits that changed no literal (23 conflicting catch-up merges
+ * in the measured window). Rows still carry `line` IN MEMORY — `--where`
+ * prints it — but it is never written.
+ */
+export const CENSUS_COLUMNS = ['key', 'file', 'function', 'position', 'enclosing',
     'literal', 'class', 'kind', 'as3', 'note', 'context'];
 export const FIELDS_COLUMNS = ['target', 'class', 'kind', 'as3', 'note'];
 
@@ -594,6 +605,25 @@ export function buildCensus(root, { fieldsText } = {}) {
     return { rows, files, as3, ambiguous, unusedTargets };
 }
 
+/**
+ * ⛓ THE LINE, LOOKED UP ON DEMAND (`--where=<q>`, slice
+ * generated-files-volatile-numbers, ⚖ Robert 2026-12-12 Q2). The census CSV
+ * stores no line, so this answers "where is this row now?" from a FRESH
+ * census: the rows whose key is exactly `q`, or failing that, the rows whose
+ * key contains `q` or whose enclosing name is `q`. `file:line` is today's.
+ */
+export function whereRows(census, q) {
+    const query = String(q ?? '');
+    if (!query) return [];
+    const exact = census.rows.filter((r) => r.key === query);
+    if (exact.length) return exact;
+    return census.rows.filter((r) => r.key.includes(query) || r.enclosing === query);
+}
+
+/** One printed line per `whereRows` hit. */
+export const whereLine = (r) => `${r.file}:${r.line}  ${r.key}  literal ${r.literal}  `
+    + `in ${r.enclosing || r.function}  ${r.class}${r.kind ? `/${r.kind}` : ''}`;
+
 /** The census file's text. */
 export const censusCsv = (rows) => toCsv(rows, CENSUS_COLUMNS);
 
@@ -603,8 +633,9 @@ export const censusCsv = (rows) => toCsv(rows, CENSUS_COLUMNS);
  * RED: a NEW key whose class is physics, rule or unclassified; a committed
  * physics/rule key that VANISHED ("must be RETIRED"); a key in both whose
  * reviewed columns (class, kind, as3, note) disagree — the record is stale.
- * GREEN, reported: a new or vanished cosmetic/structural key; a moved line or
- * context. `compareAs3: false` drops the as3 column when the AS3 source is
+ * GREEN, reported: a new or vanished cosmetic/structural key; a 'moved' row,
+ * whose key is unchanged but whose `context` (the statement text) is not. The
+ * census stores no line, so a row that only moved lines is no drift at all. `compareAs3: false` drops the as3 column when the AS3 source is
  * absent, so the check runs where the submodule does not.
  */
 export function diffCensus(committed, fresh, { compareAs3 = true } = {}) {
@@ -622,11 +653,11 @@ export function diffCensus(committed, fresh, { compareAs3 = true } = {}) {
         const cols = ['class', 'kind', 'note', ...(compareAs3 ? ['as3'] : [])];
         const moved = cols.filter((col) => String(old[col] ?? '') !== String(r[col] ?? ''));
         if (moved.length) red.push({ why: 'STALE', key: k, cols: moved });
-        else if (String(old.line) !== String(r.line) || old.context !== r.context) green.push({ why: 'moved', key: k });
+        else if (old.context !== r.context) green.push({ why: 'moved', key: k });
     }
     for (const [k, r] of c) {
         if (f.has(k)) continue;
-        if (GUARDED.has(r.class)) red.push({ why: 'RETIRED', key: k, class: r.class, line: r.line });
+        if (GUARDED.has(r.class)) red.push({ why: 'RETIRED', key: k, class: r.class });
         else green.push({ why: 'vanished', key: k, class: r.class });
     }
     return { red, green };
@@ -635,7 +666,7 @@ export function diffCensus(committed, fresh, { compareAs3 = true } = {}) {
 /** One human line per red item. */
 export function redLine(x) {
     if (x.why === 'NEW') return `RED  new ${x.class} literal ${x.key} (line ${x.line}) — classify it in ${FIELDS_CSV} and --write`;
-    if (x.why === 'RETIRED') return `RED  committed ${x.class} row ${x.key} (line ${x.line}) is gone from the source — it must be RETIRED: --write, and say why in the commit`;
+    if (x.why === 'RETIRED') return `RED  committed ${x.class} row ${x.key} is gone from the source — it must be RETIRED: --write, and say why in the commit`;
     return `RED  ${x.key}: the committed census is stale in ${x.cols.join(', ')} — --write`;
 }
 
@@ -683,18 +714,21 @@ export function profileCandidates(census) {
 /**
  * The markdown between the CENSUS markers. ⛔ No LINE numbers: a moved line is
  * green drift, and a line in the doc would turn every such edit into a stale
- * page. The file and the name locate a row; the census CSV has the line.
+ * page. The file and the name locate a row; `--where=<key>` looks its line up.
  */
 export function renderDocRegion(census) {
     const { rows } = census;
-    const pos = ['scalar', 'table', 'inline'];
+    /**
+     * ⛔ NO CORPUS TOTALS (slice generated-files-volatile-numbers, ⚖ Robert
+     * 2026-12-12: "Remove them too, same slice"). The region opened with
+     * `**N files, N literals.**` and a class × position table whose every cell
+     * moved with any cosmetic or structural literal anywhere in the simulation,
+     * so two slices that touched different files both rewrote it (17 conflicting
+     * catch-up merges in the measured window). The plain `node
+     * census-seedling-constants.mjs` summary still prints both, live.
+     */
     const out = [REGION_BEGIN, ''];
-    out.push(`**${census.files.length} files, ${rows.length} literals.** Class × position:`, '');
-    out.push(mdTable(['class', ...pos, 'total'], [...CLASSES.map((c) => {
-        const n = pos.map((p) => rows.filter((r) => r.class === c && r.position === p).length);
-        return [c, ...n, n.reduce((a, b) => a + b, 0)];
-    }), ['total', ...pos.map((p) => rows.filter((r) => r.position === p).length), rows.length]]));
-    out.push('', 'Class × kind (physics and rule rows only):', '');
+    out.push('Class × kind (physics and rule rows only):', '');
     out.push(mdTable(['class', ...KINDS, 'total'], ['physics', 'rule'].map((c) => {
         const n = KINDS.map((k) => rows.filter((r) => r.class === c && r.kind === k).length);
         return [c, ...n, n.reduce((a, b) => a + b, 0)];

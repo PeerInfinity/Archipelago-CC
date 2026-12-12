@@ -27,6 +27,12 @@
  *   node scripts/procgen/census-seedling-constants.mjs --write    # regenerate the census CSV and the doc region
  *   node scripts/procgen/census-seedling-constants.mjs --check    # exit 1 on drift
  *   node scripts/procgen/census-seedling-constants.mjs --profile-rows  # regenerate the fields table's profile rows
+ *   node scripts/procgen/census-seedling-constants.mjs --where=<key>   # print a row's file:line, from a fresh census
+ *
+ * `--where=<q>` (slice generated-files-volatile-numbers, ⚖ Robert 2026-12-12
+ * Q2): the census CSV stores no source line, since one moved on every edit
+ * above it. This looks it up: the row whose key is exactly `q`, else every row
+ * whose key contains `q` or whose enclosing name is `q`. No hit exits 1.
  *
  * `--profile-rows` (engine prep A2) rewrites ONLY the fields table's rows for
  * `seedlingProfile.js`: one exact-key row per `PROFILE` literal, its class,
@@ -41,7 +47,9 @@ import { argvHelp, isEntryPoint } from './argvHelp.js';
 import {
     CENSUS_CSV, CLASSES, DOC_MD, FIELDS_CSV, KINDS, PROFILE_FILE, buildCensus, censusCsv, diffCensus, parseCsv,
     profileDisagreements, profileFieldsRows, redLine, renderDocRegion, spliceDocRegion, spliceProfileFields,
+    whereLine, whereRows,
 } from './seedlingConstantsCensus.js';
+import { arg } from './reference/lib.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -96,6 +104,16 @@ export async function loadProfileFields(root = REPO) {
 
 async function main() {
     const argv = process.argv.slice(2);
+    const where = arg('where', '');
+    if (where) {
+        const hits = whereRows(buildCensus(REPO), where);
+        for (const r of hits) console.log(whereLine(r));
+        if (!hits.length) {
+            console.log(`no census row has key ${JSON.stringify(where)}, a key containing it, or that enclosing name`);
+            process.exitCode = 1;
+        }
+        return;
+    }
     if (argv.includes('--profile-rows')) {
         const fields = await loadProfileFields(REPO);
         const fresh = profileFieldsRows(buildCensus(REPO), fields);

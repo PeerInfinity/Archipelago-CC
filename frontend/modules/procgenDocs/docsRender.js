@@ -138,6 +138,9 @@ export function renderDoc(markdown, { doc, siteRoot = '' } = {}) {
     return {
         html,
         headings,
+        /** ⛓ The word count of THIS markdown — the text just rendered, so it
+         *  cannot describe another document or an older copy of this one. */
+        words: wordCount(markdown),
         /** ⛓ A refusal NAME, not a thrown string: the page prints it where the
          *  article would have been, so a reader can tell a refused render from
          *  an empty document (trap 403). */
@@ -147,6 +150,26 @@ export function renderDoc(markdown, { doc, siteRoot = '' } = {}) {
                 + `${fromRender.length}; first disagreement at `
                 + `${fromSource.findIndex((s, i) => s !== fromRender[i])}`,
     };
+}
+
+/**
+ * ⛓⛓ THE OPEN DOCUMENT'S WORD COUNT, COUNTED LIVE (slice
+ * generated-files-volatile-numbers, ⚖ Robert 2026-12-12, Q1 "Remove; live
+ * count on Docs page"). The generated index used to store every document's
+ * word count, and those numbers were the merge conflicts of almost every train
+ * landing. The page already has the text it renders, so it counts it here.
+ *
+ * The rule: whitespace-separated tokens of the file AS FETCHED, generated
+ * regions included, because the page renders them.
+ */
+export function wordCount(text) {
+    return String(text).split(/\s+/).filter(Boolean).length;
+}
+
+/** ⛓ The ONE spelling of the count on the page (`docs.html`'s status line) and
+ *  in its browser check (`check-procgen-docs.mjs`). Change the wording here. */
+export function wordsLabel(n) {
+    return `${Number(n).toLocaleString('en-US')} words`;
 }
 
 export { ghSlugs };

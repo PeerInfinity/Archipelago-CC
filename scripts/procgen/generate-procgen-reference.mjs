@@ -165,8 +165,8 @@ const files = [
         exportName: 'DOCS_INDEX',
         doc: '**THE PROCGEN DOCUMENTATION INDEX** — one row per `.md` in '
             + '`docs/json/developer/procgen/` (README excepted, since it is the file the '
-            + 'index goes in) with its own H1, its own first paragraph and its word count, '
-            + 'in the reading order README declares; plus one row per page under '
+            + 'index goes in) with its own H1, its own first paragraph and the procgen '
+            + 'documents it links to, in the reading order README declares; plus one row per page under '
             + '`frontend/modules/procgenDocs/`, which are not `.md` files at all.',
         value: DOCS_INDEX,
     },
@@ -316,9 +316,8 @@ console.log(`registry:   ${REGISTRY.columns.length} entries `
     + `${REGISTRY.groups.length} groups, ${REGISTRY.libraries.filter((l) => !l.loadable).length} `
     + `library/libraries NOT loadable headless, ${REGISTRY.findings.length} FINDING(S)`);
 for (const f of REGISTRY.findings) console.log(`  FINDING [registry] ${f.name} — ${f.severity}`);
-console.log(`instruments: ${INSTRUMENTS.counts.files} files over `
-    + `${INSTRUMENTS.categories.length} categories, ${INSTRUMENTS.counts.browser} browser rows, `
-    + `${INSTRUMENTS.counts.withFlags} with flags, ${INSTRUMENTS.counts.cited} cited by a doc, `
+console.log(`instruments: ${INSTRUMENTS.rows.length} files over `
+    + `${INSTRUMENTS.categories.length} categories, ${INSTRUMENTS.rows.filter((x) => x.browser).length} browser rows, `
     + `${INSTRUMENTS.findings.length} FINDING(S)`);
 for (const f of INSTRUMENTS.findings) {
     console.log(`  FINDING [instruments] ${f.name} — ${f.severity}`);
@@ -326,6 +325,4 @@ for (const f of INSTRUMENTS.findings) {
 console.log(`capabilities: ${CAPABILITIES.counts.statements} statements × `
     + `${CAPABILITIES.counts.substrates} substrates, ${CAPABILITIES.counts.fieldsRead} fields read, `
     + `${CAPABILITIES.counts.fieldsUnread} not yet read`);
-console.log(`docsIndex:  ${DOCS_INDEX.counts.docs} documents (`
-    + `${DOCS_INDEX.counts.words.toLocaleString('en-US')} words) + `
-    + `${DOCS_INDEX.counts.pages} pages`);
+console.log(`docsIndex:  ${DOCS_INDEX.docs.length} documents + ${DOCS_INDEX.pages.length} pages`);

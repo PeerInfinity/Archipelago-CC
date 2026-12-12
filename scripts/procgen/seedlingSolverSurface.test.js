@@ -38,7 +38,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
     census, compareToTable, DOOR, entityFamilySites, FOLDS, foldKeySites, importClosure, FAMILY_ENTRIES, SIM_ENTRY,
-    staticDrift,
+    staticDrift, whereOf,
 } from './seedlingSolverSurface.js';
 import * as LEVEL_RUN from '../../frontend/modules/seedlingDemo/levelRun.js';
 
@@ -161,6 +161,35 @@ describe('the committed contract equals a fresh census', () => {
         const stray = fresh.reads.filter((r) => r.base === 'run' && !fresh.runMembers.has(r.name))
             .map((r) => `${r.file}:${r.line} run.${r.name}`);
         expect(stray).toEqual([]);
+    });
+});
+
+describe('⛔⛔ no source line is stored — it is looked up on demand (slice generated-files-volatile-numbers)', () => {
+    /** ⚖ Robert 2026-12-12 Q2: a `line` moved on every edit above a definition,
+     *  and the table churned and conflicted with no member changed. */
+    it('no row of the committed table carries a `line`', () => {
+        expect(TABLE.rows.length).toBeGreaterThan(100);
+        expect(TABLE.rows.filter((r) => 'line' in r).map((r) => `${r.surface}:${r.name}`)).toEqual([]);
+        expect(TABLE.note).toContain('--where=');
+    });
+
+    it('--where gives the definition and every reading site, from a fresh census', () => {
+        const c = census(read);
+        const w = whereOf(c, 'run:advance');
+        const row = TABLE.rows.find((r) => r.surface === 'run' && r.name === 'advance');
+        expect(w.definedAt).toMatch(new RegExp(`^${row.module.replace(/\./g, '\\.')}:\\d+$`));
+        const [file, line] = [w.definedAt.slice(0, w.definedAt.lastIndexOf(':')), Number(w.definedAt.split(':').pop())];
+        expect(read(file).split('\n')[line - 1]).toContain('advance');
+        expect(w.sites).toHaveLength(row.sites);
+        for (const site of w.sites) {
+            const at = site.lastIndexOf(':');
+            expect(read(site.slice(0, at)).split('\n')[Number(site.slice(at + 1)) - 1], site).toContain('advance');
+        }
+        const imp = TABLE.rows.find((r) => r.surface === 'import');
+        const wi = whereOf(c, `import:${path.posix.basename(imp.module)}#${imp.name}`);
+        expect(wi.definedAt.startsWith(`${imp.module}:`)).toBe(true);
+        expect(wi.sites.length).toBeGreaterThan(0);
+        expect(whereOf(c, 'run:noSuchMember')).toBeNull();
     });
 });
 

@@ -729,11 +729,10 @@ for (const d of DOCS_INDEX.docs) {
     row(docSec.box, {
         anchor: `doc-${slug(d.file.replace(/\.md$/, ''))}`,
         title: `<code>${esc(d.file)}</code>`,
-        sub: `${esc(d.h1 ?? '')} · ${d.words} words`,
+        sub: esc(d.h1 ?? ''),
         body: `<p>${inline(d.description)}</p>`
             + table(['', ''], [
                 ['path', `<a href="${esc(codeUrl(d.path))}"><code>${esc(d.path)}</code></a>`],
-                ['length', `${d.words} words, ${d.lines} lines`],
                 ['links to', d.links.length
                     ? d.links.map((f) => `<code>${esc(f)}</code>`).join(' ')
                     : '<span class="note">no other procgen document</span>'],

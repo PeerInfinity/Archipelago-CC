@@ -51,10 +51,10 @@ import {
     findMarkdownRegion, markdownMarkers, spliceMarkdownRegion,
 } from '../../../scripts/procgen/reference/lib.mjs';
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
-import { SCRIPT_DIR } from '../../../scripts/procgen/reference/instruments.mjs';
+import { INSTRUMENTS_DOC, SCRIPT_DIR } from '../../../scripts/procgen/reference/instruments.mjs';
 import { trackedFilesIn } from '../../../scripts/procgen/reference/lib.mjs';
 import {
-    DOC_DIR, PAGE_DIR, README_ORDER,
+    DOC_DIR, PAGE_DIR, README_ORDER, docsIndexMarkdown,
 } from '../../../scripts/procgen/reference/docsIndex.mjs';
 
 import { termById } from './glossary.js';
@@ -781,15 +781,31 @@ describe('the instruments index is one row per file in scripts/procgen', () => {
             if (imports !== r.browser) wrong.push(r.file);
         }
         expect(wrong).toEqual([]);
-        expect(INSTRUMENTS.counts.browser).toBeGreaterThan(20);
+        expect(INSTRUMENTS.rows.filter((r) => r.browser).length).toBeGreaterThan(20);
     });
 
-    it('⛓ the categories partition the rows, and the counts add up', () => {
-        const sum = INSTRUMENTS.categories.reduce((a, c) => a + c.count, 0);
-        expect(sum).toBe(INSTRUMENTS.rows.length);
-        for (const c of INSTRUMENTS.categories) {
-            expect(INSTRUMENTS.rows.filter((r) => r.category === c.id).length).toBe(c.count);
-        }
+    it('⛓ the categories are exactly the rows\' prefixes, and carry no counts', () => {
+        expect(INSTRUMENTS.categories.map((c) => c.id))
+            .toEqual([...new Set(INSTRUMENTS.rows.map((r) => r.category))].sort());
+        for (const c of INSTRUMENTS.categories) expect(Object.keys(c), c.id).toEqual(['id']);
+    });
+
+    /**
+     * ⛔⛔ NO TOTALS IN EITHER PAGE (slice generated-files-volatile-numbers, ⚖
+     * Robert 2026-12-12: "Remove them too, same slice"). The instruments module
+     * stores no `counts`, and `architecture.md`'s region opens with no
+     * `**N instruments**` header and no per-prefix or per-flag number: each of
+     * those moved whenever ANY instrument was added.
+     */
+    it('⛔⛔ a total does not return: no INSTRUMENTS.counts, and the architecture.md region has no number', () => {
+        expect(Object.keys(INSTRUMENTS)).not.toContain('counts');
+        const region = findMarkdownRegion(readFileSync(join(ROOT, INSTRUMENTS_DOC), 'utf8'),
+            'procgen-instruments').body;
+        expect(region).not.toMatch(/\*\*\d+ instruments\*\*/);
+        /* ⛓ outside the link and the `code` names (file and flag names may hold
+         *  digits), the paragraph carries no digit at all */
+        expect(region.replace(/\(https:[^)]*\)/g, '').replace(/`[^`]*`/g, '')).not.toMatch(/\d/);
+        expect(region).toContain('`--wait-for-box` (in `boxLock.js`)');
     });
 
     /**
@@ -912,39 +928,32 @@ describe('the docs index is one row per .md in the procgen docs directory', () =
             const head = text.replace(/\s+/g, ' ');
             const opening = d.description.replace(/…$/, '');
             expect(head, `${d.file}'s description is not its own text`).toContain(opening);
-            expect(d.words).toBeGreaterThan(100);
         }
-    });
-
-    it('⛓ the word count is the file\'s own, and the totals add up', () => {
-        const sum = DOCS_INDEX.docs.reduce((a, d) => a + d.words, 0);
-        expect(DOCS_INDEX.counts.words).toBe(sum);
-        expect(DOCS_INDEX.counts.docs).toBe(DOCS_INDEX.docs.length);
-        expect(DOCS_INDEX.counts.pages).toBe(DOCS_INDEX.pages.length);
     });
 
     /**
-     * ⛓⛓ THE HEADING COUNTS — the field `docsRender.test.js`'s two pins now
-     * READ (R9 slice 12e, ⚖ ruling 38 item (4a)).
-     *
-     * ⛔ This row does NOT check the numbers against the documents — that is
-     * exactly what `docsRender.test.js` does, with the page's own renderer, and
-     * duplicating it here would be the second reader that makes neither
-     * trustworthy. What is checked here is the SHAPE the pins depend on: every
-     * row has one, they are positive, and the corpus total is the rows PLUS the
-     * index file — because `counts.docs` (the rows) and `counts.headings` (the rows plus README)
-     * do not share a denominator, and a reader who assumed they did would build
-     * a pin that is quietly short by README's headings.
+     * ⛔⛔ NO VOLATILE NUMBERS (slice generated-files-volatile-numbers, ⚖ Robert
+     * 2026-12-12, Q1 "Remove; live count on Docs page"). The index used to carry
+     * per-document words/lines/headings and corpus totals; those moved with every
+     * doc edit and were the merge conflict of 92 of 94 conflicted train landings
+     * in the measured window. A row carries only what changes when a document's
+     * TITLE, OPENING or LINKS change, and the README region carries no total and
+     * no count column. `docs.html` counts the open document's words live.
      */
-    it('⛓ every row carries a heading count, and the corpus total is the rows '
-        + 'PLUS the index file — two different denominators, said out loud', () => {
+    it('⛔⛔ the index stores NO counts — no totals, no per-document words, lines or headings', () => {
+        expect(Object.keys(DOCS_INDEX)).not.toContain('counts');
         for (const d of DOCS_INDEX.docs) {
-            expect(d.headings, `${d.file} has no heading count`).toBeGreaterThan(0);
-            expect(Number.isInteger(d.headings), `${d.file}'s count is not an integer`).toBe(true);
+            expect(Object.keys(d).sort(), d.file).toEqual(['description', 'file', 'h1', 'links', 'path']);
         }
-        const rows = DOCS_INDEX.docs.reduce((a, d) => a + d.headings, 0);
-        expect(DOCS_INDEX.counts.indexHeadings).toBeGreaterThan(0);
-        expect(DOCS_INDEX.counts.headings).toBe(rows + DOCS_INDEX.counts.indexHeadings);
+        const region = docsIndexMarkdown(DOCS_INDEX);
+        /* ⛓ no banner total (`**32 documents · 4 pages · N words.**` was one) */
+        expect(region).not.toMatch(/^\*\*\d[\d,]* documents/m);
+        expect(region).not.toMatch(/[\d,]+ words\.\*\*/);
+        expect(region).toContain('| Document | Description |\n|---|---|\n');
+        /* ⛓ every row is exactly two cells: a link and a description */
+        for (const line of region.split('\n').filter((l) => l.startsWith('| [') && l.includes('](./'))) {
+            expect(line.replace(/\\\|/g, '').split('|').length, line.slice(0, 60)).toBe(4);
+        }
         /* ⛓ …and the index file really is the one document with no row. */
         expect(DOCS_INDEX.docs.map((d) => d.file)).not.toContain('README.md');
     });

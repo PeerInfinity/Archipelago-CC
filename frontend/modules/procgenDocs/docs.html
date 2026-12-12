@@ -48,7 +48,6 @@
   #nav a { display: block; padding: 1px 0; text-decoration: none; }
   #nav a:hover { text-decoration: underline; }
   #nav a.here { color: #ffd75f; font-weight: 600; }
-  #nav .w { color: #56566a; font-family: var(--mono); font-size: 11px; }
   #toc { margin-top: 6px; }
   #toc summary { cursor: pointer; color: #8a8a98; }
   #toc a { color: #9aa; display: block; text-decoration: none; }
@@ -129,7 +128,7 @@
 import { PAGES_BASE, pagesUrl, siteRoot } from './demos.js';
 import { DOCS_INDEX } from './generated/docsIndex.js';
 import { DOC_DIR, DOC_FILES, DOC_NOT_IN_INDEX, INDEX_FILE, docFileFor } from './docLinks.js';
-import { renderDoc } from './docsRender.js';
+import { renderDoc, wordsLabel } from './docsRender.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
@@ -163,13 +162,12 @@ $('where').innerHTML = `the source of every document below is <code>${esc(DOC_DI
  *  `README_ORDER`. ⛔ Built from `DOCS_INDEX`, never typed: a document added to
  *  the reading order and regenerated appears here with no edit to this page. */
 const NAV = [
-    { file: INDEX_FILE, h1: 'The procgen documentation index', words: null },
-    ...DOCS_INDEX.docs.map((d) => ({ file: d.file, h1: d.h1 ?? d.file, words: d.words })),
+    { file: INDEX_FILE, h1: 'The procgen documentation index' },
+    ...DOCS_INDEX.docs.map((d) => ({ file: d.file, h1: d.h1 ?? d.file })),
 ];
 
 $('navList').innerHTML = NAV.map((n) => `<a href="docs.html?doc=${encodeURIComponent(n.file)}"`
-    + `${n.file === doc ? ' class="here"' : ''} title="${esc(n.file)}">${esc(n.h1)}`
-    + `${n.words ? ` <span class="w">${n.words}w</span>` : ''}</a>`).join('');
+    + `${n.file === doc ? ' class="here"' : ''} title="${esc(n.file)}">${esc(n.h1)}</a>`).join('');
 
 /* ── THE ARTICLE ─────────────────────────────────────────────────────── */
 
@@ -182,7 +180,7 @@ const article = $('article');
  *  a readout that would hold with the render deleted is not a readout. */
 const readout = {
     ready: false, doc, asked, siteRoot: ROOT, refusal: null, detail: null,
-    headings: 0, renderMs: null, navCount: NAV.length, source: null,
+    headings: 0, words: null, renderMs: null, navCount: NAV.length, source: null,
 };
 window.__procgenDocsPage = readout;
 
@@ -221,6 +219,7 @@ if (!doc) {
         } else {
             article.innerHTML = rendered.html;
             readout.headings = rendered.headings.length;
+            readout.words = rendered.words;
 
             /** ⛓ THE TOC COMES OFF THE RENDER, not off a second pass over the
              *  source — so it cannot list a heading the article does not have.
@@ -239,7 +238,10 @@ if (!doc) {
             const h1 = rendered.headings.find((h) => h.level === 1);
             document.title = `${(h1?.raw ?? doc)} — procgen documents`;
             status.className = 'note';
+            /** ⛓ The word count is the RENDERED text's (`renderDoc` counts the
+             *  markdown it was handed), never a number stored in an index. */
             status.innerHTML = `<code>${esc(DOC_DIR)}/${esc(doc)}</code> — `
+                + `${esc(wordsLabel(rendered.words))}, `
                 + `${rendered.headings.length} headings, ${toc.length} in the contents, `
                 + `rendered in ${readout.renderMs}ms`;
 

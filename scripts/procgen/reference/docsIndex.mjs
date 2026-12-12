@@ -12,7 +12,16 @@
  *
  *   the H1          the document's own title line
  *   the DESCRIPTION the document's own first paragraph
- *   the WORD COUNT  how much there is of it
+ *   the LINKS       which other procgen documents it links to
+ *
+ * ⛔⛔ **NO COUNTS** (slice generated-files-volatile-numbers, ⚖ Robert
+ * 2026-12-12, Q1 "Remove; live count on Docs page"). This table used to carry
+ * each document's words, lines and headings and a corpus total. Those numbers
+ * moved on every doc edit, so two slices that edited DIFFERENT documents both
+ * rewrote the same total and the same adjacent cells: 92 of 94 conflicted train
+ * landings in the measured window were this file and README's region. A number
+ * that moves with the prose is not written here; `docs.html` counts the open
+ * document's words live, and the tests count headings off the files.
  *
  * ⛔⛔ **A DOC'S OWN OPENING IS WHERE ITS SUMMARY BELONGS.** The descriptions
  * this table replaced were hand-written in README and were, in four places,
@@ -105,8 +114,6 @@ export function descriptionOf(text) {
     return firstSentence(para, { limit: DESCRIPTION_LIMIT });
 }
 
-const words = (text) => text.split(/\s+/).filter(Boolean).length;
-
 /** ⛓ A page's own `<title>`, `<h1>` and the first sentence of its leading HTML
  *  comment — the same three facts, read out of the other kind of file. */
 function pageRow(file) {
@@ -157,38 +164,18 @@ export function buildDocsIndex() {
         /**
          * ⛓⛓ THE DOCUMENT AS ITS AUTHORS WROTE IT — every GENERATED REGION is
          * cut out first. ⛔ Two of these documents CARRY a generated region, so
-         * counting their words with it included would make this table depend
-         * on a table written later in the same run: `--check` would red once
-         * after every regeneration and go green on the second. A word count
-         * that moves because a generator ran is not a fact about the document.
+         * reading their opening or their links with it included would make
+         * this table depend on a table written later in the same run:
+         * `--check` would red once after every regeneration and go green on
+         * the second.
          */
-        const raw = src(`${DOC_DIR}/${file}`);
-        const text = raw.replace(/<!-- GENERATED:[\s\S]*?END -->/g, '');
+        const text = src(`${DOC_DIR}/${file}`).replace(/<!-- GENERATED:[\s\S]*?END -->/g, '');
         const h1 = (/^#\s+(.+)$/m.exec(text) ?? [])[1] ?? null;
         return {
             file,
             path: `${DOC_DIR}/${file}`,
             h1: h1 ? h1.trim() : null,
             description: descriptionOf(text),
-            words: words(text),
-            lines: text.split('\n').length,
-            /**
-             * ⛓⛓⛓ HOW MANY HEADINGS THE DOCS PAGE WILL RENDER OUT OF THIS FILE
-             * — counted with `headingsOf`, which is the page's OWN reader
-             * (`procgenDocs/ghSlug.js`), not a second regex written here.
-             *
-             * ⛔⛔ **ON `raw`, NOT ON `text`.** Every other measurement on this
-             * row deliberately drops the GENERATED regions, for the reason
-             * above. The PAGE does not: `docs.html` renders the file as it is
-             * on disk, generated regions included. A heading count taken from
-             * the stripped text would therefore be a true number about a
-             * document nobody reads, and the row that consumes it
-             * (`docsRender.test.js`) would be wrong by construction the first
-             * time a generated region grew a heading. Today no region in this
-             * corpus contains one and the two agree — which is exactly why the
-             * choice has to be written down instead of relied on.
-             */
-            headings: M.ghSlug.headingsOf(raw).length,
             /** ⛓ Which other procgen docs it links to — the shape of the
              *  section, measured rather than asserted. */
             links: [...new Set([...text.matchAll(/\]\(\.\/([a-z-]+\.md)/g)].map((m) => m[1]))]
@@ -206,40 +193,6 @@ export function buildDocsIndex() {
         indexIn: INDEX_DOC,
         docs,
         pages,
-        counts: {
-            docs: docs.length,
-            pages: pages.length,
-            words: docs.reduce((a, d) => a + d.words, 0),
-            lines: docs.reduce((a, d) => a + d.lines, 0),
-            /**
-             * ⛓⛓ THE INDEX FILE'S OWN HEADINGS — README is not a ROW of this
-             * table (it is the file the table goes IN), but it IS one of the
-             * documents the page renders, so a corpus total that left it out
-             * would be short by exactly README's headings.
-             */
-            indexHeadings: M.ghSlug.headingsOf(src(INDEX_DOC)).length,
-            /**
-             * ⛓⛓⛓ EVERY HEADING THE DOCS PAGE RENDERS, ACROSS EVERY
-             * FILE — the rows PLUS the index.
-             *
-             * ⚠ THE DENOMINATORS IN THIS OBJECT ARE NOT THE SAME. `docs` counts
-             * the rows and `headings` spans one file more, because they answer different
-             * questions: how many documents this table has a row for, and how
-             * many headings `docs.html` will show. `docLinks.js` builds
-             * `DOC_FILES` as `[INDEX_FILE, ...docs]` for the same reason.
-             *
-             * ⛔ THIS FIELD EXISTS TO BE A PIN'S SOURCE (R9 slice 12e).
-             * `docsRender.test.js` pinned this number as a LITERAL for eleven
-             * slices, and every doc-editing slice re-typed it by hand on its
-             * first unfiltered run. ⚖ Ruling 22 already requires the reference
-             * regenerated in the SAME commit as the doc, so the claim that pin
-             * actually wants is *"the rendered corpus agrees with the
-             * generated reference"* — a STALENESS claim, which this field
-             * makes checkable and which no hand ever has to re-type.
-             */
-            headings: docs.reduce((a, d) => a + d.headings, 0)
-                + M.ghSlug.headingsOf(src(INDEX_DOC)).length,
-        },
         orderRule: '`README_ORDER` in `scripts/procgen/reference/docsIndex.mjs` — the reading '
             + 'order. A document missing from that list fails the generator, so every document '
             + 'is indexed.',
@@ -256,18 +209,15 @@ const mdCell = (s) => String(s ?? '').replace(/\|/g, '\\|');
 
 export function docsIndexMarkdown(v) {
     const out = [
-        `**${v.counts.docs} documents · ${v.counts.pages} pages · `
-        + `${v.counts.words.toLocaleString('en-US')} words.**`,
-        '',
         `Order: ${v.orderRule}`,
         '',
         `Descriptions: ${v.descriptionRule}`,
         '',
-        '| Document | Description | Words |',
-        '|---|---|---|',
+        '| Document | Description |',
+        '|---|---|',
     ];
     for (const d of v.docs) {
-        out.push(`| [${mdCell(d.h1)}](./${d.file}) | ${mdCell(d.description)} | ${d.words} |`);
+        out.push(`| [${mdCell(d.h1)}](./${d.file}) | ${mdCell(d.description)} |`);
     }
     /**
      * ⛔⛔ **THE COUNT IS COUNTED, NOT TYPED.** This sentence said "The three

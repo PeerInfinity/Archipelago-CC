@@ -31,7 +31,7 @@ A unary minus is folded into the literal, so `-1` is one row spelled `-1`. The l
 - The 8 hex digits are the md5 of the literal's UNIT with comments stripped and whitespace normalised (runs collapsed, and dropped wherever they touch punctuation, so `f( 3 )` and `f(3)` agree). The unit is the literal's statement, with every nested block or statement that does not hold the literal replaced by `{…}` — so an edit inside an `if`'s body moves no key in its test. In a table the unit is the innermost `key: value` property, prefixed by the property path from the table's name (`HITBOX.originY: originY:2`), so editing one entry of a large table does not re-key its neighbours.
 - `ordinal` numbers the rows that agree on everything before it, in source order.
 
-The LINE is a column, never part of the key: inserting lines moves no key (the gate proves it on a temp copy). The reason the key carries the statement at all is the trap the precedent census hit: a value cannot tell you its kind — the same `16` is a tile size in one statement and a frame count in another — and a `(file, literal)` key would cover every occurrence at once.
+The LINE is never part of the key, and the CSV does not store it: inserting lines moves no key and no byte of the census (the gate proves it on a temp copy). `node scripts/procgen/census-seedling-constants.mjs --where=<key>` prints a row's `file:line` from a fresh census; a part of a key, or an enclosing name such as `BLOCK_FATAL_TILES`, finds every row it matches. The reason the key carries the statement at all is the trap the precedent census hit: a value cannot tell you its kind — the same `16` is a tile size in one statement and a frame count in another — and a `(file, literal)` key would cover every occurrence at once.
 
 ## The classes and kinds
 
@@ -71,7 +71,7 @@ To classify a new literal after the gate names it:
 - a key present on both sides whose reviewed columns (class, kind, note, as3) disagree — the committed census is stale;
 - this page's CENSUS region differing from a render of the COMMITTED census (and of the source's top-level facts: the duplicated names and derived constants).
 
-A new or vanished `cosmetic` or `structural` literal is GREEN and is reported as drift, as is a moved line; the next `--write` records it. The region renders the committed rows rather than fresh ones for exactly that reason: rendered fresh, every new cosmetic literal would move the counts and turn the page red. The test also proves the key line-independent, self-tests the positions on synthetic sources, and runs three mutants on temp copies of the closure (a new physics scalar is red by key, a new literal in a cosmetic table is green, a deleted physics statement must be retired).
+A new or vanished `cosmetic` or `structural` literal is GREEN and is reported as drift, as is a `moved` row (same key, but the statement text in its `context` column changed); the next `--write` records it. A row that only shifted lines is no drift at all, since no line is stored. The region renders the committed rows rather than fresh ones for exactly that reason: rendered fresh, every new physics or rule literal would move its tables and turn the page red. The region carries no corpus totals (files, literals, or class × position counts): those moved with any literal anywhere, and conflicted between slices that touched different files. The plain `node scripts/procgen/census-seedling-constants.mjs` prints them live. The test also proves the key line-independent, self-tests the positions on synthetic sources, and runs three mutants on temp copies of the closure (a new physics scalar is red by key, a new literal in a cosmetic table is green, a deleted physics statement must be retired).
 
 The `as3` column is read from `vendor/seedling/src` when the submodule is initialised: a named scalar is anchored automatically when its trailing comment or its name names an AS3 `const`/`var` of EQUAL value (`WALK_SPEED = 0.8; // dMS` → `Player.as:dMS`), and the fields file can give any row an anchor by hand. Without the submodule the as3 column is not compared and the anchor row of the test skips by name; the region needs no AS3 source, since the committed rows carry their anchors.
 
@@ -287,24 +287,13 @@ The profile holds the simulation's flat scalars. The per-entity tables (`ENEMY_C
 2. Add its module to `ENTITY_RECORD_MODULES` if it is new there.
 3. Update the md5 pin in `entityRecords.test.js`, and say in the commit that it is an entity-record change.
 4. Run the witness (`node scripts/procgen/witness-seedling-entities.mjs --write --jobs=4`) and commit its JSON.
-5. Run `node scripts/procgen/census-seedling-constants.mjs --write` (the import line moves the census's line column) and `--check`.
+5. Run `node scripts/procgen/census-seedling-constants.mjs --write` (the new import can add or retire rows) and `--check`.
 
 ## The census
 
 The region below is rendered by `--write`; do not edit it by hand.
 
 <!-- CENSUS:seedling-constants BEGIN — by scripts/procgen/census-seedling-constants.mjs --write; do not edit; regenerate -->
-
-**88 files, 7352 literals.** Class × position:
-
-| class | scalar | table | inline | total |
-|---|---|---|---|---|
-| physics | 7 | 1720 | 610 | 2337 |
-| rule | 15 | 1200 | 629 | 1844 |
-| cosmetic | 0 | 62 | 14 | 76 |
-| structural | 17 | 404 | 2674 | 3095 |
-| unclassified | 0 | 0 | 0 | 0 |
-| total | 39 | 3386 | 3927 | 7352 |
 
 Class × kind (physics and rule rows only):
 

@@ -54,6 +54,7 @@ import {
     DOC_DIR, DOC_FILES, linksIn, resolveDocLink,
 } from '../../frontend/modules/procgenDocs/docLinks.js';
 import { headingsOf } from '../../frontend/modules/procgenDocs/ghSlug.js';
+import { wordCount, wordsLabel } from '../../frontend/modules/procgenDocs/docsRender.js';
 import { DOCS_INDEX } from '../../frontend/modules/procgenDocs/generated/docsIndex.js';
 import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 import { takeBoxLockOrExit } from './boxLock.js';
@@ -96,7 +97,7 @@ const read = (f) => readFileSync(join(REPO, DOC_DIR, f), 'utf8');
 /** ⛓ Per document: how many headings it has, and which slugs. From the SOURCE. */
 const SOURCE = new Map(DOC_FILES.map((f) => {
     const hs = headingsOf(read(f));
-    return [f, { headings: hs.length, slugs: hs.map((h) => h.slug) }];
+    return [f, { headings: hs.length, slugs: hs.map((h) => h.slug), words: wordCount(read(f)) }];
 }));
 
 /**
@@ -159,7 +160,7 @@ const pagesBase = (pages || PAGES_BASE).replace(/\/$/, '');
 const pagePath = (path) => (pages ? path.replace(/^\/frontend(?=\/)/, '') : path);
 
 console.log(`the corpus: ${DOC_FILES.length} documents in ${DOC_DIR}/ `
-    + `(${DOCS_INDEX.counts.docs} indexed + the README the index lives in), `
+    + `(${DOCS_INDEX.docs.length} indexed + the README the index lives in), `
     + `${[...SOURCE.values()].reduce((a, s) => a + s.headings, 0)} headings, `
     + `${[...TARGETED.values()].reduce((a, s) => a + s.size, 0)} fragments the corpus targets`);
 
@@ -243,6 +244,18 @@ try {
         check(dom.headings === want.headings,
             `…and its ${want.headings} headings are IN THE DOM`,
             `DOM ${dom.headings} / source ${want.headings}`);
+
+        /**
+         * ⛓⛓ THE LIVE WORD COUNT (slice generated-files-volatile-numbers, ⚖
+         * Robert 2026-12-12, Q1). The status line says how many words THIS
+         * document has, counted by the page from the text it fetched. Read off
+         * the DOM and compared with the file on disk: a count that described
+         * another document, or a stored copy, fails here by name.
+         */
+        const wantWords = wordsLabel(want.words);
+        check(dom.statusText.includes(`— ${wantWords}, `),
+            `…and its status line says "${wantWords}", counted live off the file it fetched`,
+            `status: ${dom.statusText.slice(0, 160)}`);
 
         check(dom.ids.join('\0') === want.slugs.join('\0'),
             '…each with the id GitHub would give it, in order',

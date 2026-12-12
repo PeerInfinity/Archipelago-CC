@@ -29,9 +29,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { checkCensus } from './census-seedling-constants.mjs';
 import {
-    AS3_SRC, CENSUS_CSV, DOC_MD, FIELDS_CSV, GUARDED, KINDS, PROFILE_FILE, REGION_BEGIN, as3Declarations,
-    buildCensus, buildClosure, md5h8, parseCsv, profileDisagreements, profileFieldsRows, profileRows, rowsOfFile,
-    spliceProfileFields,
+    AS3_SRC, CENSUS_COLUMNS, CENSUS_CSV, DOC_MD, FIELDS_CSV, GUARDED, KINDS, PROFILE_FILE, REGION_BEGIN, REGION_END,
+    as3Declarations, buildCensus, buildClosure, censusCsv, md5h8, parseCsv, profileDisagreements, profileFieldsRows,
+    profileRows, rowsOfFile, spliceProfileFields, whereRows,
 } from './seedlingConstantsCensus.js';
 import { PROFILE, PROFILE_FIELDS } from '../../frontend/modules/seedlingDemo/seedlingProfile.js';
 
@@ -123,8 +123,50 @@ describe('(iii) the key does not carry the line', () => {
         const keysA = tree.census.rows.map((r) => r.key);
         const keysB = moved.census.rows.map((r) => r.key);
         expect(keysB).toEqual(keysA);
-        const shifted = moved.diff.green.filter((g) => g.why === 'moved').length;
+        /* ⛓ non-vacuity: the edit really moved lines (read off the in-memory rows) */
+        const shifted = moved.census.rows.filter((r, i) => r.line !== tree.census.rows[i].line).length;
         expect(shifted, 'the edit really moved lines').toBeGreaterThan(400);
+        /**
+         * ⛔⛔ …AND MOVED NO BYTE OF THE CENSUS (slice
+         * generated-files-volatile-numbers, ⚖ Robert 2026-12-12 Q2). The CSV
+         * stores no line, so a line-only edit is not even green drift: no
+         * `moved` row, and `--write` would write the same file.
+         */
+        expect(moved.diff.green.filter((g) => g.why === 'moved')).toEqual([]);
+        expect(censusCsv(moved.census.rows)).toBe(censusCsv(tree.census.rows));
+    });
+});
+
+describe('⛔⛔ no source line is stored — it is looked up on demand (slice generated-files-volatile-numbers)', () => {
+    it('the census columns and the committed header carry no `line`', () => {
+        expect(CENSUS_COLUMNS).not.toContain('line');
+        const header = readFileSync(join(REPO, CENSUS_CSV), 'utf8').split('\n')[0];
+        expect(header.split(',')).toEqual(CENSUS_COLUMNS);
+    });
+
+    it('--where finds a row by key, and the file:line it gives holds the literal', () => {
+        const row = tree.census.rows.find((r) => r.position === 'scalar' && GUARDED.has(r.class));
+        expect(row).toBeTruthy();
+        const [hit] = whereRows(tree.census, row.key);
+        expect(hit.key).toBe(row.key);
+        const line = readFileSync(join(REPO, hit.file), 'utf8').split('\n')[hit.line - 1];
+        expect(line).toContain(hit.literal.replace(/^-/, ''));
+        /* ⛓ by an enclosing name, every row of it; an unknown query, nothing */
+        const byName = whereRows(tree.census, row.enclosing);
+        expect(byName.map((r) => r.key)).toContain(row.key);
+        expect(whereRows(tree.census, 'no-such-key-anywhere')).toEqual([]);
+        expect(whereRows(tree.census, '')).toEqual([]);
+    });
+
+    it('⛔ the doc region carries no corpus total: no "N files, N literals" line, no class × position table', () => {
+        const doc = readFileSync(join(REPO, DOC_MD), 'utf8');
+        const region = doc.slice(doc.indexOf(REGION_BEGIN), doc.indexOf(REGION_END));
+        expect(region.length).toBeGreaterThan(1000);
+        expect(region).not.toMatch(/\*\*\d+ files, \d+ literals\.\*\*/);
+        expect(region).not.toContain('| class | scalar | table | inline | total |');
+        /* ⛓ the lists stay */
+        expect(region).toContain('Class × kind (physics and rule rows only):');
+        expect(region).toContain('### The profile candidates outside the profile');
     });
 });
 

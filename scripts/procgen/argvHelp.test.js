@@ -52,6 +52,17 @@ describe('⛓ `--help` is answered from the file, not from a list', () => {
         expect(text).toContain('drives nothing');
     });
 
+    /** ⛓ slice generated-files-volatile-numbers (⚖ Robert 2026-12-12 Q2): the two
+     *  census producers store no source line and look one up with `--where=`,
+     *  read through `reference/lib.mjs`'s shared `arg`. */
+    it('both census producers list `--where`, read through the shared `arg` helper', () => {
+        for (const f of ['census-seedling-constants.mjs', 'census-seedling-solver-surface.mjs']) {
+            const text = helpText(join(HERE, f));
+            expect(text, f).toContain('--where   [arg]');
+            expect(text, f).toContain('--help   (inherited from argvHelp.js)');
+        }
+    });
+
     it('⛔ a name this directory does not have gets a sentence, not a crash', () => {
         expect(helpText(join(HERE, 'no-such-instrument.mjs'))).toContain('no such instrument');
     });

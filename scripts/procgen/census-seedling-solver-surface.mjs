@@ -13,6 +13,12 @@
  *       (stale = a semantic red below, OR the committed bytes differ from what `--write` would write)
  *   node scripts/procgen/census-seedling-solver-surface.mjs --write   # rewrite the table (keeps class/form/why)
  *   ... --json                                                        # the raw census as JSON
+ *   ... --where=run:advance                                           # where a row is defined and read, now
+ *
+ * `--where=<key>` (slice generated-files-volatile-numbers, ⚖ Robert 2026-12-12
+ * Q2): the table stores no source line, since one moved on every edit above
+ * it. This prints the row's definition `file:line` and every family site that
+ * reads it, from a fresh census. A key the census does not reach exits 1.
  *
  * ⛔ `--check` ALSO COMPARES BYTES (slice seedling-js-producer-sweep). The semantic
  * comparison alone stayed green while the table's own `files` count was stale
@@ -30,8 +36,9 @@ import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { checkFixtureBytes } from './producerFixtureBytes.js';
 import {
     buildTable, census, compareToTable, CORE_FOUR, DOOR, FOLDS, foldKeySites, groupReads,
-    staticDrift, surfaceA,
+    staticDrift, surfaceA, whereOf,
 } from './seedlingSolverSurface.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -96,6 +103,17 @@ function printTables(c) {
 function main() {
     const argv = process.argv.slice(2);
     const c = census(read);
+    const where = arg('where', '');
+    if (where) {
+        const w = whereOf(c, where);
+        if (!w) {
+            console.log(`no row ${JSON.stringify(where)} — a key is surface:name or import:<module>#<name>`);
+            process.exit(1);
+        }
+        console.log(`${w.key}  defined at ${w.definedAt ?? '(not placed by the census)'}`);
+        for (const site of w.sites) console.log(`  read at ${site}`);
+        return;
+    }
     if (argv.includes('--json')) {
         console.log(JSON.stringify({ ...c, runMembers: undefined, worldMembers: undefined, stateMembers: undefined },
             (k, v) => (k === 'ancestors' ? undefined : v), 2));
