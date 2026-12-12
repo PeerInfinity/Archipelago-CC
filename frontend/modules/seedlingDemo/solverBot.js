@@ -21593,10 +21593,11 @@ function killLockLineStanceTurn(run, perTick, resolved, ctx, { live, whys }) {
  * refuses by name, and a refused attempt is rewound and the next one tried, up to `KILLLOCK_PINNED_SPEAR_PER_BODY` a
  * body and `KILLLOCK_PINNED_SPEAR_TRIES` in all. ⚖ No-hit logic: a kill that tanks a hit is a refusal. ⚖ 30(c): the
  * attempt kept is the one the run drove. Nothing reads a level, a coordinate or a body name. OFF: nothing here is read.
- * `SEEDLING_KILLLOCK_PINNED_SPEAR=1` / `withKillLockPinnedSpear(enabled, fn)`. Decided in the solver (worker thread).
+ * ON by default; `SEEDLING_KILLLOCK_PINNED_SPEAR=0` / `withKillLockPinnedSpear(enabled, fn)`. Decided in the solver (worker thread).
  */
-export const KILLLOCK_PINNED_SPEAR = { enabled: globalThis.process?.env?.SEEDLING_KILLLOCK_PINNED_SPEAR === '1' };
-export const KILLLOCK_PINNED_SPEAR_DEFAULT = false;
+/** ⚖ ON by default since the KILLLOCK_PINNED_SPEAR flip (user, 2026-12-12: *"KPS flip prep (Recommended)"*, after re-measure-16 named the L71 Chest kill-lock as the whole-game wall past L68); `SEEDLING_KILLLOCK_PINNED_SPEAR=0` opts a node process out (the page's worker has no `process`, so it is ON there). */
+export const KILLLOCK_PINNED_SPEAR = { enabled: globalThis.process?.env?.SEEDLING_KILLLOCK_PINNED_SPEAR !== '0' };
+export const KILLLOCK_PINNED_SPEAR_DEFAULT = true;
 /** The spear attempts one turn may drive, and the cells one body may offer. */
 export const KILLLOCK_PINNED_SPEAR_TRIES = 6;
 export const KILLLOCK_PINNED_SPEAR_PER_BODY = 3;
