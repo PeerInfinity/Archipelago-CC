@@ -15,7 +15,7 @@
   },
   "world": {
     "game": "Procgen Maze",
-    "rom_id": "0xca6f1fb5",
+    "rom_id": "0x98b84ea3",
     "data_version": "0x9401a3ac"
   },
   "name": "procgen_topdown/AP_1 sphere walk",

@@ -20,7 +20,7 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { KIND_EXIT, KIND_GATE } from './dataFormat.js';
+import { KIND_EXIT, KIND_GATE, KIND_LOCATION } from './dataFormat.js';
 import { unpackWorld } from './packWorld.js';
 import { gateOpen, CMD_ARRIVE } from './packedStepper.js';
 import { flatColourMap, parseCssColour } from './chr.js';
@@ -145,8 +145,9 @@ for (const P of WORLDS) {
                 // the blocked colour on screen: every pixel of the cell (no sprite sits on an exit here)
                 expect(before.sprites).toEqual([]);
                 expect(new Set(s.scr.shown(...s.scr.cellTile(before))), 'the cell is the exit-blocked colour').toEqual(new Set([rgb(nes)]));
-                // every closed rule-gated exit of the room shows it, none of the open ones
-                for (const c of cells.filter((x) => x.why === 'gate' && flatColourOfLook(s.art, x.bg) === nes)) {
+                // every other closed blocked cell of the room with nothing on top shows it whole (a location's sprite
+                // covers all but its letter: that case is the describe below; expectRoom checked it per pixel)
+                for (const c of cells.filter((x) => x.why === 'gate' && flatColourOfLook(s.art, x.bg) === nes && x.sprites.length === 0)) {
                     expect(new Set(s.scr.shown(...s.scr.cellTile(c))), `(${c.cx},${c.cy})`).toEqual(new Set([rgb(nes)]));
                 }
 
@@ -186,3 +187,116 @@ for (const P of WORLDS) {
         });
     });
 }
+
+/**
+ * ⚖ Robert a319ab15 ("Red letter, fold into S4b"): a CLOSED plain rule gate on a LOCATION cell has the blocked fill
+ * (COLORS.locationBlocked) as its gate look, under the location's sprite. The sprite is a square of the item's colour
+ * with its letter cut out (S3c), so the red shows through the letter only; the rest of the sprite is unchanged. Once
+ * the gate opens the cell beneath is the floor (or the entrance), so the letter shows that. No outline is drawn.
+ * Every such cell of the world is checked (found from the ROM's bytes, not named).
+ */
+function blockedLocations(t, art, nes) {
+    const out = [];
+    for (let roomId = 1; roomId <= t.rooms.length; roomId++) {
+        const room = t.rooms[roomId - 1];
+        const ov = room.overlay;
+        for (let i = 0; i < ov.n; i++) {
+            if (ov.kind[i] !== KIND_GATE || !ov.arg2[i] || flatColourOfLook(art, ov.arg2[i]) !== nes) continue;
+            const cell = ov.cell[i];
+            let loc = 0;
+            for (let j = 0; j < ov.n; j++) if (ov.kind[j] === KIND_LOCATION && ov.cell[j] === cell) loc = ov.arg[j];
+            if (!loc) continue;
+            let entrance = 0;
+            for (let e = 1; e <= t.entranceCount && !entrance; e++) {
+                if (t.entranceRoom[e] === roomId && t.entranceY[e] * room.width + t.entranceX[e] !== cell) entrance = e;
+            }
+            out.push({ roomId, index: i, gate: ov.arg[i], look: ov.arg2[i], cell, cx: cell % room.width, cy: Math.floor(cell / room.width), loc, entrance });
+        }
+    }
+    return out;
+}
+
+/** The sprite's cut-out (transparent) pixels of a location look, and the rest. */
+function letterPixels(art, spriteLook) {
+    const v = art.look(spriteLook).v;
+    const holes = [], ink = [];
+    for (let i = 0; i < 256; i++) (v[i] ? ink : holes).push(i);
+    return { holes, ink };
+}
+
+describe('procgen_topdown/AP_1: a closed rule gate on a location cell shows through the item\'s letter in red (a319ab15)', () => {
+    const P = 'procgen_topdown/AP_1';
+    const setup = () => {
+        const w = world(P);
+        const nes = blockedNes(w);
+        const t = unpackWorld(w.built.packed.bytes);
+        const cells = blockedLocations(t, decodeRomArt(w.rom, L), nes);
+        expect(cells.length, 'this world has rule gates on location cells').toBeGreaterThan(0);
+        for (const d of cells) expect(d.entrance, `room ${d.roomId}: an entrance off the gate cell`).toBeGreaterThan(0);
+        return { w, nes, cells };
+    };
+    /** the cell on screen: which look the sprite is, and the colours shown in its letter and its ink */
+    const readCell = (s, d, label) => {
+        const cells = expectRoom(s, label); // every cell of the room = the ROM's bytes, per pixel
+        const c = cellOf(cells, d);
+        const sprite = s.art.locationLook(d.loc);
+        expect(sprite, `${label}: location ${d.loc} has a sprite look`).toBeGreaterThan(0);
+        expect(c.sprites, `${label}: the location's sprite is drawn (not checked)`).toContain(sprite);
+        const { holes, ink } = letterPixels(s.art, sprite);
+        expect(holes.length, 'the sprite has a cut-out letter').toBeGreaterThan(0);
+        const shown = s.scr.shown(...s.scr.cellTile(c));
+        // the ink is the sprite's own colours whatever is beneath (the rest of the sprite unchanged)
+        for (const i of ink) expect(shown[i], `${label}: ink pixel ${i}`).toBe(rgb(s.scr.expectPixel(0, [sprite], i)));
+        return { c, letter: new Set(holes.map((i) => shown[i])) };
+    };
+    /** grant items in id order until the model opens the gate; every earlier state must still show the red letter */
+    const openBy = (s, d, nes) => {
+        for (let k = 1; k <= s.t.itemCount; k++) {
+            if (gateOpen(s.t, d.gate, s.rig.model.counts)) return;
+            s.rig.grant(k);
+            s.frames(2);
+            if (!gateOpen(s.t, d.gate, s.rig.model.counts)) expect(readCell(s, d, `after item ${k} (still closed)`).letter).toEqual(new Set([rgb(nes)]));
+        }
+        expect(gateOpen(s.t, d.gate, s.rig.model.counts), 'every item held opens the gate').toBe(true);
+    };
+
+    it('while closed the letter is the blocked red; after the grant that opens the gate it is the floor (ROM_RULES and HOST_GATES)', () => {
+        const { w, nes, cells } = setup();
+        for (const gateMode of [0, 1]) {
+            for (const d of cells) {
+                const where = `room ${d.roomId} (${d.cx},${d.cy}) mode ${gateMode}`;
+                const s = hosted(w, gateMode);
+                s.warp(d.entrance);
+                expect(s.scr.roomId(), where).toBe(d.roomId);
+                expect(gateOpen(s.t, d.gate, s.rig.model.counts), `${where}: closed with nothing held`).toBe(false);
+                const before = readCell(s, d, `${where} before`);
+                expect([before.c.why, before.c.bg], where).toEqual(['gate', d.look]);
+                expect(before.letter, `${where}: the letter is the blocked red`).toEqual(new Set([rgb(nes)]));
+                openBy(s, d, nes);
+                const after = readCell(s, d, `${where} after`);
+                expect(['floor', 'entrance'], where).toContain(after.c.why);
+                expect(after.letter, `${where}: the letter shows the cell beneath`).toEqual(new Set([rgb(flatColourOfLook(s.art, after.c.bg))]));
+                expect(after.letter).not.toContain(rgb(nes));
+                expect(s.rig.divergences, where).toEqual([]);
+            }
+        }
+    });
+
+    it('entering a room whose location gate is already open shows the floor through the letter', () => {
+        const { w, nes, cells } = setup();
+        for (const d of cells) {
+            const where = `room ${d.roomId} (${d.cx},${d.cy})`;
+            const s = hosted(w);
+            for (let k = 1; k <= s.t.itemCount; k++) s.rig.grant(k); // held before the room is entered
+            s.frames(2);
+            expect(gateOpen(s.t, d.gate, s.rig.model.counts), where).toBe(true);
+            s.warp(d.entrance);
+            expect(s.scr.roomId(), where).toBe(d.roomId);
+            const on = readCell(s, d, `${where} on entry`);
+            expect(['floor', 'entrance'], where).toContain(on.c.why);
+            expect(on.letter, where).toEqual(new Set([rgb(flatColourOfLook(s.art, on.c.bg))]));
+            expect(on.letter).not.toContain(rgb(nes));
+            expect(s.rig.divergences, where).toEqual([]);
+        }
+    });
+});
