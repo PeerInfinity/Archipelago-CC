@@ -17,6 +17,8 @@
  *   node scripts/procgen/profile-seedling-hammer-approach.mjs --killgate=57:0-3
  *   node scripts/procgen/profile-seedling-hammer-approach.mjs --script=scripts/procgen/dump-seedling-kind-pairs.mjs --kinds=empty --seeds=1-40 --count=3
  *   node scripts/procgen/profile-seedling-hammer-approach.mjs --gen=post-sword:30 --json=<path>   # also every search
+ *
+ * @argv-open `--script=<path> [args…]`: the rest of the line is ANOTHER instrument's argv (⚖ Robert 2026-12-11, 31a198ec)
  */
 
 import { writeFileSync } from 'node:fs';

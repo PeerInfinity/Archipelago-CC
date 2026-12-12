@@ -16,6 +16,8 @@
  * against the pre-shim file's output at the same SHA.
  *
  *   node scripts/procgen/ci-vitest-summary.mjs [<sha>] [--wait] [--json]
+ *
+ * @argv-open it forwards its whole argv to ci-summary.mjs, which reads --json, --wait and the <sha> (⚖ Robert 2026-12-11, 31a198ec)
  */
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';

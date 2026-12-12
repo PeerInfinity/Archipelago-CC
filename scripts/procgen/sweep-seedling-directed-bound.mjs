@@ -90,6 +90,9 @@ const { seedlingModel, seedlingOracle } = await M('procgenSeedling.js');
 const { generateStep } = await M('watchGenerate.js');
 const { rngFor } = await M('procgenRng.js');
 
+/**
+ * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+ */
 const arg = (name, dflt) => {
     const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
     return hit ? hit.slice(name.length + 3) : dflt;

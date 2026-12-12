@@ -58,6 +58,7 @@ import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import {
     DIR_KEYS, armFlags, conditionHolds, countedClassesFromSource, passedLock, tilePath,
 } from './probe-seedling-encounter-latch.mjs';
@@ -170,8 +171,6 @@ export function sideTiles(start, walk) {
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const ARM_TICKS = Number(arg('arm-ticks', '1200'));
     const CLEAR_TICKS = Number(arg('clear-ticks', '4000'));

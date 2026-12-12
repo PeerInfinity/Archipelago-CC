@@ -69,6 +69,9 @@ import { argvHelp } from './argvHelp.js';
 argvHelp(import.meta.url);
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(`--${name}`);
+/**
+ * @own-argv an absent flag answers undefined; lib's arg answers the string "undefined"
+ */
 const arg = (name) => argv.filter((a) => a.startsWith(`--${name}=`))
     .map((a) => a.slice(name.length + 3)).pop();
 

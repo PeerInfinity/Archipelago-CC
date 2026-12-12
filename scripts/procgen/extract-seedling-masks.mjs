@@ -214,6 +214,9 @@ export const PIXEL_MASK_NAMES = Object.freeze(Object.keys(SEEDLING_PIXEL_MASKS))
 
 function main() {
     const argv = process.argv.slice(2);
+    /**
+     * @own-argv an absent flag answers undefined; lib's arg answers the string "undefined"; it also reads the space-separated form (`--name value`)
+     */
     const arg = (name, fallback) => {
         const i = argv.indexOf(name);
         return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;

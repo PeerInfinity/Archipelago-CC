@@ -873,6 +873,9 @@ export function buildPlaythroughMaze({
 
 /** The CLI's flags: `{check, quiet, source, out}` (`source`/`out` absolute paths or null). Refuses a `--source` without `--out`. */
 export function parseMazeArgs(argv) {
+    /**
+     * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+     */
     const arg = (k) => {
         const hit = argv.find((a) => a.startsWith(`--${k}=`));
         if (hit === undefined) return null;

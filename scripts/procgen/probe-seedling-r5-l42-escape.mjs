@@ -64,7 +64,7 @@
  * is how a negative gets the wrong cause attached to it.
  *
  * Usage:
- *   node scripts/procgen/probe-seedling-r5-l42-escape.mjs [--arms] [--map]
+ *   node scripts/procgen/probe-seedling-r5-l42-escape.mjs [--arms]
  *
  * `--arms` re-runs the three beam arms (~6 minutes). The default run
  * derives the window and DRIVES the banked escape, which is the claim.

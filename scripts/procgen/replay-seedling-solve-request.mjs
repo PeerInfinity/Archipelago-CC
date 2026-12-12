@@ -30,6 +30,7 @@ import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { restoreRequest } from './seedlingSolveRequestCodec.js';
 
 argvHelp(import.meta.url);
@@ -141,7 +142,6 @@ export function censusRowsFromDir(dir) {
 }
 
 async function main() {
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback);
     // ⛓ SEAM TIME CENSUS — `--summarize=<dir>`: every census jsonl in <dir> (a CI census's shards) → the report
     const SUM = arg('summarize', '');
     if (SUM) {

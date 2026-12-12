@@ -31,6 +31,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -41,8 +42,6 @@ const { seedlingModel, seedlingSkeletonSpec } = await M('seedlingDemo/procgenSee
 const { parseSkeleton } = await M('procgenCore/skeletonKinds.js');
 const { assertRoomSize } = await M('seedlingDemo/procgenLevel.js');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 /**
  * ⛓ THE KNOB LADDER IS §14.12's, VERBATIM — the constructive arc's own

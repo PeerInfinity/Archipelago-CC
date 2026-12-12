@@ -31,6 +31,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -48,8 +49,6 @@ if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
     takeBoxLockOrExit({ name: 'probe-seedling-mobile-fit.mjs', kind: 'browser' });
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const ARMS = arg('arms', 'plain,taller').split(',').filter(Boolean);
     const TALLER = Number(arg('taller-px', '56'));

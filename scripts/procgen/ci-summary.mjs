@@ -93,6 +93,9 @@ import { argvHelp } from './argvHelp.js';
 argvHelp(import.meta.url);
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
+/**
+ * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+ */
 const arg = (n) => (args.find((a) => a.startsWith(`--${n}=`)) ?? '').slice(n.length + 3) || null;
 
 const wait = flag('wait');

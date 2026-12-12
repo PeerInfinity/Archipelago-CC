@@ -146,6 +146,9 @@ const STEP = Object.freeze({
 const DIRS = [RIGHT, UP, LEFT, DOWN];
 const DIR_NAME = { [RIGHT]: 'RIGHT', [UP]: 'UP', [LEFT]: 'LEFT', [DOWN]: 'DOWN' };
 
+/**
+ * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+ */
 const arg = (name, fallback) => {
     const found = process.argv.find((a) => a.startsWith(`--${name}=`));
     return found === undefined ? fallback : found.slice(name.length + 3);

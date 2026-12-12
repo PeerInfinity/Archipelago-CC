@@ -81,6 +81,9 @@ if (!existsSync(WASM_DIR)) {
     process.exit(0);
 }
 
+/**
+ * @own-argv a numeric fallback is answered as a number; lib's arg answers it as a string
+ */
 const arg = (name, fallback) => {
     const found = process.argv.find((a) => a.startsWith(`--${name}=`));
     return found === undefined ? fallback : Number(found.slice(name.length + 3));

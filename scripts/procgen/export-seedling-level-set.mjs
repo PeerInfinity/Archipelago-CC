@@ -71,6 +71,7 @@ import { readFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -104,8 +105,6 @@ const { loadJSZipNode } = await import(join(REPO, 'scripts/procgen/loadJSZipNode
  */
 const VANILLA_SET_PATH = join(REPO, 'frontend/modules/seedlingDemo/fixtures/seedling-vanilla-set.json');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const has = (name) => process.argv.includes(`--${name}`);
 const num = (name, fallback) => Number(arg(name, fallback));
 

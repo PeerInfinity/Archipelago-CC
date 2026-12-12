@@ -43,8 +43,12 @@ import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-    argvHelpersIn, docblockOf, documentedFlagsIn, flagsIn, headerOf, inheritedFlagsIn,
+    argvHelpersIn, docblockOf, documentedFlagsIn, flagsIn, headerOf, inheritedFlagsIn, shortFlagsIn,
 } from './argvScan.js';
+/* ⛓ FLAG-REFUSAL-1: an import CYCLE (argvStrict imports `isEntryPoint` from
+ *  here). Safe: neither module calls the other at module scope; `argvHelp()`
+ *  runs in the instrument's body, after both are evaluated. */
+import { refuseUnknownFlags } from './argvStrict.js';
 import { firstSentence } from './reference/lib.mjs';
 
 /**
@@ -103,6 +107,7 @@ export function helpText(file) {
                 + `${documented.has(f.name) ? '' : '   ⚠ undocumented'}`);
         }
         for (const f of inherited) lines.push(`  --${f.name}   (inherited from ${f.from})`);
+        for (const sf of shortFlagsIn(text, { file })) lines.push(`  -${sf}   (single-dash)`);
     } else {
         lines.push('', 'Flags: none — this instrument reads no argv of its own.');
     }
@@ -143,9 +148,15 @@ export function isEntryPoint(metaUrl, argv = process.argv) {
  * @returns {false}
  */
 export function argvHelp(metaUrl, { argv = process.argv } = {}) {
-    if (!wantsHelp(argv) || !isEntryPoint(metaUrl, argv)) return false;
-    process.stdout.write(`${helpText(fileURLToPath(metaUrl))}\n`);
-    process.exit(0);
-    /* c8 ignore next */
-    return false;
+    if (wantsHelp(argv) && isEntryPoint(metaUrl, argv)) {
+        process.stdout.write(`${helpText(fileURLToPath(metaUrl))}\n`);
+        process.exit(0);
+    }
+    /**
+     * ⛓⛓ FLAG-REFUSAL-1 (⚖ Robert 2026-12-11, "Do it now"): every instrument
+     * that calls this REFUSES an argument it does not read — exit 2, by name,
+     * before its body starts anything. A mistyped `--hots=` used to run with
+     * the default host: the MAIN tree's server, read as the slice's own.
+     */
+    return refuseUnknownFlags(metaUrl, { argv });
 }

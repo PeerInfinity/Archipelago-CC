@@ -29,6 +29,9 @@ if (isEntryPoint(import.meta.url)) await main();
 async function main() {
     takeBoxLockOrExit({ name: 'probe-cloudberry-status-strip.mjs', kind: 'browser' });
     const argv = process.argv.slice(2);
+    /**
+     * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"; it also reads the space-separated form (`--name value`)
+     */
     const arg = (name, def) => {
         const eq = argv.find((a) => a.startsWith(`${name}=`));
         if (eq) return eq.slice(name.length + 1);
