@@ -51,15 +51,16 @@ const sha16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 //   b5341b18 -> b8b02b00), measured with this module's own `seedlingMountKey`; the other five hold.
 // ⛓ tile-door-sink (door sinks + stable sub-region ids): the same three rows move (atlas id b8b02b00 -> b0493f5c), measured
 //   with this module's own `seedlingMountKey`; the other five hold.
-// ⛓ tile-dead-prune (67 dead sub-regions pruned from the playthrough atlas): the same three rows move (atlas id b0493f5c ->
-//   e4f3c8d1), measured with this module's own `seedlingMountKey`; the other five hold.
 const BASE = [
     ['frontend/presets/seedling_atlas/AP_1/AP_1_rules.json', 'd287026777994457', 'seedlingJsSave_88147be40519edef'],
     ['frontend/presets/seedling_atlas_host/AP_1/AP_1_rules.json', '112958cc5d97e6bc', 'seedlingJsSave_2082008aff958c93'],
     ['frontend/presets/seedling_atlas_location/AP_1/AP_1_rules.json', '20c0032352167969', 'seedlingJsSave_0f911d1fe45d1540'],
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '4a55451e99a5300c', 'seedlingJsSave_41c25a480e7d15b1'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '608f6460714d82c2', 'seedlingJsSave_c5ae1ad80bf45539'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '541ee2f376f82efd', 'seedlingJsSave_38fcb27a37aec50f'],
+    // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
+    //   the three rows over the playthrough atlas move (atlas id b0493f5c -> 69f8ecdd), measured with this module's own
+    //   `seedlingMountKey`; the other five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '7002669a1404bbad', 'seedlingJsSave_e3cea9fb52edb522'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '194ec8d90805a946', 'seedlingJsSave_534d7803a7f2f84a'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '3b76e31b8f10c2e8', 'seedlingJsSave_ecf749f1e56e7b9c'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

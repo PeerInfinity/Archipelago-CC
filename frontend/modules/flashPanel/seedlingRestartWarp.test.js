@@ -134,12 +134,7 @@ describe('bootSpawnIn — the PLAYER BOX at the boot position, in the start regi
     });
 
     it('another sub-region of the boot level, another level, no partition, no atlas: null (the caller keeps its answer)', () => {
-        // tile-dead-prune: level_0__r1c6 was a dead sub-region (pruned); the subject is now DERIVED: a surviving sub-region
-        // of the boot level (level 0) that is not the hub.
-        const other = Object.keys(rulesOf('seedling_playthrough').preset_sidecars['1'])
-            .find((r) => r.startsWith('level_0__') && r !== 'level_0__r7c6');
-        expect(other).toBeTruthy();
-        expect(bootSpawnIn(payload('seedling_playthrough', other), PARTITION)).toBe(null);
+        expect(bootSpawnIn(payload('seedling_playthrough', 'level_0__r1c6'), PARTITION)).toBe(null);
         expect(bootSpawnIn({ ...hub, level: 3 }, PARTITION)).toBe(null);
         expect(bootSpawnIn(hub, null)).toBe(null);
         expect(bootSpawnIn({ level: 0, tile_size: 16, exits: hub.exits }, PARTITION)).toBe(null);

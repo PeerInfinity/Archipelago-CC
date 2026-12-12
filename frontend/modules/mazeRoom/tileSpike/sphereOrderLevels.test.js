@@ -68,23 +68,9 @@ describe('L94 — a per-sub-region world floors its cliffside', () => {
     it('r3c4 reaches r2c16 empty-handed; L94 certifies clean', () => {
         const out = certify(['level_94']);
         expect(out.problems).toEqual([]);
-        // tile-dead-prune: level_94__r3c4 was a dead sub-region (pruned: no location, no exit off the level), so L94 is one
-        //   sub-region, r2c16, and no certifier line crosses r3c4 -> r2c16 any more. The same property is held in r2c16's world:
-        //   its cliffside cells are floor, and r3c4's cell (4,3) reaches r2c16's (16,2) over floor, empty-handed.
-        expect(ATLAS.regions.find((r) => r.region_id === 'level_94').subgraph.sub_regions).toEqual(['r2c16']);
-        const p = compile(['level_94']).preset_sidecars['1'].level_94__r2c16.playable_payload;
+        expect(line(out, 'level_94__r3c4->level_94__r2c16=')).toBe(FREE);
+        const p = compile(['level_94']).preset_sidecars['1'].level_94__r3c4.playable_payload;
         for (const [x, y] of [[4, 3], [4, 4], [4, 5], [4, 6]]) expect(p.tiles[y * p.width + x], `(${x},${y})`).toBe(0);
-        const seen = new Set([3 * p.width + 4]);
-        for (const q = [[4, 3]]; q.length;) {
-            const [x, y] = q.shift();
-            for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-                const i = ny * p.width + nx;
-                if (nx < 0 || ny < 0 || nx >= p.width || ny >= p.height || seen.has(i) || p.tiles[i] !== 0) continue;
-                seen.add(i);
-                q.push([nx, ny]);
-            }
-        }
-        expect(seen.has(2 * p.width + 16), 'r3c4 (4,3) reaches r2c16 (16,2) over floor').toBe(true);
     });
 
     it('a per-sub-region world with no directional cell beside its ground carries no entry gates', () => {

@@ -216,8 +216,7 @@ describe('moving hazards are measured against the RUNTIME, which `step` does not
 describe('the committed corpus', () => {
     const corpus = seedlingDerivedRooms();
 
-    // tile-dead-prune: L94's second room level_94__r3c4 was a dead sub-region (pruned): 126 -> 125
-    it('reads the Seedling-derived rooms from the committed presets', () => expect(corpus.length).toBe(125));
+    it('reads the Seedling-derived rooms from the committed presets', () => expect(corpus.length).toBe(126));
 
     it('every room carrying a rope or a light pole is priced (design-11: no lane silenced in path mode)', () => {
         const withRope = corpus.filter((pp) => mazeFeaturesOf(pp).some((f) => f === 'rope' || f === 'light_pole'));
@@ -231,11 +230,8 @@ describe('the committed corpus', () => {
         // rule_gate 82→83 (train 311, rule T on every trap): +1 = maze room level_108__r2c0, whose tongue gates cut the AP sub-region level_108__r14c8.
         expect(Object.fromEntries([...census].sort())).toEqual({
             // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): entry_gate 50 -> 51, level_98__r2c4 carries the K-b′ entry gate.
-            // ⛓ tile-dead-prune: L94's second room level_94__r3c4 was a dead sub-region (pruned): interior_exit 126 -> 125
-            //   (one room fewer); L94's one room level_94__r2c16 is now its level world's room, with the level's entry gates
-            //   and its Swim rule gates: entry_gate 51 -> 52, rule_gate 83 -> 84.
-            arrow_trap: 5, block_kind: 10, block_sink: 8, breakable_rock: 12, button: 14, entry_gate: 52, held_door: 6,
-            interior_exit: 125, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 84,
+            arrow_trap: 5, block_kind: 10, block_sink: 8, breakable_rock: 12, button: 14, entry_gate: 51, held_door: 6,
+            interior_exit: 126, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 83,
             strike_action: 17,
         });
         expect(mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' }, { kind: 'pole', activates: 'x' })).toEqual(['light_pole']);

@@ -84,15 +84,15 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): viaHolder 198 -> 197 (L61 +2, L71 +1, L75 -4).
         // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): viaHolder 196 -> 203 — +7 sidecars, all room-less regions of a shared level world: L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98's one room `level_98` -> level_98__r2c4 (the room) + level_98__r3c3.
-        // ⛓ tile-dead-prune: the 67 dead sub-regions are pruned — 1 room (L94's level_94__r3c4; L94 keeps level_94__r2c16) and
-        //   66 room-less regions: self 116 -> 115, viaHolder 203 -> 137.
-        expect(counts).toEqual({ self: 115, viaHolder: 137 });
+        // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
+        //   every pruned one was a room-less region, so viaHolder 203 -> 144 and every room stays.
+        expect(counts).toEqual({ self: 116, viaHolder: 144 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
         // ⛓ tile-k-bprime-lure (K-b′; measured at the tip): 61 -> 62, L98 is a shared level world now (split at its jellyfish's gate).
-        // ⛓ tile-dead-prune: 62 -> 59, every room-less region of L45, L47 and L98 was a dead sub-region (pruned), so their
-        //   worlds are reached via no holder now.
-        expect(holders.size).toBe(59);
+        // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): 62 -> 61, every room-less region of L45 (r4c18, r6c15, r14c2) was dead (pruned),
+        //   so its world is reached via no holder now.
+        expect(holders.size).toBe(61);
     });
 
     it('a trap room opens BY LINK with its traps, the same level LOAD gives the sidecar', async () => {

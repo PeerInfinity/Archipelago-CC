@@ -126,9 +126,7 @@ describe('1. the plain view draws blocks and buttons at the maze\'s live state',
     });
 
     it('a world with no blocks, buttons or pulls draws no marker op at all', () => {
-        // tile-dead-prune: level_0__r1c6 was a dead sub-region (pruned); L0's room (found by its `level`) has the same
-        //   property, no blocks, buttons or pulls.
-        const w = worldOf(PAYLOADS.find(([, p]) => p.level === 0)[1]);
+        const w = regionWorld('level_0__r1c6');
         expect(w.blocks?.size ?? 0).toBe(0);
         expect(markerLog(w, viewOf(createState(w)))).toEqual([]);
     });
