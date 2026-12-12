@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 import { l40LatchBoot, l40LatchSolve } from './fidelityL40Latch.js';
 import { withOpportunisticStrike } from './pressKillCost.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import {
     CHASER_STAGED_HUNT_COUNTS, CHOOSER_PAIR, resetChaserStagedHuntCounts, withApproachDoor, withChaserStagedHunt,
     withFifthOrder, withLatchWeighFirst, withStanceBurn, withTurretApproach,
@@ -99,8 +100,10 @@ describe('hammer-phase BK2COMBAT on the latch boot, south of the door (slow)', (
         expect(fresh.walkBodies).toEqual([]);
     }, 1800000);
 
+    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: the staged hunt never
+    // asked, Boss Key 2 hitless with no death at t4824 (not 4812) on a fresh run.
     it('pocket open, no OPP, ON: SOUTHDOOR\'s solve unchanged — Boss Key 2 hitless at t4812, the staged hunt never '
-        + 'asked', async () => {
+        + 'asked', () => withWalkBladeArm(false, async () => {
         const boot = await southBoot(false);
         const r = await arm(boot, { opp: false, on: true });
         expect(r.refusal ?? null).toBeNull();
@@ -110,5 +113,5 @@ describe('hammer-phase BK2COMBAT on the latch boot, south of the door (slow)', (
         expect(fresh.hits).toEqual([]);
         expect(fresh.deaths).toBe(0);
         expect(fresh.collected).toContainEqual({ t: 4812, keyType: 2 });
-    }, 1800000);
+    }), 1800000);
 });

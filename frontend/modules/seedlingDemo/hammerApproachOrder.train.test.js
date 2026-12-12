@@ -34,6 +34,7 @@ import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCod
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { replayTape, settleSolve, solveAnytime, solveFromTape } from './jsRuntimeSolver.js';
 import { TURRET_APPROACH_COUNTS, resetTurretApproachCounts, withTurretApproachVolleyOrder } from './solverBot.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = (name) => JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-bk2-approach-order', name)))
@@ -132,8 +133,10 @@ describe('hammer-phase BK2-APPROACH-ORDER — L40 Boss Key 2 from L39 (the page\
 });
 
 describe('hammer-phase BK2-APPROACH-ORDER — L40 Boss Key 2 from L43: the ON radius\'s "another plan, same verdict" row', () => {
+    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: the same dashless pass
+    // and approach; the full pass the page plays is 4325 t (not 4306), hitless, the turret killed.
     it('OFF: solved inside the budget on the push side\'s via, wait 25 (its 27th try), 4,519 ticks, hitless', () => {
-        const s = pageSolve(L43, false);
+        const s = withWalkBladeArm(false, () => pageSolve(L43, false));
         expect(s.answer.ok).toBe(true);
         expect(s.answer.passes[0]).toMatchObject({ pass: 'dashless', ok: true, ticks: 4519, work: 1020 });
         expect(s.approaches[0]).toEqual({ turret: TURRET, t: expect.any(Number), side: 'up', via: { x: 466, y: 445 },
@@ -142,8 +145,10 @@ describe('hammer-phase BK2-APPROACH-ORDER — L40 Boss Key 2 from L43: the ON ra
         expect(drive(s)).toEqual({ hits: 0, deaths: 0, turretDead: true, kills: 1 });
     }, TIMEOUT);
 
+    // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON: the same dashless pass
+    // and approach; the full pass the page plays is 4327 t (not 4308), hitless, the turret killed.
     it('ON: the right side\'s corridor at its anchor (wait 35, rank 0, the 8th fork), 4,527 ticks, fewer units, hitless', () => {
-        const s = pageSolve(L43, true);
+        const s = withWalkBladeArm(false, () => pageSolve(L43, true));
         expect(s.answer.ok).toBe(true);
         expect(s.answer.passes[0]).toMatchObject({ pass: 'dashless', ok: true, ticks: 4527, work: 834 });
         expect(s.approaches[0]).toEqual({ turret: TURRET, t: expect.any(Number), side: 'right', via: null, wait: 35,
