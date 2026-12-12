@@ -33,7 +33,7 @@ import {
     CONTEXT_FORMS, contextFlagsIn, docblockOf, flagsIn, headerOf, inheritedFlagsIn, shortFlagsIn,
 } from './argvScan.js';
 import {
-    argvOpenIn, declaresLocalArg, knownFlagsOf, ownArgvIn, positionalReadsIn, readsPositionalsIn,
+    argvOpenIn, declaresLocalArg, knownFlagsOf, ownArgvIn, positionalHandoffsIn, positionalReadsIn, readsPositionalsIn,
     unclassifiedArgvReadsIn, unknownArgsOf,
 } from './argvStrict.js';
 import { ciGateArms } from './ciGatePlan.js';
@@ -54,7 +54,7 @@ const ENTRIES = TRACKED
 for (const e of ENTRIES) {
     e.known = new Set(knownFlagsOf(e.abs, e.text));
     e.open = argvOpenIn(e.text, { file: e.rel });
-    e.positionals = readsPositionalsIn(e.text);
+    e.positionals = readsPositionalsIn(e.text, { file: e.abs });
 }
 const BY_NAME = new Map();
 for (const e of ENTRIES) (BY_NAME.get(e.name) ?? BY_NAME.set(e.name, []).get(e.name)).push(e);
@@ -387,6 +387,23 @@ describe('positionals, derived', () => {
         expect(positionalReadsIn('if (process.argv[1] === x) main();\nconst J = process.argv.includes(\'--json\');\n'))
             .toEqual([]);
     });
+    it('HANDED OFF: sphere-step.js reads none itself, but hands argv to cliFlags.parseFlags, which does', () => {
+        const abs = join(DIR, 'sphere-step.js');
+        const text = readFileSync(abs, 'utf8');
+        expect(positionalReadsIn(text)).toEqual([]);
+        expect(positionalHandoffsIn(text, { file: abs })).toEqual([{ name: 'parseFlags', from: 'cliFlags.js' }]);
+        expect(readsPositionalsIn(text, { file: abs })).toBe(true);
+        /* the defect the node re-bank found: `sphere-step.js plan --items Right arrow=1 …` refused as positionals */
+        const r = spawnSync(process.execPath, [abs, 'plan', '--zzz'], { encoding: 'utf8' });
+        expect(r.status).toBe(2);
+        expect(r.stderr).toMatch(/does not read `--zzz`\. /);
+    });
+    it('MUTANT: an exported parser whose destructured last parameter hid its body is still a collection', () => {
+        const src = "export function parse(argv, { sub = false } = {}) {\n"
+            + "    for (let i = 0; i < argv.length; i++) { if (argv[i] === '--x') { const v = argv[++i]; } }\n}\n";
+        expect(positionalReadsIn(src).map((p) => p.form)).toContain('value');
+    });
+
     it('a file that reads none refuses a positional; one that reads one does not', () => {
         expect(unknownArgsOf(['foo'], ['json'])).toEqual(['foo']);
         expect(unknownArgsOf(['foo'], ['json'], { positionals: true })).toEqual([]);

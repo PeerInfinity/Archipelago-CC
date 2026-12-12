@@ -292,7 +292,7 @@ export function argvDeclarationsIn(code) {
                 const pm = new RegExp(`^\\s*(?:\\.\\.\\.)?(${IDENT})\\s*(=\\s*(.*))?$`).exec(p);
                 if (!pm) return;
                 push(pm[1], at, 'param', { fn: m[2] || null, exported: !!m[1], position: i,
-                    init: pm[3] ?? null, callbackOf: i === 0 && cb ? cb[1] : null });
+                    init: pm[3] ?? null, callbackOf: i === 0 && cb ? cb[1] : null, paramsEnd: at + m[3].length });
             });
         }
     }
@@ -334,7 +334,9 @@ export function argvDeclarationsIn(code) {
             if (d.callbackOf) { if (roleOf(d.callbackOf, d.index) === 'collection') d.role = 'element'; continue; }
             if (d.init && roleOf(d.init, d.index) === 'collection') { d.role = 'collection'; continue; }
             if (d.fn && d.exported && d.position === 0 && /^(?:argv|args)$/.test(d.name)
-                && /['"`]--?[a-zA-Z]/.test(bodyAfter(code, d.index))) { d.role = 'collection'; continue; }
+                /* ⛓ the BODY starts after the parameter list: a destructured
+                 *  `{ subcommand = false } = {}` parameter is not it (cliFlags.parseFlags) */
+                && /['"`]--?[a-zA-Z]/.test(bodyAfter(code, d.paramsEnd ?? d.index))) { d.role = 'collection'; continue; }
             if (!d.fn) continue;
             for (const c of code.matchAll(new RegExp(`(?<![\\w$.])(?<!function\\s+)(?<!function\\s*\\*\\s*)${esc(d.fn)}\\(`, 'g'))) {
                 const args = code.slice(c.index + c[0].length, c.index + c[0].length + 200).split(',');

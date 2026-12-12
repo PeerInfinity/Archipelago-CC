@@ -101,7 +101,7 @@ export function refuseUnknownFlags(metaUrl, {
     const text = readFileSync(file, 'utf8');
     if (argvOpenIn(text, { file })) return false;
     const known = knownFlagsOf(file, text);
-    const bad = unknownArgsOf(argv.slice(2), known, { positionals: readsPositionalsIn(text) });
+    const bad = unknownArgsOf(argv.slice(2), known, { positionals: readsPositionalsIn(text, { file }) });
     if (!bad.length) return false;
     write(`${basename(file)}: REFUSED — it does not read ${bad.map((a) => `\`${a}\``).join(', ')}. `
         + `Nothing was started and no lock was taken.\n`
@@ -179,7 +179,41 @@ export function positionalReadsIn(text) {
 }
 
 /** Does `text` read any positional? */
-export const readsPositionalsIn = (text) => positionalReadsIn(text).length > 0;
+export function readsPositionalsIn(text, { file = null } = {}) {
+    return positionalReadsIn(text).length > 0 || (file !== null && positionalHandoffsIn(text, { file }).length > 0);
+}
+
+/**
+ * ⛓ The positional readers this file HANDS argv to: a call of a name it imports
+ * from a relative module, with an argv COLLECTION as an argument, where that
+ * module itself reads positionals (one hop). `sphere-step.js` →
+ * `parseFlags(argv, …)` in `cliFlags.js`, which reads the subcommand and every
+ * space-separated value. Found by the node re-bank: without it the refusal
+ * turned `check-cli-sphere-config.mjs`'s `sphere-step.js plan --items Right
+ * arrow=1 …` into exit 2 — a positional the census could not see, because the
+ * gate builds that argv in a variable.
+ */
+export function positionalHandoffsIn(text, { file }) {
+    const code = maskComments(text);
+    const ctx = argvDeclarationsIn(code);
+    const out = [];
+    for (const m of code.matchAll(/import\s*\{([^}]*)\}\s*from\s*'(\.[^']*)'/g)) {
+        const target = resolvePath(dirname(file), m[2]);
+        if (!existsSync(target)) continue;
+        const names = m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()).filter(Boolean);
+        let theirs = null;
+        for (const name of names) {
+            for (const c of code.matchAll(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}\\(`, 'g'))) {
+                const args = code.slice(c.index + c[0].length, c.index + c[0].length + 300).split(',');
+                if (!args.some((a) => ctx.roleOf(a, c.index) === 'collection')) continue;
+                theirs ??= readFileSync(target, 'utf8');
+                if (positionalReadsIn(theirs).length) out.push({ name, from: basename(target) });
+                break;
+            }
+        }
+    }
+    return out;
+}
 
 /* ── the pin's question: is every argv read one the scan can see? ─────── */
 
