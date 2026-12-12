@@ -43,6 +43,8 @@ export const pinFileFor = (file, env = process.env) => (env.SEEDLING_RULE_K_DSTA
  * The certifier problems whose cause a census has named (`labelDerivedRows`'s `explained`): labelled by that cause, the
  * verdict kept. Each must still match a problem row, or the run FAILs by name (a stale explanation).
  */
+// tile-dead-prune: the level_78__r0c16 → level_78__r8c8 explanation left with its row (r8c8 is a dead sub-region, pruned;
+// CERT/ER 3/15/0 → 2/14/0, the other move being the ER arm's accepted L0 r2c13 → r1c6, r1c6 also pruned).
 export const EXPLAINED_PROBLEMS = Object.freeze([
     {
         label: 'level_63__r6c9 → level_63__r0c1',
@@ -53,11 +55,6 @@ export const EXPLAINED_PROBLEMS = Object.freeze([
         label: 'level_77__r18c6 → level_77__r15c6',
         as: 'path-vs-edge',
         why: 'tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L77 r15c6 -> r18c6, both directions GAME NO for the Wand).',
-    },
-    {
-        label: 'level_78__r0c16 → level_78__r8c8',
-        as: 'path-vs-edge',
-        why: 'tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): Rule K\'s ARM\' is a per-ROW term (the Wand dropped on a two-body pinch row, make-seedling-playthrough-rules applyChaserPinch), but K\'s tile cut is per CELL and still holds the Wand, so the maze world, derived from the tiles, lets a Wand-only player cross. The game\'s verdict is NO (rules-k-arms-witness: two LavaRunners inside one hitsTimerMax window, one Wand delivery shields one body). A tile-level ARM\' is backlog (L78 r5c12 / r6c11 / r8c10 -> r8c8, GAME NO for the Wand).',
     },
 ]);
 
