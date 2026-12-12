@@ -1,5 +1,5 @@
 /**
- * ⛓ tile-dead-prune (PROTOTYPE): the dead test on synthetic graphs. The real-data pins (the delivered set, the order,
+ * ⛓ tile-dead-prune: the dead test on synthetic graphs. The real-data pins (the delivered set, the order,
  * the keep-cases, the "harmless alone" mutant) are `seedlingDeadSubRegions.slow.test.js`.
  */
 import { describe, expect, it } from 'vitest';

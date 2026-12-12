@@ -1,5 +1,5 @@
 /**
- * ⛓ tile-dead-prune (PROTOTYPE) — the dead prune on the DELIVERED set. One producer build; every pin re-derives its subject
+ * ⛓ tile-dead-prune — the dead prune on the DELIVERED set. One producer build; every pin re-derives its subject
  * from the build's own dead-test inputs (`deadPruneInputs`), so no level literal decides anything. Each pin has a MUTANT.
  *   - the dead set recomputed from data equals the set the producer pruned, and the committed atlas is a fixed point;
  *   - the order (B, fewest tiles first) is invariant under a shuffled input; the sorted-id mutant prunes a different set;

@@ -1943,7 +1943,7 @@ export function buildPlaythroughAtlas() {
 }
 
 /**
- * ⛓ tile-dead-prune (PROTOTYPE): drop every DEAD sub-region (`seedlingDeadSubRegions.js`: empty + adds no path, exact and
+ * ⛓ tile-dead-prune: drop every DEAD sub-region (`seedlingDeadSubRegions.js`: empty + adds no path, exact and
  * seed-free, inside its level) with its rows. Decided on a compile of the finished atlas, because events and the lock,
  * button and pole gates exist only there. Order (design-16 (B)): fewest tiles first, ties by name — the smallest empty
  * island goes first, so of two alternate ways through the larger one stays. STRICTER (rows only go) and reach-EQUAL.
@@ -1951,6 +1951,7 @@ export function buildPlaythroughAtlas() {
 function pruneDeadSubRegions(session) {
     deadSubRegions.length = 0;
     deadKeptByPlainBinder.length = 0;
+    deadDroppedDStar.length = 0;
     const pre = session.toDocument();
     const compiled = compilePlaythroughRules(structuredClone(pre));
     const tilesOf = (name) => {
@@ -2003,6 +2004,19 @@ function pruneDeadSubRegions(session) {
         // ⚠ NO COLLAPSE: a level left with ONE sub-region keeps its subgraph, so the survivor keeps its stable name
         // (`level_N__rYcX`, never `level_N`): pruning renames nothing (design-16 edit 5).
     }
+    // Rule K's D* walk stays where it is (applyChaserPinch, before the table); a record whose row the prune removed
+    // describes no row of the atlas, so it leaves `playthroughChaserDStar` here, kept in `deadDroppedDStar` for the
+    // nightly probe (its rows may be missing ON only for a pruned endpoint).
+    const prunedEnd = (r) => {
+        const subsDead = byRegion.get(r.region);
+        if (!subsDead) return false;
+        const [from, to] = r.pair.split('->');
+        return subsDead.has(from) || subsDead.has(to);
+    };
+    const keptDStar = playthroughChaserDStar.filter((r) => !prunedEnd(r));
+    deadDroppedDStar.push(...playthroughChaserDStar.filter(prunedEnd));
+    playthroughChaserDStar.length = 0;
+    playthroughChaserDStar.push(...keptDStar);
 }
 
 /** Every sub-region `pruneDeadSubRegions` dropped this run: `{name, iteration, rowsIn, rowsOut, reason}`. */
@@ -2013,6 +2027,9 @@ export const deadPruneInputs = {};
 
 /** Every member kept only because the maze projection's plain binder stands a location or exit in it. */
 export const deadKeptByPlainBinder = [];
+
+/** Rule K's D* records (`playthroughChaserDStar`) whose row the prune removed: one endpoint is a dead sub-region. */
+export const deadDroppedDStar = [];
 
 /** The atlas rows the derived-rule table rewrote this run: `{key, composed, table, compare}` (`main` refuses compare ≠ equal). */
 export const derivedTableAtlasRows = [];

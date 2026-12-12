@@ -1,5 +1,5 @@
 /**
- * ⛓ DEAD SUB-REGIONS (slice tile-dead-prune, PROTOTYPE). A sub-region is DEAD when it is EMPTY and adds no path.
+ * ⛓ DEAD SUB-REGIONS (slice tile-dead-prune). A sub-region is DEAD when it is EMPTY and adds no path.
  *
  * EMPTY, from data only:
  *   - the compiled AP region holds no location (event locations included);
