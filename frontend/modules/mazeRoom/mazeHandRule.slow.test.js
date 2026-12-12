@@ -4,9 +4,11 @@
  *
  *   · the export's BUDGET on a heavy hand-ruled room: unverified "time", never a hang, wall ≤ budget + one call
  *     (js-39 binding; the synthetic priced room stands in for the L16 copy, which refuses — next row);
- *   · the L16 r1c1 editable copy REFUSES by name, never a silent pass: its interior exits at the lab's door (E5); the
- *     derivation's own 10 s analysis budget; and — with its traps covered — the engine's own 200,000-state block search
- *     (js-39 binding, the delta to "the L16 copy exports unverified").
+ *   · the L16 r1c1 editable copy never exports through its hand rule: its interior exits refuse at the lab's door (E5);
+ *     past the door, the derivation either exports it with the hand rule UNUSED (its traps now derive: derived replaces
+ *     hand) or, on a machine slow enough, refuses by its own 10 s analysis budget — both driven by an injected clock,
+ *     never by this machine's speed (CI's slow tier at 75cc19e4e7 finished inside 10 s, where the box did not); and
+ *     the projection with its traps covered refuses by the engine's own 200,000-state block search (js-39 binding).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
-import { DERIVATION_BUDGET_MS, emptyMazeOverlay, engineRulesOf, rulesJsonOf } from './mazeAtlasDerivation.js';
+import { DERIVATION_BUDGET_MS, deriveExportAtlasOf, emptyMazeOverlay, engineRulesOf, rulesJsonOf } from './mazeAtlasDerivation.js';
 import { HAND_RULE_CAP_CALL_MS, projectHandRules } from './mazeHandRule.js';
 import { oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import { interiorExportRefusal } from './mazeSetLab.js';
@@ -72,7 +74,7 @@ describe('⛓ the export\'s budget holds on a heavy hand-ruled room (js-39 bindi
     }, 120_000);
 });
 
-describe('⛓ the L16 r1c1 editable copy REFUSES by name — stricter, never a silent pass (js-39 binding)', () => {
+describe('⛓ the L16 r1c1 editable copy never exports through its hand rule (js-39 binding)', () => {
     const rj = JSON.parse(readFileSync(join(HERE, '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8'));
     let original;
     for (const sc of Object.values(rj.preset_sidecars)) {
@@ -91,11 +93,22 @@ describe('⛓ the L16 r1c1 editable copy REFUSES by name — stricter, never a s
         expect(original.exits.every((e) => e.side === null || e.side === undefined)).toBe(true);
         expect(original.traps.length).toBeGreaterThan(0);
     });
-    it('E5 at the lab\'s door (interior exits, hand rules or not), and the derivation refuses it by name too (its 10 s budget)', () => {
+    it('E5 at the lab\'s door (interior exits, hand rules or not)', () => {
         const p = copy();
         const entry = { ...oneRoomLibrary('l16', p).entries[0], interior_exits: p.exits.length, exit_sides: [] };
         expect(interiorExportRefusal([entry])).toMatch(/^the room "l16" cannot be exported: it carries interior exits \(10 — .*until interior-exit export lands\.$/s);
-        expect(refusalOf(() => exportOf('l16', p))).toMatch(/^the room "l16" cannot be exported: it carries analysis \(1 — the analysis of the set exceeded 10 s at this room\)/);
+    });
+    it('past the door: the hand rule is UNUSED (the traps derive) — and with a clock past 10 s the derivation refuses by name', () => {
+        const record = { library: oneRoomLibrary('l16', copy()), overlay: emptyMazeOverlay() };
+        // a FROZEN clock: the analysis is never "too slow" — the export goes through, and not through the hand rule
+        const fast = deriveExportAtlasOf(record, {}, { now: () => 0 });
+        expect(fast.derivation.refused ?? null).toBeNull();
+        expect(fast.derivation.handRules).toEqual([]);
+        expect(fast.derivation.notes.map((n) => n.kind)).toContain('hand_rule_unused');
+        // a clock that jumps 20 s per read: the derivation's own budget refuses the room by name
+        let t = 0;
+        const slow = deriveExportAtlasOf(record, {}, { now: () => (t += 20_000) });
+        expect(slow.derivation.refused?.message).toMatch(/^the room "l16" cannot be exported: it carries analysis \(1 — the analysis of the set exceeded 10 s at this room\)/);
     }, 180_000);
     it('and the export\'s own analysis of its projection (traps covered) refuses by the engine\'s 200,000-state sentence', () => {
         expect(refusalOf(() => engineRulesOf(projectHandRules(copy()).payload, { room: 'l16' })))
