@@ -2,8 +2,11 @@
  * mazeRoom/mazeHandRule — the HEAVY rows of lab slice F7 (`lab-maze-hand-rules`), slow tier: each runs the engine's
  * analysis or the check on a large room for seconds.
  *
- *   · the export's BUDGET on a heavy hand-ruled room: unverified "time", never a hang, wall ≤ budget + one call
- *     (js-39 binding; the synthetic priced room stands in for the L16 copy, which refuses — next row);
+ *   · the export's BUDGET on a heavy hand-ruled room: unverified "time" under an injected clock, and on the real clock
+ *     never a hang, wall ≤ budget + one call (js-39 binding; the synthetic priced room stands in for the L16 copy, whose
+ *     hand rule goes unused — next rows). ⚠ No row reads the machine's speed against a verdict: whether a heavy room
+ *     reaches its budget depends on the runner (DERIVATION_BUDGET_MS behaviour, the b′ precedent), so verdicts and
+ *     refusals here are driven by an injected `now`;
  *   · the L16 r1c1 editable copy never exports through its hand rule: its interior exits refuse at the lab's door (E5);
  *     past the door, the derivation either exports it with the hand rule UNUSED (its traps now derive: derived replaces
  *     hand) or, on a machine slow enough, refuses by its own 10 s analysis budget — both driven by an injected clock,
@@ -63,12 +66,19 @@ function heavyRoom(W = 24, H = 16) {
 }
 
 describe('⛓ the export\'s budget holds on a heavy hand-ruled room (js-39 binding)', () => {
-    it('unverified "time", exported, tracked — and the whole export inside budget + one call', () => {
+    it('unverified "time" by an injected clock (1 s a read), exported, tracked — never by this machine\'s speed', () => {
+        let t = 0;
+        const d = deriveExportAtlasOf({ library: oneRoomLibrary('heavy', heavyRoom()), overlay: emptyMazeOverlay() }, {}, { now: () => (t += 1000) });
+        expect(d.derivation.refused ?? null).toBeNull();
+        expect([...new Set(d.derivation.handRules.map((h) => `${h.verdict}:${h.reason ?? ''}`))]).toEqual(['unverified:time']);
+        expect(d.derivation.handRules).toHaveLength(9);
+    }, 120_000);
+    it('on the REAL clock the whole export stays inside budget + one call (whatever the verdict a runner\'s speed reaches)', () => {
         const t0 = performance.now();
         const out = exportOf('heavy', heavyRoom());
         const wall = performance.now() - t0;
-        const verdicts = [...new Set(out.derivation.handRules.map((h) => `${h.verdict}:${h.reason ?? ''}`))];
-        expect(verdicts).toEqual(['unverified:time']);
+        // a fast runner may finish the full check inside the budget: verified (its full check reads verified, 15 s here)
+        for (const h of out.derivation.handRules) expect(['verified:', 'unverified:time']).toContain(`${h.verdict}:${h.reason ?? ''}`);
         expect(out.rules.provenance['1'].hand_rules).toHaveLength(9);
         expect(wall, `export wall ${Math.round(wall)} ms`).toBeLessThanOrEqual(DERIVATION_BUDGET_MS + HAND_RULE_CAP_CALL_MS);
     }, 120_000);
