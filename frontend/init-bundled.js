@@ -65,6 +65,7 @@ import { incrementFileCounter, addFileError } from './app/initialization/fileLoa
 // ============================================================================
 import * as modulesModule from './modules/modules/index.js';
 import * as quickLaunchModule from './modules/quickLaunch/index.js';
+import * as mobileLayoutModule from './modules/mobileLayout/index.js';
 import * as miniPanelsModule from './modules/miniPanels/index.js';
 import * as checksPanelModule from './modules/checksPanel/index.js';
 import * as tutorialsModule from './modules/tutorials/index.js';
@@ -230,6 +231,7 @@ window.__BUNDLED_TEST_CASES__ = true;
 const BUNDLED_MODULES = {
   modules: modulesModule,
   quickLaunch: quickLaunchModule,
+  mobileLayout: mobileLayoutModule,
   miniPanels: miniPanelsModule,
   checksPanel: checksPanelModule,
   tutorials: tutorialsModule,

@@ -3248,6 +3248,31 @@
             "category": "Panel open on demand"
         },
         {
+            "id": "mobile-layout-panel-opens",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-move-reflected",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-close-option",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-reset",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
+            "id": "mobile-layout-desktop-edit",
+            "enabled": true,
+            "category": "Panel open on demand"
+        },
+        {
             "id": "welcome-shows-on-request",
             "enabled": true,
             "category": "Welcome"
