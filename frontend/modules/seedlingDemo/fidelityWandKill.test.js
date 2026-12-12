@@ -77,9 +77,9 @@ const timeline = (w) => {
 describe('fidelity WANDKILL — the key', () => {
     it('ships OFF, is the last key, and its env name is in the solver\'s table (sorted, unique)', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-        expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(KEY);
+        expect(CONTACT_FIDELITY_KEYS.at(-2)).toBe(KEY); // ⛓ wave 76: CRUSHERJAM `crusherJamAware` appended after it
         // ⛓ stacked after wave 69 (DEADFRAME2), wave 74 (WANDCHASERHIT) and wave 70 (WANDSWINGDRILL), which follow BODIES.
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(BODIES) + 1)).toEqual(['freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', KEY]);
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(BODIES) + 1)).toEqual(['freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', KEY, 'crusherJamAware']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_SHOT_KILL');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);
