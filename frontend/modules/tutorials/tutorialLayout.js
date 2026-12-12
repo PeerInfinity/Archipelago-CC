@@ -56,7 +56,8 @@ export function componentItems(componentType, title) {
 function mobileItems(componentType) {
     if (typeof document === 'undefined' || !document.querySelector('.mobile-layout-container')) return [];
     const panel = mobileLayoutManager.panels.get(componentType);
-    if (!panel?.element) return [];
+    // A panel with no tab is not there, as on the desktop (frontend-mobile-basics): the executor opens it.
+    if (!panel?.element || panel.open === false) return [];
     const item = {
         isComponent: true,
         componentType,

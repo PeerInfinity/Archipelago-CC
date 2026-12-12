@@ -166,3 +166,59 @@ export function firstLoopMismatches(expected, page) {
     for (const [id, want] of expected.observations) cmp('observation', id, want, page.observations[id]);
     return out;
 }
+
+/**
+ * AN-ROLES-1 (⚖ Robert 2026-12-10, "Roles everywhere"): the host speaks the case's EXPORT ids (the game's
+ * `engine/export-ids.js`; the page turns them back at its bridge), so the expected is built in them. The rule stays the
+ * game's, over the case's own files read at test time (case.json, facts.json, observations.json and the present
+ * entries; mpa-4's ruling (A): the export's `observations` block cannot stand in for it, a present entry needs its unit
+ * and `{any}` its earliest), each id taken out through the case's export forms:
+ * - `X`: `makeExport(entities, exportIds)`; `hostPresent`: the game's, which takes the present entries out.
+ * - a visit file and a story reference `<file>:<n>` by `papers`; a fact by `facts` (a present entry's as hostPresent
+ *   gives it); an observation by `observations`; a `{solved}` question by `questions`.
+ * With no export forms (`X` null) everything stays as it is.
+ * Returns `caseData` for `expectedFirstLoops` / `firstLoopsFromBus`.
+ */
+export function caseDataForHost({ caseFiles = [], facts = [], presentFacts = [], observations = [] }, X, hostPresent) {
+    if (!X) return { caseFiles, facts, presentFacts, observations };
+    const P = (id) => X.out('papers', id);
+    const hosted = hostPresent({ facts: presentFacts, accounts: [] }, X).facts;
+    const presentId = new Map(presentFacts.map((f, i) => [f.id, hosted[i].id]));
+    const F = (id) => presentId.get(id) ?? X.out('facts', id);
+    const ref = (x) => {
+        if (typeof x !== 'string') return x;
+        const m = /^([A-Za-z0-9_-]+):(\d+)$/.exec(x);
+        return m ? `${P(m[1])}:${m[2]}` : x;
+    };
+    const fact = (f) => ({ ...f, id: F(f.id), ...('para' in f ? { para: ref(f.para) } : {}), ...('given_at' in f ? { given_at: ref(f.given_at) } : {}) });
+    const source = (e) => {
+        if (typeof e === 'string') return F(e);
+        if (e?.any) return { ...e, any: list(e.any).map(F) };
+        if (e?.solved) return { ...e, solved: X.out('questions', e.solved) };
+        if (e?.doubted) return { ...e, doubted: F(e.doubted) };
+        if (e?.reasoned) return { ...e, premises: list(e.premises).map(source), of: list(e.of).map(F) };
+        return e;
+    };
+    return {
+        caseFiles: caseFiles.map((f) => ({ ...f, id: P(f.id) })),
+        facts: facts.map(fact),
+        presentFacts: hosted.map(fact),
+        observations: observations.map((o) => ({ ...o, id: X.out('observations', o.id), from: list(o.from).map(source) })),
+    };
+}
+
+/**
+ * AN-ROLES-1: the page's `window.__loops` answers in the case's OWN ids (mystery-clue-game `ui/world.js` l.508: its
+ * observations are `world/observations.json`'s, l.49, and the host's record is turned back at the bridge, l.200), so its
+ * answers are taken into the host's ids here: `{visit(id), observations, record}` for `firstLoopMismatches` and the
+ * record pin. `bridgeIds` is the game's (`recordOut`). With no export forms the page's answers stand as they are.
+ */
+export function pageForHost(loops, X, bridgeIds) {
+    if (!loops) return null;
+    const obs = loops.observations?.() ?? {};
+    return {
+        visit: (id) => loops.visit(X ? X.back('papers', id) : id),
+        observations: X ? Object.fromEntries(Object.entries(obs).map(([id, l]) => [X.out('observations', id), l])) : obs,
+        record: () => bridgeIds(X).recordOut(loops.record?.()),
+    };
+}

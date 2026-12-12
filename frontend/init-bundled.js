@@ -220,6 +220,7 @@ import './modules/tests/testCases/labEditorFoldTests.js';
 import './modules/tests/testCases/labMazeLibraryTests.js';
 import './modules/tests/testCases/labEditPlayItTests.js';
 import './modules/tests/testCases/labEditVersionLineageTests.js';
+import './modules/tests/testCases/labEditLevelPickerTests.js';
 import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported

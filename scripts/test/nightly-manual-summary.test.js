@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildSummary, CHECKS_JOB_NAME, formatMarkdown, jobConclusions } from './nightly-manual-summary.js';
+import { buildSummary, CHECKS_JOB_NAME, DSTAR_JOB_NAME, formatMarkdown, jobConclusions } from './nightly-manual-summary.js';
 
 const BUDGET = 600_000;
 const t0 = Date.parse('2026-11-12T10:40:00Z');
@@ -38,10 +38,12 @@ function put(batch, name, data) {
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'nightly-summary-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
-// The nightly always runs the train-checks job too; `checks` sets its conclusion (null = leave it out).
-const jobs = (pairs, checks = 'success') => ({ jobs: [
+// The nightly always runs the train-checks job and the Rule K D* ON job too; `checks` / `dstar` set their conclusions
+// (null = leave it out).
+const jobs = (pairs, checks = 'success', dstar = 'success') => ({ jobs: [
     ...pairs.map(([b, c]) => ({ name: `manual / Substrate tests — ${b} batch`, conclusion: c })),
     ...(checks === null ? [] : [{ name: CHECKS_JOB_NAME, conclusion: checks }]),
+    ...(dstar === null ? [] : [{ name: DSTAR_JOB_NAME, conclusion: dstar }]),
 ] });
 
 describe('jobConclusions', () => {
@@ -114,6 +116,27 @@ describe('the Seedling train checks job (⚖ Robert 2026-11-17, "Train tier + ni
             .toMatchObject({ conclusion: 'missing', red: true });
         expect(buildSummary({ batches: [], artifactsDir: dir, jobs: null, budgetFallbackMs: BUDGET }).checks)
             .toMatchObject({ conclusion: null, red: false });
+    });
+});
+
+describe('the Rule K D* ON job (⚖ Robert 2026-12-08, "Flag, off; nightly check on")', () => {
+    it('a red D* job makes the nightly red, named as a signal for the tile arc\'s owner', () => {
+        const s = buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], 'success', 'failure'), budgetFallbackMs: BUDGET });
+        expect(s).toMatchObject({ red: true, checks: { red: false }, dstar: { conclusion: 'failure', red: true } });
+        const md = formatMarkdown(s);
+        expect(md).toContain('RED (Rule K D* ON)');
+        expect(md).toContain(`**${DSTAR_JOB_NAME}**`);
+        expect(md).toContain('tile arc\'s owner, never landing evidence');
+    });
+    it('missing from the nightly is red; a dispatch that runs one job alone leaves the other ungraded, not red', () => {
+        expect(buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], 'success', null), budgetFallbackMs: BUDGET }).dstar)
+            .toMatchObject({ conclusion: 'missing', red: true });
+        const alone = buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], null, 'success'), budgetFallbackMs: BUDGET, only: 'rule-k-dstar-on' });
+        expect(alone).toMatchObject({ red: false, checks: { conclusion: null, red: false }, dstar: { conclusion: 'success', red: false } });
+        const checksAlone = buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], 'success', null), budgetFallbackMs: BUDGET, only: 'seedling-checks' });
+        expect(checksAlone).toMatchObject({ red: false, dstar: { conclusion: null, red: false } });
+        // ⛔ the alone-option skips only the OTHER job: its own job missing is still red
+        expect(buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], null, null), budgetFallbackMs: BUDGET, only: 'rule-k-dstar-on' }).red).toBe(true);
     });
 });
 

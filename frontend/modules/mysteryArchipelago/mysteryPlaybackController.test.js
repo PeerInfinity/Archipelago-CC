@@ -141,7 +141,7 @@ describe('the mystery playback controller: a question', () => {
     });
 
     it('a waiting is named in words, as the page sends it (question, then what each way lacks)', () => {
-        expect(describeWaiting([{ question: 'q.bell', ways: [{ papers: ['rowe'], requires: [] }] }])).toBe('q.bell (papers rowe)');
+        expect(describeWaiting([{ question: 'q.bell', ways: [{ papers: ['sextons_wife_told'], requires: [] }] }])).toBe('q.bell (papers sextons_wife_told)');
         expect(describeWaiting([{ question: 'q.x', ways: [{ papers: ['a', 'b'], requires: ['q.y'] }, { papers: ['c'] }] }, 'q.z']))
             .toBe('q.x (papers a, b; questions q.y | papers c), q.z');
         expect(describeWaiting([])).toBeUndefined();

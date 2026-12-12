@@ -16,7 +16,6 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { createNesEmulator } from '../nesEmulator/nesEmulator.js';
 import { KIND_GATE } from './dataFormat.js';
 import { unpackWorld } from './packWorld.js';
 import { scanHeader } from './apHeader.js';
@@ -27,58 +26,14 @@ import { buildManifest } from './manifest.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { loadEngineRelease, readPresetRules } from '../../../scripts/nesrom/engineRelease.mjs';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
-import { MB, ROM_STATE } from './apnesHost.js';
-import { createEngine, engineArrive, engineInput } from './packedStepper.js';
-import { decodeRomArt, dominant, rgb, romScreen } from './romScreen.testkit.js';
+import { MB } from './apnesHost.js';
+import { bootVanilla, decodeRomArt, dominant, pathToRoom, rgb, romScreen } from './romScreen.testkit.js';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 const PRESET = join(REPO, 'frontend/presets/procgen_maze/AP_3');
 const rel = loadEngineRelease();
 const RULES = readPresetRules(PRESET);
 const ROM = buildRomImage({ engine: rel.engine, layout: rel.layout, rules: RULES, art: nesArtSourcesSync(RULES) }).bytes;
-
-function boot(rom, H) {
-    const box = { fb: null };
-    const emu = createNesEmulator(rom, { onFrame: (b) => { box.fb = Uint32Array.from(b); } });
-    const mb = (o) => emu.readMem(H.mailbox_space, H.mailbox_offset + o);
-    for (let i = 0; i < 600 && mb(MB.rom_state) !== ROM_STATE.VANILLA; i++) emu.frame();
-    expect(mb(MB.rom_state)).toBe(ROM_STATE.VANILLA);
-    const settle = () => { for (let i = 0; i < 30; i++) emu.frame(); }; // the room and the sprites drawn
-    settle();
-    /** one joypad press (one frame down, one up), then settle */
-    const press = (input) => {
-        emu.setButtons([rel.layout.inputs.buttons[INPUT_NAMES[input]]]); emu.frame();
-        emu.setButtons([]); settle();
-    };
-    return { mb, box, press };
-}
-
-const INPUT_NAMES = ['N', 'E', 'S', 'W', 'WAIT'];
-
-/** The shortest vanilla input path (the engine model, packedStepper) to the first room showing a door. */
-function pathToDoorRoom(t, hasDoor) {
-    const e0 = createEngine(t, true);
-    engineArrive(t, e0, t.startEntrance);
-    const key = (e) => `${e.room},${e.x},${e.y},${e.locChecked.join('.')}`;
-    const clone = (e) => ({ ...e, counts: Uint8Array.from(e.counts), locChecked: Uint8Array.from(e.locChecked), locKnown: Uint8Array.from(e.locKnown) });
-    const seen = new Set([key(e0)]);
-    let frontier = [{ e: e0, path: [] }];
-    while (frontier.length) {
-        const next = [];
-        for (const { e, path } of frontier) {
-            for (let input = 0; input < 4; input++) {
-                const f = clone(e);
-                if (engineInput(t, f, input) === null || seen.has(key(f))) continue;
-                seen.add(key(f));
-                if (f.room !== e0.room && hasDoor(f.room)) return { path: [...path, input], e: f };
-                next.push({ e: f, path: [...path, input] });
-            }
-        }
-        frontier = next;
-    }
-    return null;
-}
-
 
 describe('the procgen_maze/AP_3 ROM on screen (S3c acceptance 3)', () => {
     const rules = RULES;
@@ -89,7 +44,7 @@ describe('the procgen_maze/AP_3 ROM on screen (S3c acceptance 3)', () => {
     const { offset, header: H } = scanHeader(ROM.subarray(16));
     const t = unpackWorld(ROM.subarray(rel.layout.image.data_slot_file_offset, 16 + offset)); // geometry only
     const rom = decodeRomArt(ROM, rel.layout);
-    const { mb, box, press } = boot(ROM, H);
+    const { mb, box, press } = bootVanilla(ROM, H, rel.layout);
     // the ROM's held items (the mirror's inventory), for the MODEL's gateOpen: since engine 0.4.0 an open door
     // is drawn as the cell beneath it. VANILLA is ROM_RULES.
     const DBG = parseInt(rel.layout.debug_mirror.offset, 16), INV = parseInt(rel.layout.debug_mirror.fields.inventory, 16);
@@ -137,7 +92,7 @@ describe('the procgen_maze/AP_3 ROM on screen (S3c acceptance 3)', () => {
             for (let i = 0; i < ov.n; i++) if (ov.kind[i] === KIND_GATE && ov.arg2[i]) return true;
             return false;
         };
-        const plan = pathToDoorRoom(t, hasDoor);
+        const plan = pathToRoom(t, hasDoor);
         expect(plan, 'no door room is reachable in vanilla').not.toBeNull();
         for (const inp of plan.path) press(inp);
         expect(mb(MB.region_id) | (mb(MB.region_id + 1) << 8)).toBe(plan.e.room);

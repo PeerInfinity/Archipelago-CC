@@ -175,17 +175,17 @@ describe('(a) the mapping: needs.caused → after (mysteryCaseLogic.js visitLink
     it.skipIf(!existsSync(COUNT))('reads the game\'s own effects case at the pin (test-only: it is not hosted)', () => {
         const exp = JSON.parse(readFileSync(COUNT, 'utf8'));
         const links = visitLinksOf(exp, 'start');
-        expect(links.found.after).toEqual([['count_seven', 'hattie', 'watch']]);
+        expect(links.found.after).toEqual([['count_seven', 'stage_manager', 'watch']]);
         expect(links.found_locked.after).toEqual([['count_seven', 'watch']]);
         expect(links.watch_safe.after).toEqual([['count_again']]);
-        expect(links.watch_warned.after).toEqual([['ask_bell']]);
+        expect(links.watch_warned.after).toEqual([['ask_lighting_operator']]);
         expect(links.count_again.shuts).toEqual(['watch']);
-        expect(links.ask_bell.shuts).toEqual(['watch']);
+        expect(links.ask_lighting_operator.shuts).toEqual(['watch']);
         const box = boxOf(exp);
         expect(box.told.watch_safe.after).toBe(false);
         expect(box.told.watch_warned.after).toBe(false);
         expect(box.told.found.after).toBe('found_locked');
-        expect(box.told.found_locked.after).toBe('ruth_no');
+        expect(box.told.found_locked.after).toBe('treasurer_no');
     });
 });
 

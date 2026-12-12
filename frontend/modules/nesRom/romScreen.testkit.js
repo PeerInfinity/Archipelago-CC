@@ -12,7 +12,9 @@
 import { expect } from 'vitest';
 import { NES_MASTER_RGB } from './chr.js';
 import { KIND_EXIT, KIND_GATE, KIND_LOCATION } from './dataFormat.js';
-import { gateOpen } from './packedStepper.js';
+import { createEngine, engineArrive, engineInput, gateOpen } from './packedStepper.js';
+import { MB, ROM_STATE } from './apnesHost.js';
+import { createNesEmulator } from '../nesEmulator/nesEmulator.js';
 
 /** the engine's room origin (src/engine.c ROOM_OX/ROOM_OY, in tiles): every cell is one 16×16 attribute quadrant */
 export const ROOM_OX = 2;
@@ -120,4 +122,55 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
         return { bad, first };
     };
     return { roomId, roomCells, expectPixel, at, cellTile, shown, mismatches };
+}
+
+const INPUT_NAMES = ['N', 'E', 'S', 'W', 'WAIT'];
+
+/**
+ * Boot `rom` in headless jsnes with no host: BOOT_WAIT times out into VANILLA and the start room is drawn.
+ * `H` = the AP header (scanHeader), `layout` = engine.layout.json. Returns the mailbox reader, the framebuffer
+ * box and `press(input)` (one joypad press, one frame down and one up, then settle). Moved here from
+ * romPixels.test.js (S4: romConceptMaze.test.js uses it too).
+ */
+export function bootVanilla(rom, H, layout) {
+    const box = { fb: null };
+    const emu = createNesEmulator(rom, { onFrame: (b) => { box.fb = Uint32Array.from(b); } });
+    const mb = (o) => emu.readMem(H.mailbox_space, H.mailbox_offset + o);
+    for (let i = 0; i < 600 && mb(MB.rom_state) !== ROM_STATE.VANILLA; i++) emu.frame();
+    expect(mb(MB.rom_state)).toBe(ROM_STATE.VANILLA);
+    const settle = () => { for (let i = 0; i < 30; i++) emu.frame(); }; // the room and the sprites drawn
+    settle();
+    const press = (input) => {
+        emu.setButtons([layout.inputs.buttons[INPUT_NAMES[input]]]); emu.frame();
+        emu.setButtons([]); settle();
+    };
+    return { mb, box, press, emu };
+}
+
+/**
+ * The shortest vanilla input path (the engine model, packedStepper, from the start entrance) to the first state
+ * in another room than the start for which `want(roomId, engine)` holds: `{ path, e }`, or null. Checks are taken on the
+ * way (vanilla grants), so the model's counts are what the ROM will hold there.
+ */
+export function pathToRoom(t, want) {
+    const e0 = createEngine(t, true);
+    engineArrive(t, e0, t.startEntrance);
+    const key = (e) => `${e.room},${e.x},${e.y},${e.locChecked.join('.')}`;
+    const clone = (e) => ({ ...e, counts: Uint8Array.from(e.counts), locChecked: Uint8Array.from(e.locChecked), locKnown: Uint8Array.from(e.locKnown) });
+    const seen = new Set([key(e0)]);
+    let frontier = [{ e: e0, path: [] }];
+    while (frontier.length) {
+        const next = [];
+        for (const { e, path } of frontier) {
+            for (let input = 0; input < 4; input++) {
+                const f = clone(e);
+                if (engineInput(t, f, input) === null || seen.has(key(f))) continue;
+                seen.add(key(f));
+                if (f.room !== e0.room && want(f.room, f)) return { path: [...path, input], e: f };
+                next.push({ e: f, path: [...path, input] });
+            }
+        }
+        frontier = next;
+    }
+    return null;
 }
