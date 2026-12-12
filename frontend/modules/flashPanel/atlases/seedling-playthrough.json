@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-e4f3c8d1",
+  "atlas_id": "seedling-d0d59507",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "e4f3c8d1" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "d0d59507" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -131,7 +131,7 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r2c13","r6c5","r7c6","r11c19"],
+        "sub_regions": ["r1c6","r2c13","r6c5","r7c6","r11c19"],
         "internal_exits": [
           {
             "from": "r11c19",
@@ -160,6 +160,20 @@
                     }
                   ]
                 }
+              ]
+            }
+          },
+          {
+            "from": "r1c6",
+            "to": "r2c13",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Fire" } }
               ]
             }
           },
@@ -3871,7 +3885,18 @@
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
-      "subgraph": { "sub_regions": ["r2c9"], "internal_exits": [] }
+      "subgraph": {
+        "sub_regions": ["r1c21","r2c9"],
+        "internal_exits": [
+          {
+            "from": "r1c21",
+            "to": "r2c9",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          }
+        ]
+      }
     },
     {
       "region_id": "level_48",
@@ -4094,10 +4119,24 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r3c10","r14c6"],
+        "sub_regions": ["r2c6","r3c10","r14c6"],
         "internal_exits": [
           {
             "from": "r14c6",
+            "to": "r2c6",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r14c6",
+            "to": "r3c10",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r2c6",
             "to": "r3c10",
             "bidirectional": true,
             "source": "analyzer",
@@ -4569,8 +4608,43 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r1c4","r3c3","r4c1","r6c5"],
+        "sub_regions": ["r1c2","r1c4","r2c5","r3c3","r4c1","r6c5"],
         "internal_exits": [
+          {
+            "from": "r1c2",
+            "to": "r1c4",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r1c2",
+            "to": "r2c5",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r1c2",
+            "to": "r3c3",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r1c2",
+            "to": "r4c1",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r1c4",
+            "to": "r2c5",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
           {
             "from": "r1c4",
             "to": "r3c3",
@@ -4581,6 +4655,27 @@
           {
             "from": "r1c4",
             "to": "r4c1",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r2c5",
+            "to": "r3c3",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r2c5",
+            "to": "r4c1",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r2c5",
+            "to": "r6c5",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
@@ -8002,7 +8097,12 @@
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
-      "subgraph": { "sub_regions": ["r2c16"], "internal_exits": [] }
+      "subgraph": {
+        "sub_regions": ["r2c16","r3c4"],
+        "internal_exits": [
+          { "from": "r2c16", "to": "r3c4", "bidirectional": true, "source": "analyzer" }
+        ]
+      }
     },
     {
       "region_id": "level_95",
@@ -8200,7 +8300,27 @@
         }
       ],
       "annotations": { "rules_source": "analyzer" },
-      "subgraph": { "sub_regions": ["r3c3"], "internal_exits": [] }
+      "subgraph": {
+        "sub_regions": ["r2c4","r3c3"],
+        "internal_exits": [
+          {
+            "from": "r2c4",
+            "to": "r3c3",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield" } }
+              ]
+            }
+          },
+          { "from": "r3c3", "to": "r2c4", "bidirectional": false, "source": "analyzer" }
+        ]
+      }
     },
     {
       "region_id": "level_99",
@@ -9079,14 +9199,35 @@
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r4c4","r9c4"],
+        "sub_regions": ["r2c2","r4c4","r9c4"],
         "internal_exits": [
+          {
+            "from": "r2c2",
+            "to": "r4c4",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r2c2",
+            "to": "r9c4",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
           {
             "from": "r4c4",
             "to": "r9c4",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r9c4",
+            "to": "r2c2",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim", "count": 2 } }
           },
           {
             "from": "r9c4",

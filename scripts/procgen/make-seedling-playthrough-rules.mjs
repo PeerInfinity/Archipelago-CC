@@ -1948,9 +1948,68 @@ export function buildPlaythroughAtlas() {
  * button and pole gates exist only there. Order (design-16 (B)): fewest tiles first, ties by name — the smallest empty
  * island goes first, so of two alternate ways through the larger one stays. STRICTER (rows only go) and reach-EQUAL.
  */
+/**
+ * The dead members the maze projection would project differently without (design-16 ruling (C)):
+ *   (a) a SEAL: the member's cell is 4-adjacent to an exit opened on a cell no sub-region owns (a pit, a teleporter in water)
+ *       and bound to ANOTHER sub-region; the projection refuses that step from a sub-region's ground ("own opened exit
+ *       cells", regionAtlasMazeProjection), and a pruned member's cells belong to none, so the seal would go;
+ *   (b) a PHYSICS-ONLY crossing: the member is an endpoint of a crossing between two sub-regions through material the
+ *       grid cannot price (the PLAIN analysis's `needs_authoring`: the maze analyses without the physics model), which keeps the maze's level per sub-region
+ *       (regionAtlasMazeProjection's `unwalkable`); pruning the endpoint would re-project the level as one world.
+ *   (c) the CARRIER: the level's first sub-region, whose entrance the maze's level-world payload takes.
+ * The measured set (the maze presets with and without the prune, every payload field but the shared_world member list
+ * compared per level) is exactly these.
+ */
+const plainAnalyses = new WeakMap();
+/** The maze projection's own analysis of a region: the plain analyzer, no physics model (memoized per atlas region object). */
+function plainAnalysisOf(region) {
+    if (!plainAnalyses.has(region)) {
+        plainAnalyses.set(region, analyzeRegion(region, analysisGridFor(levelOf(region.map_ref)), {
+            conditionKey: analyzerOptions.conditionKey, resolveCondition: analyzerOptions.resolveCondition,
+        }));
+    }
+    return plainAnalyses.get(region);
+}
+
+function seedKeptByProjection(atlas, deadNames) {
+    const out = [];
+    for (const region of atlas.regions) {
+        const regionId = region.region_id;
+        const comps = regionAnalyses.get(regionId)?.components ?? [];
+        if (!comps.some((c) => deadNames.has(`${regionId}__${c.id}`))) continue;
+        const owner = new Map();
+        for (const c of comps) for (const [x, y] of c.tiles) owner.set(`${x},${y}`, c.id);
+        for (const e of region.exits ?? []) {
+            if (!e.sub_region) continue;
+            for (const [x, y] of e.exit_tiles ?? []) {
+                if (owner.has(`${x},${y}`)) continue;
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const m = owner.get(`${x + dx},${y + dy}`);
+                    if (m && m !== e.sub_region && deadNames.has(`${regionId}__${m}`)) {
+                        out.push({ name: `${regionId}__${m}`, why: `seal: its cell [${x + dx},${y + dy}] borders ${e.exit_id}'s unowned cell [${x},${y}], bound to ${e.sub_region}` });
+                    }
+                }
+            }
+        }
+        // (c) the CARRIER: the level's first sub-region carries its maze level world, and that payload's entrance is the
+        //     carrier's own; pruning it would move the entrance to the next member (design-16: hold entrances EQUAL).
+        const first = region.subgraph?.sub_regions?.[0];
+        if (first && deadNames.has(`${regionId}__${first}`)) out.push({ name: `${regionId}__${first}`, why: `carrier: the level's first sub-region, whose entrance the maze level world takes` });
+        const subs = new Set(region.subgraph?.sub_regions ?? []);
+        for (const n of plainAnalysisOf(region).needs_authoring ?? []) {
+            if (!subs.has(n.from) || !subs.has(n.to)) continue;
+            for (const m of [n.from, n.to]) {
+                if (deadNames.has(`${regionId}__${m}`)) out.push({ name: `${regionId}__${m}`, why: `physics-only crossing: an endpoint of ${n.from} <-> ${n.to} (needs_authoring), which keeps the maze's level per sub-region` });
+            }
+        }
+    }
+    return out;
+}
+
 function pruneDeadSubRegions(session) {
     deadSubRegions.length = 0;
     deadKeptByPlainBinder.length = 0;
+    deadKeptByProjection.length = 0;
     deadDroppedDStar.length = 0;
     const pre = session.toDocument();
     const compiled = compilePlaythroughRules(structuredClone(pre));
@@ -1969,12 +2028,18 @@ function pruneDeadSubRegions(session) {
         ({ dead } = findDeadSubRegions(compiled.rules.regions['1'], pre, { order, alsoOwned: [...alsoOwned] }));
         const regionsHit = new Set(dead.map((d) => d.name.split('__')[0]));
         let grew = false;
+        const deadNames = new Set(dead.map((d) => d.name));
+        // ⛓ design-16 ruling (C), 2026-12-12: a dead member whose removal would change the maze projection is KEPT, so the
+        // maze world stays exactly base (stricter, never looser). Two ways a member's cells shape the projection:
+        for (const name of seedKeptByProjection(pre, deadNames)) {
+            if (alsoOwned.has(name.name)) continue;
+            alsoOwned.add(name.name);
+            grew = true;
+            deadKeptByProjection.push(`${name.name}: ${name.why}`);
+        }
         for (const regionId of regionsHit) {
             const region = pre.regions.find((r) => r.region_id === regionId);
-            const level = levelOf(region.map_ref);
-            const plain = analyzeRegion(region, analysisGridFor(level), {
-                conditionKey: analyzerOptions.conditionKey, resolveCondition: analyzerOptions.resolveCondition,
-            });
+            const plain = plainAnalysisOf(region);
             for (const b of plain.bindings) {
                 const name = b.component ? `${regionId}__${b.component.id}` : null;
                 if (name && dead.some((d) => d.name === name) && !alsoOwned.has(name)) {
@@ -2027,6 +2092,9 @@ export const deadPruneInputs = {};
 
 /** Every member kept only because the maze projection's plain binder stands a location or exit in it. */
 export const deadKeptByPlainBinder = [];
+
+/** Every member kept only because pruning it would change the maze projection (design-16 ruling (C)): `name: why`. */
+export const deadKeptByProjection = [];
 
 /** Rule K's D* records (`playthroughChaserDStar`) whose row the prune removed: one endpoint is a dead sub-region. */
 export const deadDroppedDStar = [];
