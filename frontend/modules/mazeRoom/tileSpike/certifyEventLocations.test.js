@@ -48,7 +48,11 @@ describe('rock events: L0 breakablerock@80,112, gating L1 → L0 r6c5 (the house
     });
 
     it('the world\'s rock carries the event: carried, it is open (struck on an earlier visit)', () => {
-        const payload = RULES.preset_sidecars['1'].level_0__r1c6.playable_payload;
+        // tile-dead-prune: level_0__r1c6 (the old carrier of L0's shared world) was a dead sub-region (pruned); the payload is
+        //   now read off whichever sidecar carries the shared world that holds the rock's event side, r7c6 (derived, not named).
+        const sc = RULES.preset_sidecars['1'];
+        const payload = Object.values(sc).find((x) => x.playable_payload?.shared_world
+            && x.shared_world === sc.level_0__r7c6.shared_world)?.playable_payload;
         const id = payload.obstacles.find((o) => o.x === 5 && o.y === 7).id;
         expect(payload.obstacleLib[id]).toMatchObject({ kind: 'rock', clear_set: [[E]], events: [{ name: E, side: 'level_0__r7c6' }] });
     });

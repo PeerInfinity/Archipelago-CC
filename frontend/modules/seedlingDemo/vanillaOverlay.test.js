@@ -508,7 +508,10 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-door-sink (⚖ Robert 2026-12-10, the door fix): an out_ door nobody lands on is an analyzer exit sink and
             //   sub-region ids are stable labels: L16/L72/L73 rows re-priced, L73 r0c4<->r8c2 gone, no sub-region renamed;
             //   re-recorded from the producers (00ed4888 -> 2ee558f9; atlas id b8b02b00 -> b0493f5c).
-            .toBe('2ee558f92cd10f882cf064ae65a841c6');
+            // ⛓ tile-dead-prune: 67 dead sub-regions pruned (empty, no path; internal exits and sub-regions only, no location
+            //   or boundary exit moves, no survivor renamed); re-recorded from the producers (2ee558f9 -> abae9049; atlas id
+            //   b0493f5c -> e4f3c8d1). The overlay fixture `--check`s byte-identical (no regeneration needed).
+            .toBe('abae9049ba1bd9356f682216488400f5');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

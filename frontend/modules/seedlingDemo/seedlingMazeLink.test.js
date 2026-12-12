@@ -78,11 +78,13 @@ describe('which maze rooms convert a level, read off the preset index and rules'
         const c = await counterparts();
         const rooms = [...c.byLevel.entries()].flatMap(([level, rs]) => rs.map((r) => ({ level, ...r })));
         expect(c.byLevel.size).toBe(115);
-        expect(rooms.length).toBe(126);
+        // tile-dead-prune: L94 r3c4 (its own per-sub-region world) was a dead sub-region (pruned), so L94 has one room
+        //   (r2c16), not two; every other level keeps its room count (was 126; playthrough maze rooms 116 -> 115).
+        expect(rooms.length).toBe(125);
         expect(c.skipped).toEqual([]);
         const perSpec = {};
         for (const r of rooms) perSpec[r.spec] = (perSpec[r.spec] ?? 0) + 1;
-        expect(Object.values(perSpec).sort((a, b) => a - b)).toEqual([10, 116]);
+        expect(Object.values(perSpec).sort((a, b) => a - b)).toEqual([10, 115]); // tile-dead-prune: was [10, 116]
         for (const r of rooms) {
             const hit = await openPresetRegion({ preset: r.spec, region: r.region, fetchJson: fromDisk });
             expect(hit.room).toBe(r.region);
