@@ -2862,11 +2862,14 @@ export const CONTACT_FIDELITY = {
      * own lean) moves less than its overlap with the step, at `PUSHABLE_SPEED` px per tick. The player's Fire press is
      * NOT a pusher in the window: the window is a walk's or a wait's (`dangerAt`'s modes) and a walk presses nothing —
      * the one reading looser than "every pusher", named (a caller that asks across a Fire press is a hand-over).
-     * Enemies and falling rocks push no block in the model. STRICTER choices (⚖ Robert's standing preference): a PARTIAL reach (the first step clear, a Solid k px
-     * on) keeps the FULL lane (a partial charge moves the crusher, its park persists: not witnessed, not priced as a
-     * swept body); a gliding block (`pushesSettled` false), a sinking one or one on a destroying tile, a rock, another
-     * crusher, a fallen rock, a lock — anything else — can leave: full lane; a crusher off its grid snap: full lane; the
-     * press's reach is not required of the player; the rects arm asks the scan with no shield. Only `dangerMap` hands the
+     * Enemies and falling rocks push no block in the model. STRICTER choices (⚖ Robert's standing preference): a
+     * PARTIAL reach (the first step clear, a Solid k px on) keeps the FULL lane (a partial charge moves the crusher:
+     * not witnessed, not priced as a swept body — STOPPED); a gliding block (`pushesSettled` false), a sinking one or
+     * one on a destroying tile, a rock, another crusher, a fallen rock, a lock — anything else — can leave: full lane;
+     * a crusher off its grid snap: full lane; a pulser's ring reach is not required (every pulser in the room pushes);
+     * the rects arm asks the scan with no shield. Game witnesses on p4g (`fixtures/crusherjam-witness/`, recorded by
+     * `probe-seedling-crusherjam.mjs --record`): jam (no hit), unjam (a Fire press moves the block out; the charge
+     * resumes and kills on t423, model = game), control (unjammed: kills at t47, t94). Only `dangerMap` hands the
      * window: `solverBot`'s bait alignment calls `crusherSightDanger` without one and reads the full lanes (hand-over).
      * `dangerMap.dangerVolumes` (the AVOID rung's static rects) is not this key's: it keeps the full lanes (stricter).
      * OFF: no window is handed and nothing is asked — byte-identical. `SEEDLING_CRUSHER_JAM_AWARE=0|1`.
