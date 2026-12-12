@@ -9,6 +9,10 @@
  *   1. the plan (`nodePerformPlan.planPerform`) over the runtime's model, the live state, the Loops queue (Loop mode
  *      only), the live prices, discovery, and where the queue ends (Loop mode) or the player stands;
  *   2. a refusal → nothing changes, the refusal is returned (and kept as `lastPerformResult`) by name;
+ *   2b. AN-EXITS-1: a node (or exit node) in another region than where the queue ends / the player stands asks
+ *      first (routeDialog.js: the moves of the cheapest path, the action, the total; Accept / Cancel). Only Accept
+ *      goes on; the answer comes later (`lastPerformResult` then holds what was done). No way, or a route the pool
+ *      cannot cover: the dialog says so, [OK], and nothing changes;
  *   3. IN Loop mode it QUEUES: each hop as a `user:regionMove` under the planning source `actionNodes-plan-<panelId>`
  *      (`loops/loopModeExemptions.js` classifies it as planning, as `regionView-path-*` is: the path appends it and the
  *      strict gate lets it through), then one `act` entry per performance (`gameState.addCustomAction`);
@@ -26,6 +30,8 @@ import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { formatClock } from './actionModel.js';
 import { planPerform, queueEndRegion } from './nodePerformPlan.js';
+import { asksTheRoute, routeDialogOf, showRouteDialog } from './routeDialog.js';
+import { ROUTE_ACCEPT } from './regionWords.js';
 
 export const ACT_CLICK_ID = 'actionNodes.act';
 export const ACT_CLICK_OWNER = 'actionNodes';
@@ -54,12 +60,14 @@ export function lastPerformResult() {
  * @param {(id: string) => boolean} [deps.isDiscovered]
  * @param {object|null} deps.dispatcher               publishes `user:regionMove`
  * @param {(r: object) => void} [deps.onResult]       told every answer (index.js logs a refusal)
+ * @param {(dialog: object) => (string|Promise<string>)} [deps.askRoute]  AN-EXITS-1: shows the route dialog and answers
+ *   with the button pressed (default `routeDialog.showRouteDialog`; tests answer it)
  * @param {string} nodeId
  * @param {{times?: 1|'remaining', panelId?: string}} [opts]
  * @returns {object} the plan's answer plus what was done: `{ok, ..., loopMode, queued?, performed?}`
  */
 export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {}) {
-    const { runtime, dispatcher } = deps;
+    const { runtime } = deps;
     const gs = deps.gameState?.() ?? null;
     const loopMode = gs?.isLoopModeActive === true;
     const done = (r) => {
@@ -82,15 +90,57 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
         // AN-HOURS-1: what the case keeps back (a learnt box; nothing for any other world).
         ...(runtime.hiddenByIndex ? { hidden: runtime.hiddenByIndex() } : {}),
     }, nodeId, { times });
-    if (!plan.ok) return done(plan);
-    const source = planSourceFor(panelId);
-    for (const hop of plan.hops) {
-        dispatcher?.publish?.('user:regionMove', {
-            sourceRegion: hop.from, targetRegion: hop.to, exitName: hop.exit, source,
-        }, { initialTarget: 'bottom' });
+    // AN-EXITS-1: an action elsewhere is never gone to unasked — the route dialog asks first (or says there is no
+    // way, or that the whole route cannot be paid for). Only Accept does the moves and the action.
+    if (asksTheRoute(plan)) {
+        const dialog = routeDialogOf(runtime.model, { ...plan, nodeId: plan.nodeId ?? nodeId }, { amount: (n) => (runtime.formatAmount ? runtime.formatAmount(n) : String(n)) });
+        const ask = deps.askRoute ?? showRouteDialog;
+        const asked = done({ ...plan, ok: false, code: plan.ok ? 'route-asked' : plan.code, ...(plan.ok ? { text: dialog.lines[0] } : {}), dialog });
+        if (plan.ok) {
+            Promise.resolve(ask(dialog)).then((answer) => {
+                if (answer === ROUTE_ACCEPT) done(carryOut(deps, gs, loopMode, plan, panelId));
+                else done({ ...plan, ok: false, code: 'route-cancelled', text: 'the route was not taken', dialog });
+            }, () => {});
+        } else {
+            Promise.resolve(ask(dialog)).catch(() => {});
+        }
+        return asked;
     }
-    const label = runtime.node(nodeId)?.name ?? nodeId;
+    if (!plan.ok) return done(plan);
+    return done(carryOut(deps, gs, loopMode, plan, panelId));
+}
+
+/**
+ * Do what a plan says: before each act its free hops (`plan.legs[k]`, a `user:regionMove` each), then the act — each
+ * move of the route (AN-EXITS-1, an `act` on its exit node), then the node's performances (a `wait` first where one
+ * waits). In Loop mode it QUEUES them; outside it does them at once (`runtime.moveNow` / `runtime.actNow`), stopping at
+ * the first that does not complete.
+ */
+function carryOut(deps, gs, loopMode, plan, panelId) {
+    const { runtime, dispatcher } = deps;
+    const source = planSourceFor(panelId);
+    const legs = plan.legs ?? [plan.hops ?? []];
+    const hopTo = (k) => {
+        for (const hop of legs[k] ?? []) {
+            dispatcher?.publish?.('user:regionMove', {
+                sourceRegion: hop.from, targetRegion: hop.to, exitName: hop.exit, source,
+            }, { initialTarget: 'bottom' });
+        }
+    };
+    const moves = plan.exitId ? [...(plan.moves ?? []), { exitId: plan.exitId, label: plan.name }] : (plan.moves ?? []);
+    const nodeId = plan.exitId ? null : plan.nodeId;
+    const label = nodeId ? (runtime.node(nodeId)?.name ?? nodeId) : null;
     if (loopMode) {
+        let moved = 0;
+        for (const [k, m] of moves.entries()) {
+            hopTo(k);
+            if (gs.addCustomAction(ACT_ACTION, { exit: m.exitId, label: m.label, regionName: m.exitId }) === false) {
+                return { ...plan, ok: false, code: 'queue-refused', text: `the queue refused the move after ${moved}`, queued: 0, moved };
+            }
+            moved += 1;
+        }
+        if (!nodeId) return { ...plan, ok: true, queued: 0, moved };
+        hopTo(moves.length);
         let queued = 0;
         let waited = 0;
         for (let k = 0; k < plan.acts; k++) {
@@ -101,16 +151,23 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
                 if (gs.addCustomAction(WAIT_ACTION, params) === false) break;
                 waited += w;
             }
-            // AN-REGIONS-1: the way there rides IN the act (one entry), stated so Loops prices it.
-            const travel = plan.travels?.[k] ?? 0;
-            if (gs.addCustomAction(ACT_ACTION, { nodeId, label, regionName: nodeId, ...(travel > 0 ? { travel } : {}) }) === false) break;
+            if (gs.addCustomAction(ACT_ACTION, { nodeId, label, regionName: nodeId }) === false) break;
             queued += 1;
         }
         if (queued < plan.acts) {
-            return done({ ...plan, ok: false, code: 'queue-refused', text: `the queue refused the act after ${queued}`, queued });
+            return { ...plan, ok: false, code: 'queue-refused', text: `the queue refused the act after ${queued}`, queued, moved };
         }
-        return done({ ...plan, queued, waited });
+        return { ...plan, ok: true, queued, waited, moved };
     }
+    let moved = 0;
+    for (const [k, m] of moves.entries()) {
+        hopTo(k);
+        const r = runtime.moveNow(m.exitId);
+        if (!r.completed) return { ...plan, ok: false, code: r.code ?? 'not-moved', text: r.text ?? 'not moved', performed: 0, moved };
+        moved += 1;
+    }
+    if (!nodeId) return { ...plan, ok: true, performed: 0, moved };
+    hopTo(moves.length);
     let performed = 0;
     let stop = null;
     for (let k = 0; k < plan.acts; k++) {
@@ -118,8 +175,8 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
         if (!r.completed) { stop = r; break; }
         performed += 1;
     }
-    if (stop) return done({ ...plan, ok: false, code: stop.code ?? 'not-performed', text: stop.text ?? 'not performed', performed });
-    return done({ ...plan, performed });
+    if (stop) return { ...plan, ok: false, code: stop.code ?? 'not-performed', text: stop.text ?? 'not performed', performed, moved };
+    return { ...plan, ok: true, performed, moved };
 }
 
 /**

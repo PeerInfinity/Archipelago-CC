@@ -135,9 +135,11 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
                 }
                 if (entry.type === 'regionMove') { at = entry.destinationRegion; continue; }
                 if (entry.type !== 'customAction' || entry.actionName !== ACT_ACTION) continue;
-                const nodeId = entry.params?.nodeId ?? entry.sourceRegion;
+                const nodeId = entry.params?.exit ?? entry.params?.nodeId ?? entry.sourceRegion;
                 at = nodeId;
-                const node = runtime.node(nodeId);
+                // AN-EXITS-1: a move is an act of its own, priced its exit's cost like any act (so the sim pays it).
+                const exit = runtime.exit(nodeId);
+                const node = exit ? { time: exit.cost, name: exit.label } : runtime.node(nodeId);
                 const cost = price(node.time, nodeId);
                 if (mana <= EPSILON || mana + EPSILON < cost) {
                     // ⚖ Q1: started short, it drains what is left as region XP and the loop ends.
@@ -149,12 +151,13 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
                 }
                 mana -= cost;
                 xp[nodeId] = (xp[nodeId] ?? 0) + cost * scale;
-                const r = runtime.perform(nodeId, { fromLoop: true });
+                const r = exit ? runtime.move(nodeId) : runtime.perform(nodeId, { fromLoop: true });
                 if (!r.ok) {
                     row.refused = { entry, code: r.code, reason: r.text };
                     return { reachedGoal: false, refused: row.refused, loops };
                 }
-                row.acts.push(node.name);
+                if (exit) (row.moves ??= []).push(node.name);
+                else row.acts.push(node.name);
                 if (r.checkSent) row.checks.push(r.checkSent);
                 pageSolves(row);
                 if (won()) { stopped = true; break; }

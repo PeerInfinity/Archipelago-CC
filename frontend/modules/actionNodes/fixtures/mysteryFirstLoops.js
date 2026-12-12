@@ -41,7 +41,7 @@ const givenAt = (f) => f.given_at ?? ((f.basis ?? 'stated') === 'inferable' ? nu
 
 /**
  * `{visits: Map(id → {loop, why}), facts: (id) → {loop, why}, observations: Map(id → {loop, why})}`.
- * - `record`: the host's `[{loop, actions: [{visit, at}]}]`.
+ * - `record`: the host's `[{loop, actions: [{visit, at} | {move, at}]}]` (a move is skipped: it is no visit).
  * - `paperLoops`: Map(visit id → the loop of the first host state whose papers held it), for visits the record lacks.
  * - `solvedLoops`: Map(question id → the loop the page solved it in, or `{from, to, how?}` when only a bracket is known,
  *   or `{from, to, pending: true}` for a question asked in `from` whose questionSolved had not come by `to`: the page
@@ -56,6 +56,7 @@ export function expectedFirstLoops({ record = [], paperLoops = new Map(), solved
     const heldAt = new Map();
     for (const r of [...record].sort((a, b) => a.loop - b.loop)) {
         for (const a of r.actions ?? []) {
+            if (a.visit === undefined) continue; // AN-EXITS-1: a move (`{move, at}`) is no visit
             if (!recordFirst.has(a.visit)) recordFirst.set(a.visit, r.loop);
             if (!heldAt.has(`${a.visit}@${a.at}`)) heldAt.set(`${a.visit}@${a.at}`, r.loop);
         }
