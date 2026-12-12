@@ -282,6 +282,24 @@ describe('every instrument\'s argv reads are classified, or it is @argv-open', (
         expect(ENTRIES.filter((e) => e.open).length).toBe(5);
     });
 
+    /** ⛓ The ruling names them; so does this pin. A swap keeps the count and
+     *  fails here, by name. */
+    it('…and they are exactly the five the ruling names', () => {
+        expect(ENTRIES.filter((e) => e.open).map((e) => e.name).sort()).toEqual([
+            'ci-vitest-summary.mjs',
+            'export-seedling-view.mjs',
+            'profile-seedling-hammer-approach.mjs',
+            'profile-seedling-hammer-escape.mjs',
+            'seedling-control-for.mjs',
+        ]);
+    });
+
+    it('ci-vitest-summary.mjs is never refused: its whole argv is ci-summary.mjs\'s', () => {
+        const r = spawnSync(process.execPath, [join(DIR, 'ci-vitest-summary.mjs'), '--help'], { encoding: 'utf8' });
+        expect(r.status).toBe(0);
+        expect(r.stderr).not.toMatch(/REFUSED/);
+    });
+
     it('an @argv-open line needs its reason, once', () => {
         expect(() => argvOpenIn('/**\n * @argv-open\n */')).toThrow(/malformed @argv-open/);
         expect(() => argvOpenIn('/**\n * @argv-open a\n * @argv-open b\n */')).toThrow(/2 @argv-open lines/);
