@@ -322,6 +322,11 @@ function exitPayloadOf(model, x, { exitId, exitName }) {
         name: x.label,
         kind: EXIT_PAYLOAD_KIND,
         time: x.cost,
+        // Not a node: the node fields every payload declares, empty (as the `case` payload's).
+        limit: 1,
+        requires: { stats: {}, resources: {} },
+        results: { stats: {}, resources: {}, mana: 0 },
+        after: [],
         from: from.id,
         to: to.id,
         to_name: to.name,

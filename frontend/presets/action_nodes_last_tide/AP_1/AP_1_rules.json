@@ -1222,6 +1222,17 @@
           "name": "Go to the upper town",
           "kind": "exit",
           "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
           "from": "quay",
           "to": "town",
           "to_name": "the upper town",
@@ -1245,6 +1256,17 @@
           "name": "Go to the quay",
           "kind": "exit",
           "time": 1,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
           "from": "town",
           "to": "quay",
           "to_name": "the quay",
@@ -1268,6 +1290,17 @@
           "name": "Go to the boatyard",
           "kind": "exit",
           "time": 2,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
           "from": "quay",
           "to": "yard",
           "to_name": "the boatyard",
@@ -1291,6 +1324,17 @@
           "name": "Go to the quay",
           "kind": "exit",
           "time": 2,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
           "from": "yard",
           "to": "quay",
           "to_name": "the quay",
@@ -1314,6 +1358,17 @@
           "name": "Go to the boatyard",
           "kind": "exit",
           "time": 3,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
           "from": "town",
           "to": "yard",
           "to_name": "the boatyard",
@@ -1337,6 +1392,17 @@
           "name": "Go to the upper town",
           "kind": "exit",
           "time": 3,
+          "limit": 1,
+          "requires": {
+            "stats": {},
+            "resources": {}
+          },
+          "results": {
+            "stats": {},
+            "resources": {},
+            "mana": 0
+          },
+          "after": [],
           "from": "yard",
           "to": "town",
           "to_name": "the upper town",
