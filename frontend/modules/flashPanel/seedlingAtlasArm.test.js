@@ -146,7 +146,9 @@ describe('the sixth fact — `atlas`, decided by (iii)\'s own count', () => {
         //   (r6c16), L75 -4 (its in-arc r8c4 / r8c6 / r10c4 / r10c6 dissolve).
         // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): -1 (L80 -2: r8c4 and r13c3 dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 312 -> 319 — L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98 level_98 -> r2c4 + r3c3.
-        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(319);
+        // ⛓ tile-dead-prune (67 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; measured in CI JSUT
+        //   48787859245 at the prototype, whose outputs this build reproduces byte for byte): 319 -> 252.
+        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(252);
         expect(atlasRoomRegions(rulesOf('seedling'))).toHaveLength(0);
         expect(atlasRoomRegions(rulesOf('seedling_generated_room'))).toHaveLength(0);
     });

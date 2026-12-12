@@ -166,8 +166,10 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
             }
         }
         expect(bad).toEqual([]);
-        expect(members.length).toBe(203);
-        expect(wasElsewhere).toBeGreaterThanOrEqual(199);
+        // tile-dead-prune: 66 of the 67 dead sub-regions pruned were room-less shared-world members (was 203)
+        expect(members.length).toBe(137);
+        // tile-dead-prune: measured 137 (every member; was >= 199 of 203)
+        expect(wasElsewhere).toBeGreaterThanOrEqual(137);
         // a plain world keeps createState's entrance
         const plain = WAREHOUSE.keys().find((r) => !WAREHOUSE.get(r).world.sharedWorld);
         expect(sharedWorldResetCell(WAREHOUSE.get(plain).world, plain, { x: 0, y: 0 })).toBeNull();

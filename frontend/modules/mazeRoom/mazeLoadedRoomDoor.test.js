@@ -158,9 +158,11 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
      * adapter's `replace-room`, and at the save). This tier keeps the cheap eleven; level_16__r1c1 and level_63__r0c1
      * (~30 s each) are in the slow file's corpus sweep.
      */
+    // tile-dead-prune: level_0__r1c6 was a dead sub-region (pruned); level_0__r2c13 now carries L0's room, the same
+    //   payload (tiles, exits, obstacles, its carried `struck_from`) but for its entrance and shared-world member list.
     const FORMERLY_REFUSED = Object.freeze({
         level_53__r2c2: 'counted', level_71__r0c6: 'counted', level_73__r0c4: 'counted',
-        level_0__r1c6: 'struck_from', level_3__r0c4: 'struck_from', level_15__r1c5: 'struck_from',
+        level_0__r2c13: 'struck_from', level_3__r0c4: 'struck_from', level_15__r1c5: 'struck_from',
         level_30__r0c4: 'struck_from', level_62: 'struck_from', level_65__r0c2: 'struck_from',
         level_92__r1c7: 'struck_from', level_101__r0c6: 'struck_from',
     });

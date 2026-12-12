@@ -58,8 +58,9 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
     it('the census: the converted rooms link, every other maze room has no origin, and none is converted-but-stuck', () => {
         const byPreset = {};
         for (const r of LINKED) byPreset[r.spec] = (byPreset[r.spec] ?? 0) + 1;
-        expect(byPreset).toEqual({ seedling_playthrough_maze: 116, seedling_atlas_maze: 10 });
-        expect(LINKED.length).toBe(126);
+        // tile-dead-prune: 67 dead sub-regions pruned; L94's room level_94__r3c4 was one, so L94 keeps one room (was 116 / 126)
+        expect(byPreset).toEqual({ seedling_playthrough_maze: 115, seedling_atlas_maze: 10 });
+        expect(LINKED.length).toBe(125);
         const rest = ROOMS.filter((r) => !originOf(r)?.linkable);
         expect(rest.every((r) => originOf(r) === null)).toBe(true);
         expect(rest.length).toBeGreaterThan(0);
@@ -121,7 +122,9 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ tile-t-every-trap (rule T gates every live disc, ⚖ Robert 2026-12-05): roomless 197 -> 196 (L80 -2: r8c4 and r13c3
         //   dissolve into the gated discs; L108 +1: r11c8 splits off r14c8).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): roomless 196 -> 203 — +7 sidecars, all room-less regions of a shared level world: L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98's one room `level_98` -> level_98__r2c4 (the room) + level_98__r3c3.
-        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 203 });
+        // ⛓ tile-dead-prune: the 67 dead sub-regions are pruned — 1 room (L94's level_94__r3c4) and 66 room-less regions:
+        //   rooms 126 -> 125, roomless 203 -> 137.
+        expect({ rooms, roomless }).toEqual({ rooms: 125, roomless: 137 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {
@@ -132,8 +135,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         }
         const split = [...byKey].filter(([, rs]) => rs.length > 1)
             .map(([k, rs]) => [k, rs.length]).sort();
-        expect(split).toEqual([['seedling_atlas_maze|0', 6], ['seedling_atlas_maze|3', 2],
-            ['seedling_playthrough_maze|94', 2]]);
+        // tile-dead-prune: L94's second room level_94__r3c4 was a dead sub-region (pruned), so L94 is no longer split
+        expect(split).toEqual([['seedling_atlas_maze|0', 6], ['seedling_atlas_maze|3', 2]]);
         for (const [k, n] of split) {
             const rs = byKey.get(k);
             const urls = new Set(rs.map((r) => originOf(r).url));

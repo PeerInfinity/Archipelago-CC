@@ -13,7 +13,9 @@ export const RULES = JSON.parse(readFileSync(
 export const ATLAS = JSON.parse(readFileSync(new URL('../../flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
 export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15__r6c8', 'level_16__r1c1', 'level_16__r4c21',
     'level_18__r1c1', 'level_18__r7c10', 'level_0__r7c6', 'level_19__r5c5', 'level_20__r1c4',
-    'level_3__r0c4', 'level_8', 'level_94__r3c4', 'level_12__r42c28', 'level_67__r3c2', 'level_28__r0c6', 'level_30__r0c4', 'level_32',
+    // ⛓ tile-dead-prune: level_94__r3c4 was a dead sub-region (pruned); L94 is one sub-region now, so its survivor r2c16 keeps
+    //   L94's world in the sample (the r3c4 cliff entry gate is no longer a crossing anywhere in the atlas).
+    'level_3__r0c4', 'level_8', 'level_94__r2c16', 'level_12__r42c28', 'level_67__r3c2', 'level_28__r0c6', 'level_30__r0c4', 'level_32',
     // ⛓ rules-ap-chest-solid: L38 is two sub-regions (its one-sided AP chest, latched): both halves, so the sample keeps L38's press
     //   (r0c9) and now also certifies the chest's latch event (r8c9, its probe side)
     'level_38__r0c9', 'level_38__r8c9',
@@ -38,7 +40,7 @@ export const OPEN_L63 = 'level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,
  */
 export const OPEN_ARM_PRIME = Object.freeze([
     'level_77__r18c6 → level_77__r15c6 holding [Wand]: derived true, atlas false',
-    'level_78__r0c16 → level_78__r8c8 holding [Wand]: derived true, atlas false',
+    // ⛓ tile-dead-prune: 'level_78__r0c16 → level_78__r8c8 …' left with r8c8, a dead sub-region (pruned; empty, adds no path).
 ]);
 /**
  * ⛓ `OPEN_L53` and `OPEN_L60` are CLOSED (session tile-encounter-kill-arms; ⚖ Robert 2026-11-10 "A: Encounter-lock kill arms

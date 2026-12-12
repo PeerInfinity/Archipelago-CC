@@ -147,7 +147,8 @@ describe('the contract', () => {
 });
 
 describe('the census: the record keys of the committed Seedling-derived rooms, exactly', () => {
-    it('reads the Seedling-derived rooms from the committed presets', () => expect(ROOMS.length).toBe(126));
+    // tile-dead-prune: L94's second room level_94__r3c4 was a dead sub-region (pruned): 126 -> 125
+    it('reads the Seedling-derived rooms from the committed presets', () => expect(ROOMS.length).toBe(125));
 
     it('declared == carried, both directions', () => {
         expect(censusDiff(MAZE_FEATURE_REALISATIONS, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS))

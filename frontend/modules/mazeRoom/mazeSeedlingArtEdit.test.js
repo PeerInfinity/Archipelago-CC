@@ -18,7 +18,9 @@ import { createArtLibrary } from '../artLibrary/artLibrary.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { PALETTE_TYPES } from './mazeRoomEditor.js';
-import { TILE_WALL, createState, deserializeMazeWorld, getTile } from './mazeRoomEngine.js';
+import {
+    TILE_WALL, createState, deserializeMazeWorld, getBlock, getButton, getItem, getObstacle, getTile, isExit,
+} from './mazeRoomEngine.js';
 import { COLORS } from './mazeRoomRender.js';
 import { SEEDLING_CELL_PX } from './mazeSeedlingSkin.js';
 
@@ -28,7 +30,8 @@ const PACKS = pathToFileURL(`${join(ROOT, 'frontend/packs')}/`).href;
 const fsJson = async (url) => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'));
 const MAP = JSON.parse(readFileSync(join(ROOT, 'frontend/modules/flashPanel/atlases/seedling-map.json'), 'utf8'));
 const RULES = JSON.parse(readFileSync(join(ROOT, 'frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8'));
-const L0 = RULES.preset_sidecars['1'].level_0__r1c6.playable_payload;
+// tile-dead-prune: level_0__r1c6 was a dead sub-region (pruned); L0's room is found by its `level`, not by name.
+const L0 = Object.values(RULES.preset_sidecars['1']).find((s) => s.playable_payload?.level === 0).playable_payload;
 
 /** A 2D context that keeps its fills and ignores everything else (the bake's sprites have no images here). */
 function laxContext() {
@@ -110,8 +113,16 @@ describe('maze-seedling-art-2: an in-place edit rebakes the Seedling room', () =
         const { panel, canvases } = panelOnL0();
         panel._seedlingSkinView();
         const { x, y } = panel.world.entrance;
-        const target = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
-            .find(([cx, cy]) => getTile(panel.world, cx, cy) !== TILE_WALL);
+        // tile-dead-prune: L0's room moved off the pruned level_0__r1c6, and its entrance's one floor neighbour holds a
+        //   gate (the editor refuses a wall on an occupied cell). The target is a FREE floor cell the editor may wall:
+        //   the entrance's neighbour as before when one is free, else the first free floor cell of the room.
+        const w = panel.world;
+        const free = ([cx, cy]) => cx >= 0 && cy >= 0 && cx < w.width && cy < w.height
+            && getTile(w, cx, cy) !== TILE_WALL && !(cx === x && cy === y) && !isExit(w, cx, cy)
+            && !getItem(w, cx, cy) && !getObstacle(w, cx, cy) && !getBlock(w, cx, cy) && !getButton(w, cx, cy);
+        const target = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].find(free)
+            ?? Array.from({ length: w.width * w.height }, (_, i) => [i % w.width, Math.floor(i / w.width)]).find(free);
+        expect(target, 'L0\'s room has a free floor cell').toBeTruthy();
         const editor = panel._ensureEditor();
         editor.selectType(PALETTE_TYPES.WALL);
         panel._applyEditAt(...target);
